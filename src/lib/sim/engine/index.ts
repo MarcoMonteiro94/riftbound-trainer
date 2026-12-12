@@ -18,6 +18,7 @@ export * from "./combat-assignment";
 export { createGame } from "./create-game";
 export * from "./projection";
 export * from "./cleanup";
+export * from "./layers";
 export * from "./points";
 export * from "./scoring";
 export * from "./chain";

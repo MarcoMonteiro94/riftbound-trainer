@@ -6,7 +6,7 @@
  * instances (`CardInstance`) keyed by id in `GameState.cards`; zones hold ids.
  */
 
-import type { Ability, KeywordInstance } from "./dsl";
+import type { Ability, EffectOp, KeywordInstance } from "./dsl";
 import type { ReplacementEffect } from "./replacement";
 import type { RngState } from "./rng";
 
@@ -378,6 +378,11 @@ export const CLEANUP_REASONS = [
   "moveCompleted",
   /** 322, 324.2: the previous Cleanup changed the game state. */
   "cleanupChanged",
+  /**
+   * A continuous effect was added (`addEffect`): a stat may have changed, so
+   * the lethal damage check must run (142.4.b). Not a trigger of 319.
+   */
+  "effectAdded",
 ] as const;
 export type CleanupReason = (typeof CLEANUP_REASONS)[number];
 
@@ -438,6 +443,52 @@ export interface PendingDecision {
   readonly resume: DecisionData;
 }
 
+/* ---------------------------------------------------------------- */
+/*  Continuous effects (475–482)                                    */
+/* ---------------------------------------------------------------- */
+
+/**
+ * The layers of 476–479: 1 Copy, 2 Trait-Altering (Base Might, controller…),
+ * 3 Ability-Altering, 4 Arithmetic.
+ */
+export type EffectLayer = 1 | 2 | 3 | 4;
+
+/**
+ * What a continuous effect does. This phase covers Might only, with the ops of
+ * the DSL (`EffectOp`): `setBaseMight` (layer 2) and `modifyMight` (layer 4).
+ * Layers 1 and 3 have no op yet.
+ */
+export type ContinuousEffectOp = Extract<EffectOp, { kind: "setBaseMight" | "modifyMight" }>;
+
+/**
+ * When a continuous effect ends by itself: never, in the Ending Special
+ * Cleanup (317.2.c) or at the end of the Combat (468.7.c).
+ */
+export type ContinuousEffectDuration = "permanent" | "thisTurn" | "thisCombat";
+
+/**
+ * A continuous effect already created (by a spell, an ability or, through
+ * `EngineRules.effectProviders`, a passive ability). Public.
+ */
+export interface ContinuousEffect {
+  /** Unique in the match (`effect:<timestamp>` for stored ones). */
+  readonly id: string;
+  /** 482: the order of the effects of a layer; from `GameState.nextTimestamp`. */
+  readonly timestamp: number;
+  /** The object that created it. */
+  readonly sourceId: CardInstanceId;
+  /** The unit it affects. A new object (124) is not affected: the effect goes in the Cleanup. */
+  readonly target: CardInstanceId;
+  readonly layer: EffectLayer;
+  readonly op: ContinuousEffectOp;
+  readonly duration: ContinuousEffectDuration;
+  /**
+   * 479.4.b: the amount a limited `modifyMight` of a non-passive effect
+   * applies, fixed when the effect was added. Absent when there is no limit.
+   */
+  readonly snapshot?: number;
+}
+
 export type GameStatus =
   | { readonly kind: "setup" }
   | { readonly kind: "playing" }
@@ -486,6 +537,14 @@ export interface GameState {
    * interceptors (Burn Out) are not here: they are always active. Public.
    */
   readonly replacements: readonly ReplacementEffect[];
+  /**
+   * The stored continuous effects (475–482), in the order they were added.
+   * Passive abilities are not here: `EngineRules.effectProviders` derives
+   * them from the board. Public.
+   */
+  readonly effects: readonly ContinuousEffect[];
+  /** The timestamp (482) the next stored effect gets. */
+  readonly nextTimestamp: number;
 }
 
 /* ---------------------------------------------------------------- */

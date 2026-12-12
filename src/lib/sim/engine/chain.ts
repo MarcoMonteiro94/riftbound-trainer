@@ -24,6 +24,7 @@
 import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import { InternalEngineError, type Reject } from "./errors";
+import type { EffectProvider } from "./layers";
 import { passFocusOn } from "./showdown";
 import {
   opponentOf,
@@ -56,6 +57,11 @@ export interface EngineRules {
   readonly resolveSpell: SpellResolver;
   /** The Chain Item types, by `payload.type`. */
   readonly itemTypes: Readonly<Record<string, ChainItemHandler>>;
+  /**
+   * The `EFFECT_PROVIDERS` of #24: derive the continuous effects of passive
+   * abilities from the board (`layers.ts`). Empty until Phase 3 fills it.
+   */
+  readonly effectProviders: readonly EffectProvider[];
 }
 
 export interface ChainContext {
@@ -310,7 +316,7 @@ export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleCont
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
   for (;;) {
-    events.push(...runTasks(draft, { defs }));
+    events.push(...runTasks(draft, { defs, effectProviders: rules.effectProviders }));
     if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
       break;
     }

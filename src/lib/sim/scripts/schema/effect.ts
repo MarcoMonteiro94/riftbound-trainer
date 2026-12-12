@@ -11,7 +11,12 @@ import { boundRefSchema } from "./primitives";
 export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("setBaseMight"), value: z.number().int().nonnegative() }),
-    z.strictObject({ kind: z.literal("modifyMight"), amount: z.number().int() }),
+    z.strictObject({
+      kind: z.literal("modifyMight"),
+      amount: z.number().int(),
+      min: z.number().int().optional(),
+      max: z.number().int().optional(),
+    }),
     z.strictObject({ kind: z.literal("grantKeyword"), keyword: keywordInstanceSchema }),
     z.strictObject({ kind: z.literal("removeKeyword"), keyword: keywordIdSchema }),
     z.strictObject({

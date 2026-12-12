@@ -86,7 +86,7 @@ export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, reject }) =
 };
 
 /** 118, 302: the First Player starts turn 1 after both mulligans (117). */
-export const startGame: Reducer<"startGame"> = (draft, intent, { defs, reject }) => {
+export const startGame: Reducer<"startGame"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "setup" || draft.turn.phase !== "ready") {
     reject("invalid_phase", "The game starts once, after both mulligans");
   }
@@ -94,7 +94,7 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, reject })
     reject("not_your_turn", `The First Player, ${draft.turn.firstPlayer}, starts the game`);
   }
   const events: GameEvent[] = [];
-  startFirstTurn(draft, { defs, events });
+  startFirstTurn(draft, { defs, effectProviders: rules.effectProviders, events });
   return events;
 };
 
@@ -103,7 +103,7 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, reject })
  * and in a Neutral Open State (316.5.b): no Showdown and nothing on the chain. Ending the turn
  * is a Discretionary Action, so the Turn Player must hold Priority (312.1).
  */
-export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => {
+export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   if (intent.seat !== draft.turn.turnPlayer) {
     reject("not_your_turn", `It is ${draft.turn.turnPlayer}'s turn`);
@@ -119,7 +119,7 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => 
   }
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
-  endMainPhase(draft, { defs, events });
+  endMainPhase(draft, { defs, effectProviders: rules.effectProviders, events });
   return events;
 };
 

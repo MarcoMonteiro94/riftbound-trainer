@@ -190,6 +190,7 @@ describe("runTasks and markCleanup (318–322, 333–334)", () => {
       "victory",
       "combatDesignations",
       "killLethalDamage",
+      "removeStaleEffects",
       "battlefieldControl",
       "recallAndRemoveHidden",
       "stageShowdowns",

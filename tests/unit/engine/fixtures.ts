@@ -158,5 +158,7 @@ export function makeState(seed = 42): GameState {
     showdown: null,
     scoredThisTurn: { p1: [], p2: [] },
     replacements: [],
+    effects: [],
+    nextTimestamp: 0,
   };
 }

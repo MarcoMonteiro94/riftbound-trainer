@@ -9,6 +9,7 @@
 
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
+import type { EffectProvider } from "./layers";
 import { PLAY_ITEM_TYPES } from "./play";
 
 /** 359.3.d with no script: the spell has no effect and goes to the Trash (by the chain). */
@@ -18,12 +19,15 @@ export const noSpellEffect: SpellResolver = () => {};
 export const DEFAULT_RULES: EngineRules = Object.freeze({
   resolveSpell: noSpellEffect,
   itemTypes: PLAY_ITEM_TYPES,
+  effectProviders: Object.freeze([]),
 });
 
 export interface EngineRulesInput {
   readonly resolveSpell?: SpellResolver;
   /** Extra Chain Item types; a built-in one cannot be replaced. */
   readonly itemTypes?: Readonly<Record<string, ChainItemHandler>>;
+  /** The passive-effect providers (`layers.ts`), in order. */
+  readonly effectProviders?: readonly EffectProvider[];
 }
 
 /** The default rules with `input` on top. Replacing a built-in item type is an engine bug. */
@@ -37,5 +41,6 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
   return Object.freeze({
     resolveSpell: input.resolveSpell ?? noSpellEffect,
     itemTypes: Object.freeze({ ...PLAY_ITEM_TYPES, ...extra }),
+    effectProviders: Object.freeze([...(input.effectProviders ?? [])]),
   });
 }

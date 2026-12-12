@@ -197,6 +197,8 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
     showdown: null,
     scoredThisTurn: { p1: [], p2: [] },
     replacements: [],
+    effects: [],
+    nextTimestamp: 0,
   };
 
   // 116: each player draws 4, in turn order.

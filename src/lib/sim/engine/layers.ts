@@ -1,0 +1,255 @@
+/**
+ * Continuous effects and the layer resolution of Might (143.2, 475–482).
+ *
+ * A stored effect (`GameState.effects`) is created by a spell or an ability
+ * and added with `addEffect`, which gives it its timestamp (482). Passive
+ * abilities, whose effects depend on the board, are not stored: the functions
+ * of `EngineRules.effectProviders` (the `EFFECT_PROVIDERS` of #24, filled by
+ * Phase 3) derive them from the state on every read.
+ *
+ * `resolveMight` is pure and keeps no cache. It applies the layers in order
+ * (479): 1 Copy and 3 Ability-Altering have no op yet; 2 sets the Base Might
+ * (the latest `setBaseMight` wins); 4 adds and subtracts, increases before
+ * reductions (479.4.e), each group by timestamp. Without conditional effects
+ * no effect can depend on another (480–481), so timestamp order is enough
+ * (482); Phase 3 adds the dependency check of 481.2 with the passives.
+ *
+ * Negative Might is kept (143.2.c.1): `getMight` returns the real value, and
+ * only `mightForReference` turns it into 0 (143.2.c).
+ */
+
+import type { Draft } from "immer";
+import { markCleanup } from "./cleanup";
+import { InternalEngineError } from "./errors";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ContinuousEffect,
+  ContinuousEffectOp,
+  EffectLayer,
+  GameState,
+} from "./types";
+
+/**
+ * Derives the effects of passive abilities from the board (365). They carry a
+ * timestamp of their own (the source's) but are never stored, so a limit in
+ * them is evaluated on every read (479.4.b does not snapshot passives).
+ */
+export type EffectProvider = (
+  state: GameState,
+  defs: CardDefinitionMap,
+) => readonly ContinuousEffect[];
+
+/** The three forms of Might (143.2.a). */
+export interface ResolvedMight {
+  /** The number printed on the card. */
+  readonly printed: number;
+  /** After layer 2 (143.2.a, 479.2). */
+  readonly base: number;
+  /** After layer 4: the unit's "Might" (143.2.a.1). May be negative (143.2.c.1). */
+  readonly effective: number;
+}
+
+/** The layer each op belongs to (479). */
+export function layerOf(op: ContinuousEffectOp): EffectLayer {
+  switch (op.kind) {
+    case "setBaseMight":
+      return 2;
+    case "modifyMight":
+      return 4;
+  }
+}
+
+/** By timestamp, then id, so the order never depends on insertion. */
+function byTimestamp(a: ContinuousEffect, b: ContinuousEffect): number {
+  return a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+/**
+ * How much a `modifyMight` changes `current` Might: its amount, limited by
+ * `min`/`max`. An increase never becomes negative (479.4.c) nor a reduction
+ * positive, and neither grows past its amount.
+ */
+function limitedAmount(op: Extract<ContinuousEffectOp, { kind: "modifyMight" }>, current: number) {
+  let result = current + op.amount;
+  if (op.max !== undefined) result = Math.min(result, op.max);
+  if (op.min !== undefined) result = Math.max(result, op.min);
+  const delta = result - current;
+  return op.amount >= 0
+    ? Math.min(op.amount, Math.max(0, delta))
+    : Math.max(op.amount, Math.min(0, delta));
+}
+
+/** The amount a layer-4 effect applies to `current` Might: its snapshot, if it has one. */
+function amountOf(effect: ContinuousEffect, current: number): number {
+  if (effect.op.kind !== "modifyMight") return 0;
+  if (effect.snapshot !== undefined) return effect.snapshot;
+  return limitedAmount(effect.op, current);
+}
+
+function printedMight(state: GameState, defs: CardDefinitionMap, id: CardInstanceId): number {
+  const instance = Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
+  if (!instance) throw new InternalEngineError(`resolveMight: unknown card ${id}`);
+  const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
+  if (!def) {
+    throw new InternalEngineError(`resolveMight: no definition ${instance.defId} for ${id}`);
+  }
+  return def.might ?? 0;
+}
+
+/** The stored and provided effects on `id`, checked against their layer. */
+function effectsOn(
+  state: GameState,
+  defs: CardDefinitionMap,
+  id: CardInstanceId,
+  providers: readonly EffectProvider[],
+): ContinuousEffect[] {
+  const all = [...state.effects, ...providers.flatMap((provide) => provide(state, defs))];
+  const on = all.filter((effect) => effect.target === id);
+  for (const effect of on) {
+    if (effect.layer !== layerOf(effect.op)) {
+      throw new InternalEngineError(
+        `Effect ${effect.id}: ${effect.op.kind} belongs to layer ${layerOf(effect.op)}, not ${effect.layer}`,
+      );
+    }
+  }
+  return on;
+}
+
+/**
+ * The printed, Base and Effective Might of `id` (143.2.a), through the layers
+ * of 479. Pure: it reads the state and changes nothing.
+ */
+export function resolveMight(
+  state: GameState,
+  defs: CardDefinitionMap,
+  id: CardInstanceId,
+  providers: readonly EffectProvider[] = [],
+): ResolvedMight {
+  const printed = printedMight(state, defs, id);
+  const effects = effectsOn(state, defs, id, providers).sort(byTimestamp);
+  const inLayer = (layer: EffectLayer) => effects.filter((effect) => effect.layer === layer);
+
+  // Layer 1 (Copy, 479.1) and layer 3 (Ability-Altering, 479.3): no op yet.
+  // Layer 2 (479.2): the latest Base Might set wins.
+  let base = printed;
+  for (const effect of inLayer(2)) {
+    if (effect.op.kind === "setBaseMight") base = effect.op.value;
+  }
+
+  // Layer 4 (479.4): increases first, then reductions (479.4.e), by timestamp.
+  const arithmetic = inLayer(4);
+  const isIncrease = (effect: ContinuousEffect) =>
+    effect.op.kind === "modifyMight" && effect.op.amount >= 0;
+  let effective = base;
+  for (const effect of [
+    ...arithmetic.filter(isIncrease),
+    ...arithmetic.filter((e) => !isIncrease(e)),
+  ]) {
+    effective += amountOf(effect, effective);
+  }
+  return { printed, base, effective };
+}
+
+/** A unit's Might: its real Effective Might, which may be negative (143.2.a.1, 143.2.c.1). */
+export function getMight(
+  state: GameState,
+  defs: CardDefinitionMap,
+  id: CardInstanceId,
+  providers: readonly EffectProvider[] = [],
+): number {
+  return resolveMight(state, defs, id, providers).effective;
+}
+
+/** 143.2.c: the Might spells, abilities and Combat read: a negative Might counts as 0. */
+export function mightForReference(
+  state: GameState,
+  defs: CardDefinitionMap,
+  id: CardInstanceId,
+  providers: readonly EffectProvider[] = [],
+): number {
+  return Math.max(0, getMight(state, defs, id, providers));
+}
+
+/** A continuous effect to add: `addEffect` gives it its id, timestamp, layer and snapshot. */
+export interface NewContinuousEffect {
+  readonly sourceId: CardInstanceId;
+  readonly target: CardInstanceId;
+  readonly op: ContinuousEffectOp;
+  readonly duration: ContinuousEffect["duration"];
+}
+
+/**
+ * Store a continuous effect created by a spell or an ability (not a passive:
+ * those come from `effectProviders`). It gets the next timestamp (482); a
+ * limited `modifyMight` gets its amount fixed now, against the unit's current
+ * Might (479.4.b). Marks a Cleanup, since the change may make damage lethal
+ * (142.4.b). Returns the stored effect.
+ */
+export function addEffect(
+  draft: Draft<GameState>,
+  defs: CardDefinitionMap,
+  input: NewContinuousEffect,
+  providers: readonly EffectProvider[] = [],
+): ContinuousEffect {
+  const state = draft as GameState;
+  if (!Object.hasOwn(state.cards, input.target)) {
+    throw new InternalEngineError(`addEffect: unknown target ${input.target}`);
+  }
+  const timestamp = state.nextTimestamp;
+  const { op } = input;
+  const limited = op.kind === "modifyMight" && (op.min !== undefined || op.max !== undefined);
+  const snapshot = limited
+    ? limitedAmount(op, getMight(state, defs, input.target, providers))
+    : undefined;
+  const effect: ContinuousEffect = {
+    id: `effect:${timestamp}`,
+    timestamp,
+    sourceId: input.sourceId,
+    target: input.target,
+    layer: layerOf(op),
+    op,
+    duration: input.duration,
+    ...(snapshot === undefined ? {} : { snapshot }),
+  };
+  draft.effects.push(effect);
+  draft.nextTimestamp = timestamp + 1;
+  markCleanup(draft, "effectAdded");
+  return effect;
+}
+
+/** Remove the stored effects with `duration`; returns whether any went. */
+function expire(draft: Draft<GameState>, duration: ContinuousEffect["duration"]): boolean {
+  const kept = draft.effects.filter((effect) => effect.duration !== duration);
+  if (kept.length === draft.effects.length) return false;
+  draft.effects = kept;
+  return true;
+}
+
+/** 317.2.c: every "this turn" effect expires (Ending Special Cleanup). */
+export function expireThisTurnEffects(draft: Draft<GameState>): boolean {
+  return expire(draft, "thisTurn");
+}
+
+/**
+ * 468.7.c: every "this combat" effect expires at the end of the Combat. For
+ * the Resolution Step to call; returns whether any effect went.
+ */
+export function expireThisCombatEffects(draft: Draft<GameState>): boolean {
+  return expire(draft, "thisCombat");
+}
+
+/**
+ * Remove the stored effects whose target is no longer on the board: it left
+ * and became a new object (124), which the effect does not follow. Returns
+ * whether any went.
+ */
+export function removeEffectsOffBoard(
+  draft: Draft<GameState>,
+  onBoard: (id: CardInstanceId) => boolean,
+): boolean {
+  const kept = draft.effects.filter((effect) => onBoard(effect.target));
+  if (kept.length === draft.effects.length) return false;
+  draft.effects = kept;
+  return true;
+}
