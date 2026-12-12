@@ -78,7 +78,7 @@ describe("legalIntents: standardMove (144)", () => {
   /** p1: two ready units and an exhausted one in the Base, one ready unit at the first battlefield. */
   function board() {
     const base = buildState({
-      p1: { base: [m(1), m(2), m(3), m(1)], hand: ["t-action"] },
+      p1: { base: [m(1), m(2), m(3), m(1)], hand: ["t-action"], runes: ["a-rune-fury"] },
       p2: { base: [m(2)] },
     });
     const [u1, u2, tired, away] = base.players.p1.base as [
@@ -121,6 +121,7 @@ describe("legalIntents: standardMove (144)", () => {
     expect(types(accepted(state, "p1"))).toEqual([
       "endTurn",
       "playCard",
+      "activateRune",
       "standardMove",
       "concede",
     ]);
@@ -239,10 +240,10 @@ describe("legalIntents with a Combat Damage decision pending (412, 467.2.c)", ()
     const answers = accepted(state, "p1").flatMap((i) => (i.type === "decide" ? [i.answer] : []));
     expect(answers).toEqual([
       { [d1]: 2, [d2]: 1 },
-      { [d1]: 2, [d3]: 1 },
       { [d2]: 2, [d1]: 1 },
-      { [d2]: 2, [d3]: 1 },
       { [d3]: 2, [d1]: 1 },
+      { [d1]: 2, [d3]: 1 },
+      { [d2]: 2, [d3]: 1 },
       { [d3]: 2, [d2]: 1 },
     ]);
     const option = state.pendingDecision!.options[0] as unknown as CombatDamageOption;

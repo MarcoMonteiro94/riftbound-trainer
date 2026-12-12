@@ -4,7 +4,7 @@
  * Out working together. At every step each legal intent of both seats must be
  * accepted by `applyIntent`, exactly one seat may act, and conservation holds.
  *
- * The bot prefers, in order: answering a decision (the first candidate),
+ * The bot prefers, in order: answering a decision (the candidates in turn),
  * the setup intents, a Standard Move to a battlefield it does not control
  * (the biggest group first), playing a unit, then passing (passFocus,
  * passPriority or endTurn).
@@ -46,7 +46,10 @@ const PASSES = new Set<IntentInput["type"]>(["passFocus", "passPriority", "endTu
 /** The bot's pick for `seat`, or null when it has nothing but `concede`. */
 function botPick(state: GameState, intents: readonly IntentInput[]): IntentInput | null {
   const first = (type: IntentInput["type"]) => intents.find((intent) => intent.type === type);
-  const setup = first("decide") ?? first("mulligan") ?? first("startGame");
+  // A decision: the candidates in turn (by seq), so every kind of answer gets played.
+  const decides = intents.filter((intent) => intent.type === "decide");
+  if (decides.length > 0) return decides[state.seq % decides.length]!;
+  const setup = first("mulligan") ?? first("startGame");
   if (setup) return setup;
 
   // A Standard Move to a battlefield the bot does not control, the biggest group first.
@@ -161,7 +164,7 @@ describe("smoke: bot play until victory (323.1, 474, 487)", () => {
       return hashState(state);
     });
     expect(hashes).toEqual(SEEDS.map((seed) => hashState(play(seed).state)));
-    expect(hashes).toEqual(["d3cfefc8db60ffac", "4d26aff741aa54dc", "be47f33ceb8bddb2"]);
+    expect(hashes).toEqual(["d3cfefc8db60ffac", "52f584b0436541cb", "be47f33ceb8bddb2"]);
   });
 });
 

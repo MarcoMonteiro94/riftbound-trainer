@@ -57,6 +57,17 @@ describe("assignmentCandidates (467.2.c)", () => {
     expect(assignmentCandidates(7, targets)).toEqual(candidates);
   });
 
+  it("varies which unit dies first, even with many targets of one priority", () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    const targets = ids.map((id) => t(id, 2));
+    const firsts = assignmentCandidates(1, targets).map((c) => Object.keys(c));
+    expect(firsts).toEqual(ids.slice(0, MAX_ASSIGNMENT_CANDIDATES).map((id) => [id]));
+    const killed = assignmentCandidates(3, targets).map(
+      (c) => Object.entries(c).find(([, amount]) => amount === 2)![0],
+    );
+    expect(new Set(killed).size).toBe(MAX_ASSIGNMENT_CANDIDATES);
+  });
+
   it("leaves units that can't be dealt damage out of the lethal order", () => {
     const targets = [t("a", 2), t("immune", null), t("b", 2)];
     for (const candidate of assignmentCandidates(3, targets)) {
