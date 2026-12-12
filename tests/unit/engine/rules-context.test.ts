@@ -173,6 +173,21 @@ function engineSources(dir = ENGINE_DIR): { file: string; text: string }[] {
  */
 const KNOWN_REGISTRIES = new Set(["decisions.ts"]);
 
+/** `const NAME` with an optional type annotation (which may contain `=>`), up to its `=`. */
+const CONST_DECL = String.raw`^(?:export\s+)?const\s+\w+(?:\s*:(?:[^=]|=>)+)?\s*=\s*`;
+const REGISTRY_PATTERNS = [
+  /^(?:export\s+)?(?:let|var)\s/,
+  // An empty collection to fill at runtime; a Map/Set of fixed values is a table.
+  new RegExp(CONST_DECL + String.raw`new\s+(?:Map|Set|WeakMap|WeakSet)(?:<.*>)?\(\s*\)`),
+  new RegExp(CONST_DECL + String.raw`(?:\{\s*\}|\[\s*\]|Object\.create\(null\))`),
+  /^export\s+function\s+register[A-Z]\w*\s*[<(]/,
+];
+
+/** The top-level lines of `text` that look like a mutable registry. */
+function registryLines(text: string): string[] {
+  return text.split("\n").filter((line) => REGISTRY_PATTERNS.some((re) => re.test(line)));
+}
+
 describe("engine purity: no module-level registry (#47)", () => {
   const sources = engineSources();
 
@@ -181,21 +196,34 @@ describe("engine purity: no module-level registry (#47)", () => {
   });
 
   it.each(sources.map((s) => [s.file, s.text] as const))(
-    "%s has no module-level let, Map/Set or empty object registry",
+    "%s has no module-level let/var, empty collection or register function",
     (file, text) => {
       if (KNOWN_REGISTRIES.has(file)) return;
-      const offending = text.split("\n").filter(
-        (line) =>
-          /^(export\s+)?let\s/.test(line) ||
-          // An empty Map/Set to fill at runtime; a Set of fixed values is a table.
-          /^(export\s+)?const\s+\w+(\s*:[^=]+)?=\s*new\s+(Map|Set|WeakMap|WeakSet)(<.*>)?\(\s*\)/.test(
-            line,
-          ) ||
-          /^(export\s+)?const\s+\w+(\s*:[^=]+)?=\s*\{\s*\};?\s*$/.test(line),
-      );
-      expect(offending).toEqual([]);
+      expect(registryLines(text)).toEqual([]);
     },
   );
+
+  it("the check catches the usual shapes of a registry", () => {
+    const registries = [
+      "let resolver: SpellResolver | null = null;",
+      "export var handlers = [];",
+      "const REGISTRY = new Map<string, Handler>();",
+      "export const H = new Set<string>();",
+      "const H = {};",
+      "const H: Record<string, (d: Draft) => void> = {};",
+      "const H = {} as Record<string, Handler>;",
+      "const H: Handler[] = [];",
+      "const H = Object.create(null);",
+      "export function registerThing(type: string, handler: Handler): () => void {",
+    ];
+    for (const line of registries) expect(registryLines(line)).toEqual([line]);
+    const tables = [
+      "const OWNER_ONLY: ReadonlySet<ZoneName> = new Set([",
+      "export const PLAY_ITEM_TYPES: Readonly<Record<string, H>> = Object.freeze({",
+      "  let local = 0;",
+    ];
+    for (const line of tables) expect(registryLines(line)).toEqual([]);
+  });
 
   it("has no registerSpellResolver or registerChainItemType", () => {
     for (const { text } of sources) {

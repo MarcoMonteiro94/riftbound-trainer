@@ -19,6 +19,7 @@
 
 import { checkIntent } from "./apply-intent";
 import type { EngineRules } from "./chain";
+import { DEFAULT_RULES } from "./rules";
 import { MAX_MULLIGAN } from "./config";
 import type { IntentInput, RuneActivation } from "./intents";
 import { totalCost } from "./play";
@@ -38,7 +39,7 @@ export function legalIntents(
   state: GameState,
   seat: Seat,
   defs: CardDefinitionMap,
-  rules?: EngineRules,
+  rules: EngineRules = DEFAULT_RULES,
 ): IntentInput[] {
   if (state.status.kind === "finished") return [];
   const candidates: IntentInput[] = [
