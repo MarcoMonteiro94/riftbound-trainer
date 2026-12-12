@@ -331,53 +331,50 @@ describe("visibleCards", () => {
 });
 
 describe("resolveHandles", () => {
-  it("passes real visible ids through and maps the seat's own handles back", () => {
-    const state = richState();
-    const view = projectState(state, "p1");
-    const intent = {
-      type: "concede",
-      seat: "p1",
-      probe: [view.players.p1.mainDeck[1], view.players.p1.hand[0]],
+  const probe = (state: GameState, seat: Seat, value: unknown) =>
+    resolveHandles(state, seat, { type: "concede", seat, probe: value } as never) as unknown as {
+      probe: unknown;
     };
-    const resolved = resolveHandles(state, "p1", intent as never) as unknown as typeof intent;
-    expect(resolved.probe).toEqual([state.players.p1.mainDeck[1], state.players.p1.hand[0]]);
-  });
-
-  it("rejects a handle of the other seat", () => {
-    const state = richState();
-    const intent = { type: "concede", seat: "p1", probe: "?p2:hand:0" };
-    expect(() => resolveHandles(state, "p1", intent as never)).toThrow(IllegalIntentError);
-  });
-
-  it("rejects an unknown handle", () => {
-    const state = richState();
-    const intent = { type: "concede", seat: "p1", probe: "?p1:hand:99" };
-    expect(() => resolveHandles(state, "p1", intent as never)).toThrow(/Unknown card reference/);
-  });
-
-  it("rejects a real id the seat cannot see, so ids cannot be probed", () => {
-    const state = richState();
-    const intent = { type: "concede", seat: "p1", probe: state.players.p2.hand[0] };
+  const rejectedAs = (fn: () => unknown) => {
     try {
-      resolveHandles(state, "p1", intent as never);
-      expect.unreachable();
+      fn();
     } catch (error) {
       expect(error).toBeInstanceOf(IllegalIntentError);
-      expect((error as IllegalIntentError).code).toBe("invalid_reference");
+      return { code: (error as IllegalIntentError).code, message: (error as Error).message };
     }
+    throw new Error("expected a rejection");
+  };
+
+  it("passes real visible ids through", () => {
+    const state = richState();
+    const own = [state.players.p2.hand[0], state.players.p1.base[0], facedownOf(state)];
+    expect(probe(state, "p2", own).probe).toEqual(own);
   });
 
-  it("rejects the handle of a facedown card the seat owns but does not control", () => {
+  it.each([
+    ["the opponent's hand", "?p2:hand:0"],
+    ["the seat's own (secret) deck", "?p1:mainDeck:1"],
+    ["an unknown position", "?p1:hand:99"],
+    ["the opponent's facedown card", "?p2:facedown.1:0"],
+  ])("rejects a handle of %s", (_label, handle) => {
+    expect(rejectedAs(() => probe(richState(), "p1", handle)).code).toBe("invalid_reference");
+  });
+
+  it("does not resolve a relabelled reference to a different card", () => {
     const state = richState();
-    const real = facedownOf(state);
-    const lent: GameState = {
-      ...state,
-      cards: { ...state.cards, [real]: { ...state.cards[real]!, owner: "p1" } },
-    };
-    const handle = facedownOf(projectState(lent, "p1"));
-    expect(handle).toBe("?p1:facedown.1:0");
-    const intent = { type: "concede", seat: "p1", probe: handle };
-    expect(() => resolveHandles(lent, "p1", intent as never)).toThrow(IllegalIntentError);
+    const deep = { ...state, choose: state.players.p1.mainDeck[1] } as GameState;
+    const label = (projectState(deep, "p1") as GameState & { choose: string }).choose;
+    expect(isHandle(label)).toBe(true);
+    expect(() => probe(deep, "p1", label)).toThrow(IllegalIntentError);
+  });
+
+  it("rejects a hidden real id exactly like an id that does not exist", () => {
+    const state = richState();
+    const hidden = rejectedAs(() => probe(state, "p1", state.players.p2.hand[0]));
+    const retired = rejectedAs(() => probe(state, "p1", "c999"));
+    expect(hidden.code).toBe("invalid_reference");
+    expect(retired.code).toBe(hidden.code);
+    expect(hidden.message.replace(/c\d+/, "")).toBe(retired.message.replace(/c\d+/, ""));
   });
 
   it("leaves an intent with no card references unchanged", () => {

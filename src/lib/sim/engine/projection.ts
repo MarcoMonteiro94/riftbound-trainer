@@ -9,7 +9,8 @@
  * ## Visibility for viewer V
  *
  * - **Secret (hidden from everyone):** both Main Decks (108.4.e) and both
- *   Rune Decks (108.5.d), V's own included. Their sizes stay public (108.4.d).
+ *   Rune Decks (108.5.d), V's own included. The Main Deck size is public
+ *   (108.4.d); the Rune Deck keeps its length in the projection too.
  * - **Private:** a hand is seen only by its owner (108.7.c); its size is
  *   public (108.7.e). A facedown card is seen only by its controller
  *   (107.3.f); the occupied Facedown Zone stays visible to both.
@@ -241,27 +242,35 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   return { ...swept, cards };
 }
 
+/** Shape of a real card instance id (see `mintInstanceId`). */
+const INSTANCE_ID = /^c\d+$/;
+
 /**
- * Server side: map the handles in an intent `seat` submitted against its view
- * of `state` back to real ids. Only handles of the seat's own zones resolve;
- * an unknown or foreign handle, or a real id the seat cannot see, is
- * rejected as `invalid_reference` (so ids cannot be probed by guessing).
+ * Server side: check the card references in an intent `seat` submitted
+ * against its view of `state`, and map them back to real ids. `seat` must be
+ * the authenticated seat, not the one the intent claims.
+ *
+ * No handle resolves yet: every zone a seat can name a card in is either
+ * visible to it or Secret (both decks, 108.4.e, 108.5.d), so a handle is
+ * always rejected. Relabelled references share the handle format and are not
+ * positions, so when a later phase lets a seat pick from a hidden zone (deck
+ * search, Phase 3) it needs its own positional namespace here.
+ *
+ * A real id the seat cannot see is rejected exactly like an id that does not
+ * exist, as `invalid_reference`, so probing an id tells nothing about where
+ * that card is or whether it still exists.
  */
 export function resolveHandles(state: GameState, seat: Seat, intent: IntentInput): IntentInput {
   const view = buildView(state, seat);
-  const invalid = (message: string): never => {
-    throw new IllegalIntentError("invalid_reference", message, intent);
-  };
   const resolve = (value: unknown): unknown => {
     if (typeof value === "string") {
-      if (isHandle(value)) {
-        const real = view.handles.get(value);
-        const zone = real && view.zones.get(view.zoneOf.get(real)!);
-        // Only handles of zones the seat controls (its own decks) resolve.
-        return zone?.controller === seat ? real! : invalid(`Unknown card reference ${value}`);
-      }
-      if (view.allIds.has(value) && !view.visible.has(value as CardInstanceId)) {
-        return invalid(`Card ${value} is not visible to ${seat}`);
+      const reference = isHandle(value) || INSTANCE_ID.test(value) || view.allIds.has(value);
+      if (reference && !view.visible.has(value as CardInstanceId)) {
+        throw new IllegalIntentError(
+          "invalid_reference",
+          `Unknown card reference ${value}`,
+          intent,
+        );
       }
       return value;
     }
