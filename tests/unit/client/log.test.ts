@@ -1,9 +1,11 @@
 /**
- * The turn log formatter (#110): every GameEvent kind becomes a pt-BR line,
+ * The turn log formatter (#110, #150): every GameEvent kind becomes an English
+ * line in the official vocabulary (DESIGN.md),
  * grouped under one header per turn, using only what the viewer's projection
  * shows.
  */
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyIntent,
@@ -67,6 +69,7 @@ function expectClean(entries: readonly LogEntry[]): void {
     expect(entry.text, JSON.stringify(entry)).not.toMatch(BAD_TEXT);
     expect(entry.text, JSON.stringify(entry)).not.toMatch(RAW_ID);
     expect(entry.text.trim(), JSON.stringify(entry)).not.toBe("");
+    expect(entry.text, JSON.stringify(entry)).not.toMatch(PT_BR);
     expect(Number.isInteger(entry.turn)).toBe(true);
   }
 }
@@ -214,7 +217,7 @@ describe("formatEvents: every GameEvent kind", () => {
 
   it("names a played card as printed and refers to it", () => {
     const [entry] = formatEvents([SAMPLES.cardPlayed], { view, defs: DEFS, viewer: "p1" });
-    expect(entry!.text).toBe(`p2 jogou ${DEFS["b-unit-1"]!.name}`);
+    expect(entry!.text).toBe(`Opponent played ${DEFS["b-unit-1"]!.name}`);
     expect(entry!.seat).toBe("p2");
     expect(entry!.cardRefs).toEqual([SAMPLES.cardPlayed.card]);
   });
@@ -248,6 +251,113 @@ describe("formatEvents: zone steps (#49)", () => {
       "p2 queimou 1 carta do baralho",
     ]);
     expect(entries.every((entry) => entry.cardRefs.length === 0)).toBe(true);
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  English, official vocabulary (#150)                              */
+/* ---------------------------------------------------------------- */
+
+/** Every sample as p1 sees it: the sample ids are unknown, so generic nouns. */
+const ENGLISH: { [K in GameEvent["kind"]]: string } = {
+  turnStarted: "Turn 3 · You",
+  phaseStarted: "Main phase",
+  stepStarted: "Scoring step",
+  burnOut: "Opponent burned out: 4 cards went from the trash back to the deck and you gained 1 point",
+  gameEnded: "You won the game",
+  runeActivated: "You recycled a Rune and added 1 Fury Power",
+  cardPlayed: "Opponent played a card",
+  cardsDrawn: "Opponent drew 1 card",
+  mulligan: "You mulliganed 2 cards",
+  decisionRequested: "You must make a decision",
+  decided: "You decided",
+  cleanup: "Combat Cleanup",
+  unitKilled: "Opponent's unit died to lethal damage",
+  battlefieldControlLost: "You lost control of a Battlefield",
+  recalled: "A card returned to Opponent's Base",
+  hiddenRemoved: "Opponent's hidden card at a Battlefield went to the trash",
+  pointsGained: "You gained 2 points",
+  pointsLost: "Opponent lost 1 point",
+  scored: "You conquered a Battlefield and scored",
+  finalPointDenied:
+    "You conquered a Battlefield without having scored every Battlefield and draw instead of the final point",
+  controlEstablished: "Opponent took control of a Battlefield",
+  showdownStaged: "Showdown staged at a Battlefield",
+  showdownStarted: "Showdown at a Battlefield: you have Focus",
+  focusPassed: "You passed Focus to Opponent",
+  showdownEnded: "Showdown at a Battlefield ended",
+  combatStaged: "Combat staged at a Battlefield",
+  combatStarted: "You attacked Opponent at a Battlefield",
+  combatDamageAssigned: "You assigned damage: 2 to a unit and 1 to a unit",
+  damageDealt: "A unit took 3 damage",
+  unitsHealed: "A unit and a unit were healed",
+  combatEnded: "You won the Combat at a Battlefield",
+  unitMoved: "A unit moved from your Base to a Battlefield",
+  controllerChanged: "Opponent took control of a card from you",
+};
+
+const PT_BR =
+  /[À-ÿ]|\b(?:turno|fase|etapa|jogou|comprou|venceu|ganhou|perdeu|moveu|voltou|morreu|carta|cartas|unidade|campo|batalha|runa|ponto|pontos|dano|limpeza|confronto|combate|foco|oponente|uma|para|em|de|do|da|com|sem|foi)\b/i;
+
+describe("formatEvents in English (#150)", () => {
+  const view = projectState(createGame(duelConfig(3), DEFS), "p1");
+  const one = (event: GameEvent, viewer: Seat = "p1") =>
+    formatEvents([event], { view: projectState(createGame(duelConfig(3), DEFS), viewer), defs: DEFS, viewer })[0]!;
+
+  for (const [kind, text] of Object.entries(ENGLISH)) {
+    it(`writes ${kind} as "${text}"`, () => {
+      const event = SAMPLES[kind as GameEvent["kind"]];
+      expect(formatEvents([event], { view, defs: DEFS, viewer: "p1" })[0]!.text).toBe(text);
+    });
+  }
+
+  it("names the seats from the viewer's side", () => {
+    expect(one(SAMPLES.turnStarted, "p2").text).toBe("Turn 3 · Opponent");
+    expect(one(SAMPLES.cardPlayed, "p2").text).toBe(`You played ${DEFS["b-unit-1"]!.name}`);
+    expect(one(SAMPLES.showdownStarted, "p2").text).toBe(
+      "Showdown at a Battlefield: Opponent has Focus",
+    );
+    expect(one(SAMPLES.recalled, "p2").text).toBe("A card returned to your Base");
+    expect(one(SAMPLES.unitKilled, "p2").text).toBe("Your unit died to lethal damage");
+    expect(one({ kind: "mulligan", seat: "p2", count: 0 }, "p2").text).toBe(
+      "You kept your opening hand",
+    );
+    expect(one({ kind: "mulligan", seat: "p2", count: 0 }).text).toBe(
+      "Opponent kept their opening hand",
+    );
+  });
+
+  it("covers the other branches in English", () => {
+    expect(one({ kind: "phaseStarted", turn: 3, phase: "channel" }).text).toBe("Channel phase");
+    expect(
+      one({ kind: "runeActivated", seat: "p1", rune: id("c900"), ability: "exhaust", added: { energy: 2 } })
+        .text,
+    ).toBe("You exhausted a Rune and added 2 Energy");
+    expect(one({ kind: "burnOut", seat: "p1", recycled: 0, pointTo: "p2" }).text).toBe(
+      "You burned out with an empty trash and Opponent gained 1 point",
+    );
+    expect(one({ kind: "gameEnded", winner: "p2", reason: "concede" }).text).toBe(
+      "Opponent won: you conceded",
+    );
+    expect(one({ ...SAMPLES.scored, method: "hold" }).text).toBe(
+      "You held a Battlefield and scored",
+    );
+    expect(one({ ...SAMPLES.cleanup, special: "ending" }).text).toBe("Ending Cleanup");
+    expect(one({ ...SAMPLES.cleanup, special: null }).text).toBe("Cleanup");
+    expect(one({ ...SAMPLES.combatEnded, result: "noResult" }).text).toBe(
+      "The Combat at a Battlefield ended with no winner",
+    );
+    expect(one({ ...SAMPLES.unitsHealed, units: [id("c903")] }).text).toBe("A unit was healed");
+    expect(one({ ...SAMPLES.cardsDrawn, seat: "p1", cards: [id("c1"), id("c2")] }).text).toBe(
+      "You drew 2 cards",
+    );
+  });
+
+  it("leaves no pt-BR string in log.ts", () => {
+    const source = readFileSync(new URL("../../../src/lib/sim/client/log.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/[À-ÿ]/);
+    const literals = source.match(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) ?? [];
+    for (const literal of literals) expect(literal).not.toMatch(PT_BR);
   });
 });
 
@@ -321,7 +431,7 @@ describe("formatEvents on the 10-turn smoke game", () => {
           expect(entry.cardRefs).toEqual(event.cards);
         } else {
           theirs += 1;
-          expect(entry.text).toBe(`${event.seat} comprou 1 carta`);
+          expect(entry.text).toBe("Opponent drew 1 card");
           expect(entry.cardRefs).toEqual([]);
         }
       });
@@ -336,7 +446,7 @@ describe("formatEvents on the 10-turn smoke game", () => {
     )!;
     const entries = formatEvents(batch.events, { view: batch.after, defs: DEFS, viewer: "p1" });
     const draw = entries.find((entry) => entry.kind === "cardsDrawn" && entry.seat === "p2")!;
-    expect(draw.text).toBe("p2 comprou 1 carta");
+    expect(draw.text).toBe("Opponent drew 1 card");
     expect(draw.cardRefs).toEqual([]);
   });
 
@@ -344,7 +454,7 @@ describe("formatEvents on the 10-turn smoke game", () => {
     const hidden = run.state.players.p2.hand[0]!;
     const event: GameEvent = { kind: "recalled", card: hidden, seat: "p2" };
     const [entry] = formatEvents([event], { view: run.state, defs: DEFS, viewer: "p1" });
-    expect(entry!.text).toBe("Uma carta voltou para a base de p2");
+    expect(entry!.text).toBe("A card returned to Opponent's Base");
     expect(entry!.cardRefs).toEqual([]);
   });
 
@@ -356,7 +466,9 @@ describe("formatEvents on the 10-turn smoke game", () => {
         Array.from({ length: TURNS + 1 }, (_, i) => i + 1),
       );
       for (const header of headers) {
-        expect(header.text).toBe(`Turno ${header.turn} — ${header.seat}`);
+        expect(header.text).toBe(
+          `Turn ${header.turn} · ${header.seat === viewer ? "You" : "Opponent"}`,
+        );
       }
 
       const groups = groupLogByTurn(entries);
