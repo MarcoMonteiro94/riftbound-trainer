@@ -6,6 +6,7 @@
  * instances (`CardInstance`) keyed by id in `GameState.cards`; zones hold ids.
  */
 
+import type { ReplacementEffect } from "./replacement";
 import type { RngState } from "./rng";
 
 /* ---------------------------------------------------------------- */
@@ -436,6 +437,11 @@ export interface GameState {
    * per battlefield per turn per player (472). Public.
    */
   readonly scoredThisTurn: Readonly<Record<Seat, readonly CardInstanceId[]>>;
+  /**
+   * The active replacement effects (367–371), applied by `perform`. The rule
+   * interceptors (Burn Out) are not here: they are always active. Public.
+   */
+  readonly replacements: readonly ReplacementEffect[];
 }
 
 /* ---------------------------------------------------------------- */

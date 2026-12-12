@@ -22,6 +22,7 @@ import type { Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
+import { resetReplacementUses } from "./replacement";
 import { channel, emptyRunePools } from "./runes";
 import {
   opponentOf,
@@ -145,6 +146,8 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
   turn.number += 1;
   turn.turnPlayer = seat;
   turn.turnsStarted[seat] += 1;
+  // 371: "N times each turn" replacements start over.
+  resetReplacementUses(draft);
   ctx.events.push({ kind: "turnStarted", number: turn.number, turnPlayer: seat });
 
   setPhase(draft, "awaken", ctx);
