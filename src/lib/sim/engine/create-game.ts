@@ -16,7 +16,9 @@ import {
   type DeckConfig,
   type GameConfigInput,
 } from "./config";
+import type { EngineRules } from "./chain";
 import { drawCards } from "./deck";
+import { DEFAULT_RULES } from "./rules";
 import { GameConfigError } from "./errors";
 import { nextInt, seedRng, shuffle, type RngState } from "./rng";
 import { emptyRunePool } from "./runes";
@@ -66,10 +68,17 @@ function checkDefinitions(seat: Seat, deck: DeckConfig, defs: CardDefinitionMap)
  * (114), a random First Player (115) and 4 cards drawn each (116). The result
  * waits in the mulligan phase for the First Player (117).
  *
+ * `rules` reach the opening draws; today only the built-in Burn Out can apply
+ * there, since a new game has no replacement effect in its state.
+ *
  * Throws a `ZodError` when the config's shape is wrong and a
  * `GameConfigError` when a definition is missing or of the wrong type.
  */
-export function createGame(input: GameConfigInput, defs: CardDefinitionMap): GameState {
+export function createGame(
+  input: GameConfigInput,
+  defs: CardDefinitionMap,
+  rules: EngineRules = DEFAULT_RULES,
+): GameState {
   const config = gameConfigSchema.parse(input);
   for (const seat of SEATS) checkDefinitions(seat, config.players[seat], defs);
 
@@ -205,7 +214,7 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
   // 116: each player draws 4, in turn order.
   return produce(initial, (draft) => {
     for (const seat of [firstPlayer, opponentOf(firstPlayer)]) {
-      drawCards(draft, seat, OPENING_HAND_SIZE);
+      drawCards(draft, seat, OPENING_HAND_SIZE, rules);
     }
   });
 }

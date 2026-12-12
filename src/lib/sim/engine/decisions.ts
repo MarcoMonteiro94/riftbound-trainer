@@ -13,9 +13,11 @@
  * a choice of one is skipped, but nothing reacts to the act of choosing, so
  * the result is the same.
  *
- * Kinds live in a registry (`DECISION_KINDS`), like chain item types. The
- * engine registers `chooseBattlefield` (323.11, 323.12, 463.1); card choices,
- * targets and modes (Phase 3) register their own kinds.
+ * Kinds travel in `EngineRules.decisionKinds`, like chain item types, never
+ * in module state. The built-in ones (`DECISION_KINDS`, `rules.ts`) are
+ * `chooseBattlefield` (323.11, 323.12, 463.1) and the Combat Damage
+ * assignment (467.2.c); card choices, targets and modes (Phase 3) add their
+ * own through `engineRules`.
  */
 
 import type { Draft } from "immer";
@@ -39,8 +41,8 @@ export interface DecisionContext {
   readonly defs: CardDefinitionMap;
   /** Where the continuation pushes the events it produces. */
   readonly events: GameEvent[];
-  /** The rules of this call; `DEFAULT_RULES` when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call: the decision kinds and battlefield choices among them. */
+  readonly rules: EngineRules;
 }
 
 export interface ResumeContext extends DecisionContext {
@@ -72,32 +74,9 @@ export interface DecisionKind<A = unknown> {
   readonly candidates?: (state: GameState, decision: PendingDecision) => readonly A[];
 }
 
-/** The registered decision kinds. Written only by `registerDecisionKind`. */
-const KINDS: Record<string, DecisionKind> = {};
-
-/** The registered decision kinds, by name (read-only view). */
-export const DECISION_KINDS: Readonly<Record<string, DecisionKind>> = KINDS;
-
-/**
- * Register a decision kind and return a function that removes it.
- * Registering the same kind again is a no-op (module reloads); a different
- * kind under a registered name is an engine bug.
- */
-export function registerDecisionKind<A>(name: string, kind: DecisionKind<A>): () => void {
-  const entry = kind as DecisionKind;
-  const existing = Object.hasOwn(KINDS, name) ? KINDS[name] : undefined;
-  if (existing !== undefined && existing !== entry) {
-    throw new InternalEngineError(`Decision kind ${name} is already registered`);
-  }
-  KINDS[name] = entry;
-  return () => {
-    if (KINDS[name] === entry) delete KINDS[name];
-  };
-}
-
-/** The kind registered as `name`; an unknown one is an engine bug. */
-export function decisionKind(name: string): DecisionKind {
-  const kind = Object.hasOwn(KINDS, name) ? KINDS[name] : undefined;
+/** The kind named `name` in `rules`; an unknown one is an engine bug. */
+export function decisionKind(name: string, rules: EngineRules): DecisionKind {
+  const kind = Object.hasOwn(rules.decisionKinds, name) ? rules.decisionKinds[name] : undefined;
   if (!kind) throw new InternalEngineError(`No decision kind ${name}`);
   return kind;
 }
@@ -119,7 +98,7 @@ export function requestDecision(
   ctx: DecisionContext,
   resume: DecisionData = {},
 ): PendingDecision | null {
-  const handler = decisionKind(kind);
+  const handler = decisionKind(kind, ctx.rules);
   if (draft.pendingDecision !== null) {
     throw new InternalEngineError(
       `Cannot ask for ${kind}: decision ${draft.pendingDecision.id} is still pending`,
@@ -170,49 +149,25 @@ export type BattlefieldChoiceHandler = (
   ctx: ResumeContext,
 ) => void;
 
-const BATTLEFIELD_CHOICES: Record<string, BattlefieldChoiceHandler> = {};
-
-/**
- * Register what a `chooseBattlefield` decision with `resume.purpose ===
- * purpose` continues with (starting a Showdown, a Combat), and return a
- * function that removes it.
- */
-export function registerBattlefieldChoice(
-  purpose: string,
-  handler: BattlefieldChoiceHandler,
-): () => void {
-  const existing = Object.hasOwn(BATTLEFIELD_CHOICES, purpose)
-    ? BATTLEFIELD_CHOICES[purpose]
-    : undefined;
-  if (existing !== undefined && existing !== handler) {
-    throw new InternalEngineError(`Battlefield choice ${purpose} is already registered`);
-  }
-  BATTLEFIELD_CHOICES[purpose] = handler;
-  return () => {
-    if (BATTLEFIELD_CHOICES[purpose] === handler) delete BATTLEFIELD_CHOICES[purpose];
-  };
-}
-
 /**
  * 323.11, 323.12, 463.1: "the Turn Player chooses one of those Battlefields".
- * The options are battlefield ids; `resume.purpose` names the registered
- * continuation (`registerBattlefieldChoice`).
+ * The options are battlefield ids; `resume.purpose` names the continuation
+ * in `EngineRules.battlefieldChoices` (starting a Showdown, a Combat).
  */
-export const chooseBattlefield: DecisionKind<CardInstanceId> = {
+export const chooseBattlefield: DecisionKind<CardInstanceId> = Object.freeze<
+  DecisionKind<CardInstanceId>
+>({
   answerSchema: cardInstanceIdSchema,
   isLegal: (state, decision, answer) =>
     decision.options.includes(answer) && state.battlefields.some((bf) => bf.card === answer),
   resume: (draft, battlefield, ctx) => {
     const purpose = ctx.decision.resume.purpose;
+    const choices = ctx.rules.battlefieldChoices;
     const handler =
-      typeof purpose === "string" && Object.hasOwn(BATTLEFIELD_CHOICES, purpose)
-        ? BATTLEFIELD_CHOICES[purpose]
-        : undefined;
+      typeof purpose === "string" && Object.hasOwn(choices, purpose) ? choices[purpose] : undefined;
     if (!handler) {
-      throw new InternalEngineError(`No battlefield choice registered for ${String(purpose)}`);
+      throw new InternalEngineError(`No battlefield choice for ${String(purpose)}`);
     }
     handler(draft, battlefield, ctx);
   },
-};
-
-registerDecisionKind("chooseBattlefield", chooseBattlefield);
+});

@@ -4,15 +4,16 @@ import {
   applyIntent,
   assertConservation,
   drawCards,
+  engineRules,
   InternalEngineError,
   MAX_REPLACEMENT_DEPTH,
   moveCard,
   opponentOf,
   perform,
-  registerReplacementKind,
   shuffle,
   type CardInstanceId,
   type ExecutedEvent,
+  type EngineRules,
   type GameEvent,
   type GameState,
   type ReplaceableEvent,
@@ -26,14 +27,18 @@ import { DEFS, makeState } from "./fixtures";
 /*  Helpers                                                         */
 /* ---------------------------------------------------------------- */
 
-const cleanups: (() => void)[] = [];
+/** The replacement kinds a test adds (`fakeKind`); cleared after each test. */
+let extraKinds: Record<string, ReplacementKind> = {};
 afterEach(() => {
-  while (cleanups.length > 0) cleanups.pop()!();
+  extraKinds = {};
 });
 
-/** Register a fake kind for this test only. */
+/** The rules of the current test: the default ones plus its fake kinds. */
+const rules = (): EngineRules => engineRules({ replacementKinds: extraKinds });
+
+/** Add a fake kind for this test only. */
 function fakeKind(name: string, kind: ReplacementKind): void {
-  cleanups.push(registerReplacementKind(name, kind));
+  extraKinds = { ...extraKinds, [name]: kind };
 }
 
 const isDraw = (event: ReplaceableEvent) =>
@@ -76,7 +81,11 @@ function draw(state: GameState, seat: Seat, count: number) {
   let executed: ExecutedEvent[] = [];
   const events: GameEvent[] = [];
   const next = produce(state, (draft) => {
-    executed = perform(draft, { kind: "takeFromMainDeck", seat, count, to: "hand" }, { events });
+    executed = perform(
+      draft,
+      { kind: "takeFromMainDeck", seat, count, to: "hand" },
+      { rules: rules(), events },
+    );
   });
   return { state: next, executed, events };
 }
@@ -148,7 +157,7 @@ describe("Burn Out through the replacement pipeline (432, 369.2)", () => {
       const newEvents: GameEvent[] = [];
       let newDrawn: CardInstanceId[] = [];
       const actual = produce(state, (draft) => {
-        newDrawn = drawCards(draft, "p1", count, newEvents);
+        newDrawn = drawCards(draft, "p1", count, rules(), newEvents);
       });
       expect(actual).toEqual(expected);
       expect(newEvents).toEqual(oldEvents);
@@ -249,7 +258,11 @@ describe("perform and 370.2", () => {
     expect(() =>
       produce(state, (draft) => {
         target = draft;
-        perform(draft, { kind: "takeFromMainDeck", seat: "p1", count: 1, to: "hand" });
+        perform(
+          draft,
+          { kind: "takeFromMainDeck", seat: "p1", count: 1, to: "hand" },
+          { rules: rules() },
+        );
       }),
     ).toThrow(InternalEngineError);
     expect(replace).toHaveBeenCalledTimes(MAX_REPLACEMENT_DEPTH);
@@ -287,7 +300,7 @@ describe("perform and 370.2", () => {
     const state = withEffects(makeState(), effect("mill", "test:mill"));
     let drawn: CardInstanceId[] = [];
     const after = produce(state, (draft) => {
-      drawn = drawCards(draft, "p1", 1);
+      drawn = drawCards(draft, "p1", 1, rules());
     });
     expect(drawn).toEqual([]);
     expect(after.players.p1.trash).toHaveLength(1);
@@ -297,12 +310,16 @@ describe("perform and 370.2", () => {
   it("events with no executor yet throw instead of being skipped", () => {
     expect(() =>
       produce(makeState(), (draft) => {
-        perform(draft, {
-          kind: "enterBoard",
-          card: "c1" as CardInstanceId,
-          exhausted: false,
-          location: { kind: "base", seat: "p1" },
-        });
+        perform(
+          draft,
+          {
+            kind: "enterBoard",
+            card: "c1" as CardInstanceId,
+            exhausted: false,
+            location: { kind: "base", seat: "p1" },
+          },
+          { rules: rules() },
+        );
       }),
     ).toThrow(InternalEngineError);
   });
@@ -323,7 +340,7 @@ describe("replacing with nothing (370.1.a.1) and once each turn (371)", () => {
     const events: GameEvent[] = [];
     let drawn: CardInstanceId[] = [];
     const after = produce(state, (draft) => {
-      drawn = drawCards(draft, "p1", 1, events);
+      drawn = drawCards(draft, "p1", 1, rules(), events);
     });
     expect(drawn).toEqual([]);
     expect(after.players.p1).toEqual(state.players.p1);
@@ -355,7 +372,7 @@ describe("replacing with nothing (370.1.a.1) and once each turn (371)", () => {
 
     // Turn 2 (p2): the counter starts over, so p2's Draw Phase draw is skipped.
     const p2Hand = second.state.players.p2.hand;
-    const turn2 = applyIntent(second.state, { type: "endTurn", seat: "p1" }, DEFS).state;
+    const turn2 = applyIntent(second.state, { type: "endTurn", seat: "p1" }, DEFS, rules()).state;
     expect(turn2.turn).toMatchObject({ turnPlayer: "p2", phase: "main" });
     expect(turn2.players.p2.hand).toEqual(p2Hand);
     expect(turn2.replacements[0]!.uses).toEqual({ perTurn: 1, usedThisTurn: 1 });

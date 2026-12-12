@@ -12,13 +12,13 @@
  * control of the battlefield to the only player with units there (348.2.a).
  *
  * Combat Showdowns (348.1, 323.13) belong to Combat (`combat.ts`); "start of showdown"
- * effects are Phase 3 (`SHOWDOWN_HOOKS.start`).
+ * effects are Phase 3 (`EngineRules.showdown.start`).
  */
 
 import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { closeCombatShowdown } from "./combat";
-import { registerBattlefieldChoice, requestDecision } from "./decisions";
+import { requestDecision } from "./decisions";
 import { InternalEngineError } from "./errors";
 import { establishControl } from "./scoring";
 import {
@@ -36,8 +36,8 @@ export interface ShowdownContext {
   readonly defs: CardDefinitionMap;
   /** Where the Showdown pushes the events it produces. */
   readonly events: GameEvent[];
-  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call (Showdown and Combat hooks, decision kinds). */
+  readonly rules: EngineRules;
 }
 
 export type ShowdownHook = (
@@ -46,14 +46,18 @@ export type ShowdownHook = (
   ctx: ShowdownContext,
 ) => void;
 
-/**
- * Hooks around a Showdown, always called through this object so tests can
- * replace them, like `SCORE_HOOKS`. `start`: "start of showdown" effects
- * (Phase 3).
- */
-export const SHOWDOWN_HOOKS: { start: ShowdownHook } = {
-  start: () => {},
-};
+/** The hooks around a Showdown, part of `EngineRules`. */
+export interface ShowdownRules {
+  /** "Start of showdown" effects (Phase 3). */
+  readonly start: ShowdownHook;
+}
+
+const noShowdownEffect: ShowdownHook = () => {};
+
+/** No Showdown effects: what every call uses unless its rules say otherwise. */
+export const DEFAULT_SHOWDOWN_RULES: ShowdownRules = Object.freeze({
+  start: noShowdownEffect,
+});
 
 /** The `chooseBattlefield` purpose that starts a Showdown (323.11). */
 export const START_SHOWDOWN = "startShowdown";
@@ -137,10 +141,8 @@ export function beginShowdown(
   bf.staged.showdown = false;
   draft.showdown = { battlefield, kind: "nonCombat", focus, focusPasses: [], combat: null };
   ctx.events.push({ kind: "showdownStarted", battlefield, focus });
-  SHOWDOWN_HOOKS.start(draft, battlefield, ctx);
+  ctx.rules.showdown.start(draft, battlefield, ctx);
 }
-
-registerBattlefieldChoice(START_SHOWDOWN, beginShowdown);
 
 /* ---------------------------------------------------------------- */
 /*  Focus (346–347)                                                 */

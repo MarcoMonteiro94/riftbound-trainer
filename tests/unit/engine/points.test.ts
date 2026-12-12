@@ -1,6 +1,7 @@
 import { produce, type Draft } from "immer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_RULES,
   applyIntent,
   CLEANUP_STEPS,
   gainPoints,
@@ -38,7 +39,7 @@ function on<T>(state: GameState, fn: (draft: Draft<GameState>) => T): { state: G
 function nextCleanup(state: GameState): { state: GameState; out: GameEvent[] } {
   return on(state, (draft) => {
     markCleanup(draft, "boardChange");
-    return runTasks(draft, { defs: DEFS });
+    return runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
   });
 }
 
@@ -163,7 +164,7 @@ describe("victory in the Cleanup (323.1, 474)", () => {
     const { state, out } = on(withPoints(8, 3), (draft) => {
       markCleanup(draft, "boardChange");
       markCleanup(draft, "phaseTransition", { special: "ending" });
-      return runTasks(draft, { defs: DEFS });
+      return runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
     });
     expect(later).not.toHaveBeenCalled();
     expect(last).not.toHaveBeenCalled();
@@ -176,7 +177,7 @@ describe("victory in the Cleanup (323.1, 474)", () => {
     const over = on(makeState(), (draft) => winGame(draft, "p1", "concede")).state;
     const { state, out } = on(over, (draft) => {
       draft.pendingTasks.push({ kind: "cleanup", special: null, reasons: ["boardChange"] });
-      return runTasks(draft, { defs: DEFS });
+      return runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
     });
     expect(out).toEqual([]);
     expect(state.pendingTasks).toEqual([]);

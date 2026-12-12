@@ -1,14 +1,16 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   applyIntent,
   canonicalPayment,
   checkIntent,
   createGame,
   decisionId,
+  DEFAULT_RULES,
+  engineRules,
   legalIntents,
-  registerBattlefieldChoice,
   validUnitPlayLocations,
   type CardDefinitionMap,
+  type EngineRules,
   type PlayLocation,
   type RuneActivation,
   type GameState,
@@ -22,10 +24,14 @@ const DEFS = DECK_DEFS;
 
 const types = (intents: readonly IntentInput[]) => [...new Set(intents.map((i) => i.type))];
 
-function expectAllAccepted(state: GameState, seat: Seat): IntentInput[] {
-  const intents = legalIntents(state, seat, DEFS);
+function expectAllAccepted(
+  state: GameState,
+  seat: Seat,
+  rules: EngineRules = DEFAULT_RULES,
+): IntentInput[] {
+  const intents = legalIntents(state, seat, DEFS, rules);
   for (const intent of intents) {
-    expect(() => applyIntent(state, intent, DEFS), JSON.stringify(intent)).not.toThrow();
+    expect(() => applyIntent(state, intent, DEFS, rules), JSON.stringify(intent)).not.toThrow();
   }
   return intents;
 }
@@ -69,8 +75,7 @@ describe("legalIntents in setup", () => {
 });
 
 describe("legalIntents with a pending decision (333–335, 412)", () => {
-  const off = registerBattlefieldChoice("legalIntentsTest", () => {});
-  afterAll(off);
+  const rules = engineRules({ battlefieldChoices: { legalIntentsTest: () => {} } });
   const base = buildState();
   const [bf1, bf2] = base.battlefields.map((bf) => bf.card);
   const state: GameState = {
@@ -86,7 +91,7 @@ describe("legalIntents with a pending decision (333–335, 412)", () => {
   };
 
   it("offers the deciding seat one decide per option, and concede", () => {
-    expect(expectAllAccepted(state, "p1")).toEqual([
+    expect(expectAllAccepted(state, "p1", rules)).toEqual([
       { type: "decide", seat: "p1", decisionId: "dc99", answer: bf1 },
       { type: "decide", seat: "p1", decisionId: "dc99", answer: bf2 },
       { type: "concede", seat: "p1" },
@@ -94,7 +99,7 @@ describe("legalIntents with a pending decision (333–335, 412)", () => {
   });
 
   it("offers the other seat only concede", () => {
-    expect(expectAllAccepted(state, "p2")).toEqual([{ type: "concede", seat: "p2" }]);
+    expect(expectAllAccepted(state, "p2", rules)).toEqual([{ type: "concede", seat: "p2" }]);
   });
 });
 

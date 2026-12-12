@@ -14,13 +14,14 @@
  *   `kill` and `recall` are performed (the last three by `damage.ts`);
  *   `enterBoard` is the shape the card-script issues (Phase 3) fill in.
  * - `ReplacementEffect`: one active interceptor in `GameState.replacements`,
- *   plain data. Its `kind` names an entry of `REPLACEMENT_KINDS`, which holds
- *   the behavior (`applies`, `replace`), like decision kinds and chain item
- *   types. "Delayed" replacements such as Prevent (438.7) are effects added to
- *   the state when created and removed when used or expired (Phase 3).
+ *   plain data. Its `kind` names an entry of `EngineRules.replacementKinds`,
+ *   which holds the behavior (`applies`, `replace`), like decision kinds and
+ *   chain item types; the rules travel with each call, never in module
+ *   state. "Delayed" replacements such as Prevent (438.7) are effects added
+ *   to the state when created and removed when used or expired (Phase 3).
  * - Rule interceptors (`RULE_REPLACEMENTS`): replacements the rules
- *   themselves make (369.2: Burn Out), always active, kinds of the same
- *   registry. Burn Out is the only one.
+ *   themselves make (369.2: Burn Out), always active. Their kinds are the
+ *   built-in `REPLACEMENT_KINDS`, always in the rules. Burn Out is the only one.
  *
  * ## Order
  *
@@ -49,6 +50,7 @@
  */
 
 import type { Draft } from "immer";
+import type { EngineRules } from "./chain";
 import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import { gainPoints, victoryWinner, winGame, type PointSource } from "./points";
@@ -148,8 +150,9 @@ export interface ReplacementUses {
 }
 
 /**
- * An active replacement effect (367). Its behavior is the `REPLACEMENT_KINDS`
- * entry named by `kind`; `timestamp` orders it among the others.
+ * An active replacement effect (367). Its behavior is the
+ * `EngineRules.replacementKinds` entry named by `kind`; `timestamp` orders it
+ * among the others.
  */
 export interface ReplacementEffect {
   /** Unique among the active effects and the rule interceptors. */
@@ -184,31 +187,6 @@ export interface ReplacementKind {
 }
 
 /* ---------------------------------------------------------------- */
-/*  Registry                                                        */
-/* ---------------------------------------------------------------- */
-
-const KINDS: Record<string, ReplacementKind> = {};
-
-/** The registered replacement kinds, by name (read-only view). */
-export const REPLACEMENT_KINDS: Readonly<Record<string, ReplacementKind>> = KINDS;
-
-/**
- * Register a replacement kind and return a function that removes it.
- * Registering the same kind again is a no-op; a different kind under a
- * registered name is an engine bug.
- */
-export function registerReplacementKind(name: string, kind: ReplacementKind): () => void {
-  const existing = Object.hasOwn(KINDS, name) ? KINDS[name] : undefined;
-  if (existing !== undefined && existing !== kind) {
-    throw new InternalEngineError(`Replacement kind ${name} is already registered`);
-  }
-  KINDS[name] = kind;
-  return () => {
-    if (KINDS[name] === kind) delete KINDS[name];
-  };
-}
-
-/* ---------------------------------------------------------------- */
 /*  perform                                                         */
 /* ---------------------------------------------------------------- */
 
@@ -220,6 +198,8 @@ export function registerReplacementKind(name: string, kind: ReplacementKind): ()
 export const MAX_REPLACEMENT_DEPTH = 10;
 
 export interface PerformContext {
+  /** The rules of this call: the replacement kinds among them. */
+  readonly rules: EngineRules;
   /** Where executed events push the `GameEvent`s they produce, when given. */
   readonly events?: GameEvent[];
   /** The death hooks a performed `kill` runs (`killUnits` sets them). */
@@ -244,7 +224,7 @@ export interface ExecutedEvent {
 export function perform(
   draft: Draft<GameState>,
   event: ReplaceableEvent,
-  ctx: PerformContext = {},
+  ctx: PerformContext,
 ): ExecutedEvent[] {
   const executed: ExecutedEvent[] = [];
   performChain(draft, event, ctx, new Set(), executed);
@@ -264,7 +244,7 @@ function performChain(
   const effect =
     event.kind === "gainPoints" && event.irreplaceable === true
       ? undefined
-      : chooseReplacement(draft, event, applied);
+      : chooseReplacement(draft, event, applied, ctx.rules);
   if (effect === undefined) {
     executed.push({ event, cards: execute(draft, event, ctx) });
     if (event.kind === "burnOut" && event.first) {
@@ -278,7 +258,7 @@ function performChain(
         `the limit is ${MAX_REPLACEMENT_DEPTH} (370.2 broken?)`,
     );
   }
-  const instead = kindOf(effect).replace(event, draft, effect);
+  const instead = kindOf(effect, ctx.rules).replace(event, draft, effect);
   markUsed(draft, effect);
   const chain = new Set(applied).add(effect.id);
   for (const next of instead) performChain(draft, next, ctx, chain, executed);
@@ -293,6 +273,7 @@ function chooseReplacement(
   state: GameState,
   event: ReplaceableEvent,
   applied: ReadonlySet<string>,
+  rules: EngineRules,
 ): ReplacementEffect | undefined {
   const ids = new Set(RULE_REPLACEMENTS.map((rule) => rule.id));
   for (const effect of state.replacements) {
@@ -306,12 +287,13 @@ function chooseReplacement(
     (effect) =>
       !applied.has(effect.id) &&
       (effect.uses === undefined || effect.uses.usedThisTurn < effect.uses.perTurn) &&
-      kindOf(effect).applies(event, state, effect),
+      kindOf(effect, rules).applies(event, state, effect),
   );
 }
 
-function kindOf(effect: ReplacementEffect): ReplacementKind {
-  const kind = Object.hasOwn(KINDS, effect.kind) ? KINDS[effect.kind] : undefined;
+function kindOf(effect: ReplacementEffect, rules: EngineRules): ReplacementKind {
+  const kinds = rules.replacementKinds;
+  const kind = Object.hasOwn(kinds, effect.kind) ? kinds[effect.kind] : undefined;
   if (kind === undefined) {
     throw new InternalEngineError(`Replacement ${effect.id}: unknown kind ${effect.kind}`);
   }
@@ -478,7 +460,7 @@ const BURN_OUT_KIND = "rule:burnOut";
  * Only draws for now: "put into trash" from the Main Deck (432.1.b) is out of
  * scope.
  */
-registerReplacementKind(BURN_OUT_KIND, {
+const burnOutKind: ReplacementKind = Object.freeze<ReplacementKind>({
   applies: (event, state) =>
     event.kind === "takeFromMainDeck" &&
     event.to === "hand" &&
@@ -494,7 +476,18 @@ registerReplacementKind(BURN_OUT_KIND, {
   },
 });
 
+/** The built-in replacement kinds; `engineRules` adds others but cannot replace these. */
+export const REPLACEMENT_KINDS: Readonly<Record<string, ReplacementKind>> = Object.freeze({
+  [BURN_OUT_KIND]: burnOutKind,
+});
+
 /** The replacements the rules make, always active, after every effect (369.2). */
-export const RULE_REPLACEMENTS: readonly ReplacementEffect[] = [
-  { id: BURN_OUT_KIND, kind: BURN_OUT_KIND, timestamp: 0, sourceId: null, controller: null },
-];
+export const RULE_REPLACEMENTS: readonly ReplacementEffect[] = Object.freeze([
+  Object.freeze({
+    id: BURN_OUT_KIND,
+    kind: BURN_OUT_KIND,
+    timestamp: 0,
+    sourceId: null,
+    controller: null,
+  }),
+]);

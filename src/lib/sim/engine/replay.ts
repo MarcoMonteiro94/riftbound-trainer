@@ -32,7 +32,7 @@ export function replay(
   defs: CardDefinitionMap,
   rules: EngineRules = DEFAULT_RULES,
 ): ReplayResult {
-  let state = createGame(config, defs);
+  let state = createGame(config, defs, rules);
   const events: GameEvent[] = [];
   for (const intent of intents) {
     const result = applyIntent(state, intent, defs, rules);

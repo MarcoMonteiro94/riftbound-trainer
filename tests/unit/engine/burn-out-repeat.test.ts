@@ -4,9 +4,10 @@ import {
   applyIntent,
   assertConservation,
   drawCards,
+  engineRules,
   InternalEngineError,
-  registerReplacementKind,
   type CardInstanceId,
+  type EngineRules,
   type GameEvent,
   type GameState,
   type ReplacementKind,
@@ -17,13 +18,18 @@ import { DEFS, makeState } from "./fixtures";
 /*  Helpers                                                         */
 /* ---------------------------------------------------------------- */
 
-const cleanups: (() => void)[] = [];
+/** The replacement kinds a test adds (`fakeKind`); cleared after each test. */
+let extraKinds: Record<string, ReplacementKind> = {};
 afterEach(() => {
-  while (cleanups.length > 0) cleanups.pop()!();
+  extraKinds = {};
 });
 
+/** The rules of the current test: the default ones plus its fake kinds. */
+const rules = (): EngineRules => engineRules({ replacementKinds: extraKinds });
+
+/** Add a fake kind for this test only. */
 function fakeKind(name: string, kind: ReplacementKind): void {
-  cleanups.push(registerReplacementKind(name, kind));
+  extraKinds = { ...extraKinds, [name]: kind };
 }
 
 /** p1 with an empty Main Deck, `trash` cards in the trash, and the given points. */
@@ -45,7 +51,7 @@ function draw(state: GameState, count = 1) {
   const events: GameEvent[] = [];
   let drawn: CardInstanceId[] = [];
   const next = produce(state, (draft) => {
-    drawn = drawCards(draft, "p1", count, events);
+    drawn = drawCards(draft, "p1", count, rules(), events);
   });
   return { state: next, events, drawn };
 }
@@ -82,7 +88,7 @@ describe("repeated Burn Out until a win (432.3)", () => {
       draft.chain.priority = "p2";
     });
     const handBefore = prepared.players.p1.hand;
-    const { state, events } = applyIntent(prepared, { type: "endTurn", seat: "p2" }, DEFS);
+    const { state, events } = applyIntent(prepared, { type: "endTurn", seat: "p2" }, DEFS, rules());
 
     const ended = events.findIndex((e) => e.kind === "gameEnded");
     expect(ended).toBe(events.length - 1);
@@ -108,7 +114,7 @@ describe("repeated Burn Out until a win (432.3)", () => {
       draft.turn.turnPlayer = "p2";
       draft.chain.priority = "p2";
     });
-    const { state, events } = applyIntent(prepared, { type: "endTurn", seat: "p2" }, DEFS);
+    const { state, events } = applyIntent(prepared, { type: "endTurn", seat: "p2" }, DEFS, rules());
 
     expect(count(events, "burnOut")).toBe(1);
     const gained = events.findIndex((e) => e.kind === "pointsGained");

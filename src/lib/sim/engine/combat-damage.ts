@@ -32,7 +32,7 @@ import {
   type AssignmentTarget,
 } from "./combat-assignment";
 import { dealDamage, type DamageHit } from "./damage";
-import { registerDecisionKind, requestDecision, type DecisionKind } from "./decisions";
+import { requestDecision, type DecisionKind } from "./decisions";
 import { InternalEngineError } from "./errors";
 import { getMight } from "./layers";
 import type {
@@ -142,7 +142,7 @@ function askAssignment(
   const state = draft as GameState;
   const combat = ongoingCombat(draft, battlefield);
   const seat: Seat = role === "attacker" ? combat.attacker : combat.defender;
-  const providers = ctx.rules?.effectProviders ?? [];
+  const providers = ctx.rules.effectProviders;
   const units = sides(state, battlefield);
   const might = (id: CardInstanceId) => getMight(state, ctx.defs, id, providers);
   const option: CombatDamageOption = {
@@ -217,7 +217,12 @@ function dealCombatDamage(
     ...hitsOf(byDefender, "defender", combat.defender),
   ];
   // Every hit carries its own origin; `source` and `responsible` here are unused.
-  dealDamage(draft, hits, { source: null, responsible: combat.attacker, combat: true }, ctx.events);
+  dealDamage(
+    draft,
+    hits,
+    { source: null, responsible: combat.attacker, combat: true, rules: ctx.rules },
+    ctx.events,
+  );
   proceedToResolution(draft, battlefield, ctx);
 }
 
@@ -236,27 +241,27 @@ function proceedToResolution(
   combatRules(ctx).resolution(draft, battlefield, ctx);
 }
 
-/** 467.2.c: one player's Combat Damage assignment. */
-export const assignCombatDamage: DecisionKind<Assignment> = {
-  answerSchema,
-  isLegal: (_state, decision, answer) => {
-    const { total, targets } = optionOf(decision.options);
-    return isLegalAssignment(total, targets, answer).ok;
+/** 467.2.c: one player's Combat Damage assignment; built into `DECISION_KINDS` (`rules.ts`). */
+export const assignCombatDamage: DecisionKind<Assignment> = Object.freeze<DecisionKind<Assignment>>(
+  {
+    answerSchema,
+    isLegal: (_state, decision, answer) => {
+      const { total, targets } = optionOf(decision.options);
+      return isLegalAssignment(total, targets, answer).ok;
+    },
+    resume: (draft, answer, ctx) => {
+      const data = resumeSchema.parse(ctx.decision.resume);
+      assigned(draft, answer, data.role, data, ctx, optionOf(ctx.decision.options));
+    },
+    soleAnswer: (_state, options) => {
+      const { total, targets } = optionOf(options);
+      return hasSingleLegalAssignment(total, targets)
+        ? canonicalAssignment(total, targets)
+        : undefined;
+    },
+    candidates: (_state, decision) => {
+      const { total, targets } = optionOf(decision.options);
+      return [canonicalAssignment(total, targets)];
+    },
   },
-  resume: (draft, answer, ctx) => {
-    const data = resumeSchema.parse(ctx.decision.resume);
-    assigned(draft, answer, data.role, data, ctx, optionOf(ctx.decision.options));
-  },
-  soleAnswer: (_state, options) => {
-    const { total, targets } = optionOf(options);
-    return hasSingleLegalAssignment(total, targets)
-      ? canonicalAssignment(total, targets)
-      : undefined;
-  },
-  candidates: (_state, decision) => {
-    const { total, targets } = optionOf(decision.options);
-    return [canonicalAssignment(total, targets)];
-  },
-};
-
-registerDecisionKind(ASSIGN_COMBAT_DAMAGE, assignCombatDamage);
+);

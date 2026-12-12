@@ -47,7 +47,7 @@ export function legalIntents(
 ): IntentInput[] {
   if (state.status.kind === "finished") return [];
   const candidates: IntentInput[] = [
-    ...decideCandidates(state, seat),
+    ...decideCandidates(state, seat, rules),
     ...mulliganCandidates(state, seat),
     ...startGameCandidates(state, seat),
     ...priorityCandidates(state, seat, defs),
@@ -62,10 +62,10 @@ export function legalIntents(
  * damage split) offer their own `candidates`, a sample of the legal answers;
  * the UI or bot may build any other legal one.
  */
-function decideCandidates(state: GameState, seat: Seat): IntentInput[] {
+function decideCandidates(state: GameState, seat: Seat, rules: EngineRules): IntentInput[] {
   const decision = state.pendingDecision;
   if (decision === null || decision.seat !== seat) return [];
-  const kind = decisionKind(decision.kind);
+  const kind = decisionKind(decision.kind, rules);
   const answers = kind.candidates ? kind.candidates(state, decision) : decision.options;
   return answers.map((answer) => ({
     type: "decide",

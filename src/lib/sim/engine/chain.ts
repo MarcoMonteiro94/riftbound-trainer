@@ -24,8 +24,12 @@
 import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
+import type { BattlefieldChoiceHandler, DecisionKind } from "./decisions";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
+import type { ReplacementKind } from "./replacement";
+import type { ScoringRules } from "./scoring";
+import type { ShowdownRules } from "./showdown";
 import type { StandardMoveRule } from "./standard-move";
 import { passFocusOn } from "./showdown";
 import {
@@ -71,6 +75,16 @@ export interface EngineRules {
    * (`STANDARD_MOVE_DESTINATIONS` by default; Ganking adds one, 144.4.c).
    */
   readonly standardMoveDestinations: readonly StandardMoveRule[];
+  /** The kinds of pending decision (412), by name (`PendingDecision.kind`). */
+  readonly decisionKinds: Readonly<Record<string, DecisionKind>>;
+  /** What a `chooseBattlefield` decision continues with, by `resume.purpose`. */
+  readonly battlefieldChoices: Readonly<Record<string, BattlefieldChoiceHandler>>;
+  /** The kinds of replacement effect (367), by name (`ReplacementEffect.kind`). */
+  readonly replacementKinds: Readonly<Record<string, ReplacementKind>>;
+  /** The hooks of a Showdown ("start of showdown" effects, Phase 3). */
+  readonly showdown: ShowdownRules;
+  /** The Conquer and Hold abilities a Score triggers (473.2, Phase 3). */
+  readonly scoring: ScoringRules;
 }
 
 export interface ChainContext {
@@ -327,7 +341,7 @@ export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleCont
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
   for (;;) {
-    events.push(...runTasks(draft, { defs, effectProviders: rules.effectProviders, rules }));
+    events.push(...runTasks(draft, { defs, rules }));
     if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
       break;
     }

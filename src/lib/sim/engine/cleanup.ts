@@ -24,12 +24,7 @@ import type { EngineRules } from "./chain";
 import { combatDesignations, recallAttackers, stageCombats, startCombat } from "./combat";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
-import {
-  expireThisTurnEffects as expireThisTurn,
-  getMight,
-  removeEffectsOffBoard,
-  type EffectProvider,
-} from "./layers";
+import { expireThisTurnEffects as expireThisTurn, getMight, removeEffectsOffBoard } from "./layers";
 import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
 import { stageShowdowns, startShowdown } from "./showdown";
@@ -53,12 +48,10 @@ export const MAX_CLEANUP_ITERATIONS = 100;
 
 export interface CleanupContext {
   readonly defs: CardDefinitionMap;
-  /** The passive effects (`EngineRules.effectProviders`) the Might reads see. */
-  readonly effectProviders?: readonly EffectProvider[];
   /** Where steps push the events they produce. */
   readonly events: GameEvent[];
-  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call (hooks, decision and replacement kinds). */
+  readonly rules: EngineRules;
   /** The Special Cleanup being run, set by `cleanup` for its steps (324). */
   readonly special?: SpecialCleanup;
 }
@@ -94,10 +87,8 @@ export function markCleanup(
 
 export interface RunTasksContext {
   readonly defs: CardDefinitionMap;
-  /** `EngineRules.effectProviders`; none when absent. */
-  readonly effectProviders?: readonly EffectProvider[];
-  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call (hooks, decision and replacement kinds). */
+  readonly rules: EngineRules;
 }
 
 /**
@@ -107,10 +98,7 @@ export interface RunTasksContext {
  * the game ends (196), discarding the Tasks left. Throws
  * `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
  */
-export function runTasks(
-  draft: Draft<GameState>,
-  { defs, effectProviders, rules }: RunTasksContext,
-): GameEvent[] {
+export function runTasks(draft: Draft<GameState>, { defs, rules }: RunTasksContext): GameEvent[] {
   const events: GameEvent[] = [];
   let iterations = 0;
   // 333–335: a pending decision is part of the Task that asked; nothing else
@@ -130,11 +118,7 @@ export function runTasks(
       );
     }
     events.push({ kind: "cleanup", special: task.special, reasons: [...task.reasons] });
-    cleanup(
-      draft,
-      { defs, effectProviders, events, rules },
-      { special: task.special ?? undefined },
-    );
+    cleanup(draft, { defs, events, rules }, { special: task.special ?? undefined });
   }
   // 196: nothing happens after the end of the game.
   if (draft.status.kind === "finished") draft.pendingTasks = [];
@@ -222,11 +206,11 @@ function stepsFor(special: SpecialCleanup | undefined): CleanupStep[] {
  */
 function hasLethalDamage(
   state: GameState,
-  { defs, effectProviders }: CleanupContext,
+  { defs, rules }: CleanupContext,
   id: CardInstanceId,
 ): boolean {
   const damage = state.cards[id]!.damage;
-  return damage > 0 && damage >= getMight(state, defs, id, effectProviders);
+  return damage > 0 && damage >= getMight(state, defs, id, rules.effectProviders);
 }
 
 /** Units on the board, in a fixed order: each Base by seat, then each battlefield. */
@@ -272,7 +256,7 @@ function victory(draft: Draft<GameState>, { events }: CleanupContext): boolean {
  * `attributedToAll` lists them.
  */
 function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean {
-  const { defs, events } = ctx;
+  const { defs, events, rules } = ctx;
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, ctx, id));
   let changed = false;
@@ -292,6 +276,7 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
       {
         cause: "lethal",
         attributedTo,
+        rules,
         ...(plural ? { attributedToAll: [...last.sources!] } : {}),
       },
       events,

@@ -61,7 +61,7 @@ export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, rej
  * means a set-aside card cannot come straight back. After the second player
  * the match is ready for turn 1 (118).
  */
-export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, reject }) => {
+export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "setup" || draft.turn.phase !== "mulligan") {
     reject("invalid_phase", "Mulligans happen only during setup");
   }
@@ -74,7 +74,7 @@ export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, reject }) =
   }
 
   // The set-aside cards stay out of the way: the draw only touches the deck.
-  drawCards(draft, intent.seat, intent.cardIds.length);
+  drawCards(draft, intent.seat, intent.cardIds.length, rules);
   recycle(draft, intent.seat, intent.cardIds, defs);
 
   if (intent.seat === draft.turn.firstPlayer) {
@@ -95,7 +95,7 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, rules, re
     reject("not_your_turn", `The First Player, ${draft.turn.firstPlayer}, starts the game`);
   }
   const events: GameEvent[] = [];
-  startFirstTurn(draft, { defs, effectProviders: rules.effectProviders, events, rules });
+  startFirstTurn(draft, { defs, events, rules });
   return events;
 };
 
@@ -120,7 +120,7 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject
   }
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
-  endMainPhase(draft, { defs, effectProviders: rules.effectProviders, events, rules });
+  endMainPhase(draft, { defs, events, rules });
   return events;
 };
 
@@ -188,7 +188,7 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
   if (intent.decisionId !== decision.id) {
     reject("invalid_intent", `Decision ${intent.decisionId} is not pending (${decision.id} is)`);
   }
-  const kind = decisionKind(decision.kind);
+  const kind = decisionKind(decision.kind, rules);
   const parsed = kind.answerSchema.safeParse(intent.answer);
   if (!parsed.success || !kind.isLegal(draft as GameState, decision, parsed.data)) {
     reject("invalid_intent", `Not a legal answer to ${decision.kind}`);
