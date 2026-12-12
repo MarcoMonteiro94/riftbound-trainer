@@ -418,21 +418,23 @@ describe("Draw Phase and Burn Out (315.4, 432)", () => {
     assertConservation(state);
   });
 
-  it("with deck and trash empty: the opponent gains 1, the hand is unchanged, the game goes on", () => {
+  it("with deck and trash empty the Draw Phase burns out until the opponent wins at once (432.3)", () => {
     const { state: t1 } = startedGame();
     const drawer = opponentOf(t1.turn.turnPlayer);
+    const winner = opponentOf(drawer);
     const prepared = emptyDeck(t1, drawer, 0);
     const hand = prepared.players[drawer].hand;
 
-    const { state } = endTurn(prepared);
-    expect(state.players[opponentOf(drawer)].points).toBe(1);
+    const { state, events } = endTurn(prepared);
+    expect(state.players[winner].points).toBe(prepared.victoryScore);
     expect(state.players[drawer].hand).toEqual(hand);
-    expect(state.turn).toMatchObject({ turnPlayer: drawer, phase: "main", number: 2 });
-
-    // And the next turns keep going.
-    const t4 = endTurn(endTurn(state).state).state;
-    expect(t4.turn).toMatchObject({ turnPlayer: drawer, phase: "main", number: 4 });
-    expect(t4.players[opponentOf(drawer)].points).toBe(2);
+    expect(state.status).toEqual({ kind: "finished", winner, reason: "victory" });
+    expect(events.filter((e) => e.kind === "burnOut")).toHaveLength(prepared.victoryScore);
+    // The win is in the middle of the draw: no Cleanup and no Main Phase after it.
+    expect(events.at(-1)).toEqual({ kind: "gameEnded", winner, reason: "victory" });
+    expect(state.turn.phase).toBe("draw");
+    expect(state.pendingTasks).toEqual([]);
+    assertConservation(state);
   });
 
   it("drawCards draws what it can, burns out, then completes the draw (432.1.a)", () => {
@@ -456,11 +458,12 @@ describe("Draw Phase and Burn Out (315.4, 432)", () => {
     ]);
   });
 
-  it("a Burn Out that takes the opponent to 8 with the drawer at 7 ends the game in the next Cleanup", () => {
+  it("a first Burn Out that takes the opponent to 8 with the drawer at 7 ends the game in the next Cleanup", () => {
     const { state: t1 } = startedGame();
     const drawer = opponentOf(t1.turn.turnPlayer);
     const winner = opponentOf(drawer);
-    const prepared = produce(emptyDeck(t1, drawer, 0), (draft) => {
+    // One card in the trash: the draw completes after the Burn Out.
+    const prepared = produce(emptyDeck(t1, drawer, 1), (draft) => {
       draft.players[winner].points = 7;
       draft.players[drawer].points = 7;
     });

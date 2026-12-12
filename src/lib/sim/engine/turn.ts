@@ -176,6 +176,8 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
   enterPhase(draft, "draw", ctx);
   if (stopped(draft)) return;
   drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.events);
+  // 432.3.c.1: repeated Burn Outs can win the game in the middle of the draw.
+  if (stopped(draft)) return;
 
   enterPhase(draft, "main", ctx);
   if (stopped(draft)) return;
@@ -209,7 +211,8 @@ function enterStep(draft: Draft<GameState>, step: TurnStep, ctx: TurnContext): v
 }
 
 /**
- * The match ended during a Cleanup (victory, 323.1): the walk stops (196).
+ * The match ended during a Cleanup (victory, 323.1) or a repeated Burn Out
+ * (432.3.c.1): the walk stops (196).
  * A Cleanup of the walk that asked a player to choose is an engine
  * bug for now: answering does not resume the walk yet, so it must not go on.
  */
