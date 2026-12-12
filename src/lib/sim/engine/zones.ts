@@ -206,7 +206,10 @@ export function moveCard(
 
   // Take the card out of where it is.
   if (from.zone === "chain") {
-    // The card leaving the chain takes its item with it.
+    // The card leaving the chain takes its item with it. The Cleanups of 319.1
+    // and 319.5 and Priority are the chain's job (`resolveItem` in chain.ts);
+    // effects that take a card off the chain otherwise (Counter, Phase 3) must
+    // go through chain.ts too.
     const items = draft.chain.items;
     items.splice(
       items.findIndex((item) => item.kind === "card" && item.sourceId === id),

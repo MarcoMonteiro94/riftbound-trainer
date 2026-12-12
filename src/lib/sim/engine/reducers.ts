@@ -42,13 +42,17 @@ export const concede: Reducer<"concede"> = (draft, intent) => {
  * rune; `recycle` (Recycle this: Add [C]) sends it to the bottom of its
  * owner's Rune Deck (417.1.b), ready or not, and adds Power of its domain.
  * Add abilities resolve at once: no chain item, no priority change (430.2).
- * Only the rune's controller may activate it (191.4). It needs no Priority:
- * an Add Reaction may be activated whenever a cost is paid (430.3), and
- * adding is a Limited Action (430.4, 312.1.b.1). Exhausting changes a status
+ * Only the rune's controller may activate it (191.4). Activating an ability is
+ * a Discretionary Action, so it needs Priority (312.1, 316.5.b, 411.1). Add
+ * Reactions may also be activated without Priority while a cost is being paid
+ * (204.4.b.1, 430.3, 445.2.c); that window comes with the pay-costs step of
+ * playing cards, as an internal call, not through this intent. Exhausting changes a status
  * (124.2, 319.7) and recycling takes the rune off the board (319.6), so both
  * mark a Cleanup.
  */
 export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, reject }) => {
+  if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
+  assertPriority(draft as GameState, intent.seat, reject);
   const id = cardInstanceId(intent.runeId);
   const rune = Object.hasOwn(draft.cards, id) ? draft.cards[id] : undefined;
   if (!rune) return reject("card_not_found", `No card ${intent.runeId}`);

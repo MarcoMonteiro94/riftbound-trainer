@@ -113,9 +113,12 @@ describe("startGame", () => {
     const first = ready.turn.firstPlayer;
     const { state } = apply(ready, { type: "startGame", seat: first });
 
+    expect(ready.chain.priority).toBeNull();
     expect(state.status).toEqual({ kind: "playing" });
     expect(state.turn.number).toBe(1);
     expect(state.turn.turnPlayer).toBe(first);
+    // 312.2.a, 335: Neutral Open State in the Main Phase, so the Turn Player holds Priority.
+    expect(state.chain).toEqual({ items: [], priority: first, passes: [] });
     expect(state.turn.phase).toBe("main");
     expect(state.turn.step).toBeNull();
     const runes = runesIn(state, first);

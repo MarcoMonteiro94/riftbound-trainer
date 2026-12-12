@@ -9,9 +9,11 @@ import {
   IllegalIntentError,
   InternalEngineError,
   locateCard,
+  markCleanup,
   pushPending,
   registerChainItemType,
   resolveNewest,
+  runTasks,
   settleChain,
   turnState,
   type ChainItem,
@@ -134,6 +136,21 @@ describe("turnState and Priority in the Main Phase (307–313, 335)", () => {
     expect(applyIntent(state, { type: "endTurn", seat: "p1" }, DEFS).state.chain.priority).toBe(
       "p2",
     );
+  });
+});
+
+describe("registerChainItemType", () => {
+  it("accepts the same handler twice and refuses a different one for a registered type", () => {
+    const handler = { resolve: () => {} };
+    const off = registerChainItemType("fakeTwice", handler);
+    try {
+      expect(() => registerChainItemType("fakeTwice", handler)).not.toThrow();
+      expect(() => registerChainItemType("fakeTwice", { resolve: () => {} })).toThrow(
+        InternalEngineError,
+      );
+    } finally {
+      off();
+    }
   });
 });
 
@@ -319,6 +336,7 @@ describe("rejections and internal errors", () => {
       }).state;
       const afterP1 = pass(state, "p1").state;
       expect(() => pass(afterP1, "p2")).toThrow(InternalEngineError);
+      expect(() => pass(afterP1, "p2")).toThrow(/while another is resolving \(321\)/);
     }
   });
 
@@ -362,10 +380,14 @@ describe("Cleanups at the chain's triggers (319)", () => {
 
   it("holds Cleanups during a resolution and runs them after it (321)", () => {
     const off = registerChainItemType("fakeMarker", {
-      resolve: (draft) => {
-        // A Cleanup marked mid-resolution only waits.
+      resolve: (draft, _item, ctx) => {
         expect(draft.resolving).toBe(true);
         draft.cards[cardInstanceId("c5")]!.damage = 99;
+        // A Cleanup marked mid-resolution only waits (321.1).
+        markCleanup(draft, "statusChange");
+        expect(runTasks(draft, { defs: ctx.defs })).toEqual([]);
+        expect(draft.pendingTasks.length).toBeGreaterThan(0);
+        expect(draft.cards[cardInstanceId("c5")]).toBeDefined();
       },
     });
     try {
@@ -377,6 +399,9 @@ describe("Cleanups at the chain's triggers (319)", () => {
       const after = pass(pass(state, "p1").state, "p2");
       // The damaged unit died in the Cleanup that ran after the resolution.
       expect(after.events.some((e) => e.kind === "unitKilled")).toBe(true);
+      expect(cleanupReasons(after.events)).toEqual(
+        expect.arrayContaining(["statusChange", "chainItemRemoved"]),
+      );
       expect(after.state.pendingTasks).toEqual([]);
     } finally {
       off();

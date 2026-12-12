@@ -18,7 +18,7 @@
  * always Neutral. In a 1v1 Duel the next player in turn order is the other seat.
  */
 
-import type { Draft } from "immer";
+import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import { InternalEngineError, type Reject } from "./errors";
 import {
@@ -49,8 +49,9 @@ export interface ChainItemHandler {
    */
   readonly finalize?: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
   /**
-   * 337.2: a Unit, Gear or an ability that Adds resolves as soon as it is
-   * finalized, with no Priority passing.
+   * 337.2: a Unit or Gear resolves as soon as it is finalized. Afterwards the
+   * newest item's controller gains Priority (340.4). Add abilities never become
+   * chain items (430.2: they resolve at once and Priority does not pass).
    */
   readonly resolvesImmediately?: (state: GameState, item: ChainItem) => boolean;
   /**
@@ -60,19 +61,17 @@ export interface ChainItemHandler {
   readonly resolve: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
 }
 
-/**
- * The registered item types, by `payload.type`. Always read through this
- * object; register with `registerChainItemType`. Nothing outside the engine
- * and its tests should write to it directly.
- */
-export const CHAIN_ITEM_TYPES: Record<string, ChainItemHandler> = {};
+/** The registered item types, by `payload.type`. Written only by `registerChainItemType`. */
+const CHAIN_ITEM_TYPES: Record<string, ChainItemHandler> = {};
 
 /**
  * Register the handler of a Chain Item type and return a function that
- * removes it. Registering a type twice is an engine bug.
+ * removes it. Registering the same handler again is a no-op (module reloads);
+ * a different handler for a registered type is an engine bug.
  */
 export function registerChainItemType(type: string, handler: ChainItemHandler): () => void {
-  if (Object.hasOwn(CHAIN_ITEM_TYPES, type)) {
+  const existing = Object.hasOwn(CHAIN_ITEM_TYPES, type) ? CHAIN_ITEM_TYPES[type] : undefined;
+  if (existing !== undefined && existing !== handler) {
     throw new InternalEngineError(`Chain item type ${type} is already registered`);
   }
   CHAIN_ITEM_TYPES[type] = handler;
@@ -276,8 +275,8 @@ export interface SettleContext {
 /**
  * Run Tasks before FEPR (334): Outstanding Tasks first, then finalize one
  * Pending item and repeat (334.2.a, 337.3), until neither is left; then award
- * Priority. Returns the events produced. Does nothing but queue while an item
- * is resolving (321).
+ * Priority. Returns the events produced. During a resolution it only leaves
+ * the queued Tasks for later (321).
  */
 export function settleChain(draft: Draft<GameState>, { defs }: SettleContext): GameEvent[] {
   const events: GameEvent[] = [];
@@ -321,7 +320,8 @@ function assertNotResolving(draft: Draft<GameState>, action: string): void {
   }
 }
 
-/** A plain copy of a draft item, safe to hand to handlers after the draft changes. */
+/** A plain copy of a draft item, safe to keep after the draft changes or `produce` ends. */
 function snapshot(item: Draft<ChainItem>): ChainItem {
-  return { ...item, payload: { ...item.payload } } as ChainItem;
+  // An item pushed in this same draft is still a plain object, not a draft.
+  return (isDraft(item) ? current(item) : item) as ChainItem;
 }
