@@ -181,6 +181,15 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
   },
   xpChanged: { kind: "xpChanged", seat: "p1", amount: 2 },
   runesChanneled: { kind: "runesChanneled", seat: "p2", runes: [id("c910")] },
+  drew: { kind: "drew", seat: "p2", cards: [id("c906"), id("c907")] },
+  discarded: { kind: "discarded", seat: "p1", cards: [id("c908")], random: true },
+  recycled: { kind: "recycled", seat: "p1", count: 2 },
+  banished: { kind: "banished", card: id("c909"), owner: "p2", banishedId: id("c910") },
+  returnedToHand: { kind: "returnedToHand", card: id("c911"), owner: "p1", handId: id("c912") },
+  revealed: { kind: "revealed", seat: "p1", cards: [id("c913")], defIds: ["unit"] },
+  looked: { kind: "looked", seat: "p1", owner: "p2", count: 3 },
+  predicted: { kind: "predicted", seat: "p1", count: 2, recycled: 1 },
+  burned: { kind: "burned", seat: "p2", cards: [id("c914")] },
 };
 
 describe("formatEvents: every GameEvent kind", () => {
@@ -216,6 +225,29 @@ describe("formatEvents: every GameEvent kind", () => {
     const [entry] = formatEvents([killed], { view, defs: DEFS, viewer: "p1" });
     expect(entry!.text).toContain(DEFS[view.cards[trash]!.defId]!.name);
     expect(entry!.cardRefs).toContain(trash);
+  });
+});
+
+describe("formatEvents: zone steps (#49)", () => {
+  const view = projectState(createGame(duelConfig(3), DEFS), "p1");
+
+  it("names a revealed card by its public print", () => {
+    const revealed: GameEvent = { ...SAMPLES.revealed, defIds: ["b-unit-1"] };
+    const [entry] = formatEvents([revealed], { view, defs: DEFS, viewer: "p2" });
+    expect(entry!.text).toBe(`p1 revelou ${DEFS["b-unit-1"]!.name}`);
+  });
+
+  it("shows the opponent's look and burn as counts only", () => {
+    const entries = formatEvents([SAMPLES.looked, SAMPLES.burned], {
+      view,
+      defs: DEFS,
+      viewer: "p1",
+    });
+    expect(entries.map((entry) => entry.text)).toEqual([
+      "p1 olhou 3 cartas do topo do baralho de p2",
+      "p2 queimou 1 carta do baralho",
+    ]);
+    expect(entries.every((entry) => entry.cardRefs.length === 0)).toBe(true);
   });
 });
 

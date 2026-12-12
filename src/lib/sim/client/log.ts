@@ -121,15 +121,26 @@ function knownNames(
       const name = nameOfDef(event.defId);
       if (name !== undefined) names.set(event.card, name);
     }
+    if (event.kind === "revealed") {
+      event.cards.forEach((cid, i) => {
+        const name = nameOfDef(event.defIds[i] ?? HIDDEN_DEF_ID);
+        if (name !== undefined) names.set(cid, name);
+      });
+    }
   }
-  // A killed unit and its trash card are the same card (124): either name
-  // tells the other. Both were public.
+  // A killed or banished unit and its new card are the same card (124):
+  // either name tells the other. Both were public.
   for (const event of events) {
-    if (event.kind !== "unitKilled") continue;
-    const name = names.get(event.trashId) ?? names.get(event.unit);
+    const pair =
+      event.kind === "unitKilled"
+        ? [event.unit, event.trashId]
+        : event.kind === "banished"
+          ? [event.card, event.banishedId]
+          : null;
+    if (pair === null) continue;
+    const name = names.get(pair[1]!) ?? names.get(pair[0]!);
     if (name === undefined) continue;
-    names.set(event.unit, name);
-    names.set(event.trashId, name);
+    for (const cid of pair) names.set(cid!, name);
   }
   return names;
 }
@@ -394,6 +405,53 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       case "runesChanneled":
         seat = event.seat;
         text = `${event.seat} canalizou ${plural(event.runes.length, "runa", "runas")}`;
+        break;
+      case "drew": {
+        seat = event.seat;
+        const drawn = event.seat === viewer ? event.cards.map((cid) => card(cid, "uma carta")) : [];
+        text =
+          drawn.length > 0
+            ? `${event.seat} comprou ${list(drawn)}`
+            : `${event.seat} comprou ${plural(event.cards.length, "carta", "cartas")}`;
+        break;
+      }
+      case "discarded":
+        seat = event.seat;
+        text =
+          `${event.seat} descartou ${list(event.cards.map((cid) => card(cid, "uma carta")))}` +
+          (event.random ? " ao acaso" : "");
+        break;
+      case "recycled":
+        seat = event.seat;
+        text = `${event.seat} reciclou ${plural(event.count, "carta", "cartas")}`;
+        break;
+      case "banished":
+        seat = event.owner;
+        text = `${card(event.banishedId, "uma carta")} foi banida`;
+        break;
+      case "returnedToHand":
+        seat = event.owner;
+        text = `${card(event.card, "uma carta")} voltou para a mão de ${event.owner}`;
+        break;
+      case "revealed":
+        seat = event.seat;
+        text = `${event.seat} revelou ${list(event.cards.map((cid) => card(cid, "uma carta")))}`;
+        break;
+      case "looked":
+        seat = event.seat;
+        text =
+          `${event.seat} olhou ${plural(event.count, "carta", "cartas")} do topo do baralho` +
+          (event.owner === event.seat ? "" : ` de ${event.owner}`);
+        break;
+      case "predicted":
+        seat = event.seat;
+        text =
+          `${event.seat} previu ${plural(event.count, "carta", "cartas")} e reciclou ` +
+          `${event.recycled}`;
+        break;
+      case "burned":
+        seat = event.seat;
+        text = `${event.seat} queimou ${plural(event.cards.length, "carta", "cartas")} do baralho`;
         break;
       default:
         return unknownKind(event);

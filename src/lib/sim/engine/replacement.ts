@@ -9,7 +9,7 @@
  *
  * ## The pieces
  *
- * - `ReplaceableEvent`: what can be replaced. `takeFromMainDeck` (draws),
+ * - `ReplaceableEvent`: what can be replaced. `takeFromMainDeck` (draws, burns),
  *   `burnOut`, `gainPoints` (only the Burn Out point so far), `dealDamage`,
  *   `kill` and `recall` are performed (the last three by `damage.ts`);
  *   `enterBoard` is the shape the card-script issues (Phase 3) fill in.
@@ -449,22 +449,17 @@ function completeAfterBurnOut(
 const BURN_OUT_KIND = "rule:burnOut";
 
 /**
- * Burn Out (432, 369.2): taking more cards to the hand than the Main Deck
- * holds becomes "take what there is" (432.1.a) and the Burn Out
+ * Burn Out (432, 369.2): taking more cards to the hand (a draw, 432.1.a) or
+ * the trash (a burn, 432.1.b) than the Main Deck holds becomes "take what there is" (432.1.a) and the Burn Out
  * (432.2.b–c), which carries the rest of the take and completes it once it
  * has happened (432.2.d, `completeAfterBurnOut`): the rest is planned from the
  * state after the Burn Out, not before. While the deck stays empty the action
  * burns out again (432.3), each further point irreplaceable (432.3.b) and
  * winning at once (432.3.c); the game's end abandons the action.
- *
- * Only draws for now: "put into trash" from the Main Deck (432.1.b) is out of
- * scope.
  */
 const burnOutKind: ReplacementKind = Object.freeze<ReplacementKind>({
   applies: (event, state) =>
-    event.kind === "takeFromMainDeck" &&
-    event.to === "hand" &&
-    event.count > state.players[event.seat].mainDeck.length,
+    event.kind === "takeFromMainDeck" && event.count > state.players[event.seat].mainDeck.length,
   replace: (event, state) => {
     if (event.kind !== "takeFromMainDeck") return [event];
     const { seat, to } = event;

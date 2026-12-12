@@ -11,7 +11,7 @@ export * from "./zones";
 export * from "./conservation";
 export * from "./runes";
 export * from "./config";
-export { drawCards, recycle } from "./deck";
+export { drawCards, recycle, recycleInOrder } from "./deck";
 export * from "./replacement";
 export * from "./damage";
 export * from "./combat-assignment";

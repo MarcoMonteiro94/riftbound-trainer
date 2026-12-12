@@ -18,6 +18,7 @@ import {
   type RunResult,
   type StepHandler,
   winGame,
+  ZONE_STEP_HANDLERS,
   type Step,
 } from "@/lib/sim/engine";
 import { DEFS, makeState } from "./fixtures";
@@ -121,7 +122,10 @@ describe("the executor's rules", () => {
   it("are built in: the continuation and the action handlers of the step issues", () => {
     expect(Object.hasOwn(DEFAULT_RULES.decisionContinuations, EXECUTOR_CONTINUATION)).toBe(true);
     expect(DEFAULT_RULES.stepHandlers).toBe(STEP_HANDLERS);
-    expect(Object.keys(STEP_HANDLERS)).toEqual(Object.keys(STATUS_STEP_HANDLERS));
+    expect(Object.keys(STEP_HANDLERS)).toEqual([
+      ...Object.keys(STATUS_STEP_HANDLERS),
+      ...Object.keys(ZONE_STEP_HANDLERS),
+    ]);
     expect(Object.hasOwn(DEFAULT_RULES.stepHandlers, "testCounter")).toBe(false);
   });
 
