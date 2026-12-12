@@ -18,6 +18,8 @@
  */
 
 import { checkIntent } from "./apply-intent";
+import type { EngineRules } from "./chain";
+import { DEFAULT_RULES } from "./rules";
 import { MAX_MULLIGAN } from "./config";
 import type { IntentInput, RuneActivation } from "./intents";
 import { totalCost } from "./play";
@@ -33,7 +35,12 @@ import {
   type Seat,
 } from "./types";
 
-export function legalIntents(state: GameState, seat: Seat, defs: CardDefinitionMap): IntentInput[] {
+export function legalIntents(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules = DEFAULT_RULES,
+): IntentInput[] {
   if (state.status.kind === "finished") return [];
   const candidates: IntentInput[] = [
     ...decideCandidates(state, seat),
@@ -42,7 +49,7 @@ export function legalIntents(state: GameState, seat: Seat, defs: CardDefinitionM
     ...priorityCandidates(state, seat, defs),
     { type: "concede", seat },
   ];
-  return candidates.filter((intent) => checkIntent(state, intent, defs).ok);
+  return candidates.filter((intent) => checkIntent(state, intent, defs, rules).ok);
 }
 
 /**

@@ -5,7 +5,7 @@
  * card on the chain as Pending (354), make the choices (355), work out the
  * total cost (356), pay it (357) and check that the play is legal (358).
  * Step 6, finalizing (359), belongs to the chain: FEPR finalizes the Pending
- * item through the handler registered here for its `payload.type`. A unit or
+ * item through the handler in `PLAY_ITEM_TYPES` for its `payload.type`. A unit or
  * gear then resolves at once onto the board (337.2, 359.2); a spell stays on
  * the chain, Finalized, until every player passes (359.3, 340).
  *
@@ -20,14 +20,7 @@
 
 import type { Draft } from "immer";
 import { placeUnit } from "./battlefields";
-import {
-  assertPriority,
-  pushPending,
-  registerChainItemType,
-  turnState,
-  type ChainContext,
-  type ChainItemHandler,
-} from "./chain";
+import { assertPriority, pushPending, turnState, type ChainItemHandler } from "./chain";
 import { markCleanup } from "./cleanup";
 import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
 import type { IntentOf, PlayLocation } from "./intents";
@@ -39,7 +32,6 @@ import {
   type CardDefinitionMap,
   type CardInstanceId,
   type CardTiming,
-  type ChainItem,
   type ChainItemId,
   type Cost,
   type GameEvent,
@@ -102,29 +94,6 @@ interface PlayUnitPayload {
   readonly location: Location;
 }
 
-/**
- * The effect of a spell when it resolves (359.3.d). Phase 1 has no effects;
- * Phase 3 plugs the card script interpreter in with `registerSpellResolver`.
- * The card goes to its owner's Trash afterwards, by the chain (157).
- */
-export type SpellResolver = (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
-
-let spellResolver: SpellResolver | null = null;
-
-/**
- * Plug in what resolving a spell does and return a function that removes it.
- * Only one resolver at a time: a second one is an engine bug.
- */
-export function registerSpellResolver(resolver: SpellResolver): () => void {
-  if (spellResolver !== null && spellResolver !== resolver) {
-    throw new InternalEngineError("A spell resolver is already registered");
-  }
-  spellResolver = resolver;
-  return () => {
-    if (spellResolver === resolver) spellResolver = null;
-  };
-}
-
 /** 359.2.c: the unit leaves the chain and enters its Location exhausted (191: its player controls it). */
 const unitHandler: ChainItemHandler = {
   resolvesImmediately: () => true,
@@ -149,16 +118,21 @@ const gearHandler: ChainItemHandler = {
   },
 };
 
-/** 359.3: a spell waits Finalized on the chain; resolving runs its effect (none yet). */
+/**
+ * 359.3: a spell waits Finalized on the chain; resolving runs its effect
+ * (`ctx.rules.resolveSpell`, 359.3.d). Phase 3 plugs the card script
+ * interpreter in there.
+ */
 const spellHandler: ChainItemHandler = {
-  resolve: (draft, item, ctx) => {
-    spellResolver?.(draft, item, ctx);
-  },
+  resolve: (draft, item, ctx) => ctx.rules.resolveSpell(draft, item, ctx),
 };
 
-registerChainItemType(PLAY_UNIT, unitHandler);
-registerChainItemType(PLAY_GEAR, gearHandler);
-registerChainItemType(PLAY_SPELL, spellHandler);
+/** The Chain Item types of playing a card, by `payload.type`. */
+export const PLAY_ITEM_TYPES: Readonly<Record<string, ChainItemHandler>> = Object.freeze({
+  [PLAY_UNIT]: unitHandler,
+  [PLAY_GEAR]: gearHandler,
+  [PLAY_SPELL]: spellHandler,
+});
 
 /* ---------------------------------------------------------------- */
 /*  The steps (354–358)                                             */

@@ -1,0 +1,41 @@
+/**
+ * The pluggable parts of the rules (`EngineRules`), built from pure defaults.
+ *
+ * They reach the reducers and the chain with every call, like `defs`
+ * (`applyIntent` → `ReducerContext` → `ChainContext`), instead of living in a
+ * module-level registry: the result of an intent depends only on the state,
+ * the intent and this context, never on import order or on earlier calls.
+ */
+
+import { InternalEngineError } from "./errors";
+import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
+import { PLAY_ITEM_TYPES } from "./play";
+
+/** 359.3.d with no script: the spell has no effect and goes to the Trash (by the chain). */
+export const noSpellEffect: SpellResolver = () => {};
+
+/** The rules every call uses unless it passes its own. */
+export const DEFAULT_RULES: EngineRules = Object.freeze({
+  resolveSpell: noSpellEffect,
+  itemTypes: PLAY_ITEM_TYPES,
+});
+
+export interface EngineRulesInput {
+  readonly resolveSpell?: SpellResolver;
+  /** Extra Chain Item types; a built-in one cannot be replaced. */
+  readonly itemTypes?: Readonly<Record<string, ChainItemHandler>>;
+}
+
+/** The default rules with `input` on top. Replacing a built-in item type is an engine bug. */
+export function engineRules(input: EngineRulesInput = {}): EngineRules {
+  const extra = input.itemTypes ?? {};
+  for (const type of Object.keys(extra)) {
+    if (Object.hasOwn(PLAY_ITEM_TYPES, type)) {
+      throw new InternalEngineError(`Chain item type ${type} is built in`);
+    }
+  }
+  return Object.freeze({
+    resolveSpell: input.resolveSpell ?? noSpellEffect,
+    itemTypes: Object.freeze({ ...PLAY_ITEM_TYPES, ...extra }),
+  });
+}
