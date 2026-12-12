@@ -8,7 +8,10 @@
  *     }
  *
  * An action step that produces something names it with `bind`; later steps
- * read it with `{ bound: name }`. This file holds only the control nodes.
+ * read it with `{ bound: name }`. `validateScript` checks action steps
+ * generically (every `{ bound }` inside is a read); an action that nests
+ * other steps must teach it to walk them. This file holds only the control
+ * nodes.
  */
 
 import type { DelayedAbility } from "./ability";

@@ -58,6 +58,11 @@ describe("validateScript", () => {
     expect(validateScript(triggered(ifYouDid))).toEqual([]);
   });
 
+  it("passes a nested sequence's bindings on to the steps after it", () => {
+    const nested = seq(seq(fakeAction({ bind: "x" })), fakeAction({ from: { bound: "x" } }));
+    expect(validateScript(triggered(nested))).toEqual([]);
+  });
+
   it("binds what a payAny cost paid", () => {
     const payX: Step = {
       kind: "payToDo",
@@ -108,6 +113,19 @@ describe("buildScriptMap", () => {
 
   it("throws on two scripts with the same name, citing it", () => {
     expect(() => buildScriptMap([fullScript, fullScript])).toThrow(/duplicate.*"Test Card"/);
+  });
+
+  it("rejects names with surrounding whitespace instead of merging them", () => {
+    expect(() =>
+      buildScriptMap([
+        { name: "Foo", abilities: [] },
+        { name: " Foo", abilities: [] },
+      ]),
+    ).toThrow(/no surrounding whitespace/);
+  });
+
+  it("reports a module without a name by its index", () => {
+    expect(() => buildScriptMap([{ abilities: [] }])).toThrow("module #0: missing card name");
   });
 
   it("lists the path of every error of an invalid script", () => {

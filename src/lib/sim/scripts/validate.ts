@@ -11,7 +11,6 @@
  */
 
 import type { Ability, CostExpr, Step } from "@/lib/sim/engine";
-import { CONTROL_STEP_KINDS } from "@/lib/sim/engine";
 
 import type { CardScript } from "./schema";
 
@@ -25,11 +24,14 @@ type Scope = ReadonlySet<string>;
 
 const EMPTY: Scope = new Set();
 
-const CONTROL_KINDS: ReadonlySet<string> = new Set(CONTROL_STEP_KINDS);
-
 /** Whether this step list is an effect (activated, triggered) or not (a replacement's `instead`). */
 interface Context {
   readonly inEffect: boolean;
+}
+
+interface Visit {
+  readonly next: Scope;
+  readonly option?: Scope;
 }
 
 const with_ = (scope: Scope, name: string | undefined): Scope =>
@@ -97,65 +99,58 @@ class Checker {
   }
 
   /**
-   * Checks `step` and returns the scope after it. Bindings made inside a
-   * branch stay in that branch; those of a `may`/`payToDo` reach the `then`
-   * of the `ifYouDid` right after it (see `sequence`).
+   * Checks `step` and returns the scope after it. A nested `sequence` passes
+   * its bindings on; those made inside a branch stay in that branch, except
+   * that a `may`/`payToDo`'s reach the `then` of the `ifYouDid` right after it
+   * (see `sequence`).
    */
   step(scope: Scope, step: Step, path: string, ctx: Context): Scope {
-    this.stepWithOption(scope, step, path, ctx);
-    return CONTROL_KINDS.has(step.kind) ? scope : with_(scope, bindOf(step));
+    return this.visit(scope, step, path, ctx).next;
   }
 
-  /** Like `step`, and returns the scope inside its option for a following `ifYouDid`. */
-  private stepWithOption(scope: Scope, step: Step, path: string, ctx: Context): Scope | undefined {
+  /** `next`: the scope after `step`; `option`: the scope inside a `may`/`payToDo`. */
+  private visit(scope: Scope, step: Step, path: string, ctx: Context): Visit {
     switch (step.kind) {
       case "sequence":
-        this.sequence(scope, step.steps, `${path}.steps`, ctx);
-        return undefined;
+        return { next: this.sequence(scope, step.steps, `${path}.steps`, ctx) };
       case "if":
         this.reads(scope, step.condition, `${path}.condition`);
         this.step(scope, step.then, `${path}.then`, ctx);
         if (step.else) this.step(scope, step.else, `${path}.else`, ctx);
-        return undefined;
+        return { next: scope };
       case "may":
-        return this.innerScope(scope, step.step, `${path}.step`, ctx);
+        return { next: scope, option: this.step(scope, step.step, `${path}.step`, ctx) };
       case "payToDo": {
         const paid = this.cost(scope, step.cost, `${path}.cost`);
-        return this.innerScope(paid, step.step, `${path}.step`, ctx);
+        return { next: scope, option: this.step(paid, step.step, `${path}.step`, ctx) };
       }
       case "chooseMode":
         if (step.count > step.modes.length) {
           this.report(`${path}.count`, `chooses ${step.count} of only ${step.modes.length} modes`);
         }
         step.modes.forEach((mode, i) => this.step(scope, mode, `${path}.modes.${i}`, ctx));
-        return undefined;
+        return { next: scope };
       case "repeat":
         this.reads(scope, step.times, `${path}.times`);
         this.step(scope, step.step, `${path}.step`, ctx);
-        return undefined;
+        return { next: scope };
       case "ifYouDid":
         // Outside a sequence there is no option before it.
         this.report(path, "ifYouDid must follow a may or payToDo in a sequence");
         this.ifYouDid(scope, scope, step, path, ctx);
-        return undefined;
+        return { next: scope };
       case "doThis":
         if (!ctx.inEffect) this.report(path, "doThis is only allowed inside an effect");
         this.step(scope, step.step, `${path}.step`, ctx);
-        return undefined;
+        return { next: scope };
       case "createDelayed":
         this.ability(step.delayed.ability, `${path}.delayed.ability`, scope);
-        return undefined;
+        return { next: scope };
       default:
         // An action: it reads its `{ bound }` refs before binding its own name.
         this.reads(scope, withoutBind(step), path);
-        return undefined;
+        return { next: with_(scope, bindOf(step)) };
     }
-  }
-
-  /** The scope at the end of `step` as a nested sequence would see it. */
-  private innerScope(scope: Scope, step: Step, path: string, ctx: Context): Scope {
-    if (step.kind === "sequence") return this.sequence(scope, step.steps, `${path}.steps`, ctx);
-    return this.step(scope, step, path, ctx);
   }
 
   private ifYouDid(
@@ -182,9 +177,9 @@ class Checker {
         option = undefined;
         return;
       }
-      const inner = this.stepWithOption(current, step, at, ctx);
-      option = step.kind === "may" || step.kind === "payToDo" ? inner : undefined;
-      if (!CONTROL_KINDS.has(step.kind)) current = with_(current, bindOf(step));
+      const visit = this.visit(current, step, at, ctx);
+      current = visit.next;
+      option = visit.option;
     });
     return current;
   }

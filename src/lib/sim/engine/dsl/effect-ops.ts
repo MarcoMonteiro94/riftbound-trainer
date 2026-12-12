@@ -15,7 +15,10 @@ export type EffectOp =
   /** Layer 3. */
   | { readonly kind: "grantKeyword"; readonly keyword: KeywordInstance }
   | { readonly kind: "removeKeyword"; readonly keyword: KeywordInstance["id"] }
-  /** Cost increase (positive) or reduction (negative) applied to playing the object (204.4). */
+  /**
+   * A cost change applied to playing the object (204.4): `energy` raises
+   * (positive) or reduces (negative) it; `power` adds symbols to pay.
+   */
   | { readonly kind: "modifyCost"; readonly energy?: number; readonly power?: CostExpr["power"] }
   /** Play the object from another zone, to another location or at another timing. */
   | {

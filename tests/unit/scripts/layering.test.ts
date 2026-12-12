@@ -14,4 +14,11 @@ describe("engine does not import the scripts layer", () => {
     const restricted = result?.messages.filter((m) => m.ruleId === "no-restricted-imports");
     expect(restricted).toHaveLength(2);
   }, 60_000);
+
+  it("allows the engine's own imports", async () => {
+    const eslint = new ESLint();
+    const code = 'import { opponentOf } from "../types";\nexport const used = opponentOf;\n';
+    const [result] = await eslint.lintText(code, { filePath: "src/lib/sim/engine/dsl/probe.ts" });
+    expect(result?.messages.filter((m) => m.ruleId === "no-restricted-imports")).toEqual([]);
+  }, 60_000);
 });

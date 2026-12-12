@@ -52,7 +52,8 @@ export const gameEventKindSchema = z.enum(GAME_EVENT_KINDS);
 
 export const triggerConditionSchema = z.strictObject({
   event: gameEventKindSchema,
-  filter: objectFilterSchema.optional(),
+  // Lazy so this module never reads another schema while the import graph loads.
+  filter: z.lazy(() => objectFilterSchema).optional(),
   role: z.enum(["attacker", "defender"]).optional(),
-  condition: conditionSchema.optional(),
+  condition: z.lazy(() => conditionSchema).optional(),
 }) satisfies z.ZodType<TriggerCondition>;

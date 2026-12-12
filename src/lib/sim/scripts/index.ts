@@ -10,7 +10,7 @@
 
 import { z } from "zod";
 
-import { cardScriptSchema, nameSchema, type CardScript } from "./schema";
+import { cardScriptSchema, type CardScript } from "./schema";
 import { validateScript } from "./validate";
 
 export * from "./schema";
@@ -19,7 +19,7 @@ export * from "./validate";
 export type ScriptMap = Readonly<Record<string, CardScript>>;
 
 /** Scripts keyed by card name; each one also passes `validateScript`. */
-export const scriptMapSchema = z.record(nameSchema, cardScriptSchema).superRefine((map, ctx) => {
+export const scriptMapSchema = z.record(z.string(), cardScriptSchema).superRefine((map, ctx) => {
   for (const [key, script] of Object.entries(map)) {
     if (key !== script.name) {
       ctx.addIssue({
@@ -45,16 +45,19 @@ export const scriptMapSchema = z.record(nameSchema, cardScriptSchema).superRefin
  */
 export function buildScriptMap(modules: readonly unknown[]): ScriptMap {
   const entries: Record<string, unknown> = {};
-  const duplicates = new Set<string>();
-  for (const candidate of modules) {
+  const lines: string[] = [];
+  modules.forEach((candidate, i) => {
     const name =
       typeof candidate === "object" && candidate !== null && "name" in candidate
-        ? String(candidate.name)
-        : "";
-    if (Object.hasOwn(entries, name)) duplicates.add(name);
+        ? candidate.name
+        : undefined;
+    if (typeof name !== "string") {
+      lines.push(`module #${i}: missing card name`);
+      return;
+    }
+    if (Object.hasOwn(entries, name)) lines.push(`duplicate card script: "${name}"`);
     entries[name] = candidate;
-  }
-  const lines = [...duplicates].map((name) => `duplicate card script: "${name}"`);
+  });
   const parsed = scriptMapSchema.safeParse(entries);
   if (!parsed.success) {
     lines.push(...parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`));

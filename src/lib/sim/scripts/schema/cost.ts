@@ -15,7 +15,10 @@ export const costSchema = z.strictObject({
   killSelf: z.literal(true).optional(),
   spendXp: z.number().int().positive().optional(),
   discard: z
-    .strictObject({ count: z.number().int().positive(), filter: objectFilterSchema.optional() })
+    .strictObject({
+      count: z.number().int().positive(),
+      filter: z.lazy(() => objectFilterSchema).optional(),
+    })
     .optional(),
   payAny: z.strictObject({ of: z.enum(["energy", "power"]), bind: nameSchema }).optional(),
 }) satisfies z.ZodType<CostExpr>;

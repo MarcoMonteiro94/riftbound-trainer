@@ -33,16 +33,44 @@ export const leaf = (id: string) => ({
 /** A script with the 4 printed structures and a step that creates a Delayed Ability. */
 export const fullScript = {
   name: "Test Card",
-  keywords: [{ id: "assault", value: 2 }],
+  keywords: [
+    { id: "assault", value: 2 },
+    {
+      id: "legion",
+      ability: {
+        id: "legionDiscount",
+        kind: "passive",
+        effects: [
+          { affects: "self", op: { kind: "modifyCost", energy: -2 }, duration: "permanent" },
+        ],
+      },
+    },
+    { id: "equip", value: { energy: 1, power: ["C"] } },
+  ],
   abilities: [
     {
       id: "aura",
       kind: "passive",
-      condition: { kind: "turn", whose: "yours" },
+      condition: {
+        kind: "all",
+        conditions: [
+          { kind: "turn", whose: "yours" },
+          {
+            kind: "count",
+            filter: { type: ["unit", "gear"], might: { op: "gte", value: 3 } },
+            compare: { op: "gte", value: 2 },
+          },
+        ],
+      },
       effects: [
         {
           affects: { type: "unit", controller: "friendly", location: "here", self: false },
           op: { kind: "grantKeyword", keyword: { id: "shield", value: 1 } },
+          duration: "whileSourceOnBoard",
+        },
+        {
+          affects: "self",
+          op: { kind: "permission", fromZone: "trash", timing: "reaction" },
           duration: "whileSourceOnBoard",
         },
       ],
@@ -59,12 +87,22 @@ export const fullScript = {
       id: "pump",
       kind: "activated",
       keywords: [{ id: "reaction" }],
-      cost: { exhaustSelf: true, power: ["fury", "A"] },
+      cost: {
+        exhaustSelf: true,
+        power: ["fury", "A"],
+        discard: { count: 1, filter: { tags: ["Poro"] } },
+        payAny: { of: "energy", bind: "paid" },
+      },
       effect: {
         kind: "chooseMode",
         count: 1,
         modes: [
-          { kind: "repeat", times: 2, step: { kind: "doThis", step: leaf("leaf2") } },
+          {
+            kind: "repeat",
+            times: { bound: "paid" },
+            step: { kind: "doThis", step: leaf("leaf2") },
+          },
+          { kind: "repeat", times: { upTo: 2 }, step: leaf("leaf5") },
           {
             kind: "createDelayed",
             delayed: {
