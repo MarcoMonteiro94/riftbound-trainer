@@ -126,9 +126,12 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject
 
 /**
  * 347.2: the player with Focus passes it, in a Showdown Open State (empty
- * chain). After every player passed in sequence the Showdown ends (348) and a
- * Cleanup follows: the state goes back to Neutral Open (319.1) and the points
- * of a Conquer are checked for victory (323.1).
+ * chain). After every player passed in sequence the Showdown closes (348). A
+ * Non-Combat Showdown ends and a Cleanup follows: the state goes back to
+ * Neutral Open (319.1) and the points of a Conquer are checked for victory
+ * (323.1). A Combat Showdown goes on to the Combat Damage Step instead, which
+ * skips the FEPR and cancels the Tasks (467.3); the Resolution Step performs
+ * the Combat Cleanup (468.1).
  */
 export const passFocus: Reducer<"passFocus"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
@@ -142,11 +145,8 @@ export const passFocus: Reducer<"passFocus"> = (draft, intent, { defs, rules, re
   }
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
-  // The Showdown closed (348): it ended, or a Combat went on to its Damage Step (348.1).
-  // A Damage Step that already reached the Resolution Step skipped the FEPR and
-  // cancelled the Tasks (467.3); the Resolution Step performs its own Cleanup.
-  const closed = passShowdownFocus(draft, intent.seat, { defs, events, rules });
-  if (closed && draft.showdown?.combat?.step !== "resolution") {
+  const combat = showdown.kind === "combat";
+  if (passShowdownFocus(draft, intent.seat, { defs, events, rules }) && !combat) {
     markCleanup(draft, "openClosedTransition");
   }
   return events;

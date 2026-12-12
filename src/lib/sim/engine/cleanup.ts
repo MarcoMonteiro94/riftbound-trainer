@@ -59,6 +59,8 @@ export interface CleanupContext {
   readonly events: GameEvent[];
   /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
   readonly rules?: EngineRules;
+  /** The Special Cleanup being run, set by `cleanup` for its steps (324). */
+  readonly special?: SpecialCleanup;
 }
 
 /** One Cleanup step. Returns whether it changed the game state. */
@@ -156,8 +158,10 @@ export function cleanup(
   options: CleanupOptions = {},
 ): boolean {
   let changed = false;
+  const stepCtx: CleanupContext =
+    options.special === undefined ? ctx : { ...ctx, special: options.special };
   for (const step of stepsFor(options.special)) {
-    if (step(draft, ctx)) changed = true;
+    if (step(draft, stepCtx)) changed = true;
     // 196: the game is over; the steps after this one do not run.
     if (draft.status.kind === "finished") return true;
     // A step asked a player to choose: this Cleanup stops here and a new one
@@ -262,9 +266,10 @@ function victory(draft: Draft<GameState>, { events }: CleanupContext): boolean {
  * through `killUnits`, into its owner's Trash (124: a new object). All lethal
  * units are found first and then killed, so the order of kills does not
  * change which units die. Each kill is attributed to the source of the last
- * damage marked on the unit (429.5.c). Combat damage is attributed to all
- * of its sources, the opposing units (429.5.c.2, 418.6.c.1): `attributedTo`
- * is the first and `attributedToAll` lists them.
+ * damage marked on the unit (429.5.c). In the Combat Cleanup, Combat damage
+ * from more than one unit is attributed to all of its sources, the opposing
+ * units (429.5.c.2, 418.6.c.1): `attributedTo` is the first and
+ * `attributedToAll` lists them.
  */
 function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean {
   const { defs, events } = ctx;
@@ -276,7 +281,11 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
     if (!isOnBoard(draft, unit)) continue;
     const last = draft.cards[unit]!.lastDamage;
     const attributedTo = last?.source ?? null;
-    const plural = last?.combat === true && last.sources !== undefined && last.sources.length > 1;
+    const plural =
+      ctx.special === "combat" &&
+      last?.combat === true &&
+      last.sources !== undefined &&
+      last.sources.length > 1;
     const executed = killUnits(
       draft,
       [unit],

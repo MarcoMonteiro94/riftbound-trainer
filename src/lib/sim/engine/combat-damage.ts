@@ -22,7 +22,7 @@
 
 import type { Draft } from "immer";
 import { z } from "zod";
-import type { CombatContext, CombatHook } from "./combat";
+import { combatRules, type CombatContext, type CombatHook } from "./combat";
 import {
   canonicalAssignment,
   hasSingleLegalAssignment,
@@ -216,6 +216,7 @@ function dealCombatDamage(
     ...hitsOf(byAttacker, "attacker", combat.attacker),
     ...hitsOf(byDefender, "defender", combat.defender),
   ];
+  // Every hit carries its own origin; `source` and `responsible` here are unused.
   dealDamage(draft, hits, { source: null, responsible: combat.attacker, combat: true }, ctx.events);
   proceedToResolution(draft, battlefield, ctx);
 }
@@ -232,7 +233,7 @@ function proceedToResolution(
   const combat = ongoingCombat(draft, battlefield);
   draft.pendingTasks = [];
   combat.step = "resolution";
-  ctx.rules?.combat.resolution(draft, battlefield, ctx);
+  combatRules(ctx).resolution(draft, battlefield, ctx);
 }
 
 /** 467.2.c: one player's Combat Damage assignment. */

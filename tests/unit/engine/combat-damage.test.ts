@@ -136,6 +136,9 @@ describe("Combat Damage Step: one unit each (467.2)", () => {
       "damageDealt",
       "damageDealt",
     ]);
+    // Nothing happens between the hits: one Deal, no Cleanup or kill in between.
+    const dealtAt = events.flatMap((event, index) => (event.kind === "damageDealt" ? [index] : []));
+    expect(dealtAt[1]).toBe(dealtAt[0]! + 1);
     expect(ofKind(events, "combatDamageAssigned")).toEqual([
       {
         kind: "combatDamageAssigned",
@@ -393,10 +396,11 @@ describe("Combat Damage Step: 467.1 and 467.3", () => {
     expect(resolution).toHaveBeenCalledTimes(1);
   });
 
-  it("the Cleanup marked when Focus closes the Showdown is cancelled after the decisions", () => {
+  it("closing the Combat Showdown marks no Cleanup, also while a decision is pending", () => {
     const { state, attackers, defenders } = combat([3, 2], [3, 3]);
     const asked = closeShowdown(state).state;
-    expect(asked.pendingTasks.length).toBeGreaterThan(0);
+    expect(asked.pendingDecision).not.toBeNull();
+    expect(asked.pendingTasks).toEqual([]);
     const a = act(asked, decide(asked, "p1", { [defenders[0]!]: 3, [defenders[1]!]: 2 })).state;
     const done = act(a, decide(a, "p2", { [attackers[0]!]: 3, [attackers[1]!]: 3 })).state;
     expect(done.pendingTasks).toEqual([]);
@@ -414,17 +418,24 @@ describe("Kill attribution of Combat damage (429.5.c.2)", () => {
       responsible: "p1",
       combat: true,
     });
-    const events: GameEvent[] = [];
-    produce(dealt, (draft) => {
-      markCleanup(draft, "cleanupChanged");
-      events.push(...runTasks(draft, { defs: DEFS }));
-    });
-    const [killed] = ofKind(events, "unitKilled").filter((e) => e.unit === defenders[0]);
-    expect(killed).toMatchObject({
+    const killedIn = (special: "combat" | undefined) => {
+      const events: GameEvent[] = [];
+      produce(dealt, (draft) => {
+        markCleanup(draft, "cleanupChanged", special ? { special } : {});
+        events.push(...runTasks(draft, { defs: DEFS }));
+      });
+      return ofKind(events, "unitKilled").find((e) => e.unit === defenders[0]);
+    };
+    // The Combat Cleanup (468.1): every source is attributed the kill.
+    expect(killedIn("combat")).toMatchObject({
       cause: "lethal",
       attributedTo: attackers[0],
       attributedToAll: attackers,
     });
+    // Any other Cleanup: the source of the last damage only (429.5.c).
+    const other = killedIn(undefined)!;
+    expect(other.attributedTo).toBe(attackers[0]);
+    expect(other).not.toHaveProperty("attributedToAll");
   });
 });
 

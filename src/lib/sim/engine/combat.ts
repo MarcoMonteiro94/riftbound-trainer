@@ -69,6 +69,13 @@ export interface CombatRules {
 const noCombatEffect: CombatHook = () => {};
 
 /**
+ * 467 through a wrapper: `combat-damage.ts` reaches this module back through
+ * its imports, so its export may not exist yet while this one loads.
+ */
+const defaultCombatDamage: CombatHook = (draft, battlefield, ctx) =>
+  combatDamageStep(draft, battlefield, ctx);
+
+/**
  * What every call uses unless its rules say otherwise: no Combat effects, the
  * Combat Damage Step of 467 and, until its issue, a Resolution Step that does
  * nothing.
@@ -76,11 +83,12 @@ const noCombatEffect: CombatHook = () => {};
 export const DEFAULT_COMBAT_RULES: CombatRules = Object.freeze({
   start: noCombatEffect,
   designated: noCombatEffect,
-  damage: combatDamageStep,
+  damage: defaultCombatDamage,
   resolution: noCombatEffect,
 });
 
-function combatRules(ctx: CombatContext): CombatRules {
+/** The Combat hooks of `ctx`, or the defaults. */
+export function combatRules(ctx: CombatContext): CombatRules {
   return ctx.rules?.combat ?? DEFAULT_COMBAT_RULES;
 }
 
