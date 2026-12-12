@@ -1,0 +1,175 @@
+/**
+ * Estados de preview da mesa (página `/dev/table`, E2E da #113): os cenários
+ * de `scenarios.ts` mais um "board cheio" montado à mão sobre os starters
+ * Annie × Garen. O board cheio não sai de uma sequência de intents: é o estado
+ * do Main Phase com cartas movidas entre zonas (só movidas, então
+ * `assertConservation` continua valendo), para mostrar de uma vez cada estado
+ * visual da mesa: unidade exausta, com dano, com buff, com keyword concedida,
+ * battlefield controlado, contestado e com Facedown ocupada, mão grande.
+ */
+
+import { produce, type Draft } from "immer";
+import { starterConfig, starterDefinitionMap } from "@/lib/sim/cards";
+import {
+  projectState,
+  type CardDefinitionMap,
+  type CardInstance,
+  type CardInstanceId,
+  type GameState,
+  type PlayerZones,
+  type Seat,
+} from "@/lib/sim/engine";
+import { createMatchController } from "../match-controller";
+import { SCENARIO_IDS, createScenarioController, SCENARIOS } from "../scenarios";
+
+export const TABLE_PREVIEW_IDS = ["full-board", ...SCENARIO_IDS] as const;
+export type TablePreviewId = (typeof TABLE_PREVIEW_IDS)[number];
+
+export function isTablePreviewId(value: unknown): value is TablePreviewId {
+  return typeof value === "string" && (TABLE_PREVIEW_IDS as readonly string[]).includes(value);
+}
+
+export interface TablePreview {
+  /** The full state (host view); project it for the viewer before rendering. */
+  readonly state: GameState;
+  readonly defs: CardDefinitionMap;
+  readonly viewer: Seat;
+}
+
+type ZoneKey = "mainDeck" | "runeDeck" | "hand" | "championZone";
+
+/** Takes the first card named `name` out of one of `from`, in order. */
+function take(
+  draft: Draft<GameState>,
+  defs: CardDefinitionMap,
+  seat: Seat,
+  name: string,
+  from: readonly ZoneKey[] = ["hand", "mainDeck"],
+): CardInstanceId {
+  const zones = draft.players[seat] as Draft<PlayerZones>;
+  for (const key of from) {
+    const zone = zones[key] as CardInstanceId[];
+    const index = zone.findIndex((id) => defs[draft.cards[id]!.defId]?.name === name);
+    if (index >= 0) return zone.splice(index, 1)[0]!;
+  }
+  throw new Error(`table preview: no "${name}" for ${seat} in ${from.join(", ")}`);
+}
+
+/** Takes the top `count` cards of a zone. */
+function takeTop(draft: Draft<GameState>, seat: Seat, key: ZoneKey, count: number) {
+  const zone = draft.players[seat][key] as CardInstanceId[];
+  return zone.splice(0, count);
+}
+
+/** The full board: p1 (Annie) to play in their Main Phase of turn 6. */
+export function fullBoardPreview(): TablePreview {
+  const defs = starterDefinitionMap();
+  const start = createMatchController({
+    config: starterConfig(7),
+    defs,
+    viewer: "p1",
+    // Os mesmos intents do cenário "main-phase": os dois mantêm e p1 começa.
+    initialIntents: SCENARIOS["main-phase"].intents,
+  }).getState();
+
+  const state = produce(start, (draft) => {
+    const enter = (id: CardInstanceId, patch: Partial<Draft<CardInstance>> = {}) => {
+      Object.assign(draft.cards[id]!, { timestamp: draft.nextTimestamp++ }, patch);
+      return id;
+    };
+    const [held, contested] = draft.battlefields;
+    if (!held || !contested) throw new Error("table preview: a Duel has 2 battlefields");
+
+    // Battlefield 1: held by p1. Annie exhausted, Sai Scout damaged, Pouty
+    // Poro buffed, Mystic Poro with a granted keyword and +2 Might this turn.
+    held.controller = "p1";
+    const annie = enter(take(draft, defs, "p1", "Annie - Fiery", ["championZone"]), {
+      exhausted: true,
+    });
+    const scout = enter(take(draft, defs, "p1", "Sai Scout"), {
+      damage: 2,
+      damageBy: { p2: 2 },
+    });
+    const poro = enter(take(draft, defs, "p1", "Pouty Poro"), { counters: { buff: 1 } });
+    const mystic = enter(take(draft, defs, "p1", "Mystic Poro"));
+    held.units.push(annie, scout, poro, mystic);
+    for (const op of [
+      { kind: "grantKeyword", keyword: { id: "assault", value: 2 } },
+      { kind: "modifyMight", amount: 2 },
+    ] as const) {
+      const timestamp = draft.nextTimestamp++;
+      draft.effects.push({
+        id: `effect:${timestamp}`,
+        timestamp,
+        sourceId: mystic,
+        target: mystic,
+        layer: op.kind === "grantKeyword" ? 3 : 4,
+        op,
+        duration: "thisTurn",
+      });
+    }
+
+    // Battlefield 2: p2 holds it, p1 moved in (Contested), and p2 has a card
+    // in its Facedown Zone.
+    contested.controller = "p2";
+    contested.contestedBy = "p1";
+    const rugged = enter(take(draft, defs, "p2", "Garen - Rugged"));
+    const sergeant = enter(take(draft, defs, "p2", "Vanguard Sergeant"), { exhausted: true });
+    const marauder = enter(take(draft, defs, "p1", "Maddened Marauder"), {
+      damage: 1,
+      damageBy: { p2: 1 },
+    });
+    contested.units.push(rugged, sergeant, marauder);
+    contested.facedown = take(draft, defs, "p2", "Confront");
+
+    // Bases: units, one exhausted; p2 has a stunned unit.
+    draft.players.p1.base.push(
+      enter(take(draft, defs, "p1", "Tibbers")),
+      enter(take(draft, defs, "p1", "Traveling Merchant"), { exhausted: true }),
+    );
+    draft.players.p2.base.push(
+      enter(take(draft, defs, "p2", "Dune Drake")),
+      enter(take(draft, defs, "p2", "Petty Officer"), { stunned: true }),
+    );
+
+    // Runes: 5 each, some exhausted; p1 has Energy and Power in the pool.
+    for (const seat of ["p1", "p2"] as const) {
+      const extra = takeTop(draft, seat, "runeDeck", seat === "p1" ? 3 : 5);
+      draft.players[seat].base.push(...extra);
+      const runes = draft.players[seat].base.filter(
+        (id) => defs[draft.cards[id]!.defId]?.type === "rune",
+      );
+      runes.slice(0, seat === "p1" ? 2 : 1).forEach((id) => (draft.cards[id]!.exhausted = true));
+    }
+    draft.runePools.p1.energy = 2;
+    draft.runePools.p1.power.chaos = 1;
+
+    // Trash, hands (12 and 11 cards) and points.
+    draft.players.p1.trash.push(take(draft, defs, "p1", "Incinerate"));
+    draft.players.p2.trash.push(take(draft, defs, "p2", "Back to Back"));
+    draft.players.p1.hand.push(
+      ...takeTop(draft, "p1", "mainDeck", 12 - draft.players.p1.hand.length),
+    );
+    draft.players.p2.hand.push(
+      ...takeTop(draft, "p2", "mainDeck", 11 - draft.players.p2.hand.length),
+    );
+    draft.players.p1.points = 5;
+    draft.players.p2.points = 6;
+
+    draft.turn.number = 6;
+    draft.turn.turnsStarted = { p1: 3, p2: 3 };
+  });
+  return { state, defs, viewer: "p1" };
+}
+
+export function tablePreview(id: TablePreviewId): TablePreview {
+  if (id === "full-board") return fullBoardPreview();
+  const { defs, viewer } = SCENARIOS[id];
+  return { state: createScenarioController(id).getState(), defs, viewer };
+}
+
+/** The viewer's projection of a preview: what the table renders. */
+export function projectedPreview(id: TablePreviewId): TablePreview {
+  const preview = tablePreview(id);
+  return { ...preview, state: projectState(preview.state, preview.viewer) };
+}

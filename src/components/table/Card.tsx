@@ -1,0 +1,127 @@
+import type { CSSProperties } from "react";
+import type { CardView, MightView } from "@/lib/sim/client";
+import type { Domain, PowerSymbol } from "@/lib/sim/engine";
+import styles from "./table.module.css";
+
+const domainColor = (domain: Domain | undefined) =>
+  domain === undefined ? "var(--color-fill-2)" : `var(--color-domain-${domain})`;
+
+const POWER_NAMES: Readonly<Record<PowerSymbol, string>> = {
+  fury: "Fury",
+  calm: "Calm",
+  mind: "Mind",
+  body: "Body",
+  chaos: "Chaos",
+  order: "Order",
+  C: "Power of its domain",
+  A: "Power of any domain",
+};
+
+function mightTone(might: MightView): string {
+  if (might.effective > might.printed) return styles.mightUp!;
+  if (might.effective < might.printed) return styles.mightDown!;
+  return "";
+}
+
+export interface CardProps {
+  readonly card: CardView;
+  /** `hand` is a little larger on desktop. */
+  readonly size?: "board" | "hand";
+}
+
+/** One card, read-only. Its accessible name carries every state shown. */
+export function Card({ card, size = "board" }: CardProps) {
+  const sizeClass = size === "hand" ? styles.cardHand : "";
+  if (card.hidden) {
+    return (
+      <div
+        role="img"
+        aria-label={card.label}
+        className={`${styles.card} ${styles.cardBack} ${sizeClass}`}
+        data-hidden="true"
+      />
+    );
+  }
+  const style = {
+    "--card-tone": domainColor(card.domains[0]),
+    "--card-tone-2": domainColor(card.domains[1] ?? card.domains[0]),
+  } as CSSProperties;
+  const classes = [
+    styles.card,
+    sizeClass,
+    card.exhausted ? styles.exhausted : "",
+    card.stunned ? styles.stunned : "",
+  ].join(" ");
+  const showCost = card.energyCost !== null && (card.energyCost > 0 || card.powerCost.length > 0);
+  return (
+    <div
+      role="img"
+      aria-label={card.label}
+      title={card.label}
+      className={classes}
+      style={style}
+      data-exhausted={card.exhausted || undefined}
+      data-damage={card.damage || undefined}
+    >
+      <span className={styles.cardTop} aria-hidden="true">
+        {showCost ? (
+          <span className={styles.cost}>
+            {card.energyCost}
+            {card.powerCost.map((symbol, index) => (
+              <i
+                key={index}
+                className={styles.powerPip}
+                title={POWER_NAMES[symbol]}
+                style={{
+                  background: domainColor(
+                    symbol === "A" ? undefined : symbol === "C" ? card.domains[0] : symbol,
+                  ),
+                }}
+              />
+            ))}
+          </span>
+        ) : (
+          <span />
+        )}
+        {card.damage > 0 ? <span className={styles.damage}>{card.damage}</span> : null}
+      </span>
+      <span className={styles.cardName} aria-hidden="true">
+        {card.name}
+      </span>
+      {card.keywords.length > 0 ? (
+        <span className={styles.cardKeywords} aria-hidden="true">
+          {card.keywords.join(" · ")}
+        </span>
+      ) : null}
+      {card.might !== null ? (
+        <span className={styles.cardBottom} aria-hidden="true">
+          {card.buffs > 0 ? <span className={styles.buff}>+{card.buffs}</span> : <span />}
+          <span className={`${styles.might} ${mightTone(card.might)}`}>{card.might.effective}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A list of cards; `strip` scrolls horizontally inside its own band. */
+export function CardList({
+  cards,
+  size,
+  strip = false,
+  label,
+}: {
+  readonly cards: readonly CardView[];
+  readonly size?: "board" | "hand";
+  readonly strip?: boolean;
+  readonly label?: string;
+}) {
+  return (
+    <ul className={strip ? styles.strip : styles.cards} aria-label={label}>
+      {cards.map((card) => (
+        <li key={card.id} className={styles.cardSlot}>
+          <Card card={card} size={size} />
+        </li>
+      ))}
+    </ul>
+  );
+}

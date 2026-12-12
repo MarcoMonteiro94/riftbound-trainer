@@ -1,0 +1,46 @@
+import type { BattlefieldView } from "@/lib/sim/client";
+import { Card, CardList } from "./Card";
+import styles from "./table.module.css";
+
+/** One battlefield: its name, control status, Facedown Zone and units by side. */
+export function Battlefield({ battlefield }: { readonly battlefield: BattlefieldView }) {
+  const { name, status, statusText, showdown, yourUnits, opponentUnits, gear, facedown } =
+    battlefield;
+  const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
+  return (
+    <section
+      aria-label={`Battlefield ${name}`}
+      className={`${styles.battlefield} ${status === "contested" ? styles.contested : ""}`}
+      data-status={status}
+    >
+      <header className={styles.bfHead}>
+        <h3 className={styles.bfName}>{name}</h3>
+        <span
+          className={`${styles.chip} ${status === "contested" ? styles.chipPrimary : ""}`}
+          data-testid="battlefield-status"
+        >
+          {statusText}
+        </span>
+        {showdown ? <span className={`${styles.chip} ${styles.chipPrimary}`}>Showdown</span> : null}
+      </header>
+      <div className={styles.bfBody}>
+        <div className={styles.bfSides}>
+          {opponentUnits.length > 0 ? (
+            <CardList cards={opponentUnits} label={`Opponent's units at ${name}`} />
+          ) : null}
+          {yourUnits.length > 0 ? (
+            <CardList cards={yourUnits} label={`Your units at ${name}`} />
+          ) : null}
+          {gear.length > 0 ? <CardList cards={gear} label={`Gear at ${name}`} /> : null}
+          {empty ? <p className={styles.empty}>No units</p> : null}
+        </div>
+        {facedown !== null ? (
+          <section aria-label={`Facedown Zone at ${name}`} className={styles.facedown}>
+            <span className={styles.zoneLabel}>Facedown</span>
+            <Card card={facedown} />
+          </section>
+        ) : null}
+      </div>
+    </section>
+  );
+}
