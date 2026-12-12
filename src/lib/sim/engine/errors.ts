@@ -19,6 +19,12 @@ export const ILLEGAL_INTENT_CODES = [
   "invalid_phase",
   "card_not_found",
   "invalid_target",
+  /** The card must be ready, but it is exhausted (415). */
+  "card_exhausted",
+  /** Only the controller of a card may activate its abilities (191.4). */
+  "not_controller",
+  /** The Rune Pool does not hold enough Energy or Power for the cost (131, 356.6). */
+  "cannot_pay_cost",
 ] as const;
 
 export type IllegalIntentCode = (typeof ILLEGAL_INTENT_CODES)[number];

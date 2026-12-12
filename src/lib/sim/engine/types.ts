@@ -129,6 +129,30 @@ export interface TurnState {
 
 export type GameEndReason = "concede";
 
+/* ---------------------------------------------------------------- */
+/*  Resources                                                       */
+/* ---------------------------------------------------------------- */
+
+/**
+ * A player's Rune Pool (166): the Energy and Power added and not yet spent.
+ * Transient: every pool empties at the start of each Main Phase and at the
+ * end of each turn, and what was not spent is lost (167).
+ */
+export interface RunePool {
+  /** Energy (162): pays the Energy part of a cost only. */
+  readonly energy: number;
+  /** Power of each domain (163): pays a Power symbol of that domain. */
+  readonly power: Readonly<Record<Domain, number>>;
+  /** Universal Power: pays a Power symbol of any domain (163.2.b). */
+  readonly universal: number;
+}
+
+/** A cost to pay (131): an Energy amount plus one Power symbol per entry. */
+export interface Cost {
+  readonly energy: number;
+  readonly power: readonly Domain[];
+}
+
 export type GameStatus =
   | { readonly kind: "setup" }
   | { readonly kind: "playing" }
@@ -144,6 +168,8 @@ export interface GameState {
   readonly players: Readonly<Record<Seat, PlayerZones>>;
   readonly battlefields: readonly BattlefieldState[];
   readonly chain: readonly ChainItem[];
+  /** Each player's Rune Pool (166). */
+  readonly runePools: Readonly<Record<Seat, RunePool>>;
   readonly turn: TurnState;
   readonly status: GameStatus;
 }
@@ -152,8 +178,21 @@ export interface GameState {
 /*  Events                                                          */
 /* ---------------------------------------------------------------- */
 
-export type GameEvent = {
-  readonly kind: "gameEnded";
-  readonly winner: Seat;
-  readonly reason: GameEndReason;
-};
+export type RuneAbility = "exhaust" | "recycle";
+
+export type GameEvent =
+  | {
+      readonly kind: "gameEnded";
+      readonly winner: Seat;
+      readonly reason: GameEndReason;
+    }
+  | {
+      /** A rune's Add ability resolved (164.2, 430): what it added to the pool. */
+      readonly kind: "runeActivated";
+      readonly seat: Seat;
+      /** The rune's id before the ability (a recycled rune gets a new id, 124). */
+      readonly rune: CardInstanceId;
+      readonly ability: RuneAbility;
+      readonly added:
+        { readonly energy: number } | { readonly power: Domain; readonly amount: number };
+    };
