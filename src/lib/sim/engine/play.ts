@@ -36,13 +36,19 @@ import {
 import { markCleanup } from "./cleanup";
 import type { ExecutorFrame } from "./dsl/interpreter";
 import { runSteps } from "./dsl/interpreter";
-import { InternalEngineError, type Reject } from "./errors";
-import { runFinalization, type ChooseHook } from "./finalize";
+import {
+  IllegalIntentError,
+  InternalEngineError,
+  isIllegalIntentError,
+  type Reject,
+} from "./errors";
+import { runFinalization, totalCostOf, type ChooseHook } from "./finalize";
 import type { PlayLocation } from "./intents";
 import { timingOf, type KeywordTiming } from "./keywords";
 import type { Reducer } from "./reducers";
 import { activateRuneAbility } from "./rune-abilities";
 import {
+  chainItemId,
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -183,9 +189,11 @@ export interface PlayAbilityPayload {
 
 /**
  * 401–407: an ability on the chain resolves like a spell (401.1): its effect
- * runs with the item's frame, then the item leaves the chain (407.5).
+ * runs with the item's frame, then the item leaves the chain (407.5). An Add
+ * ability resolves as soon as it is finalized (401.2, 430.2.a).
  */
 const abilityHandler: ChainItemHandler = {
+  resolvesImmediately: (_state, item) => item.origin === "add",
   resolve: (draft, item, ctx) => {
     const { defId } = item.payload as unknown as PlayAbilityPayload;
     const ability = definitionOf(ctx, defId).abilities?.find(
@@ -335,6 +343,42 @@ function assertUnitLocation(
  */
 export function totalCost(def: CardDefinition): Cost {
   return { energy: Math.max(0, def.energyCost), power: [...def.powerCost] };
+}
+
+/**
+ * The total cost `seat` would pay to play `cardId` now: its base cost through
+ * the pipeline's cost hooks (356), priced on the card as a Pending item
+ * before any choice. Null when a hook rejects. `legalIntents` prices its
+ * candidates with it.
+ */
+export function prospectiveCost(
+  state: GameState,
+  seat: Seat,
+  cardId: CardInstanceId,
+  def: CardDefinition,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): Cost | null {
+  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
+  const item: ChainItem = {
+    id: chainItemId("prospective"),
+    kind: "card",
+    controller: seat,
+    status: "pending",
+    sourceId: cardId,
+    payload: { type },
+  };
+  try {
+    return totalCostOf(state, item, totalCost(def), rules.finalization, {
+      defs,
+      reject: (code, message) => {
+        throw new IllegalIntentError(code, message, null);
+      },
+    });
+  } catch (error) {
+    if (isIllegalIntentError(error)) return null;
+    throw error;
+  }
 }
 
 /* ---------------------------------------------------------------- */

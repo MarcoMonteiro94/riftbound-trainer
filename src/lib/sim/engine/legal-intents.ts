@@ -30,7 +30,7 @@ import { MAX_MULLIGAN } from "./config";
 import { decisionKind } from "./decisions";
 import type { IntentInput, RuneActivation } from "./intents";
 import { timingOf } from "./keywords";
-import { totalCost } from "./play";
+import { prospectiveCost } from "./play";
 import {
   domainsPaying,
   fullestDomain,
@@ -134,7 +134,9 @@ function priorityCandidates(
     const timing = timingOf(state, defs, cardId, rules.effectProviders);
     if (closed && timing !== "reaction") continue; // 309.1.a, 159.2
     if (showdown && timing === "normal") continue; // 308.1.a
-    const payWith = canonicalPayment(state, seat, totalCost(def), defs, def.domains);
+    const cost = prospectiveCost(state, seat, cardId, def, defs, rules);
+    if (cost === null) continue;
+    const payWith = canonicalPayment(state, seat, cost, defs, def.domains);
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
     if (def.type === "unit") {

@@ -87,7 +87,9 @@ export interface CardDefinition {
   readonly tags: readonly string[];
   /**
    * A spell's instructions, executed top to bottom when it resolves
-   * (359.3.d, 135.2.b). Absent: the spell has no effect.
+   * (359.3.d, 135.2.b). Absent: the spell has no effect. Only spells read
+   * it: the printed instructions of a permanent entering the board (359.2.b)
+   * are not executed yet.
    */
   readonly effect?: Step;
   /** The card's abilities, from its script (360–362). */

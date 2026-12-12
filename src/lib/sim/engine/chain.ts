@@ -399,7 +399,11 @@ export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleCont
   return events;
 }
 
-/** An item was resolving, waiting on a decision, and nothing is pending now. */
+/**
+ * An item was resolving, waiting on a decision, and nothing is pending now.
+ * The contract: whatever asks during a resolution (the DSL executor) keeps
+ * asking until its effect ends, so no pending decision means it ended.
+ */
 function resumedResolutionEnded(draft: Draft<GameState>): boolean {
   return (
     draft.resolving &&

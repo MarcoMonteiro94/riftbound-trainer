@@ -7,6 +7,7 @@ import {
   IllegalIntentError,
   legalIntents,
   locateCard,
+  REDUCERS,
   PLAY_ABILITY,
   runFinalization,
   settleChain,
@@ -20,6 +21,7 @@ import {
   type GameState,
   type IllegalIntentCode,
   type IntentInput,
+  type IntentOf,
   type Seat,
   type Step,
   type StepHandler,
@@ -334,6 +336,31 @@ describe("an ability item through the pipeline (400–407)", () => {
     expect(s.chain.items).toEqual([]);
     expect(locateCard(s, ids[0]!)).toEqual({ zone: "base", seat: "p1" });
   });
+
+  it("an Add ability resolves as soon as it is finalized (401.2)", () => {
+    const { state, ids } = setup([{ defId: "source", seat: "p1", zone: "base" }]);
+    const s = produce(state, (draft) => {
+      runFinalization(
+        draft,
+        {
+          item: {
+            kind: "ability",
+            controller: "p1",
+            sourceId: ids[0]!,
+            payload: { type: PLAY_ABILITY, defId: "source" },
+            abilityId: "ping",
+            origin: "add",
+          },
+          baseCost: { energy: 0, power: [] },
+        },
+        HOOKED.finalization,
+        { defs: DEFS, reject: () => undefined as never },
+      );
+      settleChain(draft, { defs: DEFS, rules: HOOKED });
+    });
+    expect(s.players.p1.points).toBe(2);
+    expect(s.chain.items).toEqual([]);
+  });
 });
 
 /* ---------------------------------------------------------------- */
@@ -371,9 +398,38 @@ describe("a cost hook (356, 358.5)", () => {
     // Without the hook one Energy is enough.
     expect(rejection(state, playWith([rune], card), RULES)).toBeNull();
     expect(rejection(state, playWith([rune], card), TAXED)).toBe("cannot_pay_cost");
+
+    // Steps 1–4 had already moved the card and exhausted the rune when paying failed…
+    const partial = produce(state, (draft) => {
+      expect(() =>
+        REDUCERS.playCard(draft, playWith([rune], card) as IntentOf<"playCard">, {
+          defs: DEFS,
+          rules: TAXED,
+          reject: (code, message) => {
+            throw new IllegalIntentError(code, message, null);
+          },
+        }),
+      ).toThrow(IllegalIntentError);
+    });
+    expect(partial.cards[rune]!.exhausted).toBe(true);
+    expect(partial.chain.items).toHaveLength(1);
+    // …and applyIntent undoes all of it: the state is unchanged.
+    expect(() => apply(state, playWith([rune], card), TAXED)).toThrow(IllegalIntentError);
     expect(state.cards[rune]!.exhausted).toBe(false);
     expect(locateCard(state, card)).toEqual({ zone: "hand", seat: "p1" });
     expect(state.chain.items).toEqual([]);
+  });
+
+  it("is counted by legalIntents, which pays the extra Energy", () => {
+    const { state, ids } = withRunes(2);
+    const [card, r1, r2] = ids as [CardInstanceId, CardInstanceId, CardInstanceId];
+    const plays = (rules: EngineRules) =>
+      legalIntents(state, "p1", DEFS, rules).filter(
+        (intent) => intent.type === "playCard" && intent.cardId === card,
+      );
+    expect(plays(RULES)).toHaveLength(1);
+    const [taxed] = plays(TAXED);
+    expect(taxed).toMatchObject({ payWith: [{ runeId: r1 }, { runeId: r2 }] });
   });
 
   it("lets the play through with the extra Energy", () => {
