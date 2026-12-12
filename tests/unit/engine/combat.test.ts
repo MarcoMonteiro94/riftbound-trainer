@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   applyIntent,
   assertConservation,
+  changeController,
   cleanup,
   DEFAULT_RULES,
   engineRules,
   markCleanup,
   moveCard,
+  moveUnits,
   placeUnit,
   runTasks,
   settleChain,
@@ -259,6 +261,31 @@ describe("Designations during the Combat (323.2, 466.2.c.3.a)", () => {
     expect(state.showdown?.combat?.designations).toEqual({
       [defender]: "defender",
       [newDefender!]: "defender",
+    });
+  });
+
+  it("a designated unit that Moves away loses it; one that changes controller takes the new one", () => {
+    const combat = inCombat();
+    let state = combat.state;
+    const { attacker, defender } = combat;
+    const extra = unitsInBase(state, "p1")[0]!;
+    state = effect(state, (draft) => placeUnit(draft, extra, at(draft))).state;
+    expect(state.showdown?.combat?.designations[extra]).toBe("attacker");
+
+    // A Move to another battlefield (447): the unit keeps its id but leaves (323.2.c).
+    state = effect(state, (draft) => {
+      moveUnits(draft, [extra], at(draft, 1), { cause: "effect" });
+    }).state;
+    expect(state.battlefields[1]!.units).toContain(extra);
+    expect(state.showdown?.combat?.designations).not.toHaveProperty(extra);
+
+    // p1 takes control of the Defender (191): it becomes an Attacker (323.2.b).
+    state = effect(state, (draft) => {
+      changeController(draft, defender, "p1");
+    }).state;
+    expect(state.showdown?.combat?.designations).toEqual({
+      [attacker]: "attacker",
+      [defender]: "attacker",
     });
   });
 
