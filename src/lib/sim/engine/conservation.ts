@@ -7,7 +7,7 @@
  */
 
 import { ConservationError } from "./errors";
-import type { CardInstanceId, GameState, Seat } from "./types";
+import { SEATS, type CardInstanceId, type GameState, type Seat } from "./types";
 
 export function assertConservation(state: GameState): void {
   const seen = new Map<CardInstanceId, string>();
@@ -90,7 +90,7 @@ function assertShowdown(state: GameState): void {
 /** 472: each player Scores a battlefield at most once per turn. */
 function assertScored(state: GameState): void {
   const battlefields = new Set<CardInstanceId>(state.battlefields.map((bf) => bf.card));
-  for (const seat of Object.keys(state.scoredThisTurn) as Seat[]) {
+  for (const seat of SEATS) {
     const scored = state.scoredThisTurn[seat];
     for (const id of scored) {
       if (!battlefields.has(id))

@@ -176,9 +176,12 @@ export interface CombatState {
   readonly defender: Seat;
   /**
    * 466.2.c.3, 323.2: the units designated Attacker or Defender, by id. Every
-   * key is a unit at the Combat's battlefield (checked by `assertConservation`).
+   * key is a unit at the Combat's battlefield (checked by `assertConservation`),
+   * so a unit that dies or leaves (new id, 124) must lose its key in the same
+   * Cleanup, not only those at other Locations (323.2).
    */
   readonly designations: Readonly<Record<CardInstanceId, CombatDesignation>>;
+  /** 465: the current Step of Combat. */
   readonly step: CombatStep;
 }
 
@@ -187,7 +190,7 @@ export interface CombatState {
  * exactly while this is set (343.1). There is at most one (462, 323.11). Public.
  */
 export interface ShowdownState {
-  /** The battlefield (its card's id) where it happens. */
+  /** The battlefield (its card's id) where it happens (323.11, 462). */
   readonly battlefield: CardInstanceId;
   /** A Non-Combat Showdown (348.2) or a Combat Showdown (466, 348.1). */
   readonly kind: "nonCombat" | "combat";
@@ -478,7 +481,7 @@ export type GameEvent =
     }
   /** A player gained points (194.1, 473.1, 432). */
   | { readonly kind: "pointsGained"; readonly seat: Seat; readonly amount: number }
-  /** A player lost points. */
+  /** A player lost points; never below 0 (194.4.a). */
   | { readonly kind: "pointsLost"; readonly seat: Seat; readonly amount: number }
   | {
       /** 469–472: `seat` Scored `battlefield` by Conquering or Holding it. */
