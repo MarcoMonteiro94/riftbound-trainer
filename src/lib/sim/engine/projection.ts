@@ -33,16 +33,19 @@
  *   permuting a hidden zone never changes a projection. A generic deep walk
  *   does this for every field except the zones and `cards`, so a new field is
  *   hidden by default.
- * - The walk also rewrites hidden ids that appear **inside text** (a log line,
- *   a message, an object key): every token shaped like an instance id
- *   (`c<digits>`, delimited by non-word characters) that names a hidden card
- *   gets the same label it would get as a bare value.
- * - `rng` is scrubbed to `{ state: 0 }` and `nextInstance` to `0`: neither
- *   tells the viewer anything, and a projection is never stepped forward.
+ * - The walk also rewrites ids **inside text** (a log line, a message, an
+ *   object key): a token shaped like an instance id (`c<digits>`, not glued
+ *   to a letter or digit before it or a digit after it) that names a hidden
+ *   card gets the same label it would get as a bare value; one that names no
+ *   card of the match (a retired id) becomes `?`. Over-matching only costs
+ *   readability, so the rule errs that way.
+ * - `rng` is scrubbed to `{ state: 0 }` and `nextInstance` to `0`. A
+ *   projection is a view, not a state to step: `applyIntent` on it is not
+ *   supported (minting would collide with a visible id and throw).
  *
- * Instance ids themselves carry no position: `createGame` hands them out as a
- * random permutation, and a card gets a new one on every move through a
- * non-board zone (124), so a hidden card's id never reveals deck order.
+ * The projection never shows a deck card's id. `createGame` still hands ids
+ * out as a random permutation, so an id met elsewhere (in text, before a card
+ * was drawn) is not tied to a deck position or a decklist slot either.
  *
  * Out of scope for now: deck searches and cards revealed by effects (Phase 3).
  */
@@ -164,12 +167,19 @@ function relabeler(view: View): (id: CardInstanceId) => CardInstanceId {
   };
 }
 
+/** Shape of a real card instance id (see `mintInstanceId`). */
+const INSTANCE_ID = /^c\d+$/;
+
 /** An instance-id-shaped token inside text (see `mintInstanceId`). */
-const ID_TOKEN = /\bc\d+\b/g;
+const ID_TOKEN = /(?<![A-Za-z0-9])c\d+(?!\d)/g;
+
+/** What a retired id (no card of the match) becomes in the projection. */
+const RETIRED_ID = "?";
 
 /**
  * `text` with every card id of the match passed through `map`: the whole
- * string when it is an id, otherwise each id-shaped token inside it.
+ * string when it is an id, otherwise each id-shaped token inside it. Id-shaped
+ * text that names no card of the match becomes `RETIRED_ID`.
  */
 function mapText(
   text: string,
@@ -177,8 +187,9 @@ function mapText(
   map: (id: CardInstanceId) => string,
 ): string {
   if (allIds.has(text)) return map(text as CardInstanceId);
+  if (INSTANCE_ID.test(text)) return RETIRED_ID;
   return text.replace(ID_TOKEN, (token) =>
-    allIds.has(token) ? map(token as CardInstanceId) : token,
+    allIds.has(token) ? map(token as CardInstanceId) : RETIRED_ID,
   );
 }
 
@@ -220,8 +231,9 @@ export function visibleCards(state: GameState, viewer: Seat): ReadonlySet<CardIn
 
 /**
  * `state` as `viewer` may see it: same shape, hidden cards replaced by
- * handles, rng and nextInstance scrubbed. Deterministic, and identical for any two states that
- * differ only in which real cards sit in the zones hidden from `viewer`.
+ * handles, rng and nextInstance scrubbed. Deterministic, and identical for any
+ * two states that differ only in which real cards sit in the zones hidden from
+ * `viewer`.
  */
 export function projectState(state: GameState, viewer: Seat): GameState {
   const view = buildView(state, viewer);
@@ -267,9 +279,6 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   ) as GameState;
   return { ...swept, cards };
 }
-
-/** Shape of a real card instance id (see `mintInstanceId`). */
-const INSTANCE_ID = /^c\d+$/;
 
 /**
  * Server side: check the card references in an intent `seat` submitted

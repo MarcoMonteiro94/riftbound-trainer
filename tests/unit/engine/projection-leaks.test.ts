@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyIntent,
   createGame,
+  drawCards,
   isHandle,
   projectState,
   SEATS,
@@ -12,6 +13,7 @@ import {
   type GameState,
   type Seat,
 } from "@/lib/sim/engine";
+import { produce } from "immer";
 import { makeState } from "./fixtures";
 
 /* Issue #16: hidden ids must not leak through instance ids, nextInstance or text. */
@@ -157,9 +159,12 @@ describe("projectState: ids inside text", () => {
       `${visible} attacks; ${deck} stays on top`,
       `ref ${hidden},${hidden}.`,
       `${hidden}0 and x${hidden} are other tokens`,
+      `${hidden}_target, ${hidden}Damage`,
+      `retired c999 and c999`,
     ],
+    stale: "c999",
     notes: { [`moved ${hidden} to hand`]: hidden },
-  } as GameState & { log: string[]; notes: Record<string, string> };
+  } as GameState & { log: string[]; notes: Record<string, string>; stale: string };
 
   it("relabels hidden ids inside strings and keys, keeping visible ones", () => {
     const view = projectState(withLog, "p1") as typeof withLog;
@@ -170,7 +175,11 @@ describe("projectState: ids inside text", () => {
       new RegExp(`^${visible} attacks; \\?p1:mainDeck:\\d+ stays on top$`),
     );
     expect(view.log[2]).toBe(`ref ${label},${label}.`);
-    expect(view.log[3]).toBe(`${hidden}0 and x${hidden} are other tokens`);
+    // `c70` is no card of the match: retired, so scrubbed. `xc7` is not an id token.
+    expect(view.log[3]).toBe(`? and x${hidden} are other tokens`);
+    expect(view.log[4]).toBe(`${label}_target, ${label}Damage`);
+    expect(view.log[5]).toBe("retired ? and ?");
+    expect(view.stale).toBe("?");
     expect(Object.keys(view.notes)).toEqual([`moved ${label} to hand`]);
     for (const line of [...view.log.slice(0, 3), ...Object.keys(view.notes)]) {
       expect(line).not.toMatch(new RegExp(`\\b(${hidden}|${deck})\\b`));
@@ -182,5 +191,44 @@ describe("projectState: ids inside text", () => {
     expect(view.log[0]).toBe(`p2 drew ${hidden}`);
     // The deck stays secret to its owner's opponent and to its owner.
     expect(view.log[1]).not.toContain(deck);
+  });
+});
+
+describe("projectState: ids inside text, from a real game", () => {
+  it("never links an id quoted in text to the card's deck position", () => {
+    for (const seed of [0, 1, 2]) {
+      const state = createGame(config(seed), DEFS);
+      const deck = state.players.p2.mainDeck;
+      const quote = (ids: readonly CardInstanceId[], from: GameState = state) => {
+        const logged = { ...from, log: [`p2 deck: ${ids.join(" ")}`] } as GameState & {
+          log: string[];
+        };
+        return (projectState(logged, "p1") as typeof logged).log[0];
+      };
+      // Labels follow the order the text names cards in, not where they sit.
+      const expected = "p2 deck: ?p2:mainDeck:0 ?p2:mainDeck:1 ?p2:mainDeck:2";
+      expect(quote(deck.slice(0, 3))).toBe(expected);
+      expect(quote([deck[10]!, deck[0]!, deck.at(-1)!])).toBe(expected);
+
+      // Once p2 draws them, the old ids are retired and scrubbed.
+      const drawn = produce(state, (draft) => {
+        drawCards(draft, "p2", 3);
+      });
+      expect(quote(deck.slice(0, 3), drawn)).toBe("p2 deck: ? ? ?");
+    }
+  });
+
+  it("relabels a facedown card named in text for the opponent only", () => {
+    const base = makeState();
+    const facedown = base.players.p2.hand[0]!;
+    const state = {
+      ...base,
+      players: { ...base.players, p2: { ...base.players.p2, hand: [] } },
+      battlefields: [{ ...base.battlefields[0]!, facedown }],
+      cards: { ...base.cards, [facedown]: { ...base.cards[facedown]!, controller: "p2" } },
+      log: [`p2 hid ${facedown}`],
+    } as GameState & { log: string[] };
+    expect((projectState(state, "p1") as typeof state).log[0]).toBe("p2 hid ?p2:facedown.0:0");
+    expect((projectState(state, "p2") as typeof state).log[0]).toBe(`p2 hid ${facedown}`);
   });
 });
