@@ -44,6 +44,7 @@ import type {
   Step,
 } from "./step";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
+import { ZONE_STEP_HANDLERS } from "./steps/zones";
 
 /* ---------------------------------------------------------------- */
 /*  Frame, handlers and context                                     */
@@ -143,6 +144,7 @@ export const FREE_COSTS_ONLY: CostPayer = Object.freeze<CostPayer>({
 /** The built-in action handlers; each step issue adds its own. */
 export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   ...STATUS_STEP_HANDLERS,
+  ...ZONE_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */

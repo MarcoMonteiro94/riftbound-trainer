@@ -75,3 +75,27 @@ export function recycle(
   for (const id of main) moveCard(draft, id, { zone: "mainDeck", seat, position: "bottom" });
   for (const id of runes) moveCard(draft, id, { zone: "runeDeck", seat, position: "bottom" });
 }
+
+/**
+ * Recycle cards the seat owns in the order given (417.5.a, the owner's
+ * choice): each goes to the bottom of its deck after the ones before it, so
+ * the last one ends at the very bottom. Returns their new ids (124).
+ */
+export function recycleInOrder(
+  draft: Draft<GameState>,
+  seat: Seat,
+  cardIds: readonly CardInstanceId[],
+  defs: CardDefinitionMap,
+): CardInstanceId[] {
+  return cardIds.map((id) => {
+    const instance = draft.cards[id];
+    if (!instance) throw new ConservationError(`recycle: unknown card ${id}`);
+    if (instance.owner !== seat) {
+      throw new ConservationError(`recycle: ${id} belongs to ${instance.owner}, not ${seat}`);
+    }
+    const def = defs[instance.defId];
+    if (!def) throw new ConservationError(`recycle: no definition for ${instance.defId}`);
+    const zone = def.type === "rune" ? "runeDeck" : "mainDeck";
+    return moveCard(draft, id, { zone, seat, position: "bottom" });
+  });
+}

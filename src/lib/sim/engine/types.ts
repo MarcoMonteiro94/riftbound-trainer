@@ -933,4 +933,47 @@ export type GameEvent =
       readonly kind: "runesChanneled";
       readonly seat: Seat;
       readonly runes: readonly CardInstanceId[];
-    };
+    }
+  /** 414: `seat` drew `cards` (their ids in hand). */
+  | { readonly kind: "drew"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] }
+  /** 423: `seat` discarded `cards` (their new ids in the trash), chosen or at random. */
+  | {
+      readonly kind: "discarded";
+      readonly seat: Seat;
+      readonly cards: readonly CardInstanceId[];
+      readonly random: boolean;
+    }
+  /** 417: `count` cards of `seat` went to the bottom of their decks (ids hidden there). */
+  | { readonly kind: "recycled"; readonly seat: Seat; readonly count: number }
+  /** 428: `card` went to its owner's Banishment as `banishedId` (124). */
+  | {
+      readonly kind: "banished";
+      readonly card: CardInstanceId;
+      readonly owner: Seat;
+      readonly banishedId: CardInstanceId;
+    }
+  /** `card` returned to its owner's hand as `handId` (124). */
+  | {
+      readonly kind: "returnedToHand";
+      readonly card: CardInstanceId;
+      readonly owner: Seat;
+      readonly handId: CardInstanceId;
+    }
+  /** 425: `seat` revealed `cards` to every player. */
+  | {
+      readonly kind: "revealed";
+      readonly seat: Seat;
+      readonly cards: readonly CardInstanceId[];
+      readonly defIds: readonly string[];
+    }
+  /** `seat` looked at the top `count` cards of `owner`'s Main Deck; which ones is private. */
+  | { readonly kind: "looked"; readonly seat: Seat; readonly owner: Seat; readonly count: number }
+  /** 437: `seat` predicted `count` cards and recycled `recycled` of them. */
+  | {
+      readonly kind: "predicted";
+      readonly seat: Seat;
+      readonly count: number;
+      readonly recycled: number;
+    }
+  /** 441: `seat` burned `cards` from the top of their Main Deck (their ids when they hit the trash). */
+  | { readonly kind: "burned"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] };
