@@ -3,7 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 
-// What the pure layers (engine, scripts) may not import.
+// What the pure layers (engine, scripts, cards, ai) may not import.
 const PURE_IMPORTS = {
   group: [
     "react",
@@ -21,7 +21,8 @@ const PURE_IMPORTS = {
     "@/lib/sim/ai/*",
     "@/app/*",
   ],
-  message: "the engine is pure: no React, Next, DB, client, online or ai imports (see CLAUDE.md)",
+  message:
+    "the pure layers (engine, scripts, cards, ai): no React, Next, DB, client, online or ai imports (see CLAUDE.md)",
 };
 
 const eslintConfig = defineConfig([

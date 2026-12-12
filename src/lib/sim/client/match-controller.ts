@@ -12,7 +12,8 @@
  * match at once, so the bot never gets a turn to answer it; letting the
  * player take it back would turn concede into a free "restart from here", and
  * an online match (F7) cannot undo it either. The UI asks for confirmation
- * before sending it instead.
+ * before sending it instead. A loss on points can still be undone: replaying
+ * a lost position is a training tool, giving up is not a move.
  */
 
 import {

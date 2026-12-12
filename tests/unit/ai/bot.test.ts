@@ -94,6 +94,26 @@ describe("playMatch", () => {
     ).toThrow(/cheater/);
   });
 
+  it("rejects an illegal intent and names the bot", () => {
+    const passer: Bot = { name: "passer", choose: ({ seat }) => ({ type: "endTurn", seat }) };
+    expect(() =>
+      playMatch(duelConfigF2(1), DECK_DEFS, { p1: passer, p2: passer }, { maxSteps: 5 }),
+    ).toThrow(/passer .* illegal intent/);
+  });
+
+  it("the bots' rng does not depend on the match seed", () => {
+    const capture = (seed: number) => {
+      let rng: BotInput["rng"] | null = null;
+      const spy: Bot = {
+        name: "spy",
+        choose: (input) => ((rng = input.rng), randomBot.choose(input)),
+      };
+      playMatch(duelConfigF2(seed), DECK_DEFS, { p1: spy, p2: spy }, { maxSteps: 1, botSeed: 9 });
+      return rng;
+    };
+    expect(capture(1)).toEqual(capture(2));
+  });
+
   it("reports a concession as the other seat's win", () => {
     const quitter: Bot = { name: "quitter", choose: ({ seat }) => ({ type: "concede", seat }) };
     const result = playMatch(

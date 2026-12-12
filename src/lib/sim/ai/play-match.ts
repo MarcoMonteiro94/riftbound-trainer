@@ -25,7 +25,12 @@ import { botInput, botRng, type Bot } from "./bot";
 export interface PlayMatchOptions {
   readonly maxSteps: number;
   readonly rules?: EngineRules;
-  /** Seed of the bots' generators; defaults to the config's seed. */
+  /**
+   * Seed of the bots' generators (`botRng`). Kept apart from the match seed on
+   * purpose: a bot that could recover the match seed from its rng could rebuild
+   * the deck shuffles. The host picks it (at random, outside the pure layers);
+   * defaults to 0, which is enough for bot-against-bot tests.
+   */
   readonly botSeed?: number;
 }
 
@@ -60,7 +65,7 @@ export function playMatch(
 ): MatchResult {
   const rules = options.rules ?? DEFAULT_RULES;
   let state = createGame(config, defs, rules);
-  const botSeed = options.botSeed ?? config.seed;
+  const botSeed = options.botSeed ?? 0;
   const log: IntentInput[] = [];
 
   while (state.status.kind !== "finished" && log.length < options.maxSteps) {

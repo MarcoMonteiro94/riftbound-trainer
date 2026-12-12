@@ -27,8 +27,8 @@ importa nenhuma das outras (e `engine`, `scripts` e `cards` não importam `ai`).
 - nada de React, Next, Supabase, Drizzle, `@/lib/db`, `client`, `online` ou `@/app`;
 - nada de `Math.random`, `Date`, `Date.now`, `performance.now`, `crypto`, `fetch`, `window`,
   `document` ou storage;
-- aleatoriedade vem de um RNG com seed guardado no estado (um bot recebe o seu, derivado da seed
-  da partida, do assento e do `seq`); tempo, quando preciso, entra como argumento;
+- aleatoriedade vem de um RNG com seed guardado no estado (um bot recebe o seu, derivado de uma
+  seed de bot separada da seed da partida, do assento e do `seq`); tempo, quando preciso, entra como argumento;
 - transições são `(state, action) => state`, deterministas e reproduzíveis (Immer para produzir o
   próximo estado).
 
