@@ -57,12 +57,23 @@ describe("toCardDefinition", () => {
     });
   });
 
-  it("rejects a multi-domain card with Power and no override, citing its name", () => {
-    expect(() => toCardDefinition(multiDomain, NO_OVERRIDES)).toThrow(CardCatalogError);
-    expect(() => toCardDefinition(multiDomain, NO_OVERRIDES)).toThrow(/"Test Multi"/);
-    const real = catalogCard("Daisy!");
-    expect(real.powerCostVerified).toBe(false);
-    expect(() => toCardDefinition(real, NO_OVERRIDES)).toThrow(/Daisy!/);
+  it("reads each Power symbol of a multi-domain card with no override as [C] (135.2.e.6.c)", () => {
+    expect(toCardDefinition(multiDomain, NO_OVERRIDES).powerCost).toEqual(["C", "C"]);
+    const daisy = catalogCard("Daisy!");
+    expect(daisy.powerCostVerified).toBe(false);
+    expect(toCardDefinition(daisy, NO_OVERRIDES)).toMatchObject({
+      domains: ["calm", "order"],
+      energyCost: 9,
+      powerCost: ["C", "C"],
+    });
+    expect(toCardDefinition(catalogCard("Defiant Dance")).powerCost).toEqual(["C"]);
+    expect(toCardDefinition(catalogCard("Icathian Rain")).powerCost).toEqual(["C", "C", "C"]);
+  });
+
+  it("rejects a card without a domain that prints Power and has no override", () => {
+    const colorless: CatalogCard = { ...multiDomain, name: "Test Colorless", domains: [] };
+    expect(() => toCardDefinition(colorless, NO_OVERRIDES)).toThrow(CardCatalogError);
+    expect(() => toCardDefinition(colorless, NO_OVERRIDES)).toThrow(/"Test Colorless"/);
   });
 
   it("reads the Power cost of a multi-domain card from the override", () => {
@@ -71,6 +82,8 @@ describe("toCardDefinition", () => {
       powerCost: { "Test Multi": ["order", "fury"] },
     };
     expect(toCardDefinition(multiDomain, overrides).powerCost).toEqual(["order", "fury"]);
+    const mixed: CardOverrides = { ...NO_OVERRIDES, powerCost: { "Test Multi": ["fury", "C"] } };
+    expect(toCardDefinition(multiDomain, mixed).powerCost).toEqual(["fury", "C"]);
   });
 
   it("rejects an override with the wrong count or a domain the card does not have", () => {
@@ -101,12 +114,20 @@ describe("toCardDefinition", () => {
     expect(rune).not.toHaveProperty("might");
   });
 
-  it("converts every verified card in the catalog", async () => {
+  it("converts every card in the catalog, with one Power symbol per printed symbol", async () => {
     const { getCardCatalog } = await import("@/lib/sim/cards");
-    const verified = getCardCatalog().filter((card) => card.powerCostVerified);
-    for (const card of verified) {
+    const catalog = getCardCatalog();
+    for (const card of catalog) {
       const definition = toCardDefinition(card);
-      expect(definition.powerCost).toHaveLength(card.powerCount);
+      expect(definition.powerCost, card.name).toHaveLength(card.powerCount);
+    }
+    const multi = catalog.filter((card) => !card.powerCostVerified);
+    expect(multi).toHaveLength(41);
+    for (const card of multi) {
+      expect(
+        toCardDefinition(card).powerCost.every((symbol) => symbol === "C"),
+        card.name,
+      ).toBe(true);
     }
   });
 });

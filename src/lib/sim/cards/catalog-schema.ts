@@ -82,8 +82,8 @@ export const catalogCardSchema = z.strictObject({
   powerCount: z.number().int().nonnegative(),
   /**
    * Whether the domain of each Power symbol is known from the data: true when
-   * the cost has no Power or the card has a single domain. Otherwise the cost
-   * comes from `data/overrides.json`.
+   * the cost has no Power or the card has a single domain. Otherwise the
+   * symbols are [C] (135.2.e.6.c) unless `data/overrides.json` says otherwise.
    */
   powerCostVerified: z.boolean(),
   /** Printed Might (137, 143.2); null when not printed. */
@@ -100,13 +100,13 @@ export const catalogSchema = z.array(catalogCardSchema);
 
 /**
  * Hand-edited data the API does not give:
- * - `powerCost`: the domain of each Power symbol of a card with several
- *   domains (131.3.a), one entry per symbol;
+ * - `powerCost`: the Power symbols of a card with several domains whose
+ *   printed cost is not all [C] (131.3), one entry per symbol;
  * - `textSource`: for a card whose printings disagree on text or cost, the
  *   riftbound_id of the printing the catalog follows.
  */
 export const cardOverridesSchema = z.strictObject({
-  powerCost: z.record(z.string(), z.array(z.enum(DOMAINS)).min(1)),
+  powerCost: z.record(z.string(), z.array(z.enum([...DOMAINS, "C", "A"])).min(1)),
   textSource: z.record(z.string(), z.string().min(1)),
 });
 export type CardOverrides = z.infer<typeof cardOverridesSchema>;

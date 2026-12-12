@@ -34,6 +34,16 @@ export const DOMAIN_SYMBOLS: Readonly<Record<Domain, string>> = {
   order: "Y",
 };
 
+/**
+ * One Power symbol of a cost (131.3): a domain's symbol, `C` the Power of the
+ * card's own domain (135.2.e.6) or `A` Power of any domain (135.2.e.5).
+ * `resolveSymbols` turns `C` into what it means for a given card.
+ */
+export type PowerSymbol = Domain | "C" | "A";
+
+/** Every Power symbol, domains first in `DOMAINS` order. */
+export const POWER_SYMBOLS: readonly PowerSymbol[] = [...DOMAINS, "C", "A"];
+
 /* ---------------------------------------------------------------- */
 /*  Cards                                                           */
 /* ---------------------------------------------------------------- */
@@ -64,8 +74,8 @@ export interface CardDefinition {
   readonly domains: readonly Domain[];
   /** Energy part of the cost (131). */
   readonly energyCost: number;
-  /** Power part of the cost: one entry per domain symbol to pay (131). */
-  readonly powerCost: readonly Domain[];
+  /** Power part of the cost: one entry per Power symbol to pay (131.3). */
+  readonly powerCost: readonly PowerSymbol[];
   /** Printed Might (143.2), units only. */
   readonly might?: number;
   readonly timing?: CardTiming;
@@ -364,10 +374,14 @@ export interface RunePool {
   readonly universal: number;
 }
 
-/** A cost to pay (131): an Energy amount plus one Power symbol per entry. */
+/**
+ * A cost to pay (131): an Energy amount plus one Power symbol per entry
+ * (131.3). `C` and `A` are read against the paying card's domains
+ * (`resolveSymbols`).
+ */
 export interface Cost {
   readonly energy: number;
-  readonly power: readonly Domain[];
+  readonly power: readonly PowerSymbol[];
 }
 
 /* ---------------------------------------------------------------- */

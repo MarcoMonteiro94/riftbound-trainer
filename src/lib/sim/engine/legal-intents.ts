@@ -30,6 +30,13 @@ import { MAX_MULLIGAN } from "./config";
 import { decisionKind } from "./decisions";
 import type { IntentInput, RuneActivation } from "./intents";
 import { totalCost } from "./play";
+import {
+  domainsPaying,
+  fullestDomain,
+  paymentOrder,
+  resolveSymbols,
+  type ResolvedPowerSymbol,
+} from "./runes";
 import { locationOf, validUnitPlayLocations } from "./query";
 import {
   DOMAINS,
@@ -120,7 +127,7 @@ function priorityCandidates(state: GameState, seat: Seat, defs: CardDefinitionMa
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
     if (closed && def.timing !== "reaction") continue; // 309.1.a, 159.2
     if (showdown && def.timing === undefined) continue; // 308.1.a
-    const payWith = canonicalPayment(state, seat, totalCost(def), defs);
+    const payWith = canonicalPayment(state, seat, totalCost(def), defs, def.domains);
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
     if (def.type === "unit") {
@@ -212,18 +219,23 @@ interface RuneInfo {
 }
 
 /**
- * The rune activations the engine pays `cost` with, on top of what `seat`'s
- * Rune Pool already holds (357.1.a, 430.3), or null when the runes `seat`
- * controls in their Base cannot cover it. Deterministic:
+ * The rune activations the engine pays `cost` with for a card of
+ * `cardDomains`, on top of what `seat`'s Rune Pool already holds (357.1.a,
+ * 430.3), or null when the runes `seat` controls in their Base cannot cover
+ * it. Deterministic:
  *
- * 1. Power the pool cannot cover with its domain's Power is due from
- *    universal Power first where no rune of the domain could pay it, then
- *    from universal Power left over (domains in `DOMAINS` order), and the
- *    rest from recycling runes of that domain.
- * 2. Energy the pool cannot cover comes from exhausting ready runes: runes of
+ * 1. The pool's domain Power pays what it can, in `payCost`'s order (fixed
+ *    domains, then [C] of a multi-domain card, then [A]; the fullest domain
+ *    when several fit).
+ * 2. The Power symbols left are matched to runes they accept, as many as
+ *    possible, in the same order (a symbol may take a rune another one
+ *    holds if that one can move to another rune). Universal Power pays the
+ *    symbols no rune can cover, then saves recycles on the others in that
+ *    order (163.2.b); what is left is due from recycling runes.
+ * 3. Energy the pool cannot cover comes from exhausting ready runes: runes of
  *    a domain still due for Power first, then by id.
- * 3. Each Power due recycles a rune of its domain: exhausted ones first (a
- *    rune just exhausted in step 2 gives Energy and Power), then by id.
+ * 4. Each Power due recycles a rune of its domain: exhausted ones first (a
+ *    rune just exhausted in step 3 gives Energy and Power), then by id.
  *
  * The activations come exhausts first, then recycles. An empty list means
  * the pool already covers the cost.
@@ -233,6 +245,7 @@ export function canonicalPayment(
   seat: Seat,
   cost: Cost,
   defs: CardDefinitionMap,
+  cardDomains: readonly Domain[] = [],
 ): RuneActivation[] | null {
   const pool = state.runePools[seat];
 
@@ -241,33 +254,44 @@ export function canonicalPayment(
   for (const rune of runes) {
     if (rune.domain !== null) runeCount.set(rune.domain, (runeCount.get(rune.domain) ?? 0) + 1);
   }
-  const due = new Map<Domain, number>();
-  for (const domain of cost.power) due.set(domain, (due.get(domain) ?? 0) + 1);
 
-  // Power the domain's own pool cannot cover; universal Power goes first to
-  // what no rune of the domain can cover, then saves recycles (163.2.b).
-  const shortfall = new Map<Domain, number>();
-  for (const domain of DOMAINS) {
-    const missing = Math.max(0, (due.get(domain) ?? 0) - pool.power[domain]);
-    if (missing > 0) shortfall.set(domain, missing);
+  // 1. What the pool's domain Power covers.
+  const symbols = resolveSymbols(cost, cardDomains);
+  const power = { ...pool.power };
+  const unpaid: ResolvedPowerSymbol[] = [];
+  for (const index of paymentOrder(symbols)) {
+    const symbol = symbols[index]!;
+    const domain = fullestDomain(domainsPaying(symbol), power);
+    if (domain === undefined) unpaid.push(symbol);
+    else power[domain] -= 1;
   }
+
+  // 2. Match the rest to runes; universal Power covers the unmatched first.
+  const matched = matchToRunes(unpaid, runeCount);
   let universal = pool.universal;
-  for (const [domain, missing] of shortfall) {
-    const uncovered = Math.max(0, missing - (runeCount.get(domain) ?? 0));
-    if (uncovered > universal) return null;
-    universal -= uncovered;
-    shortfall.set(domain, missing - uncovered);
-  }
+  const uncovered = matched.filter((domain) => domain === null).length;
+  if (uncovered > universal) return null;
+  universal -= uncovered;
   const recyclesDue = new Map<Domain, number>();
-  for (const [domain, missing] of shortfall) {
-    const fromUniversal = Math.min(missing, universal);
-    universal -= fromUniversal;
-    if (missing > fromUniversal) recyclesDue.set(domain, missing - fromUniversal);
+  for (const domain of matched) {
+    if (domain === null) continue;
+    if (universal > 0) {
+      universal -= 1;
+      continue;
+    }
+    recyclesDue.set(domain, (recyclesDue.get(domain) ?? 0) + 1);
   }
-  const energyDue = Math.max(0, cost.energy - pool.energy);
-  if (energyDue === 0 && recyclesDue.size === 0) return [];
+  // Recycles in `DOMAINS` order.
+  const recyclesByDomain = new Map<Domain, number>();
+  for (const domain of DOMAINS) {
+    const count = recyclesDue.get(domain);
+    if (count !== undefined) recyclesByDomain.set(domain, count);
+  }
 
-  const needed = (rune: RuneInfo) => rune.domain !== null && recyclesDue.has(rune.domain);
+  const energyDue = Math.max(0, cost.energy - pool.energy);
+  if (energyDue === 0 && recyclesByDomain.size === 0) return [];
+
+  const needed = (rune: RuneInfo) => rune.domain !== null && recyclesByDomain.has(rune.domain);
   const toExhaust = runes
     .filter((rune) => !rune.exhausted)
     .sort((a, b) => Number(needed(b)) - Number(needed(a)) || compareIds(a.id, b.id))
@@ -277,7 +301,7 @@ export function canonicalPayment(
   const isExhausted = (rune: RuneInfo) => rune.exhausted || exhausted.has(rune.id);
 
   const toRecycle: RuneInfo[] = [];
-  for (const [domain, count] of recyclesDue) {
+  for (const [domain, count] of recyclesByDomain) {
     const chosen = runes
       .filter((rune) => rune.domain === domain)
       .sort((a, b) => Number(isExhausted(b)) - Number(isExhausted(a)) || compareIds(a.id, b.id))
@@ -292,6 +316,56 @@ export function canonicalPayment(
       .map((rune): RuneActivation => ({ runeId: rune.id, ability: "exhaust" })),
     ...toRecycle.map((rune): RuneActivation => ({ runeId: rune.id, ability: "recycle" })),
   ];
+}
+
+/**
+ * For each symbol, in order, the domain of the rune whose recycle pays it, or
+ * null if none is left: a maximum matching of symbols to runes (`runeCount`
+ * runes per domain), found with augmenting paths so an earlier symbol gives
+ * up its rune for another of its domains when a later one needs it. Each
+ * symbol tries its domains with the most runes left first, ties by
+ * `DOMAINS` order.
+ */
+function matchToRunes(
+  symbols: readonly ResolvedPowerSymbol[],
+  runeCount: ReadonlyMap<Domain, number>,
+): (Domain | null)[] {
+  const assigned: (Domain | null)[] = symbols.map(() => null);
+  const used = new Map<Domain, number>();
+  const free = (domain: Domain) => (runeCount.get(domain) ?? 0) - (used.get(domain) ?? 0);
+
+  const augment = (index: number, visited: Set<Domain>): boolean => {
+    const candidates = DOMAINS.filter(
+      (domain) =>
+        domainsPaying(symbols[index]!).includes(domain) && (runeCount.get(domain) ?? 0) > 0,
+    ).sort((a, b) => free(b) - free(a) || DOMAINS.indexOf(a) - DOMAINS.indexOf(b));
+    for (const domain of candidates) {
+      if (visited.has(domain)) continue;
+      visited.add(domain);
+      if (free(domain) > 0) {
+        assigned[index] = domain;
+        used.set(domain, (used.get(domain) ?? 0) + 1);
+        return true;
+      }
+      for (const [other, holds] of assigned.entries()) {
+        if (other === index || holds !== domain) continue;
+        // `other` moves to another rune; `index` takes its place on `domain`.
+        assigned[other] = null;
+        used.set(domain, (used.get(domain) ?? 0) - 1);
+        if (augment(other, visited)) {
+          assigned[index] = domain;
+          used.set(domain, (used.get(domain) ?? 0) + 1);
+          return true;
+        }
+        assigned[other] = domain;
+        used.set(domain, (used.get(domain) ?? 0) + 1);
+      }
+    }
+    return false;
+  };
+
+  for (const index of symbols.keys()) augment(index, new Set());
+  return assigned;
 }
 
 /**

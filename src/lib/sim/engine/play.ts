@@ -262,11 +262,12 @@ export function totalCost(def: CardDefinition): Cost {
 
 /**
  * 357, step 4: activate the `payWith` Add abilities (357.1.a, 430.3: no
- * Priority needed), then debit the cost from the pool. What was added and not
- * spent stays in the pool (166.3).
+ * Priority needed), then debit the cost from the pool, reading [C] against
+ * the card's domains (135.2.e.6). What was added and not spent stays in the
+ * pool (166.3).
  */
 function payCosts(
-  { draft, seat, reject }: StepContext,
+  { draft, seat, def, reject }: StepContext,
   cost: Cost,
   payWith: IntentOf<"playCard">["payWith"],
   defs: CardDefinitionMap,
@@ -274,7 +275,7 @@ function payCosts(
   const events = (payWith ?? []).map(({ runeId, ability }) =>
     activateRuneAbility(draft, seat, runeId, ability, defs, reject),
   );
-  const paid = payCost(draft.runePools[seat] as GameState["runePools"][Seat], cost);
+  const paid = payCost(draft.runePools[seat] as GameState["runePools"][Seat], cost, def.domains);
   if (isIllegalIntentError(paid)) return reject(paid.code, paid.message);
   draft.runePools[seat] = paid;
   return events;
