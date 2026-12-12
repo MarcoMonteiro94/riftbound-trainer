@@ -20,13 +20,17 @@ import { locateCard, moveCard } from "./zones";
 export type MoveCause = "standard" | "effect";
 
 export interface MoveUnitsOptions {
+  /** Not read yet: the hook for "when a unit Moves" triggers and Standard Move rules. */
   readonly cause: MoveCause;
 }
 
 export interface MoveUnitsResult {
   /** Units that Moved to the destination. */
   readonly moved: readonly CardInstanceId[];
-  /** Units recalled to their controller's Base instead (449.2.c). */
+  /**
+   * Units recalled to their controller's Base instead (449.2.c), including
+   * one that was already there and stayed (no event for it).
+   */
   readonly recalled: readonly CardInstanceId[];
 }
 
@@ -69,8 +73,9 @@ function forbiddenFor(
  * Base, or 451.2: a battlefield with units of 2 other players) is recalled
  * to its controller's Base instead, with a `recalled` event and no
  * `unitMoved` (a recall is not a Move, 460). The units that did Move get a
- * `unitMoved` each; at a battlefield the destination gets Contested once, by
- * the controller of the first unit that Moved (452). When anything changed it
+ * `unitMoved` each; at a battlefield the destination gets Contested by the
+ * first of them whose controller does not control it (452; once Contested,
+ * it stays with that player). When anything changed it
  * marks one Cleanup `moveCompleted` (319.8, 455).
  */
 export function moveUnits(
@@ -108,11 +113,11 @@ export function moveUnits(
   const recalled: CardInstanceId[] = [];
   for (const { unit, from, seat, recall } of plan) {
     if (recall) {
+      recalled.push(unit);
       // 449.2.c: recalled instead; one already in its Base stays there.
       if (from.kind === "base" && from.seat === seat) continue;
       moveCard(draft, unit, { zone: "base", seat });
       events?.push({ kind: "recalled", card: unit, seat });
-      recalled.push(unit);
       continue;
     }
     moveCard(
@@ -126,21 +131,23 @@ export function moveUnits(
     moved.push(unit);
   }
 
-  // 452: one Contested for the whole Move, by the mover.
-  if (bfIndex >= 0 && moved.length > 0) {
-    applyContested(draft, bfIndex, draft.cards[moved[0]!]!.controller);
+  // 452: each arriving unit applies Contested if it is not Contested yet, so
+  // the first unit whose controller does not control it sets `contestedBy`.
+  if (bfIndex >= 0) {
+    for (const unit of moved) applyContested(draft, bfIndex, draft.cards[unit]!.controller);
   }
   if (moved.length > 0 || recalled.length > 0) markCleanup(draft, "moveCompleted");
   return { moved, recalled };
 }
 
 /**
- * Give control of a permanent on the board (a Base or a battlefield) to
+ * Give control of a card in a Base or at a battlefield to
  * `seat` (191), inside a reducer's draft. It emits `controllerChanged` and
  * marks a Cleanup (`statusChange`). A unit at a battlefield applies Contested
  * for its new controller (190.3.a.2). A permanent left in another player's
  * Base is recalled by the Cleanup (323.6). Does nothing when `seat` already
- * controls it. Throws for a card that is not on the board.
+ * controls it. Throws for a card that is not in a Base or at a battlefield;
+ * the caller checks that it is a permanent (runes in a Base are not, 161).
  *
  * Controller is a layer-2 trait (479.2.a); this writes it on the instance,
  * which fits a permanent "gain control". Temporary control (Phase 3) may

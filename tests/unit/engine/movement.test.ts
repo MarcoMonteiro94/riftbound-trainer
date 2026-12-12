@@ -178,6 +178,51 @@ describe("moveUnits (447–455)", () => {
     assertConservation(next);
   });
 
+  it("reports a unit already in its Base as recalled when the destination is forbidden", () => {
+    const start = produce(twoBattlefields(), (draft) => {
+      forgeUnitAt(draft, "c20", 1, "p2");
+      forgeUnitAt(draft, "c21", 1, "p2", "p3" as Seat);
+    });
+    let result: ReturnType<typeof moveUnits> | undefined;
+    produce(start, (draft) => {
+      result = moveUnits(draft, [P1_UNIT], AT_B, { cause: "standard" });
+    });
+    expect(result).toEqual({ moved: [], recalled: [P1_UNIT] });
+  });
+
+  it("applies Contested for an arriving unit whose controller does not control the battlefield, even if it is not the first (452)", () => {
+    const start = produce(twoBattlefields(), (draft) => {
+      draft.battlefields[1]!.controller = "p1";
+      forgeUnitAt(draft, "c20", 1, "p1");
+    });
+    const next = produce(start, (draft) => {
+      moveUnits(draft, [P1_UNIT, P2_UNIT], AT_B, { cause: "effect" });
+    });
+    expect(next.battlefields[1]!.units).toEqual([id("c20"), P1_UNIT, P2_UNIT]);
+    expect(next.battlefields[1]!.contestedBy).toBe("p2");
+    assertConservation(next);
+  });
+
+  it("moves a unit from a battlefield back to its Base; the Cleanup takes control away (323.5)", () => {
+    const start = produce(twoBattlefields(), (draft) => {
+      forgeUnitAt(draft, "c20", 0, "p1");
+      draft.battlefields[0]!.controller = "p1";
+    });
+    const { state, events } = runOn(start, (draft, ev) => {
+      moveUnits(draft, [id("c20")], { kind: "base", seat: "p1" }, { cause: "standard" }, ev);
+    });
+    expect(state.players.p1.base).toContain(id("c20"));
+    expect(state.battlefields[0]!.controller).toBeNull();
+    expect(state.battlefields[0]!.contestedBy).toBeNull();
+    expect(events).toContainEqual({
+      kind: "unitMoved",
+      unit: id("c20"),
+      from: AT_A,
+      to: { kind: "base", seat: "p1" },
+    });
+    assertConservation(state);
+  });
+
   it("recalls instead of moving into another player's Base (107.1.c, 449.2.c)", () => {
     const start = produce(twoBattlefields(), (draft) => {
       forgeUnitAt(draft, "c20", 0, "p1");
@@ -276,6 +321,20 @@ describe("changeController (191, 190.3.a.2)", () => {
     });
     expect(events).toEqual([]);
     expect(next.pendingTasks).toEqual([]);
+  });
+
+  it("gear at a battlefield changes controller without Contested and is recalled (323.6)", () => {
+    const start = produce(makeState(), (draft) => {
+      draft.cards[id("c20")] = unit("c20", "p2");
+      draft.battlefields[0]!.gear.push(id("c20"));
+    });
+    const afterChange = produce(start, (draft) => {
+      changeController(draft, id("c20"), "p1");
+    });
+    expect(afterChange.battlefields[0]!.contestedBy).toBeNull();
+    const { state } = runOn(afterChange, () => {});
+    expect(state.players.p1.base).toContain(id("c20"));
+    assertConservation(state);
   });
 
   it("rejects a card that is not on the board", () => {
