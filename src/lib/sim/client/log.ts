@@ -433,50 +433,52 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         break;
       case "drew": {
         seat = event.seat;
-        const drawn = event.seat === viewer ? event.cards.map((cid) => card(cid, "uma carta")) : [];
+        const drawn = event.seat === viewer ? event.cards.map((cid) => card(cid, "a card")) : [];
         text =
           drawn.length > 0
-            ? `${event.seat} comprou ${list(drawn)}`
-            : `${event.seat} comprou ${plural(event.cards.length, "carta", "cartas")}`;
+            ? `${who(event.seat)} drew ${list(drawn)}`
+            : `${who(event.seat)} drew ${plural(event.cards.length, "card", "cards")}`;
         break;
       }
       case "discarded":
         seat = event.seat;
         text =
-          `${event.seat} descartou ${list(event.cards.map((cid) => card(cid, "uma carta")))}` +
-          (event.random ? " ao acaso" : "");
+          `${who(event.seat)} discarded ${list(event.cards.map((cid) => card(cid, "a card")))}` +
+          (event.random ? " at random" : "");
         break;
       case "recycled":
         seat = event.seat;
-        text = `${event.seat} reciclou ${plural(event.count, "carta", "cartas")}`;
+        text = `${who(event.seat)} recycled ${plural(event.count, "card", "cards")}`;
         break;
       case "banished":
         seat = event.owner;
-        text = `${card(event.banishedId, "uma carta")} foi banida`;
+        text = `${card(event.banishedId, "a card")} was banished`;
         break;
       case "returnedToHand":
         seat = event.owner;
-        text = `${card(event.card, "uma carta")} voltou para a mão de ${event.owner}`;
+        text = `${card(event.card, "a card")} returned to ${whose(event.owner)} hand`;
         break;
       case "revealed":
         seat = event.seat;
-        text = `${event.seat} revelou ${list(event.cards.map((cid) => card(cid, "uma carta")))}`;
+        text = `${who(event.seat)} revealed ${list(event.cards.map((cid) => card(cid, "a card")))}`;
         break;
       case "looked":
         seat = event.seat;
         text =
-          `${event.seat} olhou ${plural(event.count, "carta", "cartas")} do topo do baralho` +
-          (event.owner === event.seat ? "" : ` de ${event.owner}`);
+          `${who(event.seat)} looked at the top ${plural(event.count, "card", "cards")} of ` +
+          `${event.owner === event.seat ? own(event.seat) : whose(event.owner)} deck`;
         break;
       case "predicted":
         seat = event.seat;
         text =
-          `${event.seat} previu ${plural(event.count, "carta", "cartas")} e reciclou ` +
+          `${who(event.seat)} predicted ${plural(event.count, "card", "cards")} and recycled ` +
           `${event.recycled}`;
         break;
       case "burned":
         seat = event.seat;
-        text = `${event.seat} queimou ${plural(event.cards.length, "carta", "cartas")} do baralho`;
+        text =
+          `${who(event.seat)} burned ${plural(event.cards.length, "card", "cards")} ` +
+          `from ${own(event.seat)} deck`;
         break;
       default:
         return unknownKind(event);

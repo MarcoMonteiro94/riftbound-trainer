@@ -237,7 +237,7 @@ describe("formatEvents: zone steps (#49)", () => {
   it("names a revealed card by its public print", () => {
     const revealed: GameEvent = { ...SAMPLES.revealed, defIds: ["b-unit-1"] };
     const [entry] = formatEvents([revealed], { view, defs: DEFS, viewer: "p2" });
-    expect(entry!.text).toBe(`p1 revelou ${DEFS["b-unit-1"]!.name}`);
+    expect(entry!.text).toBe(`Opponent revealed ${DEFS["b-unit-1"]!.name}`);
   });
 
   it("shows the opponent's look and burn as counts only", () => {
@@ -247,8 +247,8 @@ describe("formatEvents: zone steps (#49)", () => {
       viewer: "p1",
     });
     expect(entries.map((entry) => entry.text)).toEqual([
-      "p1 olhou 3 cartas do topo do baralho de p2",
-      "p2 queimou 1 carta do baralho",
+      "You looked at the top 3 cards of Opponent's deck",
+      "Opponent burned 1 card from their deck",
     ]);
     expect(entries.every((entry) => entry.cardRefs.length === 0)).toBe(true);
   });
@@ -301,6 +301,15 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   countersChanged: "A card spent 1 buff",
   xpChanged: "You gained 2 XP",
   runesChanneled: "Opponent channeled 1 Rune",
+  drew: "Opponent drew 2 cards",
+  discarded: "You discarded a card at random",
+  recycled: "You recycled 2 cards",
+  banished: "A card was banished",
+  returnedToHand: "A card returned to your hand",
+  revealed: "You revealed a card",
+  looked: "You looked at the top 3 cards of Opponent's deck",
+  predicted: "You predicted 2 cards and recycled 1",
+  burned: "Opponent burned 1 card from their deck",
 };
 
 /**
@@ -308,7 +317,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
  * that cannot be English, so a card name or an English line never trips it.
  */
 const PT_BR_WORDS =
-  /[À-ÿ]|\b(?:turno|fase|etapa|jogou|comprou|venceu|partida|ganhou|perdeu|gastou|recebeu|moveu|voltou|voltaram|morreu|sofreu|esgotou|reciclou|adicionou|trocou|manteve|desistiu|atacou|distribuiu|causou|curad[ao]s?|passou|tomou|conquistou|pontuou|canalizou|exaurida|preparada|atordoada|decidiu|precisa|carta|cartas|unidade|campo|batalha|runa|runas|ponto|pontos|dano|limpeza|confronto|combate|foco|oponente|descarte|baralho|marcador(?:es)?|uma|foi|foram|terminou|vencedor)\b/i;
+  /[À-ÿ]|\b(?:turno|fase|etapa|jogou|comprou|venceu|partida|ganhou|perdeu|gastou|recebeu|moveu|voltou|voltaram|morreu|sofreu|esgotou|reciclou|adicionou|trocou|manteve|desistiu|atacou|distribuiu|causou|curad[ao]s?|passou|tomou|conquistou|pontuou|canalizou|exaurida|preparada|atordoada|decidiu|precisa|carta|cartas|unidade|campo|batalha|runa|runas|ponto|pontos|dano|limpeza|confronto|combate|foco|oponente|descarte|baralho|marcador(?:es)?|descartou|banida|revelou|olhou|previu|queimou|topo|ao acaso|uma|foi|foram|terminou|vencedor)\b/i;
 /** The source check also catches the short pt-BR function words. */
 const PT_BR = new RegExp(`${PT_BR_WORDS.source}|\\b(?:de|do|da|em|para|com|sem|base de)\\b`, "i");
 
@@ -420,6 +429,11 @@ describe("formatEvents in English (#150)", () => {
     expect(one({ ...SAMPLES.runesChanneled, seat: "p1", runes: [id("c1"), id("c2")] }).text).toBe(
       "You channeled 2 Runes",
     );
+    expect(one({ ...SAMPLES.looked, seat: "p2" }).text).toBe(
+      "Opponent looked at the top 3 cards of their deck",
+    );
+    expect(one({ ...SAMPLES.drew, seat: "p1" }).text).toBe("You drew a card and a card");
+    expect(one({ ...SAMPLES.discarded, random: false }).text).toBe("You discarded a card");
     expect(one({ ...SAMPLES.xpChanged, amount: -3 }).text).toBe("You spent 3 XP");
     expect(one({ ...SAMPLES.countersChanged, counter: "power", added: 2 }).text).toBe(
       "A card gained 2 power counters",
