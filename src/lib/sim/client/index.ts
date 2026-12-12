@@ -5,3 +5,4 @@
  */
 export * from "./match-controller";
 export * from "./scenarios";
+export * from "./auto-pay";
