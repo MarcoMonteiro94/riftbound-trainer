@@ -1,0 +1,87 @@
+/**
+ * The single entry point that changes a match.
+ *
+ * `applyIntent` parses the intent with Zod, runs the checks shared by every
+ * intent (game over, `expectedSeq`), then hands an Immer draft to the intent's
+ * reducer and increments `seq`. Any rejection throws inside `produce`, which
+ * discards the draft, so a rejected intent leaves the state and rng exactly as
+ * they were.
+ */
+
+import { produce } from "immer";
+import { assertConservation } from "./conservation";
+import { isIllegalIntentError, rejecter, type IllegalIntentError, type Reject } from "./errors";
+import { intentSchema, type Intent, type IntentInput, type IntentType } from "./intents";
+import { REDUCERS, type Reducer } from "./reducers";
+import type { CardDefinitionMap, GameEvent, GameState } from "./types";
+
+export interface ApplyResult {
+  /** The intent as parsed by the schema: the canonical form to record. */
+  readonly intent: Intent;
+  readonly state: GameState;
+  readonly events: GameEvent[];
+}
+
+export type CheckResult = { ok: true } | { ok: false; error: IllegalIntentError };
+
+/**
+ * Apply one intent. Returns a new deeply frozen state (the input is never
+ * mutated) with `seq` advanced by one, plus its events. Throws
+ * `IllegalIntentError` on rejection.
+ */
+export function applyIntent(
+  state: GameState,
+  input: IntentInput,
+  defs: CardDefinitionMap,
+): ApplyResult {
+  const result = runIntent(state, input, defs);
+  if (process.env.NODE_ENV !== "production") assertConservation(result.state);
+  return result;
+}
+
+/**
+ * Dry run: would `applyIntent` accept the intent? Returns the rejection with
+ * the same code instead of throwing. Engine bugs still throw.
+ */
+export function checkIntent(
+  state: GameState,
+  input: IntentInput,
+  defs: CardDefinitionMap,
+): CheckResult {
+  try {
+    runIntent(state, input, defs);
+    return { ok: true };
+  } catch (error) {
+    if (isIllegalIntentError(error)) return { ok: false, error };
+    throw error;
+  }
+}
+
+/** Checks every intent goes through, on the untouched state, in order. */
+function checkPreconditions(state: GameState, intent: Intent, reject: Reject): void {
+  if (state.status.kind === "finished") reject("game_over", "The game is over");
+  if (intent.expectedSeq !== undefined && intent.expectedSeq !== state.seq) {
+    reject("stale_seq", `Expected seq ${intent.expectedSeq}, but the game is at ${state.seq}`);
+  }
+}
+
+function runIntent(state: GameState, input: IntentInput, defs: CardDefinitionMap): ApplyResult {
+  const reject = rejecter(input);
+  const parsed = intentSchema.safeParse(input);
+  if (!parsed.success) {
+    const detail = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; ");
+    return reject("invalid_intent", `Invalid intent: ${detail}`);
+  }
+  const intent = parsed.data;
+  checkPreconditions(state, intent, reject);
+
+  const reducer = REDUCERS[intent.type] as Reducer<IntentType>;
+  let events: GameEvent[] = [];
+  const next = produce(state, (draft) => {
+    events = reducer(draft, intent, { defs, reject });
+    draft.seq += 1;
+  });
+  return { intent, state: next, events };
+}

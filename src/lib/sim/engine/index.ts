@@ -1,6 +1,13 @@
 /**
- * Layer 1 — the rules engine. Pure TypeScript: given a state and an action it
+ * Layer 1 — the rules engine. Pure TypeScript: given a state and an intent it
  * returns the next state. No React, Next, DB, network, clock or Math.random
  * (randomness comes from a seeded RNG carried in the state). ESLint enforces it.
  */
-export {};
+export * from "./types";
+export * from "./rng";
+export * from "./errors";
+export * from "./intents";
+export * from "./zones";
+export * from "./conservation";
+export { REDUCERS, type Reducer, type ReducerContext } from "./reducers";
+export { applyIntent, checkIntent, type ApplyResult, type CheckResult } from "./apply-intent";

@@ -1,0 +1,181 @@
+/**
+ * Zone helpers: where a card is, and moving it (124).
+ *
+ * The board is Base, Battlefield Zone, Facedown Zones and Legend Zone (107);
+ * everything else is a non-board zone (108). A card that moves to or from a
+ * non-board zone becomes a new object (124): it gets a fresh id and loses its
+ * temporary modifications (124.1). The engine reads this conservatively and
+ * renews the id on every such move, so stale references stop matching.
+ */
+
+import type { Draft } from "immer";
+import { ConservationError } from "./errors";
+import type { CardInstance, CardInstanceId, GameState, Seat } from "./types";
+import { cardInstanceId } from "./types";
+
+export const BOARD_ZONES = ["base", "battlefield", "facedown", "legendZone"] as const;
+export const NON_BOARD_ZONES = [
+  "chain",
+  "trash",
+  "championZone",
+  "mainDeck",
+  "runeDeck",
+  "banishment",
+  "hand",
+] as const;
+
+export type ZoneName = (typeof BOARD_ZONES)[number] | (typeof NON_BOARD_ZONES)[number];
+
+export function isBoardZone(zone: ZoneName): boolean {
+  return (BOARD_ZONES as readonly string[]).includes(zone);
+}
+
+/** Per-player zones that hold a list of cards. */
+export type PlayerCardZone =
+  | "mainDeck"
+  | "runeDeck"
+  | "hand"
+  | "trash"
+  | "banishment"
+  | "base"
+  | "championZone"
+  | "legendZone";
+
+/** A destination for `moveCard`. */
+export type ZoneRef =
+  | {
+      readonly zone: "mainDeck" | "runeDeck";
+      readonly seat: Seat;
+      readonly position: "top" | "bottom";
+    }
+  | {
+      readonly zone: Exclude<PlayerCardZone, "mainDeck" | "runeDeck">;
+      readonly seat: Seat;
+    }
+  | { readonly zone: "battlefield" | "facedown"; readonly battlefield: number }
+  | { readonly zone: "chain" };
+
+/** Where a card currently is. A battlefield card itself sits in the Battlefield Zone. */
+export type CardLocation =
+  | { readonly zone: PlayerCardZone; readonly seat: Seat }
+  | { readonly zone: "battlefield"; readonly battlefield: number }
+  | { readonly zone: "facedown"; readonly battlefield: number }
+  | { readonly zone: "battlefieldCard"; readonly battlefield: number }
+  | { readonly zone: "chain" };
+
+const PLAYER_CARD_ZONES: readonly PlayerCardZone[] = [
+  "mainDeck",
+  "runeDeck",
+  "hand",
+  "trash",
+  "banishment",
+  "base",
+  "championZone",
+  "legendZone",
+];
+
+function locationZone(location: CardLocation): ZoneName {
+  return location.zone === "battlefieldCard" ? "battlefield" : location.zone;
+}
+
+export function locateCard(state: GameState, id: CardInstanceId): CardLocation | null {
+  for (const [seat, zones] of Object.entries(state.players) as [
+    Seat,
+    GameState["players"][Seat],
+  ][]) {
+    for (const zone of PLAYER_CARD_ZONES) {
+      if (zones[zone].includes(id)) return { zone, seat };
+    }
+  }
+  for (const [battlefield, bf] of state.battlefields.entries()) {
+    if (bf.card === id) return { zone: "battlefieldCard", battlefield };
+    if (bf.units.includes(id)) return { zone: "battlefield", battlefield };
+    if (bf.facedown === id) return { zone: "facedown", battlefield };
+  }
+  if (state.chain.some((item) => item.card === id)) return { zone: "chain" };
+  return null;
+}
+
+function removeFrom(list: CardInstanceId[], id: CardInstanceId): void {
+  const index = list.indexOf(id);
+  if (index >= 0) list.splice(index, 1);
+}
+
+/** Mint the next deterministic instance id. */
+export function mintInstanceId(draft: Draft<GameState>): CardInstanceId {
+  const id = cardInstanceId(`c${draft.nextInstance}`);
+  draft.nextInstance += 1;
+  return id;
+}
+
+/**
+ * Move a card to `to` inside a reducer's draft and return its id afterwards
+ * (a new one when the move crosses a non-board zone, 124). Reducers validate
+ * the move first; a bad call here is an engine bug and throws.
+ */
+export function moveCard(draft: Draft<GameState>, id: CardInstanceId, to: ZoneRef): CardInstanceId {
+  const instance = draft.cards[id];
+  const from = locateCard(draft as GameState, id);
+  if (!instance || !from) throw new ConservationError(`moveCard: unknown card ${id}`);
+  if (from.zone === "battlefieldCard") {
+    throw new ConservationError(`moveCard: battlefield card ${id} cannot be moved`);
+  }
+  if (to.zone === "battlefield" || to.zone === "facedown") {
+    const bf = draft.battlefields[to.battlefield];
+    if (!bf) throw new ConservationError(`moveCard: no battlefield ${to.battlefield}`);
+    if (to.zone === "facedown" && bf.facedown !== null && bf.facedown !== id) {
+      throw new ConservationError(
+        `moveCard: facedown zone of battlefield ${to.battlefield} is occupied`,
+      );
+    }
+  }
+
+  // Take the card out of where it is.
+  if (from.zone === "chain") {
+    const index = draft.chain.findIndex((item) => item.card === id);
+    draft.chain.splice(index, 1);
+  } else if (from.zone === "battlefield") {
+    removeFrom(draft.battlefields[from.battlefield]!.units, id);
+  } else if (from.zone === "facedown") {
+    draft.battlefields[from.battlefield]!.facedown = null;
+  } else {
+    removeFrom(draft.players[from.seat][from.zone], id);
+  }
+
+  // 124: crossing a non-board zone makes a new object with no modifications.
+  let movedId = id;
+  if (!isBoardZone(locationZone(from)) || !isBoardZone(to.zone)) {
+    movedId = mintInstanceId(draft);
+    const renewed: CardInstance = {
+      id: movedId,
+      defId: instance.defId,
+      owner: instance.owner,
+      controller: instance.owner,
+      exhausted: false,
+      damage: 0,
+    };
+    delete draft.cards[id];
+    draft.cards[movedId] = renewed;
+  }
+
+  // Put it where it goes.
+  switch (to.zone) {
+    case "chain":
+      draft.chain.push({ kind: "card", card: movedId });
+      break;
+    case "battlefield":
+      draft.battlefields[to.battlefield]!.units.push(movedId);
+      break;
+    case "facedown":
+      draft.battlefields[to.battlefield]!.facedown = movedId;
+      break;
+    case "mainDeck":
+    case "runeDeck":
+      if (to.position === "top") draft.players[to.seat][to.zone].unshift(movedId);
+      else draft.players[to.seat][to.zone].push(movedId);
+      break;
+    default:
+      draft.players[to.seat][to.zone].push(movedId);
+  }
+  return movedId;
+}

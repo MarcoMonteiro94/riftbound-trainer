@@ -1,0 +1,159 @@
+/**
+ * The data model of a Riftbound match (Core Rules rev. 2026-10-09).
+ *
+ * Everything here is plain, serializable data: the whole match is one
+ * `GameState` value that only `applyIntent` changes. Cards are tracked as
+ * instances (`CardInstance`) keyed by id in `GameState.cards`; zones hold ids.
+ */
+
+import type { RngState } from "./rng";
+
+/* ---------------------------------------------------------------- */
+/*  Seats and domains                                               */
+/* ---------------------------------------------------------------- */
+
+export const SEATS = ["p1", "p2"] as const;
+export type Seat = (typeof SEATS)[number];
+
+export function opponentOf(seat: Seat): Seat {
+  return seat === "p1" ? "p2" : "p1";
+}
+
+/** The six domains (134), with the letter used for their symbol. */
+export const DOMAINS = ["fury", "calm", "mind", "body", "chaos", "order"] as const;
+export type Domain = (typeof DOMAINS)[number];
+
+export const DOMAIN_SYMBOLS: Readonly<Record<Domain, string>> = {
+  fury: "R",
+  calm: "G",
+  mind: "B",
+  body: "O",
+  chaos: "P",
+  order: "Y",
+};
+
+/* ---------------------------------------------------------------- */
+/*  Cards                                                           */
+/* ---------------------------------------------------------------- */
+
+/**
+ * Id of one card instance. A card gets a new id whenever it moves to or from
+ * a non-board zone (124): it becomes a new object, so old references (a
+ * target on the chain) stop matching it.
+ */
+export type CardInstanceId = string & { readonly __brand: "CardInstanceId" };
+
+export const cardInstanceId = (value: string): CardInstanceId => value as CardInstanceId;
+
+export const CARD_TYPES = ["unit", "gear", "spell", "rune", "battlefield", "legend"] as const;
+export type CardType = (typeof CARD_TYPES)[number];
+
+/** When a card may be played outside the normal timing: Action or Reaction. */
+export type CardTiming = "action" | "reaction";
+
+/**
+ * The printed card, the minimum Phase 1 needs. The card script DSL (Phase 3)
+ * extends it with abilities.
+ */
+export interface CardDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly type: CardType;
+  readonly domains: readonly Domain[];
+  /** Energy part of the cost (131). */
+  readonly energyCost: number;
+  /** Power part of the cost: one entry per domain symbol to pay (131). */
+  readonly powerCost: readonly Domain[];
+  /** Printed Might (143.2), units only. */
+  readonly might?: number;
+  readonly timing?: CardTiming;
+  readonly tags: readonly string[];
+}
+
+export type CardDefinitionMap = Readonly<Record<string, CardDefinition>>;
+
+/** One card in the match. Owner (127) and controller (191) are separate. */
+export interface CardInstance {
+  readonly id: CardInstanceId;
+  readonly defId: string;
+  readonly owner: Seat;
+  readonly controller: Seat;
+  readonly exhausted: boolean;
+  readonly damage: number;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Zones                                                           */
+/* ---------------------------------------------------------------- */
+
+/**
+ * A player's zones (107, 108). Decks are ordered, top = index 0 (their order is
+ * secret, 108.4.e, 108.5.d); trash, banishment and hand have no meaningful
+ * order (108.2.c, 108.6.d, 108.7.d).
+ */
+export interface PlayerZones {
+  readonly mainDeck: readonly CardInstanceId[];
+  readonly runeDeck: readonly CardInstanceId[];
+  readonly hand: readonly CardInstanceId[];
+  readonly trash: readonly CardInstanceId[];
+  readonly banishment: readonly CardInstanceId[];
+  /** Permanents and runes the player controls (107.1). */
+  readonly base: readonly CardInstanceId[];
+  readonly championZone: readonly CardInstanceId[];
+  readonly legendZone: readonly CardInstanceId[];
+  readonly points: number;
+}
+
+/**
+ * One battlefield of the Battlefield Zone (107.2) and its Facedown Zone
+ * (107.3, occupancy of one). Control and topology come in a later issue.
+ */
+export interface BattlefieldState {
+  /** The battlefield card itself. */
+  readonly card: CardInstanceId;
+  readonly units: readonly CardInstanceId[];
+  readonly facedown: CardInstanceId | null;
+}
+
+/** An item on the chain (108.1). Abilities and full resolution come in a later issue. */
+export interface ChainItem {
+  readonly kind: "card";
+  readonly card: CardInstanceId;
+}
+
+/** Turn bookkeeping; phases come in a later issue. */
+export interface TurnState {
+  readonly number: number;
+  readonly activePlayer: Seat;
+}
+
+export type GameEndReason = "concede";
+
+export type GameStatus =
+  | { readonly kind: "setup" }
+  | { readonly kind: "playing" }
+  | { readonly kind: "finished"; readonly winner: Seat; readonly reason: GameEndReason };
+
+export interface GameState {
+  /** Number of intents applied so far; `expectedSeq` is checked against it. */
+  readonly seq: number;
+  readonly rng: RngState;
+  /** Counter the next `CardInstanceId` is derived from (deterministic, no crypto). */
+  readonly nextInstance: number;
+  readonly cards: Readonly<Record<CardInstanceId, CardInstance>>;
+  readonly players: Readonly<Record<Seat, PlayerZones>>;
+  readonly battlefields: readonly BattlefieldState[];
+  readonly chain: readonly ChainItem[];
+  readonly turn: TurnState;
+  readonly status: GameStatus;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Events                                                          */
+/* ---------------------------------------------------------------- */
+
+export type GameEvent = {
+  readonly kind: "gameEnded";
+  readonly winner: Seat;
+  readonly reason: GameEndReason;
+};
