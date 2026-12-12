@@ -11,7 +11,8 @@
  * Each step is a function `(draft, ctx) => changed`. The steps that need
  * Combat, Showdowns, battlefield control or victory are named no-ops here,
  * filled by later issues. They live in exported objects (`CLEANUP_STEPS`,
- * `ENDING_CLEANUP_STEPS`) and are always called through them.
+ * `ENDING_CLEANUP_STEPS`) and are always called through them, so tests can
+ * replace a step; nothing outside the engine and its tests should patch them.
  */
 
 import type { Draft } from "immer";
@@ -49,9 +50,10 @@ export interface MarkCleanupOptions {
 }
 
 /**
- * Make a Cleanup an Outstanding Task (319). A normal Cleanup joins the one
- * already queued, adding `reason` to its reasons; a Special Cleanup is always
- * its own task. Safe to call during a resolution: it only queues (321.1).
+ * Make a Cleanup an Outstanding Task (319). A normal Cleanup joins the last
+ * queued task when that one is a normal Cleanup too, adding `reason` to its
+ * reasons, so the queue order is kept; a Special Cleanup is always its own
+ * task. Safe to call during a resolution: it only queues (321.1).
  */
 export function markCleanup(
   draft: Draft<GameState>,
@@ -60,10 +62,8 @@ export function markCleanup(
 ): void {
   const special = options.special ?? null;
   if (special === null) {
-    const queued = draft.pendingTasks.find(
-      (task) => task.kind === "cleanup" && task.special === null,
-    );
-    if (queued) {
+    const queued = draft.pendingTasks.at(-1);
+    if (queued?.kind === "cleanup" && queued.special === null) {
       if (!queued.reasons.includes(reason)) queued.reasons.push(reason);
       return;
     }
@@ -105,7 +105,8 @@ export interface CleanupOptions {
 /**
  * Run one Cleanup: the steps of 323 in order, with the extra steps of a
  * Special Cleanup inserted where its rule says (324.1). If any step changed
- * the state, queue a normal Cleanup (322, 324.2). Returns whether it changed.
+ * the state, a normal Cleanup runs right after this one, ahead of the other
+ * queued tasks (322, 324.2). Returns whether it changed.
  */
 export function cleanup(
   draft: Draft<GameState>,
@@ -116,7 +117,14 @@ export function cleanup(
   for (const step of stepsFor(options.special)) {
     if (step(draft, ctx)) changed = true;
   }
-  if (changed) markCleanup(draft, "cleanupChanged");
+  if (changed) {
+    const next = draft.pendingTasks[0];
+    if (next?.kind === "cleanup" && next.special === null) {
+      if (!next.reasons.includes("cleanupChanged")) next.reasons.push("cleanupChanged");
+    } else {
+      draft.pendingTasks.unshift({ kind: "cleanup", special: null, reasons: ["cleanupChanged"] });
+    }
+  }
   return changed;
 }
 
@@ -177,8 +185,11 @@ function unitsOnBoard(state: GameState, defs: CardDefinitionMap): CardInstanceId
     ...state.battlefields.flatMap((bf) => bf.units),
   ];
   return ids.filter((id) => {
-    const defId = state.cards[id]?.defId;
-    return defId !== undefined && defs[defId]?.type === "unit";
+    const defId = state.cards[id]!.defId;
+    if (!Object.hasOwn(defs, defId)) {
+      throw new InternalEngineError(`No definition ${defId} for card ${id} on the board`);
+    }
+    return defs[defId]!.type === "unit";
   });
 }
 
@@ -274,9 +285,10 @@ export const CLEANUP_STEPS = {
 /* ---------------------------------------------------------------- */
 
 /** 317.2.b, step 3c: heal all units (their damage goes to 0). */
-function healUnits(draft: Draft<GameState>): boolean {
+function healUnits(draft: Draft<GameState>, { defs }: CleanupContext): boolean {
   let changed = false;
-  for (const instance of Object.values(draft.cards)) {
+  for (const id of unitsOnBoard(draft as GameState, defs)) {
+    const instance = draft.cards[id]!;
     if (instance.damage !== 0) {
       instance.damage = 0;
       changed = true;

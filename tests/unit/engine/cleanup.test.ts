@@ -207,6 +207,41 @@ describe("runTasks and markCleanup (318–322, 333–334)", () => {
     expect(next.pendingTasks).toEqual([]);
   });
 
+  it("runs the repeat Cleanup right after the one that changed, before other tasks (322)", () => {
+    vi.spyOn(CLEANUP_STEPS, "battlefieldControl").mockImplementationOnce(() => true);
+    const { events } = runOn(makeState(), (draft) => {
+      markCleanup(draft, "boardChange");
+      markCleanup(draft, "phaseTransition", { special: "ending" });
+    });
+    expect(cleanups(events)).toEqual([
+      { kind: "cleanup", special: null, reasons: ["boardChange"] },
+      { kind: "cleanup", special: null, reasons: ["cleanupChanged"] },
+      { kind: "cleanup", special: "ending", reasons: ["phaseTransition"] },
+    ]);
+  });
+
+  it("queues a normal Cleanup marked after a Special one behind it", () => {
+    const queued = produce(makeState(), (draft) => {
+      markCleanup(draft, "boardChange");
+      markCleanup(draft, "phaseTransition", { special: "ending" });
+      markCleanup(draft, "statusChange");
+    }).pendingTasks;
+    expect(queued).toEqual([
+      { kind: "cleanup", special: null, reasons: ["boardChange"] },
+      { kind: "cleanup", special: "ending", reasons: ["phaseTransition"] },
+      { kind: "cleanup", special: null, reasons: ["statusChange"] },
+    ]);
+  });
+
+  it("throws an internal engine error for a card on the board with no definition", () => {
+    const state = produce(makeState(), (draft) => {
+      draft.cards[P1_UNIT]!.defId = "missing";
+    });
+    expect(() => runOn(state, (draft) => markCleanup(draft, "boardChange"))).toThrow(
+      InternalEngineError,
+    );
+  });
+
   it("throws an internal engine error after 100 Cleanups and leaves the input untouched", () => {
     const step = vi.spyOn(CLEANUP_STEPS, "recallAndRemoveHidden").mockImplementation(() => true);
     const state = withRune();
@@ -272,6 +307,16 @@ describe("Ending Special Cleanup (317.2, 324)", () => {
     expect(next.cards[P1_UNIT]!.damage).toBe(0);
     expect(next.cards[P2_UNIT]!.damage).toBe(0);
     expect(next.runePools).toEqual({ p1: emptyRunePool(), p2: emptyRunePool() });
+  });
+
+  it("heals units only, not other cards", () => {
+    const state = produce(withRune(damagedWithPools()), (draft) => {
+      draft.cards[id("c4")]!.damage = 1;
+    });
+    const { state: next } = runOn(state, (draft) =>
+      markCleanup(draft, "phaseTransition", { special: "ending" }),
+    );
+    expect(next.cards[id("c4")]!.damage).toBe(1);
   });
 
   it("kills lethal units at 3a, before the heal at 3c", () => {
