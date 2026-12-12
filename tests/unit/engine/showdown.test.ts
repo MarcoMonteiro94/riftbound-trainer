@@ -238,6 +238,22 @@ describe("passFocus and the end of a Non-Combat Showdown (347–348.2)", () => {
     expect(ks.indexOf("controlEstablished")).toBeLessThan(ks.indexOf("showdownEnded"));
   });
 
+  it("a Conquer whose denied Final Point burns out to p2's win ends the game with no showdownEnded (196)", () => {
+    const shown = inShowdown().state;
+    const prepared = produce(shown, (draft) => {
+      draft.players.p1.points = 7;
+      draft.players.p2.points = 7;
+      draft.players.p1.banishment.push(...draft.players.p1.mainDeck, ...draft.players.p1.trash);
+      draft.players.p1.mainDeck = [];
+      draft.players.p1.trash = [];
+    });
+    const state = passFocus(prepared, "p1").state;
+    const { state: after, events } = passFocus(state, "p2");
+    expect(after.status).toEqual({ kind: "finished", winner: "p2", reason: "victory" });
+    expect(events.at(-1)).toEqual({ kind: "gameEnded", winner: "p2", reason: "victory" });
+    expect(kinds(events)).not.toContain("showdownEnded");
+  });
+
   it("only the player with Focus may pass it, and only with an empty chain", () => {
     let { state } = inShowdown();
     expect(rejection(() => passFocus(state, "p2")).code).toBe("no_focus");

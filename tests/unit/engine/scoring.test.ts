@@ -239,6 +239,24 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     ]);
   });
 
+  it("a denied Final Point that burns out repeatedly ends the game at once, before the Conquer hooks (432.3.c.1)", () => {
+    const start = produce(withPoints(withPoints(base(), "p1", 7), "p2", 7), (draft) => {
+      draft.players.p1.banishment.push(...draft.players.p1.mainDeck);
+      draft.players.p1.mainDeck = [];
+    });
+    const calls: string[] = [];
+    SCORE_HOOKS.conquer = () => calls.push("conquer");
+    const [bf0] = bfs(start);
+    const { state, events } = on(start, (draft, ev) =>
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+    );
+    // p2: 7 → 8 (first Burn Out, waits for the Cleanup), 8 → 9 (wins at once).
+    expect(state.players.p2.points).toBe(9);
+    expect(state.status).toEqual({ kind: "finished", winner: "p2", reason: "victory" });
+    expect(events.at(-1)).toEqual({ kind: "gameEnded", winner: "p2", reason: "victory" });
+    expect(calls).toEqual([]);
+  });
+
   it("below Victory Score - 1 a Conquer gives the point even with battlefields left", () => {
     const start = withPoints(base(), "p1", 6);
     const [bf0] = bfs(start);
