@@ -193,5 +193,6 @@ export type GameEvent =
       /** The rune's id before the ability (a recycled rune gets a new id, 124). */
       readonly rune: CardInstanceId;
       readonly ability: RuneAbility;
-      readonly added: { readonly energy: number } | { readonly power: Domain };
+      readonly added:
+        { readonly energy: number } | { readonly power: Domain; readonly amount: number };
     };

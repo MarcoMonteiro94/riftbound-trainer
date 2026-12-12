@@ -70,7 +70,9 @@ export function channel(
 /**
  * Pay `cost` from `pool` (131, 356.6). Pure: returns the pool left after
  * paying, or an `IllegalIntentError` (`cannot_pay_cost`, carrying the cost) if
- * the pool cannot cover it; the input is never mutated.
+ * the pool cannot cover it; the input is never mutated. The error's `intent`
+ * field holds the cost: a reducer that pays should rethrow it through its own
+ * `reject(error.code, error.message)` so the rejection carries the intent.
  *
  * Spending order, which is deterministic:
  * 1. Energy comes only from the pool's Energy; Power never pays Energy.
@@ -94,7 +96,10 @@ export function payCost(pool: RunePool, cost: Cost): RunePool | IllegalIntentErr
 
   const due = {} as Record<Domain, number>;
   for (const domain of DOMAINS) due[domain] = 0;
-  for (const domain of cost.power) due[domain] += 1;
+  for (const domain of cost.power) {
+    if (!Object.hasOwn(due, domain)) throw new RangeError(`payCost: unknown domain ${domain}`);
+    due[domain] += 1;
+  }
 
   const power = { ...pool.power };
   let universal = pool.universal;

@@ -241,21 +241,26 @@ describe("activateRune", () => {
           seat: "p1",
           rune: "p1rune",
           ability: "recycle",
-          added: { power: "fury" },
+          added: { power: "fury", amount: 1 },
         },
       ]);
     });
 
-    it("works on an exhausted rune", () => {
+    it("works on an exhausted rune, which goes to the bottom ready (124)", () => {
       const state = withRunesInBase(true);
+      const deckBefore = state.players.p1.runeDeck;
       const next = applyIntent(
         state,
         { type: "activateRune", seat: "p1", runeId: "p1rune", ability: "recycle" },
         DEFS,
       ).state;
-      expect(next.runePools.p1.power.fury).toBe(1);
-      expect(next.players.p1.runeDeck.at(-1)).not.toBe("p1rune");
-      expect(next.cards[next.players.p1.runeDeck.at(-1)!]!.defId).toBe("rune");
+      expect(next.runePools.p1).toEqual(pool({ power: { fury: 1 } }));
+      expect(next.players.p1.base).not.toContain("p1rune");
+      expect(next.players.p1.runeDeck).toHaveLength(deckBefore.length + 1);
+      expect(next.players.p1.runeDeck.slice(0, -1)).toEqual(deckBefore);
+      const bottom = next.players.p1.runeDeck.at(-1)!;
+      expect(bottom).not.toBe("p1rune");
+      expect(next.cards[bottom]).toMatchObject({ defId: "rune", exhausted: false });
     });
 
     it("adds Power of the rune's own domain", () => {
@@ -447,6 +452,11 @@ describe("payCost (131, 163.2.b, 356.6, 357.1)", () => {
   it("never pays below 0 Energy (357.1)", () => {
     const input = pool({ energy: 1 });
     expect(expectPool(payCost(input, { energy: -2, power: [] }))).toEqual(input);
+  });
+
+  it("rejects an unknown domain in the cost as an engine bug", () => {
+    const cost = { energy: 0, power: ["void"] as unknown as Domain[] };
+    expect(() => payCost(pool({ universal: 5 }), cost)).toThrow(RangeError);
   });
 
   it("rejects a fractional energy cost as an engine bug", () => {

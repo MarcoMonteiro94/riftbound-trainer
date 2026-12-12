@@ -83,7 +83,7 @@ export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, rej
       seat: intent.seat,
       rune: id,
       ability: "recycle",
-      added: { power: domain },
+      added: { power: domain, amount: 1 },
     },
   ];
 };
