@@ -1,5 +1,7 @@
 /**
- * The turn log: the engine's `GameEvent`s as readable pt-BR lines (#110).
+ * The turn log: the engine's `GameEvent`s as readable English lines in the
+ * official vocabulary of DESIGN.md (#110, #150). Seats read from the viewer's
+ * side ("You", "Opponent"); numbers are digits.
  *
  * Pure and React-free, so the panel (#121) and tests share it. It only uses
  * what the viewer may know:
@@ -8,7 +10,7 @@
  *   right after the events. A card is named when the view shows it, when an
  *   event made it public (`cardPlayed` carries its print; a killed unit is
  *   named through its public trash id) and otherwise gets a generic noun
- *   ("uma unidade"), never its raw id.
+ *   ("a unit"), never its raw id.
  * - A draw is named only for its own seat; the opponent's shows the count.
  *
  * Format each intent's events as they arrive, with the view after that
@@ -16,7 +18,7 @@
  * may no longer know an earlier id. A whole log formatted at once still reads
  * well, with generic nouns where an id was retired.
  *
- * The header of a turn is the `turnStarted` line ("Turno 3 — p1"): one per
+ * The header of a turn is the `turnStarted` line ("Turn 3 · You"): one per
  * turn, since the engine starts each turn once. Lines before any header in
  * `events` belong to the turn before the first one started there.
  */
@@ -62,7 +64,7 @@ export interface LogContext {
 
 export interface LogTurn {
   readonly turn: number;
-  /** The "Turno N — pX" line; null for setup and for a turn begun before the log. */
+  /** The "Turn N · You" line; null for setup and for a turn begun before the log. */
   readonly header: LogEntry | null;
   readonly entries: readonly LogEntry[];
 }
@@ -393,40 +395,40 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         break;
       case "exhausted":
         seat = event.by;
-        text = `${card(event.card, "uma carta")} foi exaurida`;
+        text = `${card(event.card, "a card")} was exhausted`;
         break;
       case "readied":
         seat = event.by;
-        text = `${card(event.card, "uma carta")} foi preparada`;
+        text = `${card(event.card, "a card")} was readied`;
         break;
       case "stunned":
         seat = event.by;
-        text = `${card(event.unit, "uma unidade")} foi atordoada`;
+        text = `${card(event.unit, "a unit")} was stunned`;
         break;
       case "countersChanged": {
         seat = event.by;
-        const target = card(event.card, "uma carta");
+        const target = card(event.card, "a card");
         const amount = Math.abs(event.added);
         const what =
           event.counter === "buff"
-            ? plural(amount, "bônus", "bônus")
-            : plural(amount, `marcador ${event.counter}`, `marcadores ${event.counter}`);
+            ? plural(amount, "buff", "buffs")
+            : plural(amount, `${event.counter} counter`, `${event.counter} counters`);
         text =
           event.added > 0
-            ? `${target} recebeu ${what}`
-            : `${target} ${event.spent ? "gastou" : "perdeu"} ${what}`;
+            ? `${target} gained ${what}`
+            : `${target} ${event.spent ? "spent" : "lost"} ${what}`;
         break;
       }
       case "xpChanged":
         seat = event.seat;
         text =
           event.amount > 0
-            ? `${event.seat} ganhou ${event.amount} XP`
-            : `${event.seat} gastou ${-event.amount} XP`;
+            ? `${who(event.seat)} gained ${event.amount} XP`
+            : `${who(event.seat)} spent ${-event.amount} XP`;
         break;
       case "runesChanneled":
         seat = event.seat;
-        text = `${event.seat} canalizou ${plural(event.runes.length, "runa", "runas")}`;
+        text = `${who(event.seat)} channeled ${plural(event.runes.length, "Rune", "Runes")}`;
         break;
       case "drew": {
         seat = event.seat;

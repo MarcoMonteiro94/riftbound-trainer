@@ -263,10 +263,11 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   turnStarted: "Turn 3 · You",
   phaseStarted: "Main phase",
   stepStarted: "Scoring step",
-  burnOut: "Opponent burned out: 4 cards went from the trash back to the deck and you gained 1 point",
+  burnOut:
+    "Opponent burned out: 4 cards went from the trash back to the deck and you gained 1 point",
   gameEnded: "You won the game",
   runeActivated: "You recycled a Rune and added 1 Fury Power",
-  cardPlayed: "Opponent played a card",
+  cardPlayed: `Opponent played ${DEFS["b-unit-1"]!.name}`,
   cardsDrawn: "Opponent drew 1 card",
   mulligan: "You mulliganed 2 cards",
   decisionRequested: "You must make a decision",
@@ -294,6 +295,12 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   combatEnded: "You won the Combat at a Battlefield",
   unitMoved: "A unit moved from your Base to a Battlefield",
   controllerChanged: "Opponent took control of a card from you",
+  exhausted: "A card was exhausted",
+  readied: "A card was readied",
+  stunned: "A unit was stunned",
+  countersChanged: "A card spent 1 buff",
+  xpChanged: "You gained 2 XP",
+  runesChanneled: "Opponent channeled 1 Rune",
 };
 
 const PT_BR =
@@ -302,7 +309,11 @@ const PT_BR =
 describe("formatEvents in English (#150)", () => {
   const view = projectState(createGame(duelConfig(3), DEFS), "p1");
   const one = (event: GameEvent, viewer: Seat = "p1") =>
-    formatEvents([event], { view: projectState(createGame(duelConfig(3), DEFS), viewer), defs: DEFS, viewer })[0]!;
+    formatEvents([event], {
+      view: projectState(createGame(duelConfig(3), DEFS), viewer),
+      defs: DEFS,
+      viewer,
+    })[0]!;
 
   for (const [kind, text] of Object.entries(ENGLISH)) {
     it(`writes ${kind} as "${text}"`, () => {
@@ -330,8 +341,13 @@ describe("formatEvents in English (#150)", () => {
   it("covers the other branches in English", () => {
     expect(one({ kind: "phaseStarted", turn: 3, phase: "channel" }).text).toBe("Channel phase");
     expect(
-      one({ kind: "runeActivated", seat: "p1", rune: id("c900"), ability: "exhaust", added: { energy: 2 } })
-        .text,
+      one({
+        kind: "runeActivated",
+        seat: "p1",
+        rune: id("c900"),
+        ability: "exhaust",
+        added: { energy: 2 },
+      }).text,
     ).toBe("You exhausted a Rune and added 2 Energy");
     expect(one({ kind: "burnOut", seat: "p1", recycled: 0, pointTo: "p2" }).text).toBe(
       "You burned out with an empty trash and Opponent gained 1 point",
@@ -347,6 +363,14 @@ describe("formatEvents in English (#150)", () => {
     expect(one({ ...SAMPLES.combatEnded, result: "noResult" }).text).toBe(
       "The Combat at a Battlefield ended with no winner",
     );
+    expect(one({ ...SAMPLES.runesChanneled, seat: "p1", runes: [id("c1"), id("c2")] }).text).toBe(
+      "You channeled 2 Runes",
+    );
+    expect(one({ ...SAMPLES.xpChanged, amount: -3 }).text).toBe("You spent 3 XP");
+    expect(one({ ...SAMPLES.countersChanged, counter: "power", added: 2 }).text).toBe(
+      "A card gained 2 power counters",
+    );
+    expect(one({ ...SAMPLES.countersChanged, spent: false }).text).toBe("A card lost 1 buff");
     expect(one({ ...SAMPLES.unitsHealed, units: [id("c903")] }).text).toBe("A unit was healed");
     expect(one({ ...SAMPLES.cardsDrawn, seat: "p1", cards: [id("c1"), id("c2")] }).text).toBe(
       "You drew 2 cards",
@@ -354,7 +378,10 @@ describe("formatEvents in English (#150)", () => {
   });
 
   it("leaves no pt-BR string in log.ts", () => {
-    const source = readFileSync(new URL("../../../src/lib/sim/client/log.ts", import.meta.url), "utf8");
+    const source = readFileSync(
+      new URL("../../../src/lib/sim/client/log.ts", import.meta.url),
+      "utf8",
+    );
     expect(source).not.toMatch(/[À-ÿ]/);
     const literals = source.match(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) ?? [];
     for (const literal of literals) expect(literal).not.toMatch(PT_BR);
