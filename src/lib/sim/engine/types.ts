@@ -216,7 +216,20 @@ export interface CombatState {
   readonly designations: Readonly<Record<CardInstanceId, CombatDesignation>>;
   /** 465: the current Step of Combat. */
   readonly step: CombatStep;
+  /**
+   * 468.3.d: units were recalled in step 3d of the Combat Cleanup
+   * (`recallAttackers`), so the Combat has "No Result". Absent until then.
+   */
+  readonly recalled?: boolean;
+  /** 468.3: the Combat Result, set by its Task in the Resolution Step. Absent until then. */
+  readonly result?: CombatResult;
 }
+
+/**
+ * 468.3: the result of a Combat. A player won it (468.3.a) and the other lost
+ * it (468.3.b), or there is "No Result" (468.3.d).
+ */
+export type CombatResult = { readonly winner: Seat; readonly loser: Seat } | "noResult";
 
 /**
  * The ongoing Showdown (344–348), Combat or not. A Showdown State exists
@@ -390,6 +403,12 @@ export const CLEANUP_REASONS = [
    * check must run (142.4.b). Not a trigger of 319.
    */
   "effectsChanged",
+  /**
+   * 468.1, 468.6: the Combat Cleanup of the Resolution Step, and the one
+   * after control is established there, before the Combat ends. Not a
+   * trigger of 319.
+   */
+  "combatResolution",
 ] as const;
 export type CleanupReason = (typeof CLEANUP_REASONS)[number];
 
@@ -400,14 +419,31 @@ export type CleanupReason = (typeof CLEANUP_REASONS)[number];
 export type SpecialCleanup = "ending" | "combat";
 
 /**
- * An Outstanding Task (333–334). Only Cleanups exist for now. A normal Cleanup
- * collects every reason marked while it waits in the queue.
+ * A Cleanup as an Outstanding Task. A normal Cleanup collects every reason
+ * marked while it waits in the queue.
  */
-export interface PendingTask {
+export interface CleanupTask {
   readonly kind: "cleanup";
   readonly special: SpecialCleanup | null;
   readonly reasons: readonly CleanupReason[];
 }
+
+/**
+ * The Tasks of the Resolution Step after the Combat Cleanup (468.2–468.7):
+ * determine the Combat Result (468.3), establish control (468.5) and end the
+ * Combat (468.7). Each queues the next when it is done.
+ */
+export type CombatTaskStep = "result" | "control" | "end";
+
+/** One Task of the Resolution Step, at the Combat's battlefield. */
+export interface CombatTask {
+  readonly kind: "combat";
+  readonly step: CombatTaskStep;
+  readonly battlefield: CardInstanceId;
+}
+
+/** An Outstanding Task (333–334): a Cleanup or a Task of the Resolution Step. */
+export type PendingTask = CleanupTask | CombatTask;
 
 /* ---------------------------------------------------------------- */
 /*  Decisions                                                       */
@@ -759,8 +795,12 @@ export type GameEvent =
     }
   /** Units were healed: their damage went to 0 (317.2.b, 468.1.a.1). */
   | { readonly kind: "unitsHealed"; readonly units: readonly CardInstanceId[] }
-  /** 468.7: the Combat at `battlefield` ended. */
-  | { readonly kind: "combatEnded"; readonly battlefield: CardInstanceId }
+  /** 468.7: the Combat at `battlefield` ended, with its result (468.3). */
+  | {
+      readonly kind: "combatEnded";
+      readonly battlefield: CardInstanceId;
+      readonly result: CombatResult;
+    }
   /** A unit Moved between Locations (197–200). */
   | {
       readonly kind: "unitMoved";

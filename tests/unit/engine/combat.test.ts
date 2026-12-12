@@ -450,10 +450,11 @@ describe("Combat Special Cleanup: recall the Attackers (468.1.a.2)", () => {
 });
 
 describe("EngineRules: combat hooks (#47)", () => {
-  it("has the four hooks and merges a partial override", () => {
+  it("has the five hooks and merges a partial override", () => {
     expect(Object.keys(DEFAULT_RULES.combat).sort()).toEqual([
       "damage",
       "designated",
+      "end",
       "resolution",
       "start",
     ]);

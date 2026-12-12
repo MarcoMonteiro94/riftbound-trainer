@@ -15,13 +15,14 @@
  * calls `rules.combat.damage`. The places where Combat effects happen are the
  * hooks of `CombatRules`, carried by `EngineRules` (never module state):
  * `start` (466.2.b), `designated` (466.2.d), `damage` (467, by default the
- * Combat Damage Step of `combat-damage.ts`) and `resolution` (468, a later
- * issue).
+ * Combat Damage Step of `combat-damage.ts`), `resolution` (468, by default the
+ * Resolution Step of `combat-resolution.ts`) and `end` (468.7.b).
  */
 
 import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { combatDamageStep } from "./combat-damage";
+import { combatResolutionStep } from "./combat-resolution";
 import { requestDecision } from "./decisions";
 import { InternalEngineError } from "./errors";
 import {
@@ -63,27 +64,32 @@ export interface CombatRules {
   readonly damage: CombatHook;
   /** 467.3, 468: the Resolution Step, after the Combat Damage Step. */
   readonly resolution: CombatHook;
+  /** 468.7.b: "at the end of combat" effects (Phase 3). */
+  readonly end: CombatHook;
 }
 
 const noCombatEffect: CombatHook = () => {};
 
 /**
- * 467 through a wrapper: `combat-damage.ts` reaches this module back through
- * its imports, so its export may not exist yet while this one loads.
+ * 467 and 468 through wrappers: `combat-damage.ts` and `combat-resolution.ts`
+ * reach this module back through their imports, so their exports may not
+ * exist yet while this one loads.
  */
 const defaultCombatDamage: CombatHook = (draft, battlefield, ctx) =>
   combatDamageStep(draft, battlefield, ctx);
+const defaultCombatResolution: CombatHook = (draft, battlefield, ctx) =>
+  combatResolutionStep(draft, battlefield, ctx);
 
 /**
  * What every call uses unless its rules say otherwise: no Combat effects, the
- * Combat Damage Step of 467 and, until its issue, a Resolution Step that does
- * nothing.
+ * Combat Damage Step of 467 and the Resolution Step of 468.
  */
 export const DEFAULT_COMBAT_RULES: CombatRules = Object.freeze({
   start: noCombatEffect,
   designated: noCombatEffect,
   damage: defaultCombatDamage,
-  resolution: noCombatEffect,
+  resolution: defaultCombatResolution,
+  end: noCombatEffect,
 });
 
 /** The Combat hooks of `ctx`. */
@@ -291,9 +297,9 @@ export function closeCombatShowdown(draft: Draft<GameState>, ctx: CombatContext)
 /**
  * 468.1.a.2, step 3d: the Attackers at the Combat's battlefield are recalled
  * to their controller's Base (459, 460: not a Move, damage kept) if Defenders
- * are still present there. They lose their designation (323.2.c). The
- * `recalled` events are what the Resolution Step reads for "No Result"
- * (468.3.d); recording it in `CombatState` belongs to that issue.
+ * are still present there. They lose their designation (323.2.c). The recall
+ * is recorded in `CombatState.recalled`, which makes the Combat Result "No
+ * Result" (468.3.d).
  */
 export function recallAttackers(draft: Draft<GameState>, ctx: CombatContext): boolean {
   const ongoing = ongoingCombat(draft);
@@ -309,5 +315,6 @@ export function recallAttackers(draft: Draft<GameState>, ctx: CombatContext): bo
     delete designations[card];
     ctx.events.push({ kind: "recalled", card, seat });
   }
+  combat.recalled = true;
   return true;
 }
