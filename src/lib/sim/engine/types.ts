@@ -209,8 +209,8 @@ export type ChainItemId = string & { readonly __brand: "ChainItemId" };
 export const chainItemId = (value: string): ChainItemId => value as ChainItemId;
 
 /**
- * What a Chain Item carries: serializable data whose `type` names the handler
- * registered for it (`registerChainItemType` in `chain.ts`). The handler
+ * What a Chain Item carries: serializable data whose `type` names its handler
+ * in `EngineRules.itemTypes` (`chain.ts`). The handler
  * finalizes and resolves the item; the engine never reads the rest.
  */
 export interface ChainItemPayload {

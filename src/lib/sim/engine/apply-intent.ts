@@ -11,11 +11,12 @@
  */
 
 import { produce } from "immer";
-import { settleChain } from "./chain";
+import { settleChain, type EngineRules } from "./chain";
 import { assertConservation } from "./conservation";
 import { isIllegalIntentError, rejecter, type IllegalIntentError, type Reject } from "./errors";
 import { intentSchema, type Intent, type IntentInput, type IntentType } from "./intents";
 import { REDUCERS, type Reducer } from "./reducers";
+import { DEFAULT_RULES } from "./rules";
 import type { CardDefinitionMap, GameEvent, GameState } from "./types";
 
 export interface ApplyResult {
@@ -30,14 +31,15 @@ export type CheckResult = { ok: true } | { ok: false; error: IllegalIntentError 
 /**
  * Apply one intent. Returns a new deeply frozen state (the input is never
  * mutated) with `seq` advanced by one, plus its events. Throws
- * `IllegalIntentError` on rejection.
+ * `IllegalIntentError` on rejection. `rules` defaults to `DEFAULT_RULES`.
  */
 export function applyIntent(
   state: GameState,
   input: IntentInput,
   defs: CardDefinitionMap,
+  rules: EngineRules = DEFAULT_RULES,
 ): ApplyResult {
-  const result = runIntent(state, input, defs);
+  const result = runIntent(state, input, defs, rules);
   if (process.env.NODE_ENV !== "production") assertConservation(result.state);
   return result;
 }
@@ -50,10 +52,11 @@ export function checkIntent(
   state: GameState,
   input: IntentInput,
   defs: CardDefinitionMap,
+  rules: EngineRules = DEFAULT_RULES,
 ): CheckResult {
   let result: ApplyResult;
   try {
-    result = runIntent(state, input, defs);
+    result = runIntent(state, input, defs, rules);
   } catch (error) {
     if (isIllegalIntentError(error)) return { ok: false, error };
     throw error;
@@ -77,7 +80,12 @@ function checkPreconditions(state: GameState, intent: Intent, reject: Reject): v
   }
 }
 
-function runIntent(state: GameState, input: IntentInput, defs: CardDefinitionMap): ApplyResult {
+function runIntent(
+  state: GameState,
+  input: IntentInput,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): ApplyResult {
   const reject = rejecter(input);
   const parsed = intentSchema.safeParse(input);
   if (!parsed.success) {
@@ -92,10 +100,10 @@ function runIntent(state: GameState, input: IntentInput, defs: CardDefinitionMap
   const reducer = REDUCERS[intent.type] as Reducer<IntentType>;
   let events: GameEvent[] = [];
   const next = produce(state, (draft) => {
-    events = reducer(draft, intent, { defs, reject });
+    events = reducer(draft, intent, { defs, rules, reject });
     // 333–336: Outstanding Tasks run first, then FEPR finalizes Pending items
     // and Priority goes to whoever the rules name.
-    events.push(...settleChain(draft, { defs }));
+    events.push(...settleChain(draft, { defs, rules }));
     draft.seq += 1;
   });
   return { intent, state: next, events };

@@ -4,7 +4,7 @@
  */
 
 import { current, type Draft } from "immer";
-import { assertPriority, passPriority as passChainPriority } from "./chain";
+import { assertPriority, passPriority as passChainPriority, type EngineRules } from "./chain";
 import { decisionKind } from "./decisions";
 import { drawCards, recycle } from "./deck";
 import { playCard } from "./play";
@@ -23,6 +23,7 @@ import { endMainPhase, startFirstTurn } from "./turn";
 
 export interface ReducerContext {
   readonly defs: CardDefinitionMap;
+  readonly rules: EngineRules;
   readonly reject: Reject;
 }
 
@@ -122,14 +123,14 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => 
  * passed in sequence the newest item resolves and the cycle restarts
  * (340.3–340.4); otherwise the other seat gains Priority.
  */
-export const passPriority: Reducer<"passPriority"> = (draft, intent, { defs, reject }) => {
+export const passPriority: Reducer<"passPriority"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   assertPriority(draft as GameState, intent.seat, reject);
   if (draft.chain.items.length === 0) {
     reject("chain_empty", "There is no chain to pass Priority on; end the turn instead");
   }
   const events: GameEvent[] = [];
-  passChainPriority(draft, intent.seat, { defs, events });
+  passChainPriority(draft, intent.seat, { defs, rules, events });
   return events;
 };
 

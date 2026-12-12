@@ -7,6 +7,7 @@
  */
 
 import { applyIntent } from "./apply-intent";
+import type { EngineRules } from "./chain";
 import type { GameConfigInput } from "./config";
 import { createGame } from "./create-game";
 import type { IntentInput } from "./intents";
@@ -28,11 +29,12 @@ export function replay(
   config: GameConfigInput,
   intents: readonly IntentInput[],
   defs: CardDefinitionMap,
+  rules?: EngineRules,
 ): ReplayResult {
   let state = createGame(config, defs);
   const events: GameEvent[] = [];
   for (const intent of intents) {
-    const result = applyIntent(state, intent, defs);
+    const result = applyIntent(state, intent, defs, rules);
     state = result.state;
     events.push(...result.events);
   }

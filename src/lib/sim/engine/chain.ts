@@ -8,9 +8,10 @@
  * then gives Priority to whoever 312.2 and 335 name (`awardPriority`). Pass and
  * Resolve (339–340) happen in the `passPriority` reducer.
  *
- * Items are abstract here: each one's `payload.type` names a handler in a
- * registry (`registerChainItemType`) that finalizes and resolves it. The
- * issue that plays cards registers the real ones. A resolution sets
+ * Items are abstract here: each one's `payload.type` names a handler in
+ * `ctx.rules.itemTypes` (`EngineRules`, built in `rules.ts`) that finalizes
+ * and resolves it. The rules travel with each call, never in module state, so
+ * the result depends only on the state, the intent and the context. A resolution sets
  * `GameState.resolving`: nothing else may finalize or resolve meanwhile, and
  * Cleanups wait until it ends (158.3, 320–321).
  *
@@ -35,8 +36,27 @@ import {
 } from "./types";
 import { locateCard, mintChainItemId, moveCard } from "./zones";
 
+/**
+ * The effect of a spell when it resolves (359.3.d). The card goes to its
+ * owner's Trash afterwards, by the chain (157).
+ */
+export type SpellResolver = (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
+
+/**
+ * The pluggable parts of the rules, passed with every call like `defs`
+ * (`ReducerContext` → `ChainContext`). `rules.ts` builds them from pure
+ * defaults (`DEFAULT_RULES`, `engineRules`).
+ */
+export interface EngineRules {
+  /** 359.3.d, 401.1, 407.5: what resolving a spell does. */
+  readonly resolveSpell: SpellResolver;
+  /** The Chain Item types, by `payload.type`. */
+  readonly itemTypes: Readonly<Record<string, ChainItemHandler>>;
+}
+
 export interface ChainContext {
   readonly defs: CardDefinitionMap;
+  readonly rules: EngineRules;
   /** Where finalizing and resolving push the events they produce. */
   readonly events: GameEvent[];
 }
@@ -61,28 +81,9 @@ export interface ChainItemHandler {
   readonly resolve: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
 }
 
-/** The registered item types, by `payload.type`. Written only by `registerChainItemType`. */
-const CHAIN_ITEM_TYPES: Record<string, ChainItemHandler> = {};
-
-/**
- * Register the handler of a Chain Item type and return a function that
- * removes it. Registering the same handler again is a no-op (module reloads);
- * a different handler for a registered type is an engine bug.
- */
-export function registerChainItemType(type: string, handler: ChainItemHandler): () => void {
-  const existing = Object.hasOwn(CHAIN_ITEM_TYPES, type) ? CHAIN_ITEM_TYPES[type] : undefined;
-  if (existing !== undefined && existing !== handler) {
-    throw new InternalEngineError(`Chain item type ${type} is already registered`);
-  }
-  CHAIN_ITEM_TYPES[type] = handler;
-  return () => {
-    if (CHAIN_ITEM_TYPES[type] === handler) delete CHAIN_ITEM_TYPES[type];
-  };
-}
-
-function handlerFor(item: ChainItem): ChainItemHandler {
+function handlerFor(item: ChainItem, { rules }: ChainContext): ChainItemHandler {
   const type = item.payload.type;
-  const handler = Object.hasOwn(CHAIN_ITEM_TYPES, type) ? CHAIN_ITEM_TYPES[type] : undefined;
+  const handler = Object.hasOwn(rules.itemTypes, type) ? rules.itemTypes[type] : undefined;
   if (!handler) throw new InternalEngineError(`No handler for chain item type ${type}`);
   return handler;
 }
@@ -160,7 +161,7 @@ export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): Chai
   assertNotResolving(draft, "finalize");
   const item = draft.chain.items.find((candidate) => candidate.status === "pending");
   if (!item) return null;
-  const handler = handlerFor(item);
+  const handler = handlerFor(item, ctx);
   handler.finalize?.(draft, item, ctx);
   item.status = "finalized";
   markCleanup(draft, "chainItemFinalized");
@@ -208,7 +209,7 @@ function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext
   }
   const resolved = snapshot(item);
   draft.resolving = true;
-  handlerFor(resolved).resolve(draft, resolved, ctx);
+  handlerFor(resolved, ctx).resolve(draft, resolved, ctx);
   draft.resolving = false;
 
   if (
@@ -271,6 +272,7 @@ export function awardPriority(draft: Draft<GameState>): void {
 
 export interface SettleContext {
   readonly defs: CardDefinitionMap;
+  readonly rules: EngineRules;
 }
 
 /**
@@ -279,9 +281,9 @@ export interface SettleContext {
  * Priority. Returns the events produced. During a resolution it only leaves
  * the queued Tasks for later (321).
  */
-export function settleChain(draft: Draft<GameState>, { defs }: SettleContext): GameEvent[] {
+export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleContext): GameEvent[] {
   const events: GameEvent[] = [];
-  const ctx: ChainContext = { defs, events };
+  const ctx: ChainContext = { defs, rules, events };
   for (;;) {
     events.push(...runTasks(draft, { defs }));
     if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {

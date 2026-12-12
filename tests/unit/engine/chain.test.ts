@@ -1,22 +1,24 @@
 import { produce, type Draft } from "immer";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   applyIntent,
   assertConservation,
   awardPriority,
   cardInstanceId,
+  engineRules,
   finalizeOldest,
   IllegalIntentError,
   InternalEngineError,
   locateCard,
   markCleanup,
   pushPending,
-  registerChainItemType,
   resolveNewest,
   runTasks,
   settleChain,
   turnState,
   type ChainItem,
+  type ChainItemHandler,
+  type EngineRules,
   type GameEvent,
   type GameState,
   type IllegalIntentCode,
@@ -32,60 +34,68 @@ import { DEFS, makeState } from "./fixtures";
 
 /** Each resolved fake item adds points to its controller (below the Victory Score), as a visible effect. */
 const resolvedLog: string[] = [];
-let unregister: (() => void)[] = [];
 
 beforeEach(() => {
   resolvedLog.length = 0;
-  unregister = [
-    registerChainItemType("fake", {
-      resolve: (draft, item) => {
-        resolvedLog.push(String(item.payload.label));
-        draft.players[item.controller].points += 1;
-      },
-    }),
-    registerChainItemType("fakeUnit", {
-      resolvesImmediately: () => true,
-      resolve: (draft, item) => {
-        resolvedLog.push(String(item.payload.label));
-        // A unit-like item resolves onto the board (its controller's Base).
-        draft.players[item.controller].points += 5;
-      },
-    }),
-    registerChainItemType("fakeReentrant", {
-      resolve: (draft, item, ctx) => {
-        if (item.payload.attempt === "finalize") finalizeOldest(draft, ctx);
-        else resolveNewest(draft, ctx);
-      },
-    }),
-  ];
 });
 
-afterEach(() => {
-  for (const off of unregister) off();
-});
+/** The fake item types, injected through the context (`EngineRules`), never registered. */
+const FAKE_TYPES: Record<string, ChainItemHandler> = {
+  fake: {
+    resolve: (draft, item) => {
+      resolvedLog.push(String(item.payload.label));
+      draft.players[item.controller].points += 1;
+    },
+  },
+  fakeUnit: {
+    resolvesImmediately: () => true,
+    resolve: (draft, item) => {
+      resolvedLog.push(String(item.payload.label));
+      // A unit-like item resolves onto the board (its controller's Base).
+      draft.players[item.controller].points += 5;
+    },
+  },
+  fakeReentrant: {
+    resolve: (draft, item, ctx) => {
+      if (item.payload.attempt === "finalize") finalizeOldest(draft, ctx);
+      else resolveNewest(draft, ctx);
+    },
+  },
+};
+
+/** The test rules: the built-in item types plus the fakes (and `extra`). */
+function testRules(extra: Record<string, ChainItemHandler> = {}): EngineRules {
+  return engineRules({ itemTypes: { ...FAKE_TYPES, ...extra } });
+}
+
+const RULES = testRules();
 
 function fake(controller: Seat, label: string, type = "fake"): NewChainItem {
   return { kind: "ability", controller, payload: { type, label } };
 }
 
 /** Add an item as the next issue's play intents will: push it, then run FEPR. */
-function add(state: GameState, item: NewChainItem): { state: GameState; events: GameEvent[] } {
+function add(
+  state: GameState,
+  item: NewChainItem,
+  rules: EngineRules = RULES,
+): { state: GameState; events: GameEvent[] } {
   let events: GameEvent[] = [];
   const next = produce(state, (draft) => {
     pushPending(draft, item);
-    events = settleChain(draft, { defs: DEFS });
+    events = settleChain(draft, { defs: DEFS, rules });
   });
   assertConservation(next);
   return { state: next, events };
 }
 
-function pass(state: GameState, seat: Seat) {
-  return applyIntent(state, { type: "passPriority", seat }, DEFS);
+function pass(state: GameState, seat: Seat, rules: EngineRules = RULES) {
+  return applyIntent(state, { type: "passPriority", seat }, DEFS, rules);
 }
 
 function rejectionCode(state: GameState, intent: IntentInput): IllegalIntentCode | undefined {
   try {
-    applyIntent(state, intent, DEFS);
+    applyIntent(state, intent, DEFS, RULES);
   } catch (error) {
     if (error instanceof IllegalIntentError) return error.code;
     throw error;
@@ -139,18 +149,10 @@ describe("turnState and Priority in the Main Phase (307–313, 335)", () => {
   });
 });
 
-describe("registerChainItemType", () => {
-  it("accepts the same handler twice and refuses a different one for a registered type", () => {
-    const handler = { resolve: () => {} };
-    const off = registerChainItemType("fakeTwice", handler);
-    try {
-      expect(() => registerChainItemType("fakeTwice", handler)).not.toThrow();
-      expect(() => registerChainItemType("fakeTwice", { resolve: () => {} })).toThrow(
-        InternalEngineError,
-      );
-    } finally {
-      off();
-    }
+describe("item types through the context", () => {
+  it("fails on an item type the context does not know (no global registry)", () => {
+    expect(() => add(makeState(), fake("p1", "A"), engineRules())).toThrow(InternalEngineError);
+    expect(add(makeState(), fake("p1", "A")).state.chain.items).toHaveLength(1);
   });
 });
 
@@ -172,10 +174,10 @@ describe("pushPending and Finalize (329, 337)", () => {
     const state = produce(makeState(), (draft) => {
       pushPending(draft, fake("p1", "A"));
       pushPending(draft, fake("p2", "B"));
-      const first = finalizeOldest(draft, { defs: DEFS, events: [] });
+      const first = finalizeOldest(draft, { defs: DEFS, rules: RULES, events: [] });
       expect(first?.payload.label).toBe("A");
       expect(draft.chain.items.map((i) => i.status)).toEqual(["finalized", "pending"]);
-      settleChain(draft, { defs: DEFS });
+      settleChain(draft, { defs: DEFS, rules: RULES });
     });
     expect(state.chain.items.map((i) => i.status)).toEqual(["finalized", "finalized"]);
     // 312.2.c / 337.4: the controller of the newest item.
@@ -191,7 +193,7 @@ describe("pushPending and Finalize (329, 337)", () => {
         payload: { type: "fake", label: "card" },
       });
       expect(id).toBe(draft.chain.items[0]!.id);
-      settleChain(draft, { defs: DEFS });
+      settleChain(draft, { defs: DEFS, rules: RULES });
     });
     const item = state.chain.items[0]!;
     expect(item.kind).toBe("card");
@@ -293,7 +295,7 @@ describe("passPriority, Pass and Resolve (338–340)", () => {
         sourceId: cardInstanceId("c3"),
         payload: { type: "fake", label: "spell" },
       });
-      settleChain(draft, { defs: DEFS });
+      settleChain(draft, { defs: DEFS, rules: RULES });
     });
     const after = pass(pass(added, "p1").state, "p2").state;
     expect(after.chain.items).toEqual([]);
@@ -348,7 +350,7 @@ describe("rejections and internal errors", () => {
     expect(() =>
       produce(makeState(), (draft: Draft<GameState>) => {
         pushPending(draft, fake("p1", "A"));
-        resolveNewest(draft, { defs: DEFS, events: [] });
+        resolveNewest(draft, { defs: DEFS, rules: RULES, events: [] });
       }),
     ).toThrow(InternalEngineError);
   });
@@ -379,32 +381,30 @@ describe("Cleanups at the chain's triggers (319)", () => {
   });
 
   it("holds Cleanups during a resolution and runs them after it (321)", () => {
-    const off = registerChainItemType("fakeMarker", {
-      resolve: (draft, _item, ctx) => {
-        expect(draft.resolving).toBe(true);
-        draft.cards[cardInstanceId("c5")]!.damage = 99;
-        // A Cleanup marked mid-resolution only waits (321.1).
-        markCleanup(draft, "statusChange");
-        expect(runTasks(draft, { defs: ctx.defs })).toEqual([]);
-        expect(draft.pendingTasks.length).toBeGreaterThan(0);
-        expect(draft.cards[cardInstanceId("c5")]).toBeDefined();
+    const rules = testRules({
+      fakeMarker: {
+        resolve: (draft, _item, ctx) => {
+          expect(draft.resolving).toBe(true);
+          draft.cards[cardInstanceId("c5")]!.damage = 99;
+          // A Cleanup marked mid-resolution only waits (321.1).
+          markCleanup(draft, "statusChange");
+          expect(runTasks(draft, { defs: ctx.defs })).toEqual([]);
+          expect(draft.pendingTasks.length).toBeGreaterThan(0);
+          expect(draft.cards[cardInstanceId("c5")]).toBeDefined();
+        },
       },
     });
-    try {
-      const state = add(makeState(), {
-        kind: "ability",
-        controller: "p1",
-        payload: { type: "fakeMarker" },
-      }).state;
-      const after = pass(pass(state, "p1").state, "p2");
-      // The damaged unit died in the Cleanup that ran after the resolution.
-      expect(after.events.some((e) => e.kind === "unitKilled")).toBe(true);
-      expect(cleanupReasons(after.events)).toEqual(
-        expect.arrayContaining(["statusChange", "chainItemRemoved"]),
-      );
-      expect(after.state.pendingTasks).toEqual([]);
-    } finally {
-      off();
-    }
+    const state = add(
+      makeState(),
+      { kind: "ability", controller: "p1", payload: { type: "fakeMarker" } },
+      rules,
+    ).state;
+    const after = pass(pass(state, "p1", rules).state, "p2", rules);
+    // The damaged unit died in the Cleanup that ran after the resolution.
+    expect(after.events.some((e) => e.kind === "unitKilled")).toBe(true);
+    expect(cleanupReasons(after.events)).toEqual(
+      expect.arrayContaining(["statusChange", "chainItemRemoved"]),
+    );
+    expect(after.state.pendingTasks).toEqual([]);
   });
 });
