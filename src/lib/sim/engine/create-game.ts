@@ -68,6 +68,9 @@ function checkDefinitions(seat: Seat, deck: DeckConfig, defs: CardDefinitionMap)
  * (114), a random First Player (115) and 4 cards drawn each (116). The result
  * waits in the mulligan phase for the First Player (117).
  *
+ * `rules` reach the opening draws; today only the built-in Burn Out can apply
+ * there, since a new game has no replacement effect in its state.
+ *
  * Throws a `ZodError` when the config's shape is wrong and a
  * `GameConfigError` when a definition is missing or of the wrong type.
  */

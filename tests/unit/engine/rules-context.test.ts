@@ -19,6 +19,7 @@ import {
   PLAY_SPELL,
   REPLACEMENT_KINDS,
   replay,
+  RULE_REPLACEMENTS,
   requestDecision,
   runTasks,
   SEATS,
@@ -291,6 +292,24 @@ describe("Showdown and Score hooks in EngineRules (#79)", () => {
     expect(calls).toEqual([]);
     expect(hashState(d)).toBe(hashState(s));
   });
+
+  it("the Scoring Step Holds through the hook of the call's rules", () => {
+    const holds: Seat[] = [];
+    const rules = engineRules({ scoring: { hold: (_draft, seat) => void holds.push(seat) } });
+    // p2 controls the battlefield with a unit there, so its Scoring Step Holds it (471.2).
+    const state = produce(makeState(), (draft) => {
+      draft.players.p2.base = [];
+      draft.battlefields[0]!.units.push(cardInstanceId("c8"));
+      draft.battlefields[0]!.controller = "p2";
+    });
+    const endTurn: IntentInput = { type: "endTurn", seat: "p1" };
+    const held = applyIntent(state, endTurn, DEFS, rules).state;
+    expect(held.turn.turnPlayer).toBe("p2");
+    expect(holds).toEqual(["p2"]);
+    const plain = applyIntent(state, endTurn, DEFS).state;
+    expect(holds).toEqual(["p2"]);
+    expect(hashState(plain)).toBe(hashState(held));
+  });
 });
 
 describe("engineRules for the #79 registries", () => {
@@ -318,6 +337,11 @@ describe("engineRules for the #79 registries", () => {
       DEFAULT_RULES.decisionKinds,
       DEFAULT_RULES.battlefieldChoices,
       DEFAULT_RULES.replacementKinds,
+      DECISION_KINDS.chooseBattlefield,
+      DECISION_KINDS.assignCombatDamage,
+      REPLACEMENT_KINDS["rule:burnOut"],
+      RULE_REPLACEMENTS,
+      RULE_REPLACEMENTS[0],
     ]) {
       expect(Object.isFrozen(part)).toBe(true);
     }

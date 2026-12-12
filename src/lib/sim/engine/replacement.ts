@@ -16,8 +16,9 @@
  * - `ReplacementEffect`: one active interceptor in `GameState.replacements`,
  *   plain data. Its `kind` names an entry of `EngineRules.replacementKinds`,
  *   which holds the behavior (`applies`, `replace`), like decision kinds and
- *   chain item types; the rules travel with each call, never in module state. "Delayed" replacements such as Prevent (438.7) are effects added to
- *   the state when created and removed when used or expired (Phase 3).
+ *   chain item types; the rules travel with each call, never in module
+ *   state. "Delayed" replacements such as Prevent (438.7) are effects added
+ *   to the state when created and removed when used or expired (Phase 3).
  * - Rule interceptors (`RULE_REPLACEMENTS`): replacements the rules
  *   themselves make (369.2: Burn Out), always active. Their kinds are the
  *   built-in `REPLACEMENT_KINDS`, always in the rules. Burn Out is the only one.
@@ -150,7 +151,8 @@ export interface ReplacementUses {
 
 /**
  * An active replacement effect (367). Its behavior is the
- * `EngineRules.replacementKinds` entry named by `kind`; `timestamp` orders it among the others.
+ * `EngineRules.replacementKinds` entry named by `kind`; `timestamp` orders it
+ * among the others.
  */
 export interface ReplacementEffect {
   /** Unique among the active effects and the rule interceptors. */
@@ -458,7 +460,7 @@ const BURN_OUT_KIND = "rule:burnOut";
  * Only draws for now: "put into trash" from the Main Deck (432.1.b) is out of
  * scope.
  */
-const burnOutKind: ReplacementKind = {
+const burnOutKind: ReplacementKind = Object.freeze<ReplacementKind>({
   applies: (event, state) =>
     event.kind === "takeFromMainDeck" &&
     event.to === "hand" &&
@@ -472,7 +474,7 @@ const burnOutKind: ReplacementKind = {
     instead.push({ kind: "burnOut", seat, first: true, rest: event.count - available, to });
     return instead;
   },
-};
+});
 
 /** The built-in replacement kinds; `engineRules` adds others but cannot replace these. */
 export const REPLACEMENT_KINDS: Readonly<Record<string, ReplacementKind>> = Object.freeze({
@@ -480,6 +482,12 @@ export const REPLACEMENT_KINDS: Readonly<Record<string, ReplacementKind>> = Obje
 });
 
 /** The replacements the rules make, always active, after every effect (369.2). */
-export const RULE_REPLACEMENTS: readonly ReplacementEffect[] = [
-  { id: BURN_OUT_KIND, kind: BURN_OUT_KIND, timestamp: 0, sourceId: null, controller: null },
-];
+export const RULE_REPLACEMENTS: readonly ReplacementEffect[] = Object.freeze([
+  Object.freeze({
+    id: BURN_OUT_KIND,
+    kind: BURN_OUT_KIND,
+    timestamp: 0,
+    sourceId: null,
+    controller: null,
+  }),
+]);

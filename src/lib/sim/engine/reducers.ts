@@ -95,7 +95,7 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, rules, re
     reject("not_your_turn", `The First Player, ${draft.turn.firstPlayer}, starts the game`);
   }
   const events: GameEvent[] = [];
-  startFirstTurn(draft, { defs, effectProviders: rules.effectProviders, events, rules });
+  startFirstTurn(draft, { defs, events, rules });
   return events;
 };
 
@@ -120,7 +120,7 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject
   }
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
-  endMainPhase(draft, { defs, effectProviders: rules.effectProviders, events, rules });
+  endMainPhase(draft, { defs, events, rules });
   return events;
 };
 

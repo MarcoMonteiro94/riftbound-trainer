@@ -154,7 +154,9 @@ export type BattlefieldChoiceHandler = (
  * The options are battlefield ids; `resume.purpose` names the continuation
  * in `EngineRules.battlefieldChoices` (starting a Showdown, a Combat).
  */
-export const chooseBattlefield: DecisionKind<CardInstanceId> = {
+export const chooseBattlefield: DecisionKind<CardInstanceId> = Object.freeze<
+  DecisionKind<CardInstanceId>
+>({
   answerSchema: cardInstanceIdSchema,
   isLegal: (state, decision, answer) =>
     decision.options.includes(answer) && state.battlefields.some((bf) => bf.card === answer),
@@ -168,4 +170,4 @@ export const chooseBattlefield: DecisionKind<CardInstanceId> = {
     }
     handler(draft, battlefield, ctx);
   },
-};
+});

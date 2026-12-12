@@ -341,7 +341,7 @@ export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleCont
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
   for (;;) {
-    events.push(...runTasks(draft, { defs, effectProviders: rules.effectProviders, rules }));
+    events.push(...runTasks(draft, { defs, rules }));
     if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
       break;
     }

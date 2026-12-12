@@ -189,7 +189,7 @@ describe("lethal damage with effects (142.4.b)", () => {
     const rules = engineRules({ effectProviders: [minus5] });
     const state = produce(stateWith("unit", 1), (draft) => {
       markCleanup(draft, "statusChange");
-      runTasks(draft, { defs: DEFS, effectProviders: rules.effectProviders, rules });
+      runTasks(draft, { defs: DEFS, rules });
     });
     expect(state.players.p1.base).not.toContain(UNIT);
   });

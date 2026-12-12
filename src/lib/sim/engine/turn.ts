@@ -23,7 +23,6 @@ import type { EngineRules } from "./chain";
 import { markCleanup, runTasks } from "./cleanup";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
-import type { EffectProvider } from "./layers";
 import { resetReplacementUses } from "./replacement";
 import { channel, emptyRunePools } from "./runes";
 import { holdControlledBattlefields } from "./scoring";
@@ -53,8 +52,6 @@ export const MAX_EXPIRATION_RESTARTS = 100;
 
 export interface TurnContext {
   readonly defs: CardDefinitionMap;
-  /** `EngineRules.effectProviders`, for the Cleanups the walk runs. */
-  readonly effectProviders?: readonly EffectProvider[];
   /** Where the walk pushes the events it produces. */
   readonly events: GameEvent[];
   /** The rules of this call (hooks, decision and replacement kinds). */
