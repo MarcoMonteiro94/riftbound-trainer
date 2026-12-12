@@ -1,3 +1,40 @@
 # Riftbound Trainer
 
 Simulador e treinador do card game Riftbound.
+
+Stack: Next.js 16 (Turbopack), React 19, TypeScript strict, Immer, Zod, Supabase + Drizzle ORM,
+Vitest, Playwright, ESLint + Prettier, pnpm. Arquitetura em [CLAUDE.md](./CLAUDE.md).
+
+## Requisitos
+
+- Node 22+ e pnpm (`corepack enable`; a versão está fixada em `packageManager`)
+- Docker e [Supabase CLI](https://supabase.com/docs/guides/cli) para o banco local
+
+## Rodando
+
+```sh
+pnpm install
+cp .env.example .env.local   # preencha as chaves com o que `supabase status` imprimir
+supabase start               # Postgres + Studio locais (portas 554xx, ver supabase/config.toml)
+pnpm db:migrate              # aplica as migrations do Drizzle (depois de `pnpm db:generate`)
+pnpm dev                     # http://localhost:3000
+```
+
+`supabase stop` derruba os containers. O Studio fica em http://127.0.0.1:55423.
+
+## Scripts
+
+| Script             | O que faz                                                       |
+| ------------------ | --------------------------------------------------------------- |
+| `pnpm dev`         | servidor de desenvolvimento (Turbopack)                         |
+| `pnpm build`       | build de produção                                               |
+| `pnpm lint`        | ESLint (inclui a regra de pureza do engine)                     |
+| `pnpm format`      | Prettier em tudo; `format:check` só verifica                    |
+| `pnpm typecheck`   | `tsc --noEmit`                                                  |
+| `pnpm test`        | Vitest (unit/integration)                                       |
+| `pnpm test:e2e`    | Playwright contra o build de produção (rode `pnpm build` antes) |
+| `pnpm db:generate` | gera migration a partir de `src/lib/db/schema.ts`               |
+| `pnpm db:migrate`  | aplica as migrations no banco de `DATABASE_URL`                 |
+| `pnpm db:studio`   | Drizzle Studio                                                  |
+
+Primeira vez no Playwright: `pnpm exec playwright install chromium`.

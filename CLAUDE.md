@@ -1,0 +1,59 @@
+# Riftbound Trainer
+
+Simulador e treinador do card game Riftbound. Next.js 16 (App Router, Turbopack), React 19,
+TypeScript strict, Immer, Zod, Supabase + Drizzle, Vitest, Playwright, pnpm. Tudo roda local;
+não há deploy.
+
+## Arquitetura do simulador: 3 camadas
+
+```
+src/lib/sim/
+  engine/   1. Engine de regras: TypeScript puro
+  scripts/  2. Card scripts declarativos: DSL validada com Zod, interpretada pelo engine
+  client/   3. Driver React: guarda o estado, despacha ações, expõe hooks para a UI
+  online/   Transporte e persistência do jogo online (Supabase), em volta do engine
+```
+
+As dependências só descem: `client` e `online` importam `engine` e `scripts`; `scripts` importa
+`engine`; o `engine` não importa nenhuma das outras.
+
+### O engine é puro
+
+`src/lib/sim/engine/` e `src/lib/sim/scripts/`:
+
+- nada de React, Next, Supabase, Drizzle, `@/lib/db`, `client`, `online` ou `@/app`;
+- nada de `Math.random`, `Date`, `Date.now`, `performance.now`, `crypto`, `fetch`, `window`,
+  `document` ou storage;
+- aleatoriedade vem de um RNG com seed guardado no estado; tempo, quando preciso, entra como
+  argumento;
+- transições são `(state, action) => state`, deterministas e reproduzíveis (Immer para produzir o
+  próximo estado).
+
+O ESLint (`eslint.config.mjs`) aplica essas regras; não desligue a regra com `eslint-disable`.
+Se o engine precisa de algo de fora, a camada de cima passa como dado.
+
+### Card scripts
+
+O comportamento de cada carta é dado, não código: um objeto na DSL de `scripts/`, validado por um
+schema Zod e executado pelo engine. Carta nova = script novo, não um `if` novo no engine.
+
+## Outras pastas
+
+- `src/app/`: rotas e UI (App Router).
+- `src/lib/db/`: Drizzle. `schema.ts` é a fonte do schema; migrations vão para
+  `supabase/migrations` (`pnpm db:generate`). `index.ts` é só para código de servidor.
+- `supabase/config.toml`: Supabase local (portas 554xx). `supabase start` sobe via Docker.
+- `tests/unit/` (Vitest, ambiente node; use `// @vitest-environment jsdom` onde precisar de DOM),
+  `tests/e2e/` (Playwright contra o build de produção na porta 3100).
+
+## Antes de entregar
+
+`pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`. O CI
+(lint, typecheck, test, build e e2e) está guardado em `docs/ci/ci.yml.pending` até o token ganhar
+o escopo `workflow`; para ativar, mova para `.github/workflows/ci.yml`.
+
+## Regras do repo
+
+- Segredos só em `.env.local` (ignorado); `.env.example` tem apenas os valores locais padrão.
+- Commits com mensagem de uma linha.
+- `AGENTS.md` aponta para este arquivo; mantenha só um.
