@@ -18,7 +18,7 @@ import type {
   GameState,
   Seat,
 } from "./types";
-import { cardInstanceId, chainItemId } from "./types";
+import { SEATS, cardInstanceId, chainItemId } from "./types";
 
 export const BOARD_ZONES = ["base", "battlefield", "facedown", "legendZone"] as const;
 export const NON_BOARD_ZONES = [
@@ -239,6 +239,12 @@ export function moveCard(
     };
     delete draft.cards[id];
     draft.cards[movedId] = castDraft(renewed);
+    // The same card, as far as "played this turn" goes (812.1.c).
+    for (const seat of SEATS) {
+      const finalized = draft.finalizedThisTurn[seat];
+      const at = finalized.indexOf(id);
+      if (at !== -1) finalized[at] = movedId;
+    }
   } else {
     instance.controller = controller;
   }

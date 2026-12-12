@@ -6,6 +6,8 @@ import { numberComparisonSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
 import { nameSchema } from "./primitives";
 
+const whoseSchema = z.enum(["you", "opponent"]);
+
 export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("all"), conditions: z.array(conditionSchema).min(2) }),
@@ -19,5 +21,16 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ kind: z.literal("source"), filter: objectFilterSchema }),
     z.strictObject({ kind: z.literal("turn"), whose: z.enum(["yours", "opponents"]) }),
     z.strictObject({ kind: z.literal("bound"), bound: nameSchema }),
+    z.strictObject({
+      kind: z.literal("handSize"),
+      whose: whoseSchema,
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("points"),
+      whose: whoseSchema,
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({ kind: z.literal("youPlayedAnotherCardThisTurn") }),
   ]),
 );

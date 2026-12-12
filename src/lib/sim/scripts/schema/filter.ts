@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CARD_TYPES, KEYWORD_IDS, type ObjectFilter } from "@/lib/sim/engine";
+import { CARD_TYPES, FILTER_ZONES, KEYWORD_IDS, type ObjectFilter } from "@/lib/sim/engine";
 
 import { numberComparisonSchema } from "./amount";
 import { boundRefSchema, nameSchema } from "./primitives";
@@ -12,11 +12,15 @@ export const objectFilterSchema: z.ZodType<ObjectFilter> = z.lazy(() =>
     type: z.union([cardTypeSchema, z.array(cardTypeSchema).min(1)]).optional(),
     controller: z.enum(["friendly", "enemy"]).optional(),
     location: z.enum(["here", "battlefield", "base"]).optional(),
+    zone: z.enum(FILTER_ZONES).optional(),
     tags: z.array(nameSchema).min(1).optional(),
     keyword: z.enum(KEYWORD_IDS).optional(),
     might: numberComparisonSchema.optional(),
+    mighty: z.boolean().optional(),
     cost: numberComparisonSchema.optional(),
     exhausted: z.boolean().optional(),
+    // No Contested: effects cannot read it (190.3.d); the strict object rejects it.
+    battlefieldStatus: z.enum(["occupied", "uncontrolled", "open"]).optional(),
     self: z.boolean().optional(),
     in: boundRefSchema.optional(),
     not: objectFilterSchema.optional(),

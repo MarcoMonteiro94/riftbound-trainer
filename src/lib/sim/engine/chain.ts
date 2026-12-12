@@ -193,6 +193,8 @@ export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): Chai
   const handler = handlerFor(item, ctx);
   handler.finalize?.(draft, item, ctx);
   item.status = "finalized";
+  // 812.1.c: a card Finalized by its controller this turn.
+  if (item.kind === "card") draft.finalizedThisTurn[item.controller].push(item.sourceId!);
   markCleanup(draft, "chainItemFinalized");
   const finalized = snapshot(item);
 

@@ -157,6 +157,8 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
   resetReplacementUses(draft);
   // 472: one Score per battlefield per turn, so the record starts empty.
   draft.scoredThisTurn = { p1: [], p2: [] };
+  // 812.1.c: "this turn" starts over.
+  draft.finalizedThisTurn = { p1: [], p2: [] };
   ctx.events.push({ kind: "turnStarted", number: turn.number, turnPlayer: seat });
 
   setPhase(draft, "awaken", ctx);
