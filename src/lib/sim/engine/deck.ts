@@ -5,6 +5,7 @@
 
 import type { Draft } from "immer";
 import { ConservationError } from "./errors";
+import { gainPoints } from "./points";
 import { shuffle } from "./rng";
 import {
   opponentOf,
@@ -40,8 +41,8 @@ export function drawCards(
   const drawn: CardInstanceId[] = [];
   for (let i = 0; i < count; i++) {
     if (draft.players[seat].mainDeck.length === 0) {
-      const event = burnOut(draft, seat);
-      events?.push(event);
+      const burned = burnOut(draft, seat);
+      events?.push(...burned);
     }
     const top = draft.players[seat].mainDeck[0];
     if (top === undefined) continue;
@@ -50,8 +51,12 @@ export function drawCards(
   return drawn;
 }
 
-/** 432.2.b–c: recycle the trash into the Main Deck at random, then the opponent gains 1 point. */
-function burnOut(draft: Draft<GameState>, seat: Seat): GameEvent {
+/**
+ * 432.2.b–c: recycle the trash into the Main Deck at random, then the
+ * opponent gains 1 point. Returns the `burnOut` event and the point's
+ * `pointsGained`.
+ */
+function burnOut(draft: Draft<GameState>, seat: Seat): GameEvent[] {
   const trash = [...draft.players[seat].trash];
   let order = trash;
   if (trash.length > 1) {
@@ -61,8 +66,10 @@ function burnOut(draft: Draft<GameState>, seat: Seat): GameEvent {
   }
   for (const id of order) moveCard(draft, id, { zone: "mainDeck", seat, position: "bottom" });
   const pointTo = opponentOf(seat);
-  draft.players[pointTo].points += 1;
-  return { kind: "burnOut", seat, recycled: trash.length, pointTo };
+  return [
+    { kind: "burnOut", seat, recycled: trash.length, pointTo },
+    ...gainPoints(draft, pointTo, 1, "burnOut"),
+  ];
 }
 
 /**

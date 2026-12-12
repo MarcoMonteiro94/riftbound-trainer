@@ -9,14 +9,19 @@
  * resolving (`GameState.resolving`), no Cleanup happens: it waits (321).
  *
  * Each step is a function `(draft, ctx) => changed`. The steps that need
- * Combat, Showdowns, battlefield control or victory are named no-ops here,
+ * Combat or Showdowns are named no-ops here,
  * filled by later issues. They live in exported objects (`CLEANUP_STEPS`,
  * `ENDING_CLEANUP_STEPS`, `COMBAT_CLEANUP_STEPS`) and are always called through them, so tests can
  * replace a step; nothing outside the engine and its tests should patch them.
+ *
+ * When the game ends (step 1, victory), nothing else happens (196): the
+ * Cleanup stops at that step, no further one is queued and the remaining
+ * Tasks are discarded.
  */
 
 import type { Draft } from "immer";
 import { InternalEngineError } from "./errors";
+import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
 import type {
   CardDefinitionMap,
@@ -78,14 +83,21 @@ export interface RunTasksContext {
 /**
  * Handle the Outstanding Tasks in order until none is left (333–334), and
  * return the events they produced. Does nothing while a Chain Item is
- * resolving (321) and stops at a pending decision (412). Throws `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
+ * resolving (321), stops at a pending decision (412) and stops for good when
+ * the game ends (196), discarding the Tasks left. Throws
+ * `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
  */
 export function runTasks(draft: Draft<GameState>, { defs }: RunTasksContext): GameEvent[] {
   const events: GameEvent[] = [];
   let iterations = 0;
   // 333–335: a pending decision is part of the Task that asked; nothing else
   // runs until it is answered (`decide` calls this again).
-  while (!draft.resolving && draft.pendingDecision === null && draft.pendingTasks.length > 0) {
+  while (
+    draft.status.kind !== "finished" &&
+    !draft.resolving &&
+    draft.pendingDecision === null &&
+    draft.pendingTasks.length > 0
+  ) {
     const task = draft.pendingTasks.shift()!;
     iterations += 1;
     if (iterations > MAX_CLEANUP_ITERATIONS) {
@@ -97,6 +109,8 @@ export function runTasks(draft: Draft<GameState>, { defs }: RunTasksContext): Ga
     events.push({ kind: "cleanup", special: task.special, reasons: [...task.reasons] });
     cleanup(draft, { defs, events }, { special: task.special ?? undefined });
   }
+  // 196: nothing happens after the end of the game.
+  if (draft.status.kind === "finished") draft.pendingTasks = [];
   return events;
 }
 
@@ -108,7 +122,8 @@ export interface CleanupOptions {
  * Run one Cleanup: the steps of 323 in order, with the extra steps of a
  * Special Cleanup inserted where its rule says (324.1). If any step changed
  * the state, a normal Cleanup runs right after this one, ahead of the other
- * queued tasks (322, 324.2). Returns whether it changed.
+ * queued tasks (322, 324.2). A step that ends the game stops the Cleanup
+ * there and queues nothing (196). Returns whether it changed.
  */
 export function cleanup(
   draft: Draft<GameState>,
@@ -118,6 +133,8 @@ export function cleanup(
   let changed = false;
   for (const step of stepsFor(options.special)) {
     if (step(draft, ctx)) changed = true;
+    // 196: the game is over; the steps after this one do not run.
+    if (draft.status.kind === "finished") return true;
     // A step asked a player to choose: this Cleanup stops here and a new one
     // runs after the answer, as after any change (322).
     if (draft.pendingDecision !== null) {
@@ -206,9 +223,16 @@ function unitsOnBoard(state: GameState, defs: CardDefinitionMap): CardInstanceId
 /*  Steps of a normal Cleanup (323)                                 */
 /* ---------------------------------------------------------------- */
 
-/** 323.1, step 1: a player at or above the Victory Score with the most points wins. Phase 2. */
-function victory(): boolean {
-  return false;
+/**
+ * 323.1, step 1 (474): a player with points at or above the Victory Score and
+ * more points than every opponent wins; the game ends here (196). A tie at
+ * the top wins nothing.
+ */
+function victory(draft: Draft<GameState>, { events }: CleanupContext): boolean {
+  const winner = victoryWinner(draft as GameState);
+  if (winner === null) return false;
+  events.push(winGame(draft, winner, "victory"));
+  return true;
 }
 
 /** 323.2, step 2: assign or remove Attacker/Defender during a Combat. Phase 2. */

@@ -197,8 +197,8 @@ function enterStep(draft: Draft<GameState>, step: TurnStep, ctx: TurnContext): v
 }
 
 /**
- * The match ended during a Cleanup (a concession cannot, but victory will in
- * Phase 2). A Cleanup of the walk that asked a player to choose is an engine
+ * The match ended during a Cleanup (victory, 323.1): the walk stops (196).
+ * A Cleanup of the walk that asked a player to choose is an engine
  * bug for now: answering does not resume the walk yet, so it must not go on.
  */
 function stopped(draft: Draft<GameState>): boolean {
