@@ -1,0 +1,1562 @@
+{
+  "items": [
+    {
+      "id": "69c4407e9288b1e85d94dea2",
+      "name": "Master Yi - Wuju Master (Signature)",
+      "riftbound_id": "unl-231*-219",
+      "tcgplayer_id": "685605",
+      "collector_number": 231,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Calm", "Body"]
+      },
+      "text": {
+        "rich": "<p>[Level 6][&gt;] Your units have +1 :rb_might:.<br />[Level 11][&gt;] Your units enter ready.</p>",
+        "plain": "[Level 6][&gt;] Your units have +1 :rb_might:.[Level 11][&gt;] Your units enter ready.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/ebc612b2bf6003be8019930e059f0ac119997bc8-744x1039.png?accountingTag=RB",
+        "artist": "Shawn Lee",
+        "accessibility_text": "Riftbound Legend: Wuju Master. [Level 6][>] Your units have +1 [S].\n[Level 11][>] Your units enter ready."
+      },
+      "tags": ["Master Yi"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Master Yi Wuju Master Signature",
+        "updated_on": "2026-07-10T22:45:11.445149+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": true
+      },
+      "new": false
+    },
+    {
+      "id": "69c4407d9288b1e85d94de9c",
+      "name": "Daisy!",
+      "riftbound_id": "unl-196-219",
+      "tcgplayer_id": "685599",
+      "collector_number": 196,
+      "attributes": {
+        "energy": 9,
+        "might": 8,
+        "power": 2
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Signature",
+        "rarity": "Epic",
+        "domain": ["Calm", "Order"]
+      },
+      "text": {
+        "rich": "<p>I enter ready.<br />Reduce my cost by :rb_energy_1: for each of the following tags among your units — Bird, Cat, Dog, and Poro.<br />When I attack while your units have all 4 tags, [Stun] an enemy unit here. (It doesn't deal combat damage this turn.)</p>",
+        "plain": "I enter ready.Reduce my cost by :rb_energy_1: for each of the following tags among your units — Bird, Cat, Dog, and Poro.When I attack while your units have all 4 tags, [Stun] an enemy unit here. (It doesn't deal combat damage this turn.)",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/ada85b2a6076b60933831454d02a21da3654362c-744x1039.png?accountingTag=RB",
+        "artist": "Polar Engine Studio",
+        "accessibility_text": "Riftbound Unit: Daisy!. I enter ready.\nReduce my cost by [1] for each of the following tags among your units — Bird, Cat, Dog, and Poro.\nWhen I attack while your units have all 4 tags, [Stun] an enemy unit here. (It doesn't deal combat damage this turn.)"
+      },
+      "tags": ["Ivern", "Ionia"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Daisy",
+        "updated_on": "2026-07-10T22:45:11.090646+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bff35a58d0fbca04e9373a",
+      "name": "Azir - Emperor of the Sands (Metal)",
+      "riftbound_id": "opp-197-221",
+      "tcgplayer_id": "684753",
+      "collector_number": 197,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Promo",
+        "domain": ["Calm", "Order"]
+      },
+      "text": {
+        "rich": "<p>Your Sand Soldiers have [Weaponmaster].<br />:rb_energy_1:, :rb_exhaust:: Play a 2 :rb_might: Sand Soldier unit token to your base. Use only if you've played an Equipment this turn.</p>",
+        "plain": "Your Sand Soldiers have [Weaponmaster].:rb_energy_1:, :rb_exhaust:: Play a 2 :rb_might: Sand Soldier unit token to your base. Use only if you've played an Equipment this turn.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "OPP",
+        "label": "Riftbound Organized Play Promotional Cards"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0472274c49f6540858758ebf9bd2f107a601541a-744x1039.png?accountingTag=RB",
+        "artist": "蛋费鸡丁",
+        "accessibility_text": "Riftbound Legend: Emperor of the Sands. Your Sand Soldiers have [Weaponmaster].\n[1], [T]: Play a 2 [S] Sand Soldier unit token to your base. Use only if you've played an Equipment this turn."
+      },
+      "tags": ["Azir"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Azir Emperor of the Sands Metal",
+        "updated_on": "2026-07-10T22:45:21.602182+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bff35758d0fbca04e93734",
+      "name": "Rengar - Unseen (Alternate Art)",
+      "riftbound_id": "unl-024a-219",
+      "tcgplayer_id": "685488",
+      "collector_number": 24,
+      "attributes": {
+        "energy": 4,
+        "might": 4,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Rare",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Accelerate]<br />[Assault 2]<br />[Deflect]<br />[Ganking]</p>",
+        "plain": "[Accelerate][Assault 2][Deflect][Ganking]",
+        "flavour": "A true hunter never rests."
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/cdab60d27d6d920f19ebed000b13dc25a439848c-744x1039.png?accountingTag=RB",
+        "artist": "League Splash Team",
+        "accessibility_text": "Riftbound Unit: Rengar, Unseen. [Accelerate]\n[Assault 2]\n[Deflect]\n[Ganking]"
+      },
+      "tags": ["Cat", "Rengar", "Ixtal"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Rengar Unseen Alternate Art",
+        "updated_on": "2026-07-10T22:45:08.271348+00:00",
+        "alternate_art": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bff35758d0fbca04e93733",
+      "name": "Rengar - Unseen",
+      "riftbound_id": "unl-024-219",
+      "tcgplayer_id": "685487",
+      "collector_number": 24,
+      "attributes": {
+        "energy": 4,
+        "might": 4,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Rare",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)<br />[Assault 2] (+2 :rb_might: while I'm an attacker.)<br />[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)<br />[Ganking] (I can move from battlefield to battlefield.)</p>",
+        "plain": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)[Assault 2] (+2 :rb_might: while I'm an attacker.)[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)[Ganking] (I can move from battlefield to battlefield.)",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/80c7d1c62301dd6e3ced910156f3fdeb8d34a621-744x1039.png?accountingTag=RB",
+        "artist": "HCuu",
+        "accessibility_text": "Riftbound Unit: Rengar, Unseen. [Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\n[Assault 2] (+2 [S] while I'm an attacker.)\n[Deflect] (Opponents must pay [A] to choose me with a spell or ability.)\n[Ganking] (I can move from battlefield to battlefield.)"
+      },
+      "tags": ["Cat", "Rengar", "Ixtal"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Rengar Unseen",
+        "updated_on": "2026-07-10T22:45:08.206538+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69c43cd3c2f7428c5d24b4e8",
+      "name": "Master Yi - Wuju Master (Overnumbered)",
+      "riftbound_id": "unl-231-219",
+      "tcgplayer_id": "685527",
+      "collector_number": 231,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Calm", "Body"]
+      },
+      "text": {
+        "rich": "<p>[Level 6][&gt;] Your units have +1 :rb_might:.<br />[Level 11][&gt;] Your units enter ready.</p>",
+        "plain": "[Level 6][&gt;] Your units have +1 :rb_might:.[Level 11][&gt;] Your units enter ready.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/557e41d84ac36ffa2bf805deda159f45e0a815f9-744x1039.png?accountingTag=RB",
+        "artist": "Shawn Lee",
+        "accessibility_text": "Riftbound Legend: Wuju Master. [Level 6][>] Your units have +1 [S].\n[Level 11][>] Your units enter ready."
+      },
+      "tags": ["Master Yi"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Master Yi Wuju Master Overnumbered",
+        "updated_on": "2026-07-10T22:45:09.156917+00:00",
+        "alternate_art": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69c5be69bf82ff7cb69f428e",
+      "name": "Divining Shells",
+      "riftbound_id": "unl-161-219",
+      "tcgplayer_id": "685936",
+      "collector_number": 161,
+      "attributes": {
+        "energy": 2,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Gear",
+        "supertype": null,
+        "rarity": "Uncommon",
+        "domain": ["Order"]
+      },
+      "text": {
+        "rich": "<p>[Vision] (When you play this, look at the top card of your Main Deck. You may recycle it.)<br />[Action][&gt;] Kill this, :rb_exhaust:: Give a unit +2 :rb_might: this turn.</p>",
+        "plain": "[Vision] (When you play this, look at the top card of your Main Deck. You may recycle it.)[Action][&gt;] Kill this, :rb_exhaust:: Give a unit +2 :rb_might: this turn.",
+        "flavour": "Today's treasure is tomorrow's trash."
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f2b626602f5db047b96cf9112474d42bf5b483e7-744x1039.png?accountingTag=RB",
+        "artist": "Kudos Productions",
+        "accessibility_text": "Riftbound Gear: Divining Shells. [Vision] (When you play this, look at the top card of your Main Deck. You may recycle it.)\n[Action][>] Kill this, [T]: Give a unit +2 [S] this turn."
+      },
+      "tags": [],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Divining Shells",
+        "updated_on": "2026-07-10T22:45:13.154143+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5befd308c64675ca89c4",
+      "name": "Jinx - Rebel",
+      "riftbound_id": "pr-202-298",
+      "tcgplayer_id": "678052",
+      "collector_number": 202,
+      "attributes": {
+        "energy": 5,
+        "might": 5,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Promo",
+        "domain": ["Chaos"]
+      },
+      "text": {
+        "rich": "<p>When you discard one or more cards, ready me and give me +1 :rb_might: this turn.</p>",
+        "plain": "When you discard one or more cards, ready me and give me +1 :rb_might: this turn.",
+        "flavour": "I've got a bone to pick with, well, just about everyone."
+      },
+      "set": {
+        "set_id": "PR",
+        "label": "Riftbound Promotional Cards"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a7fe105f40df66525be51bd18e25506945a7b027-744x1039.png?accountingTag=RB",
+        "artist": "Kudos Productions",
+        "accessibility_text": "Riftbound Unit: Jinx, Rebel. When you discard one or more cards, ready me and give me +1 [S] this turn."
+      },
+      "tags": ["Jinx", "Zaun"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Jinx Rebel",
+        "updated_on": "2026-07-10T22:45:16.534063+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5befd308c64675ca89c8",
+      "name": "Jinx - Rebel",
+      "riftbound_id": "opp-202-298",
+      "tcgplayer_id": "662882",
+      "collector_number": 202,
+      "attributes": {
+        "energy": 5,
+        "might": 5,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Promo",
+        "domain": ["Chaos"]
+      },
+      "text": {
+        "rich": "<p>When you discard one or more cards, ready me and give me +1 :rb_might: this turn.</p>",
+        "plain": "When you discard one or more cards, ready me and give me +1 :rb_might: this turn.",
+        "flavour": "Rules are made to be broken. Like buildings! Or people!"
+      },
+      "set": {
+        "set_id": "OPP",
+        "label": "Riftbound Organized Play Promotional Cards"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a7fe105f40df66525be51bd18e25506945a7b027-744x1039.png?accountingTag=RB",
+        "artist": "Kudos Productions",
+        "accessibility_text": "Riftbound Unit: Jinx, Rebel. When you discard one or more cards, ready me and give me +1 [S] this turn."
+      },
+      "tags": ["Jinx", "Zaun"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Jinx Rebel",
+        "updated_on": "2026-07-10T22:45:16.776553+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bf0d308c64675ca89d8",
+      "name": "Fury Rune",
+      "riftbound_id": "opp-007b-298",
+      "tcgplayer_id": "662900",
+      "collector_number": 1,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Rune",
+        "supertype": "Basic",
+        "rarity": "Promo",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[NO TEXT]</p>",
+        "plain": "[NO TEXT]",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "OPP",
+        "label": "Riftbound Organized Play Promotional Cards"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f95ed6ba0c4d4d357c45bf5bdb1a8e540af1f85f-744x1039.png?accountingTag=RB",
+        "artist": "Greg Ghielmetti & Leah Chen",
+        "accessibility_text": "Riftbound Rune: Fury Rune. [NO TEXT]"
+      },
+      "tags": [],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Fury Rune",
+        "updated_on": "2026-07-14T21:35:24.332369+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5beed308c64675ca89b3",
+      "name": "Master Yi - Wuju Master",
+      "riftbound_id": "unl-191-219",
+      "tcgplayer_id": "684620",
+      "collector_number": 191,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Calm", "Body"]
+      },
+      "text": {
+        "rich": "<p>[Level 6][&gt;] Your units have +1 :rb_might:. (While you have 6+ XP, get the effect.)<br />[Level 11][&gt;] Your units enter ready.</p>",
+        "plain": "[Level 6][&gt;] Your units have +1 :rb_might:. (While you have 6+ XP, get the effect.)[Level 11][&gt;] Your units enter ready.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/ed9af55066593b4ee738b9529b847f2f738078e0-744x1039.png?accountingTag=RB",
+        "artist": "Envar Studio",
+        "accessibility_text": "Riftbound Legend: Wuju Master. [Level 6][>] Your units have +1 [S]. (While you have 6+ XP, get the effect.)\n[Level 11][>] Your units enter ready."
+      },
+      "tags": ["Master Yi"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Master Yi Wuju Master",
+        "updated_on": "2026-07-10T22:45:05.556760+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "6a517605ad64d2d80a4f038d",
+      "name": "Fury Rune",
+      "riftbound_id": "ven-r01",
+      "tcgplayer_id": null,
+      "collector_number": 1,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Rune",
+        "supertype": "Basic",
+        "rarity": "Common",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[NO TEXT]</p>",
+        "plain": "[NO TEXT]",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f95ed6ba0c4d4d357c45bf5bdb1a8e540af1f85f-744x1039.png?accountingTag=RB",
+        "artist": "Greg Ghielmetti & Leah Chen",
+        "accessibility_text": "Riftbound Rune: Fury Rune. [NO TEXT]"
+      },
+      "tags": [],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": null,
+        "updated_on": "2026-07-10T22:45:25.167051+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": true
+    },
+    {
+      "id": "6a56ab96ff602fd324f47618",
+      "name": "Fury Rune",
+      "riftbound_id": "ven-r01",
+      "tcgplayer_id": "706028",
+      "collector_number": 1,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Rune",
+        "supertype": "Basic",
+        "rarity": "Common",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[NO TEXT]</p>",
+        "plain": "[NO TEXT]",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f95ed6ba0c4d4d357c45bf5bdb1a8e540af1f85f-744x1039.png?accountingTag=RB",
+        "artist": "Greg Ghielmetti & Leah Chen",
+        "accessibility_text": "Riftbound Rune: Fury Rune. [NO TEXT]"
+      },
+      "tags": [],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Fury Rune",
+        "updated_on": "2026-07-14T21:35:18.198449+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bd2d308c64675ca8795",
+      "name": "Jinx - Rebel (Alternate Art)",
+      "riftbound_id": "ogn-202a-298",
+      "tcgplayer_id": "652994",
+      "collector_number": 202,
+      "attributes": {
+        "energy": 5,
+        "might": 5,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Showcase",
+        "domain": ["Chaos"]
+      },
+      "text": {
+        "rich": "<p>When you discard one or more cards, ready me and give me +1 :rb_might: this turn.</p>",
+        "plain": "When you discard one or more cards, ready me and give me +1 :rb_might: this turn.",
+        "flavour": "Rules are made to be broken. Like buildings! Or people!"
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/da4c4f96081b4c0e151dba74a0ef6eae338478f0-744x1039.png?accountingTag=RB",
+        "artist": "League Splash Team",
+        "accessibility_text": "Riftbound Unit: Jinx, Rebel. When you discard one or more cards, ready me and give me +1 [S] this turn."
+      },
+      "tags": ["Jinx", "Zaun"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Jinx Rebel Alternate Art",
+        "updated_on": "2026-07-10T22:44:34.671352+00:00",
+        "alternate_art": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bd2d308c64675ca8794",
+      "name": "Jinx - Rebel",
+      "riftbound_id": "ogn-202-298",
+      "tcgplayer_id": "652993",
+      "collector_number": 202,
+      "attributes": {
+        "energy": 5,
+        "might": 5,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Epic",
+        "domain": ["Chaos"]
+      },
+      "text": {
+        "rich": "<p>When you discard one or more cards, ready me and give me +1 :rb_might: this turn.</p>",
+        "plain": "When you discard one or more cards, ready me and give me +1 :rb_might: this turn.",
+        "flavour": "Rules are made to be broken. Like buildings! Or people!"
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a7fe105f40df66525be51bd18e25506945a7b027-744x1039.png?accountingTag=RB",
+        "artist": "Kudos Productions",
+        "accessibility_text": "Riftbound Unit: Jinx, Rebel. When you discard one or more cards, ready me and give me +1 [S] this turn."
+      },
+      "tags": ["Jinx", "Zaun"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Jinx Rebel",
+        "updated_on": "2026-07-10T22:44:34.622962+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bd8d308c64675ca8814",
+      "name": "Recruit (273) // Buff",
+      "riftbound_id": "ogn-273-298",
+      "tcgplayer_id": "660171",
+      "collector_number": 273,
+      "attributes": {
+        "energy": null,
+        "might": 1,
+        "power": null
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Token",
+        "rarity": "Common",
+        "domain": ["Colorless"]
+      },
+      "text": {
+        "rich": "",
+        "plain": "",
+        "flavour": "We are the future."
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d93ec9a524a2989b9d7ef23c6fc02e8ce39959c2-744x1039.png",
+        "artist": "Fortiche Production",
+        "accessibility_text": "Riftbound Unit: Recruit (ZN)."
+      },
+      "tags": ["Recruit"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Recruit 273 Buff",
+        "updated_on": "2026-03-19T20:26:00.612780+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": null
+    },
+    {
+      "id": "69bc5bd8d308c64675ca8813",
+      "name": "Recruit (272) // Buff",
+      "riftbound_id": "ogn-272-298",
+      "tcgplayer_id": "660170",
+      "collector_number": 272,
+      "attributes": {
+        "energy": null,
+        "might": 1,
+        "power": null
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Token",
+        "rarity": "Common",
+        "domain": ["Colorless"]
+      },
+      "text": {
+        "rich": "",
+        "plain": "",
+        "flavour": "Few earn the right to call themselves Trifarian."
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c168ca334739090a060710dfc440982c3462ac8c-744x1039.png",
+        "artist": "Six More Vodka",
+        "accessibility_text": "Riftbound Unit: Recruit (NX)."
+      },
+      "tags": ["Recruit"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Recruit 272 Buff",
+        "updated_on": "2026-03-19T20:26:00.549608+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": null
+    },
+    {
+      "id": "69bc5bd8d308c64675ca8812",
+      "name": "Recruit (271) // Buff",
+      "riftbound_id": "ogn-271-298",
+      "tcgplayer_id": "660169",
+      "collector_number": 271,
+      "attributes": {
+        "energy": null,
+        "might": 1,
+        "power": null
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Token",
+        "rarity": "Common",
+        "domain": ["Colorless"]
+      },
+      "text": {
+        "rich": "",
+        "plain": "",
+        "flavour": "To strike against any of us is to strike against all of us!"
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7c3362dc6e6e6fb724ef31b061a44d2976f5b01f-744x1039.png",
+        "artist": "Six More Vodka",
+        "accessibility_text": "Riftbound Unit: Recruit (DE)."
+      },
+      "tags": ["Recruit"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Recruit 271 Buff",
+        "updated_on": "2026-03-19T20:26:00.487251+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": null
+    },
+    {
+      "id": "69bc5bc7d308c64675ca86bd",
+      "name": "Fury Rune (Alternate Art)",
+      "riftbound_id": "ogn-007a-298",
+      "tcgplayer_id": "652778",
+      "collector_number": 7,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Rune",
+        "supertype": "Basic",
+        "rarity": "Showcase",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "",
+        "plain": "",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/09da06c69d07d4e72dde703737ef167472c715af-1488x2078.png",
+        "artist": "Fairfoul",
+        "accessibility_text": "Riftbound Rune: Fury Rune."
+      },
+      "tags": [],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Fury Rune Alternate Art",
+        "updated_on": "2026-03-19T20:25:43.048640+00:00",
+        "alternate_art": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": null
+    },
+    {
+      "id": "69bc5bc6d308c64675ca86bc",
+      "name": "Fury Rune",
+      "riftbound_id": "ogn-007-298",
+      "tcgplayer_id": "652777",
+      "collector_number": 7,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Rune",
+        "supertype": "Basic",
+        "rarity": "Common",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "",
+        "plain": "",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/12bcd0cde5d9ff4640e82945001e9fef863530f1-744x1039.png",
+        "artist": "Greg Ghielmetti & Leah Chen",
+        "accessibility_text": "Riftbound Rune: Fury Rune."
+      },
+      "tags": [],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Fury Rune",
+        "updated_on": "2026-03-26T17:26:44.901327+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": null
+    },
+    {
+      "id": "69bc5be3d308c64675ca88e1",
+      "name": "Lucian - Gunslinger",
+      "riftbound_id": "sfd-028-221",
+      "tcgplayer_id": "666720",
+      "collector_number": 28,
+      "attributes": {
+        "energy": 3,
+        "might": 2,
+        "power": null
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Epic",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Assault] (+1 :rb_might: while I'm an attacker.)<br />When I attack, deal damage equal to my [Assault] to an enemy unit here.</p>",
+        "plain": "[Assault] (+1 :rb_might: while I'm an attacker.)When I attack, deal damage equal to my [Assault] to an enemy unit here.",
+        "flavour": "Everybody dies. Some just need a little help."
+      },
+      "set": {
+        "set_id": "SFD",
+        "label": "Spiritforged"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2dfb106d7c85235436d25261195a638e2ab15092-744x1039.png?accountingTag=RB",
+        "artist": "Six More Vodka",
+        "accessibility_text": "Riftbound Unit: Lucian, Gunslinger. [Assault] (+1 [S] while I'm an attacker.)\nWhen I attack, deal damage equal to my [Assault] to an enemy unit here."
+      },
+      "tags": ["Lucian", "Demacia", "Sentinel"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Lucian Gunslinger",
+        "updated_on": "2026-07-10T22:44:53.521671+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5be3d308c64675ca88e5",
+      "name": "Azir - Emperor of the Sands (Overnumbered)",
+      "riftbound_id": "sfd-247-221",
+      "tcgplayer_id": "666781",
+      "collector_number": 247,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Showcase",
+        "domain": ["Calm", "Order"]
+      },
+      "text": {
+        "rich": "<p>Sand Soldiers you play have [Weaponmaster]. (When they're played, you may [Equip] one of your Equipment to them for :rb_rune_rainbow: less.)<br />:rb_energy_1:, :rb_exhaust:: Play a 2 :rb_might: Sand Soldier unit token to your base. Use only if you've played an Equipment this turn.</p>",
+        "plain": "Sand Soldiers you play have [Weaponmaster]. (When they're played, you may [Equip] one of your Equipment to them for :rb_rune_rainbow: less.):rb_energy_1:, :rb_exhaust:: Play a 2 :rb_might: Sand Soldier unit token to your base. Use only if you've played an Equipment this turn.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "SFD",
+        "label": "Spiritforged"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/42c04e4d7ef5d7395494587c2e15ac945b37b71e-744x1039.png?accountingTag=RB",
+        "artist": "Envar Studio",
+        "accessibility_text": "Riftbound Legend: Emperor of the Sands. Sand Soldiers you play have [Weaponmaster]. (When they're played, you may [Equip] one of your Equipment to them for [A] less.)\n[1], [T]: Play a 2 [S] Sand Soldier unit token to your base. Use only if you've played an Equipment this turn."
+      },
+      "tags": ["Azir"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Azir Emperor of the Sands Overnumbered",
+        "updated_on": "2026-07-10T22:44:53.747087+00:00",
+        "alternate_art": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5be3d308c64675ca88e0",
+      "name": "Lucian - Gunslinger (Alternate Art)",
+      "riftbound_id": "sfd-028a-221",
+      "tcgplayer_id": "666719",
+      "collector_number": 28,
+      "attributes": {
+        "energy": 3,
+        "might": 2,
+        "power": null
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Showcase",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Assault] (+1 :rb_might: while I'm an attacker.)<br />When I attack, deal damage equal to my [Assault] to an enemy unit here.</p>",
+        "plain": "[Assault] (+1 :rb_might: while I'm an attacker.)When I attack, deal damage equal to my [Assault] to an enemy unit here.",
+        "flavour": "Everybody dies. Some just need a little help."
+      },
+      "set": {
+        "set_id": "SFD",
+        "label": "Spiritforged"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3982de5a4aee53471ca589179f5cf8617169fb52-744x1039.png?accountingTag=RB",
+        "artist": "Kudos Productions",
+        "accessibility_text": "Riftbound Unit: Lucian, Gunslinger. [Assault] (+1 [S] while I'm an attacker.)\nWhen I attack, deal damage equal to my [Assault] to an enemy unit here."
+      },
+      "tags": ["Lucian", "Demacia", "Sentinel"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Lucian Gunslinger Alternate Art",
+        "updated_on": "2026-07-10T22:44:53.467131+00:00",
+        "alternate_art": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bdad308c64675ca8838",
+      "name": "Azir - Emperor of the Sands",
+      "riftbound_id": "sfd-197-221",
+      "tcgplayer_id": "663440",
+      "collector_number": 197,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Calm", "Order"]
+      },
+      "text": {
+        "rich": "<p>Your Sand Soldiers have [Weaponmaster].<br />:rb_energy_1:, :rb_exhaust:: Play a 2 :rb_might: Sand Soldier unit token to your base. Use only if you've played an Equipment this turn.</p>",
+        "plain": "Your Sand Soldiers have [Weaponmaster].:rb_energy_1:, :rb_exhaust:: Play a 2 :rb_might: Sand Soldier unit token to your base. Use only if you've played an Equipment this turn.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "SFD",
+        "label": "Spiritforged"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0472274c49f6540858758ebf9bd2f107a601541a-744x1039.png?accountingTag=RB",
+        "artist": "蛋费鸡丁",
+        "accessibility_text": "Riftbound Legend: Emperor of the Sands. Your Sand Soldiers have [Weaponmaster].\n[1], [T]: Play a 2 [S] Sand Soldier unit token to your base. Use only if you've played an Equipment this turn."
+      },
+      "tags": ["Azir"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Azir Emperor of the Sands",
+        "updated_on": "2026-07-10T22:44:44.036541+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5be9d308c64675ca8957",
+      "name": "Abandon",
+      "riftbound_id": "unl-131-219",
+      "tcgplayer_id": "684202",
+      "collector_number": 131,
+      "attributes": {
+        "energy": 2,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Spell",
+        "supertype": null,
+        "rarity": "Uncommon",
+        "domain": ["Chaos"]
+      },
+      "text": {
+        "rich": "<p>[Reaction] (Play any time, even before spells and abilities resolve.)<br />Counter a spell. Return it to its owner's hand instead of putting it in their trash.<br />[Predict]. (Look at the top card of your Main Deck. You may recycle it.)</p>",
+        "plain": "[Reaction] (Play any time, even before spells and abilities resolve.)Counter a spell. Return it to its owner's hand instead of putting it in their trash.[Predict]. (Look at the top card of your Main Deck. You may recycle it.)",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "UNL",
+        "label": "Unleashed"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/89929cfa4417c99576477793529c6808af145919-744x1039.png?accountingTag=RB",
+        "artist": "Kudos Productions",
+        "accessibility_text": "Riftbound Spell: Abandon. [Reaction] (Play any time, even before spells and abilities resolve.)\nCounter a spell. Return it to its owner's hand instead of putting it in their trash.\n[Predict]. (Look at the top card of your Main Deck. You may recycle it.)"
+      },
+      "tags": [],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Abandon",
+        "updated_on": "2026-07-10T22:45:00.284539+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bf3d308c64675ca8a17",
+      "name": "Garen - Rugged",
+      "riftbound_id": "opp-007-024",
+      "tcgplayer_id": "680360",
+      "collector_number": 7,
+      "attributes": {
+        "energy": 6,
+        "might": 5,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Promo",
+        "domain": ["Body"]
+      },
+      "text": {
+        "rich": "<p>[Assault 2], [Shield 2] (+2 :rb_might: while I'm an attacker or defender.)</p>",
+        "plain": "[Assault 2], [Shield 2] (+2 :rb_might: while I'm an attacker or defender.)",
+        "flavour": "Fear is the first of many foes."
+      },
+      "set": {
+        "set_id": "OPP",
+        "label": "Riftbound Organized Play Promotional Cards"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/67c22dc29a7a28dabe0f169a7848c25bef1fbda4-744x1039.png?accountingTag=RB",
+        "artist": "Six More Vodka",
+        "accessibility_text": "Riftbound Unit: Garen, Rugged. [Assault 2], [Shield 2] (+2 [S] while I'm an attacker or defender.)"
+      },
+      "tags": ["Elite", "Garen", "Demacia"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Garen Rugged",
+        "updated_on": "2026-07-10T22:45:20.801581+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bf3d308c64675ca8a15",
+      "name": "Cloth Armor",
+      "riftbound_id": "opp-064-221",
+      "tcgplayer_id": "680343",
+      "collector_number": 64,
+      "attributes": {
+        "energy": 1,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Gear",
+        "supertype": null,
+        "rarity": "Promo",
+        "domain": ["Mind"]
+      },
+      "text": {
+        "rich": "<p>[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)<br />[Equip] :rb_rune_mind: (:rb_rune_mind:: Attach this to a unit you control.)</p>",
+        "plain": "[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)[Equip] :rb_rune_mind: (:rb_rune_mind:: Attach this to a unit you control.)",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "OPP",
+        "label": "Riftbound Organized Play Promotional Cards"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/fe02bf01609ff2e6cc6fa8fbd578fd596ab5cb84-744x1039.png?accountingTag=RB",
+        "artist": "黯荧岛Dark Glow",
+        "accessibility_text": "Riftbound Gear: Cloth Armor. [Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)\n[Equip] [C] ([C]: Attach this to a unit you control.)"
+      },
+      "tags": ["Equipment"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Cloth Armor",
+        "updated_on": "2026-07-10T22:45:20.686328+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "6a56ab99ff602fd324f4765b",
+      "name": "Akali - Rogue Assassin (Overnumbered)",
+      "riftbound_id": "ven-189-166",
+      "tcgplayer_id": "706095",
+      "collector_number": 189,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Fury", "Calm"]
+      },
+      "text": {
+        "rich": "<p>[Empower] :rb_energy_3::rb_rune_rainbow:<br />[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.</p>",
+        "plain": "[Empower] :rb_energy_3::rb_rune_rainbow:[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7b0ec31df147b40bbb83c40644252b48a7619593-744x1039.png?accountingTag=RB",
+        "artist": "Jessica Oyhenart",
+        "accessibility_text": "Riftbound Legend: Rogue Assassin. [Empower] [3][A]\n[Action][>] [T]: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it."
+      },
+      "tags": ["Akali"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Akali Rogue Assassin Overnumbered",
+        "updated_on": "2026-07-17T20:38:05.896171+00:00",
+        "alternate_art": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "6a56ab99ff602fd324f4765a",
+      "name": "Akali - Rogue Assassin",
+      "riftbound_id": "ven-139-166",
+      "tcgplayer_id": "706094",
+      "collector_number": 139,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Fury", "Calm"]
+      },
+      "text": {
+        "rich": "<p>[Empower] :rb_energy_3::rb_rune_rainbow: (:rb_energy_3::rb_rune_rainbow:: Empower this. Use only if not Empowered.)<br />[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.</p>",
+        "plain": "[Empower] :rb_energy_3::rb_rune_rainbow: (:rb_energy_3::rb_rune_rainbow:: Empower this. Use only if not Empowered.)[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0d53b477ed43fb9bbed84858443a606b2b51a2b5-744x1039.png?accountingTag=RB",
+        "artist": "Envar Studio",
+        "accessibility_text": "Riftbound Legend: Rogue Assassin. [Empower] [3][A] ([3][A]: Empower this. Use only if not Empowered.)\n[Action][>] [T]: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it."
+      },
+      "tags": ["Akali"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Akali Rogue Assassin",
+        "updated_on": "2026-07-14T21:35:21.770416+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "6a56ab97ff602fd324f4762b",
+      "name": "Jinx, Demolitionist (Overnumbered)",
+      "riftbound_id": "ven-168-166",
+      "tcgplayer_id": "706047",
+      "collector_number": 168,
+      "attributes": {
+        "energy": 3,
+        "might": 4,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Rare",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Accelerate]<br />[Assault 2]<br />When you play me, discard 2.</p>",
+        "plain": "[Accelerate][Assault 2]When you play me, discard 2.",
+        "flavour": "You're my favorite waste of bullets."
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3a7304f3c9897967812940838e978e54e251e545-744x1039.png?accountingTag=RB",
+        "artist": "Grafit Studio",
+        "accessibility_text": "Riftbound Unit: Jinx, Demolitionist. [Accelerate]\n[Assault 2]\nWhen you play me, discard 2."
+      },
+      "tags": ["Jinx"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Jinx Demolitionist Overnumbered",
+        "updated_on": "2026-07-16T17:03:35.392449+00:00",
+        "alternate_art": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "6a517605ad64d2d80a4f039d",
+      "name": "Jinx, Demolitionist",
+      "riftbound_id": "ven-168-166",
+      "tcgplayer_id": null,
+      "collector_number": 168,
+      "attributes": {
+        "energy": 3,
+        "might": 4,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Rare",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Accelerate]<br />[Assault 2]<br />When you play me, discard 2.</p>",
+        "plain": "[Accelerate][Assault 2]When you play me, discard 2.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3a7304f3c9897967812940838e978e54e251e545-744x1039.png?accountingTag=RB",
+        "artist": "Grafit Studio",
+        "accessibility_text": "Riftbound Unit: Jinx, Demolitionist. [Accelerate]\n[Assault 2]\nWhen you play me, discard 2."
+      },
+      "tags": ["Jinx"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": null,
+        "updated_on": "2026-07-10T22:45:25.996320+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": true
+    },
+    {
+      "id": "6a517607ad64d2d80a4f03c1",
+      "name": "Rogue Assassin",
+      "riftbound_id": "ven-139-166",
+      "tcgplayer_id": null,
+      "collector_number": 139,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Fury", "Calm"]
+      },
+      "text": {
+        "rich": "<p>[Empower] :rb_energy_3::rb_rune_rainbow: (:rb_energy_3::rb_rune_rainbow:: Empower this. Use only if not Empowered.)<br />[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.</p>",
+        "plain": "[Empower] :rb_energy_3::rb_rune_rainbow: (:rb_energy_3::rb_rune_rainbow:: Empower this. Use only if not Empowered.)[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0d53b477ed43fb9bbed84858443a606b2b51a2b5-744x1039.png?accountingTag=RB",
+        "artist": "Envar Studio",
+        "accessibility_text": "Riftbound Legend: Rogue Assassin. [Empower] [3][A] ([3][A]: Empower this. Use only if not Empowered.)\n[Action][>] [T]: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it."
+      },
+      "tags": ["Akali"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": null,
+        "updated_on": "2026-07-10T22:45:27.896170+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": true
+    },
+    {
+      "id": "6a518b2837f518eaadf8bb0f",
+      "name": "Rogue Assassin",
+      "riftbound_id": "ven-189-166",
+      "tcgplayer_id": null,
+      "collector_number": 189,
+      "attributes": {
+        "energy": null,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Legend",
+        "supertype": null,
+        "rarity": "Rare",
+        "domain": ["Fury", "Calm"]
+      },
+      "text": {
+        "rich": "<p>[Empower] :rb_energy_3::rb_rune_rainbow:<br />[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.</p>",
+        "plain": "[Empower] :rb_energy_3::rb_rune_rainbow:[Action][&gt;] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it.",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "VEN",
+        "label": "Vendetta"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7b0ec31df147b40bbb83c40644252b48a7619593-744x1039.png?accountingTag=RB",
+        "artist": "Jessica Oyhenart",
+        "accessibility_text": "Riftbound Legend: Rogue Assassin. [Empower] [3][A]\n[Action][>] [T]: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it."
+      },
+      "tags": ["Akali"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": null,
+        "updated_on": "2026-07-11T00:15:36.361822+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": true
+    },
+    {
+      "id": "69bc5bd9d308c64675ca881c",
+      "name": "Garen - Rugged",
+      "riftbound_id": "ogs-007-024",
+      "tcgplayer_id": "653142",
+      "collector_number": 7,
+      "attributes": {
+        "energy": 6,
+        "might": 5,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Rare",
+        "domain": ["Body"]
+      },
+      "text": {
+        "rich": "<p>[Assault 2], [Shield 2] (+2 :rb_might: while I'm an attacker or defender.)</p>",
+        "plain": "[Assault 2], [Shield 2] (+2 :rb_might: while I'm an attacker or defender.)",
+        "flavour": "Fear is the first of many foes."
+      },
+      "set": {
+        "set_id": "OGS",
+        "label": "Proving Grounds"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/67c22dc29a7a28dabe0f169a7848c25bef1fbda4-744x1039.png?accountingTag=RB",
+        "artist": "Six More Vodka",
+        "accessibility_text": "Riftbound Unit: Garen, Rugged. [Assault 2], [Shield 2] (+2 [S] while I'm an attacker or defender.)"
+      },
+      "tags": ["Elite", "Garen", "Demacia"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Garen Rugged",
+        "updated_on": "2026-07-10T22:44:42.461541+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bc8d308c64675ca86d6",
+      "name": "Jinx - Demolitionist (Alternate Art)",
+      "riftbound_id": "ogn-030a-298",
+      "tcgplayer_id": "652803",
+      "collector_number": 30,
+      "attributes": {
+        "energy": 3,
+        "might": 4,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Showcase",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)<br />[Assault 2] (+2 :rb_might: while I'm an attacker.)<br />When you play me, discard 2.</p>",
+        "plain": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)[Assault 2] (+2 :rb_might: while I'm an attacker.)When you play me, discard 2.",
+        "flavour": "I really need a new gun. But don't tell my other guns."
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/60ff1aec7ecb1b11ff89fdb620c6182897a8b402-744x1039.png?accountingTag=RB",
+        "artist": "League Splash Team",
+        "accessibility_text": "Riftbound Unit: Jinx, Demolitionist. [Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\n[Assault 2] (+2 [S] while I'm an attacker.)\nWhen you play me, discard 2."
+      },
+      "tags": ["Jinx", "Zaun"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Jinx Demolitionist Alternate Art",
+        "updated_on": "2026-07-10T22:44:24.924649+00:00",
+        "alternate_art": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5bc8d308c64675ca86d5",
+      "name": "Jinx - Demolitionist",
+      "riftbound_id": "ogn-030-298",
+      "tcgplayer_id": "652802",
+      "collector_number": 30,
+      "attributes": {
+        "energy": 3,
+        "might": 4,
+        "power": 1
+      },
+      "classification": {
+        "type": "Unit",
+        "supertype": "Champion",
+        "rarity": "Rare",
+        "domain": ["Fury"]
+      },
+      "text": {
+        "rich": "<p>[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)<br />[Assault 2] (+2 :rb_might: while I'm an attacker.)<br />When you play me, discard 2.</p>",
+        "plain": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)[Assault 2] (+2 :rb_might: while I'm an attacker.)When you play me, discard 2.",
+        "flavour": "I really need a new gun. But don't tell my other guns."
+      },
+      "set": {
+        "set_id": "OGN",
+        "label": "Origins"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d6cac988aa7798945e550eba6841d3993868c4a4-744x1039.png?accountingTag=RB",
+        "artist": "Kudos Productions",
+        "accessibility_text": "Riftbound Unit: Jinx, Demolitionist. [Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\n[Assault 2] (+2 [S] while I'm an attacker.)\nWhen you play me, discard 2."
+      },
+      "tags": ["Jinx", "Zaun"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Jinx Demolitionist",
+        "updated_on": "2026-07-10T22:44:24.869700+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    },
+    {
+      "id": "69bc5be6d308c64675ca8921",
+      "name": "Cloth Armor",
+      "riftbound_id": "sfd-064-221",
+      "tcgplayer_id": "666852",
+      "collector_number": 64,
+      "attributes": {
+        "energy": 1,
+        "might": null,
+        "power": null
+      },
+      "classification": {
+        "type": "Gear",
+        "supertype": null,
+        "rarity": "Common",
+        "domain": ["Mind"]
+      },
+      "text": {
+        "rich": "<p>[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)<br />[Equip] :rb_rune_mind: (:rb_rune_mind:: Attach this to a unit you control.)</p>",
+        "plain": "[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)[Equip] :rb_rune_mind: (:rb_rune_mind:: Attach this to a unit you control.)",
+        "flavour": null
+      },
+      "set": {
+        "set_id": "SFD",
+        "label": "Spiritforged"
+      },
+      "media": {
+        "image_url": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/fe02bf01609ff2e6cc6fa8fbd578fd596ab5cb84-744x1039.png?accountingTag=RB",
+        "artist": "黯荧岛Dark Glow",
+        "accessibility_text": "Riftbound Gear: Cloth Armor. [Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)\n[Equip] [C] ([C]: Attach this to a unit you control.)"
+      },
+      "tags": ["Equipment"],
+      "orientation": "portrait",
+      "metadata": {
+        "clean_name": "Cloth Armor",
+        "updated_on": "2026-07-10T22:44:57.136236+00:00",
+        "alternate_art": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      "new": false
+    }
+  ],
+  "total": 37,
+  "page": 1,
+  "size": 100,
+  "pages": 1
+}

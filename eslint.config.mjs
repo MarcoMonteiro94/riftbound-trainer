@@ -35,10 +35,10 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "supabase/.temp/**",
   ]),
-  // The engine and the card scripts are pure: no UI, DB, network, clock or randomness.
-  // Randomness comes from the seeded RNG in the game state; time is an input.
+  // The engine, the card scripts and the card catalog are pure: no UI, DB, network, clock or
+  // randomness. Randomness comes from the seeded RNG in the game state; time is an input.
   {
-    files: ["src/lib/sim/engine/**", "src/lib/sim/scripts/**"],
+    files: ["src/lib/sim/engine/**", "src/lib/sim/scripts/**", "src/lib/sim/cards/**"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [PURE_IMPORTS] }],
       "no-restricted-properties": [

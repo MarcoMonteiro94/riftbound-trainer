@@ -1,0 +1,112 @@
+/**
+ * The card catalog: the printed characteristics of every card (125–139), one
+ * entry per canonical name, as imported from the Riftcodex by
+ * `tools/import-riftcodex.ts` into `data/catalog.json`.
+ *
+ * The catalog keeps the printed values (206: effects that read a card's cost
+ * read the printed cost). It is plain data; `toCardDefinition` turns an entry
+ * into the engine's `CardDefinition`.
+ */
+
+import { z } from "zod";
+import { CARD_TYPES, DOMAINS, type KeywordId } from "@/lib/sim/engine";
+
+export const SUPERTYPES = ["champion", "signature", "basic", "token"] as const;
+export type Supertype = (typeof SUPERTYPES)[number];
+
+/**
+ * The 28 keywords (805–832) by the name printed between brackets on the card.
+ * Bracketed words that are not keywords ([Add], [Stun], [Buff], [Predict],
+ * [Burn 2], [Mighty]) are game terms and are not printed keywords.
+ */
+export const PRINTED_KEYWORDS: Readonly<Record<string, KeywordId>> = Object.freeze({
+  Accelerate: "accelerate",
+  Action: "action",
+  Assault: "assault",
+  Deathknell: "deathknell",
+  Deflect: "deflect",
+  Ganking: "ganking",
+  Hidden: "hidden",
+  Legion: "legion",
+  Reaction: "reaction",
+  Shield: "shield",
+  Tank: "tank",
+  Temporary: "temporary",
+  Vision: "vision",
+  Equip: "equip",
+  "Quick-Draw": "quickDraw",
+  Repeat: "repeat",
+  Weaponmaster: "weaponmaster",
+  Ambush: "ambush",
+  Hunt: "hunt",
+  Level: "level",
+  Unique: "unique",
+  Backline: "backline",
+  Empower: "empower",
+  Empowered: "empowered",
+  Flow: "flow",
+  Deploy: "deploy",
+  Disarm: "disarm",
+  "Show Off": "showOff",
+});
+
+/** A keyword printed at the start of a line: "[Assault 2]" is `{ name: "Assault", value: 2 }`. */
+export const printedKeywordSchema = z.strictObject({
+  name: z.string().refine((name) => Object.hasOwn(PRINTED_KEYWORDS, name), {
+    message: "not one of the 28 keywords (805–832)",
+  }),
+  value: z.number().int().nonnegative().optional(),
+});
+export type PrintedKeyword = z.infer<typeof printedKeywordSchema>;
+
+/** One printing of the card (riftbound_id such as `ogn-202-298`). */
+export const cardPrintSchema = z.strictObject({
+  riftbound_id: z.string().min(1),
+  set: z.string().min(1),
+  alternateArt: z.boolean(),
+  overnumbered: z.boolean(),
+  signature: z.boolean(),
+});
+export type CardPrint = z.infer<typeof cardPrintSchema>;
+
+export const catalogCardSchema = z.strictObject({
+  /** Canonical name (132), without the printing suffix ("(Alternate Art)"). */
+  name: z.string().min(1),
+  type: z.enum(CARD_TYPES),
+  supertype: z.enum(SUPERTYPES).nullable(),
+  /** Domains (134). Colorless cards have none. */
+  domains: z.array(z.enum(DOMAINS)),
+  /** Energy part of the printed cost (131); null when the card has no cost. */
+  energyCost: z.number().int().nonnegative().nullable(),
+  /** How many Power symbols the printed cost has (131). */
+  powerCount: z.number().int().nonnegative(),
+  /**
+   * Whether the domain of each Power symbol is known from the data: true when
+   * the cost has no Power or the card has a single domain. Otherwise the cost
+   * comes from `data/overrides.json`.
+   */
+  powerCostVerified: z.boolean(),
+  /** Printed Might (137, 143.2); null when not printed. */
+  might: z.number().int().nonnegative().nullable(),
+  tags: z.array(z.string().min(1)),
+  /** Rules text (135), one entry per printed line; list items start with "• ". */
+  rulesText: z.array(z.string().min(1)),
+  printedKeywords: z.array(printedKeywordSchema),
+  prints: z.array(cardPrintSchema).min(1),
+});
+export type CatalogCard = z.infer<typeof catalogCardSchema>;
+
+export const catalogSchema = z.array(catalogCardSchema);
+
+/**
+ * Hand-edited data the API does not give:
+ * - `powerCost`: the domain of each Power symbol of a card with several
+ *   domains (131.3.a), one entry per symbol;
+ * - `textSource`: for a card whose printings disagree on text or cost, the
+ *   riftbound_id of the printing the catalog follows.
+ */
+export const cardOverridesSchema = z.strictObject({
+  powerCost: z.record(z.string(), z.array(z.enum(DOMAINS)).min(1)),
+  textSource: z.record(z.string(), z.string().min(1)),
+});
+export type CardOverrides = z.infer<typeof cardOverridesSchema>;
