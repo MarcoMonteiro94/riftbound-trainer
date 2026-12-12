@@ -6,11 +6,11 @@
  * 1. what the Rune Pool already holds (Energy, domain and universal Power);
  * 2. as few recycles as possible: no rune is recycled when exhausting is
  *    enough, and each recycle pays a Power symbol (417.5.a);
- * 3. no ready rune lost: a rune recycled for Power is one already exhausted
- *    or exhausted in this payment for Energy, when there is one;
- * 4. the domains the cards in `keepFor` (the rest of the hand) still need
+ * 3. the domains the cards in `keepFor` (the rest of the hand) still need
  *    this turn: first runes of those domains left on the board to recycle,
  *    then ready ones;
+ * 4. no ready rune lost: a rune recycled for Power is one already exhausted
+ *    or exhausted in this payment for Energy, when there is one;
  * 5. lowest ids: of equivalent payments, the one using the lowest rune ids.
  *
  * Pure: the cost comes already computed by the engine (`prospectiveCost`).
@@ -204,7 +204,7 @@ function build(
       ...toExhaust.map((runeId): RuneActivation => ({ runeId, ability: "exhaust" })),
       ...toRecycle.map((runeId): RuneActivation => ({ runeId, ability: "recycle" })),
     ],
-    score: [lostReady, -keptForHand, -readyForHand],
+    score: [-keptForHand, -readyForHand, lostReady],
     ids: [...toExhaust, ...toRecycle],
   };
 }

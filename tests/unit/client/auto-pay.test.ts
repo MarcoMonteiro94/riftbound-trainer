@@ -61,10 +61,26 @@ describe("autoPay", () => {
   });
 
   it("does not recycle when exhausting is enough", () => {
-    const state = buildState({ p1: { runes: ["a-rune-fury", "a-rune-fury"] } });
-    const payment = autoPay(state, "p1", { energy: 2, power: [] }, DEFS)!;
-    expect(payment.every((a) => a.ability === "exhaust")).toBe(true);
-    expect(payment).toHaveLength(2);
+    const state = withPool(buildState({ p1: { runes: ["a-rune-fury", "a-rune-fury"] } }), {
+      power: { ...noPower(), fury: 1 },
+    });
+    const [fury1] = state.players.p1.base;
+    expect(autoPay(state, "p1", { energy: 1, power: ["fury"] }, DEFS)).toEqual([
+      { runeId: fury1, ability: "exhaust" },
+    ]);
+  });
+
+  it("keeps the domain the hand needs over keeping a ready rune", () => {
+    // Recycling the exhausted Calm rune would cost no Energy, but leave the Calm card unpayable.
+    const state = buildState({
+      p1: { hand: ["a-unit-5"], runes: ["a-rune-fury"], exhaustedRunes: ["a-rune-calm"] },
+    });
+    const [fury, calm] = state.players.p1.base;
+    const cost: Cost = { energy: 0, power: ["A"] };
+    expect(autoPay(state, "p1", cost, DEFS)).toEqual([{ runeId: calm, ability: "recycle" }]);
+    expect(autoPay(state, "p1", cost, DEFS, { keepFor: state.players.p1.hand })).toEqual([
+      { runeId: fury, ability: "recycle" },
+    ]);
   });
 
   it("exhausts then recycles the same rune for Energy and Power", () => {
@@ -145,6 +161,13 @@ describe("autoPay", () => {
     for (let i = 0; i < 5; i++) {
       expect(autoPay(structuredClone(state), "p1", cost, DEFS, { keepFor })).toEqual(first);
     }
+    // Neither the order of the Base nor of `keepFor` changes the payment.
+    const base = [...state.players.p1.base].reverse();
+    const shuffled: GameState = {
+      ...state,
+      players: { ...state.players, p1: { ...state.players.p1, base } },
+    };
+    expect(autoPay(shuffled, "p1", cost, DEFS, { keepFor: [...keepFor].reverse() })).toEqual(first);
   });
 });
 
@@ -211,7 +234,7 @@ describe("autoPay properties", () => {
     for (let trial = 0; trial < 600; trial++) {
       const pick = (count: number) => Array.from({ length: count }, () => runeDefs[rand(3)]!);
       let state = buildState({
-        p1: { hand: ["a-unit-5", "a-unit-3"], runes: pick(rand(5)), exhaustedRunes: pick(rand(3)) },
+        p1: { hand: ["a-unit-5", "a-unit-3"], runes: pick(rand(8)), exhaustedRunes: pick(rand(4)) },
       });
       state = withPool(state, {
         energy: rand(2),
@@ -219,8 +242,8 @@ describe("autoPay properties", () => {
         universal: rand(4) === 0 ? 1 : 0,
       });
       const cost: Cost = {
-        energy: rand(5),
-        power: Array.from({ length: rand(4) }, () => symbols[rand(symbols.length)]!),
+        energy: rand(7),
+        power: Array.from({ length: rand(5) }, () => symbols[rand(symbols.length)]!),
       };
       const cardDomains = domainSets[rand(domainSets.length)]!;
       const canonical = canonicalPayment(state, "p1", cost, defs, cardDomains);
