@@ -72,5 +72,7 @@ export const triggerConditionSchema = z.strictObject({
   // Lazy so this module never reads another schema while the import graph loads.
   filter: z.lazy(() => objectFilterSchema).optional(),
   role: z.enum(["attacker", "defender"]).optional(),
+  player: z.enum(["you", "opponent"]).optional(),
+  method: z.enum(["conquer", "hold"]).optional(),
   condition: z.lazy(() => conditionSchema).optional(),
 }) satisfies z.ZodType<TriggerCondition>;

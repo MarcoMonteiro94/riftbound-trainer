@@ -21,6 +21,7 @@ import {
 } from "./dsl/interpreter";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { withXpCosts } from "./dsl/steps/status";
+import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
@@ -66,6 +67,10 @@ export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandl
 
 /** Pays the free part of a cost and its XP (203.3); energy and power come with their issue. */
 export const DEFAULT_COST_PAYER: CostPayer = withXpCosts(FREE_COSTS_ONLY);
+/** The built-in decision continuations: the DSL executor's and the triggers' (383.3). */
+export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuation>> = Object.freeze(
+  { ...DECISION_CONTINUATIONS, ...TRIGGER_CONTINUATIONS },
+);
 
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
@@ -76,7 +81,7 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   combat: DEFAULT_COMBAT_RULES,
   standardMoveDestinations: STANDARD_MOVE_DESTINATIONS,
   decisionKinds: DECISION_KINDS,
-  decisionContinuations: DECISION_CONTINUATIONS,
+  decisionContinuations: BUILT_IN_CONTINUATIONS,
   stepHandlers: STEP_HANDLERS,
   costPayer: DEFAULT_COST_PAYER,
   battlefieldChoices: BATTLEFIELD_CHOICES,
@@ -154,7 +159,7 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
     decisionKinds: extend("Decision kind", DECISION_KINDS, input.decisionKinds),
     decisionContinuations: extend(
       "Decision continuation",
-      DECISION_CONTINUATIONS,
+      BUILT_IN_CONTINUATIONS,
       input.decisionContinuations,
     ),
     stepHandlers: extend("Step handler", STEP_HANDLERS, input.stepHandlers),

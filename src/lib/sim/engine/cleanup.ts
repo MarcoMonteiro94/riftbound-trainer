@@ -99,8 +99,8 @@ export interface RunTasksContext {
  * return the events they produced. Does nothing while a Chain Item is
  * resolving (321), stops at a pending decision (412) and stops for good when
  * the game ends (196), discarding the Tasks left. A Task of the Resolution
- * Step waits while an item on the chain is Pending, so the caller's FEPR
- * finalizes it first (468.2, 468.4, 468.6 reminders). Throws
+ * Step waits while an item on the chain is Pending or a trigger waits to go
+ * on it, so the caller puts it there and FEPR finalizes it first (468.2, 468.4, 468.6 reminders). Throws
  * `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
  */
 export function runTasks(draft: Draft<GameState>, { defs, rules }: RunTasksContext): GameEvent[] {
@@ -115,7 +115,11 @@ export function runTasks(draft: Draft<GameState>, { defs, rules }: RunTasksConte
     draft.pendingTasks.length > 0
   ) {
     const next = draft.pendingTasks[0]!;
-    if (next.kind === "combat" && draft.chain.items.some((item) => item.status === "pending")) {
+    if (
+      next.kind === "combat" &&
+      (draft.pendingTriggers.length > 0 ||
+        draft.chain.items.some((item) => item.status === "pending"))
+    ) {
       break;
     }
     const task = draft.pendingTasks.shift()!;

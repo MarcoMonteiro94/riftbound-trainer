@@ -129,6 +129,7 @@ export function buildState(options: BuildOptions = {}): GameState {
     effects: [],
     nextTimestamp: 0,
     abilityUses: {},
+    pendingTriggers: [],
   };
   assertConservation(state);
   return state;

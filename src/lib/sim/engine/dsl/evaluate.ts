@@ -177,12 +177,23 @@ function mightOf(
 /*  Filters                                                         */
 /* ---------------------------------------------------------------- */
 
+/** How `matchesFilter` reads a filter. */
+export interface MatchOptions {
+  /**
+   * Skip the usual zone of 355.9.a when the filter names none: the object is
+   * already known (the object an event concerns, a card played or drawn) and
+   * the filter only narrows what it is.
+   */
+  readonly anyZone?: boolean;
+}
+
 /** Whether `objectId` matches `filter` for `ctx` (355.9.a–b, 740). */
 export function matchesFilter(
   state: GameState,
   objectId: CardInstanceId,
   filter: ObjectFilter,
   ctx: EvalContext,
+  options: MatchOptions = {},
 ): boolean {
   const instance = instanceOf(state, objectId);
   if (!instance) return false;
@@ -198,7 +209,7 @@ export function matchesFilter(
   if (types !== null && !types.includes(def.type)) return false;
   if (filter.zone !== undefined) {
     if (!inZone(where, filter.zone)) return false;
-  } else if (!inDefaultZone(state, objectId, def.type, where)) {
+  } else if (!options.anyZone && !inDefaultZone(state, objectId, def.type, where)) {
     return false;
   }
 
@@ -256,10 +267,12 @@ export function matchesFilter(
 
   if (filter.self !== undefined && (objectId === ctx.source) !== filter.self) return false;
   if (filter.in !== undefined && !boundObjects(ctx, filter.in).includes(objectId)) return false;
-  if (filter.not !== undefined && matchesFilter(state, objectId, filter.not, ctx)) return false;
+  if (filter.not !== undefined && matchesFilter(state, objectId, filter.not, ctx, options)) {
+    return false;
+  }
   if (
     filter.anyOf !== undefined &&
-    !filter.anyOf.some((alternative) => matchesFilter(state, objectId, alternative, ctx))
+    !filter.anyOf.some((alternative) => matchesFilter(state, objectId, alternative, ctx, options))
   ) {
     return false;
   }

@@ -1,0 +1,711 @@
+/**
+ * Triggered abilities (382–386): "when X, do Y".
+ *
+ * `collectTriggers` matches the events of a step against the triggered
+ * abilities active then (384–385) and returns the ones that trigger. The
+ * condition is read after the event (383.2.c), on the state right after it;
+ * an object that left the board in the event sees it from where it was
+ * (look-back, 383.2.c.3), so it is read on the state right before.
+ *
+ * The chain (`settleChain`) keeps what triggered in `GameState.pendingTriggers`
+ * and puts it on the chain before anyone gains Priority (334–336), never while
+ * an item resolves (402.2: the resolution goes on; 321: nothing new enters the
+ * chain meanwhile). The Turn Player's go first, then the other player's
+ * (383.3.d.1); a player with two or more orders them (`orderItems`,
+ * 383.3.d), and the last one put on the chain resolves first. Each becomes a
+ * Pending `PLAY_ABILITY` item (383.3, `origin: "triggered"`): the choices of
+ * the finalization pipeline (355, 402), then, when it is finalized, its
+ * "you may" and its base cost at its start (383.3.a–b, 404.1.b) in one
+ * `yesNo`. Declining removes it from the chain (405.2: not a Counter).
+ *
+ * A Play Effect (383.4.a: "when you play me") triggers on its own card's
+ * `cardPlayed`, while the card is on the chain, and goes on the chain once
+ * the card is Finalized: after a unit or gear entered the board, naming the
+ * permanent. Limits ("once each turn", "N times", 383.3.e, 386) count in
+ * `GameState.abilityUses` when the ability triggers.
+ *
+ * Known limits: the events of one step (a whole reducer, or one Task) are read
+ * on the state at its end, not right after each one; the turn walk of
+ * `endTurn` runs in one step, so what triggers in an Ending or Beginning step
+ * goes on the chain in the Main Phase that follows; a trigger's cost is paid
+ * from the Rune Pool only (no rune can be activated while its `yesNo` is
+ * pending).
+ *
+ * Not here: reflexive and delayed triggers, keywords that trigger (Deathknell,
+ * Vision…), and "activate" a named trigger without its event (383.4.g).
+ */
+
+import type { Draft } from "immer";
+import { pushPending, removeFromChain, type ChainContext, type EngineRules } from "../chain";
+import { askDecision } from "../decision-kinds";
+import type { ResumeContext } from "../decisions";
+import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../errors";
+import type { FinalizationEnv } from "../finalize";
+import { payCost } from "../runes";
+import {
+  opponentOf,
+  type CardDefinition,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type ChainItem,
+  type ChainItemId,
+  type Cost,
+  type DecisionValue,
+  type GameEvent,
+  type GameState,
+  type PendingTrigger,
+  type Seat,
+} from "../types";
+import { locateCard, type CardLocation } from "../zones";
+import type { TriggeredAbility } from "./ability";
+import type { CostExpr } from "./cost";
+import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
+import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
+import { abilityUses, isInactive, markAbilityUsed } from "./passives";
+
+/** The `payload.type` of an ability item (`play.ts`'s `PLAY_ABILITY`). */
+const PLAY_ABILITY = "playAbility";
+
+/** The decision continuation that orders a player's triggers (383.3.d). */
+export const TRIGGER_ORDER_CONTINUATION = "triggerOrder";
+
+/** The decision continuation of a trigger's "you may" and cost (383.3.a–b). */
+export const TRIGGER_COST_CONTINUATION = "triggerCost";
+
+/** An ability that triggered, before it gets its `PendingTrigger` id. */
+export type TriggerMatch = Omit<PendingTrigger, "id">;
+
+export interface CollectOptions {
+  /**
+   * The state right before the events: where the objects that left the board
+   * in them are read from (look-back, 383.2.c.3). Without it nothing looks
+   * back.
+   */
+  readonly before?: GameState;
+  /** For Might and keywords in filters; the passives by default. */
+  readonly rules?: Pick<EngineRules, "effectProviders">;
+}
+
+/* ---------------------------------------------------------------- */
+/*  What an event is about                                          */
+/* ---------------------------------------------------------------- */
+
+/**
+ * The engine's own bookkeeping, not game events a card can name: a trigger
+ * on them would feed itself (a trigger put on the chain marks a Cleanup).
+ * The script schema rejects them; here they never match.
+ */
+export const UNTRIGGERABLE_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
+  "cleanup",
+  "decisionRequested",
+  "decided",
+]);
+
+/** Events whose objects leave the board: their sources look back (383.2.c.3). */
+const LEAVES_BOARD: ReadonlySet<GameEvent["kind"]> = new Set([
+  "unitKilled",
+  "banished",
+  "returnedToHand",
+]);
+
+/** The units at `battlefield` and the battlefield itself. */
+function atBattlefield(state: GameState, battlefield: CardInstanceId): CardInstanceId[] {
+  const bf = state.battlefields.find((candidate) => candidate.card === battlefield);
+  return bf ? [...bf.units, bf.card] : [battlefield];
+}
+
+/** The objects `event` concerns, which a trigger's `filter` and `role` look at. */
+function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId[] {
+  switch (event.kind) {
+    case "cardPlayed":
+      return [event.card];
+    case "drew":
+    case "cardsDrawn":
+    case "discarded":
+    case "burned":
+    case "revealed":
+      return event.cards;
+    case "runesChanneled":
+      return event.runes;
+    case "banished":
+    case "returnedToHand":
+    case "exhausted":
+    case "readied":
+    case "countersChanged":
+      return [event.card];
+    case "stunned":
+      return [event.unit];
+    case "unitKilled":
+      return [event.unit];
+    case "damageDealt":
+      return [event.target];
+    case "unitMoved":
+      return [event.unit];
+    case "controllerChanged":
+    case "recalled":
+      return [event.card];
+    case "runeActivated":
+      return [event.rune];
+    case "unitsHealed":
+      return event.units;
+    case "scored":
+      // 383.4.c–d: the units of the player who Scored, and the battlefield.
+      return atBattlefield(after, event.battlefield).filter(
+        (id) => after.cards[id]?.controller === event.seat || id === event.battlefield,
+      );
+    case "combatStarted":
+      // 383.4.e–f: the units designated in the Combat, and the battlefield.
+      return atBattlefield(after, event.battlefield);
+    case "battlefieldControlLost":
+    case "controlEstablished":
+    case "showdownStaged":
+    case "showdownStarted":
+    case "focusPassed":
+    case "showdownEnded":
+    case "combatStaged":
+    case "combatDamageAssigned":
+    case "combatEnded":
+    case "finalPointDenied":
+    case "hiddenRemoved":
+      return [event.battlefield];
+    default:
+      return [];
+  }
+}
+
+/** The player `event` is about ("when you …"), or null when there is none. */
+function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat | null {
+  switch (event.kind) {
+    case "turnStarted":
+      return event.turnPlayer;
+    case "phaseStarted":
+      // A Duel alternates turns: an earlier turn of the same walk is the other player's.
+      return event.turn === after.turn.number
+        ? after.turn.turnPlayer
+        : opponentOf(after.turn.turnPlayer);
+    case "stepStarted":
+      // The Ending steps of a turn the walk already left belong to the other player.
+      return event.phase === "ending" && after.turn.phase !== "ending"
+        ? opponentOf(after.turn.turnPlayer)
+        : after.turn.turnPlayer;
+    case "gameEnded":
+      return event.winner;
+    case "unitKilled":
+      return before?.cards[event.unit]?.controller ?? event.owner;
+    case "banished":
+    case "returnedToHand":
+      return before?.cards[event.card]?.controller ?? event.owner;
+    case "exhausted":
+    case "readied":
+    case "stunned":
+    case "countersChanged":
+      return event.by;
+    case "hiddenRemoved":
+      return event.owner;
+    case "showdownStarted":
+      return event.focus;
+    case "focusPassed":
+      return event.from;
+    case "combatStarted":
+      return event.attacker;
+    case "damageDealt":
+      return event.responsible;
+    case "unitMoved":
+      return after.cards[event.unit]?.controller ?? null;
+    case "controllerChanged":
+      return event.to;
+    default:
+      return "seat" in event ? event.seat : null;
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Where an ability works (384–385)                                */
+/* ---------------------------------------------------------------- */
+
+/** On the board: a permanent at a Location, a legend, a battlefield (384.2). */
+function onBoard(where: CardLocation | null): boolean {
+  return (
+    where?.zone === "base" ||
+    where?.zone === "battlefield" ||
+    where?.zone === "legendZone" ||
+    where?.zone === "battlefieldCard"
+  );
+}
+
+/**
+ * 384–385: the ability works where its source is. On the board by default
+ * (384.2); elsewhere only in the zone its text names, if that zone is public
+ * (385: a hand is private, so a trigger there is not supported yet).
+ */
+function worksAt(where: CardLocation | null, ability: TriggeredAbility): boolean {
+  const zone = ability.zone ?? "board";
+  if (zone === "board") return onBoard(where);
+  if (zone === "hand") return false;
+  return where?.zone === zone;
+}
+
+function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[] {
+  return (def?.abilities ?? []).filter(
+    (ability): ability is TriggeredAbility => ability.kind === "triggered",
+  );
+}
+
+/** Whether any definition has a triggered ability (else nothing can trigger). */
+export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
+  return Object.values(defs).some((def) => triggeredAbilities(def).length > 0);
+}
+
+/** One object whose triggered abilities may trigger, with the state it is read on. */
+interface Source {
+  readonly id: CardInstanceId;
+  readonly state: GameState;
+  /** The card is being played: only its own Play Effects work (383.4.a). */
+  readonly playedAs?: ChainItemId;
+}
+
+/** The objects with a triggered ability that may trigger on `event`. */
+function sourcesFor(
+  event: GameEvent,
+  after: GameState,
+  defs: CardDefinitionMap,
+  before?: GameState,
+): Source[] {
+  const withTriggers = (state: GameState, id: CardInstanceId) =>
+    triggeredAbilities(defs[state.cards[id]!.defId]).length > 0;
+  const sources: Source[] = (Object.keys(after.cards) as CardInstanceId[])
+    .filter((id) => withTriggers(after, id))
+    .map((id) => ({ id, state: after }));
+  if (before !== undefined && LEAVES_BOARD.has(event.kind)) {
+    // 383.2.c.3: what left the board in the event sees it from the board.
+    for (const id of Object.keys(before.cards) as CardInstanceId[]) {
+      if (Object.hasOwn(after.cards, id) || !withTriggers(before, id)) continue;
+      if (onBoard(locateCard(before, id))) sources.push({ id, state: before });
+    }
+  }
+  return sources.map((source) =>
+    event.kind === "cardPlayed" && source.id === event.card
+      ? { ...source, playedAs: event.item }
+      : source,
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/*  Matching (383.1–383.2)                                          */
+/* ---------------------------------------------------------------- */
+
+/** The state an object of the event is read on: after it, or before it when it left. */
+function stateOfSubject(
+  id: CardInstanceId,
+  after: GameState,
+  before?: GameState,
+): GameState | null {
+  if (Object.hasOwn(after.cards, id)) return after;
+  if (before !== undefined && Object.hasOwn(before.cards, id)) return before;
+  return null;
+}
+
+function designationOf(
+  id: CardInstanceId,
+  after: GameState,
+  before?: GameState,
+): string | undefined {
+  const combat = after.showdown?.combat ?? before?.showdown?.combat ?? null;
+  if (combat === null || !Object.hasOwn(combat.designations, id)) return undefined;
+  return combat.designations[id];
+}
+
+/**
+ * Whether a trigger on `named` triggers on an event of `kind`. A draw is a
+ * draw (409): "when you draw" (`drew`) also triggers on the draws the turn
+ * and the Scoring rules report as `cardsDrawn`.
+ */
+function namesEvent(named: GameEvent["kind"], kind: GameEvent["kind"]): boolean {
+  return named === kind || (named === "drew" && kind === "cardsDrawn");
+}
+
+/** Whether `ability` of `source` triggers on `event` (383.1–383.2). */
+function triggersOn(
+  ability: TriggeredAbility,
+  source: Source,
+  controller: Seat,
+  event: GameEvent,
+  after: GameState,
+  evalCtx: EvalContext,
+  before?: GameState,
+): boolean {
+  const { trigger } = ability;
+  if (!namesEvent(trigger.event, event.kind)) return false;
+  if (trigger.player !== undefined) {
+    const player = playerOf(event, after, before);
+    const wanted = trigger.player === "you" ? controller : opponentOf(controller);
+    if (player !== wanted) return false;
+  }
+  if (trigger.method !== undefined) {
+    if (event.kind !== "scored" || event.method !== trigger.method) return false;
+  }
+  if (trigger.filter !== undefined || trigger.role !== undefined) {
+    const concerned = subjectsOf(event, after).some((id) => {
+      const state = stateOfSubject(id, after, before);
+      if (state === null) return false;
+      if (trigger.role !== undefined && designationOf(id, after, before) !== trigger.role) {
+        return false;
+      }
+      return (
+        trigger.filter === undefined ||
+        matchesFilter(state, id, trigger.filter, evalCtx, { anyZone: true })
+      );
+    });
+    if (!concerned) return false;
+  }
+  // 383.2.a.1, 383.2.c: the additional condition, read right after the event.
+  return (
+    trigger.condition === undefined || evaluateCondition(source.state, trigger.condition, evalCtx)
+  );
+}
+
+/** A Play Effect: "when you play me" (383.4.a). */
+function isPlayEffect(ability: TriggeredAbility): boolean {
+  return ability.trigger.event === "cardPlayed" && ability.trigger.filter?.self === true;
+}
+
+/** Within its limit (383.3.e, 386.3), counting what triggered earlier in this batch. */
+function withinLimit(
+  ability: TriggeredAbility,
+  source: Source,
+  controller: Seat,
+  after: GameState,
+  counted: Map<string, number>,
+): boolean {
+  const { limit } = ability;
+  if (limit === undefined) return true;
+  if (limit.per === "yourTurn" && after.turn.turnPlayer !== controller) return false;
+  const key = `${source.id}:${ability.id}`;
+  return abilityUses(after, source.id, ability.id) + (counted.get(key) ?? 0) < limit.times;
+}
+
+/**
+ * The triggered abilities that trigger on `events` (383.1–383.2), in event
+ * order, then in the order of the sources in `state.cards`. `state` is the
+ * state right after the events; `options.before`, the state right before,
+ * lets objects that left the board see them (383.2.c.3). Pure: the caller
+ * records the uses of limited abilities (`markAbilityUsed`).
+ */
+export function collectTriggers(
+  state: GameState,
+  events: readonly GameEvent[],
+  defs: CardDefinitionMap,
+  options: CollectOptions = {},
+): TriggerMatch[] {
+  const { before } = options;
+  const rules = options.rules ?? { effectProviders: [] };
+  const found: TriggerMatch[] = [];
+  const counted = new Map<string, number>();
+  for (const event of events) {
+    if (UNTRIGGERABLE_EVENTS.has(event.kind)) continue;
+    for (const source of sourcesFor(event, state, defs, before)) {
+      const instance = source.state.cards[source.id]!;
+      const where = locateCard(source.state, source.id);
+      if (where?.zone === "facedown" || isInactive(source.state, source.id)) continue;
+      const controller = instance.controller;
+      const evalCtx: EvalContext = {
+        defs,
+        rules,
+        source: source.id,
+        controller,
+        bindings: {},
+      };
+      for (const ability of triggeredAbilities(defs[instance.defId])) {
+        if (source.playedAs !== undefined) {
+          if (!isPlayEffect(ability)) continue;
+        } else if (!worksAt(where, ability)) {
+          continue;
+        }
+        if (!withinLimit(ability, source, controller, state, counted)) continue;
+        if (!triggersOn(ability, source, controller, event, state, evalCtx, before)) continue;
+        if (ability.limit !== undefined) {
+          const key = `${source.id}:${ability.id}`;
+          counted.set(key, (counted.get(key) ?? 0) + 1);
+        }
+        found.push({
+          controller,
+          sourceId: source.id,
+          defId: instance.defId,
+          abilityId: ability.id,
+          ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
+        });
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Queue what triggers on `events` in `GameState.pendingTriggers` and record
+ * the uses of limited abilities (386.3). Returns how many triggered.
+ */
+export function queueTriggers(
+  draft: Draft<GameState>,
+  events: readonly GameEvent[],
+  before: GameState | undefined,
+  ctx: Pick<ChainContext, "defs" | "rules">,
+): number {
+  if (events.length === 0 || draft.status.kind !== "playing") return 0;
+  const found = collectTriggers(draft as GameState, events, ctx.defs, {
+    ...(before === undefined ? {} : { before }),
+    rules: ctx.rules,
+  });
+  for (const match of found) {
+    const id = `tr${draft.nextInstance}`;
+    draft.nextInstance += 1;
+    draft.pendingTriggers.push({ id, ...match } as Draft<PendingTrigger>);
+    const ability = abilityOf(ctx.defs, match.defId, match.abilityId);
+    if (ability.limit !== undefined) markAbilityUsed(draft, match.sourceId, match.abilityId);
+  }
+  return found.length;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Onto the chain (383.3)                                          */
+/* ---------------------------------------------------------------- */
+
+function abilityOf(defs: CardDefinitionMap, defId: string, abilityId: string): TriggeredAbility {
+  const def = Object.hasOwn(defs, defId) ? defs[defId] : undefined;
+  const ability = triggeredAbilities(def).find((candidate) => candidate.id === abilityId);
+  if (!ability) throw new InternalEngineError(`No triggered ability ${abilityId} on ${defId}`);
+  return ability;
+}
+
+/**
+ * A card being played or an ability being activated is still Pending: what
+ * triggered waits until it is Finalized (383.4.a), so that every trigger of
+ * the same event (its Play Effects included) goes on the chain together, in
+ * the order of 383.3.d–383.3.d.1, with the permanent already on the board.
+ */
+function playStillPending(state: GameState): boolean {
+  return state.chain.items.some((item) => item.status === "pending" && item.origin === undefined);
+}
+
+/**
+ * The card of `item` was Finalized (and, for a permanent, entered the
+ * board): its Play Effects now name it where it is (`finalizedThisTurn`
+ * follows it through its new ids, 124) and may go on the chain.
+ */
+export function releasePlayEffects(draft: Draft<GameState>, item: ChainItem): void {
+  if (item.kind !== "card") return;
+  const now = draft.finalizedThisTurn[item.controller].at(-1);
+  for (const trigger of draft.pendingTriggers) {
+    if (trigger.afterItem !== item.id) continue;
+    if (now != null) trigger.sourceId = now;
+    delete trigger.afterItem;
+  }
+}
+
+/** Throws on a rejection: a trigger is never an intent to reject. */
+const throwingReject: FinalizationEnv["reject"] = (code, message) => {
+  throw new IllegalIntentError(code, message, null);
+};
+
+/**
+ * Put one pending trigger on the chain as a Pending item (383.3) and make its
+ * choices (355, 402: the pipeline's `chooseHooks`). One that cannot make
+ * them (no legal target) is removed from the chain.
+ */
+function putTriggerOnChain(
+  draft: Draft<GameState>,
+  trigger: PendingTrigger,
+  ctx: ChainContext,
+): void {
+  const index = draft.pendingTriggers.findIndex((candidate) => candidate.id === trigger.id);
+  if (index < 0) throw new InternalEngineError(`No pending trigger ${trigger.id}`);
+  draft.pendingTriggers.splice(index, 1);
+  const frame: ExecutorFrame = {
+    source: trigger.sourceId,
+    controller: trigger.controller,
+    bindings: {},
+    targets: {},
+    modes: [],
+  };
+  const id = pushPending(draft, {
+    kind: "ability",
+    controller: trigger.controller,
+    sourceId: trigger.sourceId,
+    payload: { type: PLAY_ABILITY, defId: trigger.defId },
+    origin: "triggered",
+    abilityId: trigger.abilityId,
+    frame,
+  });
+  const env: FinalizationEnv = { defs: ctx.defs, reject: throwingReject };
+  try {
+    for (const hook of ctx.rules.finalization.chooseHooks) {
+      const item = draft.chain.items.find((candidate) => candidate.id === id)!;
+      hook(draft, item, env);
+    }
+  } catch (error) {
+    if (!isIllegalIntentError(error)) throw error;
+    removeFromChain(draft, id, ctx);
+  }
+}
+
+/**
+ * 383.3.d–383.3.d.1: put the pending triggers on the chain, the Turn
+ * Player's first. A player with one puts it on at once; one with two or more
+ * is asked to order them (`orderItems`), and the rest waits for the answer.
+ * Returns whether anything happened.
+ */
+export function flushTriggers(draft: Draft<GameState>, ctx: ChainContext): boolean {
+  if (draft.pendingTriggers.length === 0 || playStillPending(draft as GameState)) return false;
+  const ready = draft.pendingTriggers;
+  const turnPlayer = draft.turn.turnPlayer;
+  for (const seat of [turnPlayer, opponentOf(turnPlayer)]) {
+    const mine = ready.filter((trigger) => trigger.controller === seat) as PendingTrigger[];
+    if (mine.length === 0) continue;
+    if (mine.length === 1) {
+      putTriggerOnChain(draft, mine[0]!, ctx);
+      return true;
+    }
+    const ids = mine.map((trigger) => trigger.id);
+    askDecision(
+      draft,
+      seat,
+      { kind: "orderItems", items: ids },
+      TRIGGER_ORDER_CONTINUATION,
+      { seat },
+      ctx,
+    );
+    return true;
+  }
+  return false;
+}
+
+/** 383.3.d: the answer is the order to put them on the chain; the last resolves first. */
+function resumeOrder(
+  draft: Draft<GameState>,
+  answer: DecisionValue,
+  _frame: DecisionValue,
+  ctx: ResumeContext,
+): void {
+  if (!Array.isArray(answer)) throw new InternalEngineError("orderItems answers a list");
+  for (const id of answer) {
+    const trigger = draft.pendingTriggers.find((candidate) => candidate.id === id);
+    if (!trigger) throw new InternalEngineError(`No pending trigger ${String(id)}`);
+    putTriggerOnChain(draft, { ...trigger } as PendingTrigger, ctx);
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Finalizing: "you may" and the cost (383.3.a–b, 403–405)         */
+/* ---------------------------------------------------------------- */
+
+/** What a trigger item's payload keeps once its "may" and cost were settled. */
+interface TriggerPayload {
+  readonly type: typeof PLAY_ABILITY;
+  readonly defId: string;
+  readonly decided?: true;
+}
+
+function splitCost(cost: CostExpr): { pool: Cost; rest: CostExpr } {
+  const { energy, power, ...rest } = cost;
+  return { pool: { energy: energy ?? 0, power: [...(power ?? [])] }, rest };
+}
+
+function stepEnvFor(item: ChainItem, ctx: ChainContext | ResumeContext): StepEnv {
+  const frame = item.frame ?? {
+    source: item.sourceId ?? null,
+    controller: item.controller,
+    bindings: {},
+    targets: {},
+    modes: [],
+  };
+  return {
+    frame,
+    evalCtx: {
+      defs: ctx.defs,
+      rules: ctx.rules,
+      source: frame.source,
+      controller: frame.controller,
+      bindings: frame.bindings,
+    },
+    ctx: { defs: ctx.defs, events: ctx.events, rules: ctx.rules },
+  };
+}
+
+/** Whether the controller can pay `cost` now, from their pool and through the cost payer. */
+function canPay(
+  state: GameState,
+  item: ChainItem,
+  cost: CostExpr,
+  ctx: ChainContext,
+  domains: CardDefinition["domains"],
+): boolean {
+  const { pool, rest } = splitCost(cost);
+  if (isIllegalIntentError(payCost(state.runePools[item.controller], pool, domains))) return false;
+  return (
+    isFreeCost(rest) ||
+    ctx.rules.costPayer.canPay(state, rest, item.controller, stepEnvFor(item, ctx))
+  );
+}
+
+/**
+ * Before a Pending trigger item is finalized: its "you may" and its cost at
+ * its start (383.3.a–b) are one `yesNo`, "yes" viable only when the cost can
+ * be paid. Returns whether the item is ready to finalize, or waits for the
+ * answer.
+ */
+export function prepareTrigger(
+  draft: Draft<GameState>,
+  item: ChainItem,
+  ctx: ChainContext,
+): "ready" | "waiting" {
+  if (item.origin !== "triggered") return "ready";
+  const payload = item.payload as unknown as TriggerPayload;
+  if (payload.decided) return "ready";
+  const ability = abilityOf(ctx.defs, payload.defId, item.abilityId ?? "");
+  const cost = ability.cost ?? {};
+  if (!ability.optional && isFreeCost(cost)) return "ready";
+  const def = ctx.defs[payload.defId]!;
+  const yesViable = canPay(draft as GameState, item, cost, ctx, def.domains);
+  askDecision(
+    draft,
+    item.controller,
+    { kind: "yesNo", yesViable },
+    TRIGGER_COST_CONTINUATION,
+    { item: item.id },
+    ctx,
+  );
+  return "waiting";
+}
+
+/** "Yes": pay the cost and let it finalize; "no": remove it (405.2, not a Counter). */
+function resumeCost(
+  draft: Draft<GameState>,
+  answer: DecisionValue,
+  frame: DecisionValue,
+  ctx: ResumeContext,
+): void {
+  const itemId = (frame as { item?: unknown }).item;
+  const item = draft.chain.items.find((candidate) => candidate.id === itemId);
+  if (!item) throw new InternalEngineError(`No trigger item ${String(itemId)} on the chain`);
+  if (answer !== true) {
+    removeFromChain(draft, item.id, ctx);
+    return;
+  }
+  const payload = item.payload as unknown as TriggerPayload;
+  const ability = abilityOf(ctx.defs, payload.defId, item.abilityId ?? "");
+  const { pool, rest } = splitCost(ability.cost ?? {});
+  const def = ctx.defs[payload.defId]!;
+  const paid = payCost(draft.runePools[item.controller], pool, def.domains);
+  if (isIllegalIntentError(paid))
+    throw new InternalEngineError(`Cannot pay ${item.id}: ${paid.message}`);
+  draft.runePools[item.controller] = paid;
+  if (!isFreeCost(rest)) {
+    ctx.rules.costPayer.pay(draft, rest, item.controller, stepEnvFor(item as ChainItem, ctx));
+  }
+  item.payload = { ...payload, decided: true };
+}
+
+/** The built-in decision continuations of triggers. */
+export const TRIGGER_CONTINUATIONS = Object.freeze({
+  [TRIGGER_ORDER_CONTINUATION]: resumeOrder,
+  [TRIGGER_COST_CONTINUATION]: resumeCost,
+});

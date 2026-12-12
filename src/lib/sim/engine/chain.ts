@@ -29,6 +29,12 @@ import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
 import type { CostPayer, ExecutorFrame, StepHandler } from "./dsl/interpreter";
 import type { FinalizationHooks } from "./finalize";
+import {
+  flushTriggers,
+  hasTriggeredAbilities,
+  queueTriggers,
+  releasePlayEffects,
+} from "./dsl/triggers";
 import type { BattlefieldChoiceHandler, DecisionKind } from "./decisions";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
@@ -120,6 +126,17 @@ export interface ChainItemHandler {
    * (targets, costs). Optional: by default finalizing only changes the status.
    */
   readonly finalize?: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
+  /**
+   * Before `finalize`, outside it: a choice the player makes when the item
+   * is finalized (383.3.a–b: a trigger's "you may" and its cost). "waiting"
+   * when it asked a decision (412): the item stays Pending until the answer,
+   * which may also remove it (`removeFromChain`). Optional: ready by default.
+   */
+  readonly prepare?: (
+    draft: Draft<GameState>,
+    item: ChainItem,
+    ctx: ChainContext,
+  ) => "ready" | "waiting";
   /**
    * 337.2: a Unit or Gear resolves as soon as it is finalized. Afterwards the
    * newest item's controller gains Priority (340.4). Add abilities never become
@@ -245,6 +262,34 @@ export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): Chai
   return finalized;
 }
 
+/**
+ * Take an ability item off the chain without resolving it (405.2: a trigger
+ * whose cost was declined, or that could not make its choices; not a
+ * Counter). Marks the Cleanups of 319.5 and, when the chain empties, 319.1;
+ * an emptied chain passes Focus as when it closes by resolving (346, 346.1).
+ */
+export function removeFromChain(
+  draft: Draft<GameState>,
+  id: ChainItemId,
+  ctx: Pick<ChainContext, "events">,
+): void {
+  const index = draft.chain.items.findIndex((candidate) => candidate.id === id);
+  const item = draft.chain.items[index];
+  if (!item) throw new InternalEngineError(`removeFromChain: no item ${id}`);
+  if (item.kind !== "ability") {
+    throw new InternalEngineError(`removeFromChain: ${id} is a card; it must leave with its card`);
+  }
+  draft.chain.items.splice(index, 1);
+  markCleanup(draft, "chainItemRemoved");
+  if (draft.chain.items.length === 0) {
+    markCleanup(draft, "openClosedTransition");
+    const openedBy = draft.chain.openedBy;
+    delete draft.chain.openedBy;
+    if (draft.showdown?.focus != null && openedBy === undefined) passFocusOn(draft, ctx.events);
+  }
+  afterChainChange(draft);
+}
+
 /* ---------------------------------------------------------------- */
 /*  Resolving (340)                                                 */
 /* ---------------------------------------------------------------- */
@@ -340,7 +385,8 @@ function afterChainChange(draft: Draft<GameState>): void {
 
 /**
  * Give Priority to whoever the rules name now. Nobody has it while a Task is
- * Outstanding or a decision is pending, an item is Pending or one is resolving (335, 337), nor outside
+ * Outstanding, a trigger waits to go on the chain or a decision is pending,
+ * an item is Pending or one is resolving (335, 337), nor outside
  * a game in progress. With no chain, the player with Focus gets it during a
  * Showdown (335.1), and otherwise the Turn Player in their Main Phase
  * (312.2.a, 335). With a chain and nobody holding it, the controller of
@@ -353,6 +399,7 @@ export function awardPriority(draft: Draft<GameState>): void {
     draft.resolving ||
     draft.pendingTasks.length > 0 ||
     draft.pendingDecision !== null ||
+    draft.pendingTriggers.length > 0 ||
     chain.items.some((item) => item.status === "pending")
   ) {
     chain.priority = null;
@@ -367,36 +414,76 @@ export function awardPriority(draft: Draft<GameState>): void {
   chain.priority ??= chain.items.at(-1)!.controller;
 }
 
+/** `settleChain` gives up past this many steps: something keeps triggering itself. */
+export const MAX_SETTLE_ITERATIONS = 1000;
+
 export interface SettleContext {
   readonly defs: CardDefinitionMap;
   readonly rules: EngineRules;
+  /**
+   * What happened before the call (the intent's reducer): its events and the
+   * state before them, so what they trigger is queued (383.1–383.2) and an
+   * object that left the board looks back (383.2.c.3).
+   */
+  readonly prior?: { readonly events: readonly GameEvent[]; readonly before: GameState };
 }
 
 /**
  * Run Tasks before FEPR (334): first finish a resolution whose effect was
- * waiting on the decision just answered, then Outstanding Tasks, then finalize
- * one Pending item and repeat (334.2.a, 337.3), until neither is left; then
- * award Priority. Returns the events produced. While a resolution waits on a
- * decision it only leaves the queued Tasks for later (321).
+ * waiting on the decision just answered, then Outstanding Tasks, then put the
+ * pending triggers on the chain (383.3, `dsl/triggers.ts`), then finalize one
+ * Pending item and repeat (334.2.a, 337.3), until none is left; then award
+ * Priority. Every step's events are matched against the triggered abilities
+ * (`queueTriggers`). Returns the events produced. While a resolution waits on
+ * a decision it only leaves the queued Tasks and triggers for later (321,
+ * 402.2).
  */
-export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleContext): GameEvent[] {
+export function settleChain(
+  draft: Draft<GameState>,
+  { defs, rules, prior }: SettleContext,
+): GameEvent[] {
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
-  for (;;) {
-    if (resumedResolutionEnded(draft)) {
-      // The answer let a suspended effect end (412): its item leaves now.
-      finishResolution(draft, ctx);
-      afterChainChange(draft);
+  const watch = hasTriggeredAbilities(defs);
+  if (watch && prior !== undefined) queueTriggers(draft, prior.events, prior.before, ctx);
+  for (let iterations = 1; ; iterations += 1) {
+    if (iterations > MAX_SETTLE_ITERATIONS) {
+      throw new InternalEngineError(
+        `The chain did not settle after ${MAX_SETTLE_ITERATIONS} steps (triggers feeding each other?)`,
+      );
     }
-    events.push(...runTasks(draft, { defs, rules }));
-    if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
-      break;
-    }
-    if (finalizeOldest(draft, ctx) === null) break;
+    // The state before this step, for the look-back of 383.2.c.3.
+    const before = watch ? (current(draft) as GameState) : undefined;
+    const from = events.length;
+    const progressed = settleStep(draft, ctx);
+    const triggered = watch ? queueTriggers(draft, events.slice(from), before, ctx) : 0;
+    if (!progressed && triggered === 0) break;
   }
   // Nobody has Priority while an item resolves (321, 335).
   awardPriority(draft);
   return events;
+}
+
+/** One step of `settleChain`; false when there is nothing left to do now. */
+function settleStep(draft: Draft<GameState>, ctx: ChainContext): boolean {
+  if (resumedResolutionEnded(draft)) {
+    // The answer let a suspended effect end (412): its item leaves now.
+    finishResolution(draft, ctx);
+    afterChainChange(draft);
+  }
+  ctx.events.push(...runTasks(draft, { defs: ctx.defs, rules: ctx.rules }));
+  if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
+    return false;
+  }
+  // 334–336, 383.3: triggers go on the chain before anyone gains Priority.
+  if (flushTriggers(draft, ctx)) return true;
+  const oldest = draft.chain.items.find((item) => item.status === "pending");
+  if (!oldest) return false;
+  const ready = handlerFor(oldest, ctx).prepare?.(draft, snapshot(oldest), ctx) ?? "ready";
+  if (ready === "waiting") return true;
+  const finalized = finalizeOldest(draft, ctx);
+  if (finalized !== null) releasePlayEffects(draft, finalized);
+  return true;
 }
 
 /**
