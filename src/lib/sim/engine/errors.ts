@@ -31,6 +31,10 @@ export const ILLEGAL_INTENT_CODES = [
   "not_controller",
   /** The Rune Pool does not hold enough Energy or Power for the cost (131, 356.6). */
   "cannot_pay_cost",
+  /** The card cannot be played now (152–155, 159.2, 310.1.a): wrong phase, turn or state. */
+  "invalid_timing",
+  /** The chosen Location is not one the card may be played to (355.2, 359.2). */
+  "invalid_location",
   /** A card reference that is unknown or not visible to the seat (projection handles). */
   "invalid_reference",
 ] as const;

@@ -67,6 +67,37 @@ export const endTurnIntent = z.object({ ...base, type: z.literal("endTurn") });
  */
 export const passPriorityIntent = z.object({ ...base, type: z.literal("passPriority") });
 
+/** One Add ability of a rune to activate while paying a cost (357.1.a, 430.3). */
+export const runeActivationSchema = z.object({
+  runeId: z.string().min(1),
+  ability: z.enum(["exhaust", "recycle"]),
+});
+export type RuneActivation = z.infer<typeof runeActivationSchema>;
+
+/**
+ * 355.2.a: where a unit is played. A Base is the player's own (the seat, if
+ * given, must be theirs); a battlefield is named by its card's instance id.
+ */
+export const playLocationSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("base"), seat: seatSchema.optional() }),
+  z.object({ kind: z.literal("battlefield"), id: cardInstanceIdSchema }),
+]);
+export type PlayLocation = z.infer<typeof playLocationSchema>;
+
+/**
+ * 353–359: play a card from hand or the Champion Zone (108.3.d). `location`
+ * is a unit's Location (355.2.a; the Base when omitted). `payWith` lists the
+ * rune Add abilities activated, in order, while paying the cost (357.1.a,
+ * 430.3) before the pool is debited.
+ */
+export const playCardIntent = z.object({
+  ...base,
+  type: z.literal("playCard"),
+  cardId: cardInstanceIdSchema,
+  location: playLocationSchema.optional(),
+  payWith: z.array(runeActivationSchema).optional(),
+});
+
 export const intentSchema = z.discriminatedUnion("type", [
   concedeIntent,
   activateRuneIntent,
@@ -74,6 +105,7 @@ export const intentSchema = z.discriminatedUnion("type", [
   startGameIntent,
   endTurnIntent,
   passPriorityIntent,
+  playCardIntent,
 ]);
 
 export type Intent = z.infer<typeof intentSchema>;

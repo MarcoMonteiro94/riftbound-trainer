@@ -361,6 +361,17 @@ export type GameEvent =
       readonly added:
         { readonly energy: number } | { readonly power: Domain; readonly amount: number };
     }
+  | {
+      /**
+       * 354: `seat` put a card on the chain to play it. `card` is its id on
+       * the chain (a new object, 124) and `item` its Chain Item.
+       */
+      readonly kind: "cardPlayed";
+      readonly seat: Seat;
+      readonly card: CardInstanceId;
+      readonly defId: string;
+      readonly item: ChainItemId;
+    }
   /** A player set aside `count` cards, drew as many and recycled them (117). */
   | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number }
   | {
