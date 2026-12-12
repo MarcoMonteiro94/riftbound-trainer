@@ -67,7 +67,7 @@ export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps
 
   return (
     <section className={styles.panel} aria-label="Chain" data-open={open}>
-      <div className={styles.top}>
+      <div className={styles.header}>
         <h2 className={styles.heading}>
           Chain <span className={styles.count}>{count}</span>
         </h2>
@@ -91,10 +91,11 @@ export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps
       <div id="chain-items" className={styles.sheet}>
         {count > 0 ? (
           <ol aria-label="Chain items" className={styles.items}>
-            {[...items].reverse().map((item) => {
+            {[...items].reverse().map((item, index) => {
               const targets = Object.values(item.frame?.targets ?? {}).flat();
               return (
                 <li key={item.id} className={styles.item}>
+                  {index === 0 && <span className={styles.top}>Top</span>}
                   <strong className={styles.source}>
                     {item.kind === "ability"
                       ? `${item.sourceId ? name(item.sourceId) : "Game"} · ${item.origin === "triggered" ? "Triggered ability" : "Ability"}`
