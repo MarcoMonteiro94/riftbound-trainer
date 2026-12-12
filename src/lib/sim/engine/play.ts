@@ -14,7 +14,7 @@
  * the same steps (400) and resolves its ability's effect (407.5).
  *
  * Any rejection throws inside `applyIntent`'s `produce`, so everything the
- * steps did, rune activations from `payWith` included, is undone as if it
+ * steps did, Add activations from `payWith` included, is undone as if it
  * never happened (358.5).
  *
  * Not here: targets (355.6–355.14) and cost modifiers (356.1–356.5), which
@@ -55,7 +55,7 @@ import { finalizeOrAsk, totalCostOf, type ChooseHook, type FinalizationRequest }
 import { playCardIntent, type IntentOf, type PlayLocation } from "./intents";
 import { timingOf, type KeywordTiming } from "./keywords";
 import type { Reducer } from "./reducers";
-import { activateRuneAbility } from "./rune-abilities";
+import { activatePayWith } from "./rune-abilities";
 import {
   chainItemId,
   type CardDefinition,
@@ -464,6 +464,8 @@ function playWithAnswers(
   const def = playableCard(base, intent.cardId, defs);
   const step: StepContext = { ...base, def };
   checkTiming(step, intent.cardId, defs, rules, checkPriority);
+  // The state the `payWith` Adds are timed against (nothing moved yet).
+  const timing = playTiming(draft as GameState, seat);
 
   const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
   const request: FinalizationRequest = {
@@ -471,11 +473,9 @@ function playWithAnswers(
     baseCost: totalCost(def),
     domains: def.domains,
     answers,
-    // 357.1.a, 430.3: the `payWith` Add abilities need no Priority.
-    prepay: (d) =>
-      (intent.payWith ?? []).map(({ runeId, ability }) =>
-        activateRuneAbility(d, seat, runeId, ability, defs, reject),
-      ),
+    // 357.1.a, 430.3: the `payWith` Add abilities need no Priority; their
+    // timing is read before the card went on the chain.
+    prepay: (d) => activatePayWith(d, seat, intent.payWith ?? [], timing, { defs, rules, reject }),
     choose: chooseLocation(def, seat, intent.location),
     // 358: the Location must still be valid after paying (355.2.a).
     checkLegal: (d, chained) => {

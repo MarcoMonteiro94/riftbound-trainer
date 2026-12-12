@@ -43,6 +43,7 @@ import type {
   SequenceStep,
   Step,
 } from "./step";
+import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
 import { TARGET_STEP_HANDLERS } from "./targets";
@@ -143,6 +144,22 @@ export interface StepHandler<S extends ActionStep = ActionStep> {
 export interface CostPayer {
   canPay(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv): boolean;
   pay(draft: Draft<GameState>, cost: CostExpr, payer: Seat, env: StepEnv): number | void;
+  /**
+   * The most a `payAny` cost can take on top of its other parts, when this
+   * payer lets the player choose the amount (204.3, "pay any amount"): the
+   * executor asks a `chooseNumber` from 0 to it and pays the chosen amount
+   * through `pay` as a fixed part. Absent, or null for this cost: the player
+   * only says yes or no, and `pay` returns the amount.
+   */
+  maxAny?(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv): number | null;
+}
+
+/** `cost` with its `payAny` paid as `amount` more of what it names. */
+export function withPaidAny(cost: CostExpr, amount: number): CostExpr {
+  const { payAny, ...rest } = cost;
+  if (!payAny) return cost;
+  if (payAny.of === "energy") return { ...rest, energy: (rest.energy ?? 0) + amount };
+  throw new InternalEngineError("Paying any amount of Power is not modelled");
 }
 
 /** A cost with no part (an empty cost is free, 201). */
@@ -163,6 +180,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...STATUS_STEP_HANDLERS,
   ...ZONE_STEP_HANDLERS,
   ...TARGET_STEP_HANDLERS,
+  ...RESOURCE_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */
@@ -197,7 +215,7 @@ type Cursor =
 /** The node a decision was asked for, and why. */
 interface Waiting {
   readonly path: PathKey[];
-  readonly on: "may" | "payToDo" | "action";
+  readonly on: "may" | "payToDo" | "payAny" | "action";
   /** The handler's `memo`, for an action. */
   readonly memo: DecisionValue;
 }
@@ -250,7 +268,7 @@ const runSchema = z.object({
   waiting: z
     .object({
       path: pathSchema,
-      on: z.enum(["may", "payToDo", "action"]),
+      on: z.enum(["may", "payToDo", "payAny", "action"]),
       memo: z.custom<DecisionValue>((value) => value !== undefined),
     })
     .nullable(),
@@ -449,6 +467,21 @@ function answer(
       }
       run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
       return true;
+    case "payAny": {
+      // 204.3: the chosen amount is paid, then the instruction is done with it.
+      const { cost } = step as PayToDoStep;
+      const amount = value as number;
+      ctx.rules.costPayer.pay(
+        draft,
+        withPaidAny(cost, amount),
+        run.frame.controller,
+        envOf(run, ctx),
+      );
+      run.frame.bindings[cost.payAny!.bind] = amount;
+      run.did = false;
+      run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
+      return true;
+    }
     case "action": {
       const outcome = resumeAction(draft, run, step as ActionStep, value, waiting.memo, ctx);
       return settle(draft, run, waiting.path, outcome, ctx);
@@ -506,6 +539,22 @@ function execute(
       if (!ctx.rules.costPayer.canPay(draft as GameState, cost, run.frame.controller, env)) {
         run.did = false;
         return true;
+      }
+      const max =
+        cost.payAny === undefined
+          ? null
+          : (ctx.rules.costPayer.maxAny?.(draft as GameState, cost, run.frame.controller, env) ??
+            null);
+      if (max !== null) {
+        // "Pay any amount": the controller names it (0 included).
+        return ask(
+          draft,
+          run,
+          run.frame.controller,
+          { kind: "chooseNumber", min: 0, max },
+          { path, on: "payAny", memo: null },
+          ctx,
+        );
       }
       return ask(
         draft,

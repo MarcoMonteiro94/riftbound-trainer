@@ -776,7 +776,8 @@ export type GameEvent =
       readonly source: CardInstanceId | null;
       readonly defId: string;
       readonly abilityId: string;
-      readonly item: ChainItemId;
+      /** Its Chain Item; null for an Add activated outside the chain (`payWith`, 430.2). */
+      readonly item: ChainItemId | null;
     }
   /**
    * 409: `seat` drew `cards` (their ids in its hand) in its Draw Phase

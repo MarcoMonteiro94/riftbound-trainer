@@ -7,6 +7,7 @@ import {
   type PlayerZones,
   type Seat,
 } from "@/lib/sim/engine";
+import { BASIC_RUNE_ABILITIES } from "@/lib/sim/scripts/cards";
 
 /** Card definitions used by the engine tests. */
 export const DEFS: CardDefinitionMap = {
@@ -38,6 +39,8 @@ export const DEFS: CardDefinitionMap = {
     energyCost: 0,
     powerCost: [],
     tags: [],
+    // 164.2: the Basic Rune script.
+    abilities: BASIC_RUNE_ABILITIES,
   },
   calmRune: {
     id: "calmRune",
@@ -47,6 +50,8 @@ export const DEFS: CardDefinitionMap = {
     energyCost: 0,
     powerCost: [],
     tags: [],
+    // 164.2: the Basic Rune script.
+    abilities: BASIC_RUNE_ABILITIES,
   },
   mindRune: {
     id: "mindRune",
@@ -56,6 +61,8 @@ export const DEFS: CardDefinitionMap = {
     energyCost: 0,
     powerCost: [],
     tags: [],
+    // 164.2: the Basic Rune script.
+    abilities: BASIC_RUNE_ABILITIES,
   },
   battlefield: {
     id: "battlefield",

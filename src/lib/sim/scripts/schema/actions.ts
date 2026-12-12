@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+import { RESOURCE_STEP_SCHEMAS } from "./steps/resources";
 import { STATUS_STEP_SCHEMAS } from "./steps/status";
 import { ZONE_STEP_SCHEMAS } from "./steps/zones";
 import { TARGET_STEP_SCHEMAS } from "./steps/targets";
@@ -13,4 +14,5 @@ export const ACTION_STEP_SCHEMAS = [
   ...STATUS_STEP_SCHEMAS,
   ...ZONE_STEP_SCHEMAS,
   ...TARGET_STEP_SCHEMAS,
+  ...RESOURCE_STEP_SCHEMAS,
 ] as const satisfies readonly z.ZodObject[];

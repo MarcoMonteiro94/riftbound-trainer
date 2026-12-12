@@ -348,6 +348,7 @@ export function withXpCosts(base: CostPayer): CostPayer {
       spendXp(draft, payer, cost.spendXp ?? 0, env);
       return base.pay(draft, rest(cost), payer, env);
     },
+    ...(base.maxAny ? { maxAny: base.maxAny.bind(base) } : {}),
   });
 }
 

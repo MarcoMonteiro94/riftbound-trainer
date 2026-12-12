@@ -22,6 +22,7 @@ import {
 import { ACTIVATE_CHOICES_CONTINUATION, resumeActivateAbility } from "./dsl/activated";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } from "./dsl/targets";
+import { withPoolCosts } from "./dsl/steps/resources";
 import { withXpCosts } from "./dsl/steps/status";
 import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
 import { InternalEngineError } from "./errors";
@@ -87,8 +88,11 @@ export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
   costHooks: Object.freeze([]),
 });
 
-/** Pays the free part of a cost and its XP (203.3); energy and power come with their issue. */
-export const DEFAULT_COST_PAYER: CostPayer = withXpCosts(FREE_COSTS_ONLY);
+/**
+ * Pays the free part of a cost, its XP (203.3) and its Energy and Power from
+ * the Rune Pool (131), "any amount of Energy" included (204.3).
+ */
+export const DEFAULT_COST_PAYER: CostPayer = withXpCosts(withPoolCosts(FREE_COSTS_ONLY));
 
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({

@@ -9,7 +9,7 @@ import { markCleanup } from "./cleanup";
 import { decisionKind } from "./decisions";
 import { drawCards, recycle } from "./deck";
 import { activateAbility } from "./dsl/activated";
-import { playCard } from "./play";
+import { playCard, playTiming } from "./play";
 import { winGame } from "./points";
 import { activateRuneAbility } from "./rune-abilities";
 import { passFocus as passShowdownFocus } from "./showdown";
@@ -44,16 +44,21 @@ export const concede: Reducer<"concede"> = (draft, intent) => {
 };
 
 /**
- * 164.2: a basic rune's Add abilities (`activateRuneAbility`). Activating an
+ * 164.2: a rune's Add abilities from its script (`activateRuneAbility`). Activating an
  * ability is a Discretionary Action, so it needs Priority (312.1, 316.5.b,
  * 411.1). Add Reactions may also be activated without Priority while a cost is
  * being paid (204.4.b.1, 430.3, 445.2.c): that happens inside `playCard`
  * (`payWith`), not through this intent.
  */
-export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, reject }) => {
+export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   assertPriority(draft as GameState, intent.seat, reject);
-  return [activateRuneAbility(draft, intent.seat, intent.runeId, intent.ability, defs, reject)];
+  const timing = playTiming(draft as GameState, intent.seat);
+  return activateRuneAbility(draft, intent.seat, intent.runeId, intent.ability, timing, {
+    defs,
+    rules,
+    reject,
+  });
 };
 
 /**

@@ -23,13 +23,24 @@ import {
   type RunePool,
   type Seat,
 } from "@/lib/sim/engine";
+import { BASIC_RUNE_ABILITIES } from "@/lib/sim/scripts/cards";
 
 /* ---------------------------------------------------------------- */
 /*  Fixtures                                                        */
 /* ---------------------------------------------------------------- */
 
 function def(id: string, type: CardDefinition["type"], domains: CardDefinition["domains"] = []) {
-  return { id, name: id, type, domains, energyCost: 0, powerCost: [], tags: [] } as CardDefinition;
+  const abilities = type === "rune" ? { abilities: BASIC_RUNE_ABILITIES } : {};
+  return {
+    id,
+    name: id,
+    type,
+    domains,
+    energyCost: 0,
+    powerCost: [],
+    tags: [],
+    ...abilities,
+  } as CardDefinition;
 }
 
 /** Every card has its own definition so a test can follow it across moves (124). */

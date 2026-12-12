@@ -18,7 +18,6 @@ import {
   type IntentInput,
   type Seat,
   type Step,
-  type StepHandler,
 } from "@/lib/sim/engine";
 import { DEFS as BASE_DEFS, makeState } from "./fixtures";
 
@@ -26,21 +25,8 @@ import { DEFS as BASE_DEFS, makeState } from "./fixtures";
 /*  Fake scripts                                                    */
 /* ---------------------------------------------------------------- */
 
-/** A stand-in for the Add step of the runes-and-Add issue: Adds energy to "you"'s pool. */
-interface TestAddStep {
-  readonly kind: "add";
-  readonly energy: number;
-}
-
-const testAdd: StepHandler<TestAddStep> = {
-  run: (draft, step, env) => {
-    draft.runePools[env.frame.controller].energy += step.energy;
-    return { did: true };
-  },
-};
-
-const addStep = (energy: number): Step =>
-  ({ kind: "add", energy }) satisfies TestAddStep as unknown as Step;
+/** "Add [n]": the Add step (430, `steps/resources.ts`). */
+const addStep = (energy: number): Step => ({ kind: "add", energy });
 
 const draw1 = { kind: "draw", amount: 1 } as Step;
 
@@ -169,7 +155,7 @@ const DEFS: CardDefinitionMap = {
   },
 };
 
-const RULES = engineRules({ stepHandlers: { add: testAdd as StepHandler } });
+const RULES = engineRules();
 
 type Zone = "hand" | "base" | "trash";
 
@@ -627,7 +613,6 @@ describe("costs beyond the Rune Pool, and the pipeline's hooks", () => {
       return { ...cost, energy: cost.energy - 1 };
     };
     const rules = engineRules({
-      stepHandlers: { add: testAdd as StepHandler },
       finalization: { costHooks: [cheaper] },
     });
     const { state, ids } = setup([{ defId: "drawGear", seat: "p1", zone: "base" }]);
