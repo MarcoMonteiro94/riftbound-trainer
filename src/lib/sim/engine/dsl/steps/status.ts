@@ -1,0 +1,617 @@
+/**
+ * Status and resource steps: Exhaust (415), Ready (416), Stun (424), Buff
+ * (427, 701–705), counters (741–749), XP (728–733), Channel (431) and the
+ * steps that create an effect with a duration: `giveMight`, `grantKeyword`
+ * (801.3.a) and `double` (433).
+ *
+ * The state they change is on the instance (`stunned`, `counters`) and on the
+ * player (`xp`). A new object (124) has none of it, so counters and Buffs go
+ * when the object leaves the board (705, 748) without a rule of their own.
+ *
+ * The effects go through `addEffect` (#24): `thisTurn` expires in the Ending
+ * Special Cleanup and `thisCombat` at the end of the Combat. A Buff is not an
+ * effect: `buffProvider` derives the +1 of each Buff (703) at layer 4 from
+ * the counters, so the layered Might adds it with no special case.
+ *
+ * Every step acts on what it can and skips the rest (359.3.e.6); it reports
+ * `did: true` when it changed something, and binds the objects it changed
+ * (or the amount, for XP).
+ */
+
+import type { Draft } from "immer";
+import { markCleanup } from "../../cleanup";
+import { isOnBoard as onBoard } from "../../damage";
+import { InternalEngineError } from "../../errors";
+import { addEffect, getMight, mightForReference, type EffectProvider } from "../../layers";
+import { channel } from "../../runes";
+import {
+  opponentOf,
+  type CardInstance,
+  type CardInstanceId,
+  type ContinuousEffect,
+  type GameState,
+  type Seat,
+} from "../../types";
+import type { Amount, BoundRef } from "../amount";
+import type { Whose } from "../condition";
+import type { CostExpr } from "../cost";
+import { EFFECT_DURATIONS, type EffectDuration } from "../duration";
+import { evaluateAmount, objectsMatching } from "../evaluate";
+import type { ObjectFilter } from "../filter";
+import type { CostPayer, StepEnv, StepHandler, StepOutcome } from "../interpreter";
+import type { KeywordId, KeywordInstance } from "../keyword";
+
+/* ---------------------------------------------------------------- */
+/*  The steps                                                       */
+/* ---------------------------------------------------------------- */
+
+/** What a step acts on: the source, what an earlier step bound, or every match. */
+export type ObjectRef = "self" | BoundRef | ObjectFilter;
+
+/** The counter type of a Buff (427.1, 702). */
+export const BUFF_COUNTER = "buff";
+
+interface TargetStep {
+  readonly target: ObjectRef;
+  readonly bind?: string;
+}
+
+/** 415: exhaust the targets; an exhausted one stays as it is (415.1.c). */
+export interface ExhaustStep extends TargetStep {
+  readonly kind: "exhaust";
+}
+
+/** 416: ready the targets; a ready one stays as it is (416.1.c). */
+export interface ReadyStep extends TargetStep {
+  readonly kind: "ready";
+}
+
+/** 424: stun the units; a stunned one cannot be stunned again (424.1.a.1). */
+export interface StunStep extends TargetStep {
+  readonly kind: "stun";
+}
+
+/** 427: buff the units; one that has a Buff gets no other (427.1.b.1). */
+export interface BuffStep extends TargetStep {
+  readonly kind: "buff";
+}
+
+/**
+ * 741–744: place `amount` counters of type `counter` on each target. A Buff
+ * is not placed this way (it has its own limit, 427.1.b): use `buff`.
+ */
+export interface AddCounterStep extends TargetStep {
+  readonly kind: "addCounter";
+  readonly counter: string;
+  readonly amount: Amount;
+}
+
+/**
+ * 747: remove up to `amount` counters of type `counter` (any type when
+ * absent) from each target. They cease to exist.
+ */
+export interface RemoveCounterStep extends TargetStep {
+  readonly kind: "removeCounter";
+  readonly counter?: string;
+  readonly amount: Amount;
+}
+
+/**
+ * 745, 702.2.b: spend `amount` counters of type `counter` (any type when
+ * absent, 745.1.a) from the targets the controller controls (745.2), in
+ * target order. All or nothing: with fewer it cannot be done (203.3) and
+ * nothing is spent.
+ */
+export interface SpendCounterStep extends TargetStep {
+  readonly kind: "spendCounter";
+  readonly counter?: string;
+  readonly amount: Amount;
+}
+
+/** 730.1: a player (you, by default) gains `amount` XP. */
+export interface GainXpStep {
+  readonly kind: "gainXp";
+  readonly amount: Amount;
+  readonly player?: Whose;
+  readonly bind?: string;
+}
+
+/**
+ * 730.2: you spend `amount` XP. All or nothing: with less XP it cannot be
+ * done (203.3) and nothing is spent.
+ */
+export interface SpendXpStep {
+  readonly kind: "spendXp";
+  readonly amount: Amount;
+  readonly bind?: string;
+}
+
+/** 431: a player (you, by default) channels `amount` runes, exhausted if asked (431.2.a). */
+export interface ChannelStep {
+  readonly kind: "channel";
+  readonly amount: Amount;
+  readonly exhausted?: boolean;
+  readonly player?: Whose;
+  readonly bind?: string;
+}
+
+/** "Give +N :rb_might: this turn": a `modifyMight` (layer 4) on each target. */
+export interface GiveMightStep extends TargetStep {
+  readonly kind: "giveMight";
+  /** May be negative ("give -2 :rb_might:"); a bound or counted amount adds. */
+  readonly amount: Amount;
+  readonly duration: EffectDuration;
+}
+
+/**
+ * "Give [Assault] this turn": a `grantKeyword` (layer 3) on each target. With
+ * no duration it lasts while the object stays where it is (801.3.a.3): on the
+ * board that is `permanent`, since effects on an object that leaves the board
+ * go with it (124).
+ */
+export interface GrantKeywordStep extends TargetStep {
+  readonly kind: "grantKeyword";
+  readonly keyword: KeywordId;
+  readonly value?: KeywordInstance["value"];
+  readonly duration?: EffectDuration;
+}
+
+/**
+ * 433: "double a unit's Might this turn". Increases it by its current value,
+ * fixed now (433.1.a): a `modifyMight` of that amount for the duration.
+ */
+export interface DoubleStep extends TargetStep {
+  readonly kind: "double";
+  readonly attribute: "might";
+  readonly duration: EffectDuration;
+}
+
+declare module "../step" {
+  interface StepKinds {
+    exhaust: ExhaustStep;
+    ready: ReadyStep;
+    stun: StunStep;
+    buff: BuffStep;
+    addCounter: AddCounterStep;
+    removeCounter: RemoveCounterStep;
+    spendCounter: SpendCounterStep;
+    gainXp: GainXpStep;
+    spendXp: SpendXpStep;
+    channel: ChannelStep;
+    giveMight: GiveMightStep;
+    grantKeyword: GrantKeywordStep;
+    double: DoubleStep;
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Reading the state                                               */
+/* ---------------------------------------------------------------- */
+
+/** The objects `ref` names that are on the board now, once each, in order. */
+export function boardObjects(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanceId[] {
+  let ids: readonly CardInstanceId[];
+  if (ref === "self") {
+    ids = env.frame.source === null ? [] : [env.frame.source];
+  } else if ("bound" in ref) {
+    const { bindings } = env.evalCtx;
+    const value = Object.hasOwn(bindings, ref.bound) ? bindings[ref.bound] : undefined;
+    if (value === undefined) throw new InternalEngineError(`"${ref.bound}" is not bound`);
+    if (typeof value === "number") {
+      throw new InternalEngineError(`"${ref.bound}" is a number, not objects`);
+    }
+    ids = value;
+  } else {
+    ids = objectsMatching(state, ref, env.evalCtx);
+  }
+  return [...new Set(ids)].filter((id) => Object.hasOwn(state.cards, id) && onBoard(state, id));
+}
+
+function isUnit(state: GameState, id: CardInstanceId, env: StepEnv): boolean {
+  const def = env.ctx.defs[state.cards[id]!.defId];
+  return def?.type === "unit";
+}
+
+/** How many counters of `type` are on `card`. */
+export function counterCount(card: CardInstance, type: string): number {
+  return card.counters?.[type] ?? 0;
+}
+
+/** Whether `card` has a Buff (701). */
+export function isBuffed(card: CardInstance): boolean {
+  return counterCount(card, BUFF_COUNTER) > 0;
+}
+
+/** A player's XP (728). */
+export function xpOf(state: GameState, seat: Seat): number {
+  return state.players[seat].xp ?? 0;
+}
+
+/** A whole, finite, non-negative amount; anything else in an action is an engine bug. */
+function wholeAmount(state: GameState, amount: Amount, env: StepEnv, what: string): number {
+  const value = evaluateAmount(state, amount, env.evalCtx);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new InternalEngineError(`${what} needs a whole number, not ${value}`);
+  }
+  return value;
+}
+
+function seatOf(env: StepEnv, whose: Whose | undefined): Seat {
+  return whose === "opponent" ? opponentOf(env.frame.controller) : env.frame.controller;
+}
+
+const done = (changed: readonly CardInstanceId[]): StepOutcome => ({
+  did: changed.length > 0,
+  value: changed,
+});
+
+/* ---------------------------------------------------------------- */
+/*  Counters                                                        */
+/* ---------------------------------------------------------------- */
+
+/** Change the counters of `type` on `id` by `delta`, keeping no empty entry. */
+function changeCounters(
+  draft: Draft<GameState>,
+  id: CardInstanceId,
+  type: string,
+  delta: number,
+  spent: boolean,
+  env: StepEnv,
+): void {
+  const card = draft.cards[id]!;
+  const next = counterCount(card as CardInstance, type) + delta;
+  if (next < 0) throw new InternalEngineError(`${id} has fewer than ${-delta} ${type} counters`);
+  const counters = { ...card.counters };
+  if (next === 0) delete counters[type];
+  else counters[type] = next;
+  if (Object.keys(counters).length === 0) delete card.counters;
+  else card.counters = counters;
+  env.ctx.events.push({
+    kind: "countersChanged",
+    card: id,
+    counter: type,
+    added: delta,
+    spent,
+    by: env.frame.controller,
+  });
+  // Losing a Buff lowers the Might (703), which may make damage lethal (142.4.b).
+  if (type === BUFF_COUNTER) markCleanup(draft, "effectsChanged");
+}
+
+/**
+ * Take up to `amount` counters of `type` (any, in type order, when absent)
+ * off `id`. Returns how many went.
+ */
+function takeCounters(
+  draft: Draft<GameState>,
+  id: CardInstanceId,
+  type: string | undefined,
+  amount: number,
+  spent: boolean,
+  env: StepEnv,
+): number {
+  const card = draft.cards[id]! as CardInstance;
+  const types = type === undefined ? Object.keys(card.counters ?? {}).sort() : [type];
+  let taken = 0;
+  for (const each of types) {
+    const take = Math.min(amount - taken, counterCount(card, each));
+    if (take <= 0) continue;
+    changeCounters(draft, id, each, -take, spent, env);
+    taken += take;
+  }
+  return taken;
+}
+
+function countersOn(card: CardInstance, type: string | undefined): number {
+  if (type !== undefined) return counterCount(card, type);
+  return Object.values(card.counters ?? {}).reduce((sum, n) => sum + n, 0);
+}
+
+/* ---------------------------------------------------------------- */
+/*  XP                                                              */
+/* ---------------------------------------------------------------- */
+
+/** 730.1: `seat` gains `amount` XP; there is no limit (733). */
+export function gainXp(draft: Draft<GameState>, seat: Seat, amount: number, env?: StepEnv): void {
+  if (amount <= 0) return;
+  draft.players[seat].xp = xpOf(draft as GameState, seat) + amount;
+  env?.ctx.events.push({ kind: "xpChanged", seat, amount });
+}
+
+/** 203.3: XP can be spent only when the player has all of it. */
+export function canSpendXp(state: GameState, seat: Seat, amount: number): boolean {
+  return xpOf(state, seat) >= amount;
+}
+
+/** 730.2: `seat` spends `amount` XP. Spending XP it does not have is an engine bug. */
+export function spendXp(draft: Draft<GameState>, seat: Seat, amount: number, env?: StepEnv): void {
+  if (!canSpendXp(draft as GameState, seat, amount)) {
+    throw new InternalEngineError(`${seat} cannot spend ${amount} XP`);
+  }
+  if (amount <= 0) return;
+  draft.players[seat].xp = xpOf(draft as GameState, seat) - amount;
+  env?.ctx.events.push({ kind: "xpChanged", seat, amount: -amount });
+}
+
+/**
+ * `base` that also pays the `spendXp` part of a cost (203.3: only with enough
+ * XP). The rest of the cost goes to `base`.
+ */
+export function withXpCosts(base: CostPayer): CostPayer {
+  const rest = (cost: CostExpr): CostExpr => ({ ...cost, spendXp: undefined });
+  return Object.freeze<CostPayer>({
+    canPay: (state, cost, payer, env) =>
+      canSpendXp(state, payer, cost.spendXp ?? 0) && base.canPay(state, rest(cost), payer, env),
+    pay: (draft, cost, payer, env) => {
+      spendXp(draft, payer, cost.spendXp ?? 0, env);
+      return base.pay(draft, rest(cost), payer, env);
+    },
+  });
+}
+
+/* ---------------------------------------------------------------- */
+/*  Effects                                                         */
+/* ---------------------------------------------------------------- */
+
+function checkedDuration(duration: string): EffectDuration {
+  if (!(EFFECT_DURATIONS as readonly string[]).includes(duration)) {
+    throw new InternalEngineError(`No stored effect lasts "${duration}" yet`);
+  }
+  return duration as EffectDuration;
+}
+
+function sourceOf(env: StepEnv, kind: string): CardInstanceId {
+  if (env.frame.source === null) throw new InternalEngineError(`${kind} needs a source`);
+  return env.frame.source;
+}
+
+/**
+ * 703: each Buff on a unit on the board is +1 Might at layer 4. A rule of the
+ * game, derived from the counters on every read, never stored; it carries the
+ * unit's timestamp (482), like the unit's own passives.
+ */
+export const buffProvider: EffectProvider = (state) => {
+  const effects: ContinuousEffect[] = [];
+  for (const id of Object.keys(state.cards).sort() as CardInstanceId[]) {
+    const buffs = counterCount(state.cards[id]!, BUFF_COUNTER);
+    if (buffs === 0 || !onBoard(state, id)) continue;
+    for (let i = 0; i < buffs; i += 1) {
+      effects.push({
+        id: `buff:${id}:${i}`,
+        timestamp: state.cards[id]!.timestamp ?? -1,
+        sourceId: id,
+        target: id,
+        layer: 4,
+        op: { kind: "modifyMight", amount: 1 },
+        duration: "permanent",
+      });
+    }
+  }
+  return effects;
+};
+
+/* ---------------------------------------------------------------- */
+/*  Handlers                                                        */
+/* ---------------------------------------------------------------- */
+
+/** Set a ready/exhausted state on each target that does not have it yet. */
+function exhaustOrReady(exhausted: boolean): StepHandler<ExhaustStep | ReadyStep> {
+  return {
+    run: (draft, step, env) => {
+      const changed = boardObjects(draft as GameState, step.target, env).filter(
+        (id) => draft.cards[id]!.exhausted !== exhausted,
+      );
+      for (const id of changed) {
+        draft.cards[id]!.exhausted = exhausted;
+        env.ctx.events.push({
+          kind: exhausted ? "exhausted" : "readied",
+          card: id,
+          by: env.frame.controller,
+        });
+      }
+      if (changed.length > 0) markCleanup(draft, "statusChange");
+      return done(changed);
+    },
+  };
+}
+
+const stun: StepHandler<StunStep> = {
+  run: (draft, step, env) => {
+    const changed = boardObjects(draft as GameState, step.target, env).filter(
+      (id) => isUnit(draft as GameState, id, env) && draft.cards[id]!.stunned !== true,
+    );
+    for (const id of changed) {
+      draft.cards[id]!.stunned = true;
+      env.ctx.events.push({ kind: "stunned", unit: id, by: env.frame.controller });
+    }
+    if (changed.length > 0) markCleanup(draft, "statusChange");
+    return done(changed);
+  },
+};
+
+const buff: StepHandler<BuffStep> = {
+  run: (draft, step, env) => {
+    const changed = boardObjects(draft as GameState, step.target, env).filter(
+      (id) => isUnit(draft as GameState, id, env) && !isBuffed(draft.cards[id]! as CardInstance),
+    );
+    for (const id of changed) changeCounters(draft, id, BUFF_COUNTER, 1, false, env);
+    return done(changed);
+  },
+};
+
+const addCounter: StepHandler<AddCounterStep> = {
+  run: (draft, step, env) => {
+    if (step.counter === BUFF_COUNTER) {
+      throw new InternalEngineError("Buffs are placed with the buff step (427.1.b)");
+    }
+    const amount = wholeAmount(draft as GameState, step.amount, env, "addCounter");
+    if (amount === 0) return { did: false, value: [] };
+    const changed = boardObjects(draft as GameState, step.target, env);
+    for (const id of changed) changeCounters(draft, id, step.counter, amount, false, env);
+    return done(changed);
+  },
+};
+
+const removeCounter: StepHandler<RemoveCounterStep> = {
+  run: (draft, step, env) => {
+    const amount = wholeAmount(draft as GameState, step.amount, env, "removeCounter");
+    const changed = boardObjects(draft as GameState, step.target, env).filter(
+      (id) => takeCounters(draft, id, step.counter, amount, false, env) > 0,
+    );
+    return done(changed);
+  },
+};
+
+const spendCounter: StepHandler<SpendCounterStep> = {
+  run: (draft, step, env) => {
+    const amount = wholeAmount(draft as GameState, step.amount, env, "spendCounter");
+    // 745.2, 702.2.b.2: only from objects the spending player controls.
+    const mine = boardObjects(draft as GameState, step.target, env).filter(
+      (id) => draft.cards[id]!.controller === env.frame.controller,
+    );
+    const available = mine.reduce(
+      (sum, id) => sum + countersOn(draft.cards[id]! as CardInstance, step.counter),
+      0,
+    );
+    if (amount === 0 || available < amount) return { did: false, value: [] };
+    const changed: CardInstanceId[] = [];
+    let left = amount;
+    for (const id of mine) {
+      if (left === 0) break;
+      const taken = takeCounters(draft, id, step.counter, left, true, env);
+      if (taken > 0) changed.push(id);
+      left -= taken;
+    }
+    return done(changed);
+  },
+};
+
+const gainXpStep: StepHandler<GainXpStep> = {
+  run: (draft, step, env) => {
+    const amount = wholeAmount(draft as GameState, step.amount, env, "gainXp");
+    gainXp(draft, seatOf(env, step.player), amount, env);
+    return { did: amount > 0, value: amount };
+  },
+};
+
+const spendXpStep: StepHandler<SpendXpStep> = {
+  run: (draft, step, env) => {
+    const amount = wholeAmount(draft as GameState, step.amount, env, "spendXp");
+    const seat = env.frame.controller;
+    if (amount === 0 || !canSpendXp(draft as GameState, seat, amount)) {
+      return { did: false, value: 0 };
+    }
+    spendXp(draft, seat, amount, env);
+    return { did: true, value: amount };
+  },
+};
+
+const channelStep: StepHandler<ChannelStep> = {
+  run: (draft, step, env) => {
+    const amount = wholeAmount(draft as GameState, step.amount, env, "channel");
+    const seat = seatOf(env, step.player);
+    const runes = channel(draft, seat, amount, { exhausted: step.exhausted === true });
+    if (runes.length > 0) {
+      env.ctx.events.push({ kind: "runesChanneled", seat, runes });
+      markCleanup(draft, "boardChange"); // 319.6
+    }
+    return done(runes);
+  },
+};
+
+const giveMight: StepHandler<GiveMightStep> = {
+  run: (draft, step, env) => {
+    const duration = checkedDuration(step.duration);
+    const amount =
+      typeof step.amount === "number"
+        ? step.amount
+        : wholeAmount(draft as GameState, step.amount, env, "giveMight");
+    if (!Number.isInteger(amount)) throw new InternalEngineError("giveMight needs a whole number");
+    const units = boardObjects(draft as GameState, step.target, env).filter((id) =>
+      isUnit(draft as GameState, id, env),
+    );
+    if (amount === 0 || units.length === 0) return { did: false, value: [] };
+    const sourceId = sourceOf(env, "giveMight");
+    for (const target of units) {
+      addEffect(
+        draft,
+        env.ctx.defs,
+        { sourceId, target, op: { kind: "modifyMight", amount }, duration },
+        env.ctx.rules.effectProviders,
+      );
+    }
+    return done(units);
+  },
+};
+
+const grantKeyword: StepHandler<GrantKeywordStep> = {
+  run: (draft, step, env) => {
+    const duration = checkedDuration(step.duration ?? "permanent");
+    const targets = boardObjects(draft as GameState, step.target, env);
+    if (targets.length === 0) return { did: false, value: [] };
+    const sourceId = sourceOf(env, "grantKeyword");
+    const keyword: KeywordInstance =
+      step.value === undefined ? { id: step.keyword } : { id: step.keyword, value: step.value };
+    for (const target of targets) {
+      addEffect(
+        draft,
+        env.ctx.defs,
+        { sourceId, target, op: { kind: "grantKeyword", keyword }, duration },
+        env.ctx.rules.effectProviders,
+      );
+    }
+    return done(targets);
+  },
+};
+
+const double: StepHandler<DoubleStep> = {
+  run: (draft, step, env) => {
+    const duration = checkedDuration(step.duration);
+    const providers = env.ctx.rules.effectProviders;
+    const units = boardObjects(draft as GameState, step.target, env).filter((id) =>
+      isUnit(draft as GameState, id, env),
+    );
+    const changed: CardInstanceId[] = [];
+    for (const target of units) {
+      // 433.1.a: by the current value, fixed now; a negative Might counts as 0 (143.2.c).
+      const amount = mightForReference(draft as GameState, env.ctx.defs, target, providers);
+      if (amount === 0) continue;
+      addEffect(
+        draft,
+        env.ctx.defs,
+        {
+          sourceId: sourceOf(env, "double"),
+          target,
+          // The limit makes `addEffect` store the amount as a snapshot (479.4.b),
+          // so later changes to the Might never change it (433.1.a).
+          op: {
+            kind: "modifyMight",
+            amount,
+            max: getMight(draft as GameState, env.ctx.defs, target, providers) + amount,
+          },
+          duration,
+        },
+        providers,
+      );
+      changed.push(target);
+    }
+    return done(changed);
+  },
+};
+
+/** The handlers of this file, by step kind, for `STEP_HANDLERS`. */
+export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
+  exhaust: exhaustOrReady(true) as StepHandler,
+  ready: exhaustOrReady(false) as StepHandler,
+  stun: stun as StepHandler,
+  buff: buff as StepHandler,
+  addCounter: addCounter as StepHandler,
+  removeCounter: removeCounter as StepHandler,
+  spendCounter: spendCounter as StepHandler,
+  gainXp: gainXpStep as StepHandler,
+  spendXp: spendXpStep as StepHandler,
+  channel: channelStep as StepHandler,
+  giveMight: giveMight as StepHandler,
+  grantKeyword: grantKeyword as StepHandler,
+  double: double as StepHandler,
+});

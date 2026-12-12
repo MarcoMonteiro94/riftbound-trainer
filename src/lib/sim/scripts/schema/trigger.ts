@@ -43,6 +43,12 @@ const GAME_EVENT_KINDS = [
   "combatEnded",
   "unitMoved",
   "controllerChanged",
+  "exhausted",
+  "readied",
+  "stunned",
+  "countersChanged",
+  "xpChanged",
+  "runesChanneled",
 ] as const satisfies readonly GameEventKind[];
 
 type MissingKinds = Exclude<GameEventKind, (typeof GAME_EVENT_KINDS)[number]>;

@@ -1,0 +1,153 @@
+import { z } from "zod";
+
+import {
+  BUFF_COUNTER,
+  KEYWORD_IDS,
+  KEYWORDS,
+  type GrantKeywordStep,
+  type ObjectRef,
+  type StepKinds,
+} from "@/lib/sim/engine";
+
+import { costSchema } from "../cost";
+import { effectDurationSchema } from "../duration";
+import { objectFilterSchema } from "../filter";
+import { boundRefSchema, nameSchema } from "../primitives";
+
+/*
+ * Schemas of the status and resource steps (`engine/dsl/steps/status.ts`).
+ * Every schema they read is behind `z.lazy`: this module loads while the
+ * step ↔ ability ↔ keyword cycle of the schemas is still being evaluated.
+ */
+
+const objectRefSchema = z.union([
+  z.literal("self"),
+  boundRefSchema,
+  z.lazy(() => objectFilterSchema),
+]) satisfies z.ZodType<ObjectRef>;
+
+/** A number known when the step runs: fixed, bound or counted (no "up to", no "any"). */
+const fixedAmountSchema = z.union([
+  z.number().int().nonnegative(),
+  boundRefSchema,
+  z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
+]);
+
+/** Like `fixedAmountSchema`, but a written number may be negative ("give -2 :rb_might:"). */
+const signedAmountSchema = z.union([
+  z.number().int(),
+  boundRefSchema,
+  z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
+]);
+
+const whoseSchema = z.enum(["you", "opponent"]);
+const counterTypeSchema = nameSchema;
+const bind = nameSchema.optional();
+
+const targeted = <K extends string>(kind: K) =>
+  z.strictObject({ kind: z.literal(kind), target: objectRefSchema, bind });
+
+export const exhaustStepSchema = targeted("exhaust") satisfies z.ZodType<StepKinds["exhaust"]>;
+export const readyStepSchema = targeted("ready") satisfies z.ZodType<StepKinds["ready"]>;
+export const stunStepSchema = targeted("stun") satisfies z.ZodType<StepKinds["stun"]>;
+export const buffStepSchema = targeted("buff") satisfies z.ZodType<StepKinds["buff"]>;
+
+export const addCounterStepSchema = z.strictObject({
+  kind: z.literal("addCounter"),
+  target: objectRefSchema,
+  // A Buff has its own step and its own limit (427.1.b).
+  counter: counterTypeSchema.refine((type) => type !== BUFF_COUNTER, "use the buff step"),
+  amount: fixedAmountSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["addCounter"]>;
+
+export const removeCounterStepSchema = z.strictObject({
+  kind: z.literal("removeCounter"),
+  target: objectRefSchema,
+  counter: counterTypeSchema.optional(),
+  amount: fixedAmountSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["removeCounter"]>;
+
+export const spendCounterStepSchema = z.strictObject({
+  kind: z.literal("spendCounter"),
+  target: objectRefSchema,
+  counter: counterTypeSchema.optional(),
+  amount: fixedAmountSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["spendCounter"]>;
+
+export const gainXpStepSchema = z.strictObject({
+  kind: z.literal("gainXp"),
+  amount: fixedAmountSchema,
+  player: whoseSchema.optional(),
+  bind,
+}) satisfies z.ZodType<StepKinds["gainXp"]>;
+
+export const spendXpStepSchema = z.strictObject({
+  kind: z.literal("spendXp"),
+  amount: fixedAmountSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["spendXp"]>;
+
+export const channelStepSchema = z.strictObject({
+  kind: z.literal("channel"),
+  amount: fixedAmountSchema,
+  exhausted: z.boolean().optional(),
+  player: whoseSchema.optional(),
+  bind,
+}) satisfies z.ZodType<StepKinds["channel"]>;
+
+export const giveMightStepSchema = z.strictObject({
+  kind: z.literal("giveMight"),
+  target: objectRefSchema,
+  amount: signedAmountSchema,
+  duration: effectDurationSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["giveMight"]>;
+
+export const grantKeywordStepSchema = z
+  .strictObject({
+    kind: z.literal("grantKeyword"),
+    target: objectRefSchema,
+    keyword: z.enum(KEYWORD_IDS),
+    value: z.union([z.number().int().nonnegative(), z.lazy(() => costSchema)]).optional(),
+    duration: effectDurationSchema.optional(),
+    bind,
+  })
+  .check((ctx) => {
+    // A summing keyword's value is a number (807.2, 809.2, 814.2, 823.2, 831.2).
+    const step = ctx.value as GrantKeywordStep;
+    if (KEYWORDS[step.keyword].stacking === "sum" && typeof step.value === "object") {
+      ctx.issues.push({
+        code: "custom",
+        message: "a summing keyword takes a number, not a cost",
+        path: ["value"],
+        input: step.value,
+      });
+    }
+  }) satisfies z.ZodType<StepKinds["grantKeyword"]>;
+
+export const doubleStepSchema = z.strictObject({
+  kind: z.literal("double"),
+  attribute: z.literal("might"),
+  target: objectRefSchema,
+  duration: effectDurationSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["double"]>;
+
+export const STATUS_STEP_SCHEMAS = [
+  exhaustStepSchema,
+  readyStepSchema,
+  stunStepSchema,
+  buffStepSchema,
+  addCounterStepSchema,
+  removeCounterStepSchema,
+  spendCounterStepSchema,
+  gainXpStepSchema,
+  spendXpStepSchema,
+  channelStepSchema,
+  giveMightStepSchema,
+  grantKeywordStepSchema,
+  doubleStepSchema,
+] as const;

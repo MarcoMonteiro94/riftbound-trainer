@@ -51,6 +51,7 @@ import { locateCard, type CardLocation } from "../zones";
 import type { AbilityZone, PassiveAbility } from "./ability";
 import type { EffectSpec } from "./effect";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
+import { buffProvider } from "./steps/status";
 
 /** The timestamp of an object of the setup: older than any given one. */
 const SETUP_TIMESTAMP = -1;
@@ -230,8 +231,14 @@ export const passiveEffects: EffectProvider = (state, defs) => {
   return effects;
 };
 
-/** The built-in effect providers (#24): the passive abilities. */
-export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([passiveEffects]);
+/**
+ * The built-in effect providers (#24): the passive abilities, then the +1
+ * Might of each Buff (703, `buffProvider`).
+ */
+export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([
+  passiveEffects,
+  buffProvider,
+]);
 
 /**
  * Every continuous effect in play now: `GameState.effects`, then what each
