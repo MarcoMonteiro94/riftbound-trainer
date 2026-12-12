@@ -249,6 +249,24 @@ describe("standardMove: cost and units (144.2, 191.4)", () => {
     expect(rejected(state, moveIntent("p1", [legend], atBf(state, 1)))).toBe("invalid_target");
   });
 
+  it("rejects a gear in the Base", () => {
+    const state = buildState({ p1: { base: ["a-gear"] } });
+    const gear = state.players.p1.base[0]!;
+    expect(rejected(state, moveIntent("p1", [gear], atBf(state, 1)))).toBe("invalid_target");
+  });
+
+  it("a destination rule cannot let a unit move to where it already is", () => {
+    const base = start();
+    const [unit] = unitsInBase(base, "p1");
+    const state = atBattlefield(base, unit!, 0);
+    const anything: StandardMoveRule = () => true;
+    const rules = engineRules({ standardMoveDestinations: [anything] });
+    expect(rejected(state, moveIntent("p1", [unit!], atBf(state, 0)), rules)).toBe(
+      "invalid_location",
+    );
+    expect(rejected(base, moveIntent("p1", [unit!], BASE("p1")), rules)).toBe("invalid_location");
+  });
+
   it("rejects a rune in the Base", () => {
     const state = buildState({ p1: { runes: ["a-rune-fury"] } });
     const rune = state.players.p1.base[0]!;

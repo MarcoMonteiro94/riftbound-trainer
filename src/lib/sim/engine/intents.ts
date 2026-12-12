@@ -117,7 +117,11 @@ export const decideIntent = z.object({
   answer: z.unknown(),
 });
 
-/** A Location (107.1, 197–200): a player's Base or a battlefield, named by its card's instance id. */
+/**
+ * A Location (107.1, 197–200): a player's Base or a battlefield, named by its
+ * card's instance id. Unlike `playLocationSchema` the Base names its seat: a
+ * Move's Destination is spelled out, never defaulted.
+ */
 export const locationSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("base"), seat: seatSchema }),
   z.object({ kind: z.literal("battlefield"), id: cardInstanceIdSchema }),

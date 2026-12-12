@@ -110,8 +110,15 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
   }
   for (const unit of unitIds) {
     const from = assertUnit(state, defs, seat, unit, reject);
+    // A Move goes somewhere else (447): checked here so no rule can let a
+    // unit "move" to where it is, which `moveUnits` treats as an engine bug.
+    const stays =
+      from.kind === destination.kind &&
+      (from.kind === "base"
+        ? from.seat === (destination as typeof from).seat
+        : from.id === (destination as typeof from).id);
     const candidate = { state, defs, seat, unit, from, to: destination };
-    if (!rules.standardMoveDestinations.some((allows) => allows(candidate))) {
+    if (stays || !rules.standardMoveDestinations.some((allows) => allows(candidate))) {
       reject(
         "invalid_location",
         `${unit} cannot Standard Move from ${describe(from)} to ${describe(destination)} (144.4)`,
