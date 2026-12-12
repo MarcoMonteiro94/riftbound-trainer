@@ -105,14 +105,46 @@ export interface PlayerZones {
 }
 
 /**
- * One battlefield of the Battlefield Zone (107.2) and its Facedown Zone
- * (107.3, occupancy of one). Control and topology come in a later issue.
+ * Where a permanent is (197–200): a characteristic of it. The Base is a
+ * Location (107.1); each battlefield is one, named by its card's instance id
+ * (a battlefield never moves, 170, so the id is stable). A Facedown Zone is
+ * not a Location (107.3.e).
+ */
+export type Location =
+  | { readonly kind: "base"; readonly seat: Seat }
+  | { readonly kind: "battlefield"; readonly id: CardInstanceId };
+
+/**
+ * One battlefield of the Battlefield Zone (107.2, 170) with its Facedown Zone
+ * (107.3) and its control (190).
  */
 export interface BattlefieldState {
-  /** The battlefield card itself. */
+  /** The battlefield card itself; its instance id is the battlefield's id. */
   readonly card: CardInstanceId;
+  /** The player who put it in (170). Battlefields are not permanents. */
+  readonly owner: Seat;
+  /**
+   * Who controls the battlefield (190.2), null when uncontrolled. Not the
+   * battlefield card's `controller` field, which is just its owner.
+   */
+  readonly controller: Seat | null;
+  /**
+   * The player who applied the Contested status (190.3), null when not
+   * Contested. Kept for the Cleanup; effects cannot read it (190.3.d).
+   */
+  readonly contestedBy: Seat | null;
+  /** Units at this battlefield (its Location). */
   readonly units: readonly CardInstanceId[];
+  /**
+   * Non-unit permanents at this battlefield (gear, or runes if an effect puts
+   * one there). Nothing is attached yet, so Cleanup step 5 recalls them all
+   * (323.6, 459.1).
+   */
+  readonly gear: readonly CardInstanceId[];
+  /** The Facedown Zone: one card at most (107.3.b), controlled by the battlefield's controller (107.3.c). */
   readonly facedown: CardInstanceId | null;
+  /** Ongoing Showdown or Combat here: always null until Phase 2 adds them. */
+  readonly showdown: null;
 }
 
 /** An item on the chain (108.1). Abilities and full resolution come in a later issue. */
@@ -310,5 +342,23 @@ export type GameEvent =
       readonly unit: CardInstanceId;
       readonly owner: Seat;
       /** Its new id in the Trash. */
+      readonly trashId: CardInstanceId;
+    }
+  /** Cleanup step 4 (323.5): `seat` lost control of `battlefield`. */
+  | {
+      readonly kind: "battlefieldControlLost";
+      readonly battlefield: CardInstanceId;
+      readonly seat: Seat;
+    }
+  /** Cleanup step 5 (323.6): a permanent was recalled to `seat`'s Base (not a Move, 460). */
+  | { readonly kind: "recalled"; readonly card: CardInstanceId; readonly seat: Seat }
+  | {
+      /**
+       * Cleanup step 5a (323.6.a): a Hidden card left `battlefield` for its
+       * owner's Trash. Its facedown id is not given (it was private, 107.3.f).
+       */
+      readonly kind: "hiddenRemoved";
+      readonly battlefield: CardInstanceId;
+      readonly owner: Seat;
       readonly trashId: CardInstanceId;
     };

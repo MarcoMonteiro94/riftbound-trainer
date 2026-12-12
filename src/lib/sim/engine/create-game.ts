@@ -147,12 +147,18 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
     };
   }
   // 113, 487.5: the chosen battlefields enter the Battlefield Zone together.
-  // The card's `controller` is just its owner; who controls the battlefield (from units
-  // there) is tracked by the battlefield control issue, not by this field.
+  // The card's `controller` is just its owner; who controls the battlefield is
+  // `BattlefieldState.controller`, and every battlefield starts uncontrolled,
+  // not Contested and open (170.11.c).
   const battlefields: BattlefieldState[] = SEATS.map((seat) => ({
     card: idOf(layout[seat].battlefield),
+    owner: seat,
+    controller: null,
+    contestedBy: null,
     units: [],
+    gear: [],
     facedown: null,
+    showdown: null,
   }));
 
   const initial: GameState = {

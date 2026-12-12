@@ -36,6 +36,7 @@ export function assertConservation(state: GameState): void {
   state.battlefields.forEach((bf, index) => {
     visit(bf.card, `battlefields[${index}]`);
     for (const id of bf.units) visit(id, `battlefields[${index}].units`);
+    for (const id of bf.gear) visit(id, `battlefields[${index}].gear`);
     if (bf.facedown !== null) visit(bf.facedown, `battlefields[${index}].facedown`);
   });
   state.chain.forEach((item, index) => visit(item.card, `chain[${index}]`));

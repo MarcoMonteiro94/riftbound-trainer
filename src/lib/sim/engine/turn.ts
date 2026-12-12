@@ -215,7 +215,7 @@ function awaken(draft: Draft<GameState>, seat: Seat): void {
   const onBoard: CardInstanceId[] = [
     ...draft.players[seat].base,
     ...draft.players[seat].legendZone,
-    ...draft.battlefields.flatMap((bf) => bf.units),
+    ...draft.battlefields.flatMap((bf) => [...bf.units, ...bf.gear]),
   ];
   let changed = false;
   for (const id of onBoard) {

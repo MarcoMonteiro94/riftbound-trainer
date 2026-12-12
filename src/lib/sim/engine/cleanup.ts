@@ -224,21 +224,64 @@ function killLethalDamage(draft: Draft<GameState>, { defs, events }: CleanupCont
   return lethal.length > 0;
 }
 
-/**
- * 323.5, step 4: players lose control of battlefields they do not occupy, in
- * an Open State with no Showdown or Combat there. Battlefields issue.
- */
-function battlefieldControl(): boolean {
-  return false;
+/** Whether `seat` controls a unit at battlefield `bf`. */
+function hasUnitsAt(state: GameState, bf: GameState["battlefields"][number], seat: Seat): boolean {
+  return bf.units.some((id) => state.cards[id]!.controller === seat);
 }
 
 /**
- * 323.6, step 5: recall gear and runes at battlefields and permanents in a
- * Base other than their controller's; 323.6.a: trash Hidden cards at
- * battlefields their controller does not control. Battlefields issue.
+ * 323.5, step 4 (190.4.c): a player loses control of a battlefield where they
+ * control no units, if the turn is in an Open State (309.2: no chain) and no
+ * Showdown or Combat is ongoing there (none exists before Phase 2).
  */
-function recallAndRemoveHidden(): boolean {
-  return false;
+function battlefieldControl(draft: Draft<GameState>, { events }: CleanupContext): boolean {
+  if (draft.chain.length > 0) return false;
+  let changed = false;
+  for (const bf of draft.battlefields) {
+    const seat = bf.controller;
+    if (seat === null || bf.showdown !== null) continue;
+    if (hasUnitsAt(draft as GameState, bf, seat)) continue;
+    bf.controller = null;
+    events.push({ kind: "battlefieldControlLost", battlefield: bf.card, seat });
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * 323.6, step 5: recall (459.1) the gear and runes at battlefields (none is
+ * attached yet) and the permanents in a Base other than their controller's,
+ * to their controller's Base. A recall is not a Move and keeps damage and
+ * statuses (460), so the card stays the same object. Then 323.6.a (107.3.d):
+ * a Hidden card at a battlefield its controller does not control goes to its
+ * owner's Trash.
+ */
+function recallAndRemoveHidden(draft: Draft<GameState>, { events }: CleanupContext): boolean {
+  const recalls: CardInstanceId[] = [];
+  for (const bf of draft.battlefields) recalls.push(...bf.gear);
+  const seats = Object.keys(draft.players).sort() as Seat[];
+  for (const seat of seats) {
+    for (const id of draft.players[seat].base) {
+      if (draft.cards[id]!.controller !== seat) recalls.push(id);
+    }
+  }
+  for (const card of recalls) {
+    const seat = draft.cards[card]!.controller;
+    moveCard(draft, card, { zone: "base", seat });
+    events.push({ kind: "recalled", card, seat });
+  }
+
+  let hiddenRemoved = false;
+  for (const bf of draft.battlefields) {
+    const hidden = bf.facedown;
+    if (hidden === null) continue;
+    const { owner, controller } = draft.cards[hidden]!;
+    if (bf.controller === controller) continue;
+    const trashId = moveCard(draft, hidden, { zone: "trash", seat: owner });
+    events.push({ kind: "hiddenRemoved", battlefield: bf.card, owner, trashId });
+    hiddenRemoved = true;
+  }
+  return recalls.length > 0 || hiddenRemoved;
 }
 
 /** 323.7, step 6: stage a Showdown at each Contested battlefield with no Combat. Phase 2. */
@@ -251,9 +294,27 @@ function stageCombats(): boolean {
   return false;
 }
 
-/** 323.10, step 8: remove Contested where its applier has no units and nothing is ongoing. Battlefields issue. */
-function removeContested(): boolean {
-  return false;
+/**
+ * 323.10, step 8 (190.3.b.1): remove Contested from each battlefield where
+ * the player who applied it controls no units and no Showdown or Combat is
+ * ongoing. 323.10.a: if that removal leaves units at the battlefield whose
+ * controller does not control it, that controller applies Contested again
+ * (the first such unit in the battlefield's order, so the result is fixed).
+ */
+function removeContested(draft: Draft<GameState>): boolean {
+  let changed = false;
+  for (const bf of draft.battlefields) {
+    const applier = bf.contestedBy;
+    if (applier === null || bf.showdown !== null) continue;
+    if (hasUnitsAt(draft as GameState, bf, applier)) continue;
+    bf.contestedBy = null;
+    changed = true;
+    const challenger = bf.units
+      .map((id) => draft.cards[id]!.controller)
+      .find((seat) => seat !== bf.controller);
+    if (challenger !== undefined) bf.contestedBy = challenger;
+  }
+  return changed;
 }
 
 /** 323.11, step 9: in a Neutral Open State, the Turn Player starts a staged Showdown. Phase 2. */
