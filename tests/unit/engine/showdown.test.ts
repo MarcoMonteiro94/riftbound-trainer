@@ -471,7 +471,7 @@ describe("Two staged Showdowns (323.11)", () => {
     expect(state.players.p1.points).toBe(1);
   });
 
-  it("does not start a Non-Combat Showdown where units of both players are (344.1, 344.2)", () => {
+  it("starts a Combat, not a Non-Combat Showdown, where units of both players are (344.1, 344.2)", () => {
     const state0 = start();
     const p1Unit = unitsInBase(state0, "p1")[0]!;
     const p2Unit = unitsInBase(state0, "p2")[0]!;
@@ -480,8 +480,9 @@ describe("Two staged Showdowns (323.11)", () => {
       placeUnit(draft, p2Unit, { kind: "battlefield", id: draft.battlefields[0]!.card });
     });
     expect(state.battlefields[0]!.contestedBy).toBe("p1");
-    expect(state.battlefields[0]!.staged.showdown).toBe(true);
-    expect(state.showdown).toBeNull();
+    expect(state.battlefields[0]!.staged).toEqual({ showdown: false, combat: false });
+    // Step 9 skipped it; step 10 opened the Combat with a Combat Showdown (463.3).
+    expect(state.showdown?.kind).toBe("combat");
     expect(state.pendingDecision).toBeNull();
     expect(state.chain.priority).toBe("p1");
   });
@@ -494,6 +495,7 @@ describe("Two staged Showdowns (323.11)", () => {
       target.staged.combat = true;
       return true;
     };
+    steps.startCombat = () => false;
     const { state } = inShowdown();
     expect(state.battlefields[0]!.staged).toEqual({ showdown: true, combat: true });
     expect(state.showdown).toBeNull();

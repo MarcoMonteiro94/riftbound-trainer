@@ -23,6 +23,7 @@
 
 import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
+import type { CombatRules } from "./combat";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
 import { passFocusOn } from "./showdown";
@@ -62,6 +63,8 @@ export interface EngineRules {
    * abilities from the board (`layers.ts`). Empty until Phase 3 fills it.
    */
   readonly effectProviders: readonly EffectProvider[];
+  /** The hooks of a Combat (466.2.b, 466.2.d, 467). */
+  readonly combat: CombatRules;
 }
 
 export interface ChainContext {
@@ -316,7 +319,7 @@ export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleCont
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
   for (;;) {
-    events.push(...runTasks(draft, { defs, effectProviders: rules.effectProviders }));
+    events.push(...runTasks(draft, { defs, effectProviders: rules.effectProviders, rules }));
     if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
       break;
     }

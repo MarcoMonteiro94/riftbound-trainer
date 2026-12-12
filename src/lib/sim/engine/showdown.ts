@@ -11,11 +11,13 @@
  * sequence the Showdown ends (347.2.a, 348). A Non-Combat Showdown then gives
  * control of the battlefield to the only player with units there (348.2.a).
  *
- * Combat Showdowns (348.1, 323.13) belong to Combat; "start of showdown"
+ * Combat Showdowns (348.1, 323.13) belong to Combat (`combat.ts`); "start of showdown"
  * effects are Phase 3 (`SHOWDOWN_HOOKS.start`).
  */
 
 import type { Draft } from "immer";
+import type { EngineRules } from "./chain";
+import { closeCombatShowdown } from "./combat";
 import { registerBattlefieldChoice, requestDecision } from "./decisions";
 import { InternalEngineError } from "./errors";
 import { establishControl } from "./scoring";
@@ -34,6 +36,8 @@ export interface ShowdownContext {
   readonly defs: CardDefinitionMap;
   /** Where the Showdown pushes the events it produces. */
   readonly events: GameEvent[];
+  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
+  readonly rules?: EngineRules;
 }
 
 export type ShowdownHook = (
@@ -157,18 +161,19 @@ export function passFocusOn(draft: Draft<GameState>, events: GameEvent[]): void 
 
 /**
  * 347.2: `seat` passes Focus. When every player has passed in sequence the
- * Showdown ends (347.2.a, `endShowdown`); otherwise the next player gains
- * Focus (347.2.b). The caller has checked that `seat` holds Focus with an
- * empty chain.
+ * Showdown closes (347.2.a, `endShowdown`) and this returns true; otherwise
+ * the next player gains Focus (347.2.b). The caller has checked that `seat`
+ * holds Focus with an empty chain.
  */
-export function passFocus(draft: Draft<GameState>, seat: Seat, ctx: ShowdownContext): void {
+export function passFocus(draft: Draft<GameState>, seat: Seat, ctx: ShowdownContext): boolean {
   const showdown = draft.showdown!;
   if (!showdown.focusPasses.includes(seat)) showdown.focusPasses.push(seat);
   if (SEATS.every((s) => showdown.focusPasses.includes(s))) {
     endShowdown(draft, ctx);
-    return;
+    return true;
   }
   passFocusOn(draft, ctx.events);
+  return false;
 }
 
 /* ---------------------------------------------------------------- */
@@ -177,7 +182,7 @@ export function passFocus(draft: Draft<GameState>, seat: Seat, ctx: ShowdownCont
 
 /**
  * 348: every player passed Focus; the Showdown closes. A Combat Showdown goes
- * on with Combat (348.1), which is not supported yet. A Non-Combat one
+ * on with the remaining steps of Combat (348.1, `closeCombatShowdown`). A Non-Combat one
  * (348.2.a): if only one player has units at the battlefield, control is
  * established or re-established there (`establishControl`, which Conquers
  * when that player did not control it, 348.2.a.1), so it stops being
@@ -190,7 +195,8 @@ export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext): void
   if (showdown === null) throw new InternalEngineError("No Showdown to end");
   const battlefield = showdown.battlefield;
   if (showdown.kind === "combat") {
-    throw new InternalEngineError(`Closing the Combat Showdown at ${battlefield} is not supported`);
+    closeCombatShowdown(draft, ctx);
+    return;
   }
   const bf = battlefieldOf(draft, battlefield);
   const present = SEATS.filter((seat) => hasUnitsAt(draft as GameState, bf, seat));
