@@ -408,6 +408,12 @@ describe("Draw Phase and Burn Out (315.4, 432)", () => {
       recycled: 3,
       pointTo: opponentOf(drawer),
     });
+    const burnOut = events.findIndex((e) => e.kind === "burnOut");
+    expect(events[burnOut + 1]).toEqual({
+      kind: "pointsGained",
+      seat: opponentOf(drawer),
+      amount: 1,
+    });
     expect(state.turn.phase).toBe("main");
     assertConservation(state);
   });
@@ -445,6 +451,34 @@ describe("Draw Phase and Burn Out (315.4, 432)", () => {
     expect(after.players[seat].mainDeck).toHaveLength(1);
     expect(after.players[opponentOf(seat)].points).toBe(1);
     expect(events.filter((e) => e.kind === "burnOut")).toHaveLength(1);
+    expect(events.filter((e) => e.kind === "pointsGained")).toEqual([
+      { kind: "pointsGained", seat: opponentOf(seat), amount: 1 },
+    ]);
+  });
+
+  it("a Burn Out that takes the opponent to 8 with the drawer at 7 ends the game in the next Cleanup", () => {
+    const { state: t1 } = startedGame();
+    const drawer = opponentOf(t1.turn.turnPlayer);
+    const winner = opponentOf(drawer);
+    const prepared = produce(emptyDeck(t1, drawer, 0), (draft) => {
+      draft.players[winner].points = 7;
+      draft.players[drawer].points = 7;
+    });
+
+    const { state, events } = endTurn(prepared);
+    expect(state.players[winner].points).toBe(8);
+    expect(state.status).toEqual({ kind: "finished", winner, reason: "victory" });
+    // The Cleanup of the transition out of the Draw Phase: Main never starts.
+    expect(state.turn.phase).toBe("draw");
+    const gained = events.findIndex((e) => e.kind === "pointsGained");
+    expect(events.slice(gained)).toEqual([
+      { kind: "pointsGained", seat: winner, amount: 1 },
+      { kind: "cleanup", special: null, reasons: ["phaseTransition"] },
+      { kind: "gameEnded", winner, reason: "victory" },
+    ]);
+    expect(state.pendingTasks).toEqual([]);
+    expect(rejectionCode(state, { type: "endTurn", seat: drawer })).toBe("game_over");
+    expect(rejectionCode(state, { type: "concede", seat: drawer })).toBe("game_over");
   });
 });
 

@@ -8,6 +8,7 @@ import { assertPriority, passPriority as passChainPriority } from "./chain";
 import { decisionKind } from "./decisions";
 import { drawCards, recycle } from "./deck";
 import { playCard } from "./play";
+import { winGame } from "./points";
 import { activateRuneAbility } from "./rune-abilities";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
@@ -33,11 +34,8 @@ export type Reducer<T extends IntentType> = (
 
 /** 650–651.1: the conceding player leaves; in 1v1 the other player wins. */
 export const concede: Reducer<"concede"> = (draft, intent) => {
-  const winner = opponentOf(intent.seat);
-  draft.status = { kind: "finished", winner, reason: "concede" };
-  // Nothing is left to decide in a finished match.
-  draft.pendingDecision = null;
-  return [{ kind: "gameEnded", winner, reason: "concede" }];
+  // Nothing is left to decide or run in a finished match (196).
+  return [winGame(draft, opponentOf(intent.seat), "concede")];
 };
 
 /**

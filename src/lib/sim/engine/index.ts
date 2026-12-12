@@ -15,6 +15,7 @@ export { drawCards, recycle } from "./deck";
 export { createGame } from "./create-game";
 export * from "./projection";
 export * from "./cleanup";
+export * from "./points";
 export * from "./chain";
 export * from "./turn";
 export * from "./query";

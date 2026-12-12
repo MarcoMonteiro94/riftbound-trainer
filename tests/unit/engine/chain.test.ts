@@ -30,7 +30,7 @@ import { DEFS, makeState } from "./fixtures";
 /*  Fake chain items                                                */
 /* ---------------------------------------------------------------- */
 
-/** Each resolved fake item adds its label to the controller's points, as a visible effect. */
+/** Each resolved fake item adds points to its controller (below the Victory Score), as a visible effect. */
 const resolvedLog: string[] = [];
 let unregister: (() => void)[] = [];
 
@@ -48,7 +48,7 @@ beforeEach(() => {
       resolve: (draft, item) => {
         resolvedLog.push(String(item.payload.label));
         // A unit-like item resolves onto the board (its controller's Base).
-        draft.players[item.controller].points += 10;
+        draft.players[item.controller].points += 5;
       },
     }),
     registerChainItemType("fakeReentrant", {
@@ -269,7 +269,7 @@ describe("passPriority, Pass and Resolve (338–340)", () => {
   it("resolves a unit-like item right after it is finalized, without passing Priority (337.2)", () => {
     const { state } = add(makeState(), fake("p1", "U", "fakeUnit"));
     expect(resolvedLog).toEqual(["U"]);
-    expect(state.players.p1.points).toBe(10);
+    expect(state.players.p1.points).toBe(5);
     expect(state.chain.items).toEqual([]);
     expect(turnState(state).open).toBe(true);
     expect(state.chain.priority).toBe("p1");
