@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-import { DOMAINS, type CostExpr, type PowerSymbol } from "@/lib/sim/engine";
+import { POWER_SYMBOLS, type CostExpr, type PowerSymbol } from "@/lib/sim/engine";
 
 import { objectFilterSchema } from "./filter";
 import { nameSchema } from "./primitives";
 
-export const powerSymbolSchema = z.enum([...DOMAINS, "C", "A"]) satisfies z.ZodType<PowerSymbol>;
+export const powerSymbolSchema = z.enum(POWER_SYMBOLS) satisfies z.ZodType<PowerSymbol>;
 
 export const costSchema = z.strictObject({
   energy: z.number().int().nonnegative().optional(),

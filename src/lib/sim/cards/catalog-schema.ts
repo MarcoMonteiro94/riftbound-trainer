@@ -9,7 +9,7 @@
  */
 
 import { z } from "zod";
-import { CARD_TYPES, DOMAINS, type KeywordId } from "@/lib/sim/engine";
+import { CARD_TYPES, DOMAINS, POWER_SYMBOLS, type KeywordId } from "@/lib/sim/engine";
 
 export const SUPERTYPES = ["champion", "signature", "basic", "token"] as const;
 export type Supertype = (typeof SUPERTYPES)[number];
@@ -106,7 +106,7 @@ export const catalogSchema = z.array(catalogCardSchema);
  *   riftbound_id of the printing the catalog follows.
  */
 export const cardOverridesSchema = z.strictObject({
-  powerCost: z.record(z.string(), z.array(z.enum([...DOMAINS, "C", "A"])).min(1)),
+  powerCost: z.record(z.string(), z.array(z.enum(POWER_SYMBOLS)).min(1)),
   textSource: z.record(z.string(), z.string().min(1)),
 });
 export type CardOverrides = z.infer<typeof cardOverridesSchema>;

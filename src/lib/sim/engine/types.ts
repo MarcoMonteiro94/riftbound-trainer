@@ -42,7 +42,7 @@ export const DOMAIN_SYMBOLS: Readonly<Record<Domain, string>> = {
 export type PowerSymbol = Domain | "C" | "A";
 
 /** Every Power symbol, domains first in `DOMAINS` order. */
-export const POWER_SYMBOLS: readonly PowerSymbol[] = [...DOMAINS, "C", "A"];
+export const POWER_SYMBOLS = [...DOMAINS, "C", "A"] as const satisfies readonly PowerSymbol[];
 
 /* ---------------------------------------------------------------- */
 /*  Cards                                                           */
