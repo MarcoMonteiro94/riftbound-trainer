@@ -1,0 +1,61 @@
+/**
+ * Expected failures of the engine.
+ *
+ * An illegal intent is an ordinary outcome, not a bug: the UI shows the reason
+ * and the state is left untouched. Each rejection carries a stable `code` so
+ * tests and the UI can match on it without parsing messages. Later issues add
+ * codes as they add intents.
+ */
+
+export const ILLEGAL_INTENT_CODES = [
+  /** The intent does not match `intentSchema`. */
+  "invalid_intent",
+  /** `expectedSeq` is not the current `GameState.seq`. */
+  "stale_seq",
+  /** The match has finished; nothing more can happen. */
+  "game_over",
+  "game_not_started",
+  "not_your_turn",
+  "invalid_phase",
+  "card_not_found",
+  "invalid_target",
+] as const;
+
+export type IllegalIntentCode = (typeof ILLEGAL_INTENT_CODES)[number];
+
+export class IllegalIntentError extends Error {
+  readonly code: IllegalIntentCode;
+  /** The intent as submitted, for diagnostics and reproducible reports. */
+  readonly intent: unknown;
+
+  constructor(code: IllegalIntentCode, message: string, intent: unknown) {
+    super(message);
+    this.name = "IllegalIntentError";
+    this.code = code;
+    this.intent = intent;
+  }
+}
+
+export function isIllegalIntentError(error: unknown): error is IllegalIntentError {
+  return error instanceof IllegalIntentError;
+}
+
+/**
+ * The state broke an engine invariant (a card in two zones, an orphan id).
+ * Always an engine bug, never a rejected move.
+ */
+export class ConservationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConservationError";
+  }
+}
+
+/** Throws the rejection for the intent being applied. */
+export type Reject = (code: IllegalIntentCode, message: string) => never;
+
+export function rejecter(rawIntent: unknown): Reject {
+  return (code, message) => {
+    throw new IllegalIntentError(code, message, rawIntent);
+  };
+}
