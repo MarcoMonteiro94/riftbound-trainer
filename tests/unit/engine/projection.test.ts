@@ -32,7 +32,16 @@ function richState(seed = 42): GameState {
   let next = base.nextInstance;
   const add = (defId: string, owner: Seat, controller: Seat = owner): CardInstanceId => {
     const cid = id(`c${next++}`);
-    cards[cid] = { id: cid, defId, owner, controller, exhausted: false, damage: 0 };
+    cards[cid] = {
+      id: cid,
+      defId,
+      owner,
+      controller,
+      exhausted: false,
+      damage: 0,
+      damageBy: {},
+      lastDamage: null,
+    };
     return cid;
   };
   const extend = (seat: Seat): PlayerZones => {

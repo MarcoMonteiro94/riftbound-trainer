@@ -1,0 +1,268 @@
+/**
+ * Deal, Heal and Kill (418, 419, 429).
+ *
+ * - `dealDamage` marks damage on units (418), each hit through
+ *   `perform(dealDamage)` so replacement effects (Prevent, Bonus Damage,
+ *   Phase 3) can change it. Only a final amount of 1 or more is marked
+ *   (418.1.e.1): damage fully prevented counts as not dealt (438.4). Each
+ *   marked hit records the responsible player (142.3.b) and the last damage
+ *   (`lastDamage`) for the kill attribution of 429.5.c.
+ * - `healUnits` removes all damage from units (419).
+ * - `killUnits` kills units by instruction (429.1) or for lethal damage
+ *   (429.2, from the Cleanup), each through `perform(kill)`. Right before the
+ *   unit leaves the board the `ON_DEATH_HOOKS` run, with the unit still there
+ *   (429.1.a.1.b: Deathknell, Phase 3). A kill moves the unit from the board
+ *   to its owner's Trash; it is not a Move (429.3) and the unit becomes a new
+ *   object (124).
+ *
+ * The executors (`markDamage`, `executeKill`, `executeRecall`) are what
+ * `perform` runs once no replacement applies; nothing else calls them.
+ *
+ * These functions do not mark a Cleanup: the action that deals or kills does
+ * (a resolving Chain Item already marks one when it leaves the chain, 319.5),
+ * and the Cleanup itself kills through `killUnits`.
+ *
+ * Simultaneity (418.1.c): the hits of one `dealDamage` call run one after the
+ * other through `perform`, but no Cleanup runs between them, so every unit
+ * dealt lethal damage by one call dies in the same Cleanup.
+ */
+
+import type { Draft } from "immer";
+import { InternalEngineError } from "./errors";
+import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
+import type { CardInstanceId, DamageInfo, GameEvent, GameState, KillCause, Seat } from "./types";
+import { moveCard } from "./zones";
+
+/* ---------------------------------------------------------------- */
+/*  Deal                                                            */
+/* ---------------------------------------------------------------- */
+
+/** Damage to one unit. */
+export interface DamageHit {
+  readonly unit: CardInstanceId;
+  readonly amount: number;
+}
+
+export interface DealDamageOptions {
+  /** The object dealing it (418.6.a); null when none applies. */
+  readonly source: CardInstanceId | null;
+  /** The player responsible for the Deal, who marks the damage (142.3.a, 418.6.b.4). */
+  readonly responsible: Seat;
+  /** Combat damage (418.6.c). Default false. */
+  readonly combat?: boolean;
+}
+
+/**
+ * Deal damage to units, all as one action (418.1.b–c). Hits on the same unit
+ * add up into one instance (418.8). A hit of 0 or less deals nothing and is
+ * not performed (418.1.e). Throws `InternalEngineError` for a non-integer
+ * amount or a target that is not a unit on the board. Returns the hits that
+ * were actually marked, after replacements.
+ */
+export function dealDamage(
+  draft: Draft<GameState>,
+  hits: readonly DamageHit[],
+  options: DealDamageOptions,
+  events?: GameEvent[],
+): DamageHit[] {
+  const merged = new Map<CardInstanceId, number>();
+  for (const { unit, amount } of hits) {
+    if (!Number.isInteger(amount)) {
+      throw new InternalEngineError(`dealDamage: amount ${amount} for ${unit} is not an integer`);
+    }
+    assertUnitOnBoard(draft, unit, "dealDamage");
+    merged.set(unit, (merged.get(unit) ?? 0) + amount);
+  }
+  const ctx: PerformContext = { events };
+  const marked: DamageHit[] = [];
+  for (const [unit, amount] of merged) {
+    if (amount < 1) continue;
+    const executed = perform(
+      draft,
+      {
+        kind: "dealDamage",
+        target: unit,
+        amount,
+        source: options.source,
+        responsible: options.responsible,
+        combat: options.combat ?? false,
+      },
+      ctx,
+    );
+    marked.push(...markedHits(executed));
+  }
+  return marked;
+}
+
+function markedHits(executed: readonly ExecutedEvent[]): DamageHit[] {
+  return executed.flatMap(({ event, cards }) =>
+    event.kind === "dealDamage" && cards.length > 0
+      ? [{ unit: event.target, amount: event.amount }]
+      : [],
+  );
+}
+
+/**
+ * Executor of a performed `dealDamage`: mark `amount` on `target` if it is
+ * 1 or more and the target is still a unit on the board. Returns `[target]`
+ * when marked, `[]` otherwise.
+ */
+export function markDamage(
+  draft: Draft<GameState>,
+  target: CardInstanceId,
+  amount: number,
+  info: DamageInfo,
+  events?: GameEvent[],
+): CardInstanceId[] {
+  // 418.1.e.1, 438.4: only valid damage (an integer of 1 or more) is dealt.
+  if (!Number.isInteger(amount) || amount < 1 || !isOnBoard(draft, target)) return [];
+  const unit = draft.cards[target]!;
+  unit.damage += amount;
+  unit.damageBy[info.responsible] = (unit.damageBy[info.responsible] ?? 0) + amount;
+  unit.lastDamage = { ...info };
+  events?.push({ kind: "damageDealt", target, amount, ...info });
+  return [target];
+}
+
+/* ---------------------------------------------------------------- */
+/*  Heal                                                            */
+/* ---------------------------------------------------------------- */
+
+/**
+ * Heal units: remove all their damage (419), with the responsibility and the
+ * last-damage record. All at once (419.2); one `unitsHealed` event with the
+ * units that had damage. Returns them.
+ */
+export function healUnits(
+  draft: Draft<GameState>,
+  ids: readonly CardInstanceId[],
+  events?: GameEvent[],
+): CardInstanceId[] {
+  const healed: CardInstanceId[] = [];
+  for (const id of ids) {
+    const unit = Object.hasOwn(draft.cards, id) ? draft.cards[id] : undefined;
+    if (!unit) throw new InternalEngineError(`healUnits: unknown card ${id}`);
+    const clean =
+      unit.damage === 0 && unit.lastDamage === null && Object.keys(unit.damageBy).length === 0;
+    if (clean) continue;
+    unit.damage = 0;
+    unit.damageBy = {};
+    unit.lastDamage = null;
+    healed.push(id);
+  }
+  if (healed.length > 0) events?.push({ kind: "unitsHealed", units: healed });
+  return healed;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Kill                                                            */
+/* ---------------------------------------------------------------- */
+
+/** A unit about to die: what a death hook sees (429.1.a.1.b). */
+export interface Death {
+  readonly unit: CardInstanceId;
+  readonly cause: KillCause;
+  readonly attributedTo: CardInstanceId | null;
+}
+
+/**
+ * Runs right before a dying unit leaves the board, with the unit still there,
+ * so a "when this dies" ability can read it (429.1.a.1.b). Must not move it.
+ */
+export type DeathHook = (draft: Draft<GameState>, death: Death, events?: GameEvent[]) => void;
+
+/**
+ * The death hooks, in order. Empty: Deathknell (Phase 3) is added here. Only
+ * the engine and its tests should change it.
+ */
+export const ON_DEATH_HOOKS: DeathHook[] = [];
+
+export interface KillOptions {
+  readonly cause: KillCause;
+  /** The spell or ability that kills (429.5), or the source of the lethal damage. */
+  readonly attributedTo: CardInstanceId | null;
+}
+
+/**
+ * Kill units (429): each through `perform(kill)`, in the given order. Throws
+ * `InternalEngineError` for a card that is not a unit on the board. Returns
+ * the new Trash ids of the units that died.
+ */
+export function killUnits(
+  draft: Draft<GameState>,
+  ids: readonly CardInstanceId[],
+  options: KillOptions,
+  events?: GameEvent[],
+): CardInstanceId[] {
+  for (const id of ids) assertUnitOnBoard(draft, id, "killUnits");
+  const ctx: PerformContext = { events };
+  const trashed: CardInstanceId[] = [];
+  for (const unit of new Set(ids)) {
+    const executed = perform(
+      draft,
+      { kind: "kill", unit, cause: options.cause, attributedTo: options.attributedTo },
+      ctx,
+    );
+    for (const { event, cards } of executed) {
+      if (event.kind === "kill") trashed.push(...cards);
+    }
+  }
+  return trashed;
+}
+
+/**
+ * Executor of a performed `kill`: run the death hooks with the unit still on
+ * the board, then put it in its owner's Trash. Nothing happens if the unit
+ * already left the board. Returns `[trashId]`, or `[]`.
+ */
+export function executeKill(
+  draft: Draft<GameState>,
+  death: Death,
+  events?: GameEvent[],
+): CardInstanceId[] {
+  if (!isOnBoard(draft, death.unit)) return [];
+  for (const hook of ON_DEATH_HOOKS) hook(draft, death, events);
+  if (!isOnBoard(draft, death.unit)) {
+    throw new InternalEngineError(`executeKill: a death hook moved ${death.unit}`);
+  }
+  const owner = draft.cards[death.unit]!.owner;
+  const trashId = moveCard(draft, death.unit, { zone: "trash", seat: owner });
+  events?.push({ kind: "unitKilled", owner, trashId, ...death });
+  return [trashId];
+}
+
+/**
+ * Executor of a performed `recall` (459.1): put a permanent on the board in
+ * its controller's Base. Not a Move; it keeps its damage (460). Nothing
+ * happens if it is off the board or already there.
+ */
+export function executeRecall(
+  draft: Draft<GameState>,
+  card: CardInstanceId,
+  events?: GameEvent[],
+): CardInstanceId[] {
+  if (!isOnBoard(draft, card)) return [];
+  const seat = draft.cards[card]!.controller;
+  if (draft.players[seat].base.includes(card)) return [];
+  moveCard(draft, card, { zone: "base", seat });
+  events?.push({ kind: "recalled", card, seat });
+  return [card];
+}
+
+/* ---------------------------------------------------------------- */
+/*  Helpers                                                         */
+/* ---------------------------------------------------------------- */
+
+/** Whether `id` is in a Base or at a battlefield (as a unit or gear). */
+export function isOnBoard(state: GameState, id: CardInstanceId): boolean {
+  return (
+    Object.values(state.players).some((player) => player.base.includes(id)) ||
+    state.battlefields.some((bf) => bf.units.includes(id) || bf.gear.includes(id))
+  );
+}
+
+function assertUnitOnBoard(state: GameState, id: CardInstanceId, where: string): void {
+  if (!Object.hasOwn(state.cards, id) || !isOnBoard(state, id)) {
+    throw new InternalEngineError(`${where}: ${id} is not on the board`);
+  }
+}

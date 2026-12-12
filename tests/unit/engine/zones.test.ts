@@ -65,6 +65,8 @@ describe("zones", () => {
         controller: "p1",
         exhausted: false,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       });
       expect(state.players.p1.hand).toEqual([]);
       expect(state.players.p1.base).toContain(newId);
@@ -86,6 +88,8 @@ describe("zones", () => {
         controller: "p1",
         exhausted: false,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       });
       expect(state.players.p1.trash).toEqual([newId]);
       assertConservation(state);

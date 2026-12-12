@@ -20,6 +20,7 @@
  */
 
 import type { Draft } from "immer";
+import { healUnits as heal, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
 import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
@@ -241,18 +242,19 @@ function combatDesignations(): boolean {
 }
 
 /**
- * 323.4, step 3a: every unit with lethal damage (142.4.b) is killed and placed
- * in its owner's Trash (124: a new object). All lethal units are found first
- * and then killed, so the order of kills does not change which units die.
- * Read as a Kill (429) for future Deathknell triggers (Phase 3).
+ * 323.4, step 3a: every unit with lethal damage (142.4.b) is killed (429.2)
+ * through `killUnits`, into its owner's Trash (124: a new object). All lethal
+ * units are found first and then killed, so the order of kills does not
+ * change which units die. Each kill is attributed to the source of the last
+ * damage marked on the unit (429.5.c; with Combat damage, its unit source,
+ * 429.5.c.2).
  */
 function killLethalDamage(draft: Draft<GameState>, { defs, events }: CleanupContext): boolean {
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, defs, id));
   for (const unit of lethal) {
-    const owner = draft.cards[unit]!.owner;
-    const trashId = moveCard(draft, unit, { zone: "trash", seat: owner });
-    events.push({ kind: "unitKilled", unit, owner, trashId });
+    const attributedTo = draft.cards[unit]!.lastDamage?.source ?? null;
+    killUnits(draft, [unit], { cause: "lethal", attributedTo }, events);
   }
   return lethal.length > 0;
 }
@@ -378,17 +380,9 @@ export const CLEANUP_STEPS = {
 /*  Extra steps of the Ending Special Cleanup (317.2)               */
 /* ---------------------------------------------------------------- */
 
-/** 317.2.b, step 3c: heal all units (their damage goes to 0). */
-function healUnits(draft: Draft<GameState>, { defs }: CleanupContext): boolean {
-  let changed = false;
-  for (const id of unitsOnBoard(draft as GameState, defs)) {
-    const instance = draft.cards[id]!;
-    if (instance.damage !== 0) {
-      instance.damage = 0;
-      changed = true;
-    }
-  }
-  return changed;
+/** 317.2.b, step 3c: heal all units (419: their damage goes to 0). */
+function healUnits(draft: Draft<GameState>, { defs, events }: CleanupContext): boolean {
+  return heal(draft, unitsOnBoard(draft as GameState, defs), events).length > 0;
 }
 
 /**

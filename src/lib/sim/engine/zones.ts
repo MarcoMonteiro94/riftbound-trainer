@@ -234,6 +234,8 @@ export function moveCard(
       controller,
       exhausted: false,
       damage: 0,
+      damageBy: {},
+      lastDamage: null,
     };
     delete draft.cards[id];
     draft.cards[movedId] = renewed;

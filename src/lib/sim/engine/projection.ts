@@ -262,12 +262,29 @@ export function projectState(state: GameState, viewer: Seat): GameState {
           controller: zone.controller,
           exhausted: false,
           damage: 0,
+          damageBy: {},
+          lastDamage: null,
         },
       ]);
     }
   }
+  const relabel = relabeler(view);
   const cards: Record<CardInstanceId, CardInstance> = {};
-  for (const [cid, card] of entries.sort(([a], [b]) => byId(a, b))) cards[cid] = card;
+  for (const [cid, card] of entries.sort(([a], [b]) => byId(a, b))) {
+    // Damage marks are public; a last-damage source that is now hidden or
+    // retired is relabelled like any other reference.
+    cards[cid] =
+      card.lastDamage === null
+        ? card
+        : {
+            ...card,
+            lastDamage: mapCardIds(
+              card.lastDamage,
+              view.allIds,
+              relabel,
+            ) as CardInstance["lastDamage"],
+          };
+  }
 
   const players = Object.fromEntries(
     SEATS.map((seat) => [seat, projectPlayer(state, seat, view)]),
@@ -303,7 +320,7 @@ export function projectState(state: GameState, viewer: Seat): GameState {
       nextInstance: 0,
     },
     view.allIds,
-    relabeler(view),
+    relabel,
   ) as GameState;
   return { ...swept, cards };
 }
