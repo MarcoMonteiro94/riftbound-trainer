@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   applyIntent,
   canonicalPayment,
   checkIntent,
   createGame,
+  decisionId,
   legalIntents,
+  registerBattlefieldChoice,
   validUnitPlayLocations,
   type CardDefinitionMap,
   type PlayLocation,
@@ -63,6 +65,36 @@ describe("legalIntents in setup", () => {
     const state = applyIntent(buildState(), { type: "concede", seat: "p1" }, DEFS).state;
     expect(legalIntents(state, "p1", DEFS)).toEqual([]);
     expect(legalIntents(state, "p2", DEFS)).toEqual([]);
+  });
+});
+
+describe("legalIntents with a pending decision (333–335, 412)", () => {
+  const off = registerBattlefieldChoice("legalIntentsTest", () => {});
+  afterAll(off);
+  const base = buildState();
+  const [bf1, bf2] = base.battlefields.map((bf) => bf.card);
+  const state: GameState = {
+    ...base,
+    chain: { ...base.chain, priority: null },
+    pendingDecision: {
+      id: decisionId("dc99"),
+      seat: "p1",
+      kind: "chooseBattlefield",
+      options: [bf1!, bf2!],
+      resume: { purpose: "legalIntentsTest" },
+    },
+  };
+
+  it("offers the deciding seat one decide per option, and concede", () => {
+    expect(expectAllAccepted(state, "p1")).toEqual([
+      { type: "decide", seat: "p1", decisionId: "dc99", answer: bf1 },
+      { type: "decide", seat: "p1", decisionId: "dc99", answer: bf2 },
+      { type: "concede", seat: "p1" },
+    ]);
+  });
+
+  it("offers the other seat only concede", () => {
+    expect(expectAllAccepted(state, "p2")).toEqual([{ type: "concede", seat: "p2" }]);
   });
 });
 

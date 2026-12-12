@@ -83,7 +83,7 @@ export function buildState(options: BuildOptions = {}): GameState {
     units: [],
     gear: [],
     facedown: null,
-    showdown: null,
+    staged: { showdown: false, combat: false },
   }));
 
   const number = options.turn ?? 1;
@@ -96,6 +96,7 @@ export function buildState(options: BuildOptions = {}): GameState {
     battlefields,
     chain: { items: [], priority: turnPlayer, passes: [] },
     pendingTasks: [],
+    pendingDecision: null,
     resolving: false,
     runePools: { p1: emptyRunePool(), p2: emptyRunePool() },
     turn: {
@@ -112,6 +113,8 @@ export function buildState(options: BuildOptions = {}): GameState {
     },
     status: { kind: "playing" },
     victoryScore: 8,
+    showdown: null,
+    scoredThisTurn: { p1: [], p2: [] },
   };
   assertConservation(state);
   return state;

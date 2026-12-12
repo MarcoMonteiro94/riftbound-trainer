@@ -7,10 +7,11 @@
  * a mulligan is a Limited Action made when the game asks for it (117). With a
  * chain the state is Closed and only Reactions may be played (309.1.a, 159.2);
  * the Turn Player ends the turn in a Neutral Open State (316.9); a player may
- * concede at any time (650). The candidates below mirror these checks only to
+ * concede at any time (650); while a decision is pending only the deciding
+ * seat's `decide` and `concede` are accepted (333–335, 412). The candidates below mirror these checks only to
  * skip work: the reducers remain the authority.
  *
- * Pure and deterministic, with a fixed order: mulligan, startGame,
+ * Pure and deterministic, with a fixed order: decide, mulligan, startGame,
  * passPriority, endTurn, playCard, activateRune, concede. A `playCard`
  * carries one payment: the canonical one of `canonicalPayment`, not every
  * combination of runes. Intents never carry `expectedSeq`.
@@ -35,12 +36,29 @@ import {
 export function legalIntents(state: GameState, seat: Seat, defs: CardDefinitionMap): IntentInput[] {
   if (state.status.kind === "finished") return [];
   const candidates: IntentInput[] = [
+    ...decideCandidates(state, seat),
     ...mulliganCandidates(state, seat),
     ...startGameCandidates(state, seat),
     ...priorityCandidates(state, seat, defs),
     { type: "concede", seat },
   ];
   return candidates.filter((intent) => checkIntent(state, intent, defs).ok);
+}
+
+/**
+ * 412: the deciding seat answers a pending decision with one of its options.
+ * Kinds whose options describe the choice instead of listing the answers (a
+ * damage split) are not enumerated here; the UI or bot builds that answer.
+ */
+function decideCandidates(state: GameState, seat: Seat): IntentInput[] {
+  const decision = state.pendingDecision;
+  if (decision === null || decision.seat !== seat) return [];
+  return decision.options.map((answer) => ({
+    type: "decide",
+    seat,
+    decisionId: decision.id,
+    answer,
+  }));
 }
 
 /** 117.1: every subset of 0 to 2 hand cards, smallest first, in hand order. */
