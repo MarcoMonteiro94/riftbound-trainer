@@ -10,7 +10,7 @@ import {
   markCleanup,
   placeUnit,
   pushPending,
-  registerChainItemType,
+  engineRules,
   settleChain,
   turnState,
   type CardDefinitionMap,
@@ -25,6 +25,23 @@ import { DECK_DEFS } from "./fixtures/decks";
 import { buildState } from "./fixtures/build-state";
 
 /** The deck definitions plus free Action, Reaction and no-keyword spells. */
+/** Test Chain Item types: a trigger with no effect, and an item whose resolution adds one. */
+const RULES = engineRules({
+  itemTypes: {
+    testTrigger: { resolve: () => {} },
+    spawnTrigger: {
+      resolve: (draft, item) => {
+        pushPending(draft, {
+          kind: "ability",
+          controller: item.controller,
+          payload: { type: "testTrigger" },
+          origin: "triggered",
+        });
+      },
+    },
+  },
+});
+
 const DEFS: CardDefinitionMap = {
   ...DECK_DEFS,
   "t-action": {
@@ -89,7 +106,7 @@ function effect(
   let events: GameEvent[] = [];
   const next = produce(state, (draft) => {
     fn(draft);
-    events = settleChain(draft, { defs: DEFS });
+    events = settleChain(draft, { defs: DEFS, rules: RULES });
   });
   assertConservation(next);
   return { state: next, events };
@@ -103,7 +120,7 @@ function move(state: GameState, seat: Seat, unit: CardInstanceId, index = 0) {
 }
 
 function act(state: GameState, intent: IntentInput) {
-  const result = applyIntent(state, intent, DEFS);
+  const result = applyIntent(state, intent, DEFS, RULES);
   return result;
 }
 
@@ -298,28 +315,58 @@ describe("passFocus and the end of a Non-Combat Showdown (347–348.2)", () => {
     expect(state.chain.priority).toBe("p2");
   });
 
-  it("Focus does not pass when the chain was opened by a triggered ability (346.1)", () => {
-    const unregister = registerChainItemType("testTrigger", { resolve: () => {} });
-    try {
+  /** An ability item of `type` added by an effect, with `origin`. */
+  function addAbility(
+    state: GameState,
+    controller: Seat,
+    type: string,
+    origin?: "triggered" | "add",
+  ): GameState {
+    return effect(state, (draft) => {
+      pushPending(draft, {
+        kind: "ability",
+        controller,
+        payload: { type },
+        ...(origin === undefined ? {} : { origin }),
+      });
+    }).state;
+  }
+
+  it.each(["triggered", "add"] as const)(
+    "Focus does not pass when a %s ability opened the chain (346.1), nor does the pass sequence restart",
+    (origin) => {
       let { state } = inShowdown();
-      state = effect(state, (draft) => {
-        pushPending(draft, {
-          kind: "ability",
-          controller: "p2",
-          payload: { type: "testTrigger" },
-          origin: "triggered",
-        });
-      }).state;
-      expect(state.chain.items[0]!.origin).toBe("triggered");
-      expect(state.chain.priority).toBe("p2");
-      state = passPriority(state, "p2").state;
+      state = passFocus(state, "p1").state;
+      expect(state.showdown?.focusPasses).toEqual(["p1"]);
+      state = addAbility(state, "p1", "testTrigger", origin);
+      expect(state.chain.items[0]!.origin).toBe(origin);
+      expect(state.chain.openedBy).toBe(origin);
+      expect(state.showdown?.focusPasses).toEqual(["p1"]);
       state = passPriority(state, "p1").state;
+      state = passPriority(state, "p2").state;
       expect(state.chain.items).toHaveLength(0);
-      expect(state.showdown?.focus).toBe("p1");
-      expect(state.chain.priority).toBe("p1");
-    } finally {
-      unregister();
-    }
+      expect(state.chain.openedBy).toBeUndefined();
+      expect(state.showdown?.focus).toBe("p2");
+      expect(state.chain.priority).toBe("p2");
+      // p1's pass still counts: p2's pass ends the Showdown.
+      state = passFocus(state, "p2").state;
+      expect(state.showdown).toBeNull();
+    },
+  );
+
+  it("Focus passes when a played item opened the chain, even if a trigger resolves last (346)", () => {
+    let { state } = inShowdown();
+    state = addAbility(state, "p1", "spawnTrigger");
+    expect(state.chain.openedBy).toBeUndefined();
+    state = passPriority(state, "p1").state;
+    state = passPriority(state, "p2").state;
+    // The spawned trigger is now the only item.
+    expect(state.chain.items).toHaveLength(1);
+    expect(state.chain.items[0]!.origin).toBe("triggered");
+    state = passPriority(state, "p1").state;
+    state = passPriority(state, "p2").state;
+    expect(state.chain.items).toHaveLength(0);
+    expect(state.showdown?.focus).toBe("p2");
   });
 });
 
@@ -362,17 +409,17 @@ describe("Timing and actions during a Showdown (308.1.a, 343.1, 316.9)", () => {
   });
 
   it("rejects a standard move during a Showdown", () => {
-    // `standardMove` (#32) is not in the engine yet: any intent of that type is
-    // rejected. #32 must keep it rejected in a Showdown State (316.5.b).
+    // TODO(#32): `standardMove` is not in the engine yet, so the schema rejects
+    // it. #32 must keep it rejected in a Showdown State (316.5.b) and replace
+    // this with its own code.
     const { state, unit } = inShowdown();
-    expect(() =>
-      act(state, {
-        type: "standardMove",
-        seat: "p1",
-        units: [unit],
-        to: { kind: "base" },
-      } as unknown as IntentInput),
-    ).toThrow(IllegalIntentError);
+    const move = {
+      type: "standardMove",
+      seat: "p1",
+      units: [unit],
+      to: { kind: "base" },
+    } as unknown as IntentInput;
+    expect(rejection(() => act(state, move)).code).toBe("invalid_intent");
   });
 
   it("rejects passPriority with an empty chain", () => {
@@ -422,6 +469,21 @@ describe("Two staged Showdowns (323.11)", () => {
     expect(state.showdown?.battlefield).toBe(bf(state, 0));
     expect(state.pendingDecision).toBeNull();
     expect(state.players.p1.points).toBe(1);
+  });
+
+  it("does not start a Non-Combat Showdown where units of both players are (344.1, 344.2)", () => {
+    const state0 = start();
+    const p1Unit = unitsInBase(state0, "p1")[0]!;
+    const p2Unit = unitsInBase(state0, "p2")[0]!;
+    const { state } = effect(state0, (draft) => {
+      placeUnit(draft, p1Unit, { kind: "battlefield", id: draft.battlefields[0]!.card });
+      placeUnit(draft, p2Unit, { kind: "battlefield", id: draft.battlefields[0]!.card });
+    });
+    expect(state.battlefields[0]!.contestedBy).toBe("p1");
+    expect(state.battlefields[0]!.staged.showdown).toBe(true);
+    expect(state.showdown).toBeNull();
+    expect(state.pendingDecision).toBeNull();
+    expect(state.chain.priority).toBe("p1");
   });
 
   it("does not start a Showdown at a battlefield with a Combat staged", () => {

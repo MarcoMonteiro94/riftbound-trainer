@@ -43,16 +43,12 @@ export type ShowdownHook = (
 ) => void;
 
 /**
- * Hooks around a Showdown, always called through this object so tests and
- * later issues can replace them. `start`: "start of showdown" effects (Phase
- * 3). `closeCombat`: what a Combat Showdown does once every player has passed
- * Focus (348.1), filled by Combat.
+ * Hooks around a Showdown, always called through this object so tests can
+ * replace them, like `SCORE_HOOKS`. `start`: "start of showdown" effects
+ * (Phase 3).
  */
-export const SHOWDOWN_HOOKS: { start: ShowdownHook; closeCombat: ShowdownHook } = {
+export const SHOWDOWN_HOOKS: { start: ShowdownHook } = {
   start: () => {},
-  closeCombat: (_draft, battlefield) => {
-    throw new InternalEngineError(`Closing the Combat Showdown at ${battlefield} is not supported`);
-  },
 };
 
 /** The `chooseBattlefield` purpose that starts a Showdown (323.11). */
@@ -99,12 +95,19 @@ export function stageShowdowns(draft: Draft<GameState>, ctx: ShowdownContext): b
  * 323.11, step 9: in a Neutral Open State (no Showdown, no chain), with one or
  * more Showdowns Staged at battlefields without a Combat Staged, the Turn
  * Player chooses one (`chooseBattlefield`, answered by the engine when there
- * is only one) and the Showdown begins there (`beginShowdown`).
+ * is only one) and the Showdown begins there (`beginShowdown`). A battlefield
+ * with units of different players is left out: there the Showdown opens as
+ * the first step of a Combat (344.1, 344.2), which step 7 Stages.
  */
 export function startShowdown(draft: Draft<GameState>, ctx: ShowdownContext): boolean {
   if (draft.showdown !== null || draft.chain.items.length > 0 || draft.resolving) return false;
   const options = draft.battlefields
-    .filter((bf) => bf.staged.showdown && !bf.staged.combat)
+    .filter(
+      (bf) =>
+        bf.staged.showdown &&
+        !bf.staged.combat &&
+        SEATS.filter((seat) => hasUnitsAt(draft as GameState, bf, seat)).length < 2,
+    )
     .map((bf) => bf.card);
   if (options.length === 0) return false;
   requestDecision(draft, draft.turn.turnPlayer, "chooseBattlefield", options, ctx, {
@@ -174,7 +177,7 @@ export function passFocus(draft: Draft<GameState>, seat: Seat, ctx: ShowdownCont
 
 /**
  * 348: every player passed Focus; the Showdown closes. A Combat Showdown goes
- * on with Combat (348.1, `SHOWDOWN_HOOKS.closeCombat`). A Non-Combat one
+ * on with Combat (348.1), which is not supported yet. A Non-Combat one
  * (348.2.a): if only one player has units at the battlefield, control is
  * established or re-established there (`establishControl`, which Conquers
  * when that player did not control it, 348.2.a.1), so it stops being
@@ -187,8 +190,7 @@ export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext): void
   if (showdown === null) throw new InternalEngineError("No Showdown to end");
   const battlefield = showdown.battlefield;
   if (showdown.kind === "combat") {
-    SHOWDOWN_HOOKS.closeCombat(draft, battlefield, ctx);
-    return;
+    throw new InternalEngineError(`Closing the Combat Showdown at ${battlefield} is not supported`);
   }
   const bf = battlefieldOf(draft, battlefield);
   const present = SEATS.filter((seat) => hasUnitsAt(draft as GameState, bf, seat));

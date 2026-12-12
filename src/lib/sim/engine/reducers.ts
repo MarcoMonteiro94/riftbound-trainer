@@ -155,7 +155,12 @@ export const passPriority: Reducer<"passPriority"> = (draft, intent, { defs, rul
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   assertPriority(draft as GameState, intent.seat, reject);
   if (draft.chain.items.length === 0) {
-    reject("chain_empty", "There is no chain to pass Priority on; end the turn instead");
+    reject(
+      "chain_empty",
+      draft.showdown === null
+        ? "There is no chain to pass Priority on; end the turn instead"
+        : "There is no chain to pass Priority on; pass Focus instead",
+    );
   }
   const events: GameEvent[] = [];
   passChainPriority(draft, intent.seat, { defs, rules, events });

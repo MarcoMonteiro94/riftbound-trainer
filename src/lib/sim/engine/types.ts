@@ -275,6 +275,14 @@ export interface ChainState {
   readonly items: readonly ChainItem[];
   readonly priority: Seat | null;
   readonly passes: readonly Seat[];
+  /**
+   * The `origin` of the item that opened the chain (the first one added to an
+   * empty chain), absent when a card played or an ability activated opened
+   * it or there is no chain. When the chain closes during a Showdown, Focus
+   * passes only if this is absent (346, 346.1): a trigger added later, even
+   * the last item to resolve, does not change who opened it.
+   */
+  readonly openedBy?: ChainItemOrigin;
 }
 
 /** The phases of a turn, in order (314–317). */

@@ -17,7 +17,7 @@
  *
  * In a Showdown, Priority with no chain goes to the player with Focus (335.1),
  * and when a chain closes Focus passes to the next player (346), unless a
- * triggered or Add ability opened it (346.1, `ChainItem.origin`). In a 1v1
+ * triggered or Add ability opened it (346.1, `ChainState.openedBy`). In a 1v1
  * Duel the next player in turn order is the other seat.
  */
 
@@ -154,6 +154,10 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
     });
   }
   if (item.origin !== undefined) chain.items.at(-1)!.origin = item.origin;
+  if (wasOpen) {
+    if (item.origin === undefined) delete chain.openedBy;
+    else chain.openedBy = item.origin;
+  }
   chain.passes = [];
   if (draft.showdown !== null && item.origin === undefined) draft.showdown.focusPasses = [];
   if (wasOpen) markCleanup(draft, "openClosedTransition");
@@ -212,8 +216,8 @@ export function resolveNewest(draft: Draft<GameState>, ctx: ChainContext): void 
  * chain and mark the Cleanups of 319.5 and, when the chain empties, 319.1.
  * When the chain empties during a Showdown, Focus passes to the next player
  * (346, 340.2.a): the next after the holder, who has not changed since the
- * chain opened. Not when the chain was opened by a triggered or Add ability
- * (346.1): the item that empties the chain is the one that opened it.
+ * chain opened. Not when a triggered or Add ability opened the chain (346.1,
+ * `ChainState.openedBy`, which is cleared with the chain).
  */
 function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): void {
   assertNotResolving(draft, "resolve");
@@ -239,9 +243,9 @@ function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext
   markCleanup(draft, "chainItemRemoved");
   if (draft.chain.items.length === 0) {
     markCleanup(draft, "openClosedTransition");
-    if (draft.showdown?.focus != null && resolved.origin === undefined) {
-      passFocusOn(draft, ctx.events);
-    }
+    const openedBy = draft.chain.openedBy;
+    delete draft.chain.openedBy;
+    if (draft.showdown?.focus != null && openedBy === undefined) passFocusOn(draft, ctx.events);
   }
 }
 
