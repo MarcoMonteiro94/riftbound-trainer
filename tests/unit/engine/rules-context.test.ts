@@ -169,9 +169,11 @@ function engineSources(dir = ENGINE_DIR): { file: string; text: string }[] {
 /**
  * Module-level mutable state makes `applyIntent` depend on import order and
  * on earlier tests. Registries go in `EngineRules` (or a frozen `const` table).
- * `decisions.ts` keeps the runtime registries of #23 until they move too.
+ * Known exceptions, to move into `EngineRules` in a follow-up: the runtime
+ * registries of F2 in `decisions.ts` (#23) and `replacement.ts` (#25). Do not
+ * add to this list: a new registry goes in the context.
  */
-const KNOWN_REGISTRIES = new Set(["decisions.ts"]);
+const KNOWN_REGISTRIES = new Set(["decisions.ts", "replacement.ts"]);
 
 /** `const NAME` with an optional type annotation (which may contain `=>`), up to its `=`. */
 const CONST_DECL = String.raw`^(?:export\s+)?const\s+\w+(?:\s*:(?:[^=]|=>)+)?\s*=\s*`;
