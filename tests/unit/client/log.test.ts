@@ -69,7 +69,7 @@ function expectClean(entries: readonly LogEntry[]): void {
     expect(entry.text, JSON.stringify(entry)).not.toMatch(BAD_TEXT);
     expect(entry.text, JSON.stringify(entry)).not.toMatch(RAW_ID);
     expect(entry.text.trim(), JSON.stringify(entry)).not.toBe("");
-    expect(entry.text, JSON.stringify(entry)).not.toMatch(PT_BR);
+    expect(entry.text, JSON.stringify(entry)).not.toMatch(PT_BR_WORDS);
     expect(Number.isInteger(entry.turn)).toBe(true);
   }
 }
@@ -281,7 +281,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   pointsLost: "Opponent lost 1 point",
   scored: "You conquered a Battlefield and scored",
   finalPointDenied:
-    "You conquered a Battlefield without having scored every Battlefield and draw instead of the final point",
+    "You conquered a Battlefield without having scored every Battlefield: a draw instead of the final point",
   controlEstablished: "Opponent took control of a Battlefield",
   showdownStaged: "Showdown staged at a Battlefield",
   showdownStarted: "Showdown at a Battlefield: you have Focus",
@@ -303,8 +303,62 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   runesChanneled: "Opponent channeled 1 Rune",
 };
 
-const PT_BR =
-  /[À-ÿ]|\b(?:turno|fase|etapa|jogou|comprou|venceu|ganhou|perdeu|moveu|voltou|morreu|carta|cartas|unidade|campo|batalha|runa|ponto|pontos|dano|limpeza|confronto|combate|foco|oponente|uma|para|em|de|do|da|com|sem|foi)\b/i;
+/**
+ * pt-BR words the old log used. Checked on every formatted line: only words
+ * that cannot be English, so a card name or an English line never trips it.
+ */
+const PT_BR_WORDS =
+  /[À-ÿ]|\b(?:turno|fase|etapa|jogou|comprou|venceu|partida|ganhou|perdeu|gastou|recebeu|moveu|voltou|voltaram|morreu|sofreu|esgotou|reciclou|adicionou|trocou|manteve|desistiu|atacou|distribuiu|causou|curad[ao]s?|passou|tomou|conquistou|pontuou|canalizou|exaurida|preparada|atordoada|decidiu|precisa|carta|cartas|unidade|campo|batalha|runa|runas|ponto|pontos|dano|limpeza|confronto|combate|foco|oponente|descarte|baralho|marcador(?:es)?|uma|foi|foram|terminou|vencedor)\b/i;
+/** The source check also catches the short pt-BR function words. */
+const PT_BR = new RegExp(`${PT_BR_WORDS.source}|\\b(?:de|do|da|em|para|com|sem|base de)\\b`, "i");
+
+/** The string and template literals of a TS source, `${…}` parts removed. */
+function literalsOf(source: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < source.length; i++) {
+    const quote = source[i]!;
+    if (source.startsWith("//", i)) {
+      i = source.indexOf("\n", i);
+      if (i < 0) break;
+      continue;
+    }
+    if (source.startsWith("/*", i)) {
+      i = source.indexOf("*/", i) + 1;
+      continue;
+    }
+    if (quote !== '"' && quote !== "'" && quote !== "`") continue;
+    let text = "";
+    let depth = 0;
+    for (i++; i < source.length; i++) {
+      const char = source[i]!;
+      if (char === "\\") {
+        text += source[++i];
+        continue;
+      }
+      if (quote === "`" && depth === 0 && source.startsWith("${", i)) {
+        depth = 1;
+        text += " ";
+        i++;
+        continue;
+      }
+      if (depth > 0) {
+        // Inside `${…}`: nested literals are found by the outer loop's next pass.
+        if (char === "{") depth++;
+        else if (char === "}") depth--;
+        else if (char === '"' || char === "`") {
+          const end = source.indexOf(char, i + 1);
+          out.push(...literalsOf(source.slice(i, end + 1)));
+          i = end;
+        }
+        continue;
+      }
+      if (char === quote) break;
+      text += char;
+    }
+    out.push(text);
+  }
+  return out;
+}
 
 describe("formatEvents in English (#150)", () => {
   const view = projectState(createGame(duelConfig(3), DEFS), "p1");
@@ -377,13 +431,71 @@ describe("formatEvents in English (#150)", () => {
     );
   });
 
+  it("names cards with the seat words around them", () => {
+    const [a, b] = view.players.p1.hand;
+    const nameOf = (cid: CardInstanceId) => DEFS[view.cards[cid]!.defId]!.name;
+    const bfCard = view.battlefields[0]!.card;
+    const ctx = { view, defs: DEFS, viewer: "p1" as Seat };
+    const line = (event: GameEvent) => formatEvents([event], ctx)[0]!;
+
+    const killed = line({ ...SAMPLES.unitKilled, owner: "p1", trashId: a!, attributedTo: b! });
+    expect(killed.text).toBe(`Your ${nameOf(a!)} died to lethal damage (by ${nameOf(b!)})`);
+    expect(killed.cardRefs).toEqual([a, b]);
+    expect(line({ ...SAMPLES.damageDealt, target: a!, source: b! }).text).toBe(
+      `${nameOf(b!)} dealt 3 damage to ${nameOf(a!)}`,
+    );
+    expect(line({ kind: "cardsDrawn", seat: "p1", cards: [a!, b!] }).text).toBe(
+      `You drew ${nameOf(a!)} and ${nameOf(b!)}`,
+    );
+    expect(
+      line({
+        kind: "unitMoved",
+        unit: a!,
+        from: { kind: "base", seat: "p1" },
+        to: { kind: "battlefield", id: bfCard },
+      }).text,
+    ).toBe(`${nameOf(a!)} moved from your Base to ${nameOf(bfCard)}`);
+  });
+
+  it("uses the object forms when the viewer is on the other side", () => {
+    expect(one(SAMPLES.focusPassed, "p2").text).toBe("Opponent passed Focus to you");
+    expect(one(SAMPLES.combatStarted, "p2").text).toBe("Opponent attacked you at a Battlefield");
+    expect(one(SAMPLES.controllerChanged, "p2").text).toBe(
+      "You took control of a card from Opponent",
+    );
+    expect(one(SAMPLES.burnOut, "p2").text).toBe(
+      "You burned out: 4 cards went from the trash back to the deck and Opponent gained 1 point",
+    );
+    expect(one(SAMPLES.combatEnded, "p2").text).toBe("Opponent won the Combat at a Battlefield");
+  });
+
+  it("the pt-BR guard catches the lines the old log wrote", () => {
+    const old = [
+      "p1 venceu a partida",
+      "p1 esgotou uma runa e adicionou 1 de Energia",
+      "p2 trocou 2 cartas (mulligan)",
+      "p1 venceu: o oponente desistiu",
+      "p1 atacou p2 em um campo de batalha",
+      "Jinx foi curada",
+      "p2 sofreu Burn Out com o descarte vazio",
+      "p1 passou a controlar Zaun",
+      "p2 canalizou 2 runas",
+      "Jinx foi atordoada",
+    ];
+    for (const line of old) expect(line).toMatch(PT_BR_WORDS);
+    expect("You do not have Focus").not.toMatch(PT_BR_WORDS);
+  });
+
   it("leaves no pt-BR string in log.ts", () => {
     const source = readFileSync(
       new URL("../../../src/lib/sim/client/log.ts", import.meta.url),
       "utf8",
     );
     expect(source).not.toMatch(/[À-ÿ]/);
-    const literals = source.match(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) ?? [];
+    const literals = literalsOf(source);
+    // Templates are read with their `${…}` parts blanked.
+    expect(literals.some((literal) => literal.includes("died"))).toBe(true);
+    expect(literals).toContain(" (by  )");
     for (const literal of literals) expect(literal).not.toMatch(PT_BR);
   });
 });

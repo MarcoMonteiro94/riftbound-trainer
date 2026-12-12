@@ -290,7 +290,8 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         const unit = card(event.trashId, "") || card(event.unit, "unit");
         const by = card(event.attributedTo, "");
         const cause = event.cause === "lethal" ? " to lethal damage" : "";
-        text = `${whose(event.owner)} ${unit} died${cause}${by === "" ? "" : ` (by ${by})`}`;
+        const killer = by === "" ? "" : ` (by ${by})`;
+        text = `${whose(event.owner)} ${unit} died${cause}${killer}`;
         break;
       }
       case "battlefieldControlLost":
@@ -324,7 +325,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.seat;
         text =
           `${who(event.seat)} conquered ${bf(event.battlefield)} without having scored every ` +
-          `Battlefield and draw instead of the final point`;
+          `Battlefield: a draw instead of the final point`;
         break;
       case "controlEstablished":
         seat = event.seat;
@@ -482,7 +483,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
     }
 
     // A line opening with a generic noun or "your" ("a unit …") starts capitalized.
-    text = `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+    if (/^(?:a|your) /.test(text)) text = `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
     entries.push({ turn, seat, kind: event.kind, text, cardRefs: refs, minor });
   }
   return entries;
