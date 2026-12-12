@@ -14,7 +14,7 @@ import {
   type GameState,
   type IntentInput,
 } from "@/lib/sim/engine";
-import { DECK_DEFS, duelConfig } from "./fixtures/decks";
+import { DECK_DEFS, duelConfig } from "@/lib/sim/client/fixtures/decks";
 
 const DEFS = DECK_DEFS;
 

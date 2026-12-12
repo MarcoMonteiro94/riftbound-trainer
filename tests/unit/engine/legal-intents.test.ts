@@ -18,7 +18,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import { buildState } from "./fixtures/build-state";
-import { DECK_DEFS, duelConfig } from "./fixtures/decks";
+import { DECK_DEFS, duelConfig } from "@/lib/sim/client/fixtures/decks";
 
 const DEFS = DECK_DEFS;
 

@@ -32,7 +32,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import { buildState } from "./fixtures/build-state";
-import { DECK_DEFS, duelConfigF2 } from "./fixtures/decks";
+import { DECK_DEFS, duelConfigF2 } from "@/lib/sim/client/fixtures/decks";
 
 const DEFS: CardDefinitionMap = DECK_DEFS;
 const SEEDS = [1, 2, 3] as const;
