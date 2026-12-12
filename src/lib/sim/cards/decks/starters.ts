@@ -22,22 +22,13 @@ import type {
 } from "@/lib/sim/engine";
 import { CardCatalogError, cardIdOf, toCardDefinition } from "../to-card-definition";
 import { findCatalogCard } from "../catalog";
+import type { DeckList, DeckListEntry } from "../deck-list";
 
-export interface StarterDeckEntry {
-  readonly name: string;
-  readonly count: number;
-}
+export type StarterDeckEntry = DeckListEntry;
 
-export interface StarterDeck {
+export interface StarterDeck extends DeckList {
   readonly id: string;
   readonly name: string;
-  /** The Champion Legend (103.2). */
-  readonly legend: string;
-  /** The Chosen Champion (103.3.b), not counted in `mainDeck`. */
-  readonly champion: string;
-  readonly mainDeck: readonly StarterDeckEntry[];
-  readonly runes: readonly StarterDeckEntry[];
-  readonly battlefields: readonly string[];
 }
 
 export const STARTER_DECKS: readonly StarterDeck[] = [
