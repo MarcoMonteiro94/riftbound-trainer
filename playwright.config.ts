@@ -42,5 +42,7 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 60_000,
+        // Turns on the dev-only pages (/dev/table) the specs render, read per request.
+        env: { NEXT_PUBLIC_E2E: "1" },
       },
 });

@@ -1,0 +1,484 @@
+/* Mesa (#113): só papéis de tokens.css, nunca hex. Mobile-first: cartas no
+   tamanho de telefone por padrão, tamanho de desktop a partir de 720px. */
+
+.table {
+  --tcard-w: var(--card-w-phone);
+  --tcard-h: var(--card-h-phone);
+  --thand-w: var(--card-w-phone);
+  --thand-h: var(--card-h-phone);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (min-width: 720px) {
+  .table {
+    --tcard-w: var(--card-w);
+    --tcard-h: var(--card-h);
+    --thand-w: 80px;
+    --thand-h: 112px;
+  }
+}
+
+/* ---------- scoreboard ---------- */
+.scoreboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.turn {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-muted);
+}
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.scoreWho {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.scoreValue {
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.pips {
+  display: flex;
+  gap: 3px;
+}
+.pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-fill-2);
+}
+.pips i.pipOn {
+  background: var(--color-primary);
+}
+.victory {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* ---------- zones ---------- */
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.playerRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "base base"
+    "legend runes"
+    "champion piles";
+  gap: var(--space-2);
+  min-width: 0;
+}
+.areaBase {
+  grid-area: base;
+}
+.areaLegend {
+  grid-area: legend;
+}
+.areaChampion {
+  grid-area: champion;
+}
+.areaRunes {
+  grid-area: runes;
+}
+.areaPiles {
+  grid-area: piles;
+}
+@media (min-width: 720px) {
+  .playerRow {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.grow {
+  flex: 1 1 240px;
+}
+.zoneLabel {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.zoneCount {
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-placeholder);
+}
+.handZone {
+  min-width: 0;
+}
+
+/* ---------- card lists ---------- */
+.cards,
+.strip,
+.runes {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.cards {
+  flex-wrap: wrap;
+}
+/* The hand scrolls inside its own band; the page never scrolls sideways. */
+.strip {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-block: var(--space-1);
+  scrollbar-width: thin;
+}
+.strip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.strip > li {
+  scroll-snap-align: start;
+}
+.cardSlot {
+  flex: none;
+}
+
+/* ---------- card ---------- */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: var(--tcard-w);
+  height: var(--tcard-h);
+  padding: var(--space-1);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--card-tone) 70%, var(--color-surface)) 0%,
+    color-mix(in srgb, var(--card-tone-2) 25%, var(--color-surface)) 100%
+  );
+  color: var(--color-text);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.cardHand {
+  width: var(--thand-w);
+  height: var(--thand-h);
+}
+.cardBack {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-fill-1) 0 6px,
+    var(--color-fill-2) 6px 12px
+  );
+}
+/* Exhausted: turned and dimmed, like the approved reference. */
+.exhausted {
+  transform: rotate(8deg);
+  opacity: 0.6;
+}
+.stunned {
+  outline: 2px dashed var(--color-warn);
+  outline-offset: -2px;
+}
+/* Your own facedown card: dashed frame, the opponent does not see it. */
+.facedownCard {
+  border: 1px dashed var(--color-text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}
+.cardTop,
+.cardBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.cardBottom {
+  margin-top: auto;
+}
+.cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  font-family: var(--font-display);
+  font-size: var(--text-caption);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.powerPip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.damage {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+  color: var(--color-on-primary);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cardName {
+  font-size: var(--text-caption);
+  line-height: 14px;
+  font-weight: 500;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  hyphens: auto;
+}
+.cardKeywords {
+  display: none;
+}
+.might {
+  min-width: 18px;
+  padding: 2px 4px;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-family: var(--font-display);
+  font-size: var(--text-small);
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mightUp {
+  color: var(--color-success-text);
+}
+.mightDown {
+  color: var(--color-danger-text);
+}
+.buff {
+  padding: 1px 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font-size: var(--text-caption);
+  line-height: 1;
+}
+/* On a phone the card is too small for text: name and keywords live in the
+   accessible name and the tooltip; desktop shows them on the card. */
+@media (max-width: 719px) {
+  .cardName {
+    display: none;
+  }
+  .buff {
+    display: none;
+  }
+}
+@media (min-width: 720px) {
+  .cardKeywords {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--text-caption);
+    line-height: 14px;
+    color: var(--color-primary);
+  }
+}
+
+/* ---------- battlefields ---------- */
+.battlefields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+@media (min-width: 720px) {
+  .battlefields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+.battlefield {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--color-fill-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.contested {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.bfHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+.bfName {
+  margin: 0 auto 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+  font-weight: 400;
+}
+.chip {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.chipPrimary {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.bfBody {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.bfSides {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.bfSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.bfSide + .bfSide {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-divider);
+}
+.facedown {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ---------- runes and piles ---------- */
+.runes {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.rune {
+  display: block;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--rune-tone);
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.runeExhausted {
+  opacity: 0.35;
+}
+.pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-muted);
+}
+.pool b {
+  color: var(--color-text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.piles {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px var(--space-3);
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.piles > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.piles dt {
+  color: var(--color-text-muted);
+}
+.piles dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.trashTop {
+  max-width: 24ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: var(--color-text-muted);
+}

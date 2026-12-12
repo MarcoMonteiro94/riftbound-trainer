@@ -1,0 +1,88 @@
+import type { PlayerView } from "@/lib/sim/client";
+import { Card, CardList } from "./Card";
+import { RuneArea } from "./RuneArea";
+import { Zone } from "./Zone";
+import styles from "./table.module.css";
+
+function Piles({ player }: { readonly player: PlayerView }) {
+  const piles = [
+    ["Main Deck", player.mainDeckCount],
+    ["Rune Deck", player.runeDeckCount],
+    ["Trash", player.trash.length],
+    ["Banishment", player.banishmentCount],
+  ] as const;
+  const top = player.trash.at(-1);
+  return (
+    <section aria-label={`${player.title}: Piles`} className={`${styles.zone} ${styles.areaPiles}`}>
+      <h3 className={styles.zoneLabel}>Piles</h3>
+      <dl className={styles.piles}>
+        {piles.map(([name, count]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{count}</dd>
+          </div>
+        ))}
+      </dl>
+      {top !== undefined ? <p className={styles.trashTop}>Trash top: {top.name}</p> : null}
+    </section>
+  );
+}
+
+/** One player's side: hand, Base, Legend, Champion Zone, runes and piles. */
+export function PlayerArea({ player }: { readonly player: PlayerView }) {
+  const whose = player.isViewer ? "Your" : "Opponent's";
+  const hand = (
+    <Zone
+      label={player.isViewer ? "Your hand" : "Opponent's hand"}
+      count={player.hand.length}
+      empty={player.hand.length === 0}
+      className={styles.handZone}
+    >
+      <CardList
+        cards={player.hand}
+        size={player.isViewer ? "hand" : "board"}
+        strip
+        label={player.isViewer ? "Cards in your hand" : "Cards in the opponent's hand"}
+      />
+    </Zone>
+  );
+  return (
+    <section
+      aria-label={player.title}
+      className={`${styles.player} ${player.isViewer ? styles.playerYou : styles.playerOpponent}`}
+      data-seat={player.seat}
+    >
+      {!player.isViewer ? hand : null}
+      <div className={styles.playerRow}>
+        <Zone
+          label={player.isViewer ? "Your Base" : "Opponent's Base"}
+          count={player.base.length}
+          empty={player.base.length === 0}
+          grow
+          className={styles.areaBase}
+        >
+          <CardList cards={player.base} />
+        </Zone>
+        <Zone
+          label="Legend"
+          name={`${whose} Legend`}
+          empty={player.legend === null}
+          className={styles.areaLegend}
+        >
+          {player.legend ? <Card card={player.legend} /> : null}
+        </Zone>
+        <Zone
+          label="Champion Zone"
+          name={`${whose} Champion Zone`}
+          empty={player.champion.length === 0}
+          className={styles.areaChampion}
+        >
+          <CardList cards={player.champion} />
+        </Zone>
+        <RuneArea player={player} />
+        <Piles player={player} />
+      </div>
+      {player.isViewer ? hand : null}
+    </section>
+  );
+}

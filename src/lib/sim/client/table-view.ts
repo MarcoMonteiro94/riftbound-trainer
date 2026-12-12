@@ -1,0 +1,342 @@
+/**
+ * Modelo de leitura da mesa: transforma a projeção de um assento
+ * (`projectState`) em dados planos que os componentes da mesa recebem por
+ * props. Puro: lê o estado e as definições, não muda nada. Tudo que o jogador
+ * vê sai daqui em inglês com o vocabulário oficial.
+ */
+
+import {
+  BUFF_COUNTER,
+  DEFAULT_RULES,
+  HIDDEN_DEF_ID,
+  isHandle,
+  keywordsOf,
+  opponentOf,
+  resolveMight,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type CardType,
+  type Domain,
+  type EffectProvider,
+  type GameState,
+  type KeywordInstance,
+  type PowerSymbol,
+  type RunePool,
+  type Seat,
+  type TurnPhase,
+} from "@/lib/sim/engine";
+
+export interface MightView {
+  readonly printed: number;
+  /** Effective Might after the 4 layers (143.2.a.1); may be negative. */
+  readonly effective: number;
+}
+
+export interface CardView {
+  readonly id: string;
+  /** The viewer cannot see this card (hand of the opponent, a hidden facedown card). */
+  readonly hidden: boolean;
+  readonly name: string;
+  readonly type: CardType | null;
+  readonly domains: readonly Domain[];
+  readonly energyCost: number | null;
+  readonly powerCost: readonly PowerSymbol[];
+  /** Units only. */
+  readonly might: MightView | null;
+  readonly damage: number;
+  readonly exhausted: boolean;
+  readonly stunned: boolean;
+  /** Buff counters on it (701). */
+  readonly buffs: number;
+  /** Display labels of its current keywords ("Assault 2", "Tank"). */
+  readonly keywords: readonly string[];
+  readonly owner: Seat;
+  readonly controller: Seat;
+  /** In a Facedown Zone and visible to the viewer only (their own facedown card). */
+  readonly facedown?: boolean;
+  /** Accessible name: "Annie - Fiery, 4 Might, exhausted". */
+  readonly label: string;
+}
+
+export interface RuneView {
+  readonly id: string;
+  readonly domain: Domain | null;
+  readonly exhausted: boolean;
+  readonly label: string;
+}
+
+export interface PlayerView {
+  readonly seat: Seat;
+  readonly isViewer: boolean;
+  /** "You" or "Opponent". */
+  readonly title: string;
+  readonly points: number;
+  readonly legend: CardView | null;
+  readonly champion: readonly CardView[];
+  /** Permanents at the Base, runes excluded. */
+  readonly base: readonly CardView[];
+  readonly runes: readonly RuneView[];
+  readonly pool: RunePool;
+  /** The hand; every card is `hidden` for the opponent's. */
+  readonly hand: readonly CardView[];
+  readonly mainDeckCount: number;
+  readonly runeDeckCount: number;
+  readonly trash: readonly CardView[];
+  readonly banishmentCount: number;
+}
+
+export type BattlefieldStatus = "controlled" | "contested" | "uncontrolled";
+
+export interface BattlefieldView {
+  readonly id: string;
+  readonly name: string;
+  readonly controller: Seat | null;
+  readonly contestedBy: Seat | null;
+  readonly status: BattlefieldStatus;
+  /** Short status text: "Controlled by you", "Contested by you · Controlled by the opponent", "Uncontrolled". */
+  readonly statusText: string;
+  /** The Showdown or Combat ongoing here, if any. */
+  readonly showdown: "Showdown" | "Combat" | null;
+  /** Units by side, the viewer's first. */
+  readonly yourUnits: readonly CardView[];
+  readonly opponentUnits: readonly CardView[];
+  readonly gear: readonly CardView[];
+  /** The Facedown Zone: null when empty. */
+  readonly facedown: CardView | null;
+}
+
+export interface TableView {
+  readonly viewer: Seat;
+  readonly turnNumber: number;
+  readonly turnPlayer: Seat;
+  readonly phase: TurnPhase;
+  /** "Turn 3 · Your turn · Main Phase". */
+  readonly turnText: string;
+  readonly victoryScore: number;
+  readonly you: PlayerView;
+  readonly opponent: PlayerView;
+  readonly battlefields: readonly BattlefieldView[];
+}
+
+const PHASE_NAMES: Readonly<Record<TurnPhase, string>> = {
+  mulligan: "Mulligan",
+  ready: "Setup",
+  awaken: "Awaken Phase",
+  beginning: "Beginning Phase",
+  channel: "Channel Phase",
+  draw: "Draw Phase",
+  main: "Main Phase",
+  ending: "Ending Phase",
+};
+
+const KEYWORD_NAMES: Readonly<Record<string, string>> = {
+  quickDraw: "Quick-Draw",
+  showOff: "Show Off",
+  weaponmaster: "Weaponmaster",
+};
+
+/** "assault" → "Assault", "quickDraw" → "Quick-Draw". */
+export function keywordName(id: string): string {
+  return KEYWORD_NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+function keywordLabel(keyword: KeywordInstance): string {
+  const name = keywordName(keyword.id);
+  return typeof keyword.value === "number" ? `${name} ${keyword.value}` : name;
+}
+
+/** The accessible name of a visible card: name, Might, then its states. */
+export function cardLabel(card: {
+  readonly name: string;
+  readonly might: MightView | null;
+  readonly exhausted: boolean;
+  readonly damage: number;
+  readonly buffs: number;
+  readonly stunned: boolean;
+  readonly keywords: readonly string[];
+}): string {
+  const parts = [card.name];
+  if (card.might !== null) parts.push(`${card.might.effective} Might`);
+  if (card.exhausted) parts.push("exhausted");
+  if (card.damage > 0) parts.push(`${card.damage} damage`);
+  if (card.buffs === 1) parts.push("buffed");
+  else if (card.buffs > 1) parts.push(`${card.buffs} buffs`);
+  if (card.stunned) parts.push("stunned");
+  if (card.keywords.length > 0) parts.push(card.keywords.join(", "));
+  return parts.join(", ");
+}
+
+export const HIDDEN_CARD_LABEL = "Hidden card";
+
+interface Ctx {
+  readonly state: GameState;
+  readonly defs: CardDefinitionMap;
+  readonly providers: readonly EffectProvider[];
+}
+
+function cardView(ctx: Ctx, id: CardInstanceId): CardView {
+  const instance = ctx.state.cards[id];
+  if (!instance) throw new Error(`table view: unknown card ${id}`);
+  const def =
+    instance.defId === HIDDEN_DEF_ID || isHandle(id) ? undefined : ctx.defs[instance.defId];
+  if (def === undefined && instance.defId !== HIDDEN_DEF_ID && !isHandle(id)) {
+    throw new Error(`table view: no definition ${instance.defId} for ${id}`);
+  }
+  if (def === undefined) {
+    return {
+      id,
+      hidden: true,
+      name: HIDDEN_CARD_LABEL,
+      type: null,
+      domains: [],
+      energyCost: null,
+      powerCost: [],
+      might: null,
+      damage: 0,
+      exhausted: instance.exhausted,
+      stunned: false,
+      buffs: 0,
+      keywords: [],
+      owner: instance.owner,
+      controller: instance.controller,
+      label: HIDDEN_CARD_LABEL,
+    };
+  }
+  const might =
+    def.type === "unit"
+      ? (({ printed, effective }) => ({ printed, effective }))(
+          resolveMight(ctx.state, ctx.defs, id, ctx.providers),
+        )
+      : null;
+  const keywords = keywordsOf(ctx.state, ctx.defs, id, ctx.providers).map(keywordLabel);
+  const base = {
+    name: def.name,
+    might,
+    exhausted: instance.exhausted,
+    damage: instance.damage,
+    buffs: instance.counters?.[BUFF_COUNTER] ?? 0,
+    stunned: instance.stunned === true,
+    keywords,
+  };
+  return {
+    ...base,
+    id,
+    hidden: false,
+    type: def.type,
+    domains: def.domains,
+    energyCost: def.energyCost,
+    powerCost: def.powerCost,
+    owner: instance.owner,
+    controller: instance.controller,
+    label: cardLabel(base),
+  };
+}
+
+function runeView(ctx: Ctx, id: CardInstanceId): RuneView {
+  const card = cardView(ctx, id);
+  return {
+    id,
+    domain: card.domains[0] ?? null,
+    exhausted: card.exhausted,
+    label: `${card.name}${card.exhausted ? ", exhausted" : ", ready"}`,
+  };
+}
+
+/** A card in a Facedown Zone: the viewer sees it only because they control it (107.3.f). */
+function facedownView(card: CardView): CardView {
+  return card.hidden ? card : { ...card, facedown: true, label: `${card.label}, facedown` };
+}
+
+const whose = (seat: Seat, viewer: Seat) => (seat === viewer ? "you" : "the opponent");
+
+function playerView(ctx: Ctx, seat: Seat, viewer: Seat): PlayerView {
+  const zones = ctx.state.players[seat];
+  const view = (id: CardInstanceId) => cardView(ctx, id);
+  const isRune = (id: CardInstanceId) => {
+    const card = ctx.state.cards[id];
+    return card !== undefined && ctx.defs[card.defId]?.type === "rune";
+  };
+  const legendId = zones.legendZone[0];
+  return {
+    seat,
+    isViewer: seat === viewer,
+    title: seat === viewer ? "You" : "Opponent",
+    points: zones.points,
+    legend: legendId === undefined ? null : view(legendId),
+    champion: zones.championZone.map(view),
+    base: zones.base.filter((id) => !isRune(id)).map(view),
+    runes: zones.base.filter(isRune).map((id) => runeView(ctx, id)),
+    pool: ctx.state.runePools[seat],
+    hand: zones.hand.map(view),
+    mainDeckCount: zones.mainDeck.length,
+    runeDeckCount: zones.runeDeck.length,
+    trash: zones.trash.map(view),
+    banishmentCount: zones.banishment.length,
+  };
+}
+
+/**
+ * The table as `viewer` sees it. `state` should be `projectState(full, viewer)`;
+ * hidden cards (placeholders) come out as `hidden` card views.
+ */
+export function buildTableView(
+  state: GameState,
+  defs: CardDefinitionMap,
+  viewer: Seat,
+  providers: readonly EffectProvider[] = DEFAULT_RULES.effectProviders,
+): TableView {
+  const ctx: Ctx = { state, defs, providers };
+  const view = (id: CardInstanceId) => cardView(ctx, id);
+  const battlefields = state.battlefields.map((bf): BattlefieldView => {
+    const status: BattlefieldStatus =
+      bf.contestedBy !== null
+        ? "contested"
+        : bf.controller !== null
+          ? "controlled"
+          : "uncontrolled";
+    const statusText =
+      status === "contested"
+        ? bf.controller !== null
+          ? `Contested by ${whose(bf.contestedBy!, viewer)} · Controlled by ${whose(bf.controller, viewer)}`
+          : `Contested by ${whose(bf.contestedBy!, viewer)}`
+        : status === "controlled"
+          ? `Controlled by ${whose(bf.controller!, viewer)}`
+          : "Uncontrolled";
+    const units = bf.units.map(view);
+    const name = defs[state.cards[bf.card]?.defId ?? ""]?.name ?? "Battlefield";
+    return {
+      id: bf.card,
+      name,
+      controller: bf.controller,
+      contestedBy: bf.contestedBy,
+      status,
+      statusText,
+      showdown:
+        state.showdown === null || state.showdown.battlefield !== bf.card
+          ? null
+          : state.showdown.kind === "combat"
+            ? "Combat"
+            : "Showdown",
+      yourUnits: units.filter((unit) => unit.controller === viewer),
+      opponentUnits: units.filter((unit) => unit.controller !== viewer),
+      gear: bf.gear.map(view),
+      facedown: bf.facedown === null ? null : facedownView(view(bf.facedown)),
+    };
+  });
+  const { turn } = state;
+  const turnWhose = turn.turnPlayer === viewer ? "Your turn" : "Opponent's turn";
+  return {
+    viewer,
+    turnNumber: turn.number,
+    turnPlayer: turn.turnPlayer,
+    phase: turn.phase,
+    turnText:
+      turn.number === 0
+        ? PHASE_NAMES[turn.phase]
+        : `Turn ${turn.number} · ${turnWhose} · ${PHASE_NAMES[turn.phase]}`,
+    victoryScore: state.victoryScore,
+    you: playerView(ctx, viewer, viewer),
+    opponent: playerView(ctx, opponentOf(viewer), viewer),
+    battlefields,
+  };
+}

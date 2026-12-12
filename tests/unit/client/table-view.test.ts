@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import { assertConservation, projectState } from "@/lib/sim/engine";
+import { buildTableView, cardLabel, HIDDEN_CARD_LABEL, type CardView } from "@/lib/sim/client";
+import {
+  fullBoardPreview,
+  projectedPreview,
+  TABLE_PREVIEW_IDS,
+} from "@/lib/sim/client/fixtures/table-previews";
+
+const full = () => {
+  const { state, defs, viewer } = projectedPreview("full-board");
+  return buildTableView(state, defs, viewer);
+};
+const byName = (cards: readonly CardView[], name: string) => {
+  const card = cards.find((c) => c.name === name);
+  if (!card) throw new Error(`no ${name} in ${cards.map((c) => c.name).join(", ")}`);
+  return card;
+};
+
+describe("cardLabel", () => {
+  it("names the card, its Might and its states in English", () => {
+    expect(
+      cardLabel({
+        name: "Annie - Fiery",
+        might: { printed: 4, effective: 4 },
+        exhausted: true,
+        damage: 0,
+        buffs: 0,
+        stunned: false,
+        keywords: [],
+      }),
+    ).toBe("Annie - Fiery, 4 Might, exhausted");
+    expect(
+      cardLabel({
+        name: "Sai Scout",
+        might: { printed: 5, effective: 6 },
+        exhausted: false,
+        damage: 2,
+        buffs: 1,
+        stunned: true,
+        keywords: ["Assault 2", "Tank"],
+      }),
+    ).toBe("Sai Scout, 6 Might, 2 damage, buffed, stunned, Assault 2, Tank");
+  });
+
+  it("leaves Might out of a card that is not a unit", () => {
+    expect(
+      cardLabel({
+        name: "Incinerate",
+        might: null,
+        exhausted: false,
+        damage: 0,
+        buffs: 0,
+        stunned: false,
+        keywords: [],
+      }),
+    ).toBe("Incinerate");
+  });
+});
+
+describe("full-board preview", () => {
+  it("only moves cards between zones (conservation holds, full and projected)", () => {
+    const { state } = fullBoardPreview();
+    expect(() => assertConservation(state)).not.toThrow();
+    expect(() => assertConservation(projectState(state, "p1"))).not.toThrow();
+  });
+
+  it("puts each unit on its battlefield with the effective Might and its states", () => {
+    const view = full();
+    const [held, contested] = view.battlefields;
+    expect(held!.status).toBe("controlled");
+    expect(held!.statusText).toBe("Controlled by you");
+    expect(byName(held!.yourUnits, "Annie - Fiery").label).toBe(
+      "Annie - Fiery, 4 Might, exhausted",
+    );
+    expect(byName(held!.yourUnits, "Sai Scout").label).toBe("Sai Scout, 5 Might, 2 damage");
+    // Buff (+1, layer 4) and a granted keyword plus +2 this turn (layers 3 and 4).
+    expect(byName(held!.yourUnits, "Pouty Poro").might).toEqual({ printed: 2, effective: 3 });
+    expect(byName(held!.yourUnits, "Pouty Poro").label).toBe("Pouty Poro, 3 Might, buffed");
+    expect(byName(held!.yourUnits, "Mystic Poro").label).toBe("Mystic Poro, 4 Might, Assault 2");
+    expect(held!.opponentUnits).toEqual([]);
+
+    expect(contested!.status).toBe("contested");
+    expect(contested!.statusText).toBe("Contested by you · Controlled by the opponent");
+    expect(contested!.yourUnits.map((u) => u.label)).toEqual([
+      "Maddened Marauder, 4 Might, 1 damage",
+    ]);
+    expect(contested!.opponentUnits.map((u) => u.label)).toEqual([
+      "Garen - Rugged, 5 Might",
+      "Vanguard Sergeant, 4 Might, exhausted",
+    ]);
+  });
+
+  it("hides the opponent's hand and Facedown card, keeping their count", () => {
+    const view = full();
+    expect(view.opponent.hand).toHaveLength(11);
+    expect(view.opponent.hand.every((c) => c.hidden && c.label === HIDDEN_CARD_LABEL)).toBe(true);
+    expect(view.you.hand).toHaveLength(12);
+    expect(view.you.hand.every((c) => !c.hidden)).toBe(true);
+    const facedown = view.battlefields[1]!.facedown;
+    expect(facedown?.hidden).toBe(true);
+    // Your own facedown card is visible to you and says so.
+    const own = view.battlefields[0]!.facedown;
+    expect(own?.hidden).toBe(false);
+    expect(own?.label).toBe("Gust, Reaction, facedown");
+    expect(JSON.stringify(view.opponent.hand)).not.toContain("garen");
+  });
+
+  it("shows runes, pool, counters, legend, champion zone and points", () => {
+    const view = full();
+    expect(view.you.runes).toHaveLength(5);
+    expect(view.you.runes.filter((r) => r.exhausted)).toHaveLength(2);
+    expect(view.you.runes[0]!.label).toMatch(/Rune, exhausted$/);
+    expect(view.you.pool.energy).toBe(2);
+    expect(view.you.pool.power.chaos).toBe(1);
+    expect(view.opponent.runes.filter((r) => r.exhausted)).toHaveLength(1);
+    expect(view.you.legend?.name).toBe("Annie - Dark Child");
+    expect(view.you.champion).toEqual([]);
+    expect(view.battlefields.every((b) => b.showdown === null)).toBe(true);
+    expect(view.opponent.champion.map((c) => c.name)).toEqual(["Garen - Commander"]);
+    expect(view.you.trash.map((c) => c.name)).toEqual(["Incinerate"]);
+    expect(view.you.points).toBe(5);
+    expect(view.opponent.points).toBe(6);
+    expect(view.victoryScore).toBe(8);
+    expect(view.you.mainDeckCount).toBeGreaterThan(0);
+    expect(view.you.runeDeckCount).toBe(7);
+    expect(byName(view.opponent.base, "Petty Officer").label).toBe(
+      "Petty Officer, 5 Might, stunned",
+    );
+    expect(byName(view.opponent.base, "Dune Drake").might).toEqual({ printed: 5, effective: 3 });
+    expect(view.turnText).toBe("Turn 6 · Your turn · Main Phase");
+  });
+});
+
+describe("scenario previews", () => {
+  it.each(TABLE_PREVIEW_IDS)("%s builds a table view from the viewer's projection", (id) => {
+    const { state, defs, viewer } = projectedPreview(id);
+    const view = buildTableView(state, defs, viewer);
+    expect(view.battlefields).toHaveLength(2);
+    expect(view.opponent.hand.every((c) => c.hidden)).toBe(true);
+  });
+
+  it("main-phase shows uncontrolled battlefields", () => {
+    const { state, defs, viewer } = projectedPreview("main-phase");
+    const view = buildTableView(state, defs, viewer);
+    expect(view.battlefields.map((b) => b.statusText)).toEqual(["Uncontrolled", "Uncontrolled"]);
+  });
+});
+
+describe("buildTableView guards", () => {
+  it("throws on a visible card with no definition instead of hiding it", () => {
+    const { state, viewer } = projectedPreview("full-board");
+    expect(() => buildTableView(state, {}, viewer)).toThrow(/no definition/);
+  });
+});

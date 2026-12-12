@@ -1,0 +1,27 @@
+.main {
+  padding: var(--space-4);
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-decoration: none;
+}
+.navLink:hover {
+  border-color: var(--color-border-hover);
+}
+.navLink[aria-current="page"] {
+  background: var(--color-tint-selected);
+  color: var(--color-text);
+}
