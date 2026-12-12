@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyIntent,
   cardInstanceId,
+  chainItemId,
   channel,
   emptyRunePool,
   emptyRunePools,
@@ -217,7 +218,7 @@ describe("activateRune", () => {
         { type: "activateRune", seat: "p1", runeId: "p1rune", ability: "exhaust" },
         DEFS,
       ).state;
-      expect(next.chain).toEqual([]);
+      expect(next.chain).toEqual({ items: [], priority: "p1", passes: [] });
     });
   });
 
@@ -287,6 +288,53 @@ describe("activateRune", () => {
         DEFS,
       ).state;
       expect(next.runePools.p1).toEqual(pool({ energy: 2, power: { fury: 2 } }));
+    });
+  });
+
+  describe("Priority (312.1, 316.5.b, 411.1)", () => {
+    it("rejects a rune activation from the player without Priority", () => {
+      expect(
+        rejectionCode(withRunesInBase(), {
+          type: "activateRune",
+          seat: "p2",
+          runeId: "p2rune",
+          ability: "exhaust",
+        }),
+      ).toBe("no_priority");
+    });
+
+    it("accepts it from the non-Turn Player while they hold Priority on a Closed chain", () => {
+      const closed = produce(withRunesInBase(), (draft) => {
+        draft.chain.items.push({
+          id: chainItemId("ch99"),
+          kind: "ability",
+          controller: "p1",
+          status: "finalized",
+          payload: { type: "anything" },
+        });
+        draft.chain.priority = "p2";
+      });
+      const next = applyIntent(
+        closed,
+        { type: "activateRune", seat: "p2", runeId: "p2rune", ability: "exhaust" },
+        DEFS,
+      ).state;
+      expect(next.runePools.p2).toEqual(pool({ energy: 1 }));
+      expect(next.chain.priority).toBe("p2");
+    });
+
+    it("rejects it before the game starts", () => {
+      const setup = produce(withRunesInBase(), (draft) => {
+        draft.status = { kind: "setup" };
+      });
+      expect(
+        rejectionCode(setup, {
+          type: "activateRune",
+          seat: "p1",
+          runeId: "p1rune",
+          ability: "exhaust",
+        }),
+      ).toBe("game_not_started");
     });
   });
 

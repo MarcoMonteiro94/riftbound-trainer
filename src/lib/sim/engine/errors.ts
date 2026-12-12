@@ -19,6 +19,10 @@ export const ILLEGAL_INTENT_CODES = [
   "invalid_phase",
   /** The chain is not empty: the action needs a Neutral Open State (316.5.b). */
   "chain_not_empty",
+  /** The seat does not hold Priority, which a Discretionary Action needs (312.1). */
+  "no_priority",
+  /** There is no chain to pass Priority on (339): end the turn with `endTurn` instead. */
+  "chain_empty",
   "card_not_found",
   "invalid_target",
   /** The card must be ready, but it is exhausted (415). */

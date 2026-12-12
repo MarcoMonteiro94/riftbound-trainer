@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   applyIntent,
   assertConservation,
+  chainItemId,
   createGame,
   drawCards,
   emptyRunePool,
@@ -112,9 +113,12 @@ describe("startGame", () => {
     const first = ready.turn.firstPlayer;
     const { state } = apply(ready, { type: "startGame", seat: first });
 
+    expect(ready.chain.priority).toBeNull();
     expect(state.status).toEqual({ kind: "playing" });
     expect(state.turn.number).toBe(1);
     expect(state.turn.turnPlayer).toBe(first);
+    // 312.2.a, 335: Neutral Open State in the Main Phase, so the Turn Player holds Priority.
+    expect(state.chain).toEqual({ items: [], priority: first, passes: [] });
     expect(state.turn.phase).toBe("main");
     expect(state.turn.step).toBeNull();
     const runes = runesIn(state, first);
@@ -194,7 +198,14 @@ describe("endTurn", () => {
     const seat = state.turn.turnPlayer;
     const withChain = produce(state, (draft) => {
       const card = draft.players[seat].hand.shift()!;
-      draft.chain.push({ kind: "card", card });
+      draft.chain.items.push({
+        id: chainItemId("ch0"),
+        kind: "card",
+        controller: seat,
+        status: "finalized",
+        sourceId: card,
+        payload: { type: "spell" },
+      });
     });
     expect(rejectionCode(withChain, { type: "endTurn", seat })).toBe("chain_not_empty");
   });

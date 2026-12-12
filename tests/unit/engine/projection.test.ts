@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertConservation,
   cardInstanceId,
+  chainItemId,
   HIDDEN_DEF_ID,
   IllegalIntentError,
   isHandle,
@@ -72,7 +73,19 @@ function richState(seed = 42): GameState {
         showdown: null,
       },
     ],
-    chain: [{ kind: "card", card: onChain }],
+    chain: {
+      ...base.chain,
+      items: [
+        {
+          id: chainItemId("ch0"),
+          kind: "card",
+          controller: "p1",
+          status: "finalized",
+          sourceId: onChain,
+          payload: { type: "spell" },
+        },
+      ],
+    },
   };
 }
 

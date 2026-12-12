@@ -10,8 +10,15 @@
 
 import type { Draft } from "immer";
 import { ConservationError } from "./errors";
-import type { CardInstance, CardInstanceId, GameState, Seat } from "./types";
-import { cardInstanceId } from "./types";
+import type {
+  CardInstance,
+  CardInstanceId,
+  ChainItemId,
+  ChainItemPayload,
+  GameState,
+  Seat,
+} from "./types";
+import { cardInstanceId, chainItemId } from "./types";
 
 export const BOARD_ZONES = ["base", "battlefield", "facedown", "legendZone"] as const;
 export const NON_BOARD_ZONES = [
@@ -59,7 +66,12 @@ export type ZoneRef =
       readonly slot: BattlefieldSlot;
     }
   | { readonly zone: "facedown"; readonly battlefield: number }
-  | { readonly zone: "chain" };
+  /**
+   * The card becomes a Pending card item on the chain, controlled by the
+   * player who plays it (`MoveOptions.controller`). Use `pushPending` in
+   * `chain.ts`, which also marks the Cleanups of 319.
+   */
+  | { readonly zone: "chain"; readonly payload: ChainItemPayload };
 
 /** The lists of permanents at a battlefield (`BattlefieldState.units` and `.gear`). */
 export type BattlefieldSlot = "units" | "gear";
@@ -98,7 +110,9 @@ export function locateCard(state: GameState, id: CardInstanceId): CardLocation |
     if (bf.gear.includes(id)) return { zone: "battlefield", battlefield, slot: "gear" };
     if (bf.facedown === id) return { zone: "facedown", battlefield };
   }
-  if (state.chain.some((item) => item.card === id)) return { zone: "chain" };
+  if (state.chain.items.some((item) => item.kind === "card" && item.sourceId === id)) {
+    return { zone: "chain" };
+  }
   return null;
 }
 
@@ -113,6 +127,13 @@ export function mintInstanceId(draft: Draft<GameState>): CardInstanceId {
   if (Object.hasOwn(draft.cards, id)) {
     throw new ConservationError(`mintInstanceId: ${id} already exists (nextInstance is behind)`);
   }
+  draft.nextInstance += 1;
+  return id;
+}
+
+/** Mint the next deterministic Chain Item id (shares the instance counter). */
+export function mintChainItemId(draft: Draft<GameState>): ChainItemId {
+  const id = chainItemId(`ch${draft.nextInstance}`);
   draft.nextInstance += 1;
   return id;
 }
@@ -185,8 +206,15 @@ export function moveCard(
 
   // Take the card out of where it is.
   if (from.zone === "chain") {
-    const index = draft.chain.findIndex((item) => item.card === id);
-    draft.chain.splice(index, 1);
+    // The card leaving the chain takes its item with it. The Cleanups of 319.1
+    // and 319.5 and Priority are the chain's job (`resolveItem` in chain.ts);
+    // effects that take a card off the chain otherwise (Counter, Phase 3) must
+    // go through chain.ts too.
+    const items = draft.chain.items;
+    items.splice(
+      items.findIndex((item) => item.kind === "card" && item.sourceId === id),
+      1,
+    );
   } else if (from.zone === "battlefield") {
     removeFrom(draft.battlefields[from.battlefield]![from.slot], id);
   } else if (from.zone === "facedown") {
@@ -216,7 +244,14 @@ export function moveCard(
   // Put it where it goes.
   switch (to.zone) {
     case "chain":
-      draft.chain.push({ kind: "card", card: movedId });
+      draft.chain.items.push({
+        id: mintChainItemId(draft),
+        kind: "card",
+        controller,
+        status: "pending",
+        sourceId: movedId,
+        payload: to.payload,
+      });
       break;
     case "battlefield":
       draft.battlefields[to.battlefield]![to.slot].push(movedId);

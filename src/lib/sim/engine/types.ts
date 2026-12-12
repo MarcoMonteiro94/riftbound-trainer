@@ -147,10 +147,47 @@ export interface BattlefieldState {
   readonly showdown: null;
 }
 
-/** An item on the chain (108.1). Abilities and full resolution come in a later issue. */
+/** Id of one Chain Item, unique in the match (derived from `nextInstance`). */
+export type ChainItemId = string & { readonly __brand: "ChainItemId" };
+
+export const chainItemId = (value: string): ChainItemId => value as ChainItemId;
+
+/**
+ * What a Chain Item carries: serializable data whose `type` names the handler
+ * registered for it (`registerChainItemType` in `chain.ts`). The handler
+ * finalizes and resolves the item; the engine never reads the rest.
+ */
+export interface ChainItemPayload {
+  readonly type: string;
+  readonly [key: string]: unknown;
+}
+
+/**
+ * An item on the Chain (108.1, 327–331): a card being played or an ability.
+ * It enters Pending and becomes Finalized (329). A `card` item's card sits in
+ * the chain zone under `sourceId`; an `ability` item's `sourceId`, if any, is
+ * the object the ability comes from, which stays where it is.
+ */
 export interface ChainItem {
-  readonly kind: "card";
-  readonly card: CardInstanceId;
+  readonly id: ChainItemId;
+  readonly kind: "card" | "ability";
+  readonly controller: Seat;
+  readonly status: "pending" | "finalized";
+  readonly sourceId?: CardInstanceId;
+  readonly payload: ChainItemPayload;
+}
+
+/**
+ * The Chain (330.1: there is only one) and Priority (311–312). `items` is in
+ * the order they were added, oldest first. `priority` is who may take
+ * Discretionary Actions now (null: nobody, 312.1.b). `passes` are the players
+ * who passed Priority in sequence since the last item was added (339.1).
+ * Focus (313) only exists in a Showdown, which is Phase 2.
+ */
+export interface ChainState {
+  readonly items: readonly ChainItem[];
+  readonly priority: Seat | null;
+  readonly passes: readonly Seat[];
 }
 
 /** The phases of a turn, in order (314–317). */
@@ -270,7 +307,7 @@ export interface GameState {
   readonly cards: Readonly<Record<CardInstanceId, CardInstance>>;
   readonly players: Readonly<Record<Seat, PlayerZones>>;
   readonly battlefields: readonly BattlefieldState[];
-  readonly chain: readonly ChainItem[];
+  readonly chain: ChainState;
   /** Outstanding Tasks, handled in order before anything else happens (333–334). */
   readonly pendingTasks: readonly PendingTask[];
   /**

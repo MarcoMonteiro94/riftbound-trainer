@@ -1,0 +1,327 @@
+/**
+ * The Chain and Priority (307–313, 327–340): FEPR as first-class state.
+ *
+ * The Chain lives in `GameState.chain`: its items, who holds Priority and the
+ * passes in sequence. After every reducer, `applyIntent` calls `settleChain`:
+ * it runs the Outstanding Tasks (333–334), finalizes the Pending items oldest
+ * first (337), resolving at once those that resolve immediately (337.2), and
+ * then gives Priority to whoever 312.2 and 335 name (`awardPriority`). Pass and
+ * Resolve (339–340) happen in the `passPriority` reducer.
+ *
+ * Items are abstract here: each one's `payload.type` names a handler in a
+ * registry (`registerChainItemType`) that finalizes and resolves it. The
+ * issue that plays cards registers the real ones. A resolution sets
+ * `GameState.resolving`: nothing else may finalize or resolve meanwhile, and
+ * Cleanups wait until it ends (158.3, 320–321).
+ *
+ * Phase 1 has no Showdowns, so there is no Focus (313.5) and the turn is
+ * always Neutral. In a 1v1 Duel the next player in turn order is the other seat.
+ */
+
+import { current, isDraft, type Draft } from "immer";
+import { markCleanup, runTasks } from "./cleanup";
+import { InternalEngineError, type Reject } from "./errors";
+import {
+  opponentOf,
+  SEATS,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type ChainItem,
+  type ChainItemId,
+  type ChainItemPayload,
+  type GameEvent,
+  type GameState,
+  type Seat,
+} from "./types";
+import { locateCard, mintChainItemId, moveCard } from "./zones";
+
+export interface ChainContext {
+  readonly defs: CardDefinitionMap;
+  /** Where finalizing and resolving push the events they produce. */
+  readonly events: GameEvent[];
+}
+
+/** How the engine finalizes and resolves one type of Chain Item. */
+export interface ChainItemHandler {
+  /**
+   * 337.1: complete the steps of playing the item until it is Finalized
+   * (targets, costs). Optional: by default finalizing only changes the status.
+   */
+  readonly finalize?: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
+  /**
+   * 337.2: a Unit or Gear resolves as soon as it is finalized. Afterwards the
+   * newest item's controller gains Priority (340.4). Add abilities never become
+   * chain items (430.2: they resolve at once and Priority does not pass).
+   */
+  readonly resolvesImmediately?: (state: GameState, item: ChainItem) => boolean;
+  /**
+   * 340.1: execute the item's effects. A card item whose card is still on the
+   * chain afterwards goes to its owner's Trash (a spell, 108.2).
+   */
+  readonly resolve: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
+}
+
+/** The registered item types, by `payload.type`. Written only by `registerChainItemType`. */
+const CHAIN_ITEM_TYPES: Record<string, ChainItemHandler> = {};
+
+/**
+ * Register the handler of a Chain Item type and return a function that
+ * removes it. Registering the same handler again is a no-op (module reloads);
+ * a different handler for a registered type is an engine bug.
+ */
+export function registerChainItemType(type: string, handler: ChainItemHandler): () => void {
+  const existing = Object.hasOwn(CHAIN_ITEM_TYPES, type) ? CHAIN_ITEM_TYPES[type] : undefined;
+  if (existing !== undefined && existing !== handler) {
+    throw new InternalEngineError(`Chain item type ${type} is already registered`);
+  }
+  CHAIN_ITEM_TYPES[type] = handler;
+  return () => {
+    if (CHAIN_ITEM_TYPES[type] === handler) delete CHAIN_ITEM_TYPES[type];
+  };
+}
+
+function handlerFor(item: ChainItem): ChainItemHandler {
+  const type = item.payload.type;
+  const handler = Object.hasOwn(CHAIN_ITEM_TYPES, type) ? CHAIN_ITEM_TYPES[type] : undefined;
+  if (!handler) throw new InternalEngineError(`No handler for chain item type ${type}`);
+  return handler;
+}
+
+/* ---------------------------------------------------------------- */
+/*  States of the Turn (307–310)                                    */
+/* ---------------------------------------------------------------- */
+
+export interface TurnStateKind {
+  /** Showdown (true) or Neutral (308). Always Neutral until Showdowns exist (Phase 2). */
+  readonly showdown: boolean;
+  /** Open, or Closed while a Chain exists (309.1). */
+  readonly open: boolean;
+}
+
+export function turnState(state: GameState): TurnStateKind {
+  return { showdown: false, open: state.chain.items.length === 0 };
+}
+
+/* ---------------------------------------------------------------- */
+/*  Adding and finalizing (329, 337)                                */
+/* ---------------------------------------------------------------- */
+
+/** A Chain Item about to be added: the engine sets its id and status. */
+export interface NewChainItem {
+  readonly kind: "card" | "ability";
+  readonly controller: Seat;
+  /** For a `card` item, the card to put on the chain (it gets a new id, 124). */
+  readonly sourceId?: CardInstanceId;
+  readonly payload: ChainItemPayload;
+}
+
+/**
+ * Add a Pending item to the Chain and return its id. A card item moves its
+ * card into the chain zone. Adding restarts the pass sequence (339.1) and
+ * marks a Cleanup (319.3), plus the Open→Closed transition when the Chain was
+ * empty (319.1). Who may add an item is the caller's check.
+ */
+export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainItemId {
+  const chain = draft.chain;
+  const wasOpen = chain.items.length === 0;
+  if (item.kind === "card") {
+    if (item.sourceId === undefined) {
+      throw new InternalEngineError("A card chain item needs the card as sourceId");
+    }
+    moveCard(
+      draft,
+      item.sourceId,
+      { zone: "chain", payload: item.payload },
+      { controller: item.controller },
+    );
+  } else {
+    chain.items.push({
+      id: mintChainItemId(draft),
+      kind: "ability",
+      controller: item.controller,
+      status: "pending",
+      ...(item.sourceId === undefined ? {} : { sourceId: item.sourceId }),
+      payload: item.payload,
+    });
+  }
+  chain.passes = [];
+  if (wasOpen) markCleanup(draft, "openClosedTransition");
+  markCleanup(draft, "chainItemAdded");
+  return chain.items.at(-1)!.id;
+}
+
+/**
+ * 337: finalize the oldest Pending item (337.1.b) through its handler and
+ * return it, or null when nothing is Pending. Marks a Cleanup (319.4). An item
+ * that resolves immediately (337.2) resolves here. When nothing is left
+ * Pending, the controller of the newest item gains Priority (337.4, 312.2.c).
+ */
+export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): ChainItem | null {
+  assertNotResolving(draft, "finalize");
+  const item = draft.chain.items.find((candidate) => candidate.status === "pending");
+  if (!item) return null;
+  const handler = handlerFor(item);
+  handler.finalize?.(draft, item, ctx);
+  item.status = "finalized";
+  markCleanup(draft, "chainItemFinalized");
+  const finalized = snapshot(item);
+
+  if (handler.resolvesImmediately?.(draft as GameState, finalized)) {
+    // 337.2, 430.2.a: resolves at once and Priority does not pass.
+    resolveItem(draft, finalized.id, ctx);
+  }
+  afterChainChange(draft);
+  return finalized;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Resolving (340)                                                 */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 340.1: resolve the newest Finalized item. Called once every player has
+ * passed in sequence (339.1), with nothing Pending. Afterwards the chain is
+ * either empty (Open, 340.2) or its newest item's controller gains Priority
+ * (340.4).
+ */
+export function resolveNewest(draft: Draft<GameState>, ctx: ChainContext): void {
+  assertNotResolving(draft, "resolve");
+  const items = draft.chain.items;
+  if (items.some((item) => item.status === "pending")) {
+    throw new InternalEngineError("resolveNewest: there are Pending items to finalize first");
+  }
+  const newest = items.at(-1);
+  if (!newest) throw new InternalEngineError("resolveNewest: the chain is empty");
+  resolveItem(draft, newest.id, ctx);
+  afterChainChange(draft);
+}
+
+/**
+ * Resolve one Finalized item with `resolving` set (320–321), take it off the
+ * chain and mark the Cleanups of 319.5 and, when the chain empties, 319.1.
+ */
+function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): void {
+  assertNotResolving(draft, "resolve");
+  const item = draft.chain.items.find((candidate) => candidate.id === id);
+  if (item?.status !== "finalized") {
+    throw new InternalEngineError(`resolveItem: ${id} is not a Finalized item on the chain`);
+  }
+  const resolved = snapshot(item);
+  draft.resolving = true;
+  handlerFor(resolved).resolve(draft, resolved, ctx);
+  draft.resolving = false;
+
+  if (
+    resolved.kind === "card" &&
+    locateCard(draft as GameState, resolved.sourceId!)?.zone === "chain"
+  ) {
+    const card = draft.cards[resolved.sourceId!]!;
+    moveCard(draft, resolved.sourceId!, { zone: "trash", seat: card.owner });
+  }
+  const index = draft.chain.items.findIndex((candidate) => candidate.id === id);
+  if (index >= 0) draft.chain.items.splice(index, 1);
+
+  markCleanup(draft, "chainItemRemoved");
+  if (draft.chain.items.length === 0) markCleanup(draft, "openClosedTransition");
+}
+
+/**
+ * After a finalize or a resolution: restart the pass sequence and, with
+ * nothing Pending left on a non-empty chain, give Priority to the controller
+ * of the newest item (337.4, 340.4). An empty chain leaves Priority to
+ * `awardPriority` (340.2, 312.2.a).
+ */
+function afterChainChange(draft: Draft<GameState>): void {
+  const chain = draft.chain;
+  chain.passes = [];
+  if (chain.items.some((item) => item.status === "pending")) return;
+  chain.priority = chain.items.at(-1)?.controller ?? null;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Priority (311–312, 335) and the FEPR loop                       */
+/* ---------------------------------------------------------------- */
+
+/**
+ * Give Priority to whoever the rules name now. Nobody has it while a Task is
+ * Outstanding, an item is Pending or one is resolving (335, 337), nor outside
+ * a game in progress. With no chain, the Turn Player gets it in their Main
+ * Phase (312.2.a, 335). With a chain and nobody holding it, the controller of
+ * the newest item gets it (312.2.c, 340.4); otherwise the holder keeps it.
+ */
+export function awardPriority(draft: Draft<GameState>): void {
+  const chain = draft.chain;
+  if (
+    draft.status.kind !== "playing" ||
+    draft.resolving ||
+    draft.pendingTasks.length > 0 ||
+    chain.items.some((item) => item.status === "pending")
+  ) {
+    chain.priority = null;
+    return;
+  }
+  if (chain.items.length === 0) {
+    chain.passes = [];
+    chain.priority = draft.turn.phase === "main" ? draft.turn.turnPlayer : null;
+    return;
+  }
+  chain.priority ??= chain.items.at(-1)!.controller;
+}
+
+export interface SettleContext {
+  readonly defs: CardDefinitionMap;
+}
+
+/**
+ * Run Tasks before FEPR (334): Outstanding Tasks first, then finalize one
+ * Pending item and repeat (334.2.a, 337.3), until neither is left; then award
+ * Priority. Returns the events produced. During a resolution it only leaves
+ * the queued Tasks for later (321).
+ */
+export function settleChain(draft: Draft<GameState>, { defs }: SettleContext): GameEvent[] {
+  const events: GameEvent[] = [];
+  const ctx: ChainContext = { defs, events };
+  for (;;) {
+    events.push(...runTasks(draft, { defs }));
+    if (draft.resolving || draft.status.kind === "finished") break;
+    if (finalizeOldest(draft, ctx) === null) break;
+  }
+  if (!draft.resolving) awardPriority(draft);
+  return events;
+}
+
+/**
+ * 339: `seat` passes Priority. When every player has passed in sequence, the
+ * newest item resolves (340); otherwise the next player in turn order (in a
+ * Duel, the other seat) gains Priority (339.2, 312.2.d). The caller has
+ * checked that `seat` holds Priority.
+ */
+export function passPriority(draft: Draft<GameState>, seat: Seat, ctx: ChainContext): void {
+  const chain = draft.chain;
+  if (!chain.passes.includes(seat)) chain.passes.push(seat);
+  if (SEATS.every((s) => chain.passes.includes(s))) {
+    resolveNewest(draft, ctx);
+    return;
+  }
+  chain.priority = opponentOf(seat);
+}
+
+/** Reject a Discretionary Action from a player without Priority (312.1). */
+export function assertPriority(state: GameState, seat: Seat, reject: Reject): void {
+  if (state.chain.priority !== seat) {
+    const holder = state.chain.priority ?? "nobody";
+    reject("no_priority", `${seat} does not have Priority (${holder} has it)`);
+  }
+}
+
+function assertNotResolving(draft: Draft<GameState>, action: string): void {
+  if (draft.resolving) {
+    throw new InternalEngineError(`Cannot ${action} a chain item while another is resolving (321)`);
+  }
+}
+
+/** A plain copy of a draft item, safe to keep after the draft changes or `produce` ends. */
+function snapshot(item: Draft<ChainItem>): ChainItem {
+  // An item pushed in this same draft is still a plain object, not a draft.
+  return (isDraft(item) ? current(item) : item) as ChainItem;
+}

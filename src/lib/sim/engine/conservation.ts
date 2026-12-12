@@ -39,7 +39,14 @@ export function assertConservation(state: GameState): void {
     for (const id of bf.gear) visit(id, `battlefields[${index}].gear`);
     if (bf.facedown !== null) visit(bf.facedown, `battlefields[${index}].facedown`);
   });
-  state.chain.forEach((item, index) => visit(item.card, `chain[${index}]`));
+  state.chain.items.forEach((item, index) => {
+    // A card item's card sits in the chain zone; an ability's source stays where it is.
+    if (item.kind !== "card") return;
+    if (item.sourceId === undefined) {
+      throw new ConservationError(`Card item ${item.id} at chain[${index}] names no card`);
+    }
+    visit(item.sourceId, `chain[${index}]`);
+  });
 
   for (const [key, instance] of Object.entries(state.cards)) {
     if (instance.id !== key) {

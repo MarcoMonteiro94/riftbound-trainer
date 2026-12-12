@@ -235,7 +235,7 @@ function hasUnitsAt(state: GameState, bf: GameState["battlefields"][number], sea
  * Showdown or Combat is ongoing there (none exists before Phase 2).
  */
 function battlefieldControl(draft: Draft<GameState>, { events }: CleanupContext): boolean {
-  if (draft.chain.length > 0) return false;
+  if (draft.chain.items.length > 0) return false;
   let changed = false;
   for (const bf of draft.battlefields) {
     const seat = bf.controller;

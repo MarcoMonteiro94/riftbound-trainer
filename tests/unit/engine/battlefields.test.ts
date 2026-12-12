@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertConservation,
   cardInstanceId,
+  chainItemId,
   ConservationError,
   controllerOf,
   createGame,
@@ -297,7 +298,14 @@ describe("Cleanup step 4: control of battlefields (323.5, 190.4.c)", () => {
   it("keeps control while the chain is not empty (Closed State)", () => {
     const closed = edit(controlledBy("p1"), (draft) => {
       const card = draft.players.p1.hand.shift()!;
-      draft.chain.push({ kind: "card", card });
+      draft.chain.items.push({
+        id: chainItemId("ch99"),
+        kind: "card",
+        controller: "p1",
+        status: "finalized",
+        sourceId: card,
+        payload: { type: "spell" },
+      });
     });
     const { state } = runOn(closed, (draft) => markCleanup(draft, "boardChange"));
     expect(state.battlefields[0]!.controller).toBe("p1");
