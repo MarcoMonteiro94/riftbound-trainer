@@ -105,6 +105,8 @@ export type ReplaceableEvent =
       readonly target: CardInstanceId;
       readonly amount: number;
       readonly source: CardInstanceId | null;
+      /** Every source when the hit has its own (Combat, 418.6.c.1); `source` is the first. */
+      readonly sources?: readonly CardInstanceId[];
       readonly responsible: Seat;
       readonly combat: boolean;
     }
@@ -114,6 +116,8 @@ export type ReplaceableEvent =
       readonly unit: CardInstanceId;
       readonly cause: KillCause;
       readonly attributedTo: CardInstanceId | null;
+      /** Every object it is attributed to, when more than one (429.5.c.2). */
+      readonly attributedToAll?: readonly CardInstanceId[];
     }
   /** Recall `card` to its controller's Base (459.1); what "would die, recall instead" produces. */
   | { readonly kind: "recall"; readonly card: CardInstanceId }
@@ -343,13 +347,19 @@ function execute(
       burnOut(draft, event.seat, event.first, ctx);
       return [];
     case "dealDamage": {
-      const { target, amount, source, responsible, combat } = event;
-      return markDamage(draft, target, amount, { source, responsible, combat }, ctx.events);
+      const { target, amount, source, sources, responsible, combat } = event;
+      const info = { source, ...(sources ? { sources } : {}), responsible, combat };
+      return markDamage(draft, target, amount, info, ctx.events);
     }
     case "kill":
       return executeKill(
         draft,
-        { unit: event.unit, cause: event.cause, attributedTo: event.attributedTo },
+        {
+          unit: event.unit,
+          cause: event.cause,
+          attributedTo: event.attributedTo,
+          ...(event.attributedToAll ? { attributedToAll: event.attributedToAll } : {}),
+        },
         ctx.events,
         ctx.onDeath,
       );

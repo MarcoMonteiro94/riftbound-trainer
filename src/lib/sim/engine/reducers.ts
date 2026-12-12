@@ -143,7 +143,10 @@ export const passFocus: Reducer<"passFocus"> = (draft, intent, { defs, rules, re
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
   // The Showdown closed (348): it ended, or a Combat went on to its Damage Step (348.1).
-  if (passShowdownFocus(draft, intent.seat, { defs, events, rules })) {
+  // A Damage Step that already reached the Resolution Step skipped the FEPR and
+  // cancelled the Tasks (467.3); the Resolution Step performs its own Cleanup.
+  const closed = passShowdownFocus(draft, intent.seat, { defs, events, rules });
+  if (closed && draft.showdown?.combat?.step !== "resolution") {
     markCleanup(draft, "openClosedTransition");
   }
   return events;

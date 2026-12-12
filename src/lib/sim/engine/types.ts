@@ -97,6 +97,12 @@ export interface CardInstance {
 export interface DamageInfo {
   /** The object that dealt it (418.6.a); null when none applies. */
   readonly source: CardInstanceId | null;
+  /**
+   * Every object that dealt it, when the Deal names them per hit (418.6: one
+   * or more; Combat damage has the opposing units, 418.6.c.1); `source` is
+   * the first. Absent otherwise.
+   */
+  readonly sources?: readonly CardInstanceId[];
   /** The player who marked it: the one responsible for the Deal (142.3.a, 418.6.b.4). */
   readonly responsible: Seat;
   /** Combat damage, dealt by the units in a Combat (418.6.c). */
@@ -638,6 +644,12 @@ export type GameEvent =
        * when nothing is known.
        */
       readonly attributedTo: CardInstanceId | null;
+      /**
+       * Every object the kill is attributed to, when more than one (429.5:
+       * one or more; 429.5.c.2: all the sources of the Combat Damage);
+       * `attributedTo` is the first. Absent otherwise.
+       */
+      readonly attributedToAll?: readonly CardInstanceId[];
     }
   /** Cleanup step 4 (323.5): `seat` lost control of `battlefield`. */
   | {
@@ -728,6 +740,8 @@ export type GameEvent =
       readonly target: CardInstanceId;
       readonly amount: number;
       readonly source: CardInstanceId | null;
+      /** Every source, when more than one may apply (Combat, 418.6.c.1); `source` is the first. */
+      readonly sources?: readonly CardInstanceId[];
       readonly responsible: Seat;
       readonly combat: boolean;
     }

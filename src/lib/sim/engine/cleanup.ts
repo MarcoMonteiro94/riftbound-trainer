@@ -262,8 +262,9 @@ function victory(draft: Draft<GameState>, { events }: CleanupContext): boolean {
  * through `killUnits`, into its owner's Trash (124: a new object). All lethal
  * units are found first and then killed, so the order of kills does not
  * change which units die. Each kill is attributed to the source of the last
- * damage marked on the unit (429.5.c). With Combat damage that is one of its
- * unit sources; 429.5.c.2 names them all, which the Combat Damage Step adds.
+ * damage marked on the unit (429.5.c). Combat damage is attributed to all
+ * of its sources, the opposing units (429.5.c.2, 418.6.c.1): `attributedTo`
+ * is the first and `attributedToAll` lists them.
  */
 function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean {
   const { defs, events } = ctx;
@@ -273,8 +274,19 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
   for (const unit of lethal) {
     // An earlier kill (a replacement, a death hook) may have moved it already.
     if (!isOnBoard(draft, unit)) continue;
-    const attributedTo = draft.cards[unit]!.lastDamage?.source ?? null;
-    const executed = killUnits(draft, [unit], { cause: "lethal", attributedTo }, events);
+    const last = draft.cards[unit]!.lastDamage;
+    const attributedTo = last?.source ?? null;
+    const plural = last?.combat === true && last.sources !== undefined && last.sources.length > 1;
+    const executed = killUnits(
+      draft,
+      [unit],
+      {
+        cause: "lethal",
+        attributedTo,
+        ...(plural ? { attributedToAll: [...last.sources!] } : {}),
+      },
+      events,
+    );
     // A kill replaced by something that changed nothing is no change (322):
     // otherwise a "recall instead" on a unit in its Base would loop.
     if (executed.some(({ cards }) => cards.length > 0)) changed = true;

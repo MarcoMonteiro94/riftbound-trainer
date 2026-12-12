@@ -64,6 +64,12 @@ export interface DecisionKind<A = unknown> {
    * overrides it.
    */
   readonly soleAnswer?: (state: GameState, options: readonly DecisionOption[]) => A | undefined;
+  /**
+   * Answers `legalIntents` offers. Defaults to the options themselves; a kind
+   * whose options describe the choice (a damage split) offers a sample of its
+   * legal answers instead.
+   */
+  readonly candidates?: (state: GameState, decision: PendingDecision) => readonly A[];
 }
 
 /** The registered decision kinds. Written only by `registerDecisionKind`. */

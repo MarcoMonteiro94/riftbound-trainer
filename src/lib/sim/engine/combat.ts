@@ -14,11 +14,14 @@
  * when it closes (348.1) the Combat goes to its Damage Step and the engine
  * calls `rules.combat.damage`. The places where Combat effects happen are the
  * hooks of `CombatRules`, carried by `EngineRules` (never module state):
- * `start` (466.2.b), `designated` (466.2.d) and `damage` (467, a later issue).
+ * `start` (466.2.b), `designated` (466.2.d), `damage` (467, by default the
+ * Combat Damage Step of `combat-damage.ts`) and `resolution` (468, a later
+ * issue).
  */
 
 import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
+import { combatDamageStep } from "./combat-damage";
 import { registerBattlefieldChoice, requestDecision } from "./decisions";
 import { InternalEngineError } from "./errors";
 import { SHOWDOWN_HOOKS } from "./showdown";
@@ -59,15 +62,22 @@ export interface CombatRules {
   readonly designated: CombatHook;
   /** 348.1, 467: the Combat Damage Step, after the Combat Showdown closes. */
   readonly damage: CombatHook;
+  /** 467.3, 468: the Resolution Step, after the Combat Damage Step. */
+  readonly resolution: CombatHook;
 }
 
 const noCombatEffect: CombatHook = () => {};
 
-/** No Combat effects: what every call uses unless its rules say otherwise. */
+/**
+ * What every call uses unless its rules say otherwise: no Combat effects, the
+ * Combat Damage Step of 467 and, until its issue, a Resolution Step that does
+ * nothing.
+ */
 export const DEFAULT_COMBAT_RULES: CombatRules = Object.freeze({
   start: noCombatEffect,
   designated: noCombatEffect,
-  damage: noCombatEffect,
+  damage: combatDamageStep,
+  resolution: noCombatEffect,
 });
 
 function combatRules(ctx: CombatContext): CombatRules {
