@@ -185,6 +185,13 @@ describe("decide", () => {
     expect(answered).toEqual([]);
   });
 
+  it("leaves the state untouched when the other seat answers", () => {
+    const { state } = pending();
+    const before = JSON.stringify(state);
+    expectRejected(state, decide(state, "p2", "a"), "not_your_decision");
+    expect(JSON.stringify(state)).toBe(before);
+  });
+
   it("rejects an answer outside the options with invalid_intent", () => {
     const { state } = pending();
     const before = JSON.stringify(state);
@@ -258,11 +265,73 @@ describe("requestDecision with one option", () => {
   });
 });
 
+describe("requestDecision edge cases", () => {
+  it("rejects a repeated option (an engine bug: it would force a useless click)", () => {
+    expect(() =>
+      produce(makeState(), (draft) => {
+        requestDecision(draft, "p1", "fakePick", ["a", "a"], { defs: DEFS, events: [] });
+      }),
+    ).toThrow(InternalEngineError);
+  });
+
+  it("lets a kind name its sole answer when its options describe the choice", () => {
+    unregister.push(
+      registerDecisionKind("fakeSplit", {
+        answerSchema: z.array(z.number().int().min(0)),
+        isLegal: (_state, decision, answer) => {
+          const [total] = decision.options as number[];
+          return answer.reduce((sum, part) => sum + part, 0) === total;
+        },
+        // Splitting 0 has one answer; any other total is a real choice.
+        soleAnswer: (_state, options) => (options[0] === 0 ? [0, 0] : undefined),
+        resume: (_draft, answer) => {
+          answered.push(answer.join("+"));
+        },
+      }),
+    );
+    const ctx = { defs: DEFS, events: [] };
+    const split = produce(makeState(), (draft) => {
+      requestDecision(draft, "p1", "fakeSplit", [3], ctx);
+    });
+    expect(split.pendingDecision).toMatchObject({ kind: "fakeSplit", options: [3] });
+    const { state: next } = applyIntent(
+      split,
+      { type: "decide", seat: "p1", decisionId: split.pendingDecision!.id, answer: [1, 2] },
+      DEFS,
+    );
+    expect(next.pendingDecision).toBeNull();
+    expect(answered).toEqual(["1+2"]);
+
+    const none = produce(makeState(), (draft) => {
+      requestDecision(draft, "p1", "fakeSplit", [0], ctx);
+    });
+    expect(none.pendingDecision).toBeNull();
+    expect(answered).toEqual(["1+2", "0+0"]);
+  });
+
+  it("refuses to let the turn walk go on past a decision (not supported yet)", () => {
+    vi.spyOn(STEPS, "startCombat").mockImplementation((draft, ctx) => {
+      if (draft.turn.phase !== "main") requestDecision(draft, "p1", "fakePick", ["a", "b"], ctx);
+      return false;
+    });
+    expect(() => applyIntent(makeState(), { type: "endTurn", seat: "p1" }, DEFS)).toThrow(
+      InternalEngineError,
+    );
+  });
+});
+
 describe("concede with a pending decision", () => {
-  it("is still accepted (650)", () => {
+  it("is still accepted (650) and leaves nothing to decide", () => {
     const { state } = pending();
     const { state: next } = applyIntent(state, { type: "concede", seat: "p2" }, DEFS);
     expect(next.status).toEqual({ kind: "finished", winner: "p1", reason: "concede" });
+    expect(next.pendingDecision).toBeNull();
+  });
+
+  it("is accepted from the deciding seat too", () => {
+    const { state } = pending();
+    const { state: next } = applyIntent(state, { type: "concede", seat: "p1" }, DEFS);
+    expect(next.status).toMatchObject({ kind: "finished", winner: "p2" });
   });
 });
 
@@ -372,5 +441,8 @@ describe("chooseBattlefield", () => {
     const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS);
     expect(projectState(state, "p2").pendingDecision!.options).toEqual([]);
     expect(projectState(state, "p1").pendingDecision!.options).toEqual([BF1, BF2]);
+    // The continuation data is engine-internal: neither seat sees it.
+    expect(projectState(state, "p1").pendingDecision!.resume).toEqual({});
+    expect(projectState(state, "p2").pendingDecision!.resume).toEqual({});
   });
 });

@@ -3,7 +3,7 @@
  * with `reject` before mutating, and returns the events it produced.
  */
 
-import type { Draft } from "immer";
+import { current, type Draft } from "immer";
 import { assertPriority, passPriority as passChainPriority } from "./chain";
 import { decisionKind } from "./decisions";
 import { drawCards, recycle } from "./deck";
@@ -11,7 +11,13 @@ import { playCard } from "./play";
 import { activateRuneAbility } from "./rune-abilities";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
-import { opponentOf, type CardDefinitionMap, type GameEvent, type GameState } from "./types";
+import {
+  opponentOf,
+  type CardDefinitionMap,
+  type GameEvent,
+  type GameState,
+  type PendingDecision,
+} from "./types";
 import { endMainPhase, startFirstTurn } from "./turn";
 
 export interface ReducerContext {
@@ -29,6 +35,8 @@ export type Reducer<T extends IntentType> = (
 export const concede: Reducer<"concede"> = (draft, intent) => {
   const winner = opponentOf(intent.seat);
   draft.status = { kind: "finished", winner, reason: "concede" };
+  // Nothing is left to decide in a finished match.
+  draft.pendingDecision = null;
   return [{ kind: "gameEnded", winner, reason: "concede" }];
 };
 
@@ -148,7 +156,7 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, reject }) => {
     reject("invalid_intent", `Not a legal answer to ${decision.kind}`);
   }
   // A plain copy: the draft entry is about to be cleared.
-  const answered = JSON.parse(JSON.stringify(decision)) as typeof decision;
+  const answered = current(draft.pendingDecision!) as PendingDecision;
   draft.pendingDecision = null;
   const events: GameEvent[] = [
     { kind: "decided", id: answered.id, seat: answered.seat, decision: answered.kind },

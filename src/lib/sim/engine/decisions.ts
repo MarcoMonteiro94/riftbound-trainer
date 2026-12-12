@@ -54,10 +54,13 @@ export interface DecisionKind<A = unknown> {
   /** Continue the Task that asked, with the answer. */
   readonly resume: (draft: Draft<GameState>, answer: A, ctx: ResumeContext) => void;
   /**
-   * The answer that picks `option`, used when it is the only one. Defaults to
-   * the option itself, for kinds whose answer is one of the options.
+   * The answer when only one is legal, or undefined when the player has a real
+   * choice; then no decision is created. Defaults to "exactly one option: that
+   * option", for kinds whose answer is one of the options. A kind whose
+   * options describe the choice instead of listing answers (a damage split)
+   * overrides it.
    */
-  readonly answerFor?: (option: DecisionOption) => A;
+  readonly soleAnswer?: (state: GameState, options: readonly DecisionOption[]) => A | undefined;
 }
 
 /** The registered decision kinds. Written only by `registerDecisionKind`. */
@@ -93,11 +96,11 @@ export function decisionKind(name: string): DecisionKind {
 /**
  * Ask `seat` to choose among `options` for a decision of kind `kind`.
  * `resume` is serializable data the kind's `resume` continues from. With one
- * option the kind's `resume` runs at once and null is returned; otherwise the
+ * legal answer (`soleAnswer`) the kind's `resume` runs at once and null is returned; otherwise the
  * decision becomes `GameState.pendingDecision` and is returned, and the
  * caller must stop: the rest of its Task runs through `resume`. Asking while
- * another decision is pending, while a Chain Item resolves, with no option or
- * with an unknown kind is an engine bug.
+ * another decision is pending, while a Chain Item resolves, with no option, a
+ * repeated option or an unknown kind is an engine bug.
  */
 export function requestDecision(
   draft: Draft<GameState>,
@@ -116,6 +119,10 @@ export function requestDecision(
   if (options.length === 0) {
     throw new InternalEngineError(`Decision ${kind} for ${seat} has no option`);
   }
+  const keys = new Set(options.map((option) => JSON.stringify(option)));
+  if (keys.size !== options.length) {
+    throw new InternalEngineError(`Decision ${kind} for ${seat} repeats an option`);
+  }
   if (draft.resolving) {
     // Continuing a resolution after an answer needs its own machinery (Phase 3).
     throw new InternalEngineError(`Cannot ask for ${kind} while a Chain Item resolves`);
@@ -124,10 +131,18 @@ export function requestDecision(
   draft.nextInstance += 1;
   const decision: PendingDecision = { id, seat, kind, options: [...options], resume };
 
-  if (options.length === 1) {
-    const only = options[0]!;
-    const answer = handler.answerFor ? handler.answerFor(only) : only;
-    handler.resume(draft, answer, { ...ctx, decision });
+  // No useless click: with one legal answer the engine answers on its own.
+  const sole = handler.soleAnswer
+    ? handler.soleAnswer(draft as GameState, options)
+    : options.length === 1
+      ? options[0]
+      : undefined;
+  if (sole !== undefined) {
+    const parsed = handler.answerSchema.safeParse(sole);
+    if (!parsed.success || !handler.isLegal(draft as GameState, decision, parsed.data)) {
+      throw new InternalEngineError(`The sole answer to ${kind} is not a legal answer`);
+    }
+    handler.resume(draft, parsed.data, { ...ctx, decision });
     return null;
   }
   draft.pendingDecision = decision as Draft<PendingDecision>;
@@ -189,7 +204,6 @@ export const chooseBattlefield: DecisionKind<CardInstanceId> = {
     }
     handler(draft, battlefield, ctx);
   },
-  answerFor: (option) => cardInstanceIdSchema.parse(option),
 };
 
 registerDecisionKind("chooseBattlefield", chooseBattlefield);
