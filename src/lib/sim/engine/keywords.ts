@@ -9,7 +9,10 @@
  * Grants and removals are applied in timestamp order (482): a removal takes
  * away every instance of the keyword present at that point, and a later grant
  * brings it back, so the most recent effect wins. The dependency check of
- * 480–481 is left as an extension point, as in `layers.ts`.
+ * 480–481 is left as an extension point, as in `layers.ts`. Until it lands,
+ * a provider must not ask for keywords (a keyword filter, `hasKeyword`) of the
+ * objects it grants to: providers are read on every query, so that recursion
+ * never ends.
  *
  * How each keyword acts (combat, movement, triggers) is not here: those rules
  * read `hasKeyword` and `keywordValue`.
@@ -19,7 +22,13 @@ import type { Ability } from "./dsl/ability";
 import { KEYWORD_IDS, type KeywordId, type KeywordInstance } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
 import { collectEffects, type EffectProvider } from "./layers";
-import type { CardDefinitionMap, CardInstanceId, ContinuousEffect, GameState } from "./types";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  CardTiming,
+  ContinuousEffect,
+  GameState,
+} from "./types";
 
 /** The kind of ability a keyword is (801–803 and each keyword's own rule). */
 export type KeywordClass =
@@ -71,7 +80,7 @@ export const KEYWORDS: Readonly<Record<KeywordId, KeywordInfo>> = Object.freeze(
   temporary: { rule: 816, class: "triggered", stacking: "redundant" }, // 816.2
   vision: { rule: 817, class: "triggered", stacking: "separate" }, // 817.2
   equip: { rule: 818, class: "activated", stacking: "separate" }, // 818.4
-  quickDraw: { rule: 819, class: "mixed", stacking: "separate" },
+  quickDraw: { rule: 819, class: "mixed", stacking: "redundant" }, // 819.2
   repeat: { rule: 820, class: "optionalAdditionalCost", stacking: "separate" },
   weaponmaster: { rule: 821, class: "mixed", stacking: "separate" },
   ambush: { rule: 822, class: "passive", stacking: "redundant" }, // 822.2
@@ -198,11 +207,13 @@ export function keywordValue(
 }
 
 /** When a card or ability may be played or activated (152–155, 806, 813). */
-export type KeywordTiming = "normal" | "action" | "reaction";
+export type KeywordTiming = CardTiming | "normal";
 
 function timingFrom(keywords: readonly KeywordInstance[]): KeywordTiming {
-  // 813.2: Reaction already includes Action's permissions.
-  if (keywords.some((keyword) => keyword.id === "reaction")) return "reaction";
+  // 813.2: Reaction already includes Action's permissions; 819.1.b: Quick-Draw has Reaction.
+  if (keywords.some((keyword) => keyword.id === "reaction" || keyword.id === "quickDraw")) {
+    return "reaction";
+  }
   if (keywords.some((keyword) => keyword.id === "action")) return "action";
   return "normal";
 }
@@ -210,7 +221,8 @@ function timingFrom(keywords: readonly KeywordInstance[]): KeywordTiming {
 /**
  * The timing of a card instance (its printed or granted Action or Reaction,
  * 806.4, 813.4) or of an ability (its own keywords). With both, Reaction
- * (813.2). Pure.
+ * (813.2); Quick-Draw gives Reaction too (819.1.b). Grants target card
+ * instances, so an ability's timing is its printed keywords. Pure.
  */
 export function timingOf(
   state: GameState,

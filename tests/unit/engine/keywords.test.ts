@@ -88,6 +88,7 @@ describe("KEYWORDS registry", () => {
       "ambush",
       "backline",
       "deploy",
+      "quickDraw",
     ] as const) {
       expect(KEYWORDS[kw].stacking).toBe("redundant");
     }
@@ -249,6 +250,11 @@ describe("timingOf (806, 813)", () => {
 
   it("with both Action and Reaction it is reaction (813.2)", () => {
     const state = withEffects(stateWith("reactive"), { grant: { id: "action" } });
+    expect(timingOf(state, DEFS, UNIT)).toBe("reaction");
+  });
+
+  it("Quick-Draw gives Reaction (819.1.b)", () => {
+    const state = withEffects(stateWith("plain"), { grant: { id: "quickDraw" } });
     expect(timingOf(state, DEFS, UNIT)).toBe("reaction");
   });
 
