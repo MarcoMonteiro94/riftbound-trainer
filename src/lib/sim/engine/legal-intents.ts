@@ -24,6 +24,7 @@ import { checkIntent } from "./apply-intent";
 import type { EngineRules } from "./chain";
 import { DEFAULT_RULES } from "./rules";
 import { MAX_MULLIGAN } from "./config";
+import { decisionKind } from "./decisions";
 import type { IntentInput, RuneActivation } from "./intents";
 import { totalCost } from "./play";
 import { validUnitPlayLocations } from "./query";
@@ -58,12 +59,15 @@ export function legalIntents(
 /**
  * 412: the deciding seat answers a pending decision with one of its options.
  * Kinds whose options describe the choice instead of listing the answers (a
- * damage split) are not enumerated here; the UI or bot builds that answer.
+ * damage split) offer their own `candidates`, a sample of the legal answers;
+ * the UI or bot may build any other legal one.
  */
 function decideCandidates(state: GameState, seat: Seat): IntentInput[] {
   const decision = state.pendingDecision;
   if (decision === null || decision.seat !== seat) return [];
-  return decision.options.map((answer) => ({
+  const kind = decisionKind(decision.kind);
+  const answers = kind.candidates ? kind.candidates(state, decision) : decision.options;
+  return answers.map((answer) => ({
     type: "decide",
     seat,
     decisionId: decision.id,

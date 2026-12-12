@@ -8,7 +8,7 @@
  * renews the id on every such move, so stale references stop matching.
  */
 
-import type { Draft } from "immer";
+import { castDraft, type Draft } from "immer";
 import { ConservationError } from "./errors";
 import type {
   CardInstance,
@@ -238,7 +238,7 @@ export function moveCard(
       lastDamage: null,
     };
     delete draft.cards[id];
-    draft.cards[movedId] = renewed;
+    draft.cards[movedId] = castDraft(renewed);
   } else {
     instance.controller = controller;
   }

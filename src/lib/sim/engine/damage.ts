@@ -33,7 +33,7 @@
  * time; Deathknell (Phase 3) decides whether it needs them together.
  */
 
-import type { Draft } from "immer";
+import { castDraft, type Draft } from "immer";
 import { InternalEngineError } from "./errors";
 import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
 import type { CardInstanceId, DamageInfo, GameEvent, GameState, KillCause, Seat } from "./types";
@@ -47,12 +47,28 @@ import { moveCard } from "./zones";
 export interface DamageHit {
   readonly unit: CardInstanceId;
   readonly amount: number;
+  /**
+   * Where this hit comes from, when it differs from hit to hit (Combat: the
+   * damage to the Attackers has the Defenders as its sources and vice versa,
+   * 418.6.c.1). Absent: the options' `source` and `responsible`.
+   */
+  readonly from?: DamageOrigin;
+}
+
+/** The sources of one hit and the player responsible for it (418.6, 142.3.a). */
+export interface DamageOrigin {
+  /** Every object dealing the hit (418.6: one or more), in a fixed order; not empty. */
+  readonly sources: readonly CardInstanceId[];
+  readonly responsible: Seat;
 }
 
 export interface DealDamageOptions {
-  /** The object dealing it (418.6.a); null when none applies. */
+  /** The object dealing it (418.6.a); null when none applies. Ignored by hits with `from`. */
   readonly source: CardInstanceId | null;
-  /** The player responsible for the Deal, who marks the damage (142.3.a, 418.6.b.4). */
+  /**
+   * The player responsible for the Deal, who marks the damage (142.3.a,
+   * 418.6.b.4). Ignored by hits with `from`.
+   */
   readonly responsible: Seat;
   /** Combat damage (418.6.c). Default false. */
   readonly combat?: boolean;
@@ -61,9 +77,12 @@ export interface DealDamageOptions {
 /**
  * Deal damage to units, all as one action (418.1.b–c). Hits on the same unit
  * add up into one instance (418.8). A hit of 0 or less deals nothing and is
- * not performed (418.1.e). Throws `InternalEngineError` for a non-integer
- * amount or a target that is not a unit on the board. Returns the hits that
- * were actually marked, after replacements.
+ * not performed (418.1.e). A hit with `from` has its own sources and
+ * responsible player (Combat, 418.6.c.1): the first source is the event's
+ * `source` and all of them its `sources`. Throws `InternalEngineError` for a
+ * non-integer amount, a target that is not a unit on the board, a `from`
+ * without sources or two hits on one unit from different origins. Returns the
+ * hits that were actually marked, after replacements.
  */
 export function dealDamage(
   draft: Draft<GameState>,
@@ -71,27 +90,43 @@ export function dealDamage(
   options: DealDamageOptions,
   events?: GameEvent[],
 ): DamageHit[] {
-  const merged = new Map<CardInstanceId, number>();
-  for (const { unit, amount } of hits) {
+  const merged = new Map<CardInstanceId, { amount: number; from: DamageOrigin | undefined }>();
+  for (const { unit, amount, from } of hits) {
     if (!Number.isInteger(amount)) {
       throw new InternalEngineError(`dealDamage: amount ${amount} for ${unit} is not an integer`);
     }
     assertOnBoard(draft, unit, "dealDamage");
+    if (from !== undefined && from.sources.length === 0) {
+      throw new InternalEngineError(`dealDamage: the hit on ${unit} has no source`);
+    }
     // 418.1.e: an invalid hit is not dealt; it does not reduce another one.
     if (amount < 1) continue;
-    merged.set(unit, (merged.get(unit) ?? 0) + amount);
+    const existing = merged.get(unit);
+    if (existing === undefined) {
+      merged.set(unit, { amount, from });
+      continue;
+    }
+    if (!sameOrigin(existing.from, from)) {
+      throw new InternalEngineError(`dealDamage: hits on ${unit} from different origins`);
+    }
+    existing.amount += amount;
   }
   const ctx: PerformContext = { events };
   const marked: DamageHit[] = [];
-  for (const [unit, amount] of merged) {
+  for (const [unit, { amount, from }] of merged) {
     const executed = perform(
       draft,
       {
         kind: "dealDamage",
         target: unit,
         amount,
-        source: options.source,
-        responsible: options.responsible,
+        ...(from === undefined
+          ? { source: options.source, responsible: options.responsible }
+          : {
+              source: from.sources[0]!,
+              sources: [...from.sources],
+              responsible: from.responsible,
+            }),
         combat: options.combat ?? false,
       },
       ctx,
@@ -99,6 +134,15 @@ export function dealDamage(
     marked.push(...markedHits(executed));
   }
   return marked;
+}
+
+function sameOrigin(a: DamageOrigin | undefined, b: DamageOrigin | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return (
+    a.responsible === b.responsible &&
+    a.sources.length === b.sources.length &&
+    a.sources.every((source, index) => b.sources[index] === source)
+  );
 }
 
 function markedHits(executed: readonly ExecutedEvent[]): DamageHit[] {
@@ -126,7 +170,7 @@ export function markDamage(
   const unit = draft.cards[target]!;
   unit.damage += amount;
   unit.damageBy[info.responsible] = (unit.damageBy[info.responsible] ?? 0) + amount;
-  unit.lastDamage = { ...info };
+  unit.lastDamage = castDraft({ ...info, ...(info.sources ? { sources: [...info.sources] } : {}) });
   events?.push({ kind: "damageDealt", target, amount, ...info });
   return [target];
 }
@@ -170,6 +214,12 @@ export interface Death {
   readonly unit: CardInstanceId;
   readonly cause: KillCause;
   readonly attributedTo: CardInstanceId | null;
+  /**
+   * Every object the kill is attributed to when there is more than one
+   * (429.5: one or more; 429.5.c.2: the sources of the Combat Damage);
+   * `attributedTo` is the first. Absent for a single attribution.
+   */
+  readonly attributedToAll?: readonly CardInstanceId[];
 }
 
 /**
@@ -188,6 +238,8 @@ export interface KillOptions {
   readonly cause: KillCause;
   /** The spell or ability that kills (429.5), or the source of the lethal damage. */
   readonly attributedTo: CardInstanceId | null;
+  /** All the objects the kill is attributed to, when more than one (429.5.c.2). */
+  readonly attributedToAll?: readonly CardInstanceId[];
   /** The hooks to run before each unit leaves the board. Default `ON_DEATH_HOOKS`. */
   readonly onDeath?: readonly DeathHook[];
 }
@@ -214,7 +266,13 @@ export function killUnits(
     executed.push(
       ...perform(
         draft,
-        { kind: "kill", unit, cause: options.cause, attributedTo: options.attributedTo },
+        {
+          kind: "kill",
+          unit,
+          cause: options.cause,
+          attributedTo: options.attributedTo,
+          ...(options.attributedToAll ? { attributedToAll: [...options.attributedToAll] } : {}),
+        },
         ctx,
       ),
     );

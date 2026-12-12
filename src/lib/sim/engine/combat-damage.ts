@@ -1,0 +1,262 @@
+/**
+ * The Combat Damage Step (467): the default `rules.combat.damage`.
+ *
+ * When the Combat Showdown closes (348.1) and both Attacking and Defending
+ * units remain at the battlefield (467.1), each side sums the current Might
+ * of its units (467.2.a–b, negative Might counts as 0, 143.2.c) and, starting
+ * with the Attacker (467.2.c), each player assigns that much damage among the
+ * other side's units. Assigning is not dealing (467.2.c.1): each assignment
+ * is an `assignCombatDamage` decision, checked by the pure validator of
+ * `combat-assignment.ts`, and nothing is marked until both exist. Then all of
+ * it is dealt at once (467.2.c.1.a, 467.2.d) in one `dealDamage` call, as
+ * Combat damage whose sources are the units of the other side (418.6.c.1).
+ *
+ * Afterwards (467.3) the FEPR is skipped, the Outstanding Tasks are cancelled
+ * and the Combat goes to its Resolution Step (`rules.combat.resolution`).
+ * When one side has no units left the step deals nothing and goes straight
+ * there.
+ *
+ * Rule reading: the Defender assigns after the Attacker, so the Attacker's
+ * assignment is public (`combatDamageAssigned`) before the Defender decides.
+ */
+
+import type { Draft } from "immer";
+import { z } from "zod";
+import { combatRules, type CombatContext, type CombatHook } from "./combat";
+import {
+  canonicalAssignment,
+  hasSingleLegalAssignment,
+  isLegalAssignment,
+  sumCombatMight,
+  type Assignment,
+  type AssignmentTarget,
+} from "./combat-assignment";
+import { dealDamage, type DamageHit } from "./damage";
+import { registerDecisionKind, requestDecision, type DecisionKind } from "./decisions";
+import { InternalEngineError } from "./errors";
+import { getMight } from "./layers";
+import type {
+  CardInstanceId,
+  CombatDesignation,
+  CombatState,
+  DecisionData,
+  DecisionOption,
+  GameState,
+  Seat,
+} from "./types";
+
+/** The decision kind of one player's Combat Damage assignment (467.2.c). */
+export const ASSIGN_COMBAT_DAMAGE = "assignCombatDamage";
+
+/** The only option of an `assignCombatDamage` decision: what to assign, among whom. */
+export interface CombatDamageOption {
+  /** The player's summed Might (467.2.a–b). */
+  readonly total: number;
+  /** The other side's units, in battlefield order. */
+  readonly targets: readonly AssignmentTarget[];
+}
+
+const targetSchema = z.object({
+  id: z.string(),
+  lethalRemaining: z.number().int().positive().nullable(),
+  priority: z.number(),
+});
+
+const optionSchema = z.object({
+  total: z.number().int().nonnegative(),
+  targets: z.array(targetSchema),
+});
+
+const resumeSchema = z.object({
+  battlefield: z.string(),
+  role: z.enum(["attacker", "defender"]),
+  /** The Attacker's assignment, carried into the Defender's decision. */
+  attackerAssignment: z.record(z.string(), z.number()).optional(),
+});
+
+/** An assignment: unit id → damage. Ids left out get 0. */
+const answerSchema = z.record(z.string(), z.number().int().nonnegative());
+
+function optionOf(options: readonly DecisionOption[]): CombatDamageOption {
+  const parsed = optionSchema.safeParse(options[0]);
+  if (options.length !== 1 || !parsed.success) {
+    throw new InternalEngineError(`${ASSIGN_COMBAT_DAMAGE} needs exactly one well-formed option`);
+  }
+  return parsed.data;
+}
+
+/** The units of each designation at the Combat's battlefield, in battlefield order. */
+function sides(
+  state: GameState,
+  battlefield: CardInstanceId,
+): Record<CombatDesignation, CardInstanceId[]> {
+  const combat = state.showdown?.combat ?? null;
+  const bf = state.battlefields.find((candidate) => candidate.card === battlefield);
+  if (combat === null || !bf) {
+    throw new InternalEngineError(`No Combat at ${battlefield}`);
+  }
+  const of = (role: CombatDesignation) =>
+    bf.units.filter((unit) => combat.designations[unit] === role);
+  return { attacker: of("attacker"), defender: of("defender") };
+}
+
+function ongoingCombat(draft: Draft<GameState>, battlefield: CardInstanceId): Draft<CombatState> {
+  const combat = draft.showdown?.combat ?? null;
+  if (combat === null || draft.showdown!.battlefield !== battlefield || combat.step !== "damage") {
+    throw new InternalEngineError(`No Combat Damage Step at ${battlefield}`);
+  }
+  return combat;
+}
+
+const opposite = (role: CombatDesignation): CombatDesignation =>
+  role === "attacker" ? "defender" : "attacker";
+
+/**
+ * 467.1–467.2: the Combat Damage Step at `battlefield`. The Combat is in its
+ * `damage` step (`closeCombatShowdown`).
+ */
+export const combatDamageStep: CombatHook = (draft, battlefield, ctx) => {
+  ongoingCombat(draft, battlefield);
+  const units = sides(draft as GameState, battlefield);
+  // 467.1: no Combat Damage unless both sides still have units there.
+  if (units.attacker.length === 0 || units.defender.length === 0) {
+    proceedToResolution(draft, battlefield, ctx);
+    return;
+  }
+  askAssignment(draft, battlefield, "attacker", ctx, {});
+};
+
+/**
+ * 467.2.c: `role`'s player assigns the summed Might of their units among the
+ * other side's units, each with the damage it still needs for lethal (its
+ * Might minus the damage marked on it, at least 1, 142.4.b). With a single
+ * legal assignment the engine makes it (`soleAnswer`).
+ */
+function askAssignment(
+  draft: Draft<GameState>,
+  battlefield: CardInstanceId,
+  role: CombatDesignation,
+  ctx: CombatContext,
+  resume: DecisionData,
+): void {
+  const state = draft as GameState;
+  const combat = ongoingCombat(draft, battlefield);
+  const seat: Seat = role === "attacker" ? combat.attacker : combat.defender;
+  const providers = ctx.rules?.effectProviders ?? [];
+  const units = sides(state, battlefield);
+  const might = (id: CardInstanceId) => getMight(state, ctx.defs, id, providers);
+  const option: CombatDamageOption = {
+    total: sumCombatMight(units[role].map(might)),
+    targets: units[opposite(role)].map((id) => ({
+      id,
+      lethalRemaining: Math.max(1, might(id) - state.cards[id]!.damage),
+      // Tank, Backline and other assignment orders come with Phase 3.
+      priority: 0,
+    })),
+  };
+  requestDecision(draft, seat, ASSIGN_COMBAT_DAMAGE, [option as unknown as DecisionOption], ctx, {
+    ...resume,
+    battlefield,
+    role,
+  });
+}
+
+/** Continue after `role`'s player assigned (467.2.c): the Defender next, then deal. */
+function assigned(
+  draft: Draft<GameState>,
+  answer: Assignment,
+  role: CombatDesignation,
+  data: z.infer<typeof resumeSchema>,
+  ctx: CombatContext,
+  option: CombatDamageOption,
+): void {
+  const battlefield = data.battlefield as CardInstanceId;
+  const combat = ongoingCombat(draft, battlefield);
+  const seat = role === "attacker" ? combat.attacker : combat.defender;
+  ctx.events.push({
+    kind: "combatDamageAssigned",
+    battlefield,
+    seat,
+    assignments: option.targets.map((target) => ({
+      unit: target.id as CardInstanceId,
+      amount: answer[target.id] ?? 0,
+    })),
+  });
+  if (role === "attacker") {
+    askAssignment(draft, battlefield, "defender", ctx, { attackerAssignment: { ...answer } });
+    return;
+  }
+  dealCombatDamage(draft, battlefield, data.attackerAssignment ?? {}, answer, ctx);
+}
+
+/**
+ * 467.2.c.1.a, 467.2.d: every assigned damage is dealt at once, in one
+ * `dealDamage`, as Combat damage. The damage to the Defenders has the
+ * Attackers as its sources and the Attacker as responsible, and vice versa
+ * (418.6.c.1, 418.6.b.4). Then 467.3.
+ */
+function dealCombatDamage(
+  draft: Draft<GameState>,
+  battlefield: CardInstanceId,
+  byAttacker: Assignment,
+  byDefender: Assignment,
+  ctx: CombatContext,
+): void {
+  const combat = ongoingCombat(draft, battlefield);
+  const units = sides(draft as GameState, battlefield);
+  const hitsOf = (assignment: Assignment, role: CombatDesignation, seat: Seat): DamageHit[] =>
+    units[opposite(role)]
+      .filter((unit) => (assignment[unit] ?? 0) > 0)
+      .map((unit) => ({
+        unit,
+        amount: assignment[unit]!,
+        from: { sources: units[role], responsible: seat },
+      }));
+  const hits = [
+    ...hitsOf(byAttacker, "attacker", combat.attacker),
+    ...hitsOf(byDefender, "defender", combat.defender),
+  ];
+  // Every hit carries its own origin; `source` and `responsible` here are unused.
+  dealDamage(draft, hits, { source: null, responsible: combat.attacker, combat: true }, ctx.events);
+  proceedToResolution(draft, battlefield, ctx);
+}
+
+/**
+ * 467.3: skip the FEPR, cancel the Outstanding Tasks and proceed to the
+ * Resolution Step (`rules.combat.resolution`).
+ */
+function proceedToResolution(
+  draft: Draft<GameState>,
+  battlefield: CardInstanceId,
+  ctx: CombatContext,
+): void {
+  const combat = ongoingCombat(draft, battlefield);
+  draft.pendingTasks = [];
+  combat.step = "resolution";
+  combatRules(ctx).resolution(draft, battlefield, ctx);
+}
+
+/** 467.2.c: one player's Combat Damage assignment. */
+export const assignCombatDamage: DecisionKind<Assignment> = {
+  answerSchema,
+  isLegal: (_state, decision, answer) => {
+    const { total, targets } = optionOf(decision.options);
+    return isLegalAssignment(total, targets, answer).ok;
+  },
+  resume: (draft, answer, ctx) => {
+    const data = resumeSchema.parse(ctx.decision.resume);
+    assigned(draft, answer, data.role, data, ctx, optionOf(ctx.decision.options));
+  },
+  soleAnswer: (_state, options) => {
+    const { total, targets } = optionOf(options);
+    return hasSingleLegalAssignment(total, targets)
+      ? canonicalAssignment(total, targets)
+      : undefined;
+  },
+  candidates: (_state, decision) => {
+    const { total, targets } = optionOf(decision.options);
+    return [canonicalAssignment(total, targets)];
+  },
+};
+
+registerDecisionKind(ASSIGN_COMBAT_DAMAGE, assignCombatDamage);

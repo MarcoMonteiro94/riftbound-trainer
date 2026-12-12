@@ -32,7 +32,7 @@ export interface EngineRulesInput {
   readonly itemTypes?: Readonly<Record<string, ChainItemHandler>>;
   /** The passive-effect providers (`layers.ts`), in order. */
   readonly effectProviders?: readonly EffectProvider[];
-  /** Combat hooks to replace; the others stay no-ops. */
+  /** Combat hooks to replace; the others keep their defaults. */
   readonly combat?: Partial<CombatRules>;
   /** Replaces the Standard Move Origin → Destination rules (144.4); keep the defaults by spreading them. */
   readonly standardMoveDestinations?: readonly StandardMoveRule[];
@@ -54,6 +54,7 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
       start: input.combat?.start ?? DEFAULT_COMBAT_RULES.start,
       designated: input.combat?.designated ?? DEFAULT_COMBAT_RULES.designated,
       damage: input.combat?.damage ?? DEFAULT_COMBAT_RULES.damage,
+      resolution: input.combat?.resolution ?? DEFAULT_COMBAT_RULES.resolution,
     }),
     standardMoveDestinations: Object.freeze([
       ...(input.standardMoveDestinations ?? STANDARD_MOVE_DESTINATIONS),

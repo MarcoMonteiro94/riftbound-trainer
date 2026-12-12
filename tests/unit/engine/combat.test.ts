@@ -450,8 +450,13 @@ describe("Combat Special Cleanup: recall the Attackers (468.1.a.2)", () => {
 });
 
 describe("EngineRules: combat hooks (#47)", () => {
-  it("defaults to no-op hooks and merges a partial override", () => {
-    expect(Object.keys(DEFAULT_RULES.combat).sort()).toEqual(["damage", "designated", "start"]);
+  it("has the four hooks and merges a partial override", () => {
+    expect(Object.keys(DEFAULT_RULES.combat).sort()).toEqual([
+      "damage",
+      "designated",
+      "resolution",
+      "start",
+    ]);
     const damage: CombatHook = () => {};
     const rules = engineRules({ combat: { damage } });
     expect(rules.combat.damage).toBe(damage);
