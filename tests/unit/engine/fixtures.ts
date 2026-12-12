@@ -130,7 +130,15 @@ export function makeState(seed = 42): GameState {
     pendingTasks: [],
     resolving: false,
     runePools: { p1: emptyRunePool(), p2: emptyRunePool() },
-    turn: { number: 1, activePlayer: "p1", firstPlayer: "p1", phase: "ready", mulliganSeat: null },
+    turn: {
+      number: 1,
+      turnPlayer: "p1",
+      firstPlayer: "p1",
+      phase: "main",
+      step: null,
+      mulliganSeat: null,
+      turnsStarted: { p1: 1, p2: 0 },
+    },
     status: { kind: "playing" },
     victoryScore: 8,
   };

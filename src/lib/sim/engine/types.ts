@@ -121,21 +121,35 @@ export interface ChainItem {
   readonly card: CardInstanceId;
 }
 
+/** The phases of a turn, in order (314–317). */
+export const GAME_PHASES = ["awaken", "beginning", "channel", "draw", "main", "ending"] as const;
+export type GamePhase = (typeof GAME_PHASES)[number];
+
 /**
  * Where the match is. Setup ends in `mulligan` (117) and then `ready`, waiting
- * for turn 1; the turn phases (Awaken, Beginning, ...) come in a later issue.
+ * for `startGame`; after that the match is always in one of the turn's phases.
  */
-export type TurnPhase = "mulligan" | "ready";
+export type TurnPhase = "mulligan" | "ready" | GamePhase;
+
+/**
+ * The steps of the phases that have them: Beginning (315.2.a–b) and Ending
+ * (317.1–317.2). `null` in a phase with no steps.
+ */
+export type TurnStep = "beginning" | "scoring" | "ending" | "expiration";
 
 /** Turn bookkeeping. `number` is 0 until the first turn starts. */
 export interface TurnState {
   readonly number: number;
-  readonly activePlayer: Seat;
+  /** The player whose turn it is (302); the First Player during setup. */
+  readonly turnPlayer: Seat;
   /** The First Player (115, 118), drawn at random during setup. */
   readonly firstPlayer: Seat;
   readonly phase: TurnPhase;
+  readonly step: TurnStep | null;
   /** Who chooses a mulligan now (117, in turn order); null outside the mulligan. */
   readonly mulliganSeat: Seat | null;
+  /** How many turns each player has started, for "first Channel Phase" (487.7). */
+  readonly turnsStarted: Readonly<Record<Seat, number>>;
 }
 
 export type GameEndReason = "concede";
@@ -247,6 +261,22 @@ export interface GameState {
 export type RuneAbility = "exhaust" | "recycle";
 
 export type GameEvent =
+  /** 317.3, 302: a turn began; `startGame` begins turn 1. */
+  | { readonly kind: "turnStarted"; readonly number: number; readonly turnPlayer: Seat }
+  /** A phase of the turn began (314–317). */
+  | { readonly kind: "phaseStarted"; readonly turn: number; readonly phase: GamePhase }
+  /** A step of the Beginning or Ending Phase began (315.2, 317). */
+  | { readonly kind: "stepStarted"; readonly phase: GamePhase; readonly step: TurnStep }
+  | {
+      /**
+       * 432: `seat` burned out: its trash (`recycled` cards) went back to its
+       * Main Deck in random order and `pointTo` gained 1 point.
+       */
+      readonly kind: "burnOut";
+      readonly seat: Seat;
+      readonly recycled: number;
+      readonly pointTo: Seat;
+    }
   | {
       readonly kind: "gameEnded";
       readonly winner: Seat;

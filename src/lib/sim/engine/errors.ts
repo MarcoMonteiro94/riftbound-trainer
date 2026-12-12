@@ -17,6 +17,8 @@ export const ILLEGAL_INTENT_CODES = [
   "game_not_started",
   "not_your_turn",
   "invalid_phase",
+  /** The chain is not empty: the action needs a Neutral Open State (316.5.b). */
+  "chain_not_empty",
   "card_not_found",
   "invalid_target",
   /** The card must be ready, but it is exhausted (415). */

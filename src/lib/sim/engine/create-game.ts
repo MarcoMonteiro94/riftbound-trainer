@@ -168,10 +168,12 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
     runePools: { p1: emptyRunePool(), p2: emptyRunePool() },
     turn: {
       number: 0,
-      activePlayer: firstPlayer,
+      turnPlayer: firstPlayer,
       firstPlayer,
       phase: "mulligan",
+      step: null,
       mulliganSeat: firstPlayer,
+      turnsStarted: { p1: 0, p2: 0 },
     },
     status: { kind: "setup" },
     victoryScore: DUEL_VICTORY_SCORE,

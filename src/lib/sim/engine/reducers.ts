@@ -15,6 +15,7 @@ import {
   type GameEvent,
   type GameState,
 } from "./types";
+import { endMainPhase, startFirstTurn } from "./turn";
 import { locateCard, moveCard } from "./zones";
 
 export interface ReducerContext {
@@ -125,8 +126,43 @@ export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, reject }) =
   return [{ kind: "mulligan", seat: intent.seat, count: intent.cardIds.length }];
 };
 
+/** 118, 302: the First Player starts turn 1 after both mulligans (117). */
+export const startGame: Reducer<"startGame"> = (draft, intent, { defs, reject }) => {
+  if (draft.status.kind !== "setup" || draft.turn.phase !== "ready") {
+    reject("invalid_phase", "The game starts once, after both mulligans");
+  }
+  if (intent.seat !== draft.turn.firstPlayer) {
+    reject("not_your_turn", `The First Player, ${draft.turn.firstPlayer}, starts the game`);
+  }
+  const events: GameEvent[] = [];
+  startFirstTurn(draft, { defs, events });
+  return events;
+};
+
+/**
+ * 316.9: only the Turn Player ends the turn (410, 411.1), in their Main Phase
+ * and in a Neutral Open State (316.5.b): nothing on the chain.
+ */
+export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => {
+  if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
+  if (intent.seat !== draft.turn.turnPlayer) {
+    reject("not_your_turn", `It is ${draft.turn.turnPlayer}'s turn`);
+  }
+  if (draft.turn.phase !== "main") {
+    reject("invalid_phase", `The turn ends from the Main Phase, not ${draft.turn.phase}`);
+  }
+  if (draft.chain.length > 0 || draft.resolving) {
+    reject("chain_not_empty", "The turn ends only in a Neutral Open State (empty chain)");
+  }
+  const events: GameEvent[] = [];
+  endMainPhase(draft, { defs, events });
+  return events;
+};
+
 export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   concede,
   activateRune,
   mulligan,
+  startGame,
+  endTurn,
 };

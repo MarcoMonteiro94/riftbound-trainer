@@ -48,10 +48,25 @@ export const mulliganIntent = z.object({
     .refine((ids) => new Set(ids).size === ids.length, "cardIds must not repeat a card"),
 });
 
+/**
+ * 118, 302: the First Player starts turn 1 once both mulligans are done. The
+ * turn then walks on its own to the First Player's Main Phase.
+ */
+export const startGameIntent = z.object({ ...base, type: z.literal("startGame") });
+
+/**
+ * 316.9: the Turn Player declares the end of their turn, in the Main Phase in
+ * a Neutral Open State. The Ending Phase runs and the next turn walks on its
+ * own to the next player's Main Phase.
+ */
+export const endTurnIntent = z.object({ ...base, type: z.literal("endTurn") });
+
 export const intentSchema = z.discriminatedUnion("type", [
   concedeIntent,
   activateRuneIntent,
   mulliganIntent,
+  startGameIntent,
+  endTurnIntent,
 ]);
 
 export type Intent = z.infer<typeof intentSchema>;
