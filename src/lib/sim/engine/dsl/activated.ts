@@ -86,7 +86,8 @@ function poolCost(cost: CostExpr): Cost {
 function otherCost(cost: CostExpr): CostExpr {
   return Object.fromEntries(
     Object.entries(cost).filter(
-      ([key]) => key !== "energy" && key !== "power" && key !== "exhaustSelf",
+      ([key, value]) =>
+        value !== undefined && key !== "energy" && key !== "power" && key !== "exhaustSelf",
     ),
   ) as CostExpr;
 }
@@ -288,19 +289,26 @@ export const activateAbility: Reducer<"activateAbility"> = (
       },
       baseCost: poolCost(baseCost),
       domains: def.domains,
-      // 405, 357.1.a: rune Add abilities first, then [E] and the other parts.
+      // 405: [E] while the source is surely where it was, then the rune Add
+      // abilities (357.1.a) and the parts the cost payer handles.
       prepay: (d) => {
+        if (baseCost.exhaustSelf) exhaustSource(d, act, reject);
         const added = (intent.payWith ?? []).map(({ runeId, ability: runeAbility }) =>
           activateRuneAbility(d, seat, runeId, runeAbility, defs, reject),
         );
-        if (baseCost.exhaustSelf) exhaustSource(d, act, reject);
         const others = otherCost(baseCost);
         if (Object.keys(others).length > 0) {
-          // The item step 1 put on the chain (its id is only returned afterwards).
+          // The item step 1 put on the chain (its id is only returned
+          // afterwards). Nothing else is Pending: activating needed Priority.
           const item = d.chain.items.findLast(
-            (candidate) => candidate.status === "pending" && candidate.abilityId === ability.id,
+            (candidate) =>
+              candidate.status === "pending" &&
+              candidate.sourceId === source.id &&
+              candidate.abilityId === ability.id,
           )!;
-          payOthers(d, others, item.frame!, ctx, reject);
+          const paidOthers: GameEvent[] = [];
+          payOthers(d, others, item.frame!, { ...ctx, events: paidOthers }, reject);
+          added.push(...paidOthers);
         }
         return added;
       },
@@ -312,7 +320,9 @@ export const activateAbility: Reducer<"activateAbility"> = (
   if (ability.limit !== undefined) markAbilityUsed(draft, source.id, ability.id);
 
   if (add) {
-    // 401.2, 430.2: it resolves now, and Priority does not change hands.
+    // 401.2, 430.2: it resolves now, and Priority does not change hands. An
+    // Add effect that stopped on a decision would leave them to the chain;
+    // no Add step asks one.
     finalizeOldest(draft, ctx);
     if (!draft.resolving) {
       draft.chain.priority = before.priority;

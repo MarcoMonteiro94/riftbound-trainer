@@ -9,6 +9,8 @@ import {
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
+  type CostHook,
+  type CostPayer,
   type EngineRules,
   type GameEvent,
   type GameState,
@@ -124,6 +126,38 @@ const DEFS: CardDefinitionMap = {
       },
     ],
   },
+  // "[Action][>] [E]: Add [1]." and "[Action][>] [E]: Draw 1."
+  actionAddGear: gear("actionAddGear", [
+    {
+      id: "add",
+      kind: "activated",
+      keywords: [{ id: "action" }],
+      cost: { exhaustSelf: true },
+      effect: addStep(1),
+    },
+  ]),
+  actionDrawGear: gear("actionDrawGear", [
+    {
+      id: "draw",
+      kind: "activated",
+      keywords: [{ id: "action" }],
+      cost: { exhaustSelf: true },
+      effect: draw1,
+    },
+  ]),
+  // "Pay any amount of Energy: draw that many." (payAny, through the cost payer)
+  payAnyGear: gear("payAnyGear", [
+    {
+      id: "draw",
+      kind: "activated",
+      cost: { payAny: { of: "energy", bind: "paid" } },
+      effect: { kind: "draw", amount: { bound: "paid" } } as Step,
+    },
+  ]),
+  // "Kill this: Draw 1." The default cost payer cannot pay a kill yet.
+  killGear: gear("killGear", [
+    { id: "draw", kind: "activated", cost: { killSelf: true }, effect: draw1 },
+  ]),
   plainSpell: {
     id: "plainSpell",
     name: "plainSpell",
@@ -486,6 +520,7 @@ describe("a rejected activation (358.5)", () => {
       payWith: [{ runeId: ids[1]!, ability: "recycle" }],
     });
     expect(rejection(state, intent)).toBe("cannot_pay_cost");
+    expect(() => run(state, intent)).toThrow(IllegalIntentError);
     expect(state).toEqual(before);
     // The same rune and gear still pay a legal activation afterwards.
     const legal = activate(state, "p1", ids[0]!, "draw", {
@@ -502,5 +537,103 @@ describe("a rejected activation (358.5)", () => {
       "invalid_timing",
     );
     expect(state).toEqual(before);
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  In a Showdown (346.1, 347.2.a, 430.2)                           */
+/* ---------------------------------------------------------------- */
+
+describe("in a Showdown", () => {
+  /** A Non-Combat Showdown at the battlefield: p1 has Focus, p2 already passed it. */
+  function showdown(defId: string) {
+    const { state, ids } = setup([{ defId, seat: "p1", zone: "base" }]);
+    const staged = produce(state, (draft) => {
+      draft.showdown = {
+        battlefield: draft.battlefields[0]!.card,
+        kind: "nonCombat",
+        focus: "p1",
+        focusPasses: ["p2"],
+        combat: null,
+      };
+      draft.chain.priority = "p1";
+    });
+    return { state: staged, gearId: ids[0]! };
+  }
+
+  it("an [Action] Add ability keeps Focus, the Focus passes and Priority (430.2, 346.1)", () => {
+    const { state, gearId } = showdown("actionAddGear");
+    const added = apply(state, activate(state, "p1", gearId, "add"));
+    expect(added.runePools.p1.energy).toBe(1);
+    expect(added.chain.items).toEqual([]);
+    expect(added.showdown).toMatchObject({ focus: "p1", focusPasses: ["p2"] });
+    expect(added.chain.priority).toBe("p1");
+  });
+
+  it("another [Action] ability restarts the Focus passes, and Focus passes when it resolves (346, 347.2.a)", () => {
+    const { state, gearId } = showdown("actionDrawGear");
+    const activated = apply(state, activate(state, "p1", gearId));
+    expect(activated.showdown!.focusPasses).toEqual([]);
+    const resolved = pass(pass(activated, "p1"), "p2");
+    expect(resolved.chain.items).toEqual([]);
+    expect(resolved.showdown!.focus).toBe("p2");
+  });
+
+  it("an ability without [Action] cannot be activated in it (381)", () => {
+    const { state, gearId } = showdown("addGear");
+    expect(rejection(state, activate(state, "p1", gearId, "add"))).toBe("invalid_timing");
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  The pipeline's hooks and the cost payer (403–405)               */
+/* ---------------------------------------------------------------- */
+
+describe("costs beyond the Rune Pool, and the pipeline's hooks", () => {
+  /** Pays "any amount of energy" with all the energy in the pool. */
+  const allEnergy: CostPayer = {
+    canPay: (_state, cost) => cost.payAny?.of === "energy",
+    pay: (draft, _cost, payer) => {
+      const paid = draft.runePools[payer].energy;
+      draft.runePools[payer].energy = 0;
+      return paid;
+    },
+  };
+
+  it("pays the other parts through the cost payer and binds a payAny amount for the effect", () => {
+    const { state, ids } = setup([{ defId: "payAnyGear", seat: "p1", zone: "base" }]);
+    const rules = engineRules({ costPayer: allEnergy });
+    const funded = withEnergy(state, "p1", 2);
+    const hand = funded.players.p1.hand.length;
+    const activated = applyIntent(funded, activate(funded, "p1", ids[0]!), DEFS, rules).state;
+    expect(activated.runePools.p1.energy).toBe(0);
+    expect(activated.chain.items[0]!.frame!.bindings).toEqual({ paid: 2 });
+    const resolved = [
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ].reduce((s, intent) => applyIntent(s, intent as IntentInput, DEFS, rules).state, activated);
+    expect(resolved.players.p1.hand).toHaveLength(hand + 2);
+  });
+
+  it("rejects a part the cost payer cannot pay (403.3)", () => {
+    const { state, ids } = setup([{ defId: "killGear", seat: "p1", zone: "base" }]);
+    expect(rejection(state, activate(state, "p1", ids[0]!))).toBe("cannot_pay_cost");
+  });
+
+  it("runs the cost hooks on the ability item (404.2–404.3)", () => {
+    const seen: string[] = [];
+    const cheaper: CostHook = (_state, item, cost) => {
+      seen.push(`${item.kind}:${item.abilityId}`);
+      return { ...cost, energy: cost.energy - 1 };
+    };
+    const rules = engineRules({
+      stepHandlers: { add: testAdd as StepHandler },
+      finalization: { costHooks: [cheaper] },
+    });
+    const { state, ids } = setup([{ defId: "drawGear", seat: "p1", zone: "base" }]);
+    const activated = applyIntent(state, activate(state, "p1", ids[0]!), DEFS, rules).state;
+    expect(seen).toEqual(["ability:draw"]);
+    expect(activated.runePools.p1.energy).toBe(0);
+    expect(activated.chain.items).toHaveLength(1);
   });
 });
