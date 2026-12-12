@@ -295,6 +295,14 @@ describe("formatEvents on the 10-turn smoke game", () => {
     expect(draw.cardRefs).toEqual([]);
   });
 
+  it("never names a card hidden from the viewer, even from the full state", () => {
+    const hidden = run.state.players.p2.hand[0]!;
+    const event: GameEvent = { kind: "recalled", card: hidden, seat: "p2" };
+    const [entry] = formatEvents([event], { view: run.state, defs: DEFS, viewer: "p1" });
+    expect(entry!.text).toBe("Uma carta voltou para a base de p2");
+    expect(entry!.cardRefs).toEqual([]);
+  });
+
   it("has one header per turn, at the start of its turn", () => {
     for (const viewer of SEATS) {
       const entries = formatPerBatch(run.batches, viewer);

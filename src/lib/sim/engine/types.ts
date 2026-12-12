@@ -715,9 +715,11 @@ export type GameEvent =
       readonly item: ChainItemId;
     }
   /**
-   * 409, 316.1: `seat` drew `cards` (their ids in its hand) in its Draw
-   * Phase. The ids are private to `seat` (108.7.c); the count is public
-   * (108.7.e). Other draws (mulligan, denied Final Point) have their own event.
+   * 409: `seat` drew `cards` (their ids in its hand) in its Draw Phase
+   * (316.1) or instead of a denied Final Point (473.1.b.1). The ids are
+   * private to `seat` (108.7.c), the count public (108.7.e): a client must
+   * get this event projected (only the count for the opponent). The opening
+   * hand and mulligan draws have no `cardsDrawn` (`mulligan` gives the count).
    */
   | { readonly kind: "cardsDrawn"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] }
   /** A player set aside `count` cards, drew as many and recycled them (117). */

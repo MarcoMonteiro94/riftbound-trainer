@@ -189,6 +189,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
       { kind: "controlEstablished", battlefield: bf0, seat: "p1" },
       { kind: "scored", seat: "p1", battlefield: bf0, method: "conquer" },
       { kind: "finalPointDenied", seat: "p1", battlefield: bf0 },
+      { kind: "cardsDrawn", seat: "p1", cards: state.players.p1.hand.slice(-1) },
     ]);
     expect(state.scoredThisTurn.p1).toEqual([bf0]);
   });
@@ -232,6 +233,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
       "finalPointDenied",
       "burnOut",
       "pointsGained",
+      "cardsDrawn",
     ]);
   });
 

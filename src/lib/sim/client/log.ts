@@ -23,6 +23,7 @@
 
 import {
   HIDDEN_DEF_ID,
+  visibleCards,
   type CardDefinitionMap,
   type CardInstanceId,
   type Domain,
@@ -67,10 +68,10 @@ export interface LogTurn {
 }
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
-  awaken: "Despertar",
-  beginning: "Início",
-  channel: "Canalização",
-  draw: "Compra",
+  awaken: "de Despertar",
+  beginning: "de Início",
+  channel: "de Canalização",
+  draw: "de Compra",
   main: "Principal",
   ending: "Final",
 };
@@ -99,17 +100,21 @@ function list(items: readonly string[]): string {
   return `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
 }
 
-/** The public names known for card ids: the view's visible cards plus what events made public. */
+/**
+ * The public names known for card ids: the cards `viewer` may see in `view`
+ * plus what events made public. `visibleCards` keeps a full state passed by
+ * mistake from naming a hidden card.
+ */
 function knownNames(
   events: readonly GameEvent[],
-  { view, defs }: LogContext,
+  { view, defs, viewer }: LogContext,
 ): Map<CardInstanceId, string> {
   const names = new Map<CardInstanceId, string>();
   const nameOfDef = (defId: string): string | undefined =>
     defId === HIDDEN_DEF_ID ? undefined : defs[defId]?.name;
-  for (const [cid, card] of Object.entries(view.cards)) {
-    const name = nameOfDef(card.defId);
-    if (name !== undefined) names.set(cid as CardInstanceId, name);
+  for (const cid of visibleCards(view, viewer)) {
+    const name = nameOfDef(view.cards[cid]!.defId);
+    if (name !== undefined) names.set(cid, name);
   }
   for (const event of events) {
     if (event.kind === "cardPlayed") {
@@ -182,9 +187,11 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       case "burnOut":
         seat = event.seat;
         text =
-          `${event.seat} sofreu Burn Out: ${plural(event.recycled, "carta", "cartas")} do ` +
-          `descarte ${event.recycled === 1 ? "voltou" : "voltaram"} ao baralho e ` +
-          `${event.pointTo} ganhou 1 ponto`;
+          event.recycled === 0
+            ? `${event.seat} sofreu Burn Out com o descarte vazio e ${event.pointTo} ganhou 1 ponto`
+            : `${event.seat} sofreu Burn Out: ${plural(event.recycled, "carta", "cartas")} do ` +
+              `descarte ${event.recycled === 1 ? "voltou" : "voltaram"} ao baralho e ` +
+              `${event.pointTo} ganhou 1 ponto`;
         break;
       case "gameEnded":
         seat = event.winner;
@@ -252,7 +259,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         const unit = card(event.trashId, "") || card(event.unit, "uma unidade");
         const by = card(event.attributedTo, "");
         const cause = event.cause === "lethal" ? " por dano letal" : "";
-        text = `${unit} de ${event.owner} morreu${cause}${by === "" ? "" : ` (${by})`}`;
+        text = `${unit} de ${event.owner} morreu${cause}${by === "" ? "" : ` (por ${by})`}`;
         break;
       }
       case "battlefieldControlLost":
@@ -286,7 +293,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.seat;
         text =
           `${event.seat} conquistou ${bf(event.battlefield)} sem ter pontuado em todos os ` +
-          `campos de batalha: compra 1 carta em vez do ponto final`;
+          `campos de batalha e compra em vez de ganhar o ponto final`;
         break;
       case "controlEstablished":
         seat = event.seat;
@@ -311,7 +318,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         break;
       case "combatStarted":
         seat = event.attacker;
-        text = `${event.attacker} ataca ${event.defender} em ${bf(event.battlefield)}`;
+        text = `${event.attacker} atacou ${event.defender} em ${bf(event.battlefield)}`;
         break;
       case "combatDamageAssigned":
         seat = event.seat;
@@ -355,6 +362,8 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         return unknownKind(event);
     }
 
+    // A line opening with a generic noun ("uma unidade …") starts capitalized.
+    if (/^u/.test(text)) text = `U${text.slice(1)}`;
     entries.push({ turn, seat, kind: event.kind, text, cardRefs: refs, minor });
   }
   return entries;
