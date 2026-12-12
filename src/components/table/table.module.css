@@ -482,3 +482,8 @@
   line-height: var(--leading-caption);
   color: var(--color-text-muted);
 }
+
+.zone,
+.battlefield {
+  position: relative;
+}

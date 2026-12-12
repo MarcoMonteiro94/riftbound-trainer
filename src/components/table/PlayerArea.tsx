@@ -2,6 +2,7 @@ import type { PlayerView } from "@/lib/sim/client";
 import { Card, CardList } from "./Card";
 import { RuneArea } from "./RuneArea";
 import { Zone } from "./Zone";
+import { UnplayableSummary } from "./play-interaction";
 import styles from "./table.module.css";
 
 function Piles({ player }: { readonly player: PlayerView }) {
@@ -34,10 +35,12 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
   const hand = (
     <Zone
       label={player.isViewer ? "Your hand" : "Opponent's hand"}
+      area={player.isViewer ? "hand" : undefined}
       count={player.hand.length}
       empty={player.hand.length === 0}
       className={styles.handZone}
     >
+      {player.isViewer ? <UnplayableSummary cards={player.hand} /> : null}
       <CardList
         cards={player.hand}
         size={player.isViewer ? "hand" : "board"}
@@ -51,10 +54,12 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       aria-label={player.title}
       className={`${styles.player} ${player.isViewer ? styles.playerYou : styles.playerOpponent}`}
       data-seat={player.seat}
+      data-area={player.isViewer ? "you" : "opponent"}
     >
       {!player.isViewer ? hand : null}
       <div className={styles.playerRow}>
         <Zone
+          location={player.isViewer ? { kind: "base", seat: player.seat } : undefined}
           label={player.isViewer ? "Your Base" : "Opponent's Base"}
           count={player.base.length}
           empty={player.base.length === 0}

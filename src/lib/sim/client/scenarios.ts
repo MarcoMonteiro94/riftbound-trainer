@@ -5,7 +5,7 @@
  */
 
 import type { CardDefinitionMap, GameConfigInput, IntentInput, Seat } from "@/lib/sim/engine";
-import { DECK_DEFS, duelConfig } from "./fixtures/decks";
+import { DECK_A, DECK_B, DECK_DEFS, duelConfig } from "./fixtures/decks";
 import { createMatchController, type MatchController } from "./match-controller";
 
 export interface Scenario {
@@ -25,12 +25,22 @@ const KEEP_BOTH_AND_START: readonly IntentInput[] = [
   { type: "startGame", seat: "p1" },
 ];
 
+/** Deck A for p2 with the 1-cost units swapped for the 5-cost one, so the opening hand holds both. */
+const MAIN_THREE_RUNES: GameConfigInput = {
+  ...duelConfig(SEED),
+  players: {
+    p1: DECK_B,
+    p2: { ...DECK_A, mainDeck: DECK_A.mainDeck.map((id) => (id === "a-unit-1" ? "a-unit-6" : id)) },
+  },
+};
+
 export const SCENARIO_IDS = [
   "opening",
   "main-phase",
   "opponent-turn",
   "spell-on-chain",
   "showdown",
+  "main-three-runes",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -98,6 +108,13 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     config: duelConfig(SEED),
     defs: DECK_DEFS,
     viewer: "p1",
+    intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
+  },
+  "main-three-runes": {
+    description: "Your Main Phase of turn 2: 3 ready runes, units costing 2 and 5 in hand.",
+    config: MAIN_THREE_RUNES,
+    defs: DECK_DEFS,
+    viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
   },
 };

@@ -1,3 +1,4 @@
+import { HandCard } from "./play-interaction";
 import type { CSSProperties } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -125,7 +126,13 @@ export function CardList({
     >
       {cards.map((card) => (
         <li key={card.id} className={styles.cardSlot}>
-          <Card card={card} size={size} />
+          {size === "hand" ? (
+            <HandCard card={card}>
+              <Card card={card} size={size} />
+            </HandCard>
+          ) : (
+            <Card card={card} size={size} />
+          )}
         </li>
       ))}
     </ul>

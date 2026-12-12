@@ -10,7 +10,7 @@ export function Table({ table }: { readonly table: TableView }) {
     <div className={styles.table} data-testid="table" data-viewer={table.viewer} lang="en">
       <Scoreboard table={table} />
       <PlayerArea player={table.opponent} />
-      <section aria-label="Battlefields" className={styles.battlefields}>
+      <section data-area="battlefields" aria-label="Battlefields" className={styles.battlefields}>
         {table.battlefields.map((battlefield) => (
           <Battlefield key={battlefield.id} battlefield={battlefield} />
         ))}

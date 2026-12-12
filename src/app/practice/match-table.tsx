@@ -3,13 +3,14 @@
 /**
  * The match table shell: the areas of the board laid out (opponent,
  * battlefields, you, hand, and the panel with chain, decision and turn log),
- * still empty. Each area's content comes in its own component later; this one
+ * connected to the interactive table. Each area's content comes in its own component later; this one
  * owns the layout, desktop beside and phone stacked. The root exposes the
  * state's `seq` as `data-seq` so E2E runs can tell two states apart.
  */
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { PlayTable } from "@/components/table/PlayTable";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
 import { useMatchController, useView } from "@/lib/sim/client/react";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
@@ -49,30 +50,7 @@ export function MatchTable({ sourceLabel }: MatchTableProps) {
       <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, viewer)} />
       <div className={styles.body}>
         <div className={styles.field}>
-          <section className={styles.side} aria-label="Opponent" data-area="opponent">
-            <Zone label="Opponent · Base" grow empty="No units" />
-            <Zone label="Runes" empty="No runes" />
-          </section>
-          <section
-            className={styles.battlefields}
-            aria-label="Battlefields"
-            data-area="battlefields"
-          >
-            {view.battlefields.map((battlefield, index) => (
-              <div key={battlefield.card} className={styles.battlefield} data-area="battlefield">
-                <h2 className={styles.battlefieldName}>Battlefield {index + 1}</h2>
-                <Empty>No units</Empty>
-              </div>
-            ))}
-          </section>
-          <section className={styles.side} aria-label="You" data-area="you">
-            <Zone label="Your Base" grow empty="No units" />
-            <Zone label="Runes" empty="No runes" />
-          </section>
-          <section className={`${styles.zone} ${styles.hand}`} aria-label="Hand" data-area="hand">
-            <h2 className={styles.label}>Hand</h2>
-            <Empty>No cards</Empty>
-          </section>
+          <PlayTable defs={DECK_DEFS} />
         </div>
         <aside className={styles.panel} aria-label="Match panel" data-area="panel">
           <ChainPanel seat={seat} viewer={viewer} onSeatChange={setSeat} defs={DECK_DEFS} />
@@ -101,15 +79,6 @@ function MatchHeader({ sourceLabel, status }: { sourceLabel: string; status: str
       </p>
       <span className={styles.source}>{sourceLabel}</span>
     </header>
-  );
-}
-
-function Zone({ label, empty, grow }: { label: string; empty: string; grow?: boolean }) {
-  return (
-    <div className={grow ? `${styles.zone} ${styles.grow}` : styles.zone}>
-      <h2 className={styles.label}>{label}</h2>
-      <Empty>{empty}</Empty>
-    </div>
   );
 }
 
