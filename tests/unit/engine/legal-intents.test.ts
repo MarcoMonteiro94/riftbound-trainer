@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   applyIntent,
   canonicalPayment,
+  checkIntent,
   createGame,
   legalIntents,
+  validUnitPlayLocations,
+  type CardDefinitionMap,
+  type PlayLocation,
+  type RuneActivation,
   type GameState,
   type IntentInput,
   type Seat,
@@ -210,5 +215,122 @@ describe("canonicalPayment", () => {
     const state = buildState({ p1: { runes: ["a-rune-fury"] } });
     expect(canonicalPayment(state, "p1", { energy: 0, power: ["calm"] }, DEFS)).toBeNull();
     expect(canonicalPayment(state, "p1", { energy: 2, power: [] }, DEFS)).toBeNull();
+  });
+
+  it("spends universal Power where no rune of the domain could pay (163.2.b)", () => {
+    const state = buildState({ p1: { runes: ["a-rune-fury", "a-rune-fury"] } });
+    const [fury1] = state.players.p1.base;
+    const pooled = withPool(state, { universal: 1 });
+    // Calm can only come from universal; fury is recycled from a rune.
+    expect(canonicalPayment(pooled, "p1", { energy: 0, power: ["fury", "calm"] }, DEFS)).toEqual([
+      { runeId: fury1, ability: "recycle" },
+    ]);
+    // With nothing left to cover, universal saves a recycle.
+    expect(canonicalPayment(pooled, "p1", { energy: 0, power: ["fury"] }, DEFS)).toEqual([]);
+    expect(canonicalPayment(pooled, "p1", { energy: 0, power: ["calm", "calm"] }, DEFS)).toBeNull();
+  });
+
+  it("never recycles a rune of several domains for Power, but exhausts it for Energy", () => {
+    const defs: CardDefinitionMap = {
+      ...DEFS,
+      "dual-rune": { ...DEFS["a-rune-fury"]!, id: "dual-rune", domains: ["fury", "calm"] },
+    };
+    const state = buildState({ p1: { runes: ["dual-rune"] } });
+    const [dual] = state.players.p1.base;
+    expect(canonicalPayment(state, "p1", { energy: 1, power: [] }, defs)).toEqual([
+      { runeId: dual, ability: "exhaust" },
+    ]);
+    expect(canonicalPayment(state, "p1", { energy: 0, power: ["fury"] }, defs)).toBeNull();
+    const intents = legalIntents(state, "p1", defs);
+    expect(intents).toContainEqual({
+      type: "activateRune",
+      seat: "p1",
+      runeId: dual,
+      ability: "exhaust",
+    });
+    expect(intents.some((i) => i.type === "activateRune" && i.ability === "recycle")).toBe(false);
+  });
+});
+
+function withPool(state: GameState, pool: Partial<GameState["runePools"]["p1"]>): GameState {
+  const seat = state.chain.priority!;
+  return {
+    ...state,
+    runePools: { ...state.runePools, [seat]: { ...state.runePools[seat], ...pool } },
+  };
+}
+
+/**
+ * Completeness: brute force every payment (each rune unused, exhausted,
+ * recycled, or exhausted then recycled) of every card at every Location, and
+ * check that `legalIntents` offers a play of exactly the (card, Location)
+ * pairs some payment makes legal.
+ */
+describe("legalIntents completeness for playCard", () => {
+  function bruteForcePlays(state: GameState, seat: Seat): Set<string> {
+    const runes = state.players[seat].base.filter(
+      (id) => DEFS[state.cards[id]!.defId]!.type === "rune",
+    );
+    const payments: RuneActivation[][] = [];
+    for (let mask = 0; mask < 4 ** runes.length; mask++) {
+      const exhausts: RuneActivation[] = [];
+      const recycles: RuneActivation[] = [];
+      runes.forEach((runeId, i) => {
+        const choice = Math.floor(mask / 4 ** i) % 4;
+        if (choice & 1) exhausts.push({ runeId, ability: "exhaust" });
+        if (choice & 2) recycles.push({ runeId, ability: "recycle" });
+      });
+      payments.push([...exhausts, ...recycles]);
+    }
+    const plays = new Set<string>();
+    const zones = state.players[seat];
+    for (const cardId of [...zones.hand, ...zones.championZone]) {
+      const isUnit = DEFS[state.cards[cardId]!.defId]!.type === "unit";
+      const locations: (PlayLocation | undefined)[] = isUnit
+        ? validUnitPlayLocations(state, seat)
+        : [undefined];
+      for (const location of locations) {
+        const ok = payments.some(
+          (payWith) =>
+            checkIntent(state, { type: "playCard", seat, cardId, location, payWith }, DEFS).ok,
+        );
+        if (ok) plays.add(JSON.stringify([cardId, location ?? null]));
+      }
+    }
+    return plays;
+  }
+
+  const offered = (state: GameState, seat: Seat) =>
+    new Set(
+      legalIntents(state, seat, DEFS).flatMap((i) =>
+        i.type === "playCard" ? [JSON.stringify([i.cardId, i.location ?? null])] : [],
+      ),
+    );
+
+  const main = buildState({
+    p1: {
+      hand: ["a-unit-1", "a-unit-3", "a-unit-5", "a-gear", "a-spell", "a-reaction"],
+      champion: "a-champion",
+      runes: ["a-rune-fury", "a-rune-calm", "a-rune-calm"],
+      exhaustedRunes: ["a-rune-fury"],
+    },
+  });
+  const controlled: GameState = {
+    ...main,
+    battlefields: main.battlefields.map((bf, i) => (i === 0 ? { ...bf, controller: "p1" } : bf)),
+  };
+
+  it.each([
+    ["Main Phase", main],
+    ["Main Phase, a battlefield controlled", controlled],
+    ["Main Phase, universal Power in the pool", withPool(main, { universal: 1 })],
+    [
+      "Main Phase, Energy and calm Power in the pool",
+      withPool(main, { energy: 1, power: { ...main.runePools.p1.power, calm: 1 } }),
+    ],
+  ])("matches the brute force: %s", (_, state) => {
+    const expected = bruteForcePlays(state, "p1");
+    expect(expected.size).toBeGreaterThan(0);
+    expect(offered(state, "p1")).toEqual(expected);
   });
 });

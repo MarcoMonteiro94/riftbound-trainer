@@ -19,6 +19,7 @@
 import { checkIntent } from "./apply-intent";
 import { MAX_MULLIGAN } from "./config";
 import type { IntentInput, RuneActivation } from "./intents";
+import { totalCost } from "./play";
 import { validUnitPlayLocations } from "./query";
 import {
   DOMAINS,
@@ -80,12 +81,7 @@ function priorityCandidates(state: GameState, seat: Seat, defs: CardDefinitionMa
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
     if (closed && def.timing !== "reaction") continue; // 309.1.a, 159.2
-    const payWith = canonicalPayment(
-      state,
-      seat,
-      { energy: Math.max(0, def.energyCost), power: def.powerCost },
-      defs,
-    );
+    const payWith = canonicalPayment(state, seat, totalCost(def), defs);
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
     if (def.type === "unit") {
@@ -120,8 +116,10 @@ interface RuneInfo {
  * Rune Pool already holds (357.1.a, 430.3), or null when the runes `seat`
  * controls in their Base cannot cover it. Deterministic:
  *
- * 1. Power the pool cannot cover (its domain's Power, then universal Power,
- *    domains in `DOMAINS` order) is due from recycling runes of that domain.
+ * 1. Power the pool cannot cover with its domain's Power is due from
+ *    universal Power first where no rune of the domain could pay it, then
+ *    from universal Power left over (domains in `DOMAINS` order), and the
+ *    rest from recycling runes of that domain.
  * 2. Energy the pool cannot cover comes from exhausting ready runes: runes of
  *    a domain still due for Power first, then by id.
  * 3. Each Power due recycles a rune of its domain: exhausted ones first (a
@@ -138,21 +136,37 @@ export function canonicalPayment(
 ): RuneActivation[] | null {
   const pool = state.runePools[seat];
 
+  const runes = runesOf(state, seat, defs);
+  const runeCount = new Map<Domain, number>();
+  for (const rune of runes) {
+    if (rune.domain !== null) runeCount.set(rune.domain, (runeCount.get(rune.domain) ?? 0) + 1);
+  }
   const due = new Map<Domain, number>();
   for (const domain of cost.power) due.set(domain, (due.get(domain) ?? 0) + 1);
-  let universal = pool.universal;
-  const recyclesDue = new Map<Domain, number>();
+
+  // Power the domain's own pool cannot cover; universal Power goes first to
+  // what no rune of the domain can cover, then saves recycles (163.2.b).
+  const shortfall = new Map<Domain, number>();
   for (const domain of DOMAINS) {
-    let shortfall = Math.max(0, (due.get(domain) ?? 0) - pool.power[domain]);
-    const fromUniversal = Math.min(shortfall, universal);
+    const missing = Math.max(0, (due.get(domain) ?? 0) - pool.power[domain]);
+    if (missing > 0) shortfall.set(domain, missing);
+  }
+  let universal = pool.universal;
+  for (const [domain, missing] of shortfall) {
+    const uncovered = Math.max(0, missing - (runeCount.get(domain) ?? 0));
+    if (uncovered > universal) return null;
+    universal -= uncovered;
+    shortfall.set(domain, missing - uncovered);
+  }
+  const recyclesDue = new Map<Domain, number>();
+  for (const [domain, missing] of shortfall) {
+    const fromUniversal = Math.min(missing, universal);
     universal -= fromUniversal;
-    shortfall -= fromUniversal;
-    if (shortfall > 0) recyclesDue.set(domain, shortfall);
+    if (missing > fromUniversal) recyclesDue.set(domain, missing - fromUniversal);
   }
   const energyDue = Math.max(0, cost.energy - pool.energy);
   if (energyDue === 0 && recyclesDue.size === 0) return [];
 
-  const runes = runesOf(state, seat, defs);
   const needed = (rune: RuneInfo) => rune.domain !== null && recyclesDue.has(rune.domain);
   const toExhaust = runes
     .filter((rune) => !rune.exhausted)

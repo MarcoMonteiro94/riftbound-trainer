@@ -278,8 +278,11 @@ function assertUnitLocation(
   }
 }
 
-/** 356, step 3: the total cost. Only the base cost in Phase 1; never below 0 (356.6). */
-function totalCost({ def }: StepContext): Cost {
+/**
+ * 356, step 3: the total cost of playing `def`. Only the base cost in Phase 1;
+ * never below 0 (356.6). `legalIntents` prices its candidates with it too.
+ */
+export function totalCost(def: CardDefinition): Cost {
   return { energy: Math.max(0, def.energyCost), power: [...def.powerCost] };
 }
 
@@ -332,7 +335,7 @@ export const playCard: Reducer<"playCard"> = (draft, intent, { defs, reject }) =
 
   const { itemId, card } = putOnChain(step, intent.cardId);
   makeChoices(step, itemId, intent.location);
-  const cost = totalCost(step);
+  const cost = totalCost(def);
   const events = payCosts(step, cost, intent.payWith, defs);
   checkLegality(step, itemId);
 

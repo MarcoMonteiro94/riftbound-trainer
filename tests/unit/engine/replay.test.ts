@@ -89,10 +89,11 @@ describe("replay", () => {
 });
 
 describe("the seed", () => {
-  it("changes the hash after setup", () => {
-    const hashes = new Set(
-      [1, 2, 3, 4].map((seed) => hashState(createGame(duelConfig(seed), DEFS))),
-    );
-    expect(hashes.size).toBe(4);
+  it("changes the hash after setup, beyond the rng state itself", () => {
+    const states = [1, 2, 3, 4].map((seed) => createGame(duelConfig(seed), DEFS));
+    expect(new Set(states.map(hashState)).size).toBe(4);
+    // The shuffles, battlefields and First Player differ, not only `rng`.
+    const withoutRng = states.map((state) => hashState({ ...state, rng: { state: 0 } }));
+    expect(new Set(withoutRng).size).toBe(4);
   });
 });
