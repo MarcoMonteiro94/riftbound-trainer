@@ -79,7 +79,7 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
     rng = result.rng;
     return result.value;
   };
-  const shuffled = (items: readonly string[]) => {
+  const shuffled = <T>(items: readonly T[]): T[] => {
     const result = shuffle(rng, items);
     rng = result.rng;
     return result.items;
@@ -101,23 +101,44 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
   // 115: a fair random method picks the First Player; nobody chooses.
   const firstPlayer = SEATS[draw(SEATS.length)]!;
 
-  // Instance ids follow a fixed order, so they are stable across runs.
+  // Every card of the match gets an instance id, but which number goes to which
+  // card is a random permutation drawn last: an id says nothing about a card's
+  // deck position, its decklist slot or its owner, so a hidden card's id never
+  // reveals where it sits (128.3). Ids stay stable across runs of a seed.
+  const slots: { defId: string; owner: Seat }[] = [];
+  const slot = (defId: string, owner: Seat): number => slots.push({ defId, owner }) - 1;
+  const layout = {} as Record<
+    Seat,
+    { legend: number; champion: number; main: number[]; runes: number[]; battlefield: number }
+  >;
+  for (const seat of SEATS) {
+    const deck = config.players[seat];
+    layout[seat] = {
+      legend: slot(deck.legend, seat), // 111
+      champion: slot(deck.champion, seat), // 112
+      main: order[seat].main.map((defId) => slot(defId, seat)),
+      runes: order[seat].runes.map((defId) => slot(defId, seat)),
+      battlefield: slot(battlefieldDefs[seat], seat),
+    };
+  }
+  const numbers = shuffled(slots.map((_, index) => index));
+  const nextInstance = slots.length;
   const cards: Record<CardInstanceId, CardInstance> = {};
-  let nextInstance = 0;
-  const mint = (defId: string, owner: Seat): CardInstanceId => {
-    const id = cardInstanceId(`c${nextInstance++}`);
+  const idOf = (index: number): CardInstanceId => {
+    const id = cardInstanceId(`c${numbers[index]!}`);
+    const { defId, owner } = slots[index]!;
     cards[id] = { id, defId, owner, controller: owner, exhausted: false, damage: 0 };
     return id;
   };
 
   const players = {} as Record<Seat, PlayerZones>;
   for (const seat of SEATS) {
-    const deck = config.players[seat];
+    const at = layout[seat];
     players[seat] = {
-      legendZone: [mint(deck.legend, seat)], // 111
-      championZone: [mint(deck.champion, seat)], // 112
-      mainDeck: order[seat].main.map((defId) => mint(defId, seat)),
-      runeDeck: order[seat].runes.map((defId) => mint(defId, seat)),
+      legendZone: [idOf(at.legend)],
+      championZone: [idOf(at.champion)],
+      mainDeck: at.main.map(idOf),
+      runeDeck: at.runes.map(idOf),
       hand: [],
       trash: [],
       banishment: [],
@@ -129,7 +150,7 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
   // The card's `controller` is just its owner; who controls the battlefield (from units
   // there) is tracked by the battlefield control issue, not by this field.
   const battlefields: BattlefieldState[] = SEATS.map((seat) => ({
-    card: mint(battlefieldDefs[seat], seat),
+    card: idOf(layout[seat].battlefield),
     units: [],
     facedown: null,
   }));
