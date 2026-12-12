@@ -120,7 +120,11 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
   return Object.freeze({
     resolveSpell: input.resolveSpell ?? noSpellEffect,
     itemTypes: extend("Chain item type", PLAY_ITEM_TYPES, input.itemTypes),
-    effectProviders: Object.freeze([...EFFECT_PROVIDERS, ...(input.effectProviders ?? [])]),
+    // The built-in providers once, even if `input` lists them again.
+    effectProviders: Object.freeze([
+      ...EFFECT_PROVIDERS,
+      ...(input.effectProviders ?? []).filter((provide) => !EFFECT_PROVIDERS.includes(provide)),
+    ]),
     combat: Object.freeze({
       start: input.combat?.start ?? DEFAULT_COMBAT_RULES.start,
       designated: input.combat?.designated ?? DEFAULT_COMBAT_RULES.designated,

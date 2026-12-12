@@ -206,7 +206,8 @@ export interface NewContinuousEffect {
   readonly sourceId: CardInstanceId;
   readonly target: CardInstanceId;
   readonly op: ContinuousEffectOp;
-  readonly duration: ContinuousEffect["duration"];
+  /** A stored effect ends by itself; `whileActive` is only for passives, which are never stored. */
+  readonly duration: Exclude<ContinuousEffect["duration"], "whileActive">;
 }
 
 /**

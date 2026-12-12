@@ -37,6 +37,7 @@
 import type { Draft } from "immer";
 import { InternalEngineError } from "../errors";
 import { allEffects, layerOf, type EffectProvider } from "../layers";
+import { HIDDEN_DEF_ID } from "../projection";
 import {
   opponentOf,
   type CardDefinitionMap,
@@ -114,8 +115,9 @@ function inZone(where: CardLocation, zone: AbilityZone): boolean {
 
 /** 366.2: the passive only changes the cost of its own card ("I cost [2] less"). */
 function changesOwnCost(ability: PassiveAbility): boolean {
-  return ability.effects.every(
-    (effect) => effect.affects === "self" && effect.op.kind === "modifyCost",
+  return (
+    ability.effects.length > 0 &&
+    ability.effects.every((effect) => effect.affects === "self" && effect.op.kind === "modifyCost")
   );
 }
 
@@ -184,6 +186,8 @@ export const passiveEffects: EffectProvider = (state, defs) => {
   const sources = (Object.keys(state.cards) as CardInstanceId[]).sort(order);
   for (const id of sources) {
     const instance = state.cards[id]!;
+    // A projected state's hidden card (`projectState`): its text is unknown.
+    if (instance.defId === HIDDEN_DEF_ID) continue;
     const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
     if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
     const passives = (def.abilities ?? [])

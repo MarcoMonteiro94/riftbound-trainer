@@ -15,6 +15,7 @@ import {
   markAbilityUsed,
   moveCard,
   passiveEffects,
+  projectState,
   resolveMight,
   type Ability,
   type CardDefinition,
@@ -23,7 +24,7 @@ import {
   type EffectProvider,
   type GameState,
 } from "@/lib/sim/engine";
-import { effectSpecSchema } from "@/lib/sim/scripts";
+import { effectSpecSchema, validateScript } from "@/lib/sim/scripts";
 
 import { buildState } from "./fixtures/build-state";
 import { DECK_DEFS } from "./fixtures/decks";
@@ -352,6 +353,10 @@ describe("providers wiring (#24, #43)", () => {
       ...EFFECT_PROVIDERS,
       extra,
     ]);
+    // Listing the built-in one again does not apply the passives twice.
+    expect(engineRules({ effectProviders: [passiveEffects] }).effectProviders).toEqual(
+      EFFECT_PROVIDERS,
+    );
   });
 
   it("keywordsOf and resolveMight see a passive only through the providers", () => {
@@ -386,6 +391,16 @@ describe("providers wiring (#24, #43)", () => {
   });
 });
 
+describe("projected states", () => {
+  it("skip the hidden cards, so Might and keywords still work on a projection", () => {
+    const state = buildState({ p1: { base: ["brute"] }, p2: { hand: ["warden", "b-unit-1"] } });
+    const brute = state.players.p1.base[0]!;
+    const view = projectState(state, "p1");
+    expect(resolveMight(view, DEFS, brute, PROVIDERS).effective).toBe(4);
+    expect(keywordsOf(view, DEFS, brute, PROVIDERS)).toEqual([{ id: "assault", value: 1 }]);
+  });
+});
+
 describe("inactive text (720–725, 135.4)", () => {
   it("isInactive is false for an unattached card", () => {
     const state = buildState({ p1: { base: ["warden"] } });
@@ -413,6 +428,28 @@ describe("player scope", () => {
     };
     const state = buildState({ p1: { base: ["broken"] } });
     expect(() => passiveEffects(state, defs)).toThrow(InternalEngineError);
+  });
+
+  it("validateScript rejects a layered op on a player", () => {
+    const issues = validateScript({
+      name: "Broken",
+      abilities: [
+        {
+          id: "bad",
+          kind: "passive",
+          effects: [
+            {
+              affects: { player: "you" },
+              op: { kind: "grantKeyword", keyword: { id: "shield" } },
+              duration: "whileSourceOnBoard",
+            },
+          ],
+        },
+      ],
+    });
+    expect(issues).toEqual([
+      { path: "abilities.0.effects.0.op", message: "grantKeyword cannot affect a player" },
+    ]);
   });
 
   it("the script schema accepts { player } as what an effect affects", () => {
