@@ -1,0 +1,207 @@
+/**
+ * Semantic checks a Zod schema cannot express:
+ * - a binding is defined (`bind: name`) before a step reads it (`{ bound: name }`);
+ * - `doThis` (a Reflexive Trigger, 388) only appears inside an effect;
+ * - `ifYouDid` follows a `may` or `payToDo` in the same sequence;
+ * - ability ids are unique on the card (linked abilities refer to them, 395).
+ *
+ * Action steps are checked generically: every `{ bound }` inside them is a
+ * read, and their `bind` defines a name for the steps after them. So the
+ * issues that add actions need no change here.
+ */
+
+import type { Ability, CostExpr, Step } from "@/lib/sim/engine";
+
+import type { CardScript } from "./schema";
+
+export interface ScriptIssue {
+  /** Dotted location inside the script, e.g. `abilities.0.effect.steps.1.times`. */
+  readonly path: string;
+  readonly message: string;
+}
+
+type Scope = ReadonlySet<string>;
+
+const EMPTY: Scope = new Set();
+
+/** Whether this step list is an effect (activated, triggered) or not (a replacement's `instead`). */
+interface Context {
+  readonly inEffect: boolean;
+}
+
+interface Visit {
+  readonly next: Scope;
+  readonly option?: Scope;
+}
+
+const with_ = (scope: Scope, name: string | undefined): Scope =>
+  name === undefined ? scope : new Set([...scope, name]);
+
+class Checker {
+  readonly issues: ScriptIssue[] = [];
+  private readonly ids = new Map<string, string>();
+
+  private report(path: string, message: string) {
+    this.issues.push({ path, message });
+  }
+
+  /** Reports every `{ bound }` inside `value` that `scope` does not define. */
+  private reads(scope: Scope, value: unknown, path: string) {
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => this.reads(scope, item, `${path}.${i}`));
+      return;
+    }
+    if (typeof value !== "object" || value === null) return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "bound" && typeof child === "string") {
+        if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
+      } else {
+        this.reads(scope, child, `${path}.${key}`);
+      }
+    }
+  }
+
+  /** A cost; returns the scope with its `payAny` binding. */
+  private cost(scope: Scope, cost: CostExpr, path: string): Scope {
+    this.reads(scope, cost, path);
+    return with_(scope, cost.payAny?.bind);
+  }
+
+  ability(ability: Ability, path: string, scope: Scope = EMPTY) {
+    const previous = this.ids.get(ability.id);
+    if (previous !== undefined) {
+      this.report(`${path}.id`, `ability id "${ability.id}" is already used at ${previous}`);
+    } else {
+      this.ids.set(ability.id, path);
+    }
+    ability.keywords?.forEach((keyword, i) => {
+      if (keyword.ability) this.ability(keyword.ability, `${path}.keywords.${i}.ability`, scope);
+    });
+    switch (ability.kind) {
+      case "passive":
+        this.reads(scope, ability.condition, `${path}.condition`);
+        this.reads(scope, ability.effects, `${path}.effects`);
+        return;
+      case "replacement":
+        this.reads(scope, ability.replaces, `${path}.replaces`);
+        this.step(scope, ability.instead, `${path}.instead`, { inEffect: false });
+        return;
+      case "activated": {
+        const inner = this.cost(scope, ability.cost, `${path}.cost`);
+        this.step(inner, ability.effect, `${path}.effect`, { inEffect: true });
+        return;
+      }
+      case "triggered":
+        this.reads(scope, ability.trigger, `${path}.trigger`);
+        this.step(scope, ability.effect, `${path}.effect`, { inEffect: true });
+        return;
+    }
+  }
+
+  /**
+   * Checks `step` and returns the scope after it. A nested `sequence` passes
+   * its bindings on; those made inside a branch stay in that branch, except
+   * that a `may`/`payToDo`'s reach the `then` of the `ifYouDid` right after it
+   * (see `sequence`).
+   */
+  step(scope: Scope, step: Step, path: string, ctx: Context): Scope {
+    return this.visit(scope, step, path, ctx).next;
+  }
+
+  /** `next`: the scope after `step`; `option`: the scope inside a `may`/`payToDo`. */
+  private visit(scope: Scope, step: Step, path: string, ctx: Context): Visit {
+    switch (step.kind) {
+      case "sequence":
+        return { next: this.sequence(scope, step.steps, `${path}.steps`, ctx) };
+      case "if":
+        this.reads(scope, step.condition, `${path}.condition`);
+        this.step(scope, step.then, `${path}.then`, ctx);
+        if (step.else) this.step(scope, step.else, `${path}.else`, ctx);
+        return { next: scope };
+      case "may":
+        return { next: scope, option: this.step(scope, step.step, `${path}.step`, ctx) };
+      case "payToDo": {
+        const paid = this.cost(scope, step.cost, `${path}.cost`);
+        return { next: scope, option: this.step(paid, step.step, `${path}.step`, ctx) };
+      }
+      case "chooseMode":
+        if (step.count > step.modes.length) {
+          this.report(`${path}.count`, `chooses ${step.count} of only ${step.modes.length} modes`);
+        }
+        step.modes.forEach((mode, i) => this.step(scope, mode, `${path}.modes.${i}`, ctx));
+        return { next: scope };
+      case "repeat":
+        this.reads(scope, step.times, `${path}.times`);
+        this.step(scope, step.step, `${path}.step`, ctx);
+        return { next: scope };
+      case "ifYouDid":
+        // Outside a sequence there is no option before it.
+        this.report(path, "ifYouDid must follow a may or payToDo in a sequence");
+        this.ifYouDid(scope, scope, step, path, ctx);
+        return { next: scope };
+      case "doThis":
+        if (!ctx.inEffect) this.report(path, "doThis is only allowed inside an effect");
+        this.step(scope, step.step, `${path}.step`, ctx);
+        return { next: scope };
+      case "createDelayed":
+        this.ability(step.delayed.ability, `${path}.delayed.ability`, scope);
+        return { next: scope };
+      default:
+        // An action: it reads its `{ bound }` refs before binding its own name.
+        this.reads(scope, withoutBind(step), path);
+        return { next: with_(scope, bindOf(step)) };
+    }
+  }
+
+  private ifYouDid(
+    scope: Scope,
+    optionScope: Scope,
+    step: Extract<Step, { kind: "ifYouDid" }>,
+    path: string,
+    ctx: Context,
+  ) {
+    this.step(optionScope, step.then, `${path}.then`, ctx);
+    if (step.else) this.step(scope, step.else, `${path}.else`, ctx);
+  }
+
+  private sequence(scope: Scope, steps: readonly Step[], path: string, ctx: Context): Scope {
+    let current = scope;
+    let option: Scope | undefined;
+    steps.forEach((step, i) => {
+      const at = `${path}.${i}`;
+      if (step.kind === "ifYouDid") {
+        if (option === undefined) {
+          this.report(at, "ifYouDid must follow a may or payToDo in a sequence");
+        }
+        this.ifYouDid(current, option ?? current, step, at, ctx);
+        option = undefined;
+        return;
+      }
+      const visit = this.visit(current, step, at, ctx);
+      current = visit.next;
+      option = visit.option;
+    });
+    return current;
+  }
+}
+
+function bindOf(step: Step): string | undefined {
+  const bind = (step as { bind?: unknown }).bind;
+  return typeof bind === "string" ? bind : undefined;
+}
+
+function withoutBind(step: Step): Record<string, unknown> {
+  const { bind: _bind, ...rest } = step as Step & { bind?: unknown };
+  void _bind;
+  return rest;
+}
+
+/** Every semantic issue of a structurally valid script (empty when it is fine). */
+export function validateScript(script: CardScript): ScriptIssue[] {
+  const checker = new Checker();
+  script.abilities.forEach((ability, i) => checker.ability(ability, `abilities.${i}`));
+  script.keywords?.forEach((keyword, i) => {
+    if (keyword.ability) checker.ability(keyword.ability, `keywords.${i}.ability`);
+  });
+  return checker.issues;
+}

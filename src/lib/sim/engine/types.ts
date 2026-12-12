@@ -6,6 +6,7 @@
  * instances (`CardInstance`) keyed by id in `GameState.cards`; zones hold ids.
  */
 
+import type { Ability, KeywordInstance } from "./dsl";
 import type { ReplacementEffect } from "./replacement";
 import type { RngState } from "./rng";
 
@@ -69,6 +70,10 @@ export interface CardDefinition {
   readonly might?: number;
   readonly timing?: CardTiming;
   readonly tags: readonly string[];
+  /** The card's abilities, from its script (360–362). */
+  readonly abilities?: readonly Ability[];
+  /** The card's own keywords (135.2, 805–832). */
+  readonly keywords?: readonly KeywordInstance[];
 }
 
 export type CardDefinitionMap = Readonly<Record<string, CardDefinition>>;

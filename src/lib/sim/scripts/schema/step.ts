@@ -1,0 +1,33 @@
+import { z } from "zod";
+
+import type { Step } from "@/lib/sim/engine";
+
+import { delayedAbilitySchema } from "./ability";
+import { ACTION_STEP_SCHEMAS } from "./actions";
+import { amountSchema } from "./amount";
+import { conditionSchema } from "./condition";
+import { costSchema } from "./cost";
+
+export const stepSchema: z.ZodType<Step> = z.lazy(() =>
+  z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("sequence"), steps: z.array(stepSchema).min(1) }),
+    z.strictObject({
+      kind: z.literal("if"),
+      condition: conditionSchema,
+      then: stepSchema,
+      else: stepSchema.optional(),
+    }),
+    z.strictObject({ kind: z.literal("may"), step: stepSchema }),
+    z.strictObject({
+      kind: z.literal("chooseMode"),
+      count: z.number().int().positive(),
+      modes: z.array(stepSchema).min(2),
+    }),
+    z.strictObject({ kind: z.literal("repeat"), times: amountSchema, step: stepSchema }),
+    z.strictObject({ kind: z.literal("payToDo"), cost: costSchema, step: stepSchema }),
+    z.strictObject({ kind: z.literal("ifYouDid"), then: stepSchema, else: stepSchema.optional() }),
+    z.strictObject({ kind: z.literal("doThis"), step: stepSchema }),
+    z.strictObject({ kind: z.literal("createDelayed"), delayed: delayedAbilitySchema }),
+    ...ACTION_STEP_SCHEMAS,
+  ]),
+);
