@@ -12,8 +12,8 @@ import { isBoardZone, locateCard, moveCard, type MoveOptions } from "./zones";
 /**
  * 190.3.a.1: a unit of `seat` arriving at a battlefield applies Contested if
  * the battlefield is not Contested yet and `seat` does not control it. Returns
- * whether it applied. 190.3.a.2 (a unit changing controller there) is not
- * handled yet: whatever changes a unit's controller (Phase 2/3) must call this.
+ * whether it applied. Also 190.3.a.2: a unit that changes controller there
+ * applies it for its new controller (`changeController` in movement.ts).
  */
 export function applyContested(draft: Draft<GameState>, battlefield: number, seat: Seat): boolean {
   const bf = draft.battlefields[battlefield]!;

@@ -1,0 +1,169 @@
+/**
+ * Board primitives: Moving units between Locations (447–455) and changing a
+ * permanent's controller (191, 190.3.a.2). No intent here; the Standard Move
+ * intent (cost, timing, Priority) and Moves by keyword build on these.
+ *
+ * A Move between Locations of the board keeps the object (124): same id,
+ * damage and statuses. A Move is instantaneous and does not use the chain
+ * (421, 447).
+ */
+
+import type { Draft } from "immer";
+import { applyContested } from "./battlefields";
+import { markCleanup } from "./cleanup";
+import { ConservationError } from "./errors";
+import { battlefieldIndex, locationOf } from "./query";
+import type { CardInstanceId, GameEvent, GameState, Location, Seat } from "./types";
+import { locateCard, moveCard } from "./zones";
+
+/** Who asked for the Move: a player's Standard Move (448) or an effect. */
+export type MoveCause = "standard" | "effect";
+
+export interface MoveUnitsOptions {
+  readonly cause: MoveCause;
+}
+
+export interface MoveUnitsResult {
+  /** Units that Moved to the destination. */
+  readonly moved: readonly CardInstanceId[];
+  /** Units recalled to their controller's Base instead (449.2.c). */
+  readonly recalled: readonly CardInstanceId[];
+}
+
+function sameLocation(a: Location, b: Location): boolean {
+  return a.kind === "base"
+    ? b.kind === "base" && a.seat === b.seat
+    : b.kind === "battlefield" && a.id === b.id;
+}
+
+/**
+ * Whether `seat`'s unit cannot be at `destination` (449.2.c): another
+ * player's Base (107.1.c), or a battlefield with units of 2 other players
+ * (451.2). The units being moved do not count, since they are leaving.
+ */
+function forbiddenFor(
+  state: GameState,
+  seat: Seat,
+  destination: Location,
+  bfIndex: number,
+  moving: ReadonlySet<CardInstanceId>,
+): boolean {
+  if (destination.kind === "base") return destination.seat !== seat;
+  const others = new Set<Seat>();
+  for (const unit of state.battlefields[bfIndex]!.units) {
+    if (moving.has(unit)) continue;
+    const controller = state.cards[unit]!.controller;
+    if (controller !== seat) others.add(controller);
+  }
+  return others.size >= 2;
+}
+
+/**
+ * Move `unitIds` to `destination`, all at once (144.3: one Destination),
+ * inside a reducer's draft. Each unit must be a unit on the board (its Base
+ * or a battlefield) and not already at the destination; the caller checks
+ * that they are units and that the Move is allowed (cost, timing). A bad call
+ * is an engine bug and throws.
+ *
+ * A unit that could not be at the destination (449.2.c: another player's
+ * Base, or 451.2: a battlefield with units of 2 other players) is recalled
+ * to its controller's Base instead, with a `recalled` event and no
+ * `unitMoved` (a recall is not a Move, 460). The units that did Move get a
+ * `unitMoved` each; at a battlefield the destination gets Contested once, by
+ * the controller of the first unit that Moved (452). When anything changed it
+ * marks one Cleanup `moveCompleted` (319.8, 455).
+ */
+export function moveUnits(
+  draft: Draft<GameState>,
+  unitIds: readonly CardInstanceId[],
+  destination: Location,
+  options: MoveUnitsOptions,
+  events?: GameEvent[],
+): MoveUnitsResult {
+  const state = draft as GameState;
+  const moving = new Set(unitIds);
+  if (moving.size !== unitIds.length) {
+    throw new ConservationError(`moveUnits: repeated unit in ${unitIds.join(", ")}`);
+  }
+  const bfIndex = destination.kind === "battlefield" ? battlefieldIndex(state, destination.id) : -1;
+  if (destination.kind === "battlefield" && bfIndex < 0) {
+    throw new ConservationError(`moveUnits: no battlefield ${destination.id}`);
+  }
+
+  // Validate every unit and decide its fate against the state before the Move.
+  const plan = unitIds.map((unit) => {
+    const where = locateCard(state, unit);
+    const from = locationOf(state, unit);
+    if (!from || (where?.zone === "battlefield" && where.slot !== "units")) {
+      throw new ConservationError(`moveUnits: ${unit} is not a unit on the board`);
+    }
+    if (sameLocation(from, destination)) {
+      throw new ConservationError(`moveUnits: ${unit} is already at its destination`);
+    }
+    const seat = state.cards[unit]!.controller;
+    return { unit, from, seat, recall: forbiddenFor(state, seat, destination, bfIndex, moving) };
+  });
+
+  const moved: CardInstanceId[] = [];
+  const recalled: CardInstanceId[] = [];
+  for (const { unit, from, seat, recall } of plan) {
+    if (recall) {
+      // 449.2.c: recalled instead; one already in its Base stays there.
+      if (from.kind === "base" && from.seat === seat) continue;
+      moveCard(draft, unit, { zone: "base", seat });
+      events?.push({ kind: "recalled", card: unit, seat });
+      recalled.push(unit);
+      continue;
+    }
+    moveCard(
+      draft,
+      unit,
+      destination.kind === "base"
+        ? { zone: "base", seat: destination.seat }
+        : { zone: "battlefield", battlefield: bfIndex, slot: "units" },
+    );
+    events?.push({ kind: "unitMoved", unit, from, to: destination });
+    moved.push(unit);
+  }
+
+  // 452: one Contested for the whole Move, by the mover.
+  if (bfIndex >= 0 && moved.length > 0) {
+    applyContested(draft, bfIndex, draft.cards[moved[0]!]!.controller);
+  }
+  if (moved.length > 0 || recalled.length > 0) markCleanup(draft, "moveCompleted");
+  return { moved, recalled };
+}
+
+/**
+ * Give control of a permanent on the board (a Base or a battlefield) to
+ * `seat` (191), inside a reducer's draft. It emits `controllerChanged` and
+ * marks a Cleanup (`statusChange`). A unit at a battlefield applies Contested
+ * for its new controller (190.3.a.2). A permanent left in another player's
+ * Base is recalled by the Cleanup (323.6). Does nothing when `seat` already
+ * controls it. Throws for a card that is not on the board.
+ *
+ * Controller is a layer-2 trait (479.2.a); this writes it on the instance,
+ * which fits a permanent "gain control". Temporary control (Phase 3) may
+ * become a continuous effect instead.
+ */
+export function changeController(
+  draft: Draft<GameState>,
+  cardId: CardInstanceId,
+  seat: Seat,
+  events?: GameEvent[],
+): boolean {
+  const where = locateCard(draft as GameState, cardId);
+  if (where?.zone !== "base" && where?.zone !== "battlefield") {
+    throw new ConservationError(`changeController: ${cardId} is not a permanent on the board`);
+  }
+  const instance = draft.cards[cardId]!;
+  const from = instance.controller;
+  if (from === seat) return false;
+  instance.controller = seat;
+  events?.push({ kind: "controllerChanged", card: cardId, from, to: seat });
+  markCleanup(draft, "statusChange");
+  if (where.zone === "battlefield" && where.slot === "units") {
+    applyContested(draft, where.battlefield, seat);
+  }
+  return true;
+}
