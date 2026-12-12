@@ -6,7 +6,14 @@
  * instances (`CardInstance`) keyed by id in `GameState.cards`; zones hold ids.
  */
 
-import type { Ability, EffectOp, ExecutorFrame, KeywordInstance, Step } from "./dsl";
+import type {
+  Ability,
+  EffectDuration,
+  EffectOp,
+  ExecutorFrame,
+  KeywordInstance,
+  Step,
+} from "./dsl";
 import type { ReplacementEffect } from "./replacement";
 import type { RngState } from "./rng";
 
@@ -119,6 +126,17 @@ export interface CardInstance {
    * passives. Absent for the objects of the setup, older than any timestamp.
    */
   readonly timestamp?: number;
+  /**
+   * 424.1.a: Stunned is a binary state; absent means not stunned. A new object
+   * (124) is never stunned. When it ends and what it does in Combat are F2's.
+   */
+  readonly stunned?: boolean;
+  /**
+   * The counters on it (741–749), by type: how many of each. Buffs are the
+   * `buff` counters (701–705). Counters have no controller (749) and a new
+   * object has none (705, 748), so absent means none.
+   */
+  readonly counters?: Readonly<Record<string, number>>;
 }
 
 /** Who and what dealt one instance of damage (418.6). */
@@ -163,6 +181,8 @@ export interface PlayerZones {
   readonly championZone: readonly CardInstanceId[];
   readonly legendZone: readonly CardInstanceId[];
   readonly points: number;
+  /** 728–733: the player's XP, public (729.2), with no limit (733); absent means 0. */
+  readonly xp?: number;
 }
 
 /**
@@ -557,11 +577,12 @@ export type ContinuousEffectOp = EffectOp;
 
 /**
  * When a continuous effect ends by itself: never, in the Ending Special
- * Cleanup (317.2.c) or at the end of the Combat (468.7.c). `whileActive` is a
- * passive ability's (365): it is never stored, so it lasts as long as the
+ * Cleanup (317.2.c) or at the end of the Combat (468.7.c): the DSL's
+ * `EffectDuration`, so a script's duration is stored as written. `whileActive`
+ * is a passive ability's (365): it is never stored, so it lasts as long as the
  * passive is active.
  */
-export type ContinuousEffectDuration = "permanent" | "thisTurn" | "thisCombat" | "whileActive";
+export type ContinuousEffectDuration = EffectDuration | "whileActive";
 
 /**
  * A continuous effect already created (by a spell, an ability or, through
@@ -885,4 +906,31 @@ export type GameEvent =
       readonly card: CardInstanceId;
       readonly from: Seat;
       readonly to: Seat;
+    }
+  /** 415: `by`'s effect exhausted `card` (it was ready). */
+  | { readonly kind: "exhausted"; readonly card: CardInstanceId; readonly by: Seat }
+  /** 416: `by`'s effect readied `card` (it was exhausted). */
+  | { readonly kind: "readied"; readonly card: CardInstanceId; readonly by: Seat }
+  /** 424: `by`'s effect stunned `unit` (it was not stunned, 424.1.a.1). */
+  | { readonly kind: "stunned"; readonly unit: CardInstanceId; readonly by: Seat }
+  /**
+   * 741–749: counters of type `counter` were placed on `card` (`added` > 0) or
+   * left it (`added` < 0); `spent` when they were spent (745). A Buff is the
+   * `buff` counter (427, 701).
+   */
+  | {
+      readonly kind: "countersChanged";
+      readonly card: CardInstanceId;
+      readonly counter: string;
+      readonly added: number;
+      readonly spent: boolean;
+      readonly by: Seat;
+    }
+  /** 730: `seat` gained (`amount` > 0) or spent (`amount` < 0) XP. */
+  | { readonly kind: "xpChanged"; readonly seat: Seat; readonly amount: number }
+  /** 431: `seat` channeled `runes` (their new ids) from its Rune Deck. */
+  | {
+      readonly kind: "runesChanneled";
+      readonly seat: Seat;
+      readonly runes: readonly CardInstanceId[];
     };

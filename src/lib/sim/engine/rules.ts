@@ -20,6 +20,7 @@ import {
   type StepHandler,
 } from "./dsl/interpreter";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
+import { withXpCosts } from "./dsl/steps/status";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
@@ -63,6 +64,9 @@ export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandl
     [START_COMBAT]: beginCombat,
   });
 
+/** Pays the free part of a cost and its XP (203.3); energy and power come with their issue. */
+export const DEFAULT_COST_PAYER: CostPayer = withXpCosts(FREE_COSTS_ONLY);
+
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
   resolveSpell: runSpellScript,
@@ -74,7 +78,7 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   decisionKinds: DECISION_KINDS,
   decisionContinuations: DECISION_CONTINUATIONS,
   stepHandlers: STEP_HANDLERS,
-  costPayer: FREE_COSTS_ONLY,
+  costPayer: DEFAULT_COST_PAYER,
   battlefieldChoices: BATTLEFIELD_CHOICES,
   replacementKinds: REPLACEMENT_KINDS,
   showdown: DEFAULT_SHOWDOWN_RULES,
@@ -99,7 +103,7 @@ export interface EngineRulesInput {
   readonly decisionContinuations?: Readonly<Record<string, DecisionContinuation>>;
   /** Extra action step handlers, by kind; a built-in one cannot be replaced. */
   readonly stepHandlers?: Readonly<Record<string, StepHandler>>;
-  /** Replaces the cost payer of `payToDo` (only free costs by default). */
+  /** Replaces the cost payer of `payToDo` (free costs and XP by default). */
   readonly costPayer?: CostPayer;
   /** Extra `chooseBattlefield` continuations, by purpose; a built-in one cannot be replaced. */
   readonly battlefieldChoices?: Readonly<Record<string, BattlefieldChoiceHandler>>;
@@ -154,7 +158,7 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
       input.decisionContinuations,
     ),
     stepHandlers: extend("Step handler", STEP_HANDLERS, input.stepHandlers),
-    costPayer: input.costPayer ?? FREE_COSTS_ONLY,
+    costPayer: input.costPayer ?? DEFAULT_COST_PAYER,
     battlefieldChoices: extend("Battlefield choice", BATTLEFIELD_CHOICES, input.battlefieldChoices),
     replacementKinds: extend("Replacement kind", REPLACEMENT_KINDS, input.replacementKinds),
     showdown: Object.freeze({

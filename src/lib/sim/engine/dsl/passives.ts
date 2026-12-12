@@ -25,8 +25,8 @@
  * target; the setup's objects come before everything (-1). 482.1 makes
  * timestamps relative, so only the order matters, and only inside a layer.
  *
- * Conditions and filters are read with the stored effects only, not the
- * passives themselves: a passive that reads keywords or Might of the objects
+ * Conditions and filters are read with the stored effects and the Buffs
+ * (`buffProvider`), not the passives themselves: a passive that reads keywords or Might of the objects
  * passives change would otherwise call itself forever. Ordering passives by
  * their dependencies (481.2) is the extension point for that.
  *
@@ -51,6 +51,7 @@ import { locateCard, type CardLocation } from "../zones";
 import type { AbilityZone, PassiveAbility } from "./ability";
 import type { EffectSpec } from "./effect";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
+import { buffProvider } from "./steps/status";
 
 /** The timestamp of an object of the setup: older than any given one. */
 const SETUP_TIMESTAMP = -1;
@@ -200,10 +201,11 @@ export const passiveEffects: EffectProvider = (state, defs) => {
     const where = locateCard(state, id);
     if (where === null || isInactive(state, id)) continue;
 
-    // The stored effects only: see the module header (481.2).
+    // The stored effects only, and the Buffs: see the module header (481.2).
+    // `buffProvider` reads counters only, never a passive, so it cannot loop.
     const ctx: EvalContext = {
       defs,
-      rules: { effectProviders: [] },
+      rules: { effectProviders: [buffProvider] },
       source: id,
       controller: instance.controller,
       bindings: {},
@@ -230,8 +232,14 @@ export const passiveEffects: EffectProvider = (state, defs) => {
   return effects;
 };
 
-/** The built-in effect providers (#24): the passive abilities. */
-export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([passiveEffects]);
+/**
+ * The built-in effect providers (#24): the passive abilities, then the +1
+ * Might of each Buff (703, `buffProvider`).
+ */
+export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([
+  passiveEffects,
+  buffProvider,
+]);
 
 /**
  * Every continuous effect in play now: `GameState.effects`, then what each

@@ -10,6 +10,7 @@ import {
   objectsMatching,
   runSteps,
   STEP_HANDLERS,
+  STATUS_STEP_HANDLERS,
   type CostPayer,
   type ExecutorFrame,
   type GameState,
@@ -117,10 +118,10 @@ const points = (state: GameState) => state.players.p1.points;
 /* ---------------------------------------------------------------- */
 
 describe("the executor's rules", () => {
-  it("are built in: the continuation, no action handler and free costs only", () => {
+  it("are built in: the continuation and the action handlers of the step issues", () => {
     expect(Object.hasOwn(DEFAULT_RULES.decisionContinuations, EXECUTOR_CONTINUATION)).toBe(true);
     expect(DEFAULT_RULES.stepHandlers).toBe(STEP_HANDLERS);
-    expect(Object.keys(STEP_HANDLERS)).toEqual([]);
+    expect(Object.keys(STEP_HANDLERS)).toEqual(Object.keys(STATUS_STEP_HANDLERS));
     expect(Object.hasOwn(DEFAULT_RULES.stepHandlers, "testCounter")).toBe(false);
   });
 
