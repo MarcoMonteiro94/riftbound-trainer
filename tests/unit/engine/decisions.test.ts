@@ -366,7 +366,8 @@ describe("projection of a pending decision", () => {
     expect(mine).toMatchObject({ id: state.pendingDecision!.id, seat: "p1", kind: "fakePick" });
     expect(mine!.options).toEqual(["a", "b"]);
     expect(theirs).toMatchObject({ id: state.pendingDecision!.id, seat: "p1", kind: "fakePick" });
-    expect(theirs!.options).toEqual([]);
+    // The other seat sees how many options there are, not which.
+    expect(theirs!.options).toEqual([null, null]);
   });
 
   it("is null in both views when nothing is pending", () => {
@@ -451,7 +452,7 @@ describe("chooseBattlefield", () => {
   it("is never shown to the other seat with its options", () => {
     asksBattlefield([BF1, BF2]);
     const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS, RULES);
-    expect(projectState(state, "p2").pendingDecision!.options).toEqual([]);
+    expect(projectState(state, "p2").pendingDecision!.options).toEqual([null, null]);
     expect(projectState(state, "p1").pendingDecision!.options).toEqual([BF1, BF2]);
     // The continuation data is engine-internal: neither seat sees it.
     expect(projectState(state, "p1").pendingDecision!.resume).toEqual({});

@@ -167,7 +167,16 @@ function asked(rules: EngineRules): GameState {
 describe("decision kinds in EngineRules (#79)", () => {
   it("DECISION_KINDS are the built-in kinds of the default rules", () => {
     expect(DEFAULT_RULES.decisionKinds).toBe(DECISION_KINDS);
-    expect(Object.keys(DECISION_KINDS).sort()).toEqual(["assignCombatDamage", "chooseBattlefield"]);
+    expect(Object.keys(DECISION_KINDS).sort()).toEqual([
+      "assignCombatDamage",
+      "chooseBattlefield",
+      "chooseMode",
+      "chooseNumber",
+      "chooseObjects",
+      "distribute",
+      "orderItems",
+      "yesNo",
+    ]);
     expect(PICKING.decisionKinds.chooseBattlefield).toBe(DECISION_KINDS.chooseBattlefield);
     expect(Object.hasOwn(DEFAULT_RULES.decisionKinds, "fakePick")).toBe(false);
   });

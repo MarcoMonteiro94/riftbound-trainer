@@ -86,6 +86,7 @@ describe("legalIntents with a pending decision (333–335, 412)", () => {
       seat: "p1",
       kind: "chooseBattlefield",
       options: [bf1!, bf2!],
+      params: {},
       resume: { purpose: "legalIntentsTest" },
     },
   };

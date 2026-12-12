@@ -54,8 +54,9 @@
  * out as a random permutation, so an id met elsewhere (in text, before a card
  * was drawn) is not tied to a deck position or a decklist slot either.
  *
- * A pending decision (412) shows its id, kind and deciding seat to both
- * seats; its options only to the deciding seat (`[]` for the other) and its
+ * A pending decision (412) shows its id, kind, deciding seat and parameters
+ * to both seats; its options only to the deciding seat (the other sees one
+ * `null` per option: how many, not which, 128 and 107.3.f) and its
  * continuation data (`resume`) to neither.
  *
  * Out of scope for now: deck searches and cards revealed by effects (Phase 3).
@@ -297,14 +298,18 @@ export function projectState(state: GameState, viewer: Seat): GameState {
     return hidden ? { ...bf, facedown: hidden.handles[0]! } : bf;
   });
 
-  // A pending decision is public (who decides what); its options are seen
-  // only by the deciding seat, and its continuation data by nobody.
+  // A pending decision is public (who decides what, among how many); its
+  // options are seen only by the deciding seat, and its continuation data by
+  // nobody.
   const pendingDecision =
     state.pendingDecision === null
       ? null
       : {
           ...state.pendingDecision,
-          options: state.pendingDecision.seat === viewer ? state.pendingDecision.options : [],
+          options:
+            state.pendingDecision.seat === viewer
+              ? state.pendingDecision.options
+              : state.pendingDecision.options.map(() => null),
           resume: {},
         };
 

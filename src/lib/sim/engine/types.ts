@@ -480,8 +480,10 @@ export interface PendingDecision {
   /** The player who decides. */
   readonly seat: Seat;
   readonly kind: string;
-  /** The legal options; projected only to `seat`. */
+  /** The legal options; projected only to `seat` (the other seat sees how many). */
   readonly options: readonly DecisionOption[];
+  /** The kind's public parameters (`min`, `max`, `pick`…); both seats see them. */
+  readonly params: DecisionData;
   /** Continuation data for the kind's `resume` (engine-internal; not projected). */
   readonly resume: DecisionData;
 }

@@ -33,6 +33,7 @@ export * from "./play";
 export * from "./rules";
 export * from "./dsl";
 export * from "./decisions";
+export * from "./decision-kinds";
 export * from "./combat";
 export * from "./combat-damage";
 export * from "./combat-resolution";

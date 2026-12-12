@@ -24,6 +24,7 @@
 import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
+import type { DecisionContinuation } from "./decision-kinds";
 import type { BattlefieldChoiceHandler, DecisionKind } from "./decisions";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
@@ -77,6 +78,11 @@ export interface EngineRules {
   readonly standardMoveDestinations: readonly StandardMoveRule[];
   /** The kinds of pending decision (412), by name (`PendingDecision.kind`). */
   readonly decisionKinds: Readonly<Record<string, DecisionKind>>;
+  /**
+   * What a decision of the DSL kinds (`decision-kinds.ts`) continues with, by
+   * `resume.continuation`: the DSL executor, resumed from its saved frame.
+   */
+  readonly decisionContinuations: Readonly<Record<string, DecisionContinuation>>;
   /** What a `chooseBattlefield` decision continues with, by `resume.purpose`. */
   readonly battlefieldChoices: Readonly<Record<string, BattlefieldChoiceHandler>>;
   /** The kinds of replacement effect (367), by name (`ReplacementEffect.kind`). */
