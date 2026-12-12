@@ -1,0 +1,126 @@
+/**
+ * Scoring (469–473): Conquer, Hold, the Final Point and establishing control.
+ *
+ * A player Scores a battlefield by Conquering it (gaining control of it,
+ * 471.1) or Holding it (keeping control during their Beginning Phase, 471.2),
+ * at most once per battlefield per turn (472, `scoredThisTurn`, emptied when
+ * each turn begins). Scoring gains 1 point (473.1), except that a Conquer
+ * which would give the Final Point without having Scored every battlefield
+ * this turn draws a card instead (473.1.b). Victory is checked by the next
+ * Cleanup (323.1), not here.
+ *
+ * The Conquer and Hold abilities of battlefields (473.2) are Phase 3: their
+ * place is `SCORE_HOOKS`, always called through that object so tests can
+ * replace them.
+ */
+
+import type { Draft } from "immer";
+import { drawCards } from "./deck";
+import { InternalEngineError } from "./errors";
+import { gainPoints } from "./points";
+import type {
+  BattlefieldState,
+  CardDefinitionMap,
+  CardInstanceId,
+  GameEvent,
+  GameState,
+  Seat,
+} from "./types";
+
+export type ScoreMethod = "conquer" | "hold";
+
+export interface ScoringContext {
+  readonly defs: CardDefinitionMap;
+  /** Where scoring pushes the events it produces. */
+  readonly events: GameEvent[];
+}
+
+/** 473.2: the battlefield's Conquer or Hold abilities trigger. */
+export type ScoreHook = (
+  draft: Draft<GameState>,
+  seat: Seat,
+  battlefield: CardInstanceId,
+  ctx: ScoringContext,
+) => void;
+
+/** Hooks for the abilities a Score triggers (473.2). No-ops until Phase 3. */
+export const SCORE_HOOKS: Record<ScoreMethod, ScoreHook> = {
+  conquer: () => {},
+  hold: () => {},
+};
+
+/** Cards drawn instead of the Final Point (473.1.b.2). */
+export const FINAL_POINT_DENIED_DRAW = 1;
+
+function battlefieldOf(draft: Draft<GameState>, id: CardInstanceId): Draft<BattlefieldState> {
+  const bf = draft.battlefields.find((candidate) => candidate.card === id);
+  if (!bf) throw new InternalEngineError(`${id} is not a battlefield`);
+  return bf;
+}
+
+/**
+ * `seat` Scores `battlefield` by `method` (469–473). Nothing happens when
+ * `seat` already Scored it this turn (472). Otherwise it is recorded, the
+ * `scored` event is emitted and `seat` gains 1 point (473.1), unless this is
+ * a Conquer that would give the Final Point (points ≥ Victory Score − 1)
+ * without `seat` having Scored every battlefield this turn, this one
+ * included (473.1.b): then `seat` draws a card instead (`finalPointDenied`).
+ * A Hold is never restricted (473.1.a.1). Then the battlefield's Conquer or
+ * Hold abilities trigger (473.2). The caller has checked that `seat`
+ * controls the battlefield (`establishControl`, the Scoring Step).
+ */
+export function score(
+  draft: Draft<GameState>,
+  seat: Seat,
+  battlefield: CardInstanceId,
+  method: ScoreMethod,
+  ctx: ScoringContext,
+): void {
+  battlefieldOf(draft, battlefield);
+  const scored = draft.scoredThisTurn[seat];
+  if (scored.includes(battlefield)) return;
+  scored.push(battlefield);
+  ctx.events.push({ kind: "scored", seat, battlefield, method });
+
+  const finalPoint = draft.players[seat].points >= draft.victoryScore - 1;
+  const scoredEvery = draft.battlefields.every((bf) => scored.includes(bf.card));
+  if (method === "conquer" && finalPoint && !scoredEvery) {
+    ctx.events.push({ kind: "finalPointDenied", seat, battlefield });
+    // 432: an empty Main Deck burns out as in any draw.
+    drawCards(draft, seat, FINAL_POINT_DENIED_DRAW, ctx.events);
+  } else {
+    ctx.events.push(...gainPoints(draft, seat, 1, method));
+  }
+
+  SCORE_HOOKS[method](draft, seat, battlefield, ctx);
+}
+
+/**
+ * `seat` establishes control of `battlefield` (190.4), as Showdowns and
+ * Combats do when they end (348.2, 468.5). When `seat` already controls it
+ * nothing happens. Otherwise `seat` becomes its controller and Conquers it
+ * if it has not Scored it this turn (468.5.d, 348.2.a.1, 471.1); `score`
+ * already skips one it has.
+ */
+export function establishControl(
+  draft: Draft<GameState>,
+  battlefield: CardInstanceId,
+  seat: Seat,
+  ctx: ScoringContext,
+): void {
+  const bf = battlefieldOf(draft, battlefield);
+  if (bf.controller === seat) return;
+  bf.controller = seat;
+  ctx.events.push({ kind: "controlEstablished", battlefield, seat });
+  score(draft, seat, battlefield, "conquer", ctx);
+}
+
+/**
+ * 315.2.b, 471.2: in the Scoring Step the Turn Player Holds each battlefield
+ * they control, in the order of the battlefields.
+ */
+export function holdControlledBattlefields(draft: Draft<GameState>, ctx: ScoringContext): void {
+  const seat = draft.turn.turnPlayer;
+  const held = draft.battlefields.filter((bf) => bf.controller === seat).map((bf) => bf.card);
+  for (const battlefield of held) score(draft, seat, battlefield, "hold", ctx);
+}
