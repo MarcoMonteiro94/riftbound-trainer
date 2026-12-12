@@ -21,7 +21,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   // Every spec runs on both: the board is first-class on laptop and phone.
-  // Both use Chromium (the only browser CI installs).
+  // Both use Chromium (the only browser CI installs); mobile is a Pixel 7 at 390x844.
   projects: [
     {
       name: "desktop",
@@ -30,11 +30,8 @@ export default defineConfig({
     {
       name: "mobile",
       use: {
-        ...devices["Desktop Chrome"],
+        ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },
-        deviceScaleFactor: 3,
-        isMobile: true,
-        hasTouch: true,
       },
     },
   ],

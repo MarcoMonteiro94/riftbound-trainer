@@ -12,8 +12,10 @@
   transition: background-color var(--dur-quick) var(--ease);
 }
 
-.cta:hover {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) {
+  .cta:hover {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .cta:active {

@@ -44,3 +44,12 @@ test("an unknown scenario explains itself and offers a new match", async ({ page
   await page.getByRole("link", { name: /new practice match/i }).click();
   await expect(table(page)).toBeVisible();
 });
+
+test("a long bad value wraps instead of widening the page", async ({ page }) => {
+  await page.goto(`/practice?scenario=${"x".repeat(200)}`);
+  await expect(page.getByRole("link", { name: /new practice match/i })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

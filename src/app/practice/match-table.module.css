@@ -33,9 +33,10 @@
   transition: background-color var(--dur-quick) var(--ease);
 }
 
-.back:hover {
-  background-color: var(--color-tint-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .back:hover {
+    background-color: var(--color-tint-hover);
+  }
 }
 
 .back:active {
@@ -193,8 +194,10 @@
     gap: var(--space-4);
   }
 
+  /* A short window scrolls the board, not the page. */
   .field {
     min-height: 0;
+    overflow-y: auto;
   }
 
   .battlefields {

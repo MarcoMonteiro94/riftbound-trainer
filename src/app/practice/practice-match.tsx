@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { MatchTable } from "./match-table";
 import {
@@ -20,13 +20,15 @@ export function PracticeMatch() {
 
   if (params.kind === "missing-seed") return <PickSeed />;
   if (params.kind === "invalid") return <InvalidSetup reason={params.reason} />;
-  return <PracticeTable setup={params} />;
+  // One match per setup: a new seed or scenario remounts the table with a new
+  // controller; anything else (a hash change, a re-render) keeps the match.
+  const key = params.kind === "seed" ? `seed:${params.seed}` : `scenario:${params.id}`;
+  return <PracticeTable key={key} setup={params} />;
 }
 
 function PracticeTable({ setup }: { setup: PracticeSetup }) {
-  // One controller per setup (memoized on the query string): a new query
-  // string starts a new match.
-  const controller = useMemo(() => createPracticeController(setup), [setup]);
+  // State, not a memo: the controller holds the match and must not be dropped.
+  const [controller] = useState(() => createPracticeController(setup));
   const label = setup.kind === "seed" ? `Seed ${setup.seed}` : `Scenario ${setup.id}`;
   return (
     <MatchProvider controller={controller}>

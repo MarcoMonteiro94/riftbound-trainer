@@ -5,7 +5,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
-  max-width: 560px;
   min-height: 100dvh;
   box-sizing: border-box;
   padding: var(--space-12) var(--space-4);
@@ -15,6 +14,12 @@
   margin: 0;
   font-size: var(--text-heading);
   line-height: var(--leading-heading);
+}
+
+/* The reason echoes the query string: a long value must wrap, not widen the page. */
+.message p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .muted {
@@ -47,8 +52,14 @@
   color: var(--color-on-primary);
 }
 
-.primary:hover {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) {
+  .primary:hover {
+    background-color: var(--color-primary-hover);
+  }
+
+  .secondary:hover {
+    border-color: var(--color-border-hover);
+  }
 }
 
 .primary:active {
@@ -59,10 +70,6 @@
   border: 1px solid var(--color-border);
   background-color: var(--color-fill-1);
   color: var(--color-text);
-}
-
-.secondary:hover {
-  border-color: var(--color-border-hover);
 }
 
 .secondary:active {
