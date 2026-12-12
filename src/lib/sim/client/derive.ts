@@ -12,7 +12,7 @@ import {
   type PlayLocation,
 } from "@/lib/sim/engine";
 
-type PlayCardInput = Extract<IntentInput, { type: "playCard" }>;
+export type PlayCardInput = Extract<IntentInput, { type: "playCard" }>;
 type StandardMoveInput = Extract<IntentInput, { type: "standardMove" }>;
 
 const isPlay = (intent: IntentInput): intent is PlayCardInput => intent.type === "playCard";
@@ -56,6 +56,28 @@ export function legalLocationsFor(
         intent.cardId === cardId && intent.location ? [intent.location as PlayLocation] : [],
       ),
   );
+}
+
+/**
+ * The legal `playCard` intent (with its payment) that plays `cardId` at
+ * `location`, or without one for a card played without a location; undefined
+ * when that play is not legal.
+ */
+export function playIntentFor(
+  intents: readonly IntentInput[],
+  cardId: CardInstanceId,
+  location?: PlayLocation,
+): PlayCardInput | undefined {
+  return intents
+    .filter(isPlay)
+    .find(
+      (intent) =>
+        intent.cardId === cardId &&
+        (location === undefined
+          ? intent.location === undefined
+          : intent.location !== undefined &&
+            locationKey(intent.location as PlayLocation) === locationKey(location)),
+    );
 }
 
 /** Each unit named by a legal `standardMove`, once, in intent order. */

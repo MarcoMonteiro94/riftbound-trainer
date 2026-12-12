@@ -23,13 +23,16 @@ interface MatchStore {
   readonly controller: MatchController;
   readonly subscribe: (listener: () => void) => () => void;
   /** `controller.legalIntents(seat)`, computed once per state. */
-  legalIntents(seat: Seat): IntentInput[];
+  legalIntents(seat: Seat): readonly IntentInput[];
 }
 
 function createStore(controller: MatchController): MatchStore {
   // Keyed by the state object, not `seq`: after an undo the same `seq` can
   // come back with another state, but every change commits a new object.
-  const cache = new Map<Seat, { readonly state: GameState; readonly intents: IntentInput[] }>();
+  const cache = new Map<
+    Seat,
+    { readonly state: GameState; readonly intents: readonly IntentInput[] }
+  >();
   return {
     controller,
     subscribe: (listener) => controller.subscribe(listener),
@@ -51,6 +54,12 @@ export interface MatchProviderProps {
   readonly children?: ReactNode;
 }
 
+/**
+ * Makes `controller` available to the match hooks below it. Under the App
+ * Router the server render reads the same snapshots, so the controller must be
+ * deterministic across server and client (a fixed seed and intents), or the
+ * provider must be mounted client-only.
+ */
 export function MatchProvider({ controller, children }: MatchProviderProps) {
   const store = useMemo(() => createStore(controller), [controller]);
   return <MatchContext.Provider value={store}>{children}</MatchContext.Provider>;
@@ -111,7 +120,7 @@ export function useMatchSelector<T>(
 }
 
 /** `seat`'s legal intents (the viewer's by default), computed once per state. */
-export function useLegalIntents(seat?: Seat): IntentInput[] {
+export function useLegalIntents(seat?: Seat): readonly IntentInput[] {
   const store = useStore();
   const who = seat ?? store.controller.viewer;
   return useMatchSnapshot(useCallback(() => store.legalIntents(who), [store, who]));
@@ -160,5 +169,13 @@ export function useLog(): readonly LogEntry[] {
  * only when `seat` decides. Null when nothing is pending.
  */
 export function usePendingDecision(seat?: Seat): PendingDecision | null {
-  return useMatchSelector((view) => view.pendingDecision, { seat });
+  return useMatchSelector((view) => view.pendingDecision, { seat, isEqual: sameDecision });
+}
+
+/**
+ * Each projection copies the pending decision, but a decision never changes
+ * under its id: the same id (for the same seat) is the same decision.
+ */
+function sameDecision(a: PendingDecision | null, b: PendingDecision | null): boolean {
+  return a === b || (a !== null && b !== null && a.id === b.id && a.seat === b.seat);
 }

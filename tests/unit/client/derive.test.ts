@@ -5,8 +5,9 @@ import {
   legalLocationsFor,
   moveDestinationsFor,
   movableUnits,
+  playIntentFor,
   playableCards,
-} from "@/lib/sim/client/react/derive";
+} from "@/lib/sim/client/derive";
 
 const bf1 = cardInstanceId("bf-1");
 const bf2 = cardInstanceId("bf-2");
@@ -63,6 +64,20 @@ describe("UI helpers derived from the legal intents", () => {
     // A spell is played without a location; a card with no legal play has none.
     expect(legalLocationsFor(INTENTS, cardInstanceId("spell"))).toEqual([]);
     expect(legalLocationsFor(INTENTS, cardInstanceId("nope"))).toEqual([]);
+  });
+
+  it("playIntentFor finds the legal playCard, payment included, for a card and location", () => {
+    expect(playIntentFor(INTENTS, cardInstanceId("u2"), { kind: "battlefield", id: bf2 })).toBe(
+      INTENTS[4],
+    );
+    expect(playIntentFor(INTENTS, cardInstanceId("u1"), { kind: "base", seat: "p1" })).toBe(
+      INTENTS[1],
+    );
+    expect(playIntentFor(INTENTS, cardInstanceId("spell"))).toBe(INTENTS[5]);
+    expect(playIntentFor(INTENTS, cardInstanceId("u2"), { kind: "base", seat: "p1" })).toBe(
+      undefined,
+    );
+    expect(playIntentFor(INTENTS, cardInstanceId("u1"))).toBe(undefined);
   });
 
   it("movableUnits lists each unit of a legal standardMove once", () => {

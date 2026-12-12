@@ -143,6 +143,40 @@ describe("MatchProvider and hooks", () => {
     expect(last(seen)).toEqual(controller.legalIntents("p1"));
   });
 
+  it("useLegalIntents is right after an undo and another intent bring back the same seq", () => {
+    const controller = createScenarioController("main-phase");
+    const seen = vi.fn<(intents: ReturnType<typeof useLegalIntents>) => void>();
+    function Probe() {
+      seen(useLegalIntents());
+      return <Seq />;
+    }
+    render(controller, <Probe />);
+    const plays = controller
+      .legalIntents("p1")
+      .filter(
+        (intent) =>
+          intent.type === "playCard" &&
+          (controller.getState().players.p1.hand as readonly string[]).includes(intent.cardId),
+      );
+    const a = plays[0]!;
+    const b = plays.find(
+      (intent) => intent.type === "playCard" && a.type === "playCard" && intent.cardId !== a.cardId,
+    )!;
+    expect(b).toBeDefined();
+    act(() => {
+      controller.dispatch(a);
+    });
+    const seqAfterA = controller.getState().seq;
+    const afterA = last(seen);
+    act(() => {
+      expect(controller.undo()).toBe(true);
+      expect(controller.dispatch(b)).toEqual({ ok: true });
+    });
+    expect(controller.getState().seq).toBe(seqAfterA);
+    expect(last(seen)).not.toBe(afterA);
+    expect(last(seen)).toEqual(controller.legalIntents("p1"));
+  });
+
   it("undo through useUndoRedo updates the subscribed components", () => {
     const controller = createScenarioController("main-phase");
     const probe = vi.fn<(undoRedo: ReturnType<typeof useUndoRedo>) => void>();
@@ -247,7 +281,8 @@ describe("MatchProvider and hooks", () => {
       ...controller,
       getView: (seat) => {
         const view = controller.getView(seat);
-        return pending === null ? view : { ...view, pendingDecision: pending };
+        // A fresh copy per projection, as projectState makes.
+        return pending === null ? view : { ...view, pendingDecision: { ...pending } };
       },
     };
     const probe = vi.fn<(decision: PendingDecision | null) => void>();
@@ -261,6 +296,17 @@ describe("MatchProvider and hooks", () => {
     act(() => {
       controller.dispatch(playFromHand(controller));
     });
-    expect(last(probe)).toBe(decision);
+    expect(last(probe)).toEqual(decision);
+    const renders = probe.mock.calls.length;
+    act(() => {
+      expect(controller.undo()).toBe(true);
+    });
+    // Same decision id: no re-render although the projection is new.
+    expect(probe.mock.calls.length).toBe(renders);
+    pending = null;
+    act(() => {
+      expect(controller.redo()).toBe(true);
+    });
+    expect(last(probe)).toBeNull();
   });
 });
