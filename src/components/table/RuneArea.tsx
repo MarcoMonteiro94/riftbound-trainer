@@ -14,7 +14,7 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   );
   if (pool.universal > 0) power.push(`${pool.universal} any`);
   return (
-    <section aria-label={`${player.title}: Runes`} className={styles.zone}>
+    <section aria-label={`${player.title}: Runes`} className={`${styles.zone} ${styles.areaRunes}`}>
       <h3 className={styles.zoneLabel}>
         Runes
         <span className={styles.zoneCount}>

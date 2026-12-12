@@ -13,7 +13,7 @@ function Piles({ player }: { readonly player: PlayerView }) {
   ] as const;
   const top = player.trash.at(-1);
   return (
-    <section aria-label={`${player.title}: Piles`} className={styles.zone}>
+    <section aria-label={`${player.title}: Piles`} className={`${styles.zone} ${styles.areaPiles}`}>
       <h3 className={styles.zoneLabel}>Piles</h3>
       <dl className={styles.piles}>
         {piles.map(([name, count]) => (
@@ -53,13 +53,14 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
           count={player.base.length}
           empty={player.base.length === 0}
           grow
+          className={styles.areaBase}
         >
           <CardList cards={player.base} />
         </Zone>
-        <Zone label="Legend" empty={player.legend === null}>
+        <Zone label="Legend" empty={player.legend === null} className={styles.areaLegend}>
           {player.legend ? <Card card={player.legend} /> : null}
         </Zone>
-        <Zone label="Champion" empty={player.champion.length === 0}>
+        <Zone label="Champion" empty={player.champion.length === 0} className={styles.areaChampion}>
           <CardList cards={player.champion} />
         </Zone>
         <RuneArea player={player} />
