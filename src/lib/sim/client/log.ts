@@ -1,5 +1,7 @@
 /**
- * The turn log: the engine's `GameEvent`s as readable pt-BR lines (#110).
+ * The turn log: the engine's `GameEvent`s as readable English lines in the
+ * official vocabulary of DESIGN.md (#110, #150). Seats read from the viewer's
+ * side ("You", "Opponent"); numbers are digits.
  *
  * Pure and React-free, so the panel (#121) and tests share it. It only uses
  * what the viewer may know:
@@ -8,7 +10,7 @@
  *   right after the events. A card is named when the view shows it, when an
  *   event made it public (`cardPlayed` carries its print; a killed unit is
  *   named through its public trash id) and otherwise gets a generic noun
- *   ("uma unidade"), never its raw id.
+ *   ("a unit"), never its raw id.
  * - A draw is named only for its own seat; the opponent's shows the count.
  *
  * Format each intent's events as they arrive, with the view after that
@@ -16,7 +18,7 @@
  * may no longer know an earlier id. A whole log formatted at once still reads
  * well, with generic nouns where an id was retired.
  *
- * The header of a turn is the `turnStarted` line ("Turno 3 — p1"): one per
+ * The header of a turn is the `turnStarted` line ("Turn 3 · You"): one per
  * turn, since the engine starts each turn once. Lines before any header in
  * `events` belong to the turn before the first one started there.
  */
@@ -62,34 +64,34 @@ export interface LogContext {
 
 export interface LogTurn {
   readonly turn: number;
-  /** The "Turno N — pX" line; null for setup and for a turn begun before the log. */
+  /** The "Turn N · You" line; null for setup and for a turn begun before the log. */
   readonly header: LogEntry | null;
   readonly entries: readonly LogEntry[];
 }
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
-  awaken: "de Despertar",
-  beginning: "de Início",
-  channel: "de Canalização",
-  draw: "de Compra",
-  main: "Principal",
-  ending: "Final",
+  awaken: "Awaken",
+  beginning: "Beginning",
+  channel: "Channel",
+  draw: "Draw",
+  main: "Main",
+  ending: "Ending",
 };
 
 const STEPS: Readonly<Record<TurnStep, string>> = {
-  beginning: "Início",
-  scoring: "Pontuação",
-  ending: "Final",
-  expiration: "Expiração",
+  beginning: "Beginning",
+  scoring: "Scoring",
+  ending: "Ending",
+  expiration: "Expiration",
 };
 
 const DOMAIN_NAMES: Readonly<Record<Domain, string>> = {
-  fury: "Fúria",
-  calm: "Calma",
-  mind: "Mente",
-  body: "Corpo",
-  chaos: "Caos",
-  order: "Ordem",
+  fury: "Fury",
+  calm: "Calm",
+  mind: "Mind",
+  body: "Body",
+  chaos: "Chaos",
+  order: "Order",
 };
 
 const plural = (count: number, one: string, many: string): string =>
@@ -97,7 +99,24 @@ const plural = (count: number, one: string, many: string): string =>
 
 function list(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/** How the log names the seats: from the viewer's side, never "p1"/"p2". */
+function seatWords(viewer: Seat) {
+  const you = (seat: Seat) => seat === viewer;
+  return {
+    /** Subject: "You" or "Opponent". */
+    who: (seat: Seat) => (you(seat) ? "You" : "Opponent"),
+    /** Object: "you" or "Opponent". */
+    whom: (seat: Seat) => (you(seat) ? "you" : "Opponent"),
+    /** Possessive: "your" or "Opponent's". */
+    whose: (seat: Seat) => (you(seat) ? "your" : "Opponent's"),
+    /** "you have" or "Opponent has". */
+    has: (seat: Seat) => (you(seat) ? "you have" : "Opponent has"),
+    /** "your" or "their", after the seat was named. */
+    own: (seat: Seat) => (you(seat) ? "your" : "their"),
+  };
 }
 
 /**
@@ -155,6 +174,7 @@ function unknownKind(event: never): never {
  */
 export function formatEvents(events: readonly GameEvent[], context: LogContext): LogEntry[] {
   const { viewer } = context;
+  const { who, whom, whose, has, own } = seatWords(viewer);
   const names = knownNames(events, context);
   const started = events.filter((event) => event.kind === "turnStarted").length;
   let turn = Math.max(0, context.view.turn.number - started);
@@ -175,9 +195,9 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
   for (const event of events) {
     if (event.kind === "turnStarted") turn = event.number;
     const { refs, card } = refsOf();
-    const bf = (cardId: CardInstanceId) => card(cardId, "um campo de batalha");
+    const bf = (cardId: CardInstanceId) => card(cardId, "a Battlefield");
     const place = (location: Location) =>
-      location.kind === "base" ? `a base de ${location.seat}` : bf(location.id);
+      location.kind === "base" ? `${whose(location.seat)} Base` : bf(location.id);
     let seat: Seat | null = null;
     let minor = false;
     let text: string;
@@ -185,46 +205,46 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
     switch (event.kind) {
       case "turnStarted":
         seat = event.turnPlayer;
-        text = `Turno ${event.number} — ${event.turnPlayer}`;
+        text = `Turn ${event.number} · ${who(event.turnPlayer)}`;
         break;
       case "phaseStarted":
         minor = true;
-        text = `Fase ${PHASES[event.phase]}`;
+        text = `${PHASES[event.phase]} phase`;
         break;
       case "stepStarted":
         minor = true;
-        text = `Etapa de ${STEPS[event.step]}`;
+        text = `${STEPS[event.step]} step`;
         break;
       case "burnOut":
         seat = event.seat;
         text =
           event.recycled === 0
-            ? `${event.seat} sofreu Burn Out com o descarte vazio e ${event.pointTo} ganhou 1 ponto`
-            : `${event.seat} sofreu Burn Out: ${plural(event.recycled, "carta", "cartas")} do ` +
-              `descarte ${event.recycled === 1 ? "voltou" : "voltaram"} ao baralho e ` +
-              `${event.pointTo} ganhou 1 ponto`;
+            ? `${who(event.seat)} burned out with an empty trash and ` +
+              `${whom(event.pointTo)} gained 1 point`
+            : `${who(event.seat)} burned out: ${plural(event.recycled, "card", "cards")} ` +
+              `went from the trash back to the deck and ${whom(event.pointTo)} gained 1 point`;
         break;
       case "gameEnded":
         seat = event.winner;
         text =
           event.reason === "concede"
-            ? `${event.winner} venceu: o oponente desistiu`
-            : `${event.winner} venceu a partida`;
+            ? `${who(event.winner)} won: ${whom(event.winner === "p1" ? "p2" : "p1")} conceded`
+            : `${who(event.winner)} won the game`;
         break;
       case "runeActivated": {
         seat = event.seat;
-        const rune = card(event.rune, "uma runa");
+        const rune = card(event.rune, "a Rune");
         const added =
           "energy" in event.added
-            ? `${event.added.energy} de Energia`
-            : `${event.added.amount} de Poder de ${DOMAIN_NAMES[event.added.power]}`;
-        const verb = event.ability === "exhaust" ? "esgotou" : "reciclou";
-        text = `${event.seat} ${verb} ${rune} e adicionou ${added}`;
+            ? `${event.added.energy} Energy`
+            : `${event.added.amount} ${DOMAIN_NAMES[event.added.power]} Power`;
+        const verb = event.ability === "exhaust" ? "exhausted" : "recycled";
+        text = `${who(event.seat)} ${verb} ${rune} and added ${added}`;
         break;
       }
       case "cardPlayed":
         seat = event.seat;
-        text = `${event.seat} jogou ${card(event.card, "uma carta")}`;
+        text = `${who(event.seat)} played ${card(event.card, "a card")}`;
         break;
       case "cardsDrawn": {
         seat = event.seat;
@@ -232,9 +252,9 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         const drawnNames =
           event.seat === viewer ? event.cards.map((cardId) => names.get(cardId)) : [];
         if (drawnNames.length > 0 && drawnNames.every((name) => name !== undefined)) {
-          text = `${event.seat} comprou ${list(event.cards.map((cardId) => card(cardId, "")))}`;
+          text = `${who(event.seat)} drew ${list(event.cards.map((cardId) => card(cardId, "")))}`;
         } else {
-          text = `${event.seat} comprou ${plural(event.cards.length, "carta", "cartas")}`;
+          text = `${who(event.seat)} drew ${plural(event.cards.length, "card", "cards")}`;
         }
         break;
       }
@@ -242,223 +262,230 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.seat;
         text =
           event.count === 0
-            ? `${event.seat} manteve a mão inicial`
-            : `${event.seat} trocou ${plural(event.count, "carta", "cartas")} (mulligan)`;
+            ? `${who(event.seat)} kept ${own(event.seat)} opening hand`
+            : `${who(event.seat)} mulliganed ${plural(event.count, "card", "cards")}`;
         break;
       case "decisionRequested":
         seat = event.seat;
         minor = true;
-        text = `${event.seat} precisa tomar uma decisão`;
+        text = `${who(event.seat)} must make a decision`;
         break;
       case "decided":
         seat = event.seat;
         minor = true;
-        text = `${event.seat} decidiu`;
+        text = `${who(event.seat)} decided`;
         break;
       case "cleanup":
         minor = true;
         text =
           event.special === "combat"
-            ? "Limpeza de Combate"
+            ? "Combat Cleanup"
             : event.special === "ending"
-              ? "Limpeza Final"
-              : "Limpeza";
+              ? "Ending Cleanup"
+              : "Cleanup";
         break;
       case "unitKilled": {
         seat = event.owner;
         // Refer to the trash card: the unit's board id is retired (124).
-        const unit = card(event.trashId, "") || card(event.unit, "uma unidade");
+        const unit = card(event.trashId, "") || card(event.unit, "unit");
         const by = card(event.attributedTo, "");
-        const cause = event.cause === "lethal" ? " por dano letal" : "";
-        text = `${unit} de ${event.owner} morreu${cause}${by === "" ? "" : ` (por ${by})`}`;
+        const cause = event.cause === "lethal" ? " to lethal damage" : "";
+        const killer = by === "" ? "" : ` (by ${by})`;
+        text = `${whose(event.owner)} ${unit} died${cause}${killer}`;
         break;
       }
       case "battlefieldControlLost":
         seat = event.seat;
-        text = `${event.seat} perdeu o controle de ${bf(event.battlefield)}`;
+        text = `${who(event.seat)} lost control of ${bf(event.battlefield)}`;
         break;
       case "recalled":
         seat = event.seat;
-        text = `${card(event.card, "uma carta")} voltou para a base de ${event.seat}`;
+        text = `${card(event.card, "a card")} returned to ${whose(event.seat)} Base`;
         break;
       case "hiddenRemoved":
         seat = event.owner;
-        text = `A carta oculta de ${event.owner} em ${bf(event.battlefield)} foi para o descarte`;
+        text = `${whose(event.owner)} hidden card at ${bf(event.battlefield)} went to the trash`;
         break;
       case "pointsGained":
         seat = event.seat;
-        text = `${event.seat} ganhou ${plural(event.amount, "ponto", "pontos")}`;
+        text = `${who(event.seat)} gained ${plural(event.amount, "point", "points")}`;
         break;
       case "pointsLost":
         seat = event.seat;
-        text = `${event.seat} perdeu ${plural(event.amount, "ponto", "pontos")}`;
+        text = `${who(event.seat)} lost ${plural(event.amount, "point", "points")}`;
         break;
       case "scored":
         seat = event.seat;
         text =
           event.method === "conquer"
-            ? `${event.seat} conquistou ${bf(event.battlefield)} e pontuou`
-            : `${event.seat} manteve ${bf(event.battlefield)} e pontuou`;
+            ? `${who(event.seat)} conquered ${bf(event.battlefield)} and scored`
+            : `${who(event.seat)} held ${bf(event.battlefield)} and scored`;
         break;
       case "finalPointDenied":
         seat = event.seat;
         text =
-          `${event.seat} conquistou ${bf(event.battlefield)} sem ter pontuado em todos os ` +
-          `campos de batalha e compra em vez de ganhar o ponto final`;
+          `${who(event.seat)} conquered ${bf(event.battlefield)} without having scored every ` +
+          `Battlefield: a draw instead of the final point`;
         break;
       case "controlEstablished":
         seat = event.seat;
-        text = `${event.seat} passou a controlar ${bf(event.battlefield)}`;
+        text = `${who(event.seat)} took control of ${bf(event.battlefield)}`;
         break;
       case "showdownStaged":
-        text = `Confronto preparado em ${bf(event.battlefield)}`;
+        text = `Showdown staged at ${bf(event.battlefield)}`;
         break;
       case "showdownStarted":
         seat = event.focus;
-        text = `Confronto em ${bf(event.battlefield)}: ${event.focus} tem o Foco`;
+        text = `Showdown at ${bf(event.battlefield)}: ${has(event.focus)} Focus`;
         break;
       case "focusPassed":
         seat = event.from;
-        text = `${event.from} passou o Foco para ${event.to}`;
+        text = `${who(event.from)} passed Focus to ${whom(event.to)}`;
         break;
       case "showdownEnded":
-        text = `Fim do confronto em ${bf(event.battlefield)}`;
+        text = `Showdown at ${bf(event.battlefield)} ended`;
         break;
       case "combatStaged":
-        text = `Combate preparado em ${bf(event.battlefield)}`;
+        text = `Combat staged at ${bf(event.battlefield)}`;
         break;
       case "combatStarted":
         seat = event.attacker;
-        text = `${event.attacker} atacou ${event.defender} em ${bf(event.battlefield)}`;
+        text =
+          `${who(event.attacker)} attacked ${whom(event.defender)} ` +
+          `at ${bf(event.battlefield)}`;
         break;
       case "combatDamageAssigned":
         seat = event.seat;
         text =
-          `${event.seat} distribuiu o dano: ` +
-          list(event.assignments.map((a) => `${a.amount} em ${card(a.unit, "uma unidade")}`));
+          `${who(event.seat)} assigned damage: ` +
+          list(event.assignments.map((a) => `${a.amount} to ${card(a.unit, "a unit")}`));
         break;
       case "damageDealt": {
         seat = event.responsible;
-        const target = card(event.target, "uma unidade");
+        const target = card(event.target, "a unit");
         const source = card(event.source, "");
         text =
           source === ""
-            ? `${target} sofreu ${event.amount} de dano`
-            : `${source} causou ${event.amount} de dano a ${target}`;
+            ? `${target} took ${event.amount} damage`
+            : `${source} dealt ${event.amount} damage to ${target}`;
         break;
       }
       case "unitsHealed": {
-        const healed = event.units.map((unit) => card(unit, "uma unidade"));
-        text = healed.length === 1 ? `${healed[0]} foi curada` : `${list(healed)} foram curadas`;
+        const healed = event.units.map((unit) => card(unit, "a unit"));
+        text = healed.length === 1 ? `${healed[0]} was healed` : `${list(healed)} were healed`;
         break;
       }
       case "combatEnded":
         if (event.result === "noResult") {
-          text = `O combate em ${bf(event.battlefield)} terminou sem vencedor`;
+          text = `The Combat at ${bf(event.battlefield)} ended with no winner`;
         } else {
           seat = event.result.winner;
-          text = `${event.result.winner} venceu o combate em ${bf(event.battlefield)}`;
+          text = `${who(event.result.winner)} won the Combat at ${bf(event.battlefield)}`;
         }
         break;
       case "unitMoved":
         text =
-          `${card(event.unit, "uma unidade")} moveu de ${place(event.from)} ` +
-          `para ${place(event.to)}`;
+          `${card(event.unit, "a unit")} moved from ${place(event.from)} ` +
+          `to ${place(event.to)}`;
         break;
       case "controllerChanged":
         seat = event.to;
-        text = `${event.to} tomou o controle de ${card(event.card, "uma carta")} de ${event.from}`;
+        text =
+          `${who(event.to)} took control of ${card(event.card, "a card")} ` +
+          `from ${whom(event.from)}`;
         break;
       case "exhausted":
         seat = event.by;
-        text = `${card(event.card, "uma carta")} foi exaurida`;
+        text = `${card(event.card, "a card")} was exhausted`;
         break;
       case "readied":
         seat = event.by;
-        text = `${card(event.card, "uma carta")} foi preparada`;
+        text = `${card(event.card, "a card")} was readied`;
         break;
       case "stunned":
         seat = event.by;
-        text = `${card(event.unit, "uma unidade")} foi atordoada`;
+        text = `${card(event.unit, "a unit")} was stunned`;
         break;
       case "countersChanged": {
         seat = event.by;
-        const target = card(event.card, "uma carta");
+        const target = card(event.card, "a card");
         const amount = Math.abs(event.added);
         const what =
           event.counter === "buff"
-            ? plural(amount, "bônus", "bônus")
-            : plural(amount, `marcador ${event.counter}`, `marcadores ${event.counter}`);
+            ? plural(amount, "buff", "buffs")
+            : plural(amount, `${event.counter} counter`, `${event.counter} counters`);
         text =
           event.added > 0
-            ? `${target} recebeu ${what}`
-            : `${target} ${event.spent ? "gastou" : "perdeu"} ${what}`;
+            ? `${target} gained ${what}`
+            : `${target} ${event.spent ? "spent" : "lost"} ${what}`;
         break;
       }
       case "xpChanged":
         seat = event.seat;
         text =
           event.amount > 0
-            ? `${event.seat} ganhou ${event.amount} XP`
-            : `${event.seat} gastou ${-event.amount} XP`;
+            ? `${who(event.seat)} gained ${event.amount} XP`
+            : `${who(event.seat)} spent ${-event.amount} XP`;
         break;
       case "runesChanneled":
         seat = event.seat;
-        text = `${event.seat} canalizou ${plural(event.runes.length, "runa", "runas")}`;
+        text = `${who(event.seat)} channeled ${plural(event.runes.length, "Rune", "Runes")}`;
         break;
       case "drew": {
         seat = event.seat;
-        const drawn = event.seat === viewer ? event.cards.map((cid) => card(cid, "uma carta")) : [];
+        const drawn = event.seat === viewer ? event.cards.map((cid) => card(cid, "a card")) : [];
         text =
           drawn.length > 0
-            ? `${event.seat} comprou ${list(drawn)}`
-            : `${event.seat} comprou ${plural(event.cards.length, "carta", "cartas")}`;
+            ? `${who(event.seat)} drew ${list(drawn)}`
+            : `${who(event.seat)} drew ${plural(event.cards.length, "card", "cards")}`;
         break;
       }
       case "discarded":
         seat = event.seat;
         text =
-          `${event.seat} descartou ${list(event.cards.map((cid) => card(cid, "uma carta")))}` +
-          (event.random ? " ao acaso" : "");
+          `${who(event.seat)} discarded ${list(event.cards.map((cid) => card(cid, "a card")))}` +
+          (event.random ? " at random" : "");
         break;
       case "recycled":
         seat = event.seat;
-        text = `${event.seat} reciclou ${plural(event.count, "carta", "cartas")}`;
+        text = `${who(event.seat)} recycled ${plural(event.count, "card", "cards")}`;
         break;
       case "banished":
         seat = event.owner;
-        text = `${card(event.banishedId, "uma carta")} foi banida`;
+        text = `${card(event.banishedId, "a card")} was banished`;
         break;
       case "returnedToHand":
         seat = event.owner;
-        text = `${card(event.card, "uma carta")} voltou para a mão de ${event.owner}`;
+        text = `${card(event.card, "a card")} returned to ${whose(event.owner)} hand`;
         break;
       case "revealed":
         seat = event.seat;
-        text = `${event.seat} revelou ${list(event.cards.map((cid) => card(cid, "uma carta")))}`;
+        text = `${who(event.seat)} revealed ${list(event.cards.map((cid) => card(cid, "a card")))}`;
         break;
       case "looked":
         seat = event.seat;
         text =
-          `${event.seat} olhou ${plural(event.count, "carta", "cartas")} do topo do baralho` +
-          (event.owner === event.seat ? "" : ` de ${event.owner}`);
+          `${who(event.seat)} looked at the top ${plural(event.count, "card", "cards")} of ` +
+          `${event.owner === event.seat ? own(event.seat) : whose(event.owner)} deck`;
         break;
       case "predicted":
         seat = event.seat;
         text =
-          `${event.seat} previu ${plural(event.count, "carta", "cartas")} e reciclou ` +
+          `${who(event.seat)} predicted ${plural(event.count, "card", "cards")} and recycled ` +
           `${event.recycled}`;
         break;
       case "burned":
         seat = event.seat;
-        text = `${event.seat} queimou ${plural(event.cards.length, "carta", "cartas")} do baralho`;
+        text =
+          `${who(event.seat)} burned ${plural(event.cards.length, "card", "cards")} ` +
+          `from ${own(event.seat)} deck`;
         break;
       default:
         return unknownKind(event);
     }
 
-    // A line opening with a generic noun ("uma unidade …") starts capitalized.
-    if (/^u/.test(text)) text = `U${text.slice(1)}`;
+    // A line opening with a generic noun or "your" ("a unit …") starts capitalized.
+    if (/^(?:a|your) /.test(text)) text = `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
     entries.push({ turn, seat, kind: event.kind, text, cardRefs: refs, minor });
   }
   return entries;
