@@ -60,6 +60,14 @@ describe("isLegalAssignment", () => {
       ok: false,
       reason: "over-lethal",
     },
+    {
+      name: "c.4: 3 on a later wounded unit",
+      total: 5,
+      targets: fourWounded,
+      a: { a: 2, b: 3 },
+      ok: false,
+      reason: "over-lethal",
+    },
     { name: "c.4: 2/2/1", total: 5, targets: fourWounded, a: { a: 2, b: 2, c: 1 }, ok: true },
     // leftover after every unit has lethal
     {

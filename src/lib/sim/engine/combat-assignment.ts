@@ -12,6 +12,10 @@
  * lethal (467.2.c.4). Once every unit that can be dealt damage has lethal, the
  * rest may go to any unit. A unit that can't be dealt damage is outside the
  * lethal obligation (467.2.c.10); it only takes part in that leftover.
+ *
+ * Open rule question: a strict reading of 467.2.c.4 ("unless no further units
+ * remain") would put all leftover on the last unit of the chosen order. The
+ * issue asks for leftover to go to any unit, which is what this module does.
  */
 
 import { InternalEngineError } from "./errors";
@@ -91,6 +95,10 @@ function lethalOwed(targets: readonly AssignmentTarget[]): number {
   return targets.reduce((sum, t) => sum + (t.lethalRemaining ?? 0), 0);
 }
 
+type Damageable = AssignmentTarget & { readonly lethalRemaining: number };
+
+const canBeDealtDamage = (t: AssignmentTarget): t is Damageable => t.lethalRemaining !== null;
+
 const fail = (reason: AssignmentViolation): AssignmentCheck => ({ ok: false, reason });
 
 /**
@@ -116,30 +124,28 @@ export function isLegalAssignment(
   if (sum !== total) return fail("sum-mismatch");
 
   const amountOf = (t: AssignmentTarget) => assignment[t.id] ?? 0;
-  const damageable = targets.filter((t) => t.lethalRemaining !== null);
+  const damageable = targets.filter(canBeDealtDamage);
   const immuneTookDamage = targets.some((t) => t.lethalRemaining === null && amountOf(t) > 0);
 
   if (total >= lethalOwed(targets)) {
     // Enough for everyone: each damageable unit needs its lethal, the rest is free.
-    if (damageable.every((t) => amountOf(t) >= (t.lethalRemaining as number))) return { ok: true };
+    if (damageable.every((t) => amountOf(t) >= t.lethalRemaining)) return { ok: true };
     return fail(immuneTookDamage ? "immune-before-lethal" : "over-lethal");
   }
 
   // Not enough for everyone: no leftover, so nothing past lethal and nothing
   // to immune units; at most one unit short of lethal can have damage.
   if (immuneTookDamage) return fail("immune-before-lethal");
-  if (damageable.some((t) => amountOf(t) > (t.lethalRemaining as number)))
-    return fail("over-lethal");
-  const partials = damageable.filter(
-    (t) => amountOf(t) > 0 && amountOf(t) < (t.lethalRemaining as number),
-  );
+  if (damageable.some((t) => amountOf(t) > t.lethalRemaining)) return fail("over-lethal");
+  const partials = damageable.filter((t) => amountOf(t) > 0 && amountOf(t) < t.lethalRemaining);
   if (partials.length > 1) return fail("lethal-first");
 
   // A unit without lethal ends the sequence, so no unit of a later priority
   // may have damage.
   const damaged = damageable.filter((t) => amountOf(t) > 0);
+  if (damaged.length === 0) return { ok: true };
   const maxDamagedPriority = Math.max(...damaged.map((t) => t.priority));
-  const shortOfLethal = damageable.filter((t) => amountOf(t) < (t.lethalRemaining as number));
+  const shortOfLethal = damageable.filter((t) => amountOf(t) < t.lethalRemaining);
   if (shortOfLethal.some((t) => t.priority < maxDamagedPriority)) return fail("priority");
   return { ok: true };
 }
@@ -196,7 +202,7 @@ export function hasSingleLegalAssignment(
   const ordered = inOrder(targets).filter((t) => t.lethalRemaining !== null);
   for (let i = 0; i < ordered.length && left > 0;) {
     const priority = ordered[i]!.priority;
-    const group = [];
+    const group: AssignmentTarget[] = [];
     while (i < ordered.length && ordered[i]!.priority === priority) group.push(ordered[i++]!);
     const groupOwed = lethalOwed(group);
     if (left >= groupOwed) {
