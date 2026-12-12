@@ -9,9 +9,11 @@
  */
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
 import { useMatchController, useView } from "@/lib/sim/client/react";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
+import { ChainPanel } from "@/components/table/ChainPanel";
 import styles from "./match-table.module.css";
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
@@ -39,8 +41,9 @@ export interface MatchTableProps {
 }
 
 export function MatchTable({ sourceLabel }: MatchTableProps) {
-  const view = useView();
   const { viewer } = useMatchController();
+  const [seat, setSeat] = useState<Seat>(viewer);
+  const view = useView(seat);
   return (
     <main className={styles.table} data-testid="match-table" data-seq={view.seq}>
       <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, viewer)} />
@@ -72,7 +75,7 @@ export function MatchTable({ sourceLabel }: MatchTableProps) {
           </section>
         </div>
         <aside className={styles.panel} aria-label="Match panel" data-area="panel">
-          <PanelSection title="Chain">Nothing on the chain.</PanelSection>
+          <ChainPanel seat={seat} viewer={viewer} onSeatChange={setSeat} defs={DECK_DEFS} />
           <PanelSection title="Decision">No decision pending.</PanelSection>
           <PanelSection title="Turn log" grow>
             No events yet.
