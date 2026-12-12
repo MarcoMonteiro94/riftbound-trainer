@@ -158,7 +158,7 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
     units: [],
     gear: [],
     facedown: null,
-    showdown: null,
+    staged: { showdown: false, combat: false },
   }));
 
   const initial: GameState = {
@@ -184,6 +184,9 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
     },
     status: { kind: "setup" },
     victoryScore: DUEL_VICTORY_SCORE,
+    // 343.2: the match starts in a Neutral State; nothing is Staged or Scored.
+    showdown: null,
+    scoredThisTurn: { p1: [], p2: [] },
   };
 
   // 116: each player draws 4, in turn order.

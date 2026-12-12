@@ -70,7 +70,7 @@ function richState(seed = 42): GameState {
         units: [bf2Unit],
         gear: [],
         facedown,
-        showdown: null,
+        staged: { showdown: false, combat: false },
       },
     ],
     chain: {

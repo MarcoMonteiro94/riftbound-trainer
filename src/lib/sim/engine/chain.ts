@@ -92,14 +92,14 @@ function handlerFor(item: ChainItem): ChainItemHandler {
 /* ---------------------------------------------------------------- */
 
 export interface TurnStateKind {
-  /** Showdown (true) or Neutral (308). Always Neutral until Showdowns exist (Phase 2). */
+  /** Showdown (true) or Neutral (308, 343): a Showdown or Combat is ongoing. */
   readonly showdown: boolean;
   /** Open, or Closed while a Chain exists (309.1). */
   readonly open: boolean;
 }
 
 export function turnState(state: GameState): TurnStateKind {
-  return { showdown: false, open: state.chain.items.length === 0 };
+  return { showdown: state.showdown !== null, open: state.chain.items.length === 0 };
 }
 
 /* ---------------------------------------------------------------- */

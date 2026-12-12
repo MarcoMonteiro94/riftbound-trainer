@@ -1,11 +1,13 @@
 /**
  * Card conservation: every instance in `cards` sits in exactly one zone, and
- * every id in a zone is a known instance. A violation is an engine bug, so
- * `applyIntent` runs this after each intent outside production.
+ * every id in a zone is a known instance. It also checks that the Showdown,
+ * Combat and Scoring state only names cards where they must be. A violation is
+ * an engine bug, so `applyIntent` runs this after each intent outside
+ * production.
  */
 
 import { ConservationError } from "./errors";
-import type { CardInstanceId, GameState, Seat } from "./types";
+import { SEATS, type CardInstanceId, type GameState, type Seat } from "./types";
 
 export function assertConservation(state: GameState): void {
   const seen = new Map<CardInstanceId, string>();
@@ -53,5 +55,49 @@ export function assertConservation(state: GameState): void {
       throw new ConservationError(`Card keyed ${key} has id ${instance.id}`);
     }
     if (!seen.has(instance.id)) throw new ConservationError(`Card ${key} is in no zone`);
+  }
+
+  assertShowdown(state);
+  assertScored(state);
+}
+
+/**
+ * The ongoing Showdown is at a battlefield (343, 462); a Combat exists exactly
+ * in a Combat Showdown, between two different players (464, 466.2.c), and
+ * designates only units at its battlefield (466.2.c.3).
+ */
+function assertShowdown(state: GameState): void {
+  const showdown = state.showdown;
+  if (showdown === null) return;
+  const bf = state.battlefields.find((candidate) => candidate.card === showdown.battlefield);
+  if (!bf) throw new ConservationError(`Showdown at ${showdown.battlefield}, not a battlefield`);
+  if ((showdown.kind === "combat") !== (showdown.combat !== null)) {
+    throw new ConservationError(`A ${showdown.kind} Showdown with combat ${showdown.combat}`);
+  }
+  const combat = showdown.combat;
+  if (combat === null) return;
+  if (combat.attacker === combat.defender) {
+    throw new ConservationError(`${combat.attacker} is both Attacker and Defender`);
+  }
+  const units = new Set<CardInstanceId>(bf.units);
+  for (const unit of Object.keys(combat.designations) as CardInstanceId[]) {
+    if (!units.has(unit)) {
+      throw new ConservationError(`Designated unit ${unit} is not at ${showdown.battlefield}`);
+    }
+  }
+}
+
+/** 472: each player Scores a battlefield at most once per turn. */
+function assertScored(state: GameState): void {
+  const battlefields = new Set<CardInstanceId>(state.battlefields.map((bf) => bf.card));
+  for (const seat of SEATS) {
+    const scored = state.scoredThisTurn[seat];
+    for (const id of scored) {
+      if (!battlefields.has(id))
+        throw new ConservationError(`${seat} scored ${id}, not a battlefield`);
+    }
+    if (new Set(scored).size !== scored.length) {
+      throw new ConservationError(`${seat} scored a battlefield twice this turn`);
+    }
   }
 }
