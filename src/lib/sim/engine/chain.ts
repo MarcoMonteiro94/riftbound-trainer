@@ -25,6 +25,7 @@ import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
+import type { CostPayer, StepHandler } from "./dsl/interpreter";
 import type { BattlefieldChoiceHandler, DecisionKind } from "./decisions";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
@@ -83,6 +84,10 @@ export interface EngineRules {
    * `resume.continuation`: the DSL executor, resumed from its saved frame.
    */
   readonly decisionContinuations: Readonly<Record<string, DecisionContinuation>>;
+  /** The DSL executor's action steps, by `Step.kind` (`dsl/interpreter.ts`). */
+  readonly stepHandlers: Readonly<Record<string, StepHandler>>;
+  /** Pays the cost inside an instruction (`payToDo`, 204.3). */
+  readonly costPayer: CostPayer;
   /** What a `chooseBattlefield` decision continues with, by `resume.purpose`. */
   readonly battlefieldChoices: Readonly<Record<string, BattlefieldChoiceHandler>>;
   /** The kinds of replacement effect (367), by name (`ReplacementEffect.kind`). */
