@@ -137,6 +137,36 @@ describe("zones", () => {
       assertConservation(resolved.state);
     });
 
+    it("lets the mover set the controller (191) and keeps a Base to its controller (107.1.c)", () => {
+      const played = produce(makeState(), (draft) => {
+        moveCard(draft, id("c3"), { zone: "battlefield", battlefield: 0 }, { controller: "p2" });
+      });
+      const [unit] = played.battlefields[0]!.units;
+      expect(played.cards[unit!]).toMatchObject({ owner: "p1", controller: "p2" });
+      assertConservation(played);
+      expect(() => move(makeState(), "c3", { zone: "base", seat: "p2" })).toThrow(/controlled/);
+      expect(() => move(makeState(), "c5", { zone: "base", seat: "p2" })).toThrow(/controlled/);
+      const stolen = produce(makeState(), (draft) => {
+        moveCard(draft, id("c5"), { zone: "base", seat: "p2" }, { controller: "p2" });
+      });
+      expect(stolen.cards[id("c5")]).toMatchObject({ owner: "p1", controller: "p2" });
+      expect(stolen.players.p2.base).toContain("c5");
+    });
+
+    it("only puts a card in its owner's hand, deck, trash or banishment", () => {
+      for (const zone of ["hand", "trash", "banishment"] as const) {
+        expect(() => move(makeState(), "c5", { zone, seat: "p2" })).toThrow(/belongs to p1/);
+      }
+      expect(() =>
+        move(makeState(), "c5", { zone: "mainDeck", seat: "p2", position: "top" }),
+      ).toThrow(/belongs to p1/);
+    });
+
+    it("refuses to mint an id that already exists", () => {
+      const behind: GameState = { ...makeState(), nextInstance: 3 };
+      expect(() => move(behind, "c3", { zone: "trash", seat: "p1" })).toThrow(/already exists/);
+    });
+
     it("throws for an unknown card or battlefield", () => {
       expect(() => move(makeState(), "nope", { zone: "trash", seat: "p1" })).toThrow(/nope/);
       expect(() => move(makeState(), "c5", { zone: "battlefield", battlefield: 4 })).toThrow();

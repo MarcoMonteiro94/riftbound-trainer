@@ -14,7 +14,7 @@ export function assertConservation(state: GameState): void {
     if (previous !== undefined) {
       throw new ConservationError(`Card ${id} is in two places: ${previous} and ${where}`);
     }
-    if (!(id in state.cards)) throw new ConservationError(`Orphan id ${id} in ${where}`);
+    if (!Object.hasOwn(state.cards, id)) throw new ConservationError(`Orphan id ${id} in ${where}`);
     seen.set(id, where);
   };
 

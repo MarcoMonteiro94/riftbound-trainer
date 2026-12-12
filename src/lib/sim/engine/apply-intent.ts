@@ -48,13 +48,16 @@ export function checkIntent(
   input: IntentInput,
   defs: CardDefinitionMap,
 ): CheckResult {
+  let result: ApplyResult;
   try {
-    runIntent(state, input, defs);
-    return { ok: true };
+    result = runIntent(state, input, defs);
   } catch (error) {
     if (isIllegalIntentError(error)) return { ok: false, error };
     throw error;
   }
+  // Same dev-only invariant check as applyIntent: an engine bug must not pass as legal.
+  if (process.env.NODE_ENV !== "production") assertConservation(result.state);
+  return { ok: true };
 }
 
 /** Checks every intent goes through, on the untouched state, in order. */

@@ -43,6 +43,16 @@ describe("assertConservation", () => {
     expect(() => assertConservation(broken)).toThrow(/ghost/);
   });
 
+  it("does not mistake an Object.prototype key for a known card", () => {
+    const state = makeState();
+    const p1 = state.players.p1;
+    const broken: GameState = {
+      ...state,
+      players: { ...state.players, p1: { ...p1, trash: [cardInstanceId("constructor")] } },
+    };
+    expect(() => assertConservation(broken)).toThrow(/constructor/);
+  });
+
   it("throws for a card that is in no zone", () => {
     const state = makeState();
     const lost = { ...c3(state), id: cardInstanceId("lost") };

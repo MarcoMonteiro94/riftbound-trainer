@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyIntent,
   checkIntent,
   IllegalIntentError,
+  REDUCERS,
+  cardInstanceId,
   type GameState,
   type IllegalIntentCode,
   type IntentInput,
@@ -63,6 +65,36 @@ describe("applyIntent", () => {
     expect(state.rng).toBe(rng);
     expect(state.seq).toBe(0);
     expect(state).toEqual(snapshot);
+  });
+
+  describe("a rejection thrown inside the reducer", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("discards the draft: state, rng and seq are untouched", () => {
+      vi.spyOn(REDUCERS, "concede").mockImplementation((draft, _intent, ctx) => {
+        draft.rng = { state: 1 };
+        draft.seq = 99;
+        draft.cards[cardInstanceId("c3")]!.damage = 5;
+        draft.players.p1.hand = [];
+        return ctx.reject("invalid_target", "rejected after mutating the draft");
+      });
+      const state = makeState();
+      const snapshot = structuredClone(state);
+      const rng = state.rng;
+      expect(rejectionCode(state, { type: "concede", seat: "p1" })).toBe("invalid_target");
+      expect(state.rng).toBe(rng);
+      expect(state.seq).toBe(0);
+      expect(state).toEqual(snapshot);
+      const check = checkIntent(state, { type: "concede", seat: "p1" }, DEFS);
+      expect(check.ok ? undefined : check.error.code).toBe("invalid_target");
+      expect(state).toEqual(snapshot);
+    });
+  });
+
+  it("checks the shape before game over, and game over before the seq", () => {
+    const over = applyIntent(makeState(), { type: "concede", seat: "p1" }, DEFS).state;
+    expect(rejectionCode(over, { type: "nope", seat: "p1" })).toBe("invalid_intent");
+    expect(rejectionCode(over, { type: "concede", seat: "p1", expectedSeq: 0 })).toBe("game_over");
   });
 
   it("carries the code and the raw intent on the error", () => {

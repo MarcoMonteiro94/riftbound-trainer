@@ -74,10 +74,6 @@ const PLAYER_CARD_ZONES: readonly PlayerCardZone[] = [
   "legendZone",
 ];
 
-function locationZone(location: CardLocation): ZoneName {
-  return location.zone === "battlefieldCard" ? "battlefield" : location.zone;
-}
-
 export function locateCard(state: GameState, id: CardInstanceId): CardLocation | null {
   for (const [seat, zones] of Object.entries(state.players) as [
     Seat,
@@ -104,21 +100,62 @@ function removeFrom(list: CardInstanceId[], id: CardInstanceId): void {
 /** Mint the next deterministic instance id. */
 export function mintInstanceId(draft: Draft<GameState>): CardInstanceId {
   const id = cardInstanceId(`c${draft.nextInstance}`);
+  if (Object.hasOwn(draft.cards, id)) {
+    throw new ConservationError(`mintInstanceId: ${id} already exists (nextInstance is behind)`);
+  }
   draft.nextInstance += 1;
   return id;
+}
+
+/** Zones that only ever hold cards their seat owns (108.2–108.7, 107.4). */
+const OWNER_ONLY_ZONES: ReadonlySet<ZoneName> = new Set([
+  "mainDeck",
+  "runeDeck",
+  "hand",
+  "trash",
+  "banishment",
+  "championZone",
+  "legendZone",
+]);
+
+export interface MoveOptions {
+  /**
+   * Who controls the card after the move. Defaults to the current controller
+   * on a board-to-board move and to the owner when the card becomes a new
+   * object (124). The player who plays or hides a card controls it (191).
+   */
+  readonly controller?: Seat;
 }
 
 /**
  * Move a card to `to` inside a reducer's draft and return its id afterwards
  * (a new one when the move crosses a non-board zone, 124). Reducers validate
  * the move first; a bad call here is an engine bug and throws.
+ *
+ * Not checked here yet: that a Champion Legend never leaves the Legend Zone
+ * (107.4.d) and that a facedown card's controller controls the battlefield
+ * (107.3.c). The reducers that move legends and hide cards enforce them.
  */
-export function moveCard(draft: Draft<GameState>, id: CardInstanceId, to: ZoneRef): CardInstanceId {
+export function moveCard(
+  draft: Draft<GameState>,
+  id: CardInstanceId,
+  to: ZoneRef,
+  options: MoveOptions = {},
+): CardInstanceId {
   const instance = draft.cards[id];
   const from = locateCard(draft as GameState, id);
   if (!instance || !from) throw new ConservationError(`moveCard: unknown card ${id}`);
   if (from.zone === "battlefieldCard") {
     throw new ConservationError(`moveCard: battlefield card ${id} cannot be moved`);
+  }
+  const renew = !isBoardZone(from.zone) || !isBoardZone(to.zone);
+  const controller = options.controller ?? (renew ? instance.owner : instance.controller);
+  if ("seat" in to && OWNER_ONLY_ZONES.has(to.zone) && to.seat !== instance.owner) {
+    throw new ConservationError(`moveCard: ${id} belongs to ${instance.owner}, not ${to.seat}`);
+  }
+  if (to.zone === "base" && to.seat !== controller) {
+    // 107.1.c: a player's Base holds what that player controls.
+    throw new ConservationError(`moveCard: ${id} is controlled by ${controller}, not ${to.seat}`);
   }
   if (to.zone === "battlefield" || to.zone === "facedown") {
     const bf = draft.battlefields[to.battlefield];
@@ -144,18 +181,20 @@ export function moveCard(draft: Draft<GameState>, id: CardInstanceId, to: ZoneRe
 
   // 124: crossing a non-board zone makes a new object with no modifications.
   let movedId = id;
-  if (!isBoardZone(locationZone(from)) || !isBoardZone(to.zone)) {
+  if (renew) {
     movedId = mintInstanceId(draft);
     const renewed: CardInstance = {
       id: movedId,
       defId: instance.defId,
       owner: instance.owner,
-      controller: instance.owner,
+      controller,
       exhausted: false,
       damage: 0,
     };
     delete draft.cards[id];
     draft.cards[movedId] = renewed;
+  } else {
+    instance.controller = controller;
   }
 
   // Put it where it goes.
