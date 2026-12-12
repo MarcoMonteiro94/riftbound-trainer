@@ -120,6 +120,7 @@ describe("repeated Burn Out until a win (432.3)", () => {
     const gained = events.findIndex((e) => e.kind === "pointsGained");
     expect(events.slice(gained)).toEqual([
       { kind: "pointsGained", seat: "p2", amount: 1 },
+      { kind: "cardsDrawn", seat: "p1", cards: state.players.p1.hand.slice(-1) },
       { kind: "cleanup", special: null, reasons: ["phaseTransition"] },
       { kind: "gameEnded", winner: "p2", reason: "victory" },
     ]);

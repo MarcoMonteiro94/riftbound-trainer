@@ -714,6 +714,12 @@ export type GameEvent =
       readonly defId: string;
       readonly item: ChainItemId;
     }
+  /**
+   * 409, 316.1: `seat` drew `cards` (their ids in its hand) in its Draw
+   * Phase. The ids are private to `seat` (108.7.c); the count is public
+   * (108.7.e). Other draws (mulligan, denied Final Point) have their own event.
+   */
+  | { readonly kind: "cardsDrawn"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] }
   /** A player set aside `count` cards, drew as many and recycled them (117). */
   | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number }
   /** A Task asked `seat` for a decision of kind `decision` (412). */

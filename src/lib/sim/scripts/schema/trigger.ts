@@ -17,6 +17,7 @@ const GAME_EVENT_KINDS = [
   "gameEnded",
   "runeActivated",
   "cardPlayed",
+  "cardsDrawn",
   "mulligan",
   "decisionRequested",
   "decided",

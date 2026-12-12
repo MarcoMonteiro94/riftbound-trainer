@@ -477,6 +477,7 @@ describe("Draw Phase and Burn Out (315.4, 432)", () => {
     const gained = events.findIndex((e) => e.kind === "pointsGained");
     expect(events.slice(gained)).toEqual([
       { kind: "pointsGained", seat: winner, amount: 1 },
+      { kind: "cardsDrawn", seat: drawer, cards: state.players[drawer].hand.slice(-1) },
       { kind: "cleanup", special: null, reasons: ["phaseTransition"] },
       { kind: "gameEnded", winner, reason: "victory" },
     ]);
