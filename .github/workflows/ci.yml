@@ -83,6 +83,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # Playwright serves this production build on port 3100 (playwright.config.ts).
       - run: pnpm build
+      # Runs both Playwright projects: desktop (1440x900) and mobile (390x844, touch).
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
