@@ -146,8 +146,8 @@ describe("createGame (110-118, 487)", () => {
     const state = createGame(config(3), DEFS);
     expect(state.status).toEqual({ kind: "setup" });
     expect(state.turn.phase).toBe("mulligan");
-    expect(state.turn.mulliganSeat).toBe(state.turn.activePlayer);
-    expect(state.turn.firstPlayer).toBe(state.turn.activePlayer);
+    expect(state.turn.mulliganSeat).toBe(state.turn.turnPlayer);
+    expect(state.turn.firstPlayer).toBe(state.turn.turnPlayer);
     expect(state.turn.number).toBe(0);
     expect(state.seq).toBe(0);
     expect(state.victoryScore).toBe(8);
@@ -328,7 +328,7 @@ describe("mulligan (117)", () => {
     ).state;
     expect(state.turn.phase).toBe("ready");
     expect(state.turn.mulliganSeat).toBeNull();
-    expect(state.turn.activePlayer).toBe(first);
+    expect(state.turn.turnPlayer).toBe(first);
     expect(state.seq).toBe(2);
     for (const seat of SEATS) expect(state.players[seat].hand).toHaveLength(4);
     assertConservation(state);
