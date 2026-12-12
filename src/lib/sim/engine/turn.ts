@@ -22,6 +22,7 @@ import type { Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
+import type { EffectProvider } from "./layers";
 import { resetReplacementUses } from "./replacement";
 import { channel, emptyRunePools } from "./runes";
 import { holdControlledBattlefields } from "./scoring";
@@ -51,6 +52,8 @@ export const MAX_EXPIRATION_RESTARTS = 100;
 
 export interface TurnContext {
   readonly defs: CardDefinitionMap;
+  /** `EngineRules.effectProviders`, for the Cleanups the walk runs. */
+  readonly effectProviders?: readonly EffectProvider[];
   /** Where the walk pushes the events it produces. */
   readonly events: GameEvent[];
 }
@@ -125,7 +128,7 @@ export function endMainPhase(draft: Draft<GameState>, ctx: TurnContext): void {
     // effects and empties every Rune Pool (step 3e, the only end-of-turn
     // emptying: 167 and 317.2.d describe the same one).
     markCleanup(draft, "phaseTransition", { special: "ending" });
-    ctx.events.push(...runTasks(draft, { defs: ctx.defs }));
+    ctx.events.push(...runTasks(draft, ctx));
     if (stopped(draft)) return;
     if (!TURN_HOOKS.expirationStepTriggers(draft, ctx)) break;
   }
@@ -181,7 +184,7 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
 /** 319.2: a phase transition marks a Cleanup, run at once. */
 function transition(draft: Draft<GameState>, ctx: TurnContext): void {
   markCleanup(draft, "phaseTransition");
-  ctx.events.push(...runTasks(draft, { defs: ctx.defs }));
+  ctx.events.push(...runTasks(draft, ctx));
 }
 
 /** Leave the current phase (a transition with its Cleanup) and start `phase`. */

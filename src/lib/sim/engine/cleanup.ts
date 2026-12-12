@@ -22,6 +22,12 @@
 import type { Draft } from "immer";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
+import {
+  expireThisTurnEffects as expireThisTurn,
+  getMight,
+  removeEffectsOffBoard,
+  type EffectProvider,
+} from "./layers";
 import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
 import { stageShowdowns, startShowdown } from "./showdown";
@@ -45,6 +51,8 @@ export const MAX_CLEANUP_ITERATIONS = 100;
 
 export interface CleanupContext {
   readonly defs: CardDefinitionMap;
+  /** The passive effects (`EngineRules.effectProviders`) the Might reads see. */
+  readonly effectProviders?: readonly EffectProvider[];
   /** Where steps push the events they produce. */
   readonly events: GameEvent[];
 }
@@ -80,6 +88,8 @@ export function markCleanup(
 
 export interface RunTasksContext {
   readonly defs: CardDefinitionMap;
+  /** `EngineRules.effectProviders`; none when absent. */
+  readonly effectProviders?: readonly EffectProvider[];
 }
 
 /**
@@ -89,7 +99,10 @@ export interface RunTasksContext {
  * the game ends (196), discarding the Tasks left. Throws
  * `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
  */
-export function runTasks(draft: Draft<GameState>, { defs }: RunTasksContext): GameEvent[] {
+export function runTasks(
+  draft: Draft<GameState>,
+  { defs, effectProviders }: RunTasksContext,
+): GameEvent[] {
   const events: GameEvent[] = [];
   let iterations = 0;
   // 333–335: a pending decision is part of the Task that asked; nothing else
@@ -109,7 +122,7 @@ export function runTasks(draft: Draft<GameState>, { defs }: RunTasksContext): Ga
       );
     }
     events.push({ kind: "cleanup", special: task.special, reasons: [...task.reasons] });
-    cleanup(draft, { defs, events }, { special: task.special ?? undefined });
+    cleanup(draft, { defs, effectProviders, events }, { special: task.special ?? undefined });
   }
   // 196: nothing happens after the end of the game.
   if (draft.status.kind === "finished") draft.pendingTasks = [];
@@ -172,6 +185,7 @@ function stepsFor(special: SpecialCleanup | undefined): CleanupStep[] {
     s.combatDesignations,
     s.killLethalDamage,
     ...extra,
+    s.removeStaleEffects,
     s.battlefieldControl,
     s.recallAndRemoveHidden,
     s.stageShowdowns,
@@ -187,22 +201,18 @@ function stepsFor(special: SpecialCleanup | undefined): CleanupStep[] {
 /* ---------------------------------------------------------------- */
 
 /**
- * A unit's current Might. Phase 1 reads the printed Might (143.2) of its
- * definition, 0 when it has none; Phase 2 replaces this with the layer
- * resolution of 475.
+ * 142.4.b: lethal damage is a non-zero amount greater than or equal to the
+ * unit's Might: its real Effective Might, even when negative (143.2.c talks of
+ * references and Combat, not of this check; since lethal damage is non-zero
+ * the result is the same as reading 0).
  */
-export function getMight(state: GameState, defs: CardDefinitionMap, id: CardInstanceId): number {
-  const instance = Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
-  if (!instance) throw new InternalEngineError(`getMight: unknown card ${id}`);
-  const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
-  if (!def) throw new InternalEngineError(`getMight: no definition ${instance.defId} for ${id}`);
-  return def.might ?? 0;
-}
-
-/** 142.4.b: lethal damage is a non-zero amount greater than or equal to the unit's Might. */
-function hasLethalDamage(state: GameState, defs: CardDefinitionMap, id: CardInstanceId): boolean {
+function hasLethalDamage(
+  state: GameState,
+  { defs, effectProviders }: CleanupContext,
+  id: CardInstanceId,
+): boolean {
   const damage = state.cards[id]!.damage;
-  return damage > 0 && damage >= getMight(state, defs, id);
+  return damage > 0 && damage >= getMight(state, defs, id, effectProviders);
 }
 
 /** Units on the board, in a fixed order: each Base by seat, then each battlefield. */
@@ -250,9 +260,10 @@ function combatDesignations(): boolean {
  * damage marked on the unit (429.5.c). With Combat damage that is one of its
  * unit sources; 429.5.c.2 names them all, which the Combat Damage Step adds.
  */
-function killLethalDamage(draft: Draft<GameState>, { defs, events }: CleanupContext): boolean {
+function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean {
+  const { defs, events } = ctx;
   const state = draft as GameState;
-  const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, defs, id));
+  const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, ctx, id));
   let changed = false;
   for (const unit of lethal) {
     // An earlier kill (a replacement, a death hook) may have moved it already.
@@ -264,6 +275,15 @@ function killLethalDamage(draft: Draft<GameState>, { defs, events }: CleanupCont
     if (executed.some(({ cards }) => cards.length > 0)) changed = true;
   }
   return changed;
+}
+
+/**
+ * After step 3a and the extra steps of a Special Cleanup: a stored effect
+ * whose target left the board goes; the new object (124) is not affected.
+ * Not a numbered step: it only keeps `GameState.effects` free of dead targets.
+ */
+function removeStaleEffects(draft: Draft<GameState>): boolean {
+  return removeEffectsOffBoard(draft, (id) => isOnBoard(draft as GameState, id));
 }
 
 /** Whether `seat` controls a unit at battlefield `bf`. */
@@ -364,6 +384,7 @@ export const CLEANUP_STEPS = {
   victory,
   combatDesignations,
   killLethalDamage,
+  removeStaleEffects,
   battlefieldControl,
   recallAndRemoveHidden,
   /** 323.7, step 6 (`showdown.ts`). */
@@ -384,12 +405,9 @@ function healUnits(draft: Draft<GameState>, { defs, events }: CleanupContext): b
   return heal(draft, unitsOnBoard(draft as GameState, defs), events).length > 0;
 }
 
-/**
- * 317.2.c, step 3d: every "this turn" effect expires. No such effect exists
- * before Phase 3; this is the hook it fills.
- */
-function expireThisTurnEffects(): boolean {
-  return false;
+/** 317.2.c, step 3d: every "this turn" effect expires (`layers.ts`). */
+function expireThisTurnEffects(draft: Draft<GameState>): boolean {
+  return expireThisTurn(draft);
 }
 
 /** 317.2.d, step 3e: each Rune Pool empties; unspent Energy and Power are lost (167). */

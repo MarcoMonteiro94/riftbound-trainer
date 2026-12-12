@@ -10,8 +10,18 @@ import type { FilterLocation } from "./filter";
 import type { KeywordInstance } from "./keyword";
 
 export type EffectOp =
+  /** Layer 2 (479.2): the Base Might becomes `value`. */
   | { readonly kind: "setBaseMight"; readonly value: number }
-  | { readonly kind: "modifyMight"; readonly amount: number }
+  /**
+   * Layer 4 (479.4). `min`/`max` limit the result ("+3, max 5"): the amount
+   * shrinks so the Might ends at the limit, never past 0 (479.4.c).
+   */
+  | {
+      readonly kind: "modifyMight";
+      readonly amount: number;
+      readonly min?: number;
+      readonly max?: number;
+    }
   /** Layer 3. */
   | { readonly kind: "grantKeyword"; readonly keyword: KeywordInstance }
   | { readonly kind: "removeKeyword"; readonly keyword: KeywordInstance["id"] }

@@ -125,6 +125,8 @@ export function buildState(options: BuildOptions = {}): GameState {
     showdown: null,
     scoredThisTurn: { p1: [], p2: [] },
     replacements: [],
+    effects: [],
+    nextTimestamp: 0,
   };
   assertConservation(state);
   return state;
