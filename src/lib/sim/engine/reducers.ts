@@ -3,14 +3,21 @@
  * with `reject` before mutating, and returns the events it produced.
  */
 
-import type { Draft } from "immer";
+import { current, type Draft } from "immer";
 import { assertPriority, passPriority as passChainPriority } from "./chain";
+import { decisionKind } from "./decisions";
 import { drawCards, recycle } from "./deck";
 import { playCard } from "./play";
 import { activateRuneAbility } from "./rune-abilities";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
-import { opponentOf, type CardDefinitionMap, type GameEvent, type GameState } from "./types";
+import {
+  opponentOf,
+  type CardDefinitionMap,
+  type GameEvent,
+  type GameState,
+  type PendingDecision,
+} from "./types";
 import { endMainPhase, startFirstTurn } from "./turn";
 
 export interface ReducerContext {
@@ -28,6 +35,8 @@ export type Reducer<T extends IntentType> = (
 export const concede: Reducer<"concede"> = (draft, intent) => {
   const winner = opponentOf(intent.seat);
   draft.status = { kind: "finished", winner, reason: "concede" };
+  // Nothing is left to decide in a finished match.
+  draft.pendingDecision = null;
   return [{ kind: "gameEnded", winner, reason: "concede" }];
 };
 
@@ -126,6 +135,36 @@ export const passPriority: Reducer<"passPriority"> = (draft, intent, { defs, rej
   return events;
 };
 
+/**
+ * 412: the deciding seat answers the pending decision. The answer must match
+ * the kind's schema and be legal (`isLegal`); then the decision is cleared and
+ * the kind's `resume` continues the Task that asked. The queued Tasks run
+ * again afterwards, in `settleChain`.
+ */
+export const decide: Reducer<"decide"> = (draft, intent, { defs, reject }) => {
+  const decision = draft.pendingDecision as GameState["pendingDecision"];
+  if (decision === null) return reject("no_pending_decision", "There is no decision to answer");
+  if (intent.seat !== decision.seat) {
+    reject("not_your_decision", `${decision.seat} makes this decision, not ${intent.seat}`);
+  }
+  if (intent.decisionId !== decision.id) {
+    reject("invalid_intent", `Decision ${intent.decisionId} is not pending (${decision.id} is)`);
+  }
+  const kind = decisionKind(decision.kind);
+  const parsed = kind.answerSchema.safeParse(intent.answer);
+  if (!parsed.success || !kind.isLegal(draft as GameState, decision, parsed.data)) {
+    reject("invalid_intent", `Not a legal answer to ${decision.kind}`);
+  }
+  // A plain copy: the draft entry is about to be cleared.
+  const answered = current(draft.pendingDecision!) as PendingDecision;
+  draft.pendingDecision = null;
+  const events: GameEvent[] = [
+    { kind: "decided", id: answered.id, seat: answered.seat, decision: answered.kind },
+  ];
+  kind.resume(draft, parsed.data, { defs, events, decision: answered });
+  return events;
+};
+
 export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   concede,
   activateRune,
@@ -134,4 +173,5 @@ export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   endTurn,
   passPriority,
   playCard,
+  decide,
 };

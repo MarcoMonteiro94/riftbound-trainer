@@ -293,6 +293,47 @@ export interface PendingTask {
   readonly reasons: readonly CleanupReason[];
 }
 
+/* ---------------------------------------------------------------- */
+/*  Decisions                                                       */
+/* ---------------------------------------------------------------- */
+
+/** Id of one decision, unique in the match (derived from `nextInstance`). */
+export type DecisionId = string & { readonly __brand: "DecisionId" };
+
+export const decisionId = (value: string): DecisionId => value as DecisionId;
+
+/** Plain JSON data: what options and continuation data are made of. */
+export type DecisionValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly DecisionValue[]
+  | { readonly [key: string]: DecisionValue };
+
+/** One option offered to the deciding player (a battlefield id, a split…). */
+export type DecisionOption = DecisionValue;
+
+/** Serializable data a decision kind continues its Task from. */
+export type DecisionData = { readonly [key: string]: DecisionValue };
+
+/**
+ * A choice the rules ask a player to make in the middle of a Task (412). Part
+ * of that Task (333–335): while it is pending nobody has Priority and only
+ * `decide` (from `seat`) and `concede` are accepted. `kind` names an entry of
+ * `DECISION_KINDS`, whose `resume` continues the Task from `resume`.
+ */
+export interface PendingDecision {
+  readonly id: DecisionId;
+  /** The player who decides. */
+  readonly seat: Seat;
+  readonly kind: string;
+  /** The legal options; projected only to `seat`. */
+  readonly options: readonly DecisionOption[];
+  /** Continuation data for the kind's `resume` (engine-internal; not projected). */
+  readonly resume: DecisionData;
+}
+
 export type GameStatus =
   | { readonly kind: "setup" }
   | { readonly kind: "playing" }
@@ -310,6 +351,11 @@ export interface GameState {
   readonly chain: ChainState;
   /** Outstanding Tasks, handled in order before anything else happens (333–334). */
   readonly pendingTasks: readonly PendingTask[];
+  /**
+   * A choice the Task being handled waits for (412), or null. While it is
+   * set the Tasks stop and only `decide` and `concede` are accepted.
+   */
+  readonly pendingDecision: PendingDecision | null;
   /**
    * A Chain Item is resolving: no Cleanup may happen now, so a marked one only
    * waits in `pendingTasks` until the resolution ends (321).
@@ -374,6 +420,20 @@ export type GameEvent =
     }
   /** A player set aside `count` cards, drew as many and recycled them (117). */
   | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number }
+  /** A Task asked `seat` for a decision of kind `decision` (412). */
+  | {
+      readonly kind: "decisionRequested";
+      readonly id: DecisionId;
+      readonly seat: Seat;
+      readonly decision: string;
+    }
+  /** `seat` answered decision `id`; its Task goes on. */
+  | {
+      readonly kind: "decided";
+      readonly id: DecisionId;
+      readonly seat: Seat;
+      readonly decision: string;
+    }
   | {
       /** A Cleanup ran (318–324); emitted before the events of its steps. */
       readonly kind: "cleanup";

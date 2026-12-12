@@ -196,8 +196,18 @@ function enterStep(draft: Draft<GameState>, step: TurnStep, ctx: TurnContext): v
   ctx.events.push({ kind: "stepStarted", phase: draft.turn.phase as GamePhase, step });
 }
 
-/** The match ended during a Cleanup (a concession cannot, but victory will in Phase 2). */
+/**
+ * The match ended during a Cleanup (a concession cannot, but victory will in
+ * Phase 2). A Cleanup of the walk that asked a player to choose is an engine
+ * bug for now: answering does not resume the walk yet, so it must not go on.
+ */
 function stopped(draft: Draft<GameState>): boolean {
+  if (draft.pendingDecision !== null) {
+    throw new InternalEngineError(
+      `A Cleanup during the turn walk asked for ${draft.pendingDecision.kind}; ` +
+        "resuming the walk after a decision is not supported yet",
+    );
+  }
   return draft.status.kind === "finished";
 }
 
