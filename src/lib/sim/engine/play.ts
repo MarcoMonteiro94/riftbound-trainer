@@ -1,40 +1,60 @@
 /**
- * Playing a card (353–359) on top of the Chain.
+ * Playing a card (353–359) on top of the Chain, and the Chain Item types of
+ * cards and abilities.
  *
- * The `playCard` reducer walks the steps of 353 one function each: put the
- * card on the chain as Pending (354), make the choices (355), work out the
- * total cost (356), pay it (357) and check that the play is legal (358).
- * Step 6, finalizing (359), belongs to the chain: FEPR finalizes the Pending
- * item through the handler in `PLAY_ITEM_TYPES` for its `payload.type`. A unit or
+ * The `playCard` reducer checks the card and its timing, then runs steps 1–5
+ * through the finalization pipeline (`finalize.ts`): put the card on the
+ * chain as Pending (354), make the choices (355), work out the total cost
+ * (356), pay it (357) and check that the play is legal (358). Step 6,
+ * finalizing (359), belongs to the chain: FEPR finalizes the Pending item
+ * through the handler in `PLAY_ITEM_TYPES` for its `payload.type`. A unit or
  * gear then resolves at once onto the board (337.2, 359.2); a spell stays on
- * the chain, Finalized, until every player passes (359.3, 340).
+ * the chain, Finalized, until every player passes (359.3, 340), and resolving
+ * executes its script (359.3.d). An ability item (`PLAY_ABILITY`) goes through
+ * the same steps (400) and resolves its ability's effect (407.5).
  *
  * Any rejection throws inside `applyIntent`'s `produce`, so everything the
  * steps did, rune activations from `payWith` included, is undone as if it
  * never happened (358.5).
  *
- * Phase 1 covers the base cost only: no cost modifiers (356.1–356.5), targets
- * (355.6–355.14), "when you play me" effects, tokens, Hide or playing to a
- * battlefield by an effect's permission (355.2.b).
+ * Not here: targets (355.6–355.14) and cost modifiers (356.1–356.5), which
+ * plug into the pipeline's hooks; "when you play me" effects (383.4.a),
+ * tokens, Hide and playing to a battlefield by an effect's permission
+ * (355.2.b).
  */
 
 import type { Draft } from "immer";
 import { placeUnit } from "./battlefields";
-import { assertPriority, pushPending, turnState, type ChainItemHandler } from "./chain";
+import {
+  assertPriority,
+  turnState,
+  type ChainContext,
+  type ChainItemHandler,
+  type EngineRules,
+  type SpellResolver,
+} from "./chain";
 import { markCleanup } from "./cleanup";
-import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
-import type { IntentOf, PlayLocation } from "./intents";
+import type { ExecutorFrame } from "./dsl/interpreter";
+import { runSteps } from "./dsl/interpreter";
+import {
+  IllegalIntentError,
+  InternalEngineError,
+  isIllegalIntentError,
+  type Reject,
+} from "./errors";
+import { runFinalization, totalCostOf, type ChooseHook } from "./finalize";
+import type { PlayLocation } from "./intents";
+import { timingOf, type KeywordTiming } from "./keywords";
 import type { Reducer } from "./reducers";
 import { activateRuneAbility } from "./rune-abilities";
-import { payCost } from "./runes";
 import {
+  chainItemId,
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
   type CardTiming,
-  type ChainItemId,
+  type ChainItem,
   type Cost,
-  type GameEvent,
   type GameState,
   type Location,
   type Seat,
@@ -64,7 +84,10 @@ export interface PlayTiming {
  * allows any Closed State, on either player's turn. Who holds Priority is a
  * separate check.
  */
-export function timingAllows(timing: CardTiming | undefined, t: PlayTiming): boolean {
+export function timingAllows(
+  timing: KeywordTiming | CardTiming | undefined,
+  t: PlayTiming,
+): boolean {
   if (timing === "reaction") return true;
   if (t.open && !t.showdown && t.ownTurn && t.main) return true;
   return timing === "action" && t.open && t.showdown;
@@ -120,22 +143,87 @@ const gearHandler: ChainItemHandler = {
 
 /**
  * 359.3: a spell waits Finalized on the chain; resolving runs its effect
- * (`ctx.rules.resolveSpell`, 359.3.d). Phase 3 plugs the card script
- * interpreter in there.
+ * (`ctx.rules.resolveSpell`, 359.3.d; by default its script,
+ * `runSpellScript`). The chain then moves it to its owner's Trash.
  */
 const spellHandler: ChainItemHandler = {
   resolve: (draft, item, ctx) => ctx.rules.resolveSpell(draft, item, ctx),
 };
 
-/** The Chain Item types of playing a card, by `payload.type`. */
+/** The frame an item's effect runs with: its own, or the controller with nothing chosen. */
+function frameOf(item: ChainItem): ExecutorFrame {
+  return (
+    item.frame ?? {
+      source: item.sourceId ?? null,
+      controller: item.controller,
+      bindings: {},
+      targets: {},
+      modes: [],
+    }
+  );
+}
+
+/**
+ * 359.3.d: execute the spell's instructions (`CardDefinition.effect`) top to
+ * bottom. A spell with no effect does nothing. It resolves even when its
+ * targets became illegal (359.3.e.1): what to do with them is the steps'.
+ * When the effect stops on a decision, the item stays on the chain,
+ * resolving, until the answer lets it end.
+ */
+export const runSpellScript: SpellResolver = (draft, item, ctx) => {
+  const card = draft.cards[item.sourceId!];
+  if (!card) throw new InternalEngineError(`runSpellScript: no card ${String(item.sourceId)}`);
+  const def = definitionOf(ctx, card.defId);
+  if (def.effect === undefined) return;
+  runSteps(draft, frameOf(item), [def.effect], ctx);
+};
+
+export const PLAY_ABILITY = "playAbility";
+
+/** Payload of an ability item: the definition its ability is read from. */
+export interface PlayAbilityPayload {
+  readonly type: typeof PLAY_ABILITY;
+  /** The source's definition when the ability was played (it may leave the board). */
+  readonly defId: string;
+}
+
+/**
+ * 401–407: an ability on the chain resolves like a spell (401.1): its effect
+ * runs with the item's frame, then the item leaves the chain (407.5). An Add
+ * ability resolves as soon as it is finalized (401.2, 430.2.a).
+ */
+const abilityHandler: ChainItemHandler = {
+  resolvesImmediately: (_state, item) => item.origin === "add",
+  resolve: (draft, item, ctx) => {
+    const { defId } = item.payload as unknown as PlayAbilityPayload;
+    const ability = definitionOf(ctx, defId).abilities?.find(
+      (candidate) => candidate.id === item.abilityId,
+    );
+    if (ability?.kind !== "activated" && ability?.kind !== "triggered") {
+      throw new InternalEngineError(
+        `No activated or triggered ability ${String(item.abilityId)} on ${defId}`,
+      );
+    }
+    runSteps(draft, frameOf(item), [ability.effect], ctx);
+  },
+};
+
+function definitionOf(ctx: ChainContext, defId: string): CardDefinition {
+  const def = Object.hasOwn(ctx.defs, defId) ? ctx.defs[defId] : undefined;
+  if (!def) throw new InternalEngineError(`No definition ${defId}`);
+  return def;
+}
+
+/** The Chain Item types of playing a card or an ability, by `payload.type`. */
 export const PLAY_ITEM_TYPES: Readonly<Record<string, ChainItemHandler>> = Object.freeze({
   [PLAY_UNIT]: unitHandler,
   [PLAY_GEAR]: gearHandler,
   [PLAY_SPELL]: spellHandler,
+  [PLAY_ABILITY]: abilityHandler,
 });
 
 /* ---------------------------------------------------------------- */
-/*  The steps (354–358)                                             */
+/*  Before step 1                                                   */
 /* ---------------------------------------------------------------- */
 
 interface StepContext {
@@ -174,16 +262,23 @@ function playableCard(
 
 /**
  * Before step 1: the timing of 152–155 and Priority (312.1), read on the
- * state before the card moves (moving it to the chain closes the state).
+ * state before the card moves (moving it to the chain closes the state). The
+ * card's timing is its printed or granted [Action] or [Reaction]
+ * (`timingOf`, 806, 813).
  */
-function checkTiming({ draft, seat, def, reject }: StepContext): void {
+function checkTiming(
+  { draft, seat, def, reject }: StepContext,
+  cardId: CardInstanceId,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): void {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   const timing = playTiming(draft as GameState, seat);
-  if (!timingAllows(def.timing, timing)) {
-    const keyword = def.timing ?? "no timing keyword";
+  const keyword = timingOf(draft as GameState, defs, cardId, rules.effectProviders);
+  if (!timingAllows(keyword, timing)) {
     reject(
       "invalid_timing",
-      `${def.name} (${keyword}) cannot be played now: ` +
+      `${def.name} (${keyword === "normal" ? "no timing keyword" : keyword}) cannot be played now: ` +
         `${timing.showdown ? "Showdown" : "Neutral"} ${timing.open ? "Open" : "Closed"}, ` +
         `${timing.ownTurn ? "own" : "opponent's"} turn, ${draft.turn.phase} phase`,
     );
@@ -191,42 +286,31 @@ function checkTiming({ draft, seat, def, reject }: StepContext): void {
   assertPriority(draft as GameState, seat, reject);
 }
 
-/** 354, step 1: the card moves to the chain as a Pending item, which closes the state. */
-function putOnChain(
-  { draft, seat, def }: StepContext,
-  cardId: CardInstanceId,
-): { itemId: ChainItemId; card: CardInstanceId } {
-  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
-  const itemId = pushPending(draft, {
-    kind: "card",
-    controller: seat,
-    sourceId: cardId,
-    payload: { type },
-  });
-  const item = draft.chain.items.find((candidate) => candidate.id === itemId)!;
-  return { itemId, card: item.sourceId! };
-}
+/* ---------------------------------------------------------------- */
+/*  The card's own steps (355, 358)                                 */
+/* ---------------------------------------------------------------- */
 
 /**
- * 355, step 2: the choices. A unit's Location (355.2.a): its controller's
- * Base (the default) or a battlefield they control. Other cards take none.
+ * 355, step 2: a unit's Location (355.2.a): its controller's Base (the
+ * default) or a battlefield they control. Other cards take none.
  */
-function makeChoices(
-  { draft, seat, def, reject }: StepContext,
-  itemId: ChainItemId,
+function chooseLocation(
+  def: CardDefinition,
+  seat: Seat,
   location: PlayLocation | undefined,
-): void {
-  if (def.type !== "unit") {
-    if (location !== undefined) {
-      reject("invalid_location", `A ${def.type} is not played to a Location (359.2.d)`);
+): ChooseHook {
+  return (draft, item, { reject }) => {
+    if (def.type !== "unit") {
+      if (location !== undefined) {
+        reject("invalid_location", `A ${def.type} is not played to a Location (359.2.d)`);
+      }
+      return;
     }
-    return;
-  }
-  const chosen: Location =
-    location?.kind === "battlefield" ? location : { kind: "base", seat: location?.seat ?? seat };
-  assertUnitLocation(draft as GameState, seat, chosen, reject);
-  const item = draft.chain.items.find((candidate) => candidate.id === itemId)!;
-  item.payload = { type: PLAY_UNIT, location: chosen } satisfies PlayUnitPayload;
+    const chosen: Location =
+      location?.kind === "battlefield" ? location : { kind: "base", seat: location?.seat ?? seat };
+    assertUnitLocation(draft as GameState, seat, chosen, reject);
+    item.payload = { type: PLAY_UNIT, location: chosen } satisfies PlayUnitPayload;
+  };
 }
 
 /** 355.2.a: `seat` may play a unit to their own Base or to a battlefield they control. */
@@ -253,45 +337,48 @@ function assertUnitLocation(
 }
 
 /**
- * 356, step 3: the total cost of playing `def`. Only the base cost in Phase 1;
- * never below 0 (356.6). `legalIntents` prices its candidates with it too.
+ * 356, step 3: the base cost of playing `def` (356.1), never below 0 (356.6).
+ * The pipeline's cost hooks modify it. `legalIntents` prices its candidates
+ * with it too.
  */
 export function totalCost(def: CardDefinition): Cost {
   return { energy: Math.max(0, def.energyCost), power: [...def.powerCost] };
 }
 
 /**
- * 357, step 4: activate the `payWith` Add abilities (357.1.a, 430.3: no
- * Priority needed), then debit the cost from the pool, reading [C] against
- * the card's domains (135.2.e.6). What was added and not spent stays in the
- * pool (166.3).
+ * The total cost `seat` would pay to play `cardId` now: its base cost through
+ * the pipeline's cost hooks (356), priced on the card as a Pending item
+ * before any choice. Null when a hook rejects. `legalIntents` prices its
+ * candidates with it.
  */
-function payCosts(
-  { draft, seat, def, reject }: StepContext,
-  cost: Cost,
-  payWith: IntentOf<"playCard">["payWith"],
+export function prospectiveCost(
+  state: GameState,
+  seat: Seat,
+  cardId: CardInstanceId,
+  def: CardDefinition,
   defs: CardDefinitionMap,
-): GameEvent[] {
-  const events = (payWith ?? []).map(({ runeId, ability }) =>
-    activateRuneAbility(draft, seat, runeId, ability, defs, reject),
-  );
-  const paid = payCost(draft.runePools[seat] as GameState["runePools"][Seat], cost, def.domains);
-  if (isIllegalIntentError(paid)) return reject(paid.code, paid.message);
-  draft.runePools[seat] = paid;
-  return events;
-}
-
-/**
- * 358, step 5: the play is legal. Timing was checked before step 1 (it reads
- * the state before the card moved) and the cost was paid in step 4; here the
- * choices must still be valid after paying (355.2.a). Failing throws, which
- * undoes every step (358.5).
- */
-function checkLegality({ draft, seat, def, reject }: StepContext, itemId: ChainItemId): void {
-  if (def.type !== "unit") return;
-  const item = draft.chain.items.find((candidate) => candidate.id === itemId)!;
-  const { location } = item.payload as unknown as PlayUnitPayload;
-  assertUnitLocation(draft as GameState, seat, location, reject);
+  rules: EngineRules,
+): Cost | null {
+  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
+  const item: ChainItem = {
+    id: chainItemId("prospective"),
+    kind: "card",
+    controller: seat,
+    status: "pending",
+    sourceId: cardId,
+    payload: { type },
+  };
+  try {
+    return totalCostOf(state, item, totalCost(def), rules.finalization, {
+      defs,
+      reject: (code, message) => {
+        throw new IllegalIntentError(code, message, null);
+      },
+    });
+  } catch (error) {
+    if (isIllegalIntentError(error)) return null;
+    throw error;
+  }
 }
 
 /* ---------------------------------------------------------------- */
@@ -299,26 +386,45 @@ function checkLegality({ draft, seat, def, reject }: StepContext, itemId: ChainI
 /* ---------------------------------------------------------------- */
 
 /**
- * 353: play a card. Steps 1–5 run here; step 6 (finalize, 359) runs in FEPR
- * right after, through the handlers above.
+ * 353: play a card. Steps 1–5 run here through the pipeline; step 6
+ * (finalize, 359) runs in FEPR right after, through the handlers above.
  */
-export const playCard: Reducer<"playCard"> = (draft, intent, { defs, reject }) => {
-  const base = { draft, seat: intent.seat, reject };
+export const playCard: Reducer<"playCard"> = (draft, intent, { defs, rules, reject }) => {
+  const { seat } = intent;
+  const base = { draft, seat, reject };
   const def = playableCard(base, intent.cardId, defs);
   const step: StepContext = { ...base, def };
-  checkTiming(step);
+  checkTiming(step, intent.cardId, defs, rules);
 
-  const { itemId, card } = putOnChain(step, intent.cardId);
-  makeChoices(step, itemId, intent.location);
-  const cost = totalCost(def);
-  const events = payCosts(step, cost, intent.payWith, defs);
-  checkLegality(step, itemId);
+  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
+  const { itemId, item, events } = runFinalization(
+    draft,
+    {
+      item: { kind: "card", controller: seat, sourceId: intent.cardId, payload: { type } },
+      baseCost: totalCost(def),
+      domains: def.domains,
+      // 357.1.a, 430.3: the `payWith` Add abilities need no Priority.
+      prepay: (d) =>
+        (intent.payWith ?? []).map(({ runeId, ability }) =>
+          activateRuneAbility(d, seat, runeId, ability, defs, reject),
+        ),
+      choose: chooseLocation(def, seat, intent.location),
+      // 358: the Location must still be valid after paying (355.2.a).
+      checkLegal: (d, chained) => {
+        if (def.type !== "unit") return;
+        const { location } = chained.payload as unknown as PlayUnitPayload;
+        assertUnitLocation(d as GameState, seat, location, reject);
+      },
+    },
+    rules.finalization,
+    { defs, reject },
+  );
 
   return [
     {
       kind: "cardPlayed",
-      seat: intent.seat,
-      card,
+      seat,
+      card: item.sourceId!,
       defId: def.id,
       item: itemId,
     },

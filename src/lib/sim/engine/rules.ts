@@ -23,7 +23,8 @@ import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
-import { PLAY_ITEM_TYPES } from "./play";
+import { NO_FINALIZATION_HOOKS, type FinalizationHooks } from "./finalize";
+import { PLAY_ITEM_TYPES, runSpellScript } from "./play";
 import { REPLACEMENT_KINDS, type ReplacementKind } from "./replacement";
 import { DEFAULT_SCORING_RULES, type ScoringRules } from "./scoring";
 import {
@@ -34,7 +35,11 @@ import {
 } from "./showdown";
 import { STANDARD_MOVE_DESTINATIONS, type StandardMoveRule } from "./standard-move";
 
-/** 359.3.d with no script: the spell has no effect and goes to the Trash (by the chain). */
+/**
+ * 359.3.d ignoring the script: the spell has no effect and goes to the Trash
+ * (by the chain). The default is `runSpellScript`, which executes the
+ * spell's `effect`.
+ */
 export const noSpellEffect: SpellResolver = () => {};
 
 /**
@@ -60,7 +65,8 @@ export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandl
 
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
-  resolveSpell: noSpellEffect,
+  resolveSpell: runSpellScript,
+  finalization: NO_FINALIZATION_HOOKS,
   itemTypes: PLAY_ITEM_TYPES,
   effectProviders: EFFECT_PROVIDERS,
   combat: DEFAULT_COMBAT_RULES,
@@ -77,6 +83,8 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
 
 export interface EngineRulesInput {
   readonly resolveSpell?: SpellResolver;
+  /** The finalization pipeline's hooks (choices, cost modifiers), run in order. */
+  readonly finalization?: Partial<FinalizationHooks>;
   /** Extra Chain Item types; a built-in one cannot be replaced. */
   readonly itemTypes?: Readonly<Record<string, ChainItemHandler>>;
   /** Extra effect providers (`layers.ts`), after the built-in `EFFECT_PROVIDERS` (passives). */
@@ -118,7 +126,11 @@ function extend<T>(
 /** The default rules with `input` on top. Replacing a built-in entry is an engine bug. */
 export function engineRules(input: EngineRulesInput = {}): EngineRules {
   return Object.freeze({
-    resolveSpell: input.resolveSpell ?? noSpellEffect,
+    resolveSpell: input.resolveSpell ?? runSpellScript,
+    finalization: Object.freeze({
+      chooseHooks: Object.freeze([...(input.finalization?.chooseHooks ?? [])]),
+      costHooks: Object.freeze([...(input.finalization?.costHooks ?? [])]),
+    }),
     itemTypes: extend("Chain item type", PLAY_ITEM_TYPES, input.itemTypes),
     // The built-in providers once, even if `input` lists them again.
     effectProviders: Object.freeze([

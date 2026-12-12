@@ -9,7 +9,7 @@
  * can still give a card other symbols.
  */
 
-import type { CardDefinition, CardTiming, PowerSymbol } from "@/lib/sim/engine";
+import type { CardDefinition, KeywordInstance, PowerSymbol } from "@/lib/sim/engine";
 import { cardOverridesSchema, type CardOverrides, type CatalogCard } from "./catalog-schema";
 import overridesJson from "./data/overrides.json";
 
@@ -33,15 +33,22 @@ export function cardIdOf(name: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** The printed keywords that give a card its timing (806, 813, 819.1.b), by catalog name. */
+const TIMING_KEYWORDS: Readonly<Record<string, KeywordInstance>> = {
+  Action: { id: "action" },
+  Reaction: { id: "reaction" },
+  "Quick-Draw": { id: "quickDraw" },
+};
+
 /**
- * Timing from the printed [Action] / [Reaction] (806, 813); Reaction is the
- * wider one (813.2), and Quick-Draw has Reaction (819.1.b).
+ * The card's printed timing keywords ([Action], [Reaction], [Quick-Draw]);
+ * the engine reads its timing from them (`timingOf`, 813.2, 819.1.b).
  */
-export function timingOf(card: CatalogCard): CardTiming | undefined {
+export function timingKeywordsOf(card: CatalogCard): KeywordInstance[] {
   const names = new Set(card.printedKeywords.map((keyword) => keyword.name));
-  if (names.has("Reaction") || names.has("Quick-Draw")) return "reaction";
-  if (names.has("Action")) return "action";
-  return undefined;
+  return Object.entries(TIMING_KEYWORDS)
+    .filter(([name]) => names.has(name))
+    .map(([, keyword]) => keyword);
 }
 
 function powerCostOf(card: CatalogCard, overrides: CardOverrides): readonly PowerSymbol[] {
@@ -84,7 +91,7 @@ export function toCardDefinition(
   card: CatalogCard,
   overrides: CardOverrides = CARD_OVERRIDES,
 ): CardDefinition {
-  const timing = timingOf(card);
+  const keywords = timingKeywordsOf(card);
   return {
     id: cardIdOf(card.name),
     name: card.name,
@@ -93,7 +100,7 @@ export function toCardDefinition(
     energyCost: card.energyCost ?? 0,
     powerCost: powerCostOf(card, overrides),
     ...(card.might !== null ? { might: card.might } : {}),
-    ...(timing !== undefined ? { timing } : {}),
+    ...(keywords.length > 0 ? { keywords } : {}),
     tags: card.tags,
   };
 }

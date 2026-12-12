@@ -6,7 +6,7 @@
  * instances (`CardInstance`) keyed by id in `GameState.cards`; zones hold ids.
  */
 
-import type { Ability, EffectOp, KeywordInstance } from "./dsl";
+import type { Ability, EffectOp, ExecutorFrame, KeywordInstance, Step } from "./dsl";
 import type { ReplacementEffect } from "./replacement";
 import type { RngState } from "./rng";
 
@@ -78,8 +78,20 @@ export interface CardDefinition {
   readonly powerCost: readonly PowerSymbol[];
   /** Printed Might (143.2), units only. */
   readonly might?: number;
+  /**
+   * @deprecated A printed [Action] or [Reaction]: read it through `timingOf`
+   * (`keywords.ts`), which counts it as a printed keyword. New definitions
+   * put the keyword in `keywords`.
+   */
   readonly timing?: CardTiming;
   readonly tags: readonly string[];
+  /**
+   * A spell's instructions, executed top to bottom when it resolves
+   * (359.3.d, 135.2.b). Absent: the spell has no effect. Only spells read
+   * it: the printed instructions of a permanent entering the board (359.2.b)
+   * are not executed yet.
+   */
+  readonly effect?: Step;
   /** The card's abilities, from its script (360–362). */
   readonly abilities?: readonly Ability[];
   /** The card's own keywords (135.2, 805–832). */
@@ -281,9 +293,11 @@ export interface ChainItemPayload {
 
 /**
  * An item on the Chain (108.1, 327–331): a card being played or an ability.
- * It enters Pending and becomes Finalized (329). A `card` item's card sits in
- * the chain zone under `sourceId`; an `ability` item's `sourceId`, if any, is
- * the object the ability comes from, which stays where it is.
+ * It enters Pending and becomes Finalized (329, 401–401.1). A `card` item's
+ * card sits in the chain zone under `sourceId`; an `ability` item's
+ * `sourceId`, if any, is the object the ability comes from, which stays where
+ * it is. An ability put on the chain by the finalization pipeline
+ * (`finalize.ts`) also carries `abilityId` and `frame`.
  */
 export interface ChainItem {
   readonly id: ChainItemId;
@@ -292,6 +306,13 @@ export interface ChainItem {
   readonly status: "pending" | "finalized";
   readonly sourceId?: CardInstanceId;
   readonly payload: ChainItemPayload;
+  /** For an `ability` item: the ability (`Ability.id`) of the source's definition. */
+  readonly abilityId?: string;
+  /**
+   * For an `ability` item: who executes its effect and what was chosen while
+   * playing it (355: targets, modes). Plain JSON, given to the DSL executor.
+   */
+  readonly frame?: ExecutorFrame;
   /**
    * How the item got on the chain, when it was not played or activated: a
    * triggered ability or an ability that Adds resources. A chain opened by
@@ -323,6 +344,12 @@ export interface ChainState {
    * the last item to resolve, does not change who opened it.
    */
   readonly openedBy?: ChainItemOrigin;
+  /**
+   * The item resolving now (`GameState.resolving`). It stays on the chain
+   * while its effect waits for a decision (412) and leaves once the effect
+   * ends (340.1, 407.5).
+   */
+  readonly resolvingItem?: ChainItemId;
 }
 
 /** The phases of a turn, in order (314–317). */

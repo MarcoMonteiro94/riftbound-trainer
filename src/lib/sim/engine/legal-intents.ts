@@ -29,7 +29,8 @@ import { DEFAULT_RULES } from "./rules";
 import { MAX_MULLIGAN } from "./config";
 import { decisionKind } from "./decisions";
 import type { IntentInput, RuneActivation } from "./intents";
-import { totalCost } from "./play";
+import { timingOf } from "./keywords";
+import { prospectiveCost } from "./play";
 import {
   domainsPaying,
   fullestDomain,
@@ -61,7 +62,7 @@ export function legalIntents(
     ...decideCandidates(state, seat, rules),
     ...mulliganCandidates(state, seat),
     ...startGameCandidates(state, seat),
-    ...priorityCandidates(state, seat, defs),
+    ...priorityCandidates(state, seat, defs, rules),
     { type: "concede", seat },
   ];
   return candidates.filter((intent) => checkIntent(state, intent, defs, rules).ok);
@@ -112,7 +113,12 @@ function startGameCandidates(state: GameState, seat: Seat): IntentInput[] {
 }
 
 /** Discretionary Actions: none without Priority (312.1). */
-function priorityCandidates(state: GameState, seat: Seat, defs: CardDefinitionMap): IntentInput[] {
+function priorityCandidates(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): IntentInput[] {
   if (state.status.kind !== "playing" || state.chain.priority !== seat) return [];
   const candidates: IntentInput[] = [];
   const closed = state.chain.items.length > 0;
@@ -125,9 +131,12 @@ function priorityCandidates(state: GameState, seat: Seat, defs: CardDefinitionMa
   for (const cardId of [...zones.hand, ...zones.championZone]) {
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
-    if (closed && def.timing !== "reaction") continue; // 309.1.a, 159.2
-    if (showdown && def.timing === undefined) continue; // 308.1.a
-    const payWith = canonicalPayment(state, seat, totalCost(def), defs, def.domains);
+    const timing = timingOf(state, defs, cardId, rules.effectProviders);
+    if (closed && timing !== "reaction") continue; // 309.1.a, 159.2
+    if (showdown && timing === "normal") continue; // 308.1.a
+    const cost = prospectiveCost(state, seat, cardId, def, defs, rules);
+    if (cost === null) continue;
+    const payWith = canonicalPayment(state, seat, cost, defs, def.domains);
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
     if (def.type === "unit") {

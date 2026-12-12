@@ -6,6 +6,7 @@ import {
   type CardOverrides,
   type CatalogCard,
 } from "@/lib/sim/cards";
+import { cardInstanceId, timingOf, type GameState } from "@/lib/sim/engine";
 import { forbidNetwork } from "./no-network";
 
 forbidNetwork();
@@ -98,14 +99,24 @@ describe("toCardDefinition", () => {
     ).toThrow(/calm/);
   });
 
-  it("derives the timing from a printed [Action] or [Reaction]", () => {
-    const spells = [catalogCard("Acceptable Losses"), catalogCard("Janna - Savior")];
-    expect(spells.map((card) => toCardDefinition(card).timing)).toEqual(["action", "reaction"]);
-    expect(toCardDefinition(catalogCard("Jinx - Rebel"))).not.toHaveProperty("timing");
-    expect(toCardDefinition(catalogCard("Cloth Armor")).timing).toBe("reaction"); // Quick-Draw, 819.1.b
+  it("keeps a printed [Action], [Reaction] or [Quick-Draw] as a keyword, read by timingOf", () => {
+    const timing = (name: string) => {
+      const def = toCardDefinition(catalogCard(name));
+      const state = {
+        cards: { x: { id: "x", defId: def.id } },
+        effects: [],
+      } as unknown as GameState;
+      return timingOf(state, { [def.id]: def }, cardInstanceId("x"));
+    };
+    expect(toCardDefinition(catalogCard("Acceptable Losses")).keywords).toEqual([{ id: "action" }]);
+    expect(timing("Acceptable Losses")).toBe("action");
+    expect(timing("Janna - Savior")).toBe("reaction");
+    expect(toCardDefinition(catalogCard("Jinx - Rebel"))).not.toHaveProperty("keywords");
+    expect(toCardDefinition(catalogCard("Cloth Armor")).keywords).toEqual([{ id: "quickDraw" }]);
+    expect(timing("Cloth Armor")).toBe("reaction"); // Quick-Draw, 819.1.b
     const divining = catalogCard("Divining Shells");
     expect(divining.rulesText.some((line) => line.startsWith("[Action][>]"))).toBe(true);
-    expect(toCardDefinition(divining)).not.toHaveProperty("timing");
+    expect(timing("Divining Shells")).toBe("normal");
   });
 
   it("gives a card with no cost 0 Energy and leaves out an unprinted Might", () => {
