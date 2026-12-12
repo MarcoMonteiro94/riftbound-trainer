@@ -77,6 +77,18 @@ export class GameConfigError extends Error {
   }
 }
 
+/**
+ * The engine reached a state it should never reach (a Cleanup loop that does
+ * not stabilize, a card with no definition). Always an engine bug; thrown
+ * inside `produce`, so the input state is left untouched.
+ */
+export class InternalEngineError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InternalEngineError";
+  }
+}
+
 /** Throws the rejection for the intent being applied. */
 export type Reject = (code: IllegalIntentCode, message: string) => never;
 

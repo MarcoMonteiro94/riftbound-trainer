@@ -46,6 +46,7 @@ export interface ChannelOptions {
  * player's base, ready unless `exhausted` is asked (431.2.a). With fewer than
  * `n` runes left it channels as many as there are (431.3). Returns the new ids
  * of the channeled runes in deck order (they become new objects, 124).
+ * The runes enter the board, so the caller marks a Cleanup (319.6).
  */
 export function channel(
   draft: Draft<GameState>,
