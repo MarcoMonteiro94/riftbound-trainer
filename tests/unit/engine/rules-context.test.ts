@@ -56,6 +56,8 @@ function withSpell(state: GameState, seat: Seat): { state: GameState; id: CardIn
       controller: seat,
       exhausted: false,
       damage: 0,
+      damageBy: {},
+      lastDamage: null,
     };
     draft.players[seat].hand.push(id);
   });

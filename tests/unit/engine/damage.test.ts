@@ -8,7 +8,6 @@ import {
   InternalEngineError,
   killUnits,
   markCleanup,
-  ON_DEATH_HOOKS,
   projectState,
   registerReplacementKind,
   runTasks,
@@ -41,14 +40,6 @@ function fakeReplacement(name: string, kind: ReplacementKind): (s: GameState) =>
       ...state.replacements,
       { id: name, kind: name, timestamp: 1, sourceId: null, controller: "p1" },
     ],
-  });
-}
-
-function fakeDeathHook(hook: DeathHook): void {
-  ON_DEATH_HOOKS.push(hook);
-  undo.push(() => {
-    const index = ON_DEATH_HOOKS.indexOf(hook);
-    if (index >= 0) ON_DEATH_HOOKS.splice(index, 1);
   });
 }
 
@@ -277,15 +268,20 @@ describe("dealDamage (142.3, 418)", () => {
 describe("killUnits (429)", () => {
   it("an instruction kill calls the death hook before moving, then trashes as a new object", () => {
     const seen: { onBoard: boolean; cause: string; attributedTo: unknown }[] = [];
-    fakeDeathHook((draft, death) => {
+    const hook: DeathHook = (draft, death) => {
       seen.push({
         onBoard: draft.players.p2.base.includes(death.unit),
         cause: death.cause,
         attributedTo: death.attributedTo,
       });
-    });
+    };
     const { state, events } = run(makeState(), (draft, events) => {
-      killUnits(draft, [P2_UNIT], { cause: "instruction", attributedTo: SPELL }, events);
+      killUnits(
+        draft,
+        [P2_UNIT],
+        { cause: "instruction", attributedTo: SPELL, onDeath: [hook] },
+        events,
+      );
     });
     expect(seen).toEqual([{ onBoard: true, cause: "instruction", attributedTo: SPELL }]);
     expect(state.cards[P2_UNIT]).toBeUndefined();
@@ -312,9 +308,14 @@ describe("killUnits (429)", () => {
         event.kind === "kill" ? [{ kind: "recall", card: event.unit }] : [event],
     });
     const hooked: unknown[] = [];
-    fakeDeathHook((_draft, death) => hooked.push(death.unit));
+    const hook: DeathHook = (_draft, death) => void hooked.push(death.unit);
     const { state, events } = run(withRecall(p2UnitAtBattlefield()), (draft, events) => {
-      killUnits(draft, [P2_UNIT], { cause: "instruction", attributedTo: SPELL }, events);
+      killUnits(
+        draft,
+        [P2_UNIT],
+        { cause: "instruction", attributedTo: SPELL, onDeath: [hook] },
+        events,
+      );
     });
     expect(state.players.p2.base).toEqual([P2_UNIT]);
     expect(state.battlefields[0]!.units).toEqual([]);

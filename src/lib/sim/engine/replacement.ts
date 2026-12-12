@@ -49,7 +49,7 @@
  */
 
 import type { Draft } from "immer";
-import { executeKill, executeRecall, markDamage } from "./damage";
+import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import { gainPoints } from "./points";
 import { shuffle } from "./rng";
@@ -195,6 +195,8 @@ export const MAX_REPLACEMENT_DEPTH = 10;
 export interface PerformContext {
   /** Where executed events push the `GameEvent`s they produce, when given. */
   readonly events?: GameEvent[];
+  /** The death hooks a performed `kill` runs (`killUnits` sets them). */
+  readonly onDeath?: readonly DeathHook[];
 }
 
 /**
@@ -317,6 +319,7 @@ function execute(
         draft,
         { unit: event.unit, cause: event.cause, attributedTo: event.attributedTo },
         ctx.events,
+        ctx.onDeath,
       );
     case "recall":
       return executeRecall(draft, event.card, ctx.events);

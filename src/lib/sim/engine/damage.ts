@@ -10,8 +10,10 @@
  * - `healUnits` removes all damage from units (419).
  * - `killUnits` kills units by instruction (429.1) or for lethal damage
  *   (429.2, from the Cleanup), each through `perform(kill)`. Right before the
- *   unit leaves the board the `ON_DEATH_HOOKS` run, with the unit still there
- *   (429.1.a.1.b: Deathknell, Phase 3). A kill moves the unit from the board
+ *   unit leaves the board the death hooks run, with the unit still there
+ *   (429.1.a.1.b: Deathknell, Phase 3). They are data passed with the call
+ *   (`KillOptions.onDeath`, default `ON_DEATH_HOOKS`, empty), never a module
+ *   registry (#47); Phase 3 threads them from `EngineRules`. A kill moves the unit from the board
  *   to its owner's Trash; it is not a Move (429.3) and the unit becomes a new
  *   object (124).
  *
@@ -177,15 +179,17 @@ export interface Death {
 export type DeathHook = (draft: Draft<GameState>, death: Death, events?: GameEvent[]) => void;
 
 /**
- * The death hooks, in order. Empty: Deathknell (Phase 3) is added here. Only
- * the engine and its tests should change it.
+ * The default death hooks: none. Deathknell (Phase 3) comes in through
+ * `EngineRules` and reaches `killUnits` as `KillOptions.onDeath`.
  */
-export const ON_DEATH_HOOKS: DeathHook[] = [];
+export const ON_DEATH_HOOKS: readonly DeathHook[] = Object.freeze([]);
 
 export interface KillOptions {
   readonly cause: KillCause;
   /** The spell or ability that kills (429.5), or the source of the lethal damage. */
   readonly attributedTo: CardInstanceId | null;
+  /** The hooks to run before each unit leaves the board. Default `ON_DEATH_HOOKS`. */
+  readonly onDeath?: readonly DeathHook[];
 }
 
 /**
@@ -203,7 +207,7 @@ export function killUnits(
   events?: GameEvent[],
 ): ExecutedEvent[] {
   for (const id of ids) assertOnBoard(draft, id, "killUnits");
-  const ctx: PerformContext = { events };
+  const ctx: PerformContext = { events, onDeath: options.onDeath ?? ON_DEATH_HOOKS };
   const executed: ExecutedEvent[] = [];
   for (const unit of new Set(ids)) {
     if (!isOnBoard(draft, unit)) continue;
@@ -227,9 +231,10 @@ export function executeKill(
   draft: Draft<GameState>,
   death: Death,
   events?: GameEvent[],
+  onDeath: readonly DeathHook[] = ON_DEATH_HOOKS,
 ): CardInstanceId[] {
   if (!isOnBoard(draft, death.unit)) return [];
-  for (const hook of ON_DEATH_HOOKS) hook(draft, death, events);
+  for (const hook of onDeath) hook(draft, death, events);
   if (!isOnBoard(draft, death.unit)) {
     throw new InternalEngineError(`executeKill: a death hook moved ${death.unit}`);
   }
