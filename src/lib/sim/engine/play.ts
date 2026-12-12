@@ -18,8 +18,8 @@
  * never happened (358.5).
  *
  * Not here: targets (355.6–355.14) and cost modifiers (356.1–356.5), which
- * plug into the pipeline's hooks; "when you play me" effects (383.4.a),
- * tokens, Hide and playing to a battlefield by an effect's permission
+ * plug into the pipeline's hooks; "when you play me" effects (383.4.a,
+ * `dsl/triggers.ts`), tokens, Hide and playing to a battlefield by an effect's permission
  * (355.2.b).
  */
 
@@ -36,6 +36,7 @@ import {
 import { markCleanup } from "./cleanup";
 import type { ExecutorFrame } from "./dsl/interpreter";
 import { runSteps } from "./dsl/interpreter";
+import { prepareTrigger } from "./dsl/triggers";
 import {
   IllegalIntentError,
   InternalEngineError,
@@ -195,6 +196,8 @@ export interface PlayAbilityPayload {
  */
 const abilityHandler: ChainItemHandler = {
   resolvesImmediately: (_state, item) => item.origin === "add",
+  // 383.3.a–b: a trigger's "you may" and cost, when it is finalized.
+  prepare: (draft, item, ctx) => prepareTrigger(draft, item, ctx),
   resolve: (draft, item, ctx) => {
     const { defId } = item.payload as unknown as PlayAbilityPayload;
     const ability = definitionOf(ctx, defId).abilities?.find(

@@ -59,6 +59,8 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
       ...base(),
       kind: z.literal("triggered"),
       trigger: triggerConditionSchema,
+      optional: z.literal(true).optional(),
+      cost: costSchema.optional(),
       effect: stepSchema,
     }),
   ]),

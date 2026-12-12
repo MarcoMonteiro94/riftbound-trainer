@@ -684,6 +684,34 @@ export interface GameState {
    * by `abilityUseKey(source, abilityId)`. Emptied when a turn starts. Public.
    */
   readonly abilityUses: Readonly<Record<string, number>>;
+  /**
+   * Triggered abilities that triggered and wait to go on the chain (383.3),
+   * oldest first. They are put on the chain before anyone gains Priority
+   * (334–336), and never while an item resolves (402.2, 321): the Turn
+   * Player's first, each player ordering their own (383.3.d–383.3.d.1). Public.
+   */
+  readonly pendingTriggers: readonly PendingTrigger[];
+}
+
+/**
+ * A triggered ability that triggered (383.3) and waits in
+ * `GameState.pendingTriggers` to be put on the chain as a Pending item.
+ */
+export interface PendingTrigger {
+  /** Unique in the match (`tr<n>`, from `nextInstance`); the option of `orderItems`. */
+  readonly id: string;
+  /** Who controls the ability: its source's controller when it triggered (383.3.d). */
+  readonly controller: Seat;
+  /** The ability's source, by its id when it triggered (or, for a Play Effect, on the board). */
+  readonly sourceId: CardInstanceId;
+  /** The source's definition, which still names the ability if the source left. */
+  readonly defId: string;
+  readonly abilityId: string;
+  /**
+   * 383.4.a: a Play Effect ("when you play me") waits until the item of the
+   * card being played is Finalized, and then names the card where it went.
+   */
+  readonly afterItem?: ChainItemId;
 }
 
 /* ---------------------------------------------------------------- */

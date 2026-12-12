@@ -101,9 +101,9 @@ function runIntent(
   let events: GameEvent[] = [];
   const next = produce(state, (draft) => {
     events = reducer(draft, intent, { defs, rules, reject });
-    // 333–336: Outstanding Tasks run first, then FEPR finalizes Pending items
-    // and Priority goes to whoever the rules name.
-    events.push(...settleChain(draft, { defs, rules }));
+    // 333–336: Outstanding Tasks run first, then the triggers go on the chain,
+    // FEPR finalizes Pending items and Priority goes to whoever the rules name.
+    events.push(...settleChain(draft, { defs, rules, prior: { events, before: state } }));
     draft.seq += 1;
   });
   return { intent, state: next, events };

@@ -210,6 +210,7 @@ export function createGame(
     effects: [],
     nextTimestamp: 0,
     abilityUses: {},
+    pendingTriggers: [],
   };
 
   // 116: each player draws 4, in turn order.

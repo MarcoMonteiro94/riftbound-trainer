@@ -70,6 +70,13 @@ export interface ActivatedAbility extends AbilityBase {
 export interface TriggeredAbility extends AbilityBase {
   readonly kind: "triggered";
   readonly trigger: TriggerCondition;
+  /** 383.3.a: "you may" at its start, decided when it is finalized (`yesNo`). */
+  readonly optional?: true;
+  /**
+   * 383.3.b, 404.1.b: a cost at its start ("you may pay [1] to …"), its base
+   * cost, paid when it is finalized. Declining removes it (405.2: not a Counter).
+   */
+  readonly cost?: CostExpr;
   readonly effect: Step;
 }
 
