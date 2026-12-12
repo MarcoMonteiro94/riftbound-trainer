@@ -62,7 +62,7 @@ export function losePoints(
 
 /**
  * `seat` wins and the game ends now (195–196): the Outstanding Tasks and any
- * pending decision are discarded, since nothing happens after the end.
+ * pending decision are discarded and nobody holds Priority, since nothing happens after the end.
  * Returns the `gameEnded` event. Ending a finished game is an engine bug.
  */
 export function winGame(draft: Draft<GameState>, seat: Seat, reason: GameEndReason): GameEvent {
@@ -74,6 +74,8 @@ export function winGame(draft: Draft<GameState>, seat: Seat, reason: GameEndReas
   draft.status = { kind: "finished", winner: seat, reason };
   draft.pendingTasks = [];
   draft.pendingDecision = null;
+  // Nobody holds Priority in a finished game (`awardPriority` agrees).
+  draft.chain.priority = null;
   return { kind: "gameEnded", winner: seat, reason };
 }
 

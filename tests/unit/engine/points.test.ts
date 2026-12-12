@@ -114,6 +114,7 @@ describe("winGame (195–196)", () => {
     expect(state.status).toEqual({ kind: "finished", winner: "p2", reason: "victory" });
     expect(state.pendingTasks).toEqual([]);
     expect(state.pendingDecision).toBeNull();
+    expect(state.chain.priority).toBeNull();
     expect(out).toEqual({ kind: "gameEnded", winner: "p2", reason: "victory" });
   });
 
@@ -158,12 +159,14 @@ describe("victory in the Cleanup (323.1, 474)", () => {
 
   it("does not run the steps after victory, nor further Cleanups or Tasks (196)", () => {
     const later = vi.spyOn(CLEANUP_STEPS, "killLethalDamage");
+    const last = vi.spyOn(CLEANUP_STEPS, "startCombat");
     const { state, out } = on(withPoints(8, 3), (draft) => {
       markCleanup(draft, "boardChange");
       markCleanup(draft, "phaseTransition", { special: "ending" });
       return runTasks(draft, { defs: DEFS });
     });
     expect(later).not.toHaveBeenCalled();
+    expect(last).not.toHaveBeenCalled();
     expect(out.filter((event) => event.kind === "cleanup")).toHaveLength(1);
     expect(out.at(-1)).toEqual({ kind: "gameEnded", winner: "p1", reason: "victory" });
     expect(state.pendingTasks).toEqual([]);
