@@ -109,10 +109,14 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   let views = new Map<Seat, GameState>();
   const listeners = new Set<MatchListener>();
 
-  const commit = (next: GameState, nextLog: readonly LogEntry[]) => {
+  const commit = (
+    next: GameState,
+    nextLog: readonly LogEntry[],
+    nextEvents: readonly GameEvent[],
+  ) => {
     state = next;
     log = nextLog;
-    events = log.flatMap((entry) => entry.events);
+    events = nextEvents;
     views = new Map();
     version += 1;
     for (const listener of [...listeners]) listener();
@@ -149,7 +153,11 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
         throw error;
       }
       redoStack = [];
-      commit(result.state, [...log, { intent: result.intent, events: result.events }]);
+      commit(
+        result.state,
+        [...log, { intent: result.intent, events: result.events }],
+        [...events, ...result.events],
+      );
       return { ok: true };
     },
     getLog: () => log,
@@ -160,7 +168,12 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       const kept = log.slice(floor, cut).map((entry) => entry.intent);
       const rebuilt = apply(baseline.state, kept);
       redoStack = [...redoStack, log.slice(cut)];
-      commit(rebuilt.state, [...baseline.entries, ...rebuilt.entries]);
+      const nextLog = [...baseline.entries, ...rebuilt.entries];
+      commit(
+        rebuilt.state,
+        nextLog,
+        nextLog.flatMap((entry) => entry.events),
+      );
       return true;
     },
     redo() {
@@ -171,7 +184,11 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
         next.map((entry) => entry.intent),
       );
       redoStack = redoStack.slice(0, -1);
-      commit(reapplied.state, [...log, ...reapplied.entries]);
+      commit(
+        reapplied.state,
+        [...log, ...reapplied.entries],
+        [...events, ...reapplied.entries.flatMap((entry) => entry.events)],
+      );
       return true;
     },
     canUndo: () => undoPoint() >= 0,

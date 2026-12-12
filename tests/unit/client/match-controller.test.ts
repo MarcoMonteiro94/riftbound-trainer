@@ -136,7 +136,7 @@ describe("dispatch of an illegal intent", () => {
     step(controller, 5);
     controller.undo();
     expect(controller.canRedo()).toBe(true);
-    controller.dispatch({ type: "endTurn", seat: "p2" });
+    expect(controller.dispatch({ type: "endTurn", seat: "p2" })).toMatchObject({ ok: false });
     expect(controller.canRedo()).toBe(true);
   });
 });
@@ -183,6 +183,16 @@ describe("undo / redo", () => {
     // Redo brings back the human intent and the opponent's reply together.
     expect(controller.redo()).toBe(true);
     expect(controller.getLog().map((entry) => entry.intent.seat)).toEqual(["p1", "p2"]);
+  });
+
+  it("undo drops every opponent intent after the human one, not just the last intent", () => {
+    const controller = createMatchController({ ...OPTIONS, viewer: "p2" });
+    // p1 keeps, p2 keeps, p1 starts, then p1 acts in their turn: p2's keep is the cut.
+    const sent = step(controller, 4);
+    expect(sent.map((intent) => intent.seat)).toEqual(["p1", "p2", "p1", "p1"]);
+    expect(controller.undo()).toBe(true);
+    expect(controller.getLog()).toHaveLength(1);
+    expect(controller.canUndo()).toBe(false);
   });
 
   it("several undos walk back one human intent at a time, then redo walks forward", () => {
@@ -272,10 +282,9 @@ describe("getView", () => {
         .filter((card) => view.cards[card.id] !== undefined)
         .map((card) => card.defId),
     );
-    for (const defId of handDefs) {
-      if (visibleDefs.has(defId)) continue;
-      expect(text).not.toContain(`"${defId}"`);
-    }
+    const privateDefs = [...handDefs].filter((defId) => !visibleDefs.has(defId));
+    expect(privateDefs.length).toBeGreaterThan(0);
+    for (const defId of privateDefs) expect(text).not.toContain(`"${defId}"`);
   });
 
   it("is the projection of the current state and is cached until it changes", () => {

@@ -21,11 +21,14 @@ describe("scenarios", () => {
     expect(state.status.kind).toBe("playing");
     expect(state.turn.number).toBe(1);
     expect(state.turn.turnPlayer).toBe("p1");
+    expect(state.turn.phase).toBe("main");
   });
 
   it("opponent-turn gives the turn to p2", () => {
     const state = createScenarioController("opponent-turn").getState();
+    expect(state.turn.number).toBe(2);
     expect(state.turn.turnPlayer).toBe("p2");
+    expect(state.turn.phase).toBe("main");
   });
 
   it("isScenarioId narrows a query-string value", () => {
