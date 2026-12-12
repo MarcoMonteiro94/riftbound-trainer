@@ -11,6 +11,8 @@
  * - **Secret (hidden from everyone):** both Main Decks (108.4.e) and both
  *   Rune Decks (108.5.d), V's own included. The Main Deck size is public
  *   (108.4.d); the Rune Deck keeps its length in the projection too.
+ *   A private observation (`seenBy`) makes that object visible only to its
+ *   viewers until it receives a new id (124). Grants themselves stay private.
  * - **Private:** a hand is seen only by its owner (108.7.c); its size is
  *   public (108.7.e). A facedown card is seen only by its controller
  *   (107.3.f); the occupied Facedown Zone stays visible to both.
@@ -27,7 +29,8 @@
  *
  * ## Placeholders
  *
- * - A hidden zone keeps its length; its cards become **handles**
+ * - A hidden zone keeps its length; seen cards come first in id order (their
+ *   actual positions remain secret), and the rest become **handles**
  *   `?${owner}:${zone}:${index}`, `index` being the position in the zone. The
  *   zones are `mainDeck`, `runeDeck`, `hand` and `facedown.<battlefield>`.
  *   Handles are re-derived on every projection: a card that moves between
@@ -50,7 +53,7 @@
  *   projection is a view, not a state to step: `applyIntent` on it is not
  *   supported (minting would collide with a visible id and throw).
  *
- * The projection never shows a deck card's id. `createGame` still hands ids
+ * The projection never shows an unseen deck card's id. `createGame` still hands ids
  * out as a random permutation, so an id met elsewhere (in text, before a card
  * was drawn) is not tied to a deck position or a decklist slot either.
  *
@@ -60,7 +63,7 @@
  * `yesNo`) and its
  * continuation data (`resume`) to neither.
  *
- * Out of scope for now: deck searches and cards revealed by effects (Phase 3).
+ * Public reveal events and deck-search rules are separate from private observations.
  */
 
 import { IllegalIntentError } from "./errors";
@@ -91,6 +94,7 @@ interface HiddenZone {
   readonly controller: Seat;
   readonly cards: readonly CardInstanceId[];
   readonly handles: readonly CardInstanceId[];
+  readonly projected: readonly CardInstanceId[];
 }
 
 interface View {
@@ -113,14 +117,20 @@ const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 /** The zones `viewer` cannot see, in a fixed order. */
 function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
   const zones: HiddenZone[] = [];
-  const push = (owner: Seat, controller: Seat, zone: string, cards: readonly CardInstanceId[]) =>
+  const push = (owner: Seat, controller: Seat, zone: string, cards: readonly CardInstanceId[]) => {
+    const seen = cards.filter((id) => state.cards[id]?.seenBy?.includes(viewer)).sort(byId);
+    const hidden = cards.filter((id) => !state.cards[id]?.seenBy?.includes(viewer));
+    const handles = hidden.map((_, index) => handleOf(owner, zone, seen.length + index));
     zones.push({
       key: `${owner}:${zone}`,
       owner,
       controller,
-      cards,
-      handles: cards.map((_, index) => handleOf(owner, zone, index)),
+      cards: hidden,
+      handles,
+      // Knowing a card does not grant knowledge of its current deck position.
+      projected: [...seen, ...handles],
     });
+  };
   for (const owner of SEATS) {
     const player = state.players[owner];
     push(owner, owner, "mainDeck", player.mainDeck);
@@ -228,13 +238,20 @@ function mapCardIds(
 function projectPlayer(state: GameState, owner: Seat, view: View): PlayerZones {
   const player = state.players[owner];
   const zone = (name: string, real: readonly CardInstanceId[]) =>
-    view.zones.get(`${owner}:${name}`)?.handles ?? real;
+    view.zones.get(`${owner}:${name}`)?.projected ?? real;
   return {
     ...player,
     mainDeck: zone("mainDeck", player.mainDeck),
     runeDeck: zone("runeDeck", player.runeDeck),
     hand: zone("hand", player.hand),
   };
+}
+
+/** Visibility grants are server data, including on otherwise public cards. */
+function withoutSeenBy(card: CardInstance): CardInstance {
+  const copy = { ...card };
+  delete (copy as { seenBy?: readonly Seat[] }).seenBy;
+  return copy;
 }
 
 /** The real ids `viewer` may see in `state` (see the module header). */
@@ -253,7 +270,7 @@ export function projectState(state: GameState, viewer: Seat): GameState {
 
   const entries: [CardInstanceId, CardInstance][] = [...view.visible].map((cid) => [
     cid,
-    state.cards[cid]!,
+    withoutSeenBy(state.cards[cid]!),
   ]);
   for (const zone of view.zones.values()) {
     for (const handle of zone.handles) {
@@ -296,7 +313,7 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   const battlefields = state.battlefields.map((bf, index) => {
     if (bf.facedown === null) return bf;
     const hidden = view.zones.get(`${state.cards[bf.facedown]?.owner}:facedown.${index}`);
-    return hidden ? { ...bf, facedown: hidden.handles[0]! } : bf;
+    return hidden ? { ...bf, facedown: hidden.projected[0]! } : bf;
   });
 
   // A pending decision is public (who decides what, among how many); its
@@ -342,7 +359,7 @@ export function projectState(state: GameState, viewer: Seat): GameState {
  * the authenticated seat, not the one the intent claims.
  *
  * No handle resolves yet: every zone a seat can name a card in is either
- * visible to it or Secret (both decks, 108.4.e, 108.5.d), so a handle is
+ * visible to it (including privately seen cards) or Secret, so a handle is
  * always rejected. Relabelled references share the handle format and are not
  * positions, so when a later phase lets a seat pick from a hidden zone (deck
  * search, Phase 3) it needs its own positional namespace here.
