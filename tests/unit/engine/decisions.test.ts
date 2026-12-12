@@ -382,7 +382,7 @@ describe("chooseBattlefield", () => {
         units: [],
         gear: [],
         facedown: null,
-        showdown: null,
+        staged: { showdown: false, combat: false },
       });
     });
   }
