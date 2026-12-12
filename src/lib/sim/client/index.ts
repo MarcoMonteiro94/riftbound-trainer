@@ -6,3 +6,4 @@
 export * from "./match-controller";
 export * from "./scenarios";
 export * from "./auto-pay";
+export * from "./derive";
