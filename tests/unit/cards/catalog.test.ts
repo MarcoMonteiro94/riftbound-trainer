@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
-  CARD_CATALOG,
+  getCardCatalog,
   CARD_OVERRIDES,
   cardIdOf,
   catalogCardSchema,
@@ -15,11 +15,11 @@ forbidNetwork();
 describe("catalog.json (versioned snapshot)", () => {
   it("parses with z.array(catalogCardSchema)", () => {
     expect(() => z.array(catalogCardSchema).parse(catalogJson)).not.toThrow();
-    expect(CARD_CATALOG.length).toBeGreaterThan(900);
+    expect(getCardCatalog().length).toBeGreaterThan(900);
   });
 
   it("has one entry per canonical name, sorted by name", () => {
-    const names = CARD_CATALOG.map((card) => card.name);
+    const names = getCardCatalog().map((card) => card.name);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
     expect(names.some((name) => /\((Alternate Art|Overnumbered|Signature)\)/.test(name))).toBe(
@@ -33,13 +33,18 @@ describe("catalog.json (versioned snapshot)", () => {
     expect(ids).toEqual(expect.arrayContaining(["ogn-030-298", "ven-168-166"]));
   });
 
+  it("lists each printing (riftbound_id) in one entry only", () => {
+    const ids = getCardCatalog().flatMap((card) => card.prints.map((print) => print.riftbound_id));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it("gives every card a distinct definition id", () => {
-    const ids = CARD_CATALOG.map((card) => cardIdOf(card.name));
+    const ids = getCardCatalog().map((card) => cardIdOf(card.name));
     expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("lists Jinx - Rebel once, with its printings", () => {
-    expect(CARD_CATALOG.filter((card) => card.name === "Jinx - Rebel")).toHaveLength(1);
+    expect(getCardCatalog().filter((card) => card.name === "Jinx - Rebel")).toHaveLength(1);
     const ids = findCatalogCard("Jinx - Rebel")?.prints.map((print) => print.riftbound_id);
     expect(ids).toEqual(expect.arrayContaining(["ogn-202-298", "pr-202-298", "opp-202-298"]));
   });
@@ -72,7 +77,7 @@ describe("catalog.json (versioned snapshot)", () => {
   });
 
   it("only has the six Basic Runes as runes (164.1)", () => {
-    const runes = CARD_CATALOG.filter((card) => card.type === "rune");
+    const runes = getCardCatalog().filter((card) => card.type === "rune");
     expect(runes.map((card) => card.name).sort()).toEqual([
       "Body Rune",
       "Calm Rune",
@@ -85,7 +90,7 @@ describe("catalog.json (versioned snapshot)", () => {
   });
 
   it("marks the Power cost unverified exactly on cards with several domains and Power", () => {
-    for (const card of CARD_CATALOG) {
+    for (const card of getCardCatalog()) {
       const expected = card.powerCount === 0 || card.domains.length === 1;
       expect(card.powerCostVerified, card.name).toBe(expected);
     }

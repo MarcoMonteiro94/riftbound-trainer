@@ -329,13 +329,6 @@
       {
         "riftbound_id": "ven-021a-166",
         "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-021a-166",
-        "set": "VEN",
         "alternateArt": true,
         "overnumbered": false,
         "signature": false
@@ -392,13 +385,6 @@
     "prints": [
       {
         "riftbound_id": "ven-038-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-038a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -681,13 +667,6 @@
     "prints": [
       {
         "riftbound_id": "ven-136-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-136a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -2860,37 +2839,6 @@
     ]
   },
   {
-    "name": "Butcher of the Sands",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["fury", "body"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Renekton"],
-    "rulesText": [
-      "[Reaction][>] :rb_rune_rainbow::rb_rune_rainbow:, :rb_exhaust:: [Add] :rb_energy_2:. Spend this Energy only to play units or activated abilities of units."
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-141-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-190-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
     "name": "Caitlyn - Patrolling",
     "type": "unit",
     "supertype": "champion",
@@ -4144,37 +4092,6 @@
     ]
   },
   {
-    "name": "Curator of the Sands",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["calm", "mind"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Nasus"],
-    "rulesText": [
-      "When you play a unit, gear, or activated ability with Energy cost :rb_energy_7: or more, you may exhaust me to ready up to 2 runes."
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-145-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-192-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
     "name": "Cursed Sarcophagus",
     "type": "gear",
     "supertype": null,
@@ -4853,39 +4770,6 @@
     "prints": [
       {
         "riftbound_id": "ven-131-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
-    "name": "Defender of Tomorrow",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["mind", "body"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Jayce"],
-    "rulesText": [
-      "[Empower] :rb_energy_2::rb_rune_rainbow::rb_rune_rainbow: (:rb_energy_2::rb_rune_rainbow::rb_rune_rainbow:: Empower me. Use only if not Empowered.)",
-      ":rb_energy_1:, :rb_exhaust:: Ready a gear.",
-      "[Empowered][>] :rb_energy_1:, :rb_exhaust:: Ready 2 gear."
-    ],
-    "printedKeywords": [{ "name": "Empower" }, { "name": "Empowered" }],
-    "prints": [
-      {
-        "riftbound_id": "ven-149-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-194-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -6557,37 +6441,6 @@
     ]
   },
   {
-    "name": "Eye of Twilight",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["calm", "order"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Shen"],
-    "rulesText": [
-      "[Action][>] :rb_exhaust:: Give a friendly unit [Tank] this turn. (It must be assigned combat damage first.)"
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-147-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-193-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
     "name": "Eye of the Herald",
     "type": "gear",
     "supertype": null,
@@ -8034,13 +7887,6 @@
         "riftbound_id": "ven-181-166",
         "set": "VEN",
         "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-181-166",
-        "set": "VEN",
-        "alternateArt": false,
         "overnumbered": true,
         "signature": false
       }
@@ -8159,7 +8005,10 @@
     "might": 5,
     "tags": ["Elite", "Garen", "Demacia"],
     "rulesText": ["[Assault 2], [Shield 2] (+2 :rb_might: while I'm an attacker or defender.)"],
-    "printedKeywords": [{ "name": "Assault", "value": 2 }],
+    "printedKeywords": [
+      { "name": "Assault", "value": 2 },
+      { "name": "Shield", "value": 2 }
+    ],
     "prints": [
       {
         "riftbound_id": "ogs-007-024",
@@ -8947,38 +8796,6 @@
     ]
   },
   {
-    "name": "Heart of the Tempest",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["order", "chaos"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Yordle", "Kennen"],
-    "rulesText": [
-      "When you play a card from anywhere other than your hand, empower me.",
-      "[Action][>] Disempower me, :rb_exhaust:: Give a unit [Assault 2] this turn. (+2 :rb_might: while it's an attacker.)"
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-155-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-197-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
     "name": "Heedless Resurrection",
     "type": "spell",
     "supertype": null,
@@ -9660,13 +9477,6 @@
     "prints": [
       {
         "riftbound_id": "ven-109-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-182-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -10410,13 +10220,6 @@
       {
         "riftbound_id": "ven-068a-166",
         "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-068a-166",
-        "set": "VEN",
         "alternateArt": true,
         "overnumbered": false,
         "signature": false
@@ -10446,6 +10249,13 @@
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
+      },
+      {
+        "riftbound_id": "ven-194-166",
+        "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
       }
     ]
   },
@@ -10469,13 +10279,6 @@
     "prints": [
       {
         "riftbound_id": "ven-088-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-088a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -10684,13 +10487,6 @@
         "riftbound_id": "ogn-030a-298",
         "set": "OGN",
         "alternateArt": true,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-168-166",
-        "set": "VEN",
-        "alternateArt": false,
         "overnumbered": false,
         "signature": false
       },
@@ -11179,6 +10975,38 @@
     ]
   },
   {
+    "name": "Kennen - Heart of the Tempest",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["order", "chaos"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "tags": ["Yordle", "Kennen"],
+    "rulesText": [
+      "When you play a card from anywhere other than your hand, empower me.",
+      "[Action][>] Disempower me, :rb_exhaust:: Give a unit [Assault 2] this turn. (+2 :rb_might: while it's an attacker.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "ven-155-166",
+        "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "ven-197-166",
+        "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Kennen - Keeper of Balance",
     "type": "unit",
     "supertype": "champion",
@@ -11197,13 +11025,6 @@
     "prints": [
       {
         "riftbound_id": "ven-135-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-135a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -13225,70 +13046,6 @@
     ]
   },
   {
-    "name": "Master of Shadows",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["fury", "chaos"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Zed"],
-    "rulesText": [
-      "When you banish a card you own, empower me. (I become Empowered if I'm not already.)",
-      "[Action][>] Disempower me, :rb_exhaust:: Discard 1, then draw 1."
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-143-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-191-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
-    "name": "Matriarch of War",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["body", "order"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Ambessa"],
-    "rulesText": [
-      "When you empower something else, empower me. (I become Empowered if I'm not already.)",
-      "Disempower me, :rb_rune_rainbow:, :rb_exhaust:: Ready a unit."
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-153-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-196-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
     "name": "Meditation",
     "type": "spell",
     "supertype": null,
@@ -13385,13 +13142,6 @@
       {
         "riftbound_id": "ven-110a-166",
         "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-110a-166",
-        "set": "VEN",
         "alternateArt": true,
         "overnumbered": false,
         "signature": false
@@ -13424,13 +13174,6 @@
     "prints": [
       {
         "riftbound_id": "ven-069-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-069a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -14338,13 +14081,6 @@
       {
         "riftbound_id": "ven-046a-166",
         "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-046a-166",
-        "set": "VEN",
         "alternateArt": true,
         "overnumbered": false,
         "signature": false
@@ -14397,13 +14133,6 @@
     "prints": [
       {
         "riftbound_id": "ven-063-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-063a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -17267,13 +16996,6 @@
       {
         "riftbound_id": "ven-019a-166",
         "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-019a-166",
-        "set": "VEN",
         "alternateArt": true,
         "overnumbered": false,
         "signature": false
@@ -17854,38 +17576,6 @@
       {
         "riftbound_id": "sfd-216-221",
         "set": "SFD",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
-    "name": "Rogue Assassin",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["fury", "calm"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Akali"],
-    "rulesText": [
-      "[Empower] :rb_energy_3::rb_rune_rainbow: (:rb_energy_3::rb_rune_rainbow:: Empower this. Use only if not Empowered.)",
-      "[Action][>] :rb_exhaust:: If it's your turn, move a friendly unit in a showdown to base and if I'm [Empowered], ready it."
-    ],
-    "printedKeywords": [{ "name": "Empower" }],
-    "prints": [
-      {
-        "riftbound_id": "ven-139-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-189-166",
-        "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -19422,13 +19112,6 @@
       {
         "riftbound_id": "ven-138a-166",
         "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-138a-166",
-        "set": "VEN",
         "alternateArt": true,
         "overnumbered": false,
         "signature": false
@@ -19450,13 +19133,6 @@
     "prints": [
       {
         "riftbound_id": "ven-042-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-042a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
@@ -20349,38 +20025,6 @@
       {
         "riftbound_id": "unl-039-219",
         "set": "UNL",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      }
-    ]
-  },
-  {
-    "name": "Soul's Reflection",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["mind", "chaos"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Mel"],
-    "rulesText": [
-      "When you empower something else, empower me. (I become Empowered if I'm not already.)",
-      "Disempower me, :rb_exhaust:: Give a unit at a battlefield -2 :rb_might: this turn."
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-151-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-195-166",
-        "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -25118,38 +24762,6 @@
     ]
   },
   {
-    "name": "Yordle, Kennen - Heart of the Tempest",
-    "type": "legend",
-    "supertype": null,
-    "domains": ["order", "chaos"],
-    "energyCost": null,
-    "powerCount": 0,
-    "powerCostVerified": true,
-    "might": null,
-    "tags": ["Yordle", "Kennen"],
-    "rulesText": [
-      "When you play a card from anywhere other than your hand, empower me.",
-      "[Action][>] Disempower me, :rb_exhaust:: Give a unit [Assault 2] this turn. (+2 :rb_might: while it's an attacker.)"
-    ],
-    "printedKeywords": [],
-    "prints": [
-      {
-        "riftbound_id": "ven-155-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-197-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": true,
-        "signature": false
-      }
-    ]
-  },
-  {
     "name": "Yuumi - Magical Cat",
     "type": "unit",
     "supertype": "champion",
@@ -25275,21 +24887,7 @@
       {
         "riftbound_id": "ven-023a-166",
         "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-023a-166",
-        "set": "VEN",
         "alternateArt": true,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-169-166",
-        "set": "VEN",
-        "alternateArt": false,
         "overnumbered": false,
         "signature": false
       },
@@ -25352,13 +24950,6 @@
     "prints": [
       {
         "riftbound_id": "ven-112-166",
-        "set": "VEN",
-        "alternateArt": false,
-        "overnumbered": false,
-        "signature": false
-      },
-      {
-        "riftbound_id": "ven-112a-166",
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,

@@ -94,10 +94,16 @@ const PRINT_SUFFIX =
  * - "Jinx - Rebel (Alternate Art)" → "Jinx - Rebel";
  * - "Recruit (271) // Buff" → "Recruit // Buff";
  * - a Champion printed as "Jinx, Demolitionist" (the VEN style) → "Jinx - Demolitionist",
- *   the style of the other sets, so a reprint is the same name (deck limits count by name).
+ *   the style of the other sets, so a reprint is the same name (deck limits count by name);
+ * - "Yordle, Kennen - Heart of the Tempest" (a tag glued to the name) → "Kennen - Heart of the Tempest".
  */
 export function canonicalName(name: string, supertype: string | null = null): string {
-  const bare = name.replace(PRINT_SUFFIX, "").replace(/\s+/g, " ").trim();
+  const bare = name
+    .replace(PRINT_SUFFIX, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    // A tag the API glued in front: "Yordle, Kennen - Heart of the Tempest".
+    .replace(/^[^,-]+, (?=[^,]+ - )/, "");
   if (supertype === "Champion" && !bare.includes(" - ")) return bare.replace(", ", " - ");
   return bare;
 }
@@ -157,20 +163,29 @@ export function parsePrintedKeywords(rulesText: readonly string[]): PrintedKeywo
   const found: PrintedKeyword[] = [];
   const seen = new Set<string>();
   for (const line of rulesText) {
-    const match = /^\[([^\]]+)\](\[>\])?/.exec(line);
-    if (match === null) continue;
-    const [, token = "", arrow] = match;
-    const parsed = /^(.+?)(?:\s+(\d+))?$/.exec(token.trim());
-    if (parsed === null) continue;
-    const [, name = "", value] = parsed;
-    if (!Object.hasOwn(PRINTED_KEYWORDS, name)) continue;
-    if ((name === "Action" || name === "Reaction") && arrow !== undefined) continue;
-    const keyword: PrintedKeyword =
-      value === undefined ? { name } : { name, value: Number.parseInt(value, 10) };
-    const key = JSON.stringify(keyword);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    found.push(keyword);
+    // A run of keywords at the start of the line ("[Assault 2], [Shield 2]"),
+    // up to the first word that is not a keyword or the first "[>]".
+    let rest = line;
+    for (;;) {
+      const match = /^\[([^\]]+)\](\[>\])?(?:,\s*|\s+)?/.exec(rest);
+      if (match === null) break;
+      const [whole, token = "", arrow] = match;
+      const parsed = /^(.+?)(?:\s+(\d+))?$/.exec(token.trim());
+      const [, name = "", value] = parsed ?? [];
+      if (!Object.hasOwn(PRINTED_KEYWORDS, name)) break;
+      const timesAnAbility = (name === "Action" || name === "Reaction") && arrow !== undefined;
+      if (!timesAnAbility) {
+        const keyword: PrintedKeyword =
+          value === undefined ? { name } : { name, value: Number.parseInt(value, 10) };
+        const key = JSON.stringify(keyword);
+        if (!seen.has(key)) {
+          seen.add(key);
+          found.push(keyword);
+        }
+      }
+      if (arrow !== undefined) break;
+      rest = rest.slice(whole.length);
+    }
   }
   return found;
 }
@@ -257,10 +272,22 @@ function toCatalogCard(name: string, primary: RiftcodexCard, cards: RiftcodexCar
   const powerCount = primary.attributes.power ?? 0;
   const rulesText = parseRulesText(primary.text.rich);
   const tags = [...new Set([primary, ...cards].flatMap((card) => card.tags ?? []))];
+  // One print per riftbound_id: the API repeats some rows with different flags.
   const prints = new Map<string, CardPrint>();
   for (const card of cards) {
     const print = printOf(card);
-    prints.set(JSON.stringify(print), print);
+    const seen = prints.get(print.riftbound_id);
+    prints.set(
+      print.riftbound_id,
+      seen === undefined
+        ? print
+        : {
+            ...seen,
+            alternateArt: seen.alternateArt || print.alternateArt,
+            overnumbered: seen.overnumbered || print.overnumbered,
+            signature: seen.signature || print.signature,
+          },
+    );
   }
   const supertype = primary.classification.supertype;
   return catalogCardSchema.parse({
@@ -275,12 +302,57 @@ function toCatalogCard(name: string, primary: RiftcodexCard, cards: RiftcodexCar
     tags,
     rulesText,
     printedKeywords: parsePrintedKeywords(rulesText),
-    prints: [...prints.values()].sort(
-      (a, b) =>
-        a.riftbound_id.localeCompare(b.riftbound_id) ||
-        JSON.stringify(a).localeCompare(JSON.stringify(b)),
-    ),
+    prints: [...prints.values()].sort((a, b) => a.riftbound_id.localeCompare(b.riftbound_id)),
   });
+}
+
+/**
+ * Groups the printings of each card. Printings with the same canonical name
+ * are one card, and so are names that share a riftbound_id: the API lists
+ * some VEN Legends both as "Akali - Rogue Assassin" and "Rogue Assassin".
+ * The group takes the name with the champion ("X - Y"), else the longest.
+ */
+function groupPrintings(items: readonly RiftcodexCard[]): Map<string, RiftcodexCard[]> {
+  const parent = new Map<string, string>();
+  const find = (name: string): string => {
+    let root = name;
+    while (parent.get(root) !== root) root = parent.get(root) ?? root;
+    parent.set(name, root);
+    return root;
+  };
+  const byId = new Map<string, string>();
+  for (const item of items) {
+    const name = nameOf(item);
+    if (!parent.has(name)) parent.set(name, name);
+    const other = byId.get(item.riftbound_id);
+    if (other === undefined) byId.set(item.riftbound_id, name);
+    else parent.set(find(name), find(other));
+  }
+
+  const members = new Map<string, Set<string>>();
+  for (const name of parent.keys()) {
+    const root = find(name);
+    members.set(root, (members.get(root) ?? new Set()).add(name));
+  }
+  const groupName = new Map<string, string>();
+  for (const names of members.values()) {
+    const [best = ""] = [...names].sort(
+      (a, b) =>
+        Number(b.includes(" - ")) - Number(a.includes(" - ")) ||
+        b.length - a.length ||
+        a.localeCompare(b),
+    );
+    for (const name of names) groupName.set(name, best);
+  }
+
+  const groups = new Map<string, RiftcodexCard[]>();
+  for (const item of items) {
+    const name = groupName.get(nameOf(item)) ?? nameOf(item);
+    const group = groups.get(name);
+    if (group === undefined) groups.set(name, [item]);
+    else group.push(item);
+  }
+  return groups;
 }
 
 export interface CatalogBuild {
@@ -299,13 +371,7 @@ export function buildCatalog(
   items: readonly RiftcodexCard[],
   overrides: Pick<CardOverrides, "textSource">,
 ): CatalogBuild {
-  const groups = new Map<string, RiftcodexCard[]>();
-  for (const item of items) {
-    const name = nameOf(item);
-    const group = groups.get(name);
-    if (group === undefined) groups.set(name, [item]);
-    else group.push(item);
-  }
+  const groups = groupPrintings(items);
 
   const cards: CatalogCard[] = [];
   const errors: string[] = [];

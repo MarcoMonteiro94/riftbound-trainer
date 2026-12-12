@@ -26,17 +26,20 @@ export class CardCatalogError extends Error {
 export function cardIdOf(name: string): string {
   return name
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
 
-/** Timing from the printed [Action] / [Reaction] (806, 813); Reaction is the wider one. */
+/**
+ * Timing from the printed [Action] / [Reaction] (806, 813); Reaction is the
+ * wider one (813.2), and Quick-Draw has Reaction (819.1.b).
+ */
 export function timingOf(card: CatalogCard): CardTiming | undefined {
   const names = new Set(card.printedKeywords.map((keyword) => keyword.name));
-  if (names.has("Reaction")) return "reaction";
+  if (names.has("Reaction") || names.has("Quick-Draw")) return "reaction";
   if (names.has("Action")) return "action";
   return undefined;
 }

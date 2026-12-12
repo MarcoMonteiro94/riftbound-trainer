@@ -89,6 +89,7 @@ describe("toCardDefinition", () => {
     const spells = [catalogCard("Acceptable Losses"), catalogCard("Janna - Savior")];
     expect(spells.map((card) => toCardDefinition(card).timing)).toEqual(["action", "reaction"]);
     expect(toCardDefinition(catalogCard("Jinx - Rebel"))).not.toHaveProperty("timing");
+    expect(toCardDefinition(catalogCard("Cloth Armor")).timing).toBe("reaction"); // Quick-Draw, 819.1.b
     const divining = catalogCard("Divining Shells");
     expect(divining.rulesText.some((line) => line.startsWith("[Action][>]"))).toBe(true);
     expect(toCardDefinition(divining)).not.toHaveProperty("timing");
@@ -101,8 +102,8 @@ describe("toCardDefinition", () => {
   });
 
   it("converts every verified card in the catalog", async () => {
-    const { CARD_CATALOG } = await import("@/lib/sim/cards");
-    const verified = CARD_CATALOG.filter((card) => card.powerCostVerified);
+    const { getCardCatalog } = await import("@/lib/sim/cards");
+    const verified = getCardCatalog().filter((card) => card.powerCostVerified);
     for (const card of verified) {
       const definition = toCardDefinition(card);
       expect(definition.powerCost).toHaveLength(card.powerCount);

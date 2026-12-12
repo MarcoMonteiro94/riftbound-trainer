@@ -76,6 +76,16 @@ describe("parsePrintedKeywords", () => {
     ).toEqual([{ name: "Assault", value: 2 }, { name: "Assault" }, { name: "Level", value: 6 }]);
   });
 
+  it("reads several keywords printed on one line", () => {
+    expect(parsePrintedKeywords(["[Assault 2], [Shield 2] (+2 :rb_might:.)"])).toEqual([
+      { name: "Assault", value: 2 },
+      { name: "Shield", value: 2 },
+    ]);
+    expect(parsePrintedKeywords(["[Empowered][>][>>][Deathknell][>] Draw 1."])).toEqual([
+      { name: "Empowered" },
+    ]);
+  });
+
   it("ignores bracketed terms, references inside a sentence and list items", () => {
     expect(
       parsePrintedKeywords([
@@ -147,6 +157,35 @@ describe("buildCatalog on the recorded page", () => {
       rulesText: [],
     });
     expect(card("Daisy!").powerCostVerified).toBe(false);
+  });
+
+  it('merges a VEN Champion printed as "Name, Title" with its other printings', () => {
+    const names = build().cards.map((entry) => entry.name);
+    expect(names).not.toContain("Jinx, Demolitionist");
+    expect(card("Jinx - Demolitionist").prints.map((print) => print.riftbound_id)).toEqual([
+      "ogn-030-298",
+      "ogn-030a-298",
+      "ven-168-166",
+    ]);
+  });
+
+  it("merges names that share a riftbound_id, keeping the champion's name", () => {
+    const names = build().cards.map((entry) => entry.name);
+    expect(names).not.toContain("Rogue Assassin");
+    expect(card("Akali - Rogue Assassin").prints.map((print) => print.riftbound_id)).toEqual([
+      "ven-139-166",
+      "ven-189-166",
+    ]);
+  });
+
+  it("keeps one print per riftbound_id, joining the flags of repeated rows", () => {
+    const jinx = card("Jinx - Demolitionist").prints.find(
+      (print) => print.riftbound_id === "ven-168-166",
+    );
+    expect(jinx?.overnumbered).toBe(true);
+    expect(
+      card("Fury Rune").prints.filter((print) => print.riftbound_id === "ven-r01"),
+    ).toHaveLength(1);
   });
 
   it("lists printings that disagree on text as an error", () => {
