@@ -31,6 +31,7 @@ export * from "./play";
 export * from "./rules";
 export * from "./dsl";
 export * from "./decisions";
+export * from "./combat";
 export {
   SHOWDOWN_HOOKS,
   START_SHOWDOWN,

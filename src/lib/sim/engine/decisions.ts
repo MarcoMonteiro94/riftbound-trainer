@@ -20,6 +20,7 @@
 
 import type { Draft } from "immer";
 import { z } from "zod";
+import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
 import { cardInstanceIdSchema } from "./intents";
 import {
@@ -38,6 +39,8 @@ export interface DecisionContext {
   readonly defs: CardDefinitionMap;
   /** Where the continuation pushes the events it produces. */
   readonly events: GameEvent[];
+  /** The rules of this call; `DEFAULT_RULES` when absent. */
+  readonly rules?: EngineRules;
 }
 
 export interface ResumeContext extends DecisionContext {

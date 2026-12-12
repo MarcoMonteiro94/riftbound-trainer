@@ -94,7 +94,7 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, rules, re
     reject("not_your_turn", `The First Player, ${draft.turn.firstPlayer}, starts the game`);
   }
   const events: GameEvent[] = [];
-  startFirstTurn(draft, { defs, effectProviders: rules.effectProviders, events });
+  startFirstTurn(draft, { defs, effectProviders: rules.effectProviders, events, rules });
   return events;
 };
 
@@ -119,7 +119,7 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject
   }
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
-  endMainPhase(draft, { defs, effectProviders: rules.effectProviders, events });
+  endMainPhase(draft, { defs, effectProviders: rules.effectProviders, events, rules });
   return events;
 };
 
@@ -129,7 +129,7 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject
  * Cleanup follows: the state goes back to Neutral Open (319.1) and the points
  * of a Conquer are checked for victory (323.1).
  */
-export const passFocus: Reducer<"passFocus"> = (draft, intent, { defs, reject }) => {
+export const passFocus: Reducer<"passFocus"> = (draft, intent, { defs, rules, reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   const showdown = draft.showdown;
   if (showdown === null) return reject("no_focus", "There is no Showdown, so no Focus to pass");
@@ -141,8 +141,10 @@ export const passFocus: Reducer<"passFocus"> = (draft, intent, { defs, reject })
   }
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
-  passShowdownFocus(draft, intent.seat, { defs, events });
-  if (draft.showdown === null) markCleanup(draft, "openClosedTransition");
+  // The Showdown closed (348): it ended, or a Combat went on to its Damage Step (348.1).
+  if (passShowdownFocus(draft, intent.seat, { defs, events, rules })) {
+    markCleanup(draft, "openClosedTransition");
+  }
   return events;
 };
 
@@ -173,7 +175,7 @@ export const passPriority: Reducer<"passPriority"> = (draft, intent, { defs, rul
  * the kind's `resume` continues the Task that asked. The queued Tasks run
  * again afterwards, in `settleChain`.
  */
-export const decide: Reducer<"decide"> = (draft, intent, { defs, reject }) => {
+export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }) => {
   const decision = draft.pendingDecision as GameState["pendingDecision"];
   if (decision === null) return reject("no_pending_decision", "There is no decision to answer");
   if (intent.seat !== decision.seat) {
@@ -193,7 +195,7 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, reject }) => {
   const events: GameEvent[] = [
     { kind: "decided", id: answered.id, seat: answered.seat, decision: answered.kind },
   ];
-  kind.resume(draft, parsed.data, { defs, events, decision: answered });
+  kind.resume(draft, parsed.data, { defs, events, rules, decision: answered });
   return events;
 };
 

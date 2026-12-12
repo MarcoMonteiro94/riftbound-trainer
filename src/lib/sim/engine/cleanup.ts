@@ -9,8 +9,8 @@
  * resolving (`GameState.resolving`), no Cleanup happens: it waits (321).
  *
  * Each step is a function `(draft, ctx) => changed`. The Showdown steps (6
- * and 9) live in `showdown.ts`; the ones that need Combat are named no-ops
- * here, filled by later issues. They live in exported objects (`CLEANUP_STEPS`,
+ * and 9) live in `showdown.ts`, the Combat ones (2, 7, 10 and the Combat
+ * Special Cleanup's 3d) in `combat.ts`. They live in exported objects (`CLEANUP_STEPS`,
  * `ENDING_CLEANUP_STEPS`, `COMBAT_CLEANUP_STEPS`) and are always called through them, so tests can
  * replace a step; nothing outside the engine and its tests should patch them.
  *
@@ -20,6 +20,8 @@
  */
 
 import type { Draft } from "immer";
+import type { EngineRules } from "./chain";
+import { combatDesignations, recallAttackers, stageCombats, startCombat } from "./combat";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
 import {
@@ -55,6 +57,8 @@ export interface CleanupContext {
   readonly effectProviders?: readonly EffectProvider[];
   /** Where steps push the events they produce. */
   readonly events: GameEvent[];
+  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
+  readonly rules?: EngineRules;
 }
 
 /** One Cleanup step. Returns whether it changed the game state. */
@@ -90,6 +94,8 @@ export interface RunTasksContext {
   readonly defs: CardDefinitionMap;
   /** `EngineRules.effectProviders`; none when absent. */
   readonly effectProviders?: readonly EffectProvider[];
+  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
+  readonly rules?: EngineRules;
 }
 
 /**
@@ -101,7 +107,7 @@ export interface RunTasksContext {
  */
 export function runTasks(
   draft: Draft<GameState>,
-  { defs, effectProviders }: RunTasksContext,
+  { defs, effectProviders, rules }: RunTasksContext,
 ): GameEvent[] {
   const events: GameEvent[] = [];
   let iterations = 0;
@@ -122,7 +128,11 @@ export function runTasks(
       );
     }
     events.push({ kind: "cleanup", special: task.special, reasons: [...task.reasons] });
-    cleanup(draft, { defs, effectProviders, events }, { special: task.special ?? undefined });
+    cleanup(
+      draft,
+      { defs, effectProviders, events, rules },
+      { special: task.special ?? undefined },
+    );
   }
   // 196: nothing happens after the end of the game.
   if (draft.status.kind === "finished") draft.pendingTasks = [];
@@ -247,11 +257,6 @@ function victory(draft: Draft<GameState>, { events }: CleanupContext): boolean {
   return true;
 }
 
-/** 323.2, step 2: assign or remove Attacker/Defender during a Combat. Phase 2. */
-function combatDesignations(): boolean {
-  return false;
-}
-
 /**
  * 323.4, step 3a: every unit with lethal damage (142.4.b) is killed (429.2)
  * through `killUnits`, into its owner's Trash (124: a new object). All lethal
@@ -346,11 +351,6 @@ function recallAndRemoveHidden(draft: Draft<GameState>, { events }: CleanupConte
   return recalls.length > 0 || hiddenRemoved;
 }
 
-/** 323.8–323.9, steps 7 and 7a: stage (or unstage) a Combat at Contested battlefields. Phase 2. */
-function stageCombats(): boolean {
-  return false;
-}
-
 /**
  * 323.10, step 8 (190.3.b.1): remove Contested from each battlefield where
  * the player who applied it controls no units and no Showdown or Combat is
@@ -374,14 +374,10 @@ function removeContested(draft: Draft<GameState>): boolean {
   return changed;
 }
 
-/** 323.12–323.13, steps 10 and 10a: start a staged Combat, or turn a Showdown into one. Phase 2. */
-function startCombat(): boolean {
-  return false;
-}
-
 /** The steps of a normal Cleanup (323), called in this order. */
 export const CLEANUP_STEPS = {
   victory,
+  /** 323.2, step 2 (`combat.ts`). */
   combatDesignations,
   killLethalDamage,
   removeStaleEffects,
@@ -389,10 +385,12 @@ export const CLEANUP_STEPS = {
   recallAndRemoveHidden,
   /** 323.7, step 6 (`showdown.ts`). */
   stageShowdowns,
+  /** 323.8–323.9, steps 7 and 7a (`combat.ts`). */
   stageCombats,
   removeContested,
   /** 323.11, step 9 (`showdown.ts`). */
   startShowdown,
+  /** 323.12–323.13, steps 10 and 10a (`combat.ts`). */
   startCombat,
 } satisfies Record<string, CleanupStep>;
 
@@ -433,17 +431,10 @@ export const ENDING_CLEANUP_STEPS = {
 /*  Extra steps of the Combat Special Cleanup (468.1.a)             */
 /* ---------------------------------------------------------------- */
 
-/**
- * 468.1.a.2, step 3d: recall the Attackers present at the battlefield if
- * Defenders are still there. Phase 2 (Combat).
- */
-function recallAttackers(): boolean {
-  return false;
-}
-
 /** The steps the Combat Special Cleanup inserts after 3a (468.1.a), in this order. */
 export const COMBAT_CLEANUP_STEPS = {
   /** 468.1.a.1, step 3c: heal all units. */
   healUnits,
+  /** 468.1.a.2, step 3d (`combat.ts`). */
   recallAttackers,
 } satisfies Record<string, CleanupStep>;

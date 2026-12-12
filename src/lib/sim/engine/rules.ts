@@ -7,6 +7,7 @@
  * the intent and this context, never on import order or on earlier calls.
  */
 
+import { DEFAULT_COMBAT_RULES, type CombatRules } from "./combat";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
@@ -20,6 +21,7 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   resolveSpell: noSpellEffect,
   itemTypes: PLAY_ITEM_TYPES,
   effectProviders: Object.freeze([]),
+  combat: DEFAULT_COMBAT_RULES,
 });
 
 export interface EngineRulesInput {
@@ -28,6 +30,8 @@ export interface EngineRulesInput {
   readonly itemTypes?: Readonly<Record<string, ChainItemHandler>>;
   /** The passive-effect providers (`layers.ts`), in order. */
   readonly effectProviders?: readonly EffectProvider[];
+  /** Combat hooks to replace; the others stay no-ops. */
+  readonly combat?: Partial<CombatRules>;
 }
 
 /** The default rules with `input` on top. Replacing a built-in item type is an engine bug. */
@@ -42,5 +46,10 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
     resolveSpell: input.resolveSpell ?? noSpellEffect,
     itemTypes: Object.freeze({ ...PLAY_ITEM_TYPES, ...extra }),
     effectProviders: Object.freeze([...(input.effectProviders ?? [])]),
+    combat: Object.freeze({
+      start: input.combat?.start ?? DEFAULT_COMBAT_RULES.start,
+      designated: input.combat?.designated ?? DEFAULT_COMBAT_RULES.designated,
+      damage: input.combat?.damage ?? DEFAULT_COMBAT_RULES.damage,
+    }),
   });
 }
