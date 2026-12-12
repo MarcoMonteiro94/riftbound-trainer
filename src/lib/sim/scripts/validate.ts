@@ -99,7 +99,15 @@ class Checker {
         this.step(scope, ability.instead, `${path}.instead`, { inEffect: false });
         return;
       case "activated": {
+        this.reads(scope, ability.condition, `${path}.condition`);
         const inner = this.cost(scope, ability.cost, `${path}.cost`);
+        // 204.1.b: an alternative Base Cost may not bind what the effect reads,
+        // since the effect is checked once, after `cost`.
+        ability.alternativeCosts?.forEach((cost, i) => {
+          const path_ = `${path}.alternativeCosts.${i}`;
+          this.cost(scope, cost, path_);
+          if (cost.payAny) this.report(`${path_}.payAny`, "an alternative cost cannot bind");
+        });
         this.step(inner, ability.effect, `${path}.effect`, { inEffect: true });
         return;
       }

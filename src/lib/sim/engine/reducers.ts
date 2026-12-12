@@ -8,6 +8,7 @@ import { assertPriority, passPriority as passChainPriority, type EngineRules } f
 import { markCleanup } from "./cleanup";
 import { decisionKind } from "./decisions";
 import { drawCards, recycle } from "./deck";
+import { activateAbility } from "./dsl/activated";
 import { playCard } from "./play";
 import { winGame } from "./points";
 import { activateRuneAbility } from "./rune-abilities";
@@ -212,6 +213,7 @@ export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   passPriority,
   passFocus,
   playCard,
+  activateAbility,
   decide,
   standardMove,
 };

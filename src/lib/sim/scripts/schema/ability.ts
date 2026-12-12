@@ -51,6 +51,8 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
       ...base(),
       kind: z.literal("activated"),
       cost: costSchema,
+      alternativeCosts: z.array(costSchema).min(1).optional(),
+      condition: conditionSchema.optional(),
       effect: stepSchema,
     }),
     z.strictObject({

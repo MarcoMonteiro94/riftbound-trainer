@@ -106,6 +106,21 @@ export const playCardIntent = z.object({
 });
 
 /**
+ * 377–381, 399–407: activate the activated ability `abilityId` of `sourceId`.
+ * `costChoice` picks the Base Cost when the ability lists several (204.1.b):
+ * 0 is its `cost`, 1… its `alternativeCosts`. `payWith` lists the rune Add
+ * abilities activated while paying (405, 357.1.a), as in `playCard`.
+ */
+export const activateAbilityIntent = z.object({
+  ...base,
+  type: z.literal("activateAbility"),
+  sourceId: cardInstanceIdSchema,
+  abilityId: z.string().min(1),
+  costChoice: z.number().int().min(0).optional(),
+  payWith: z.array(runeActivationSchema).optional(),
+});
+
+/**
  * 412: `seat` answers the pending decision `decisionId`. Only the deciding
  * seat may answer; the answer is checked by the decision kind's schema and
  * `isLegal`. Allowed (with `concede`) while a decision is pending.
@@ -150,6 +165,7 @@ export const intentSchema = z.discriminatedUnion("type", [
   passPriorityIntent,
   passFocusIntent,
   playCardIntent,
+  activateAbilityIntent,
   decideIntent,
   standardMoveIntent,
 ]);

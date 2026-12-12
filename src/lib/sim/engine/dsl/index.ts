@@ -16,6 +16,7 @@ export * from "./step";
 export * from "./trigger";
 export * from "./evaluate";
 export * from "./passives";
+export * from "./activated";
 export * from "./interpreter";
 export * from "./steps/status";
 export * from "./steps/zones";

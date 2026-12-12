@@ -86,6 +86,46 @@ describe("validateScript", () => {
     expect(validateScript(triggered(payX))).toEqual([]);
   });
 
+  it("parses an activated ability's alternative Base Costs and use condition (204.1.b, 377.2.b)", () => {
+    const script: CardScript = {
+      name: "Fake Empower",
+      abilities: [
+        {
+          id: "a",
+          kind: "activated",
+          cost: { energy: 1 },
+          alternativeCosts: [{ power: ["C"] }],
+          condition: { kind: "source", filter: { location: "battlefield" } },
+          effect: leaf("l"),
+        },
+      ],
+    };
+    expect(validateScript(cardScriptSchema.parse(script))).toEqual([]);
+    const emptyAlternatives = {
+      ...script,
+      abilities: [{ ...script.abilities[0], alternativeCosts: [] }],
+    };
+    expect(cardScriptSchema.safeParse(emptyAlternatives).success).toBe(false);
+  });
+
+  it("rejects an alternative Base Cost that binds (the effect is checked against `cost`)", () => {
+    const script: CardScript = {
+      name: "Fake",
+      abilities: [
+        {
+          id: "a",
+          kind: "activated",
+          cost: {},
+          alternativeCosts: [{ payAny: { of: "energy", bind: "x" } }],
+          effect: leaf("l"),
+        },
+      ],
+    };
+    expect(validateScript(script)).toEqual([
+      { path: "abilities.0.alternativeCosts.0.payAny", message: "an alternative cost cannot bind" },
+    ]);
+  });
+
   it("only allows doThis inside an effect", () => {
     const doThis: Step = { kind: "doThis", step: leaf("l") };
     expect(validateScript(triggered(doThis))).toEqual([]);

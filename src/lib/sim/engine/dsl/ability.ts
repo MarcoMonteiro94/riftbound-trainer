@@ -54,7 +54,15 @@ export interface ReplacementAbility extends AbilityBase {
 /** "Cost: effect" (376–381). */
 export interface ActivatedAbility extends AbilityBase {
   readonly kind: "activated";
+  /** The Base Cost before the ":" (204.1.b), option 0 when there are alternatives. */
   readonly cost: CostExpr;
+  /**
+   * The other Base Costs the player may choose instead ("[1] or [C]",
+   * 204.1.b), options 1, 2… of `activateAbility.costChoice`.
+   */
+  readonly alternativeCosts?: readonly CostExpr[];
+  /** "Use this ability only while…" (377.2.b): must hold to activate it. */
+  readonly condition?: Condition;
   readonly effect: Step;
 }
 
