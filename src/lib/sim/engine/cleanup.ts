@@ -20,7 +20,7 @@
  */
 
 import type { Draft } from "immer";
-import { healUnits as heal, killUnits } from "./damage";
+import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
 import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
@@ -246,17 +246,23 @@ function combatDesignations(): boolean {
  * through `killUnits`, into its owner's Trash (124: a new object). All lethal
  * units are found first and then killed, so the order of kills does not
  * change which units die. Each kill is attributed to the source of the last
- * damage marked on the unit (429.5.c; with Combat damage, its unit source,
- * 429.5.c.2).
+ * damage marked on the unit (429.5.c). With Combat damage that is one of its
+ * unit sources; 429.5.c.2 names them all, which the Combat Damage Step adds.
  */
 function killLethalDamage(draft: Draft<GameState>, { defs, events }: CleanupContext): boolean {
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, defs, id));
+  let changed = false;
   for (const unit of lethal) {
+    // An earlier kill (a replacement, a death hook) may have moved it already.
+    if (!isOnBoard(draft, unit)) continue;
     const attributedTo = draft.cards[unit]!.lastDamage?.source ?? null;
-    killUnits(draft, [unit], { cause: "lethal", attributedTo }, events);
+    const executed = killUnits(draft, [unit], { cause: "lethal", attributedTo }, events);
+    // A kill replaced by something that changed nothing is no change (322):
+    // otherwise a "recall instead" on a unit in its Base would loop.
+    if (executed.some(({ cards }) => cards.length > 0)) changed = true;
   }
-  return lethal.length > 0;
+  return changed;
 }
 
 /** Whether `seat` controls a unit at battlefield `bf`. */

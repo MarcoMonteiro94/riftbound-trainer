@@ -24,7 +24,11 @@
  *
  * Simultaneity (418.1.c): the hits of one `dealDamage` call run one after the
  * other through `perform`, but no Cleanup runs between them, so every unit
- * dealt lethal damage by one call dies in the same Cleanup.
+ * dealt lethal damage by one call dies in the same Cleanup. A replacement on
+ * a later hit sees the earlier hits already marked; no Phase 2 interceptor
+ * depends on that, and Phase 3 can check all hits before marking if one does.
+ * Likewise the death hooks of a Cleanup's lethal kills run one unit at a
+ * time; Deathknell (Phase 3) decides whether it needs them together.
  */
 
 import type { Draft } from "immer";
@@ -70,13 +74,14 @@ export function dealDamage(
     if (!Number.isInteger(amount)) {
       throw new InternalEngineError(`dealDamage: amount ${amount} for ${unit} is not an integer`);
     }
-    assertUnitOnBoard(draft, unit, "dealDamage");
+    assertOnBoard(draft, unit, "dealDamage");
+    // 418.1.e: an invalid hit is not dealt; it does not reduce another one.
+    if (amount < 1) continue;
     merged.set(unit, (merged.get(unit) ?? 0) + amount);
   }
   const ctx: PerformContext = { events };
   const marked: DamageHit[] = [];
   for (const [unit, amount] of merged) {
-    if (amount < 1) continue;
     const executed = perform(
       draft,
       {
@@ -185,29 +190,32 @@ export interface KillOptions {
 
 /**
  * Kill units (429): each through `perform(kill)`, in the given order. Throws
- * `InternalEngineError` for a card that is not a unit on the board. Returns
- * the new Trash ids of the units that died.
+ * `InternalEngineError` for a card that is not on the board. A unit that
+ * leaves the board while an earlier one is killed (a replacement, a death
+ * hook) is skipped. Returns what actually happened: a `kill` with the unit's
+ * new Trash id, or whatever replaced it; an entry with no `cards` changed
+ * nothing.
  */
 export function killUnits(
   draft: Draft<GameState>,
   ids: readonly CardInstanceId[],
   options: KillOptions,
   events?: GameEvent[],
-): CardInstanceId[] {
-  for (const id of ids) assertUnitOnBoard(draft, id, "killUnits");
+): ExecutedEvent[] {
+  for (const id of ids) assertOnBoard(draft, id, "killUnits");
   const ctx: PerformContext = { events };
-  const trashed: CardInstanceId[] = [];
+  const executed: ExecutedEvent[] = [];
   for (const unit of new Set(ids)) {
-    const executed = perform(
-      draft,
-      { kind: "kill", unit, cause: options.cause, attributedTo: options.attributedTo },
-      ctx,
+    if (!isOnBoard(draft, unit)) continue;
+    executed.push(
+      ...perform(
+        draft,
+        { kind: "kill", unit, cause: options.cause, attributedTo: options.attributedTo },
+        ctx,
+      ),
     );
-    for (const { event, cards } of executed) {
-      if (event.kind === "kill") trashed.push(...cards);
-    }
   }
-  return trashed;
+  return executed;
 }
 
 /**
@@ -261,7 +269,11 @@ export function isOnBoard(state: GameState, id: CardInstanceId): boolean {
   );
 }
 
-function assertUnitOnBoard(state: GameState, id: CardInstanceId, where: string): void {
+/**
+ * Callers pass units; without the definitions the engine checks only that the
+ * card is on the board (gear joins the same functions in Phase 3).
+ */
+function assertOnBoard(state: GameState, id: CardInstanceId, where: string): void {
   if (!Object.hasOwn(state.cards, id) || !isOnBoard(state, id)) {
     throw new InternalEngineError(`${where}: ${id} is not on the board`);
   }

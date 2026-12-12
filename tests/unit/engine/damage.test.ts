@@ -438,3 +438,72 @@ describe("projection", () => {
     expect(view.cards[handle]).toMatchObject({ damageBy: {}, lastDamage: null });
   });
 });
+
+describe("review regressions", () => {
+  it("a negative hit does not cancel a valid one on the same unit (418.1.e)", () => {
+    const { state } = run(makeState(), (draft, events) => {
+      dealDamage(
+        draft,
+        [
+          { unit: P2_UNIT, amount: 2 },
+          { unit: P2_UNIT, amount: -2 },
+        ],
+        { source: SPELL, responsible: "p1" },
+        events,
+      );
+    });
+    expect(state.cards[P2_UNIT]!.damage).toBe(2);
+  });
+
+  it("a lethal unit whose kill is replaced by a no-op recall lets the Cleanup settle", () => {
+    const withRecall = fakeReplacement("test:recallInstead", {
+      applies: (event) => event.kind === "kill",
+      replace: (event) =>
+        event.kind === "kill" ? [{ kind: "recall", card: event.unit }] : [event],
+    });
+    const { state, events } = run(withRecall(makeState()), (draft, events) => {
+      dealDamage(
+        draft,
+        [{ unit: P2_UNIT, amount: 3 }],
+        { source: SPELL, responsible: "p1" },
+        events,
+      );
+      markCleanup(draft, "chainItemRemoved");
+    });
+    expect(state.players.p2.base).toContain(P2_UNIT);
+    expect(ofKind(events, "cleanup")).toHaveLength(1);
+  });
+
+  it("a lethal unit already killed by an earlier replaced kill is skipped", () => {
+    const redirect = fakeReplacement("test:redirectKill", {
+      applies: (event) => event.kind === "kill" && event.unit === P1_UNIT,
+      replace: (event) => (event.kind === "kill" ? [{ ...event, unit: P2_UNIT }] : [event]),
+    });
+    const { state, events } = run(redirect(makeState()), (draft, events) => {
+      dealDamage(
+        draft,
+        [
+          { unit: P1_UNIT, amount: 3 },
+          { unit: P2_UNIT, amount: 3 },
+        ],
+        { source: SPELL, responsible: "p1" },
+        events,
+      );
+      markCleanup(draft, "chainItemRemoved");
+    });
+    expect(ofKind(events, "unitKilled").map((event) => event.unit)).toEqual([P2_UNIT]);
+    expect(state.players.p2.trash).toHaveLength(1);
+  });
+
+  it("a retired last-damage source shows as retired in the projection", () => {
+    const damaged = run(makeState(), (draft, events) => {
+      dealDamage(
+        draft,
+        [{ unit: P2_UNIT, amount: 1 }],
+        { source: id("c99"), responsible: "p1" },
+        events,
+      );
+    }).state;
+    expect(projectState(damaged, "p1").cards[P2_UNIT]!.lastDamage?.source).toBe("?");
+  });
+});
