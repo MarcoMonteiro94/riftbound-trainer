@@ -282,6 +282,20 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         minor = true;
         text = `${who(event.seat)} decided`;
         break;
+      case "targeted": {
+        seat = event.seat;
+        const targets = list(event.targets.map((target) => card(target, "um objeto")));
+        const source = event.source === null ? "" : card(event.source, "");
+        text =
+          source === ""
+            ? `${event.seat} escolheu ${targets} como alvo`
+            : `${event.seat} escolheu ${targets} como alvo de ${source}`;
+        break;
+      }
+      case "chainItemRemoved":
+        seat = event.seat;
+        text = `Uma habilidade de ${event.seat} saiu da chain sem alvos válidos`;
+        break;
       case "cleanup":
         minor = true;
         text =

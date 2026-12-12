@@ -1,0 +1,470 @@
+/**
+ * Targets (355.6–355.17, 402–403, 359.3.e, 756–758): the `choose` and
+ * `split` steps of a script, their choice while the spell or ability is
+ * played, and their revalidation when it resolves. Cards and abilities share
+ * the code (403.2).
+ *
+ * - **AST.** `choose { filter, count, bind }` names objects the controller
+ *   chooses (355.7): `count` is `{ exact: n }`, `{ upTo: n }` or `"anyNumber"`
+ *   (355.13). `split { filter, total, upTo?, bind }` chooses the targets an
+ *   amount is divided among (355.14): at most `total` of them (355.14.c).
+ *   Both are steps: the later steps read the targets as `{ bound: bind }`.
+ * - **Step 2 of playing** (`chooseTargets`, a `ChooseHook` in
+ *   `EngineRules.finalization`): for every `choose`/`split` of the effect,
+ *   the legal options (355.9: matching the filter, not untargetable, not
+ *   the spell itself) are offered as a `chooseObjects` decision through the
+ *   pipeline's `choose`. Too few options reject the play with
+ *   `no_legal_targets` (355.8, 403.3): nothing persists (358.5). One legal
+ *   answer is taken without a decision, but it is still a choice
+ *   (355.10.d.2): it is recorded and `targeted` is emitted (383.4.b). The
+ *   targets go to the item's frame (`ExecutorFrame.targets`).
+ * - **Triggered abilities** choose when they are finalized
+ *   (`finalizeTriggerTargets`, 403.2): with too few options the item leaves
+ *   the chain, which is not a counter (403.4, 403.4.a).
+ * - **Resolution** (`revalidateTargets`, 359.3.e): a target that no longer
+ *   matches, became untargetable (758.1) or changed zones (a new object, 124,
+ *   359.3.e.4) is dropped; a target set with nothing left is `invalid`, and
+ *   the executor skips the actions that read it (359.3.e.7–359.3.e.8). The
+ *   `choose` step then binds what is left; `split` asks how to divide its
+ *   amount among them (`distribute`, at least 1 each: 355.14.e–355.14.g).
+ */
+
+import type { Draft } from "immer";
+import type { ChainContext } from "../chain";
+import { markCleanup } from "../cleanup";
+import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
+import type { ResumeContext } from "../decisions";
+import { InternalEngineError } from "../errors";
+import type { ChooseHook, FinalizationEnv } from "../finalize";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ChainItem,
+  ChainItemId,
+  DecisionValue,
+  GameEvent,
+  GameState,
+} from "../types";
+import { matchesFilter, objectsMatching, isUntargetable, type EvalContext } from "./evaluate";
+import type { ObjectFilter } from "./filter";
+import type { ExecutorFrame, StepEnv, StepHandler, StepOutcome } from "./interpreter";
+import type { Step } from "./step";
+
+/* ---------------------------------------------------------------- */
+/*  AST                                                             */
+/* ---------------------------------------------------------------- */
+
+/** How many targets a `choose` takes: exactly n, up to n (355.13) or any number. */
+export type TargetCount = { readonly exact: number } | { readonly upTo: number } | "anyNumber";
+
+/** "Choose …", "kill a unit", "stun up to 2 enemy units": objects chosen as targets (355.7). */
+export interface ChooseStep {
+  readonly kind: "choose";
+  readonly filter: ObjectFilter;
+  readonly count: TargetCount;
+  readonly bind: string;
+}
+
+/**
+ * "Deal `total` split among (up to `upTo`) …" (355.14): the targets are chosen
+ * when it is played, at most `total` (355.14.c); the division is chosen when
+ * it resolves (355.14.e), at least 1 each (355.14.g).
+ */
+export interface SplitStep {
+  readonly kind: "split";
+  readonly filter: ObjectFilter;
+  readonly total: number;
+  readonly upTo?: number;
+  readonly bind: string;
+}
+
+export type TargetSpec = ChooseStep | SplitStep;
+
+declare module "./step" {
+  interface StepKinds {
+    choose: ChooseStep;
+    split: SplitStep;
+  }
+}
+
+/** The key of a target choice among a play's choices (`FinalizationRequest.answers`). */
+export function targetChoiceKey(bind: string): string {
+  return `target:${bind}`;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Reading the effect                                              */
+/* ---------------------------------------------------------------- */
+
+/**
+ * The target specs of `program`, in order. Not those of a Reflexive or
+ * Delayed Trigger it creates (355.5.b: they choose when they are put on the
+ * chain); of a `chooseMode`, only the chosen `modes`.
+ */
+export function targetSpecsOf(
+  program: Step | undefined,
+  modes: readonly number[] = [],
+): TargetSpec[] {
+  const out: TargetSpec[] = [];
+  const walk = (step: Step): void => {
+    switch (step.kind) {
+      case "choose":
+      case "split":
+        out.push(step);
+        return;
+      case "sequence":
+        step.steps.forEach(walk);
+        return;
+      case "if":
+        walk(step.then);
+        if (step.else) walk(step.else);
+        return;
+      case "ifYouDid":
+        walk(step.then);
+        if (step.else) walk(step.else);
+        return;
+      case "may":
+      case "payToDo":
+      case "repeat":
+        walk(step.step);
+        return;
+      case "chooseMode":
+        [...modes]
+          .sort((a, b) => a - b)
+          .forEach((mode) => {
+            const chosen = step.modes[mode];
+            if (chosen) walk(chosen);
+          });
+        return;
+      default:
+        // `doThis`, `createDelayed` and the other actions choose nothing now.
+        return;
+    }
+  };
+  if (program) walk(program);
+  return out;
+}
+
+/** The effect an item executes: a card's `effect`, or its ability's. */
+export function effectOfItem(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+): Step | undefined {
+  const defOf = (defId: string) => (Object.hasOwn(defs, defId) ? defs[defId] : undefined);
+  if (item.kind === "card") {
+    const card = item.sourceId === undefined ? undefined : state.cards[item.sourceId];
+    return card ? defOf(card.defId)?.effect : undefined;
+  }
+  // An ability item's payload names the definition its ability is read from.
+  const defId = (item.payload as { defId?: unknown }).defId;
+  if (typeof defId !== "string") return undefined;
+  const ability = defOf(defId)?.abilities?.find((candidate) => candidate.id === item.abilityId);
+  return ability?.kind === "activated" || ability?.kind === "triggered"
+    ? ability.effect
+    : undefined;
+}
+
+/** The frame an item's effect runs with: its own, or the controller with nothing chosen. */
+export function frameOfItem(item: ChainItem): ExecutorFrame {
+  return (
+    item.frame ?? {
+      source: item.sourceId ?? null,
+      controller: item.controller,
+      bindings: {},
+      targets: {},
+      modes: [],
+    }
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/*  Legality (355.9, 359.3.e.2)                                     */
+/* ---------------------------------------------------------------- */
+
+function evalCtxOf(frame: ExecutorFrame, defs: CardDefinitionMap, rules: EvalContext["rules"]) {
+  return {
+    defs,
+    rules,
+    source: frame.source,
+    controller: frame.controller,
+    // Earlier targets can restrict later ones (`in: { bound }`).
+    bindings: { ...frame.targets, ...frame.bindings },
+  } satisfies EvalContext;
+}
+
+/**
+ * 355.9: the legal targets of `spec` now: matching its filter (355.9.a–b),
+ * not untargetable for the controller (758) and not the spell itself (355.9.c).
+ */
+export function legalTargets(
+  state: GameState,
+  spec: TargetSpec,
+  ctx: EvalContext,
+  self?: CardInstanceId,
+): CardInstanceId[] {
+  return objectsMatching(state, spec.filter, ctx, { targeting: true }).filter((id) => id !== self);
+}
+
+/**
+ * 359.3.e.2: whether `id`, chosen for `spec`, is still a legal target. A card
+ * that changed zones is a new object (124): its old id is gone (359.3.e.4).
+ */
+export function isLegalTarget(
+  state: GameState,
+  spec: TargetSpec,
+  id: CardInstanceId,
+  ctx: EvalContext,
+): boolean {
+  return matchesFilter(state, id, spec.filter, ctx) && !isUntargetable(state, id, ctx);
+}
+
+/** The `chooseObjects` request for `spec` among `options`: its bounds (355.13, 355.14.c). */
+export function targetRequest(
+  spec: TargetSpec,
+  options: readonly CardInstanceId[],
+): DecisionRequest & { readonly kind: "chooseObjects" } {
+  let min: number;
+  let max: number;
+  if (spec.kind === "split") {
+    max = Math.min(spec.upTo ?? spec.total, spec.total);
+    min = spec.upTo === undefined ? Math.min(1, max) : 0;
+  } else if (spec.count === "anyNumber") {
+    min = 0;
+    max = options.length;
+  } else if ("upTo" in spec.count) {
+    min = 0;
+    max = spec.count.upTo;
+  } else {
+    min = spec.count.exact;
+    max = spec.count.exact;
+  }
+  return { kind: "chooseObjects", options: [...options], min, max: Math.min(max, options.length) };
+}
+
+/** Whether `spec` cannot be satisfied with `options` (355.8, 403.3, 403.4). */
+function tooFew(spec: TargetSpec, options: readonly CardInstanceId[]): boolean {
+  if (spec.kind === "split")
+    return spec.upTo === undefined && options.length < Math.min(1, spec.total);
+  return (
+    typeof spec.count === "object" && "exact" in spec.count && options.length < spec.count.exact
+  );
+}
+
+function targetedEvent(item: ChainItem, targets: readonly CardInstanceId[]): GameEvent {
+  return {
+    kind: "targeted",
+    seat: item.controller,
+    item: item.id,
+    source: item.sourceId ?? null,
+    targets: [...targets],
+  };
+}
+
+/** Write `targets` for `bind` into the item's frame, creating the frame if needed. */
+function recordTargets(item: Draft<ChainItem>, bind: string, targets: readonly CardInstanceId[]) {
+  item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
+  (item.frame.targets as Record<string, CardInstanceId[]>)[bind] = [...targets];
+}
+
+/* ---------------------------------------------------------------- */
+/*  Step 2 of playing (355.5–355.17, 402)                           */
+/* ---------------------------------------------------------------- */
+
+/**
+ * The target choices of a card or ability played (355.6–355.14, 402–403.3).
+ * A triggered ability chooses when it is finalized instead
+ * (`finalizeTriggerTargets`).
+ */
+export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => {
+  if (item.origin === "triggered") return;
+  const state = draft as GameState;
+  const program = effectOfItem(state, item as ChainItem, env.defs);
+  const specs = targetSpecsOf(program, item.frame?.modes ?? []);
+  if (specs.length === 0) return;
+  if (!env.rules || !env.choose) {
+    throw new InternalEngineError("chooseTargets needs the rules and a chooser");
+  }
+  const self = item.kind === "card" ? item.sourceId : undefined;
+  for (const spec of specs) {
+    const frame = frameOfItem(item as ChainItem);
+    const options = legalTargets(state, spec, evalCtxOf(frame, env.defs, env.rules), self);
+    if (tooFew(spec, options)) {
+      env.reject(
+        "no_legal_targets",
+        `No legal choice for "${spec.bind}" (${options.length} legal option(s)) (355.8, 403.3)`,
+      );
+    }
+    const answer = env.choose(
+      targetChoiceKey(spec.bind),
+      item.controller,
+      targetRequest(spec, options),
+    );
+    // Awaited: the play is redone with the answer, and the later choices
+    // (which may read this one) are made then.
+    if (answer === undefined) return;
+    const targets = answer as CardInstanceId[];
+    recordTargets(item, spec.bind, targets);
+    if (targets.length > 0) env.events?.push(targetedEvent(item as ChainItem, targets));
+  }
+};
+
+/* ---------------------------------------------------------------- */
+/*  Triggered abilities (403.2–403.4)                               */
+/* ---------------------------------------------------------------- */
+
+/** The continuation of a triggered ability's target decision. */
+export const TRIGGER_TARGETS_CONTINUATION = "triggerTargets";
+
+interface TriggerTargetsFrame {
+  readonly item: ChainItemId;
+  readonly bind: string;
+}
+
+/** What finalizing an item's choices came to (`ChainItemHandler.finalize`). */
+export type FinalizeOutcome = void | "waiting" | "removed";
+
+/**
+ * 403.2–403.4: choose the targets of a triggered ability being finalized.
+ * Each spec not chosen yet is asked in order; "waiting" when a decision is
+ * pending (the item stays Pending, and the next finalize goes on). With too
+ * few legal options the item leaves the chain, never Finalized: that is not a
+ * counter (403.4.a), so nothing reacts to it as one.
+ */
+export function finalizeTriggerTargets(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  ctx: ChainContext,
+): FinalizeOutcome {
+  const state = draft as GameState;
+  const program = effectOfItem(state, item as ChainItem, ctx.defs);
+  for (const spec of targetSpecsOf(program, item.frame?.modes ?? [])) {
+    if (item.frame !== undefined && Object.hasOwn(item.frame.targets, spec.bind)) continue;
+    const frame = frameOfItem(item as ChainItem);
+    const options = legalTargets(state, spec, evalCtxOf(frame, ctx.defs, ctx.rules));
+    if (tooFew(spec, options)) {
+      removePending(draft, item.id, ctx);
+      return "removed";
+    }
+    const request = targetRequest(spec, options);
+    const continuation: TriggerTargetsFrame = { item: item.id, bind: spec.bind };
+    const asked = askDecision(
+      draft,
+      item.controller,
+      request,
+      TRIGGER_TARGETS_CONTINUATION,
+      continuation as unknown as DecisionValue,
+      ctx,
+    );
+    if (asked !== null) return "waiting";
+    // Answered at once (one legal answer): the continuation recorded it.
+  }
+}
+
+/** Records the answer to a triggered ability's target decision. */
+export const resumeTriggerTargets: DecisionContinuation = (
+  draft,
+  answer,
+  saved,
+  ctx: ResumeContext,
+) => {
+  const { item: id, bind } = saved as unknown as TriggerTargetsFrame;
+  const item = draft.chain.items.find((candidate) => candidate.id === id);
+  if (!item || item.status !== "pending") {
+    throw new InternalEngineError(`No Pending item ${String(id)} to choose targets for`);
+  }
+  const targets = answer as CardInstanceId[];
+  recordTargets(item, bind, targets);
+  if (targets.length > 0) ctx.events.push(targetedEvent(item as ChainItem, targets));
+};
+
+/** 403.4: a Pending item leaves the chain without being Finalized (not a counter, 403.4.a). */
+function removePending(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): void {
+  const chain = draft.chain;
+  const index = chain.items.findIndex((candidate) => candidate.id === id);
+  if (index < 0) throw new InternalEngineError(`No item ${id} to remove`);
+  const [item] = chain.items.splice(index, 1);
+  ctx.events.push({
+    kind: "chainItemRemoved",
+    seat: item!.controller,
+    item: id,
+    reason: "noLegalTargets",
+  });
+  markCleanup(draft, "chainItemRemoved");
+  if (chain.items.length === 0) {
+    markCleanup(draft, "openClosedTransition");
+    delete chain.openedBy;
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Resolution (359.3.e)                                            */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 359.3.e.2–359.3.e.9: the frame `program` begins resolving with. Targets that
+ * are no longer legal are dropped (359.3.e.8: the rest are acted on); a
+ * target set left empty is `invalid` (359.3.e.7).
+ */
+export function revalidateTargets(
+  state: GameState,
+  frame: ExecutorFrame,
+  program: Step | undefined,
+  ctx: Pick<ChainContext, "defs" | "rules">,
+): ExecutorFrame {
+  const specs = targetSpecsOf(program, frame.modes);
+  if (specs.length === 0) return frame;
+  const evalCtx = evalCtxOf(frame, ctx.defs, ctx.rules);
+  const targets: Record<string, CardInstanceId[]> = { ...frame.targets } as Record<
+    string,
+    CardInstanceId[]
+  >;
+  const invalid = new Set(frame.invalid ?? []);
+  for (const spec of specs) {
+    const chosen = frame.targets[spec.bind] ?? [];
+    const legal = chosen.filter((id) => isLegalTarget(state, spec, id, evalCtx));
+    targets[spec.bind] = legal;
+    if (chosen.length > 0 && legal.length === 0) invalid.add(spec.bind);
+  }
+  return { ...frame, targets, invalid: [...invalid] };
+}
+
+/** The targets `step` is left with as it resolves (already revalidated). */
+function chosenTargets(step: TargetSpec, env: StepEnv): CardInstanceId[] {
+  return [...(env.frame.targets[step.bind] ?? [])];
+}
+
+/** At resolution, `choose` binds its legal targets; nothing left is not done. */
+const chooseHandler: StepHandler<ChooseStep> = {
+  run: (_draft, step, env): StepOutcome => {
+    const targets = chosenTargets(step, env);
+    return { did: targets.length > 0, value: targets };
+  },
+};
+
+/**
+ * At resolution, `split` asks how its amount is divided among the legal
+ * targets: at least 1 each and all of it (355.14.e–355.14.g). The division is
+ * kept in `frame.splits[bind]` for the step that deals it.
+ */
+const splitHandler: StepHandler<SplitStep> = {
+  run: (_draft, step, env): StepOutcome => {
+    const targets = chosenTargets(step, env);
+    if (targets.length === 0) return { did: false, value: [] };
+    if (targets.length > step.total) {
+      throw new InternalEngineError(`split: ${targets.length} targets for ${step.total}`);
+    }
+    return { ask: { kind: "distribute", total: step.total, targets, minEach: 1 } };
+  },
+  resume: (_draft, step, answer, env): StepOutcome => ({
+    did: true,
+    value: chosenTargets(step, env),
+    split: answer as Record<string, number>,
+  }),
+};
+
+/** The built-in handlers of the target steps. */
+export const TARGET_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
+  choose: chooseHandler as StepHandler,
+  split: splitHandler as StepHandler,
+});

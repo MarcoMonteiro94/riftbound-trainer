@@ -124,8 +124,15 @@ export interface ChainItemHandler {
   /**
    * 337.1: complete the steps of playing the item until it is Finalized
    * (targets, costs). Optional: by default finalizing only changes the status.
+   * "waiting": it asked for a decision and stays Pending (the next finalize
+   * goes on from there); "removed": it took itself off the chain without
+   * being Finalized (403.4).
    */
-  readonly finalize?: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
+  readonly finalize?: (
+    draft: Draft<GameState>,
+    item: Draft<ChainItem>,
+    ctx: ChainContext,
+  ) => void | "waiting" | "removed";
   /**
    * Before `finalize`, outside it: a choice the player makes when the item
    * is finalized (383.3.a–b: a trigger's "you may" and its cost). "waiting"
@@ -238,7 +245,8 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
 
 /**
  * 337: finalize the oldest Pending item (337.1.b) through its handler and
- * return it, or null when nothing is Pending. Marks a Cleanup (319.4). An item
+ * return it, or null when nothing is Pending. An item whose handler waits on
+ * a decision stays Pending; one it removes (403.4) never becomes Finalized. Marks a Cleanup (319.4). An item
  * that resolves immediately (337.2) resolves here. When nothing is left
  * Pending, the controller of the newest item gains Priority (337.4, 312.2.c).
  */
@@ -247,7 +255,13 @@ export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): Chai
   const item = draft.chain.items.find((candidate) => candidate.status === "pending");
   if (!item) return null;
   const handler = handlerFor(item, ctx);
-  handler.finalize?.(draft, item, ctx);
+  const before = snapshot(item);
+  const outcome = handler.finalize?.(draft, item, ctx);
+  if (outcome === "waiting") return before;
+  if (outcome === "removed") {
+    afterChainChange(draft);
+    return before;
+  }
   item.status = "finalized";
   // 812.1.c: a card Finalized by its controller this turn.
   if (item.kind === "card") draft.finalizedThisTurn[item.controller].push(item.sourceId!);

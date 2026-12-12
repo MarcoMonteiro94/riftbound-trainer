@@ -329,8 +329,10 @@ export interface ChainItem {
   /** For an `ability` item: the ability (`Ability.id`) of the source's definition. */
   readonly abilityId?: string;
   /**
-   * For an `ability` item: who executes its effect and what was chosen while
-   * playing it (355: targets, modes). Plain JSON, given to the DSL executor.
+   * Who executes the item's effect and what was chosen while playing it (355:
+   * targets, modes). Plain JSON, given to the DSL executor. A card item gets
+   * one when it chooses something (its targets); without it, its controller
+   * executes it with nothing chosen.
    */
   readonly frame?: ExecutorFrame;
   /**
@@ -799,6 +801,28 @@ export type GameEvent =
       readonly id: DecisionId;
       readonly seat: Seat;
       readonly decision: string;
+    }
+  /**
+   * 355.7, 383.4.b: `seat` chose `targets` for chain item `item` (a spell or
+   * ability; `source` is its card or the ability's source). Targeting Effects
+   * trigger on it. Public.
+   */
+  | {
+      readonly kind: "targeted";
+      readonly seat: Seat;
+      readonly item: ChainItemId;
+      readonly source: CardInstanceId | null;
+      readonly targets: readonly CardInstanceId[];
+    }
+  /**
+   * 403.4: a Pending triggered ability left the chain without being
+   * Finalized, for want of legal targets. Not a counter (403.4.a).
+   */
+  | {
+      readonly kind: "chainItemRemoved";
+      readonly seat: Seat;
+      readonly item: ChainItemId;
+      readonly reason: "noLegalTargets";
     }
   | {
       /** A Cleanup ran (318–324); emitted before the events of its steps. */

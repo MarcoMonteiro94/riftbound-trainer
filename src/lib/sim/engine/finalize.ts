@@ -20,25 +20,56 @@
  * it never happened (358.5).
  */
 
-import type { Draft } from "immer";
-import { pushPending, type NewChainItem } from "./chain";
-import { isIllegalIntentError, type Reject } from "./errors";
+import { current, produce, type Draft } from "immer";
+import { pushPending, type EngineRules, type NewChainItem } from "./chain";
+import { askDecision, type DecisionRequest } from "./decision-kinds";
+import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
 import { payCost } from "./runes";
 import type {
   CardDefinitionMap,
   ChainItem,
   ChainItemId,
   Cost,
+  DecisionValue,
   Domain,
   GameEvent,
   GameState,
   Seat,
 } from "./types";
 
+/**
+ * A choice step 2 needs from a player: `key` names it among the play's
+ * choices (`target:<bind>`), `request` is the decision to ask.
+ */
+export interface AwaitedChoice {
+  readonly key: string;
+  readonly seat: Seat;
+  readonly request: DecisionRequest;
+}
+
+/**
+ * Asks for the choice `key`. Returns the answer given for it (the request's
+ * `answers`), or the only legal one (no decision: 355.10.d.2 still makes it a
+ * choice). Otherwise returns undefined and the pipeline ends awaiting it
+ * (`FinalizationResult.awaiting`): the caller asks the player and plays again
+ * with the answer. An answer that is not legal for `request` is rejected.
+ */
+export type Chooser = (
+  key: string,
+  seat: Seat,
+  request: DecisionRequest,
+) => DecisionValue | undefined;
+
 /** What every step sees. */
 export interface FinalizationEnv {
   readonly defs: CardDefinitionMap;
   readonly reject: Reject;
+  /** For the hooks that read the board (`objectsMatching` needs the effect providers). */
+  readonly rules?: EngineRules;
+  /** Step 2: a player's choice (see `Chooser`). Set by `runFinalization`. */
+  readonly choose?: Chooser;
+  /** Step 2: where the hooks push their events (`targeted`, 383.4.b). Set by `runFinalization`. */
+  readonly events?: GameEvent[];
 }
 
 /**
@@ -90,6 +121,8 @@ export interface FinalizationRequest {
   readonly prepay?: (draft: Draft<GameState>) => GameEvent[];
   /** Step 2: the subject's own choices, before the hooks'. */
   readonly choose?: ChooseHook;
+  /** Step 2: the answers already given to the play's choices, by key (`AwaitedChoice.key`). */
+  readonly answers?: Readonly<Record<string, DecisionValue>>;
   /** Step 5: the subject's own legality check, after paying (358). */
   readonly checkLegal?: (
     draft: Draft<GameState>,
@@ -103,8 +136,15 @@ export interface FinalizationResult {
   /** The Pending item as it stands after step 5. */
   readonly item: ChainItem;
   readonly cost: Cost;
-  /** What paying produced (Add abilities activated). */
+  /** What the choices (`targeted`) and paying (Add abilities activated) produced, in order. */
   readonly events: GameEvent[];
+  /**
+   * The first choice that needs a player's decision, when one does. Every
+   * other step ran (a play that would fail fails now), but the play is not
+   * done: the caller must discard this run, ask for the choice and play again
+   * with the answer in `answers`.
+   */
+  readonly awaiting?: AwaitedChoice;
 }
 
 /** The item `id` on the chain, as a draft. */
@@ -183,8 +223,27 @@ export function runFinalization(
   draft: Draft<GameState>,
   request: FinalizationRequest,
   hooks: FinalizationHooks,
-  env: FinalizationEnv,
+  baseEnv: FinalizationEnv,
 ): FinalizationResult {
+  let awaiting: AwaitedChoice | undefined;
+  const choiceEvents: GameEvent[] = [];
+  const env: FinalizationEnv = {
+    ...baseEnv,
+    events: choiceEvents,
+    choose: (key, seat, choice) => {
+      const given = request.answers?.[key];
+      if (given !== undefined) {
+        if (!answers(choice, given)) {
+          return baseEnv.reject("invalid_target", `Not a legal choice for ${key}`);
+        }
+        return given;
+      }
+      const sole = soleChoice(choice);
+      if (sole !== undefined) return sole;
+      awaiting ??= { key, seat, request: choice };
+      return undefined;
+    },
+  };
   const itemId = putOnChain(draft, request.item);
   makeChoices(draft, itemId, request, hooks, env);
   const cost = totalCostOf(
@@ -197,10 +256,80 @@ export function runFinalization(
   const events = payTotal(draft, request.item.controller, cost, request, env);
   checkLegality(draft, itemId, request, env);
   const item = structuredItem(itemOn(draft, itemId));
-  return { itemId, item, cost, events };
+  return {
+    itemId,
+    item,
+    cost,
+    events: [...choiceEvents, ...events],
+    ...(awaiting === undefined ? {} : { awaiting }),
+  };
+}
+
+/** The answer the engine makes on its own for `request`, if only one is legal. */
+function soleChoice(request: DecisionRequest): DecisionValue | undefined {
+  if (request.kind !== "chooseObjects") return undefined;
+  if (request.max === 0) return [];
+  return request.min === request.options.length ? [...request.options] : undefined;
+}
+
+/** Whether `value` is a legal answer to `request` (only `chooseObjects` is asked in step 2). */
+function answers(request: DecisionRequest, value: DecisionValue): boolean {
+  if (request.kind !== "chooseObjects" || !Array.isArray(value)) return false;
+  const ids = value as unknown[];
+  return (
+    ids.length >= request.min &&
+    ids.length <= request.max &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => typeof id === "string" && request.options.includes(id))
+  );
 }
 
 /** A plain copy of the item, safe to keep after the draft changes. */
 function structuredItem(item: Draft<ChainItem>): ChainItem {
   return JSON.parse(JSON.stringify(item)) as ChainItem;
+}
+
+/** What `finalizeOrAsk` came to: the play done, or a choice asked and nothing else changed. */
+export type FinalizeOrAsk = { readonly done: FinalizationResult } | { readonly asked: GameEvent[] };
+
+/**
+ * Steps 1–5 for a play whose choices may need the player (`mayAsk`: it has
+ * targets). Those run first on a copy of the state, which is dropped: when a
+ * choice is awaited, it is asked as a decision (continuation `continuation`,
+ * with `saved(key)` as its data) and the state is otherwise left as it was
+ * (358.5), so the caller plays again with each answer. Otherwise, or without
+ * `mayAsk`, the steps run on the draft.
+ */
+export function finalizeOrAsk(
+  draft: Draft<GameState>,
+  request: FinalizationRequest,
+  hooks: FinalizationHooks,
+  env: FinalizationEnv & { readonly rules: EngineRules },
+  mayAsk: boolean,
+  ask: { readonly continuation: string; readonly saved: (key: string) => DecisionValue },
+): FinalizeOrAsk {
+  if (mayAsk) {
+    let trial: FinalizationResult | undefined;
+    produce(current(draft) as GameState, (copy) => {
+      trial = runFinalization(copy, request, hooks, env);
+    });
+    const awaiting = trial!.awaiting;
+    if (awaiting !== undefined) {
+      const asked: GameEvent[] = [];
+      askDecision(
+        draft,
+        awaiting.seat,
+        awaiting.request,
+        ask.continuation,
+        ask.saved(awaiting.key),
+        { defs: env.defs, rules: env.rules, events: asked },
+      );
+      return { asked };
+    }
+  }
+  const done = runFinalization(draft, request, hooks, env);
+  if (done.awaiting !== undefined) {
+    throw new InternalEngineError(`Choice ${done.awaiting.key} awaited outside a trial run`);
+  }
+  return { done };
 }

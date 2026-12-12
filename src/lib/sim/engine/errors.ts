@@ -25,6 +25,11 @@ export const ILLEGAL_INTENT_CODES = [
   "chain_empty",
   "card_not_found",
   "invalid_target",
+  /**
+   * Not enough legal options for the targets of the spell or ability: it
+   * cannot be put on the chain (355.8, 403.3).
+   */
+  "no_legal_targets",
   /** The card must be ready, but it is exhausted (415). */
   "card_exhausted",
   /** Only the controller of a card may activate its abilities (191.4). */

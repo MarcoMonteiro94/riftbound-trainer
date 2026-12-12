@@ -24,6 +24,7 @@
  */
 
 import type { Draft } from "immer";
+import { z } from "zod";
 import { placeUnit } from "./battlefields";
 import {
   assertPriority,
@@ -34,17 +35,24 @@ import {
   type SpellResolver,
 } from "./chain";
 import { markCleanup } from "./cleanup";
-import type { ExecutorFrame } from "./dsl/interpreter";
+import type { DecisionContinuation } from "./decision-kinds";
 import { runSteps } from "./dsl/interpreter";
 import { prepareTrigger } from "./dsl/triggers";
+import {
+  finalizeTriggerTargets,
+  frameOfItem,
+  revalidateTargets,
+  targetSpecsOf,
+} from "./dsl/targets";
 import {
   IllegalIntentError,
   InternalEngineError,
   isIllegalIntentError,
+  rejecter,
   type Reject,
 } from "./errors";
-import { runFinalization, totalCostOf, type ChooseHook } from "./finalize";
-import type { PlayLocation } from "./intents";
+import { finalizeOrAsk, totalCostOf, type ChooseHook, type FinalizationRequest } from "./finalize";
+import { playCardIntent, type IntentOf, type PlayLocation } from "./intents";
 import { timingOf, type KeywordTiming } from "./keywords";
 import type { Reducer } from "./reducers";
 import { activateRuneAbility } from "./rune-abilities";
@@ -56,6 +64,8 @@ import {
   type CardTiming,
   type ChainItem,
   type Cost,
+  type DecisionValue,
+  type GameEvent,
   type GameState,
   type Location,
   type Seat,
@@ -152,24 +162,12 @@ const spellHandler: ChainItemHandler = {
   resolve: (draft, item, ctx) => ctx.rules.resolveSpell(draft, item, ctx),
 };
 
-/** The frame an item's effect runs with: its own, or the controller with nothing chosen. */
-function frameOf(item: ChainItem): ExecutorFrame {
-  return (
-    item.frame ?? {
-      source: item.sourceId ?? null,
-      controller: item.controller,
-      bindings: {},
-      targets: {},
-      modes: [],
-    }
-  );
-}
-
 /**
  * 359.3.d: execute the spell's instructions (`CardDefinition.effect`) top to
  * bottom. A spell with no effect does nothing. It resolves even when its
- * targets became illegal (359.3.e.1): what to do with them is the steps'.
- * When the effect stops on a decision, the item stays on the chain,
+ * targets became illegal (359.3.e.1): they are revalidated as it begins
+ * (`revalidateTargets`, 359.3.e.2–359.3.e.9) and the steps act on what is
+ * left. When the effect stops on a decision, the item stays on the chain,
  * resolving, until the answer lets it end.
  */
 export const runSpellScript: SpellResolver = (draft, item, ctx) => {
@@ -177,7 +175,8 @@ export const runSpellScript: SpellResolver = (draft, item, ctx) => {
   if (!card) throw new InternalEngineError(`runSpellScript: no card ${String(item.sourceId)}`);
   const def = definitionOf(ctx, card.defId);
   if (def.effect === undefined) return;
-  runSteps(draft, frameOf(item), [def.effect], ctx);
+  const frame = revalidateTargets(draft as GameState, frameOfItem(item), def.effect, ctx);
+  runSteps(draft, frame, [def.effect], ctx);
 };
 
 export const PLAY_ABILITY = "playAbility";
@@ -191,10 +190,14 @@ export interface PlayAbilityPayload {
 
 /**
  * 401–407: an ability on the chain resolves like a spell (401.1): its effect
- * runs with the item's frame, then the item leaves the chain (407.5). An Add
- * ability resolves as soon as it is finalized (401.2, 430.2.a).
+ * runs with the item's frame, its targets revalidated (359.3.e), then the
+ * item leaves the chain (407.5). An Add ability resolves as soon as it is
+ * finalized (401.2, 430.2.a). A triggered ability chooses its targets as it
+ * is finalized, and leaves the chain without them (403.2–403.4).
  */
 const abilityHandler: ChainItemHandler = {
+  finalize: (draft, item, ctx) =>
+    item.origin === "triggered" ? finalizeTriggerTargets(draft, item, ctx) : undefined,
   resolvesImmediately: (_state, item) => item.origin === "add",
   // 383.3.a–b: a trigger's "you may" and cost, when it is finalized.
   prepare: (draft, item, ctx) => prepareTrigger(draft, item, ctx),
@@ -219,7 +222,8 @@ const abilityHandler: ChainItemHandler = {
         item: item.id,
       });
     }
-    runSteps(draft, frameOf(item), [ability.effect], ctx);
+    const frame = revalidateTargets(draft as GameState, frameOfItem(item), ability.effect, ctx);
+    runSteps(draft, frame, [ability.effect], ctx);
   },
 };
 
@@ -286,6 +290,7 @@ function checkTiming(
   cardId: CardInstanceId,
   defs: CardDefinitionMap,
   rules: EngineRules,
+  checkPriority = true,
 ): void {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   const timing = playTiming(draft as GameState, seat);
@@ -298,7 +303,7 @@ function checkTiming(
         `${timing.ownTurn ? "own" : "opponent's"} turn, ${draft.turn.phase} phase`,
     );
   }
-  assertPriority(draft as GameState, seat, reject);
+  if (checkPriority) assertPriority(draft as GameState, seat, reject);
 }
 
 /* ---------------------------------------------------------------- */
@@ -400,41 +405,100 @@ export function prospectiveCost(
 /*  The intent                                                      */
 /* ---------------------------------------------------------------- */
 
+/** The continuation of a play waiting on a choice of step 2 (a target): `resumePlayCard`. */
+export const PLAY_CHOICES_CONTINUATION = "playChoices";
+
+/** What a play waiting on a choice keeps: the intent, the answers so far and the choice asked. */
+const playChoicesSchema = z.object({
+  intent: playCardIntent,
+  key: z.string(),
+  answers: z.record(
+    z.string(),
+    z.custom<DecisionValue>((value) => value !== undefined),
+  ),
+});
+
 /**
  * 353: play a card. Steps 1–5 run here through the pipeline; step 6
  * (finalize, 359) runs in FEPR right after, through the handlers above.
+ *
+ * A choice of step 2 that needs the player (a target among several, 355.6)
+ * is asked as a decision before anything happens: the steps run on a copy,
+ * which is dropped, so the state stays as it was until every choice is made
+ * (358.5). Each answer plays the card again with the answers so far
+ * (`resumePlayCard`); a play that cannot be finished (too few targets, an
+ * unpayable cost) is rejected before the first question.
  */
-export const playCard: Reducer<"playCard"> = (draft, intent, { defs, rules, reject }) => {
+export const playCard: Reducer<"playCard"> = (draft, intent, { defs, rules, reject }) =>
+  playWithAnswers(draft, intent, {}, { defs, rules, reject }, true);
+
+/**
+ * The continuation of `PLAY_CHOICES_CONTINUATION`: play the card again with
+ * the new answer. Nothing but `decide` or `concede` happened since it was
+ * asked, so timing still holds; only Priority, taken away while the decision
+ * waits (335), is not checked again.
+ */
+export const resumePlayCard: DecisionContinuation = (draft, answer, saved, ctx) => {
+  const parsed = playChoicesSchema.safeParse(saved);
+  if (!parsed.success) throw new InternalEngineError("Malformed play continuation");
+  const { intent, answers, key } = parsed.data;
+  const events = playWithAnswers(
+    draft,
+    intent,
+    { ...answers, [key]: answer },
+    { defs: ctx.defs, rules: ctx.rules, reject: rejecter(intent) },
+    false,
+  );
+  ctx.events.push(...events);
+};
+
+function playWithAnswers(
+  draft: Draft<GameState>,
+  intent: IntentOf<"playCard">,
+  answers: Readonly<Record<string, DecisionValue>>,
+  { defs, rules, reject }: { defs: CardDefinitionMap; rules: EngineRules; reject: Reject },
+  checkPriority: boolean,
+): GameEvent[] {
   const { seat } = intent;
   const base = { draft, seat, reject };
   const def = playableCard(base, intent.cardId, defs);
   const step: StepContext = { ...base, def };
-  checkTiming(step, intent.cardId, defs, rules);
+  checkTiming(step, intent.cardId, defs, rules, checkPriority);
 
   const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
-  const { itemId, item, events } = runFinalization(
-    draft,
-    {
-      item: { kind: "card", controller: seat, sourceId: intent.cardId, payload: { type } },
-      baseCost: totalCost(def),
-      domains: def.domains,
-      // 357.1.a, 430.3: the `payWith` Add abilities need no Priority.
-      prepay: (d) =>
-        (intent.payWith ?? []).map(({ runeId, ability }) =>
-          activateRuneAbility(d, seat, runeId, ability, defs, reject),
-        ),
-      choose: chooseLocation(def, seat, intent.location),
-      // 358: the Location must still be valid after paying (355.2.a).
-      checkLegal: (d, chained) => {
-        if (def.type !== "unit") return;
-        const { location } = chained.payload as unknown as PlayUnitPayload;
-        assertUnitLocation(d as GameState, seat, location, reject);
-      },
+  const request: FinalizationRequest = {
+    item: { kind: "card", controller: seat, sourceId: intent.cardId, payload: { type } },
+    baseCost: totalCost(def),
+    domains: def.domains,
+    answers,
+    // 357.1.a, 430.3: the `payWith` Add abilities need no Priority.
+    prepay: (d) =>
+      (intent.payWith ?? []).map(({ runeId, ability }) =>
+        activateRuneAbility(d, seat, runeId, ability, defs, reject),
+      ),
+    choose: chooseLocation(def, seat, intent.location),
+    // 358: the Location must still be valid after paying (355.2.a).
+    checkLegal: (d, chained) => {
+      if (def.type !== "unit") return;
+      const { location } = chained.payload as unknown as PlayUnitPayload;
+      assertUnitLocation(d as GameState, seat, location, reject);
     },
-    rules.finalization,
-    { defs, reject },
-  );
+  };
+  const env = { defs, reject, rules };
 
+  const outcome = finalizeOrAsk(
+    draft,
+    request,
+    rules.finalization,
+    env,
+    targetSpecsOf(def.effect).length > 0,
+    {
+      continuation: PLAY_CHOICES_CONTINUATION,
+      saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,
+    },
+  );
+  if ("asked" in outcome) return outcome.asked;
+  const { itemId, item, events } = outcome.done;
   return [
     {
       kind: "cardPlayed",
@@ -445,4 +509,4 @@ export const playCard: Reducer<"playCard"> = (draft, intent, { defs, rules, reje
     },
     ...events,
   ];
-};
+}

@@ -45,6 +45,7 @@ import type {
 } from "./step";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
+import { TARGET_STEP_HANDLERS } from "./targets";
 
 /* ---------------------------------------------------------------- */
 /*  Frame, handlers and context                                     */
@@ -69,6 +70,17 @@ export interface ExecutorFrame {
    * `chooseMode` per effect: every `chooseMode` node reads this list.
    */
   readonly modes: readonly number[];
+  /**
+   * 359.3.e.7: the targets (names in `targets`) of which none is still legal
+   * as the effect begins resolving. An action that reads one is not executed
+   * (it is skipped like an impossible step, 359.3.e.6).
+   */
+  readonly invalid?: readonly string[];
+  /**
+   * 355.14.e: how a `split` step divided its amount among its targets, by the
+   * step's `bind`: target → amount.
+   */
+  readonly splits?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
 /** The minimum an action step looks like: a kind, and a name for its result. */
@@ -85,7 +97,12 @@ export interface ActionStep {
  * is, what an earlier answer was). The seat defaults to the controller.
  */
 export type StepOutcome =
-  | { readonly did: boolean; readonly value?: BoundValue }
+  | {
+      readonly did: boolean;
+      readonly value?: BoundValue;
+      /** A division of an amount among objects (355.14.e), kept in `frame.splits[bind]`. */
+      readonly split?: Readonly<Record<string, number>>;
+    }
   | {
       readonly ask: DecisionRequest;
       readonly seat?: Seat;
@@ -145,6 +162,7 @@ export const FREE_COSTS_ONLY: CostPayer = Object.freeze<CostPayer>({
 export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   ...STATUS_STEP_HANDLERS,
   ...ZONE_STEP_HANDLERS,
+  ...TARGET_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */
@@ -192,6 +210,8 @@ export interface ExecutorRun {
     bindings: Record<string, BoundValue>;
     targets: Record<string, CardInstanceId[]>;
     modes: number[];
+    invalid?: string[];
+    splits?: Record<string, Record<string, number>>;
   };
   /** The effect's steps, as one `sequence`. */
   program: Step;
@@ -210,6 +230,8 @@ const runSchema = z.object({
     bindings: z.record(z.string(), z.union([idsSchema, z.number()])),
     targets: z.record(z.string(), idsSchema),
     modes: z.array(z.number().int().nonnegative()),
+    invalid: z.array(z.string()).optional(),
+    splits: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
   stack: z.array(
@@ -349,7 +371,35 @@ function settle(
   if (step.bind !== undefined) {
     // An impossible or partial step still binds what it did (359.3.e.11).
     run.frame.bindings[step.bind] = copyValue(outcome.value ?? []);
+    if (outcome.split !== undefined) {
+      run.frame.splits = { ...run.frame.splits, [step.bind]: { ...outcome.split } };
+    }
   }
+  return true;
+}
+
+/** Whether `value` reads (`{ bound }`) one of `names`. */
+function readsAny(value: unknown, names: ReadonlySet<string>): boolean {
+  if (Array.isArray(value)) return value.some((item) => readsAny(item, names));
+  if (typeof value !== "object" || value === null) return false;
+  return Object.entries(value).some(([key, child]) =>
+    key === "bound" && typeof child === "string" ? names.has(child) : readsAny(child, names),
+  );
+}
+
+/**
+ * 359.3.e.7, 359.3.e.14.a: an action on a target that became invalid is not
+ * executed (nor a later linked instruction that reads it): it does nothing
+ * and binds nothing.
+ */
+function skipsInvalid(run: ExecutorRun, step: ActionStep): boolean {
+  const invalid = run.frame.invalid ?? [];
+  if (invalid.length === 0) return false;
+  const { bind: _bind, ...reads } = step;
+  void _bind;
+  if (!readsAny(reads, new Set(invalid))) return false;
+  run.did = false;
+  if (step.bind !== undefined) run.frame.bindings[step.bind] = [];
   return true;
 }
 
@@ -492,6 +542,7 @@ function execute(
     default: {
       // Actions, and the control nodes whose issues register them as handlers
       // (`doThis`, `createDelayed`).
+      if (skipsInvalid(run, step as ActionStep)) return true;
       const handler = handlerOf(step.kind, ctx);
       const outcome = handler.run(draft, step as ActionStep, envOf(run, ctx));
       return settle(draft, run, path, outcome, ctx);

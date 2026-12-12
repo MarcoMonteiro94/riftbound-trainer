@@ -19,14 +19,16 @@ import {
   type CostPayer,
   type StepHandler,
 } from "./dsl/interpreter";
+import { ACTIVATE_CHOICES_CONTINUATION, resumeActivateAbility } from "./dsl/activated";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
+import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } from "./dsl/targets";
 import { withXpCosts } from "./dsl/steps/status";
 import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
-import { NO_FINALIZATION_HOOKS, type FinalizationHooks } from "./finalize";
-import { PLAY_ITEM_TYPES, runSpellScript } from "./play";
+import type { ChooseHook, FinalizationHooks } from "./finalize";
+import { PLAY_CHOICES_CONTINUATION, PLAY_ITEM_TYPES, resumePlayCard, runSpellScript } from "./play";
 import { REPLACEMENT_KINDS, type ReplacementKind } from "./replacement";
 import { DEFAULT_SCORING_RULES, type ScoringRules } from "./scoring";
 import {
@@ -65,6 +67,25 @@ export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandl
     [START_COMBAT]: beginCombat,
   });
 
+/** The built-in decision continuations: the executor's and the target choices'. */
+export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuation>> = Object.freeze(
+  {
+    ...DECISION_CONTINUATIONS,
+    [PLAY_CHOICES_CONTINUATION]: resumePlayCard,
+    [TRIGGER_TARGETS_CONTINUATION]: resumeTriggerTargets,
+    [ACTIVATE_CHOICES_CONTINUATION]: resumeActivateAbility,
+  },
+);
+
+/** The built-in choices of step 2 (355, 402): targets (`dsl/targets.ts`). */
+export const BUILT_IN_CHOOSE_HOOKS: readonly ChooseHook[] = Object.freeze([chooseTargets]);
+
+/** The default hooks of the finalization pipeline: the built-in choices, no cost modifier. */
+export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
+  chooseHooks: BUILT_IN_CHOOSE_HOOKS,
+  costHooks: Object.freeze([]),
+});
+
 /** Pays the free part of a cost and its XP (203.3); energy and power come with their issue. */
 export const DEFAULT_COST_PAYER: CostPayer = withXpCosts(FREE_COSTS_ONLY);
 /** The built-in decision continuations: the DSL executor's and the triggers' (383.3). */
@@ -75,7 +96,7 @@ export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuatio
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
   resolveSpell: runSpellScript,
-  finalization: NO_FINALIZATION_HOOKS,
+  finalization: DEFAULT_FINALIZATION,
   itemTypes: PLAY_ITEM_TYPES,
   effectProviders: EFFECT_PROVIDERS,
   combat: DEFAULT_COMBAT_RULES,
@@ -92,7 +113,10 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
 
 export interface EngineRulesInput {
   readonly resolveSpell?: SpellResolver;
-  /** The finalization pipeline's hooks (choices, cost modifiers), run in order. */
+  /**
+   * Extra hooks of the finalization pipeline (choices, cost modifiers), run in
+   * order; the choices run after the built-in ones (targets).
+   */
   readonly finalization?: Partial<FinalizationHooks>;
   /** Extra Chain Item types; a built-in one cannot be replaced. */
   readonly itemTypes?: Readonly<Record<string, ChainItemHandler>>;
@@ -137,7 +161,13 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
   return Object.freeze({
     resolveSpell: input.resolveSpell ?? runSpellScript,
     finalization: Object.freeze({
-      chooseHooks: Object.freeze([...(input.finalization?.chooseHooks ?? [])]),
+      // The built-in choices first, then the extra ones (once, even if listed again).
+      chooseHooks: Object.freeze([
+        ...BUILT_IN_CHOOSE_HOOKS,
+        ...(input.finalization?.chooseHooks ?? []).filter(
+          (hook) => !BUILT_IN_CHOOSE_HOOKS.includes(hook),
+        ),
+      ]),
       costHooks: Object.freeze([...(input.finalization?.costHooks ?? [])]),
     }),
     itemTypes: extend("Chain item type", PLAY_ITEM_TYPES, input.itemTypes),

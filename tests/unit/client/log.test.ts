@@ -116,6 +116,19 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     decision: "yesNo",
   },
   decided: { kind: "decided", id: decisionId("d1"), seat: "p1", decision: "yesNo" },
+  targeted: {
+    kind: "targeted",
+    seat: "p1",
+    item: chainItemId("i1"),
+    source: id("c901"),
+    targets: [id("c903"), id("c909")],
+  },
+  chainItemRemoved: {
+    kind: "chainItemRemoved",
+    seat: "p2",
+    item: chainItemId("i2"),
+    reason: "noLegalTargets",
+  },
   cleanup: { kind: "cleanup", special: "combat", reasons: ["phaseTransition"] },
   unitKilled: {
     kind: "unitKilled",
