@@ -93,7 +93,8 @@ export function timingAllows(
   return timing === "action" && t.open && t.showdown;
 }
 
-function playTiming(state: GameState, seat: Seat): PlayTiming {
+/** The timing `seat` would play or activate with now. */
+export function playTiming(state: GameState, seat: Seat): PlayTiming {
   const { showdown, open } = turnState(state);
   return {
     showdown,
@@ -203,6 +204,17 @@ const abilityHandler: ChainItemHandler = {
       throw new InternalEngineError(
         `No activated or triggered ability ${String(item.abilityId)} on ${defId}`,
       );
+    }
+    if (ability.kind === "activated") {
+      // 377.2.a: "using" an activated ability happens when it resolves.
+      ctx.events.push({
+        kind: "abilityActivated",
+        seat: item.controller,
+        source: item.sourceId ?? null,
+        defId,
+        abilityId: ability.id,
+        item: item.id,
+      });
     }
     runSteps(draft, frameOf(item), [ability.effect], ctx);
   },

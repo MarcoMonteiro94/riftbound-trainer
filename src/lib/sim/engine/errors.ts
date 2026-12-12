@@ -50,6 +50,12 @@ export const ILLEGAL_INTENT_CODES = [
   "no_focus",
   /** A card reference that is unknown or not visible to the seat (projection handles). */
   "invalid_reference",
+  /** The source has no activated ability with that id, or it does not work where the source is (380). */
+  "unknown_ability",
+  /** The ability's "use only while…" condition does not hold (377.2.b). */
+  "condition_not_met",
+  /** The ability was already used as many times as its limit allows this turn. */
+  "ability_limit_reached",
 ] as const;
 
 export type IllegalIntentCode = (typeof ILLEGAL_INTENT_CODES)[number];

@@ -114,6 +114,15 @@ function inZone(where: CardLocation, zone: AbilityZone): boolean {
   return zone === "board" ? onBoard(where) : where.zone === zone;
 }
 
+/**
+ * Whether an ability that works in `zone` (the board by default, 365.1, 380;
+ * elsewhere when it says so, 366.1) works where its source is. A facedown
+ * card's text is hidden, so it works nowhere.
+ */
+export function worksInZone(where: CardLocation, zone: AbilityZone = "board"): boolean {
+  return where.zone !== "facedown" && inZone(where, zone);
+}
+
 /** 366.2: the passive only changes the cost of its own card ("I cost [2] less"). */
 function changesOwnCost(ability: PassiveAbility): boolean {
   return (

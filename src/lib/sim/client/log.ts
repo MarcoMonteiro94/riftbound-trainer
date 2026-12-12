@@ -246,6 +246,13 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.seat;
         text = `${who(event.seat)} played ${card(event.card, "a card")}`;
         break;
+      case "abilityActivated":
+        seat = event.seat;
+        text =
+          event.source === null
+            ? `${event.seat} usou uma habilidade`
+            : `${event.seat} usou uma habilidade de ${card(event.source, "uma carta")}`;
+        break;
       case "cardsDrawn": {
         seat = event.seat;
         // 108.7.c: only the drawer sees what it drew, whatever view is given.

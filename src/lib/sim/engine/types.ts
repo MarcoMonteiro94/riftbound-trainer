@@ -735,6 +735,19 @@ export type GameEvent =
       readonly defId: string;
       readonly item: ChainItemId;
     }
+  | {
+      /**
+       * 377.2.a: `seat` used the activated ability `abilityId` of `source`
+       * (its definition `defId`). Emitted when the ability resolves, which is
+       * when "using" it fulfils a trigger condition.
+       */
+      readonly kind: "abilityActivated";
+      readonly seat: Seat;
+      readonly source: CardInstanceId | null;
+      readonly defId: string;
+      readonly abilityId: string;
+      readonly item: ChainItemId;
+    }
   /**
    * 409: `seat` drew `cards` (their ids in its hand) in its Draw Phase
    * (316.1) or instead of a denied Final Point (473.1.b.1). The ids are

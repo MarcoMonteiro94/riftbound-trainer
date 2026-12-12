@@ -1,0 +1,323 @@
+/**
+ * Activated abilities (376–381): "cost: effect". The `activateAbility`
+ * reducer checks the source, who may activate it and when, then runs the
+ * steps of playing an ability (399–407) through the finalization pipeline
+ * (`finalize.ts`), like a card: the ability goes on the chain as a Pending
+ * item (402), the choices are made (403, the rules' `chooseHooks`), the total
+ * cost is the chosen Base Cost through the `costHooks` (404, 204.1.b) and is
+ * paid (405), [E] (:rb_exhaust:, 135.2.e.2) included. FEPR then finalizes it
+ * (407) and it waits on the chain until every player passes (377.3); its
+ * handler (`PLAY_ABILITY`, `play.ts`) resolves the effect and reports
+ * `abilityActivated` (377.2.a).
+ *
+ * Checks before step 1:
+ * - the source works where it is: the board, unless the ability names another
+ *   zone (380, 366.1; conservative: an ability off the board needs `zone`),
+ *   and its text is not Inactive;
+ * - the activating seat controls the source (378). A source always has a
+ *   controller here (its owner when nobody took control, 378.1); a
+ *   battlefield's ability belongs to the player who controls the battlefield,
+ *   and nobody may activate it while it is uncontrolled (378.1 leaves it
+ *   out). Abilities that others may activate (378.2) are not modelled;
+ * - the timing (381): the controller's Main Phase in a Neutral Open State,
+ *   unless the ability has [Action] or [Reaction] (`timingOf`, 806, 813), and
+ *   Priority (312.1);
+ * - its "use only while…" condition (377.2.b) and its per-turn limit.
+ *
+ * An Add ability (its effect only Adds, 401.2, 430.2) resolves as soon as it
+ * is finalized, and Priority and the passes in sequence stay as they were:
+ * it never waits on the chain.
+ *
+ * Any rejection throws inside `applyIntent`'s `produce`, so the state is left
+ * exactly as it was (358.5).
+ */
+
+import type { Draft } from "immer";
+import { assertPriority, finalizeOldest, type ChainContext } from "../chain";
+import { markCleanup } from "../cleanup";
+import { InternalEngineError, type Reject } from "../errors";
+import { runFinalization } from "../finalize";
+import { timingOf } from "../keywords";
+import { PLAY_ABILITY, playTiming, timingAllows, type PlayAbilityPayload } from "../play";
+import type { Reducer } from "../reducers";
+import { activateRuneAbility } from "../rune-abilities";
+import type {
+  CardDefinition,
+  CardInstance,
+  CardInstanceId,
+  Cost,
+  GameEvent,
+  GameState,
+  Seat,
+} from "../types";
+import { locateCard, type CardLocation } from "../zones";
+import type { ActivatedAbility } from "./ability";
+import type { CostExpr } from "./cost";
+import { evaluateCondition, type EvalContext } from "./evaluate";
+import type { ExecutorFrame, StepEnv } from "./interpreter";
+import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
+import type { Step } from "./step";
+
+/** The step kind that Adds to the Rune Pool (430, the runes-and-Add issue defines it). */
+export const ADD_STEP_KIND = "add";
+
+/** Whether `step` only Adds (a single Add, or a sequence of them). */
+function onlyAdds(step: Step): boolean {
+  if ((step.kind as string) === ADD_STEP_KIND) return true;
+  return step.kind === "sequence" && step.steps.length > 0 && step.steps.every(onlyAdds);
+}
+
+/** 401.2, 430: an ability whose effect is an Add resolves as soon as it is finalized. */
+export function isAddAbility(ability: ActivatedAbility): boolean {
+  return onlyAdds(ability.effect);
+}
+
+/** The Base Costs of `ability`, in `costChoice` order (204.1.b). */
+export function baseCostOptions(ability: ActivatedAbility): readonly CostExpr[] {
+  return [ability.cost, ...(ability.alternativeCosts ?? [])];
+}
+
+/** The part of a cost paid from the Rune Pool (energy and power). */
+function poolCost(cost: CostExpr): Cost {
+  return { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
+}
+
+/** The part of a cost paid otherwise: everything but energy, power and [E]. */
+function otherCost(cost: CostExpr): CostExpr {
+  return Object.fromEntries(
+    Object.entries(cost).filter(
+      ([key]) => key !== "energy" && key !== "power" && key !== "exhaustSelf",
+    ),
+  ) as CostExpr;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Before step 1                                                   */
+/* ---------------------------------------------------------------- */
+
+interface Activation {
+  readonly source: CardInstance;
+  readonly def: CardDefinition;
+  readonly ability: ActivatedAbility;
+  readonly where: CardLocation;
+}
+
+/** The source and its activated ability `abilityId`, working where the source is (380). */
+function findAbility(
+  draft: Draft<GameState>,
+  sourceId: CardInstanceId,
+  abilityId: string,
+  defs: Readonly<Record<string, CardDefinition>>,
+  reject: Reject,
+): Activation {
+  const source = Object.hasOwn(draft.cards, sourceId) ? draft.cards[sourceId] : undefined;
+  if (!source) return reject("card_not_found", `No card ${sourceId}`);
+  const def = Object.hasOwn(defs, source.defId) ? defs[source.defId] : undefined;
+  if (!def) throw new InternalEngineError(`No definition ${source.defId} for ${sourceId}`);
+  const ability = def.abilities?.find((candidate) => candidate.id === abilityId);
+  if (ability?.kind !== "activated") {
+    return reject("unknown_ability", `${def.name} has no activated ability ${abilityId}`);
+  }
+  const where = locateCard(draft as GameState, sourceId);
+  if (where === null || !worksInZone(where, ability.zone)) {
+    return reject(
+      "unknown_ability",
+      `${def.name}'s ability ${abilityId} does not work in ${where?.zone ?? "nowhere"} (380)`,
+    );
+  }
+  if (isInactive(draft as GameState, sourceId)) {
+    return reject("unknown_ability", `${def.name}'s text is Inactive (135.4)`);
+  }
+  return { source: source as CardInstance, def, ability, where };
+}
+
+/**
+ * 378: who decides whether to activate the ability. A battlefield's belongs
+ * to the player who controls it, and to nobody while it is uncontrolled;
+ * anything else to its controller (378.1: its owner when nobody took it).
+ */
+function activatorOf(state: GameState, { source, where }: Activation): Seat | null {
+  if (where.zone === "battlefieldCard") return state.battlefields[where.battlefield]!.controller;
+  return source.controller;
+}
+
+/** Within its limit this turn; "on each of your turns" only on its controller's. */
+function assertLimit(state: GameState, seat: Seat, act: Activation, reject: Reject): void {
+  const { limit } = act.ability;
+  if (limit === undefined) return;
+  if (limit.per === "yourTurn" && state.turn.turnPlayer !== seat) {
+    reject("ability_limit_reached", `${act.def.name}'s ability is usable only on your turn`);
+  }
+  if (abilityUses(state, act.source.id, act.ability.id) >= limit.times) {
+    reject(
+      "ability_limit_reached",
+      `${act.def.name}'s ability was already used ${limit.times} time(s) this turn`,
+    );
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Step 4: paying the parts outside the Rune Pool                  */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 135.2.e.2: [E] exhausts the source, which must be ready. Exhausted is a
+ * status (124.2), so it marks a Cleanup (319.7).
+ */
+function exhaustSource(draft: Draft<GameState>, act: Activation, reject: Reject): void {
+  const card = draft.cards[act.source.id]!;
+  if (card.exhausted) reject("card_exhausted", `${act.def.name} is exhausted`);
+  card.exhausted = true;
+  markCleanup(draft, "statusChange");
+}
+
+/**
+ * The parts of the cost that are neither the pool's nor [E] (XP, discards…),
+ * paid by the rules' `costPayer` (the one `payToDo` uses). A part it cannot
+ * pay makes the activation illegal (403.3). A `payAny` amount is bound into
+ * the frame.
+ */
+function payOthers(
+  draft: Draft<GameState>,
+  cost: CostExpr,
+  frame: Draft<ExecutorFrame>,
+  ctx: ChainContext,
+  reject: Reject,
+): void {
+  const env: StepEnv = {
+    frame: JSON.parse(JSON.stringify(frame)) as ExecutorFrame,
+    evalCtx: {
+      defs: ctx.defs,
+      rules: ctx.rules,
+      source: frame.source,
+      controller: frame.controller,
+      bindings: {},
+    },
+    ctx,
+  };
+  const payer = ctx.rules.costPayer;
+  if (!payer.canPay(draft as GameState, cost, frame.controller, env)) {
+    reject("cannot_pay_cost", `${frame.controller} cannot pay ${JSON.stringify(cost)}`);
+  }
+  const paid = payer.pay(draft, cost, frame.controller, env);
+  if (cost.payAny) frame.bindings[cost.payAny.bind] = typeof paid === "number" ? paid : 0;
+}
+
+/* ---------------------------------------------------------------- */
+/*  The intent                                                      */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 377, 399–407: activate an ability. Steps 1–5 run here through the pipeline;
+ * step 6 (407) runs in FEPR right after, or here for an Add ability (401.2).
+ */
+export const activateAbility: Reducer<"activateAbility"> = (
+  draft,
+  intent,
+  { defs, rules, reject },
+) => {
+  const { seat } = intent;
+  if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
+  const act = findAbility(draft, intent.sourceId, intent.abilityId, defs, reject);
+  const { ability, def, source } = act;
+
+  const activator = activatorOf(draft as GameState, act);
+  if (activator !== seat) {
+    reject("not_controller", `${def.name} is controlled by ${activator ?? "nobody"} (378)`);
+  }
+
+  // 381, 806, 813: the ability's own timing, then Priority (312.1).
+  const timing = playTiming(draft as GameState, seat);
+  const keyword = timingOf(draft as GameState, defs, ability);
+  if (!timingAllows(keyword, timing)) {
+    reject(
+      "invalid_timing",
+      `${def.name}'s ability (${keyword === "normal" ? "no timing keyword" : keyword}) cannot ` +
+        `be activated now: ${timing.showdown ? "Showdown" : "Neutral"} ` +
+        `${timing.open ? "Open" : "Closed"}, ${timing.ownTurn ? "own" : "opponent's"} turn, ` +
+        `${draft.turn.phase} phase (381)`,
+    );
+  }
+  assertPriority(draft as GameState, seat, reject);
+
+  const evalCtx: EvalContext = {
+    defs,
+    rules,
+    source: source.id,
+    controller: seat,
+    bindings: {},
+  };
+  if (ability.condition && !evaluateCondition(draft as GameState, ability.condition, evalCtx)) {
+    reject("condition_not_met", `${def.name}'s ability cannot be used now (377.2.b)`);
+  }
+  assertLimit(draft as GameState, seat, act, reject);
+
+  // 204.1.b: with several Base Costs the player names one.
+  const options = baseCostOptions(ability);
+  if (options.length > 1 && intent.costChoice === undefined) {
+    reject("invalid_intent", `Choose one of ${options.length} costs for ${def.name}'s ability`);
+  }
+  const baseCost = options[intent.costChoice ?? 0];
+  if (baseCost === undefined) {
+    return reject("invalid_intent", `${def.name}'s ability has no cost ${intent.costChoice}`);
+  }
+
+  const add = isAddAbility(ability);
+  const before = { priority: draft.chain.priority, passes: [...draft.chain.passes] };
+  const events: GameEvent[] = [];
+  const ctx: ChainContext = { defs, rules, events };
+  const frame: ExecutorFrame = {
+    source: source.id,
+    controller: seat,
+    bindings: {},
+    targets: {},
+    modes: [],
+  };
+
+  const { events: paid } = runFinalization(
+    draft,
+    {
+      item: {
+        kind: "ability",
+        controller: seat,
+        sourceId: source.id,
+        payload: { type: PLAY_ABILITY, defId: def.id } satisfies PlayAbilityPayload,
+        abilityId: ability.id,
+        frame,
+        ...(add ? { origin: "add" as const } : {}),
+      },
+      baseCost: poolCost(baseCost),
+      domains: def.domains,
+      // 405, 357.1.a: rune Add abilities first, then [E] and the other parts.
+      prepay: (d) => {
+        const added = (intent.payWith ?? []).map(({ runeId, ability: runeAbility }) =>
+          activateRuneAbility(d, seat, runeId, runeAbility, defs, reject),
+        );
+        if (baseCost.exhaustSelf) exhaustSource(d, act, reject);
+        const others = otherCost(baseCost);
+        if (Object.keys(others).length > 0) {
+          // The item step 1 put on the chain (its id is only returned afterwards).
+          const item = d.chain.items.findLast(
+            (candidate) => candidate.status === "pending" && candidate.abilityId === ability.id,
+          )!;
+          payOthers(d, others, item.frame!, ctx, reject);
+        }
+        return added;
+      },
+    },
+    rules.finalization,
+    { defs, reject },
+  );
+  events.push(...paid);
+  if (ability.limit !== undefined) markAbilityUsed(draft, source.id, ability.id);
+
+  if (add) {
+    // 401.2, 430.2: it resolves now, and Priority does not change hands.
+    finalizeOldest(draft, ctx);
+    if (!draft.resolving) {
+      draft.chain.priority = before.priority;
+      draft.chain.passes = before.passes;
+    }
+  }
+  return events;
+};
