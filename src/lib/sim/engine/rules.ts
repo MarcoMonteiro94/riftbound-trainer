@@ -12,6 +12,13 @@ import { beginCombat, DEFAULT_COMBAT_RULES, START_COMBAT, type CombatRules } fro
 import { ASSIGN_COMBAT_DAMAGE, assignCombatDamage } from "./combat-damage";
 import { F3_DECISION_KINDS, type DecisionContinuation } from "./decision-kinds";
 import { chooseBattlefield, type BattlefieldChoiceHandler, type DecisionKind } from "./decisions";
+import {
+  DECISION_CONTINUATIONS,
+  FREE_COSTS_ONLY,
+  STEP_HANDLERS,
+  type CostPayer,
+  type StepHandler,
+} from "./dsl/interpreter";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
@@ -58,7 +65,9 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   combat: DEFAULT_COMBAT_RULES,
   standardMoveDestinations: STANDARD_MOVE_DESTINATIONS,
   decisionKinds: DECISION_KINDS,
-  decisionContinuations: Object.freeze({}),
+  decisionContinuations: DECISION_CONTINUATIONS,
+  stepHandlers: STEP_HANDLERS,
+  costPayer: FREE_COSTS_ONLY,
   battlefieldChoices: BATTLEFIELD_CHOICES,
   replacementKinds: REPLACEMENT_KINDS,
   showdown: DEFAULT_SHOWDOWN_RULES,
@@ -77,8 +86,12 @@ export interface EngineRulesInput {
   readonly standardMoveDestinations?: readonly StandardMoveRule[];
   /** Extra decision kinds (card choices, targets, modes); a built-in one cannot be replaced. */
   readonly decisionKinds?: Readonly<Record<string, DecisionKind>>;
-  /** The DSL executor's decision continuations, by name (none built in). */
+  /** Extra decision continuations, by name; the executor's (built in) cannot be replaced. */
   readonly decisionContinuations?: Readonly<Record<string, DecisionContinuation>>;
+  /** Extra action step handlers, by kind; a built-in one cannot be replaced. */
+  readonly stepHandlers?: Readonly<Record<string, StepHandler>>;
+  /** Replaces the cost payer of `payToDo` (only free costs by default). */
+  readonly costPayer?: CostPayer;
   /** Extra `chooseBattlefield` continuations, by purpose; a built-in one cannot be replaced. */
   readonly battlefieldChoices?: Readonly<Record<string, BattlefieldChoiceHandler>>;
   /** Extra replacement kinds; a built-in one (a rule interceptor) cannot be replaced. */
@@ -118,7 +131,13 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
       ...(input.standardMoveDestinations ?? STANDARD_MOVE_DESTINATIONS),
     ]),
     decisionKinds: extend("Decision kind", DECISION_KINDS, input.decisionKinds),
-    decisionContinuations: Object.freeze({ ...input.decisionContinuations }),
+    decisionContinuations: extend(
+      "Decision continuation",
+      DECISION_CONTINUATIONS,
+      input.decisionContinuations,
+    ),
+    stepHandlers: extend("Step handler", STEP_HANDLERS, input.stepHandlers),
+    costPayer: input.costPayer ?? FREE_COSTS_ONLY,
     battlefieldChoices: extend("Battlefield choice", BATTLEFIELD_CHOICES, input.battlefieldChoices),
     replacementKinds: extend("Replacement kind", REPLACEMENT_KINDS, input.replacementKinds),
     showdown: Object.freeze({

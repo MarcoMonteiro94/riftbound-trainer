@@ -1,0 +1,553 @@
+/**
+ * The effect executor: runs the steps of an effect on the draft, top to
+ * bottom (135.2.b, 359.3.d), and stops when one needs a decision (412).
+ *
+ * The run is a small stack machine whose whole state is plain data
+ * (`ExecutorRun`): the frame (source, controller, bindings, targets, chosen
+ * modes), the program, a stack of cursors into it and whether the previous
+ * instruction was done. To ask, the executor saves the run in the decision
+ * (`askDecision`, continuation `EXECUTOR_CONTINUATION`); the answer resumes
+ * it where it stopped (`resumeSteps`), so a pending state survives a JSON
+ * round trip and replays the same way.
+ *
+ * The control nodes (`sequence`, `if`, `may`, `chooseMode`, `repeat`,
+ * `payToDo`, `ifYouDid`) are the executor's own. Every other kind is an
+ * action run by its handler in `EngineRules.stepHandlers`; a kind with no
+ * handler is an engine bug. An action that cannot be done (no valid object)
+ * reports `did: false` and is skipped without error (359.3.e.6,
+ * 359.3.e.10–359.3.e.11); what it bound, even partially or empty, stays
+ * bound for the steps after it.
+ */
+
+import { current, isDraft, type Draft } from "immer";
+import { z } from "zod";
+import { askDecision, type DecisionRequest } from "../decision-kinds";
+import type { DecisionContext, ResumeContext } from "../decisions";
+import { InternalEngineError } from "../errors";
+import type {
+  CardInstanceId,
+  DecisionValue,
+  GameEvent,
+  GameState,
+  PendingDecision,
+  Seat,
+} from "../types";
+import type { CostExpr } from "./cost";
+import { evaluateAmount, evaluateCondition, type BoundValue, type EvalContext } from "./evaluate";
+import type {
+  ChooseModeStep,
+  IfStep,
+  IfYouDidStep,
+  PayToDoStep,
+  RepeatStep,
+  SequenceStep,
+  Step,
+} from "./step";
+
+/* ---------------------------------------------------------------- */
+/*  Frame, handlers and context                                     */
+/* ---------------------------------------------------------------- */
+
+/** Who runs the effect and what it already knows. Plain JSON. */
+export interface ExecutorFrame {
+  /** The object the effect comes from (359.3.f.1); null when there is none. */
+  readonly source: CardInstanceId | null;
+  /** "You": the player who controls the effect and makes its choices (412). */
+  readonly controller: Seat;
+  /** What steps bound with `bind`, by name; `{ bound }` reads them. */
+  readonly bindings: Readonly<Record<string, BoundValue>>;
+  /**
+   * The targets chosen when the effect was played or put on the chain, by
+   * name. Steps read them as bindings (`{ bound: name }`).
+   */
+  readonly targets: Readonly<Record<string, readonly CardInstanceId[]>>;
+  /**
+   * The modes chosen for the effect's `chooseMode` (355.3), as indices into
+   * its `modes`. The choice is made beforehand; here they are executed.
+   */
+  readonly modes: readonly number[];
+}
+
+/** The minimum an action step looks like: a kind, and a name for its result. */
+export interface ActionStep {
+  readonly kind: string;
+  readonly bind?: string;
+}
+
+/**
+ * What an action did: `did` tells the next `ifYouDid` (359.3.e.14); `value`
+ * is what `bind` records (the objects it acted on, a count). Or a decision to
+ * ask: the executor asks, saves the run and calls the handler's `resume` with
+ * the answer.
+ */
+export type StepOutcome =
+  | { readonly did: boolean; readonly value?: BoundValue }
+  | { readonly ask: DecisionRequest; readonly seat?: Seat };
+
+/** What an action handler sees besides the draft and its step. */
+export interface StepEnv {
+  /** The frame now, with the bindings so far. */
+  readonly frame: ExecutorFrame;
+  /** For `evaluateCondition`, `objectsMatching`, `evaluateAmount`. */
+  readonly evalCtx: EvalContext;
+  /** Where the handler pushes its events. */
+  readonly ctx: ExecutorContext;
+}
+
+/** Runs one kind of action step. */
+export interface StepHandler<S extends ActionStep = ActionStep> {
+  run(draft: Draft<GameState>, step: S, env: StepEnv): StepOutcome;
+  /** Continues after the decision `run` asked for, with the checked answer. */
+  resume?(draft: Draft<GameState>, step: S, answer: DecisionValue, env: StepEnv): StepOutcome;
+}
+
+/** Pays the cost inside an instruction ("[do X] to [do Y]", 204.3). */
+export interface CostPayer {
+  canPay(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv): boolean;
+  pay(draft: Draft<GameState>, cost: CostExpr, payer: Seat, env: StepEnv): void;
+}
+
+/** A cost with no part (an empty cost is free, 201). */
+export function isFreeCost(cost: CostExpr): boolean {
+  return Object.values(cost).every((part) => part === undefined);
+}
+
+/** Until costs are paid by the rules: only an empty cost can be paid. */
+export const FREE_COSTS_ONLY: CostPayer = Object.freeze<CostPayer>({
+  canPay: (_state, cost) => isFreeCost(cost),
+  pay: (_draft, cost) => {
+    if (!isFreeCost(cost)) throw new InternalEngineError("No cost payer for a non-empty cost");
+  },
+});
+
+/** The built-in action handlers: none yet; each step issue adds its own. */
+export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({});
+
+/** The `EngineRules.decisionContinuations` entry that resumes the executor. */
+export const EXECUTOR_CONTINUATION = "dslExecutor";
+
+/** The rules, `defs` and the events list, as for any decision. */
+export type ExecutorContext = DecisionContext;
+
+export interface RunResult {
+  /** The events this call produced (also pushed to `ctx.events`). */
+  readonly events: readonly GameEvent[];
+  /** The decision the effect waits on; absent when it ran to the end. */
+  readonly suspended?: PendingDecision;
+}
+
+/* ---------------------------------------------------------------- */
+/*  The run                                                         */
+/* ---------------------------------------------------------------- */
+
+/** A key into the program: an object field or an array index. */
+type PathKey = string | number;
+
+/** Where the machine is. The top cursor runs next. */
+type Cursor =
+  /** Execute the node at `path`. */
+  | { at: "exec"; path: PathKey[] }
+  /** A `sequence` whose step `next` runs next. */
+  | { at: "seq"; path: PathKey[]; next: number }
+  /** A `repeat` that has started `done` of its `times` iterations (820.1.d.1). */
+  | { at: "repeat"; path: PathKey[]; done: number; times: number };
+
+/** The node a decision was asked for, and why. */
+interface Waiting {
+  readonly path: PathKey[];
+  readonly on: "may" | "payToDo" | "action";
+}
+
+/** The whole state of an effect being executed. Plain JSON, saved in the decision. */
+export interface ExecutorRun {
+  frame: {
+    source: CardInstanceId | null;
+    controller: Seat;
+    bindings: Record<string, BoundValue>;
+    targets: Record<string, CardInstanceId[]>;
+    modes: number[];
+  };
+  /** The effect's steps, as one `sequence`. */
+  program: Step;
+  stack: Cursor[];
+  /** Whether the previous instruction was done (359.3.e.14). */
+  did: boolean;
+  waiting: Waiting | null;
+}
+
+const pathSchema = z.array(z.union([z.string(), z.number().int().nonnegative()]));
+const idsSchema = z.array(z.string());
+const runSchema = z.object({
+  frame: z.object({
+    source: z.string().nullable(),
+    controller: z.enum(["p1", "p2"]),
+    bindings: z.record(z.string(), z.union([idsSchema, z.number()])),
+    targets: z.record(z.string(), idsSchema),
+    modes: z.array(z.number().int().nonnegative()),
+  }),
+  program: z.object({ kind: z.literal("sequence") }).passthrough(),
+  stack: z.array(
+    z.discriminatedUnion("at", [
+      z.object({ at: z.literal("exec"), path: pathSchema }),
+      z.object({ at: z.literal("seq"), path: pathSchema, next: z.number().int().nonnegative() }),
+      z.object({
+        at: z.literal("repeat"),
+        path: pathSchema,
+        done: z.number().int().nonnegative(),
+        times: z.number().int().nonnegative(),
+      }),
+    ]),
+  ),
+  did: z.boolean(),
+  waiting: z.object({ path: pathSchema, on: z.enum(["may", "payToDo", "action"]) }).nullable(),
+});
+
+/** Upper bound on nodes one call runs; a well-formed effect never reaches it. */
+const MAX_NODES = 10_000;
+
+function stepAt(run: ExecutorRun, path: readonly PathKey[]): Step {
+  let node: unknown = run.program;
+  for (const key of path) {
+    node =
+      node !== null && typeof node === "object" && Object.hasOwn(node, key)
+        ? (node as Record<PathKey, unknown>)[key]
+        : undefined;
+  }
+  if (node === null || typeof node !== "object" || typeof (node as Step).kind !== "string") {
+    throw new InternalEngineError(`No step at ${path.join(".") || "the root"}`);
+  }
+  return node as Step;
+}
+
+function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
+  const { frame } = run;
+  return {
+    frame,
+    evalCtx: {
+      defs: ctx.defs,
+      rules: ctx.rules,
+      source: frame.source,
+      controller: frame.controller,
+      // Targets are read like bindings; a step's own binding wins.
+      bindings: { ...frame.targets, ...frame.bindings },
+    },
+    ctx,
+  };
+}
+
+function handlerOf(kind: string, ctx: ExecutorContext): StepHandler {
+  const handlers = ctx.rules.stepHandlers;
+  const handler = Object.hasOwn(handlers, kind) ? handlers[kind] : undefined;
+  if (!handler) throw new InternalEngineError(`No step handler for ${kind}`);
+  return handler;
+}
+
+/**
+ * Ask for `request`, saving the run. Returns false: the caller stops, because
+ * either the decision now waits in the state or the engine answered at once
+ * and the rest of the effect already ran through the continuation.
+ */
+function ask(
+  draft: Draft<GameState>,
+  run: ExecutorRun,
+  seat: Seat,
+  request: DecisionRequest,
+  waiting: Waiting,
+  ctx: ExecutorContext,
+): false {
+  run.waiting = waiting;
+  askDecision(draft, seat, request, EXECUTOR_CONTINUATION, run as unknown as DecisionValue, ctx);
+  return false;
+}
+
+/**
+ * An action's request, as the kinds accept it: "choose N" among fewer than N
+ * chooses them all (359.3.e.11). With nothing to choose or order, the answer
+ * is the empty list and no decision is asked (null).
+ */
+function normalized(request: DecisionRequest): DecisionRequest | null {
+  if (request.kind === "chooseObjects") {
+    if (request.options.length === 0) return null;
+    return { ...request, min: Math.min(request.min, request.options.length) };
+  }
+  if (request.kind === "orderItems" && request.items.length === 0) return null;
+  return request;
+}
+
+/** Record an action's outcome, or ask for its decision. False: stop here. */
+function settle(
+  draft: Draft<GameState>,
+  run: ExecutorRun,
+  path: PathKey[],
+  first: StepOutcome,
+  ctx: ExecutorContext,
+): boolean {
+  const step = stepAt(run, path) as ActionStep;
+  let outcome = first;
+  while ("ask" in outcome) {
+    const request = normalized(outcome.ask);
+    if (request !== null) {
+      return ask(
+        draft,
+        run,
+        outcome.seat ?? run.frame.controller,
+        request,
+        { path, on: "action" },
+        ctx,
+      );
+    }
+    outcome = resumeAction(draft, run, step, [], ctx);
+  }
+  run.did = outcome.did;
+  if (step.bind !== undefined) {
+    // An impossible or partial step still binds what it did (359.3.e.11).
+    run.frame.bindings[step.bind] =
+      outcome.value === undefined ? [] : (structuredCloneValue(outcome.value) as BoundValue);
+  }
+  return true;
+}
+
+function structuredCloneValue(value: BoundValue): BoundValue {
+  return typeof value === "number" ? value : [...value];
+}
+
+function resumeAction(
+  draft: Draft<GameState>,
+  run: ExecutorRun,
+  step: ActionStep,
+  answer: DecisionValue,
+  ctx: ExecutorContext,
+): StepOutcome {
+  const handler = handlerOf(step.kind, ctx);
+  if (!handler.resume) {
+    throw new InternalEngineError(`Step ${step.kind} asked for a decision but cannot resume`);
+  }
+  return handler.resume(draft, step, answer, envOf(run, ctx));
+}
+
+/** 355.3: the chosen modes, checked, in the order they are written. */
+function chosenModes(run: ExecutorRun, step: ChooseModeStep): number[] {
+  const modes = run.frame.modes;
+  const valid =
+    modes.length === step.count &&
+    new Set(modes).size === modes.length &&
+    modes.every((mode) => Number.isInteger(mode) && mode >= 0 && mode < step.modes.length);
+  if (!valid) {
+    throw new InternalEngineError(
+      `chooseMode needs ${step.count} distinct chosen modes of ${step.modes.length}`,
+    );
+  }
+  return [...modes].sort((a, b) => a - b);
+}
+
+/** Execute the node at `path`. False: the run stopped on a decision. */
+function execute(
+  draft: Draft<GameState>,
+  run: ExecutorRun,
+  path: PathKey[],
+  ctx: ExecutorContext,
+): boolean {
+  const step = stepAt(run, path);
+  const env = envOf(run, ctx);
+  switch (step.kind) {
+    case "sequence":
+      run.stack.push({ at: "seq", path, next: 0 });
+      return true;
+    case "if": {
+      const holds = evaluateCondition(draft as GameState, (step as IfStep).condition, env.evalCtx);
+      if (holds) run.stack.push({ at: "exec", path: [...path, "then"] });
+      else if ((step as IfStep).else) run.stack.push({ at: "exec", path: [...path, "else"] });
+      else run.did = false;
+      return true;
+    }
+    case "may":
+      // 383.3.a.3: decided now, by the controller.
+      return ask(
+        draft,
+        run,
+        run.frame.controller,
+        { kind: "yesNo", yesViable: true },
+        {
+          path,
+          on: "may",
+        },
+        ctx,
+      );
+    case "payToDo": {
+      // 204.3: paying is the condition for doing; with no way to pay, nothing is done.
+      const { cost } = step as PayToDoStep;
+      if (!ctx.rules.costPayer.canPay(draft as GameState, cost, run.frame.controller, env)) {
+        run.did = false;
+        return true;
+      }
+      return ask(
+        draft,
+        run,
+        run.frame.controller,
+        { kind: "yesNo", yesViable: true },
+        {
+          path,
+          on: "payToDo",
+        },
+        ctx,
+      );
+    }
+    case "chooseMode": {
+      const modes = chosenModes(run, step as ChooseModeStep);
+      for (const mode of modes.reverse()) {
+        run.stack.push({ at: "exec", path: [...path, "modes", mode] });
+      }
+      return true;
+    }
+    case "repeat": {
+      const times = evaluateAmount(draft as GameState, (step as RepeatStep).times, env.evalCtx);
+      if (!Number.isInteger(times) || times < 0) {
+        throw new InternalEngineError(`repeat needs a whole number of times, not ${times}`);
+      }
+      run.did = false;
+      run.stack.push({ at: "repeat", path, done: 0, times });
+      return true;
+    }
+    case "ifYouDid": {
+      // 359.3.e.14: only if the previous instruction was done.
+      const linked = step as IfYouDidStep;
+      if (run.did) run.stack.push({ at: "exec", path: [...path, "then"] });
+      else if (linked.else) run.stack.push({ at: "exec", path: [...path, "else"] });
+      else run.did = false;
+      return true;
+    }
+    default: {
+      const handler = handlerOf(step.kind, ctx);
+      return settle(draft, run, path, handler.run(draft, step as ActionStep, env), ctx);
+    }
+  }
+}
+
+/** Run until the stack is empty (true) or a decision stops it (false). */
+function drive(draft: Draft<GameState>, run: ExecutorRun, ctx: ExecutorContext): boolean {
+  for (let count = 0; count < MAX_NODES; count += 1) {
+    const top = run.stack[run.stack.length - 1];
+    if (top === undefined) return true;
+    switch (top.at) {
+      case "seq": {
+        const { steps } = stepAt(run, top.path) as SequenceStep;
+        if (top.next >= steps.length) {
+          run.stack.pop();
+        } else {
+          run.stack.push({ at: "exec", path: [...top.path, "steps", top.next] });
+          top.next += 1;
+        }
+        break;
+      }
+      case "repeat":
+        if (top.done >= top.times) {
+          run.stack.pop();
+        } else {
+          top.done += 1;
+          run.stack.push({ at: "exec", path: [...top.path, "step"] });
+        }
+        break;
+      case "exec":
+        run.stack.pop();
+        if (!execute(draft, run, top.path, ctx)) return false;
+        break;
+    }
+  }
+  throw new InternalEngineError("The effect did not terminate");
+}
+
+function finish(
+  draft: Draft<GameState>,
+  ctx: ExecutorContext,
+  from: number,
+  completed: boolean,
+): RunResult {
+  const events = ctx.events.slice(from);
+  const pending = draft.pendingDecision;
+  if (completed || pending === null) return { events };
+  // A plain copy: the draft dies with its producer.
+  return { events, suspended: (isDraft(pending) ? current(pending) : pending) as PendingDecision };
+}
+
+/**
+ * Execute `steps` for `frame` on the draft. Returns the events produced and,
+ * when the effect stopped on a decision, that decision: the rest runs when it
+ * is answered (`decide`), through `EXECUTOR_CONTINUATION`.
+ */
+export function runSteps(
+  draft: Draft<GameState>,
+  frame: ExecutorFrame,
+  steps: readonly Step[],
+  ctx: ExecutorContext,
+): RunResult {
+  const run = JSON.parse(
+    JSON.stringify({
+      frame,
+      program: { kind: "sequence", steps },
+      stack: [{ at: "exec", path: [] }],
+      did: false,
+      waiting: null,
+    }),
+  ) as ExecutorRun;
+  const from = ctx.events.length;
+  return finish(draft, ctx, from, drive(draft, run, ctx));
+}
+
+/**
+ * The continuation of every decision the executor asks (`decisionContinuations`):
+ * restores the run saved in the decision, applies the answer to the node that
+ * asked and runs on.
+ */
+export function resumeSteps(
+  draft: Draft<GameState>,
+  answer: DecisionValue,
+  saved: DecisionValue,
+  ctx: ResumeContext,
+): void {
+  const parsed = runSchema.safeParse(saved);
+  if (!parsed.success || parsed.data.waiting === null) {
+    throw new InternalEngineError("Malformed executor frame");
+  }
+  const run = JSON.parse(JSON.stringify(parsed.data)) as ExecutorRun;
+  const waiting = run.waiting!;
+  run.waiting = null;
+  const step = stepAt(run, waiting.path);
+  switch (waiting.on) {
+    case "may":
+      if (answer === true) run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
+      else run.did = false;
+      break;
+    case "payToDo":
+      if (answer === true) {
+        ctx.rules.costPayer.pay(
+          draft,
+          (step as PayToDoStep).cost,
+          run.frame.controller,
+          envOf(run, ctx),
+        );
+        run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
+      } else {
+        run.did = false;
+      }
+      break;
+    case "action":
+      if (
+        !settle(
+          draft,
+          run,
+          waiting.path,
+          resumeAction(draft, run, step as ActionStep, answer, ctx),
+          ctx,
+        )
+      ) {
+        return;
+      }
+      break;
+  }
+  drive(draft, run, ctx);
+}
+
+/** The built-in decision continuations: the executor's. */
+export const DECISION_CONTINUATIONS = Object.freeze({
+  [EXECUTOR_CONTINUATION]: resumeSteps,
+});
