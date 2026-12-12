@@ -46,6 +46,10 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
     resolveSpell: input.resolveSpell ?? noSpellEffect,
     itemTypes: Object.freeze({ ...PLAY_ITEM_TYPES, ...extra }),
     effectProviders: Object.freeze([...(input.effectProviders ?? [])]),
-    combat: Object.freeze({ ...DEFAULT_COMBAT_RULES, ...input.combat }),
+    combat: Object.freeze({
+      start: input.combat?.start ?? DEFAULT_COMBAT_RULES.start,
+      designated: input.combat?.designated ?? DEFAULT_COMBAT_RULES.designated,
+      damage: input.combat?.damage ?? DEFAULT_COMBAT_RULES.damage,
+    }),
   });
 }

@@ -189,6 +189,8 @@ describe("A Showdown becomes a Combat Showdown (323.13, 462.1, 466.2.c.1.b)", ()
     const { state: after, events } = effect(state, (draft) => placeUnit(draft, p2Unit, at(draft)));
     expect(after.showdown?.kind).toBe("combat");
     expect(after.showdown?.focus).toBe("p2");
+    // p1's pass came before the Combat: it does not count toward closing it (347.2.a).
+    expect(after.showdown?.focusPasses).toEqual([]);
     expect(after.showdown?.combat).toMatchObject({
       attacker: "p1",
       defender: "p2",
@@ -197,6 +199,9 @@ describe("A Showdown becomes a Combat Showdown (323.13, 462.1, 466.2.c.1.b)", ()
     expect(after.showdown?.combat?.designations[p2Unit]).toBe("defender");
     expect(after.chain.priority).toBe("p2");
     expect(after.battlefields[0]!.staged).toEqual({ showdown: false, combat: false });
+    const once = passFocus(after, "p2").state;
+    expect(once.showdown?.combat?.step).toBe("showdown");
+    expect(once.showdown?.focus).toBe("p1");
     // The Showdown was already ongoing: no new one starts (466.2).
     expect(events.map((e) => e.kind)).not.toContain("showdownStarted");
     expect(events).toContainEqual({
@@ -302,7 +307,9 @@ describe("Two Combats Staged (323.12, 463.1)", () => {
 
   it("the Turn Player chooses one; the other starts after the first ends", () => {
     const damage = vi.fn(endCombat);
-    const rules = engineRules({ combat: { damage } });
+    const startHook = vi.fn<CombatHook>();
+    const designated = vi.fn<CombatHook>();
+    const rules = engineRules({ combat: { damage, start: startHook, designated } });
     const s0 = start();
     const [d0, d1] = unitsInBase(s0, "p2");
     const [a0, a1] = unitsInBase(s0, "p1");
@@ -330,6 +337,10 @@ describe("Two Combats Staged (323.12, 463.1)", () => {
     expect(state.showdown?.battlefield).toBe(bf(state, 1));
     expect(state.showdown?.kind).toBe("combat");
     expect(state.battlefields[0]!.staged.combat).toBe(true);
+    // The hooks of the call's rules run through the `decide` path too.
+    expect(startHook).toHaveBeenCalledTimes(1);
+    expect(designated).toHaveBeenCalledTimes(1);
+    expect(designated.mock.calls[0]![1]).toBe(bf(state, 1));
 
     state = passFocus(state, "p1", rules).state;
     const ended = passFocus(state, "p2", rules);
@@ -418,5 +429,7 @@ describe("EngineRules: combat hooks (#47)", () => {
     const rules = engineRules({ combat: { damage } });
     expect(rules.combat.damage).toBe(damage);
     expect(rules.combat.start).toBe(DEFAULT_RULES.combat.start);
+    const unset = engineRules({ combat: { damage: undefined } });
+    expect(unset.combat.damage).toBe(DEFAULT_RULES.combat.damage);
   });
 });

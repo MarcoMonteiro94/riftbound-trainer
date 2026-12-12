@@ -208,7 +208,8 @@ registerBattlefieldChoice(START_COMBAT, beginCombat);
  * 466.2.a: start of combat effects (466.2.b, with start of showdown effects
  * when the Showdown is new); the player who applied Contested is the Attacker
  * and the other the Defender (466.2.c.1–2); a new Showdown gives the Attacker
- * Focus (466.2.c.1.a), an ongoing one keeps it where it is (466.2.c.1.b); the
+ * Focus (466.2.c.1.a), an ongoing one keeps it where it is (466.2.c.1.b, the
+ * passes made before the Combat are cleared); the
  * units there gain their controller's designation (466.2.c.3); then the
  * triggers of the designations (466.2.d).
  */
@@ -233,6 +234,9 @@ function openCombat(draft: Draft<GameState>, battlefield: CardInstanceId, ctx: C
     }
     existing.kind = "combat";
     existing.combat = combat;
+    // Focus stays where it is (466.2.c.1.b), but passes made before the Combat
+    // existed do not count toward closing the Combat Showdown (347.2.a).
+    existing.focusPasses = [];
   }
   ctx.events.push({ kind: "combatStarted", battlefield, attacker, defender });
 
@@ -272,7 +276,9 @@ export function closeCombatShowdown(draft: Draft<GameState>, ctx: CombatContext)
 /**
  * 468.1.a.2, step 3d: the Attackers at the Combat's battlefield are recalled
  * to their controller's Base (459, 460: not a Move, damage kept) if Defenders
- * are still present there. They lose their designation (323.2.c).
+ * are still present there. They lose their designation (323.2.c). The
+ * `recalled` events are what the Resolution Step reads for "No Result"
+ * (468.3.d); recording it in `CombatState` belongs to that issue.
  */
 export function recallAttackers(draft: Draft<GameState>, ctx: CombatContext): boolean {
   const ongoing = ongoingCombat(draft);
