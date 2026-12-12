@@ -9,7 +9,7 @@
  *
  * ## The pieces
  *
- * - `ReplaceableEvent`: what can be replaced. `takeFromMainDeck` (draws),
+ * - `ReplaceableEvent`: what can be replaced. `takeFromMainDeck` (draws, burns),
  *   `burnOut`, `gainPoints` (only the Burn Out point so far), `dealDamage`,
  *   `kill` and `recall` are performed (the last three by `damage.ts`);
  *   `enterBoard` is the shape the card-script issues (Phase 3) fill in.

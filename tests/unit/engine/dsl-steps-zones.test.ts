@@ -66,11 +66,12 @@ function savedBindings(state: GameState): Record<string, unknown> {
   return resume.frame.frame.bindings as Record<string, unknown>;
 }
 
-/** Adds p1 cards `ids` (of def `unit`) to `zone`. */
+/** Adds p1 cards `ids` (of def `defId`) to `zone`. */
 function addCards(
   draft: Draft<GameState>,
   zone: "mainDeck" | "hand" | "trash",
   ids: readonly string[],
+  defId = "unit",
 ): void {
   const d = draft as unknown as {
     cards: Record<string, unknown>;
@@ -79,7 +80,7 @@ function addCards(
   for (const cid of ids) {
     d.cards[cid] = {
       id: cid,
-      defId: "unit",
+      defId,
       owner: "p1",
       controller: "p1",
       exhausted: false,
@@ -217,6 +218,20 @@ describe("discard (423)", () => {
     expect(result.suspended).toMatchObject({ seat: "p2", kind: "chooseObjects" });
   });
 
+  it("a filter narrows the hand cards offered", () => {
+    const { result } = start([{ kind: "discard", amount: 1, filter: { type: "rune" } }], (draft) =>
+      addCards(draft, "hand", ["c20", "c21"], "rune"),
+    );
+    expect(result.suspended).toMatchObject({ kind: "chooseObjects" });
+    expect([...result.suspended!.options].sort()).toEqual(["c20", "c21"]);
+  });
+
+  it("random with up to N discards N at random", () => {
+    const { state } = start([{ kind: "discard", amount: { upTo: 1 }, random: true }], setup);
+    expect(state.players.p1.hand).toHaveLength(1);
+    expect(state.players.p1.trash).toHaveLength(1);
+  });
+
   it("random discards with the rng, without a decision, deterministically", () => {
     const run = () => start([{ kind: "discard", amount: 1, random: true }], setup);
     const { state, result } = run();
@@ -229,11 +244,18 @@ describe("discard (423)", () => {
 });
 
 describe("recycle (417)", () => {
+  const twoInTrash = (draft: Draft<GameState>) => {
+    addCards(draft, "trash", ["c20"]);
+    addCards(draft, "trash", ["c21"], "zeroUnit");
+  };
+  const defsOf = (state: GameState, ids: readonly CardInstanceId[]) =>
+    ids.map((cid) => state.cards[cid]!.defId);
+
   it("recycling 2 cards asks the owner orderItems; the bottom of the deck follows the order", () => {
-    const { state, result } = start(
-      [{ kind: "recycle", target: { type: "unit", zone: "trash", controller: "friendly" } }],
-      (draft) => addCards(draft, "trash", ["c20", "c21"]),
-    );
+    const steps: Step[] = [
+      { kind: "recycle", target: { type: "unit", zone: "trash", controller: "friendly" } },
+    ];
+    const { state, result } = start(steps, twoInTrash);
     expect(result.suspended).toMatchObject({ seat: "p1", kind: "orderItems" });
     expect([...result.suspended!.options].sort()).toEqual(["c20", "c21"]);
 
@@ -241,12 +263,36 @@ describe("recycle (417)", () => {
     const deck = after.players.p1.mainDeck;
     expect(deck).toHaveLength(4);
     expect(deck.slice(0, 2)).toEqual([id("c1"), id("c2")]);
-    // New objects (124), in the chosen order: c21's copy above c20's at the very bottom.
-    const [first, second] = deck.slice(2);
-    expect([first, second]).not.toContain(id("c20"));
-    expect(Number(first!.slice(1))).toBeLessThan(Number(second!.slice(1)));
+    // New objects (124), in the chosen order: c21 (zeroUnit) above c20 (unit) at the very bottom.
+    expect(deck.slice(2)).not.toContain(id("c20"));
+    expect(deck.slice(2)).not.toContain(id("c21"));
+    expect(defsOf(after, deck.slice(2))).toEqual(["zeroUnit", "unit"]);
     expect(after.players.p1.trash).toEqual([]);
     expect(events).toContainEqual({ kind: "recycled", seat: "p1", count: 2 });
+    expect(() => assertConservation(after)).not.toThrow();
+
+    // The other order gives the other bottom.
+    const reversed = decide(start(steps, twoInTrash).state, ["c20", "c21"]).state;
+    expect(defsOf(reversed, reversed.players.p1.mainDeck.slice(2))).toEqual(["unit", "zeroUnit"]);
+  });
+
+  it("a rune goes to the Rune Deck and a main card to the Main Deck, each group ordered", () => {
+    const { state, result } = start(
+      [{ kind: "recycle", target: { bound: "x" } }],
+      (draft) => {
+        addCards(draft, "trash", ["c20", "c21"]);
+        addCards(draft, "trash", ["c22", "c23"], "rune");
+      },
+      { bindings: { x: [id("c20"), id("c22"), id("c21"), id("c23")] } },
+    );
+    expect(result.suspended).toMatchObject({ kind: "orderItems", options: ["c20", "c21"] });
+    // Survives a JSON round trip between the two decisions.
+    const second = decide(JSON.parse(JSON.stringify(state)) as GameState, ["c21", "c20"]).state;
+    expect(second.pendingDecision).toMatchObject({ kind: "orderItems", options: ["c22", "c23"] });
+    const after = decide(second, ["c23", "c22"]).state;
+    expect(after.players.p1.mainDeck).toHaveLength(4);
+    expect(after.players.p1.runeDeck).toHaveLength(3);
+    expect(after.players.p1.trash).toEqual([]);
     expect(() => assertConservation(after)).not.toThrow();
   });
 
@@ -381,14 +427,18 @@ describe("predict (437)", () => {
   });
 
   it("predict 2 recycling both asks their bottom order", () => {
-    const { state } = start([{ kind: "predict", amount: 2 }], setup);
+    const { state } = start([{ kind: "predict", amount: 2 }], (draft) => {
+      setup(draft);
+      draft.cards[id("c2")]!.defId = "zeroUnit";
+    });
     const ordering = decide(state, ["c1", "c2"]).state;
     expect(ordering.pendingDecision).toMatchObject({ kind: "orderItems" });
-    const after = decide(ordering, ["c2", "c1"]).state;
+    const { state: after, events } = decide(ordering, ["c2", "c1"]);
     const deck = after.players.p1.mainDeck;
     expect(deck.slice(0, 2)).toEqual([id("c20"), id("c21")]);
     expect(deck).toHaveLength(4);
-    expect(Number(deck[2]!.slice(1))).toBeLessThan(Number(deck[3]!.slice(1)));
+    expect(deck.slice(2).map((cid) => after.cards[cid]!.defId)).toEqual(["zeroUnit", "unit"]);
+    expect(events).toContainEqual({ kind: "recycled", seat: "p1", count: 2 });
   });
 });
 

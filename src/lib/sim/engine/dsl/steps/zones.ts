@@ -13,8 +13,11 @@
  *
  * Privacy: `look` and `predict` keep the cards in the Main Deck, which the
  * projection hides from both players (108.4.e). The choices they ask name the
- * cards only in the decision's options, which the projection shows only to
- * the deciding player; their events carry counts, never ids.
+ * cards only in the decision's options, which the opponent's projection
+ * replaces with `null`s; their events carry counts, never ids. Showing the
+ * cards to the deciding player in its own projection (and resolving its
+ * answer, `resolveHandles`) needs a "seen by" set in the projection: not done
+ * here (the projection's Phase 3 note on cards revealed by effects).
  */
 
 import type { Draft } from "immer";
@@ -309,10 +312,10 @@ const discard: StepHandler<DiscardStep> = {
           );
     const { min, max } = chooseRange(draft as GameState, step.amount, env.evalCtx, options.length);
     if (step.random) {
-      // At random: `min` cards drawn with the match rng (no one chooses).
+      // At random: as many as the amount allows, drawn with the match rng (no one chooses).
       const pool = [...options];
       const picked: CardInstanceId[] = [];
-      for (let i = 0; i < Math.min(min, pool.length); i += 1) {
+      for (let i = 0; i < Math.min(max, pool.length); i += 1) {
         const roll = nextInt(draft.rng, pool.length);
         draft.rng = roll.rng;
         picked.push(pool.splice(roll.value, 1)[0]!);
@@ -528,6 +531,7 @@ const predict: StepHandler<PredictStep> = {
         // The kept cards stay in the Main Deck (no new object), in the order chosen.
         deck.splice(0, top.length, ...kept, ...bottom);
         const moved = recycleInOrder(draft, seat, bottom, env.ctx.defs);
+        if (moved.length > 0) env.ctx.events.push({ kind: "recycled", seat, count: moved.length });
         env.ctx.events.push({
           kind: "predicted",
           seat,
