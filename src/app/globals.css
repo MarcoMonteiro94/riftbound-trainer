@@ -1,14 +1,43 @@
+@import "./tokens.css";
+
+/* next/font self-hosts the families under generated names and exposes them as
+   variables on <html> (see layout.tsx); the font roles point at those first. */
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --font-display: var(--font-marcellus), "Marcellus", Georgia, serif;
+  --font-text: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+h1 {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 400;
+  line-height: var(--leading-display);
+}
+
+p {
+  margin: 0;
 }
 
 main {
-  max-width: 48rem;
+  max-width: var(--content-max);
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: var(--space-8) var(--space-4);
+}
+
+/* Interaction rules: the gold ring only for keyboard focus. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }

@@ -1,0 +1,151 @@
+/* Interaction rules (approved with these foundations):
+   - Hover on a piece with a border only darkens the border (--color-border -> --color-border-hover); nothing else moves.
+   - Hover on a piece without a border adds --color-tint-hover.
+   - Hover is subtler than selected: a hovered piece never looks selected.
+   - A selected or playable card gets a 2px --color-primary outline; the font weight never changes.
+   - At most one primary (gold) button per screen.
+   - Pressed is one step darker (--color-primary-pressed, --color-tint-pressed).
+   - Disabled uses --color-text-disabled and has no hover.
+   - Loading keeps the exact size of the element it replaces.
+   - The gold focus ring (--color-focus) shows only for keyboard focus (:focus-visible).
+   - Shadows only on floating pieces, in 2 strengths: --shadow and --shadow-strong.
+   - Motion is short and skippable and never blocks the next play.
+   - Touch targets are at least 44px (--touch-min). */
+
+/* Riftbound Trainer · foundations (direction A, "Rune gold"). Dark is the default theme.
+   Components use roles only; never raw hex. */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* text */
+  --color-text: #ece6d6;
+  --color-text-muted: #9ea7a8;
+  --color-text-placeholder: #6f7a7d;
+  --color-text-disabled: #566064;
+  --color-on-primary: #1a1408;
+  /* grounds */
+  --color-bg: #0d151b; /* page / table */
+  --color-surface: #14202a; /* zones, panels */
+  --color-fill-1: #1b2a35; /* battlefields, secondary buttons */
+  --color-fill-2: #223442; /* insets, empty slots */
+  --color-border: #ffffff1a;
+  --color-border-hover: #ffffff33;
+  --color-divider: #ffffff10;
+  /* borderless overlays */
+  --color-tint-hover-soft: #ffffff08;
+  --color-tint-hover: #ffffff0f;
+  --color-tint-selected: #d6a4462e;
+  --color-tint-pressed: #ffffff1a;
+  /* brand / primary action */
+  --color-primary: #d6a446;
+  --color-primary-hover: #e2b45a;
+  --color-primary-pressed: #bf8f35;
+  --color-primary-soft: #d6a44622;
+  --color-focus: #e2b45a;
+  --color-overlay: #050a0dcc;
+  /* status */
+  --color-success: #4fae7d;
+  --color-success-bg: #4fae7d1f;
+  --color-success-text: #7fcca3;
+  --color-warn: #d9a03a;
+  --color-warn-bg: #d9a03a1f;
+  --color-warn-text: #ecc27a;
+  --color-danger: #d9534a;
+  --color-danger-bg: #d9534a1f;
+  --color-danger-text: #f08b83;
+  /* game domains (semantic, never the brand) */
+  --color-domain-fury: #d9483b;
+  --color-domain-calm: #3f9e6e;
+  --color-domain-mind: #3d7fd1;
+  --color-domain-body: #e08a2e;
+  --color-domain-chaos: #8a5cc9;
+  --color-domain-order: #d4b23a;
+  /* shadows: floating pieces only */
+  --shadow: 0 6px 18px #00000059;
+  --shadow-strong: 0 18px 48px #0000008c;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --color-text: #1d2a33;
+  --color-text-muted: #5f6a70;
+  --color-text-placeholder: #8c959a;
+  --color-text-disabled: #a9b0b4;
+  --color-on-primary: #ffffff;
+  --color-bg: #f5f1e8;
+  --color-surface: #fffdf8;
+  --color-fill-1: #efe9dc;
+  --color-fill-2: #e6dfcf;
+  --color-border: #1d2a331f;
+  --color-border-hover: #1d2a3338;
+  --color-divider: #1d2a3314;
+  --color-tint-hover-soft: #1d2a3308;
+  --color-tint-hover: #1d2a330d;
+  --color-tint-selected: #a8741c24;
+  --color-tint-pressed: #1d2a331a;
+  --color-primary: #a8741c;
+  --color-primary-hover: #94661a;
+  --color-primary-pressed: #7e5716;
+  --color-primary-soft: #a8741c1f;
+  --color-focus: #a8741c;
+  --color-overlay: #1d2a3366;
+  --color-success: #2f8a5c;
+  --color-success-bg: #2f8a5c17;
+  --color-success-text: #23704a;
+  --color-warn: #b07a14;
+  --color-warn-bg: #b07a1417;
+  --color-warn-text: #8a5f0e;
+  --color-danger: #c2413a;
+  --color-danger-bg: #c2413a14;
+  --color-danger-text: #9e322c;
+  --shadow: 0 6px 18px #1d2a331f;
+  --shadow-strong: 0 18px 48px #1d2a3333;
+}
+
+:root {
+  /* type: display = headings, numbers (Might, points); text = everything else */
+  --font-display: "Marcellus", Georgia, serif;
+  --font-text: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --text-caption: 12px;
+  --leading-caption: 16px; /* zone labels (uppercase, +0.08em) */
+  --text-small: 13px;
+  --leading-small: 18px; /* log lines, card meta */
+  --text-body: 15px;
+  --leading-body: 22px;
+  --text-title: 18px;
+  --leading-title: 24px; /* battlefield names, panel titles */
+  --text-heading: 24px;
+  --leading-heading: 30px;
+  --text-display: 32px;
+  --leading-display: 38px; /* points, victory */
+  /* spacing (4px base; values in use) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  /* radius */
+  --radius-sm: 4px; /* chips inside cards, Might badge */
+  --radius-card: 6px; /* cards */
+  --radius-md: 10px; /* zones, buttons, inputs */
+  --radius-lg: 14px; /* battlefields, dialogs */
+  --radius-full: 999px;
+  /* layout */
+  --log-panel: 280px; /* desktop turn log */
+  --content-max: 1280px; /* non-board pages */
+  --touch-min: 44px;
+  --card-w: 72px;
+  --card-h: 100px; /* board card, desktop */
+  --card-w-phone: 48px;
+  --card-h-phone: 67px;
+  /* motion: short, skippable, never blocks input */
+  --dur-quick: 120ms; /* hover, press */
+  --dur-fast: 200ms; /* card move, select */
+  --dur-medium: 320ms; /* panel open; closing uses --dur-fast */
+  --dur-moment: 600ms; /* strong moments: score, conquer, victory (skippable) */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
