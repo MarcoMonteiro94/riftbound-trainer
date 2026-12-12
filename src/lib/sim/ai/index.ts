@@ -1,0 +1,9 @@
+/**
+ * The AI layer: bots that play a seat through the same door as a human (a
+ * projected view and the legal intents), and a bot-against-bot runner. Pure
+ * like the engine: no React, DB, clock or Math.random. It imports `engine`,
+ * `scripts` and `cards`; `client` imports it.
+ */
+export * from "./bot";
+export { randomBot } from "./random-bot";
+export { playMatch, type MatchResult, type PlayMatchOptions } from "./play-match";

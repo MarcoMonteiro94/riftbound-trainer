@@ -17,9 +17,11 @@ const PURE_IMPORTS = {
     "@/lib/db/*",
     "@/lib/sim/client/*",
     "@/lib/sim/online/*",
+    "@/lib/sim/ai",
+    "@/lib/sim/ai/*",
     "@/app/*",
   ],
-  message: "the engine is pure: no React, Next, DB, client or online imports (see CLAUDE.md)",
+  message: "the engine is pure: no React, Next, DB, client, online or ai imports (see CLAUDE.md)",
 };
 
 const eslintConfig = defineConfig([
@@ -35,10 +37,16 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "supabase/.temp/**",
   ]),
-  // The engine, the card scripts and the card catalog are pure: no UI, DB, network, clock or
-  // randomness. Randomness comes from the seeded RNG in the game state; time is an input.
+  // The engine, the card scripts, the card catalog and the bots are pure: no UI, DB, network,
+  // clock or randomness. Randomness comes from a seeded RNG (the game state's, or the one the
+  // host derives for a bot); time is an input. The ai layer imports itself by relative paths.
   {
-    files: ["src/lib/sim/engine/**", "src/lib/sim/scripts/**", "src/lib/sim/cards/**"],
+    files: [
+      "src/lib/sim/engine/**",
+      "src/lib/sim/scripts/**",
+      "src/lib/sim/cards/**",
+      "src/lib/sim/ai/**",
+    ],
     rules: {
       "no-restricted-imports": ["error", { patterns: [PURE_IMPORTS] }],
       "no-restricted-properties": [

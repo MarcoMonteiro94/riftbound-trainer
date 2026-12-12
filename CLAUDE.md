@@ -11,27 +11,35 @@ src/lib/sim/
   engine/   1. Engine de regras: TypeScript puro
   scripts/  2. Card scripts declarativos: DSL validada com Zod, interpretada pelo engine
   cards/    Catálogo de cartas impressas (data/catalog.json) e o adapter para CardDefinition
+  ai/       Bots: jogam um assento com a visão projetada e os intents legais; runner bot × bot
   client/   3. Driver React: guarda o estado, despacha ações, expõe hooks para a UI
   online/   Transporte e persistência do jogo online (Supabase), em volta do engine
 ```
 
-As dependências só descem: `client` e `online` importam `engine` e `scripts`; `scripts` importa
-`engine`; o `engine` não importa nenhuma das outras.
+As dependências só descem: `client` e `online` importam `engine` e `scripts`; `client` importa
+`ai`; `ai` importa `engine`, `scripts` e `cards`; `scripts` importa `engine`; o `engine` não
+importa nenhuma das outras (e `engine`, `scripts` e `cards` não importam `ai`).
 
 ### O engine é puro
 
-`src/lib/sim/engine/`, `src/lib/sim/scripts/` e `src/lib/sim/cards/`:
+`src/lib/sim/engine/`, `src/lib/sim/scripts/`, `src/lib/sim/cards/` e `src/lib/sim/ai/`:
 
 - nada de React, Next, Supabase, Drizzle, `@/lib/db`, `client`, `online` ou `@/app`;
 - nada de `Math.random`, `Date`, `Date.now`, `performance.now`, `crypto`, `fetch`, `window`,
   `document` ou storage;
-- aleatoriedade vem de um RNG com seed guardado no estado; tempo, quando preciso, entra como
-  argumento;
+- aleatoriedade vem de um RNG com seed guardado no estado (um bot recebe o seu, derivado da seed
+  da partida, do assento e do `seq`); tempo, quando preciso, entra como argumento;
 - transições são `(state, action) => state`, deterministas e reproduzíveis (Immer para produzir o
   próximo estado).
 
 O ESLint (`eslint.config.mjs`) aplica essas regras; não desligue a regra com `eslint-disable`.
 Se o engine precisa de algo de fora, a camada de cima passa como dado.
+
+### Bots
+
+Um bot joga com a informação de um humano: recebe `BotInput` (`projectState` do assento, os
+`legalIntents` calculados pelo host e só as definições das cartas visíveis), nunca o estado
+completo. `playMatch` roda bot × bot e devolve um log que `replay` reproduz.
 
 ### Card scripts
 
