@@ -645,7 +645,10 @@ export type GameEvent =
       readonly battlefield: CardInstanceId;
       readonly seat: Seat;
     }
-  /** Cleanup step 5 (323.6): a permanent was recalled to `seat`'s Base (not a Move, 460). */
+  /**
+   * A permanent was recalled to `seat`'s Base (not a Move, 460): by Cleanup
+   * step 5 (323.6) or instead of a Move it could not make (449.2.c).
+   */
   | { readonly kind: "recalled"; readonly card: CardInstanceId; readonly seat: Seat }
   | {
       /**
