@@ -33,7 +33,16 @@
  *   permuting a hidden zone never changes a projection. A generic deep walk
  *   does this for every field except the zones and `cards`, so a new field is
  *   hidden by default.
- * - `rng` is scrubbed to `{ state: 0 }`.
+ * - The walk also rewrites hidden ids that appear **inside text** (a log line,
+ *   a message, an object key): every token shaped like an instance id
+ *   (`c<digits>`, delimited by non-word characters) that names a hidden card
+ *   gets the same label it would get as a bare value.
+ * - `rng` is scrubbed to `{ state: 0 }` and `nextInstance` to `0`: neither
+ *   tells the viewer anything, and a projection is never stepped forward.
+ *
+ * Instance ids themselves carry no position: `createGame` hands them out as a
+ * random permutation, and a card gets a new one on every move through a
+ * non-board zone (124), so a hidden card's id never reveals deck order.
  *
  * Out of scope for now: deck searches and cards revealed by effects (Phase 3).
  */
@@ -155,22 +164,39 @@ function relabeler(view: View): (id: CardInstanceId) => CardInstanceId {
   };
 }
 
+/** An instance-id-shaped token inside text (see `mintInstanceId`). */
+const ID_TOKEN = /\bc\d+\b/g;
+
 /**
- * Deep copy of `value` with every string that is a card id of the match
- * (values and object keys) passed through `map`. Other values are kept.
+ * `text` with every card id of the match passed through `map`: the whole
+ * string when it is an id, otherwise each id-shaped token inside it.
+ */
+function mapText(
+  text: string,
+  allIds: ReadonlySet<string>,
+  map: (id: CardInstanceId) => string,
+): string {
+  if (allIds.has(text)) return map(text as CardInstanceId);
+  return text.replace(ID_TOKEN, (token) =>
+    allIds.has(token) ? map(token as CardInstanceId) : token,
+  );
+}
+
+/**
+ * Deep copy of `value` with every card id of the match passed through `map`,
+ * in values and object keys, whole or inside text. Other values are kept.
  */
 function mapCardIds(
   value: unknown,
   allIds: ReadonlySet<string>,
   map: (id: CardInstanceId) => string,
 ): unknown {
-  if (typeof value === "string") return allIds.has(value) ? map(value as CardInstanceId) : value;
+  if (typeof value === "string") return mapText(value, allIds, map);
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map((item) => mapCardIds(item, allIds, map));
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    const mappedKey = allIds.has(key) ? map(key as CardInstanceId) : key;
-    out[mappedKey] = mapCardIds(item, allIds, map);
+    out[mapText(key, allIds, map)] = mapCardIds(item, allIds, map);
   }
   return out;
 }
@@ -194,7 +220,7 @@ export function visibleCards(state: GameState, viewer: Seat): ReadonlySet<CardIn
 
 /**
  * `state` as `viewer` may see it: same shape, hidden cards replaced by
- * handles, rng scrubbed. Deterministic, and identical for any two states that
+ * handles, rng and nextInstance scrubbed. Deterministic, and identical for any two states that
  * differ only in which real cards sit in the zones hidden from `viewer`.
  */
 export function projectState(state: GameState, viewer: Seat): GameState {
@@ -235,7 +261,7 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   // hidden by default. Handles are not ids of the match, so the projected
   // zones pass through unchanged.
   const swept = mapCardIds(
-    { ...state, cards: {}, players, battlefields, rng: { state: 0 } },
+    { ...state, cards: {}, players, battlefields, rng: { state: 0 }, nextInstance: 0 },
     view.allIds,
     relabeler(view),
   ) as GameState;
