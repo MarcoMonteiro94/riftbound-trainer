@@ -31,9 +31,12 @@ import type {
 } from "./types";
 
 /**
- * Derives the effects of passive abilities from the board (365). They carry a
- * timestamp of their own (the source's) but are never stored, so a limit in
- * them is evaluated on every read (479.4.b does not snapshot passives).
+ * Derives the effects of passive abilities from the board (365). They are
+ * never stored, so a limit in them is evaluated on every read (479.4.b does
+ * not snapshot passives). Each carries a timestamp of its own; nothing records
+ * yet when a source arrived, so Phase 3 must give passives timestamps
+ * comparable with `GameState.nextTimestamp` (482) and add the dependency
+ * check of 481.2.
  */
 export type EffectProvider = (
   state: GameState,
@@ -214,7 +217,7 @@ export function addEffect(
   };
   draft.effects.push(effect);
   draft.nextTimestamp = timestamp + 1;
-  markCleanup(draft, "effectAdded");
+  markCleanup(draft, "effectsChanged");
   return effect;
 }
 
@@ -233,10 +236,14 @@ export function expireThisTurnEffects(draft: Draft<GameState>): boolean {
 
 /**
  * 468.7.c: every "this combat" effect expires at the end of the Combat. For
- * the Resolution Step to call; returns whether any effect went.
+ * the Resolution Step to call; returns whether any effect went. If one did, a
+ * Cleanup is marked: damage stays after the Combat, so a lower Might may make
+ * it lethal (142.4.b).
  */
 export function expireThisCombatEffects(draft: Draft<GameState>): boolean {
-  return expire(draft, "thisCombat");
+  const changed = expire(draft, "thisCombat");
+  if (changed) markCleanup(draft, "effectsChanged");
+  return changed;
 }
 
 /**

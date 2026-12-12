@@ -379,10 +379,11 @@ export const CLEANUP_REASONS = [
   /** 322, 324.2: the previous Cleanup changed the game state. */
   "cleanupChanged",
   /**
-   * A continuous effect was added (`addEffect`): a stat may have changed, so
-   * the lethal damage check must run (142.4.b). Not a trigger of 319.
+   * A continuous effect was added or expired outside a Cleanup (`addEffect`,
+   * `expireThisCombatEffects`): a Might may have changed, so the lethal damage
+   * check must run (142.4.b). Not a trigger of 319.
    */
-  "effectAdded",
+  "effectsChanged",
 ] as const;
 export type CleanupReason = (typeof CLEANUP_REASONS)[number];
 

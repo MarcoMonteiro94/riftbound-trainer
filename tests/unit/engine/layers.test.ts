@@ -100,7 +100,8 @@ describe("resolveMight: the layers of 476–479", () => {
     const passive: EffectProvider = () => [
       {
         id: "passive:max",
-        timestamp: -1,
+        // Later than the -1 (timestamp 0): only the increases-first rule puts it first.
+        timestamp: 5,
         sourceId: SOURCE,
         target: UNIT,
         layer: 4,
@@ -168,7 +169,7 @@ describe("lethal damage with effects (142.4.b)", () => {
   it("addEffect marks a Cleanup", () => {
     const next = produce(stateWith(), (draft) => void addEffect(draft, DEFS, modify(-2)));
     expect(next.pendingTasks).toEqual([
-      { kind: "cleanup", special: null, reasons: ["effectAdded"] },
+      { kind: "cleanup", special: null, reasons: ["effectsChanged"] },
     ]);
   });
 
@@ -287,6 +288,14 @@ describe("expiration (317.2.c, 468.7.c)", () => {
     });
     expect(changed).toEqual([true, false]);
     expect(next.effects.map((e) => e.duration)).toEqual(["thisTurn", "permanent"]);
+  });
+
+  it("expiring a thisCombat effect marks a Cleanup, so damage made lethal kills", () => {
+    // 3 printed + 2 this combat, with 4 damage: alive until the +2 expires.
+    const state = run(withEffects(stateWith("unit", 4), modify(2, {}, "thisCombat")));
+    expect(state.players.p1.base).toContain(UNIT);
+    const next = run(state, (draft) => void expireThisCombatEffects(draft));
+    expect(next.players.p1.base).not.toContain(UNIT);
   });
 });
 
