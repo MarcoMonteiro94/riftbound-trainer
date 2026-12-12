@@ -137,6 +137,22 @@ const DEFS: CardDefinitionMap = {
       },
     ),
   ),
+  /** A unit with "[E]: exhaust an enemy unit." */
+  actSource: {
+    ...BASE_DEFS.unit!,
+    id: "actSource",
+    abilities: [
+      {
+        id: "act",
+        kind: "activated",
+        cost: { exhaustSelf: true },
+        effect: seq(
+          { kind: "choose", filter: ENEMY_UNIT, count: { exact: 1 }, bind: "t" },
+          { kind: "exhaust", target: { bound: "t" } },
+        ),
+      },
+    ],
+  },
   /** A unit with a triggered ability "exhaust up to 1 enemy unit". */
   upToTrigSource: {
     ...BASE_DEFS.unit!,
@@ -734,5 +750,44 @@ describe("355.16: no choice that makes a later one impossible", () => {
     const played = play(tiredState, spell);
     expect(played.state.pendingDecision).toBeNull();
     expect(played.state.chain.items[0]!.frame?.targets).toEqual({ a: [tired], b: [ready] });
+  });
+});
+
+describe("an activated ability's targets (403.2–403.3)", () => {
+  const activate = (state: GameState, sourceId: CardInstanceId) =>
+    run(state, { type: "activateAbility", seat: "p1", sourceId, abilityId: "act" });
+
+  it("cannot be activated with no legal target, and nothing is paid (403.3)", () => {
+    const { state, ids } = setup([{ defId: "actSource", seat: "p1", zone: "base" }]);
+    expect(
+      rejection(state, {
+        type: "activateAbility",
+        seat: "p1",
+        sourceId: ids[0]!,
+        abilityId: "act",
+      }),
+    ).toBe("no_legal_targets");
+  });
+
+  it("asks among 2 targets before paying, then goes on the chain with the chosen one", () => {
+    const { state, ids } = setup([
+      { defId: "actSource", seat: "p1", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+    ]);
+    const [source, a, b] = ids as [CardInstanceId, CardInstanceId, CardInstanceId];
+    const asked = activate(state, source).state;
+    expect([...asked.pendingDecision!.options].sort()).toEqual([a, b].sort());
+    expect(asked.cards[source]!.exhausted).toBe(false);
+    expect(asked.chain.items).toEqual([]);
+
+    const chosen = decide(asked, [b]);
+    expect(chosen.state.cards[source]!.exhausted).toBe(true);
+    expect(chosen.state.chain.items[0]!.frame?.targets).toEqual({ t: [b] });
+    expect(targetedEvents(chosen.events)).toHaveLength(1);
+    expect(chosen.state.chain.priority).toBe("p1");
+    const resolved = resolveAll(chosen.state);
+    expect(resolved.cards[b]!.exhausted).toBe(true);
+    expect(resolved.cards[a]!.exhausted).toBe(false);
   });
 });
