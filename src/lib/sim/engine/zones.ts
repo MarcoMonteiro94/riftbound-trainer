@@ -33,6 +33,9 @@ export const NON_BOARD_ZONES = [
 
 export type ZoneName = (typeof BOARD_ZONES)[number] | (typeof NON_BOARD_ZONES)[number];
 
+/** Zones whose cards some player cannot see (108.4.e, 108.5.d, 108.7.c, 107.3.f). */
+const HIDDEN_ZONES: ReadonlySet<string> = new Set(["mainDeck", "runeDeck", "hand", "facedown"]);
+
 export function isBoardZone(zone: ZoneName): boolean {
   return (BOARD_ZONES as readonly string[]).includes(zone);
 }
@@ -239,11 +242,15 @@ export function moveCard(
     };
     delete draft.cards[id];
     draft.cards[movedId] = castDraft(renewed);
-    // The same card, as far as "played this turn" goes (812.1.c).
+    // The same card, as far as "played this turn" goes (812.1.c). Into a
+    // hidden zone the record forgets which card it was, so it names no
+    // hidden card (128.3–128.5); it still counts as a card played.
+    const follow = HIDDEN_ZONES.has(to.zone) ? null : movedId;
     for (const seat of SEATS) {
       const finalized = draft.finalizedThisTurn[seat];
-      const at = finalized.indexOf(id);
-      if (at !== -1) finalized[at] = movedId;
+      finalized.forEach((entry, i) => {
+        if (entry === id) finalized[i] = follow;
+      });
     }
   } else {
     instance.controller = controller;

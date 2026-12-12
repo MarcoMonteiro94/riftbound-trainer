@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_RULES,
+  ConservationError,
   InternalEngineError,
+  assertConservation,
   addEffect,
   applyIntent,
   evaluateAmount,
@@ -245,8 +247,25 @@ describe("Mighty (708–711)", () => {
   it("a card in hand is evaluated by its printed Might (711)", () => {
     const state = buildState({ p1: { hand: ["a-unit-5", "a-unit-3"] } });
     const [five, three] = state.players.p1.hand as CardInstanceId[];
-    expect(matchesFilter(state, five!, { zone: "hand", mighty: true }, ctx())).toBe(true);
-    expect(matchesFilter(state, three!, { zone: "hand", mighty: true }, ctx())).toBe(false);
+    // Effects that would change their Might if it were read through the layers.
+    const providers = [
+      () =>
+        [five!, three!].map((target, i) => ({
+          id: `test:${i}`,
+          timestamp: i,
+          sourceId: target,
+          target,
+          layer: 4 as const,
+          op: { kind: "modifyMight" as const, amount: target === five ? -3 : 3 },
+          duration: "permanent" as const,
+        })),
+    ];
+    const c = ctx({ rules: { effectProviders: providers } });
+    expect(matchesFilter(state, five!, { zone: "hand", mighty: true }, c)).toBe(true);
+    expect(matchesFilter(state, three!, { zone: "hand", mighty: true }, c)).toBe(false);
+    expect(matchesFilter(state, five!, { zone: "hand", might: { op: "eq", value: 5 } }, c)).toBe(
+      true,
+    );
     // Without the zone, "unit" refers to the board (355.9.a.1).
     expect(matchesFilter(state, five!, { mighty: true }, ctx())).toBe(false);
   });
@@ -318,6 +337,38 @@ describe("evaluateCondition (364.3)", () => {
     expect(played.finalizedThisTurn.p1).toEqual([onBoard]);
     const condition = { kind: "youPlayedAnotherCardThisTurn" } as const;
     expect(evaluateCondition(played, condition, ctx({ source: onBoard }))).toBe(false);
+  });
+
+  it("a card replayed in the same turn is renamed in every entry (812.1.c)", () => {
+    const state = buildState({ p1: { base: ["a-unit-1"] } });
+    const [unit] = state.players.p1.base as CardInstanceId[];
+    // Finalized twice this turn (e.g. played, then played again from a public zone).
+    const twice = produce(state, (draft) => {
+      draft.finalizedThisTurn.p1.push(unit!, unit!);
+      moveCard(draft, unit!, { zone: "trash", seat: "p1" });
+    });
+    const inTrash = twice.players.p1.trash[0]!;
+    expect(twice.finalizedThisTurn.p1).toEqual([inTrash, inTrash]);
+    const condition = { kind: "youPlayedAnotherCardThisTurn" } as const;
+    expect(evaluateCondition(twice, condition, ctx({ source: inTrash }))).toBe(false);
+  });
+
+  it("a played card that goes to a hidden zone is no longer named, but still counts", () => {
+    const state = buildState({ p1: { base: ["a-unit-1"], hand: ["a-unit-5"] } });
+    const [unit] = state.players.p1.base as CardInstanceId[];
+    const legionCard = state.players.p1.hand[0]!;
+    const bounced = produce(state, (draft) => {
+      draft.finalizedThisTurn.p1.push(unit!);
+      moveCard(draft, unit!, { zone: "hand", seat: "p1" });
+    });
+    expect(bounced.finalizedThisTurn.p1).toEqual([null]);
+    expect(() => assertConservation(bounced)).not.toThrow();
+    const condition = { kind: "youPlayedAnotherCardThisTurn" } as const;
+    expect(evaluateCondition(bounced, condition, ctx({ source: legionCard }))).toBe(true);
+    // Naming a hidden card is a conservation error.
+    expect(() =>
+      assertConservation({ ...state, finalizedThisTurn: { p1: [legionCard], p2: [] } }),
+    ).toThrow(ConservationError);
   });
 
   it("the record is emptied when a turn starts", () => {

@@ -8,6 +8,7 @@
 
 import { ConservationError } from "./errors";
 import { SEATS, type CardInstanceId, type GameState, type Seat } from "./types";
+import { locateCard } from "./zones";
 
 export function assertConservation(state: GameState): void {
   const seen = new Map<CardInstanceId, string>();
@@ -59,6 +60,7 @@ export function assertConservation(state: GameState): void {
 
   assertShowdown(state);
   assertScored(state);
+  assertFinalized(state);
 }
 
 /**
@@ -98,6 +100,22 @@ function assertScored(state: GameState): void {
     }
     if (new Set(scored).size !== scored.length) {
       throw new ConservationError(`${seat} scored a battlefield twice this turn`);
+    }
+  }
+}
+
+/** 812.1.c: the cards Finalized this turn name existing cards outside the hidden zones. */
+function assertFinalized(state: GameState): void {
+  for (const seat of SEATS) {
+    for (const id of state.finalizedThisTurn[seat]) {
+      if (id === null) continue;
+      if (!Object.hasOwn(state.cards, id)) {
+        throw new ConservationError(`${seat} finalized ${id}, an unknown card`);
+      }
+      const where = locateCard(state, id);
+      if (where === null || ["mainDeck", "runeDeck", "hand", "facedown"].includes(where.zone)) {
+        throw new ConservationError(`${seat} finalized ${id}, which is in a hidden zone`);
+      }
     }
   }
 }
