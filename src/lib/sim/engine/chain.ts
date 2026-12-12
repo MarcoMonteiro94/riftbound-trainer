@@ -494,8 +494,10 @@ function settleStep(draft: Draft<GameState>, ctx: ChainContext): boolean {
   if (flushTriggers(draft, ctx)) return true;
   const oldest = draft.chain.items.find((item) => item.status === "pending");
   if (!oldest) {
-    // 334–336: the turn walk goes on only once its step's chain is gone.
+    // 334–336: the turn walk goes on only once its step's chain is gone and
+    // no Showdown or Combat is ongoing (335).
     if (draft.chain.items.length > 0 || draft.pendingTasks.length > 0) return false;
+    if (draft.showdown !== null) return false;
     return advanceTurnWalk(draft, ctx);
   }
   const ready = handlerFor(oldest, ctx).prepare?.(draft, snapshot(oldest), ctx) ?? "ready";

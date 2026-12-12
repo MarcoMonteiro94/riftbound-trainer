@@ -147,7 +147,8 @@ const OPENS_WITH_TRANSITION: ReadonlySet<WalkStage> = new Set([
 /**
  * Run the next stage of the turn walk, if one is under way. `settleChain`
  * calls it only when nothing else is left to do: no Task, no trigger waiting,
- * an empty chain and no decision pending (334–336). So what triggers in a
+ * an empty chain, no Showdown or Combat and no decision pending (334–336).
+ * So what triggers in a
  * step goes on the chain in that step (383.3.c) and resolves there, with
  * Priority given as in any Closed State (312.2.c–d), before the walk goes on;
  * a decision asked during the walk (a Cleanup, a trigger's "you may") is
@@ -163,24 +164,19 @@ export function advanceTurnWalk(draft: Draft<GameState>, ctx: TurnContext): bool
   }
   const stage = walk.next;
   if (OPENS_WITH_TRANSITION.has(stage) && walk.entered !== true) {
+    // The stage's own work runs in the next step: what the Cleanup triggered
+    // goes on the chain first, still in the phase being left (and, before a
+    // new turn, counted in the turn that ends, 386.3), and a decision it
+    // asked is answered first.
     walk.entered = true;
     transition(draft, ctx);
-    // The Cleanup asked for a decision or ended the game (196): stop here;
-    // the stage's own work runs once the decision is answered.
-    if (paused(draft)) return true;
+    // The Cleanup may have ended the game (196); `status` is re-read on purpose.
+    if ((draft.status as GameState["status"]).kind === "finished") delete draft.turn.walk;
+    return true;
   }
   delete walk.entered;
   STAGES[stage](draft, walk, ctx);
   return true;
-}
-
-/** Whether the walk must wait: a decision is pending or the match ended. */
-function paused(draft: Draft<GameState>): boolean {
-  if (draft.status.kind === "finished") {
-    delete draft.turn.walk;
-    return true;
-  }
-  return draft.pendingDecision !== null;
 }
 
 /**

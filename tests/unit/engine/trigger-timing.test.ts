@@ -1,5 +1,5 @@
 import { produce, type Draft } from "immer";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   applyIntent,
   cardInstanceId,
@@ -18,6 +18,7 @@ import {
   type Seat,
   type Step,
   type StepHandler,
+  TURN_HOOKS,
 } from "@/lib/sim/engine";
 import { abilitySchema } from "@/lib/sim/scripts";
 import { leaf } from "../scripts/fixtures";
@@ -457,8 +458,36 @@ describe("triggers of the turn walk go on the chain in the step they trigger in"
   });
 });
 
+describe("a Showdown opened during the turn walk", () => {
+  const originalHooks = { ...TURN_HOOKS };
+  afterEach(() => {
+    Object.assign(TURN_HOOKS, originalHooks);
+  });
+
+  it("is played before the walk goes on (335)", () => {
+    // p2's unit arrives at the empty battlefield in p2's Beginning Step.
+    TURN_HOOKS.beginningStepEffects = (draft) => {
+      const unit = draft.players.p2.base.pop()!;
+      draft.battlefields[0]!.units.push(unit);
+      draft.battlefields[0]!.contestedBy = "p2";
+    };
+    const { state } = setup([]);
+    const { state: paused, events } = endTurn(state);
+    expect(events.map((e) => e.kind)).toContain("showdownStarted");
+    expect(paused.showdown).not.toBeNull();
+    expect(paused.turn).toMatchObject({ number: 2, phase: "beginning" });
+    expect(paused.turn.walk).toBeDefined();
+    expect(paused.chain.priority).toBe(paused.showdown!.focus);
+
+    let s = paused;
+    while (s.showdown !== null) s = apply(s, { type: "passFocus", seat: s.showdown.focus! });
+    expect(s.turn).toMatchObject({ number: 2, turnPlayer: "p2", phase: "main" });
+    expect(s.chain.priority).toBe("p2");
+  });
+});
+
 describe("script schema", () => {
-  it("accepts a trigger's phase and step, and rejects an unknown step", () => {
+  it("accepts a trigger's phase and step, and rejects an unknown step or the Expiration Step", () => {
     const ability = {
       id: "atEnd",
       kind: "triggered",
@@ -470,5 +499,7 @@ describe("script schema", () => {
     expect(abilitySchema.safeParse(phase).success).toBe(true);
     const bad = { ...ability, trigger: { event: "stepStarted", step: "lunch" } };
     expect(abilitySchema.safeParse(bad).success).toBe(false);
+    const expiration = { ...ability, trigger: { event: "stepStarted", step: "expiration" } };
+    expect(abilitySchema.safeParse(expiration).success).toBe(false);
   });
 });
