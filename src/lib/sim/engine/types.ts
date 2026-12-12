@@ -409,6 +409,42 @@ export interface TurnState {
   readonly mulliganSeat: Seat | null;
   /** How many turns each player has started, for "first Channel Phase" (487.7). */
   readonly turnsStarted: Readonly<Record<Seat, number>>;
+  /**
+   * Where the walk between two Main Phases stopped (`turn.ts`), while a
+   * trigger of the walk is on the chain or a decision is pending; absent
+   * when no walk is under way.
+   */
+  readonly walk?: TurnWalk;
+}
+
+/**
+ * The stages of the turn walk (`turn.ts`), in order: the Ending Phase of one
+ * turn, then the Start of Turn of the next up to its Main Phase.
+ */
+export const WALK_STAGES = [
+  "endingStep",
+  "expirationStep",
+  "expirationCheck",
+  "turnStart",
+  "beginningStep",
+  "scoringStep",
+  "channelPhase",
+  "drawPhase",
+  "mainPhase",
+] as const;
+export type WalkStage = (typeof WALK_STAGES)[number];
+
+/** A turn walk under way: the next stage to run, plain data (JSON-safe). */
+export interface TurnWalk {
+  readonly next: WalkStage;
+  /** The phase transition that opens `next` already happened (319.2). */
+  readonly entered?: true;
+  /** 317.2.f: an item went through FEPR during this Expiration Step. */
+  readonly fepr?: true;
+  /** 317.2.f: how many times this Expiration Step restarted. */
+  readonly restarts?: number;
+  /** `turnStart` begins turn 1 with the First Player (118, 302), not the next player. */
+  readonly firstTurn?: true;
 }
 
 /**

@@ -449,15 +449,19 @@ describe('limits per turn (383.3.e, 386): "once each turn, when you draw"', () =
 });
 
 describe("events of the turn walk", () => {
-  it("a phaseStarted of the turn that ended is the ending player's", () => {
+  it("a phaseStarted of the turn that ended is the ending player's, on the chain in that phase", () => {
     const { state, ids } = setup([{ defId: "endingWatcher", seat: "p1", zone: "base" }]);
-    // p1 ends the turn: its Ending Phase starts, then p2's turn up to the Main Phase.
-    const after = apply(state, { type: "endTurn", seat: "p1" });
-    expect(after.turn.turnPlayer).toBe("p2");
-    // Only p1's Ending Phase counts as "your" phase, read after the walk (p2's turn).
-    expect(after.chain.items.map((item) => [item.sourceId, item.abilityId])).toEqual([
+    // p1 ends the turn: its Ending Phase starts and the trigger goes on the chain there.
+    const ending = apply(state, { type: "endTurn", seat: "p1" });
+    expect(ending.turn).toMatchObject({ turnPlayer: "p1", phase: "ending" });
+    expect(ending.chain.items.map((item) => [item.sourceId, item.abilityId])).toEqual([
       [ids[0], "ending"],
     ]);
+    // Resolved, the walk goes on to p2's Main Phase; p2's phases are not "your" phases.
+    const after = passBoth(ending);
+    expect(after.players.p1.points).toBe(1);
+    expect(after.turn).toMatchObject({ turnPlayer: "p2", phase: "main" });
+    expect(after.chain.items).toEqual([]);
   });
 });
 

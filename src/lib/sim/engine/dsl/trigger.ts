@@ -3,7 +3,7 @@
  * replaces (367): an engine event kind, plus who it must concern.
  */
 
-import type { GameEvent } from "../types";
+import type { GameEvent, GamePhase, TurnStep } from "../types";
 import type { Condition, Whose } from "./condition";
 import type { ObjectFilter } from "./filter";
 
@@ -22,6 +22,13 @@ export interface TriggerCondition {
   readonly player?: Whose;
   /** Conquer and Hold Triggers (383.4.c–d): how a `scored` event Scored. */
   readonly method?: "conquer" | "hold";
+  /**
+   * The moment of the turn a `phaseStarted` or `stepStarted` names: "at the
+   * end of turn" is the Ending Step (317.1.a, `step: "ending"`), "at the start
+   * of the Beginning Phase" its Beginning Step (315.2.a.1).
+   */
+  readonly phase?: GamePhase;
+  readonly step?: TurnStep;
   /** Checked right after the event (383.2.a.1, 383.2.c: "if you control a gear"). */
   readonly condition?: Condition;
 }

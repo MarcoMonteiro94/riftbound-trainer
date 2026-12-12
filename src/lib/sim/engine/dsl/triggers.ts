@@ -24,12 +24,17 @@
  * permanent. Limits ("once each turn", "N times", 383.3.e, 386) count in
  * `GameState.abilityUses` when the ability triggers.
  *
- * Known limits: the events of one step (a whole reducer, or one Task) are read
- * on the state at its end, not right after each one; the turn walk of
- * `endTurn` runs in one step, so what triggers in an Ending or Beginning step
- * goes on the chain in the Main Phase that follows; a trigger's cost is paid
- * from the Rune Pool only (no rune can be activated while its `yesNo` is
- * pending).
+ * The turn walk (`turn.ts`) runs stage by stage inside `settleChain`: what
+ * triggers in a step of it (Ending, Expiration, Beginning, Scoring…) goes on
+ * the chain and resolves in that step (383.3.c), and its "once each turn"
+ * counts in the turn it triggered in (386.3). A trigger's Rune Pool cost may
+ * be paid by activating runes while answering its `yesNo` (`decide`'s
+ * `payWith`, 430.3), so "yes" is viable when the pool plus the runes can pay
+ * (`canonicalPayment`).
+ *
+ * Known limits: the events of one step (a whole reducer, one Task or one
+ * stage of the turn walk) are read on the state at its end, not right after
+ * each one.
  *
  * Not here: reflexive and delayed triggers, keywords that trigger (Deathknell,
  * Vision…), and "activate" a named trigger without its event (383.4.g).
@@ -41,6 +46,7 @@ import { askDecision } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
 import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../errors";
 import type { FinalizationEnv } from "../finalize";
+import { canonicalPayment } from "../payment";
 import { payCost } from "../runes";
 import {
   opponentOf,
@@ -341,6 +347,14 @@ function triggersOn(
     const wanted = trigger.player === "you" ? controller : opponentOf(controller);
     if (player !== wanted) return false;
   }
+  // 315.2.a.1, 317.1.a: the moment of the turn a phase or step start names.
+  if (trigger.phase !== undefined) {
+    if (event.kind !== "phaseStarted" && event.kind !== "stepStarted") return false;
+    if (event.phase !== trigger.phase) return false;
+  }
+  if (trigger.step !== undefined) {
+    if (event.kind !== "stepStarted" || event.step !== trigger.step) return false;
+  }
   if (trigger.method !== undefined) {
     if (event.kind !== "scored" || event.method !== trigger.method) return false;
   }
@@ -630,7 +644,11 @@ function stepEnvFor(item: ChainItem, ctx: ChainContext | ResumeContext): StepEnv
   };
 }
 
-/** Whether the controller can pay `cost` now, from their pool and through the cost payer. */
+/**
+ * Whether the controller can pay `cost` now: the Rune Pool part from their
+ * pool plus the runes they may activate while paying (430.3, the canonical
+ * payment), the rest through the cost payer.
+ */
 function canPay(
   state: GameState,
   item: ChainItem,
@@ -639,7 +657,7 @@ function canPay(
   domains: CardDefinition["domains"],
 ): boolean {
   const { pool, rest } = splitCost(cost);
-  if (isIllegalIntentError(payCost(state.runePools[item.controller], pool, domains))) return false;
+  if (canonicalPayment(state, item.controller, pool, ctx.defs, domains) === null) return false;
   return (
     isFreeCost(rest) ||
     ctx.rules.costPayer.canPay(state, rest, item.controller, stepEnvFor(item, ctx))
@@ -665,10 +683,12 @@ export function prepareTrigger(
   if (!ability.optional && isFreeCost(cost)) return "ready";
   const def = ctx.defs[payload.defId]!;
   const yesViable = canPay(draft as GameState, item, cost, ctx, def.domains);
+  const { pool } = splitCost(cost);
+  const pays = pool.energy > 0 || pool.power.length > 0 ? { cost: pool, domains: def.domains } : {};
   askDecision(
     draft,
     item.controller,
-    { kind: "yesNo", yesViable },
+    { kind: "yesNo", yesViable, ...(pays.cost === undefined ? {} : { pays }) },
     TRIGGER_COST_CONTINUATION,
     { item: item.id },
     ctx,
@@ -676,7 +696,11 @@ export function prepareTrigger(
   return "waiting";
 }
 
-/** "Yes": pay the cost and let it finalize; "no": remove it (405.2, not a Counter). */
+/**
+ * "Yes": pay the cost and let it finalize; "no": remove it (405.2, not a
+ * Counter). The runes of `decide`'s `payWith` were activated just before
+ * (430.3); a "yes" whose pool still cannot pay is rejected (383.3.b.1).
+ */
 function resumeCost(
   draft: Draft<GameState>,
   answer: DecisionValue,
@@ -695,8 +719,13 @@ function resumeCost(
   const { pool, rest } = splitCost(ability.cost ?? {});
   const def = ctx.defs[payload.defId]!;
   const paid = payCost(draft.runePools[item.controller], pool, def.domains);
-  if (isIllegalIntentError(paid))
-    throw new InternalEngineError(`Cannot pay ${item.id}: ${paid.message}`);
+  if (isIllegalIntentError(paid)) {
+    throw new IllegalIntentError(
+      "cannot_pay_cost",
+      `Not enough resources to pay the cost of this ability: ${paid.message}`,
+      null,
+    );
+  }
   draft.runePools[item.controller] = paid;
   if (!isFreeCost(rest)) {
     ctx.rules.costPayer.pay(draft, rest, item.controller, stepEnvFor(item as ChainItem, ctx));

@@ -3,19 +3,31 @@
  *
  * A turn walks Awaken → Beginning (Beginning Step, Scoring Step) → Channel →
  * Draw → Main → Ending (Ending Step, Expiration Step), then the next player
- * becomes the Turn Player (317.3). Every phase but the Main has no decision
- * in Phase 1, so it ends as soon as its Tasks are done (305) and the next one
- * starts: `startGame` and `endTurn` run the whole walk inside one intent and
- * stop in the next Main Phase, where the Turn Player acts (316.5).
+ * becomes the Turn Player (317.3). `startGame` and `endTurn` start a walk
+ * (`TurnState.walk`) that `settleChain` runs stage by stage up to the next
+ * Main Phase, where the Turn Player acts (316.5). Between two stages the
+ * triggers of the stage go on the chain and resolve, in that step (383.3.c,
+ * 312.2.c: whoever controls the newest item gets Priority), and a decision
+ * asked during the walk is answered; then the walk goes on. A "once each
+ * turn" that triggered in the Ending Phase is counted in that turn (386.3),
+ * since the next one only starts (and resets the counts) afterwards. Without
+ * triggers or decisions the whole walk still runs inside one intent.
  *
  * Every move between phases is a phase transition: it marks a Cleanup (319.2)
  * and runs the Outstanding Tasks at once, so each transition shows up as its
  * own `cleanup` event, before the `phaseStarted` of the next phase.
  *
- * The effects cards add at these moments ("at the start of the Beginning
- * Phase", "at the end of turn"...) are Phase 3. Their places are the hooks in
- * `TURN_HOOKS`, always called through that object so tests can replace them;
- * nothing outside the engine and its tests should patch them.
+ * Card triggers at these moments ("at the start of the Beginning Phase", "at
+ * the end of turn"...) are triggered abilities on `phaseStarted` and
+ * `stepStarted` (`dsl/triggers.ts`). The hooks in `TURN_HOOKS` are the places
+ * of the built-in effects, always called through that object so tests can
+ * replace them; nothing outside the engine and its tests should patch them.
+ *
+ * Rules reading: 383.3.c lets triggers go on the chain in any state on any
+ * turn, and 312.2.c–d give Priority in a Closed State whatever the phase, so
+ * a step's triggers open a chain in that step. 317.2.f restarts the
+ * Expiration Step when an item was Finalized (went through FEPR) during it;
+ * a trigger declined or removed before being Finalized does not count.
  */
 
 import type { Draft } from "immer";
@@ -35,6 +47,8 @@ import {
   type GameState,
   type Seat,
   type TurnStep,
+  type TurnWalk,
+  type WalkStage,
 } from "./types";
 
 /** Runes the Turn Player channels in the Channel Phase (315.3.b, 431.4.a). */
@@ -95,110 +109,187 @@ export const TURN_HOOKS: {
 /* ---------------------------------------------------------------- */
 
 /**
- * Begin turn 1 with the First Player (118, 302) and walk it to its Main Phase.
- * The caller has validated that setup is over.
+ * Begin turn 1 with the First Player (118, 302): the walk to its Main Phase
+ * runs in `settleChain`. The caller has validated that setup is over.
  */
-export function startFirstTurn(draft: Draft<GameState>, ctx: TurnContext): void {
+export function startFirstTurn(draft: Draft<GameState>): void {
   draft.status = { kind: "playing" };
-  beginTurn(draft, draft.turn.firstPlayer, ctx);
+  draft.turn.walk = { next: "turnStart", firstTurn: true } as Draft<TurnWalk>;
 }
 
 /**
- * 316.9: the Turn Player ends the Main Phase. Walk the Ending Phase, pass the
- * turn (317.3) and walk the next turn to its Main Phase. The caller has
- * validated the intent (Turn Player, Main Phase, Neutral Open State).
+ * 316.9: the Turn Player ends the Main Phase. The walk through the Ending
+ * Phase, the turn change (317.3) and the next Start of Turn runs in
+ * `settleChain`. The caller has validated the intent (Turn Player, Main
+ * Phase, Neutral Open State).
  */
-export function endMainPhase(draft: Draft<GameState>, ctx: TurnContext): void {
-  enterPhase(draft, "ending", ctx);
-  if (stopped(draft)) return;
-
-  // 317.1: Ending Step.
-  enterStep(draft, "ending", ctx);
-  TURN_HOOKS.endingStepEffects(draft, ctx);
-
-  // 317.2: Expiration Step, restarted while items go through FEPR (317.2.f).
-  for (let restarts = 0; ; restarts++) {
-    if (restarts > MAX_EXPIRATION_RESTARTS) {
-      throw new InternalEngineError(
-        `Expiration Step restarted more than ${MAX_EXPIRATION_RESTARTS} times`,
-      );
-    }
-    enterStep(draft, "expiration", ctx);
-    // 317.2.a–d: the Ending Special Cleanup heals units, expires "this turn"
-    // effects and empties every Rune Pool (step 3e, the only end-of-turn
-    // emptying: 167 and 317.2.d describe the same one).
-    markCleanup(draft, "phaseTransition", { special: "ending" });
-    ctx.events.push(...runTasks(draft, ctx));
-    if (stopped(draft)) return;
-    if (!TURN_HOOKS.expirationStepTriggers(draft, ctx)) break;
-  }
-
-  // 317.3: the next player becomes the Turn Player (no extra turns in Phase 1).
-  beginTurn(draft, opponentOf(draft.turn.turnPlayer), ctx);
+export function endMainPhase(draft: Draft<GameState>): void {
+  draft.turn.walk = { next: "endingStep" };
 }
 
 /* ---------------------------------------------------------------- */
 /*  The walk                                                        */
 /* ---------------------------------------------------------------- */
 
-/** Start a turn for `seat` and walk its Start of Turn (315) up to the Main Phase (316). */
-function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void {
-  // The move into Awaken is a phase transition too (from Ending, or from setup).
-  transition(draft, ctx);
-  if (stopped(draft)) return;
-  const turn = draft.turn;
-  turn.number += 1;
-  turn.turnPlayer = seat;
-  turn.turnsStarted[seat] += 1;
-  // 371: "N times each turn" replacements start over.
-  resetReplacementUses(draft);
-  // 386.3: "once / N times each turn" passives and abilities start over.
-  draft.abilityUses = {};
-  // 472: one Score per battlefield per turn, so the record starts empty.
-  draft.scoredThisTurn = { p1: [], p2: [] };
-  // 812.1.c: "this turn" starts over.
-  draft.finalizedThisTurn = { p1: [], p2: [] };
-  ctx.events.push({ kind: "turnStarted", number: turn.number, turnPlayer: seat });
+/**
+ * The stages that open with a phase transition (319.2): leaving the phase
+ * the turn is in marks a Cleanup, run at once, before the stage's own work.
+ */
+const OPENS_WITH_TRANSITION: ReadonlySet<WalkStage> = new Set([
+  "endingStep",
+  "turnStart",
+  "beginningStep",
+  "channelPhase",
+  "drawPhase",
+  "mainPhase",
+]);
 
-  setPhase(draft, "awaken", ctx);
-  awaken(draft, seat);
-
-  enterPhase(draft, "beginning", ctx);
-  if (stopped(draft)) return;
-  enterStep(draft, "beginning", ctx);
-  TURN_HOOKS.beginningStepEffects(draft, ctx);
-  enterStep(draft, "scoring", ctx);
-  TURN_HOOKS.scoringStep(draft, ctx);
-
-  enterPhase(draft, "channel", ctx);
-  if (stopped(draft)) return;
-  channelPhase(draft, seat);
-
-  enterPhase(draft, "draw", ctx);
-  if (stopped(draft)) return;
-  const drawn = drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.rules, ctx.events);
-  if (drawn.length > 0) ctx.events.push({ kind: "cardsDrawn", seat, cards: drawn });
-  // 432.3.c.1: repeated Burn Outs can win the game in the middle of the draw.
-  if (stopped(draft)) return;
-
-  enterPhase(draft, "main", ctx);
-  if (stopped(draft)) return;
-  // 316.2–316.4: every Rune Pool empties, then start-of-Main effects.
-  emptyRunePools(draft);
-  TURN_HOOKS.startOfMainEffects(draft, ctx);
+/**
+ * Run the next stage of the turn walk, if one is under way. `settleChain`
+ * calls it only when nothing else is left to do: no Task, no trigger waiting,
+ * an empty chain, no Showdown or Combat and no decision pending (334–336).
+ * So what triggers in a
+ * step goes on the chain in that step (383.3.c) and resolves there, with
+ * Priority given as in any Closed State (312.2.c–d), before the walk goes on;
+ * a decision asked during the walk (a Cleanup, a trigger's "you may") is
+ * answered and the walk then resumes from where it stopped. Returns whether
+ * a stage ran.
+ */
+export function advanceTurnWalk(draft: Draft<GameState>, ctx: TurnContext): boolean {
+  const walk = draft.turn.walk;
+  if (walk === undefined) return false;
+  if (draft.status.kind !== "playing") {
+    delete draft.turn.walk;
+    return false;
+  }
+  const stage = walk.next;
+  if (OPENS_WITH_TRANSITION.has(stage) && walk.entered !== true) {
+    // The stage's own work runs in the next step: what the Cleanup triggered
+    // goes on the chain first, still in the phase being left (and, before a
+    // new turn, counted in the turn that ends, 386.3), and a decision it
+    // asked is answered first.
+    walk.entered = true;
+    transition(draft, ctx);
+    // The Cleanup may have ended the game (196); `status` is re-read on purpose.
+    if ((draft.status as GameState["status"]).kind === "finished") delete draft.turn.walk;
+    return true;
+  }
+  delete walk.entered;
+  STAGES[stage](draft, walk, ctx);
+  return true;
 }
+
+/**
+ * 317.2.f: an item went through FEPR while the walk waited after the
+ * Expiration Step, so the step starts over. `settleChain` calls it for each
+ * item it finalizes.
+ */
+export function noteFinalizedDuringWalk(draft: Draft<GameState>): void {
+  const walk = draft.turn.walk;
+  if (walk?.next === "expirationCheck") walk.fepr = true;
+}
+
+type Stage = (draft: Draft<GameState>, walk: Draft<TurnWalk>, ctx: TurnContext) => void;
+
+const STAGES: Readonly<Record<WalkStage, Stage>> = {
+  // 317.1: Ending Step.
+  endingStep: (draft, walk, ctx) => {
+    setPhase(draft, "ending", ctx);
+    enterStep(draft, "ending", ctx);
+    walk.next = "expirationStep";
+    TURN_HOOKS.endingStepEffects(draft, ctx);
+  },
+  // 317.2: Expiration Step.
+  expirationStep: (draft, walk, ctx) => {
+    delete walk.fepr;
+    walk.next = "expirationCheck";
+    enterStep(draft, "expiration", ctx);
+    // 317.2.a–d: the Ending Special Cleanup heals units, expires "this turn"
+    // effects and empties every Rune Pool (step 3e, the only end-of-turn
+    // emptying: 167 and 317.2.d describe the same one).
+    markCleanup(draft, "phaseTransition", { special: "ending" });
+    ctx.events.push(...runTasks(draft, ctx));
+  },
+  // 317.2.e–f: restart the step while items go through FEPR.
+  expirationCheck: (draft, walk, ctx) => {
+    const fepr = walk.fepr === true;
+    delete walk.fepr;
+    if (TURN_HOOKS.expirationStepTriggers(draft, ctx) || fepr) {
+      const restarts = (walk.restarts ?? 0) + 1;
+      if (restarts > MAX_EXPIRATION_RESTARTS) {
+        throw new InternalEngineError(
+          `Expiration Step restarted more than ${MAX_EXPIRATION_RESTARTS} times`,
+        );
+      }
+      walk.restarts = restarts;
+      walk.next = "expirationStep";
+      return;
+    }
+    delete walk.restarts;
+    walk.next = "turnStart";
+  },
+  // 317.3: the next player becomes the Turn Player (no extra turns in Phase 1).
+  turnStart: (draft, walk, ctx) => {
+    const turn = draft.turn;
+    const seat = walk.firstTurn === true ? turn.firstPlayer : opponentOf(turn.turnPlayer);
+    delete walk.firstTurn;
+    turn.number += 1;
+    turn.turnPlayer = seat;
+    turn.turnsStarted[seat] += 1;
+    // 371: "N times each turn" replacements start over.
+    resetReplacementUses(draft);
+    // 386.3: "once / N times each turn" passives and abilities start over.
+    draft.abilityUses = {};
+    // 472: one Score per battlefield per turn, so the record starts empty.
+    draft.scoredThisTurn = { p1: [], p2: [] };
+    // 812.1.c: "this turn" starts over.
+    draft.finalizedThisTurn = { p1: [], p2: [] };
+    ctx.events.push({ kind: "turnStarted", number: turn.number, turnPlayer: seat });
+    setPhase(draft, "awaken", ctx);
+    walk.next = "beginningStep";
+    awaken(draft, seat);
+  },
+  // 315.2.a: Beginning Step.
+  beginningStep: (draft, walk, ctx) => {
+    setPhase(draft, "beginning", ctx);
+    enterStep(draft, "beginning", ctx);
+    walk.next = "scoringStep";
+    TURN_HOOKS.beginningStepEffects(draft, ctx);
+  },
+  // 315.2.b: Scoring Step.
+  scoringStep: (draft, walk, ctx) => {
+    enterStep(draft, "scoring", ctx);
+    walk.next = "channelPhase";
+    TURN_HOOKS.scoringStep(draft, ctx);
+  },
+  // 315.3: Channel Phase.
+  channelPhase: (draft, walk, ctx) => {
+    setPhase(draft, "channel", ctx);
+    walk.next = "drawPhase";
+    channelPhase(draft, draft.turn.turnPlayer);
+  },
+  // 315.4: Draw Phase.
+  drawPhase: (draft, walk, ctx) => {
+    setPhase(draft, "draw", ctx);
+    walk.next = "mainPhase";
+    const seat = draft.turn.turnPlayer;
+    const drawn = drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.rules, ctx.events);
+    if (drawn.length > 0) ctx.events.push({ kind: "cardsDrawn", seat, cards: drawn });
+  },
+  // 316: Main Phase. The walk ends here: the Turn Player acts (316.5).
+  mainPhase: (draft, _walk, ctx) => {
+    setPhase(draft, "main", ctx);
+    delete draft.turn.walk;
+    // 316.2–316.4: every Rune Pool empties, then start-of-Main effects.
+    emptyRunePools(draft);
+    TURN_HOOKS.startOfMainEffects(draft, ctx);
+  },
+};
 
 /** 319.2: a phase transition marks a Cleanup, run at once. */
 function transition(draft: Draft<GameState>, ctx: TurnContext): void {
   markCleanup(draft, "phaseTransition");
   ctx.events.push(...runTasks(draft, ctx));
-}
-
-/** Leave the current phase (a transition with its Cleanup) and start `phase`. */
-function enterPhase(draft: Draft<GameState>, phase: GamePhase, ctx: TurnContext): void {
-  transition(draft, ctx);
-  if (stopped(draft)) return;
-  setPhase(draft, phase, ctx);
 }
 
 function setPhase(draft: Draft<GameState>, phase: GamePhase, ctx: TurnContext): void {
@@ -210,22 +301,6 @@ function setPhase(draft: Draft<GameState>, phase: GamePhase, ctx: TurnContext): 
 function enterStep(draft: Draft<GameState>, step: TurnStep, ctx: TurnContext): void {
   draft.turn.step = step;
   ctx.events.push({ kind: "stepStarted", phase: draft.turn.phase as GamePhase, step });
-}
-
-/**
- * The match ended during a Cleanup (victory, 323.1) or a repeated Burn Out
- * (432.3.c.1): the walk stops (196).
- * A Cleanup of the walk that asked a player to choose is an engine
- * bug for now: answering does not resume the walk yet, so it must not go on.
- */
-function stopped(draft: Draft<GameState>): boolean {
-  if (draft.pendingDecision !== null) {
-    throw new InternalEngineError(
-      `A Cleanup during the turn walk asked for ${draft.pendingDecision.kind}; ` +
-        "resuming the walk after a decision is not supported yet",
-    );
-  }
-  return draft.status.kind === "finished";
 }
 
 /* ---------------------------------------------------------------- */

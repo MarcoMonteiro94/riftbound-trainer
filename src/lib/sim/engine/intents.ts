@@ -137,13 +137,16 @@ export const activateAbilityIntent = z.object({
 /**
  * 412: `seat` answers the pending decision `decisionId`. Only the deciding
  * seat may answer; the answer is checked by the decision kind's schema and
- * `isLegal`. Allowed (with `concede`) while a decision is pending.
+ * `isLegal`. Allowed (with `concede`) while a decision is pending. A decision
+ * that pays a cost (a trigger's "yes", 383.3.b) may carry `payWith`: rune Add
+ * abilities activated, in order, while paying it (430.3), as in `playCard`.
  */
 export const decideIntent = z.object({
   ...base,
   type: z.literal("decide"),
   decisionId: z.string().min(1),
   answer: z.unknown(),
+  payWith: z.array(runeActivationSchema).optional(),
 });
 
 /**

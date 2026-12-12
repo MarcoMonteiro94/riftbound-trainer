@@ -7,6 +7,7 @@ import { current, type Draft } from "immer";
 import { assertPriority, passPriority as passChainPriority, type EngineRules } from "./chain";
 import { markCleanup } from "./cleanup";
 import { decisionKind } from "./decisions";
+import { paidCostOf } from "./decision-kinds";
 import { drawCards, recycle } from "./deck";
 import { activateAbility } from "./dsl/activated";
 import { playCard, playTiming } from "./play";
@@ -93,16 +94,16 @@ export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, rules, reje
 };
 
 /** 118, 302: the First Player starts turn 1 after both mulligans (117). */
-export const startGame: Reducer<"startGame"> = (draft, intent, { defs, rules, reject }) => {
+export const startGame: Reducer<"startGame"> = (draft, intent, { reject }) => {
   if (draft.status.kind !== "setup" || draft.turn.phase !== "ready") {
     reject("invalid_phase", "The game starts once, after both mulligans");
   }
   if (intent.seat !== draft.turn.firstPlayer) {
     reject("not_your_turn", `The First Player, ${draft.turn.firstPlayer}, starts the game`);
   }
-  const events: GameEvent[] = [];
-  startFirstTurn(draft, { defs, events, rules });
-  return events;
+  // The walk to the Main Phase runs in `settleChain` (`turn.ts`).
+  startFirstTurn(draft);
+  return [];
 };
 
 /**
@@ -110,7 +111,7 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, rules, re
  * and in a Neutral Open State (316.5.b): no Showdown and nothing on the chain. Ending the turn
  * is a Discretionary Action, so the Turn Player must hold Priority (312.1).
  */
-export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject }) => {
+export const endTurn: Reducer<"endTurn"> = (draft, intent, { reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   if (intent.seat !== draft.turn.turnPlayer) {
     reject("not_your_turn", `It is ${draft.turn.turnPlayer}'s turn`);
@@ -125,9 +126,9 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, rules, reject
     reject("chain_not_empty", "The turn ends only in a Neutral Open State (empty chain)");
   }
   assertPriority(draft as GameState, intent.seat, reject);
-  const events: GameEvent[] = [];
-  endMainPhase(draft, { defs, events, rules });
-  return events;
+  // The walk to the next Main Phase runs in `settleChain` (`turn.ts`).
+  endMainPhase(draft);
+  return [];
 };
 
 /**
@@ -180,7 +181,9 @@ export const passPriority: Reducer<"passPriority"> = (draft, intent, { defs, rul
 };
 
 /**
- * 412: the deciding seat answers the pending decision. The answer must match
+ * 412: the deciding seat answers the pending decision. A "yes" that pays a
+ * cost (a trigger's, 383.3.b) may first activate rune Add abilities
+ * (`payWith`, 430.3), without Priority, as while playing a card. The answer must match
  * the kind's schema and be legal (`isLegal`); then the decision is cleared and
  * the kind's `resume` continues the Task that asked. The queued Tasks run
  * again afterwards, in `settleChain`.
@@ -199,12 +202,21 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
   if (!parsed.success || !kind.isLegal(draft as GameState, decision, parsed.data)) {
     reject("invalid_intent", `Not a legal answer to ${decision.kind}`);
   }
+  // 430.3: Add abilities activated while paying the cost a "yes" pays.
+  const payWith = intent.payWith ?? [];
+  if (payWith.length > 0 && (paidCostOf(decision) === null || parsed.data !== true)) {
+    reject("invalid_intent", "Runes are activated here only to pay the cost of a yes (430.3)");
+  }
   // A plain copy: the draft entry is about to be cleared.
   const answered = current(draft.pendingDecision!) as PendingDecision;
   draft.pendingDecision = null;
   const events: GameEvent[] = [
     { kind: "decided", id: answered.id, seat: answered.seat, decision: answered.kind },
   ];
+  // Without Priority (430.3: Add Reactions while a cost is paid), before it is paid.
+  for (const { runeId, ability } of payWith) {
+    events.push(activateRuneAbility(draft, intent.seat, runeId, ability, defs, reject));
+  }
   kind.resume(draft, parsed.data, { defs, events, rules, decision: answered });
   return events;
 };
