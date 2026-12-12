@@ -408,18 +408,21 @@ describe("Timing and actions during a Showdown (308.1.a, 343.1, 316.9)", () => {
     );
   });
 
-  it("rejects a standard move during a Showdown", () => {
-    // TODO(#32): `standardMove` is not in the engine yet, so the schema rejects
-    // it. #32 must keep it rejected in a Showdown State (316.5.b) and replace
-    // this with its own code.
+  it("rejects a standard move during a Showdown (144.1.c)", () => {
     const { state, unit } = inShowdown();
-    const move = {
-      type: "standardMove",
-      seat: "p1",
-      units: [unit],
-      to: { kind: "base" },
-    } as unknown as IntentInput;
-    expect(rejection(() => act(state, move)).code).toBe("invalid_intent");
+    const [other] = unitsInBase(state, "p1");
+    for (const [unitIds, destination] of [
+      [[unit], { kind: "base", seat: "p1" }],
+      [[other!], { kind: "battlefield", id: bf(state, 1) }],
+    ] as const) {
+      const move: IntentInput = {
+        type: "standardMove",
+        seat: "p1",
+        unitIds: [...unitIds],
+        destination,
+      };
+      expect(rejection(() => act(state, move)).code).toBe("showdown_in_progress");
+    }
   });
 
   it("rejects passPriority with an empty chain", () => {

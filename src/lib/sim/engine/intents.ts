@@ -117,6 +117,26 @@ export const decideIntent = z.object({
   answer: z.unknown(),
 });
 
+/** A Location (107.1, 197–200): a player's Base or a battlefield, named by its card's instance id. */
+export const locationSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("base"), seat: seatSchema }),
+  z.object({ kind: z.literal("battlefield"), id: cardInstanceIdSchema }),
+]);
+
+/**
+ * 144: Standard Move. `seat` Moves one or more of its ready units, each from
+ * its own Origin, to one `destination`, exhausting them (144.2, 144.3).
+ */
+export const standardMoveIntent = z.object({
+  ...base,
+  type: z.literal("standardMove"),
+  unitIds: z
+    .array(cardInstanceIdSchema)
+    .min(1)
+    .refine((ids) => new Set(ids).size === ids.length, "unitIds must not repeat a unit"),
+  destination: locationSchema,
+});
+
 export const intentSchema = z.discriminatedUnion("type", [
   concedeIntent,
   activateRuneIntent,
@@ -127,6 +147,7 @@ export const intentSchema = z.discriminatedUnion("type", [
   passFocusIntent,
   playCardIntent,
   decideIntent,
+  standardMoveIntent,
 ]);
 
 export type Intent = z.infer<typeof intentSchema>;
