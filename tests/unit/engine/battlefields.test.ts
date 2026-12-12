@@ -344,6 +344,43 @@ describe("Cleanup step 4: control of battlefields (323.5, 190.4.c)", () => {
 /* ---------------------------------------------------------------- */
 
 describe("Facedown Zone (107.3.b, 107.3.c)", () => {
+  it("sends a Hidden card to its owner's trash when its controller differs from the owner", () => {
+    // p2's card hidden by p1 (who controls it and the battlefield), then p1 loses control.
+    const state0 = edit(controlledBy("p1"), (draft) => hide(draft, id("c7"), "p1"));
+    const { state, events } = runOn(state0, (draft) => markCleanup(draft, "boardChange"));
+    expect(state.battlefields[0]!.facedown).toBeNull();
+    expect(state.players.p2.trash).toHaveLength(1);
+    expect(state.players.p1.trash).toHaveLength(0);
+    expect(events).toContainEqual({
+      kind: "hiddenRemoved",
+      battlefield: BF,
+      owner: "p2",
+      trashId: state.players.p2.trash[0]!,
+    });
+  });
+
+  it("trashes a Hidden card whose controller changed while the battlefield stayed controlled (323.6.a)", () => {
+    let hidden: CardInstanceId | undefined;
+    const state0 = edit(controlledBy("p1"), (draft) => {
+      placeUnit(draft, P1_UNIT, AT_BF);
+      hidden = hide(draft, P1_HAND, "p1");
+      draft.cards[hidden]!.controller = "p2";
+    });
+    const { state } = runOn(state0, () => {});
+    expect(state.battlefields[0]!.controller).toBe("p1");
+    expect(state.battlefields[0]!.facedown).toBeNull();
+    expect(state.players.p1.trash).toHaveLength(1);
+  });
+
+  it("keeps a Hidden card while its controller controls the battlefield", () => {
+    const state0 = edit(controlledBy("p1"), (draft) => {
+      placeUnit(draft, P1_UNIT, AT_BF);
+      hide(draft, P1_HAND, "p1");
+    });
+    const { state } = runOn(state0, () => {});
+    expect(state.battlefields[0]!.facedown).not.toBeNull();
+  });
+
   it("rejects a second card", () => {
     const state = addToHand(controlledBy("p1"), "extra", "unit", "p1");
     expect(() =>

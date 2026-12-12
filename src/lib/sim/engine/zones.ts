@@ -55,8 +55,8 @@ export type ZoneRef =
   | {
       readonly zone: "battlefield";
       readonly battlefield: number;
-      /** Which list of the battlefield: `units` (default) or `gear` for other permanents. */
-      readonly slot?: BattlefieldSlot;
+      /** Which list of the battlefield: `units`, or `gear` for every other permanent. */
+      readonly slot: BattlefieldSlot;
     }
   | { readonly zone: "facedown"; readonly battlefield: number }
   | { readonly zone: "chain" };
@@ -219,7 +219,7 @@ export function moveCard(
       draft.chain.push({ kind: "card", card: movedId });
       break;
     case "battlefield":
-      draft.battlefields[to.battlefield]![to.slot ?? "units"].push(movedId);
+      draft.battlefields[to.battlefield]![to.slot].push(movedId);
       break;
     case "facedown":
       draft.battlefields[to.battlefield]!.facedown = movedId;

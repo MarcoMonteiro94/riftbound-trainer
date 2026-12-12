@@ -12,7 +12,8 @@ import { isBoardZone, locateCard, moveCard, type MoveOptions } from "./zones";
 /**
  * 190.3.a.1: a unit of `seat` arriving at a battlefield applies Contested if
  * the battlefield is not Contested yet and `seat` does not control it. Returns
- * whether it applied.
+ * whether it applied. 190.3.a.2 (a unit changing controller there) is not
+ * handled yet: whatever changes a unit's controller (Phase 2/3) must call this.
  */
 export function applyContested(draft: Draft<GameState>, battlefield: number, seat: Seat): boolean {
   const bf = draft.battlefields[battlefield]!;
@@ -48,7 +49,12 @@ export function placeUnit(
   } else {
     const index = battlefieldIndex(draft as GameState, loc.id);
     if (index < 0) throw new ConservationError(`placeUnit: no battlefield ${loc.id}`);
-    placed = moveCard(draft, unitId, { zone: "battlefield", battlefield: index }, options);
+    placed = moveCard(
+      draft,
+      unitId,
+      { zone: "battlefield", battlefield: index, slot: "units" },
+      options,
+    );
     applyContested(draft, index, draft.cards[placed]!.controller);
   }
   markCleanup(draft, onBoard ? "moveCompleted" : "boardChange");

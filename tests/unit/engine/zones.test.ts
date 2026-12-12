@@ -96,7 +96,11 @@ describe("zones", () => {
         draft.cards[id("c5")]!.damage = 1;
         draft.cards[id("c5")]!.exhausted = true;
       });
-      const { state, id: sameId } = move(damaged, "c5", { zone: "battlefield", battlefield: 0 });
+      const { state, id: sameId } = move(damaged, "c5", {
+        zone: "battlefield",
+        battlefield: 0,
+        slot: "units",
+      });
       expect(sameId).toBe("c5");
       expect(state.cards[id("c5")]).toMatchObject({ damage: 1, exhausted: true });
       expect(state.battlefields[0]!.units).toEqual(["c5"]);
@@ -143,7 +147,12 @@ describe("zones", () => {
 
     it("lets the mover set the controller (191) and keeps a Base to its controller (107.1.c)", () => {
       const played = produce(makeState(), (draft) => {
-        moveCard(draft, id("c3"), { zone: "battlefield", battlefield: 0 }, { controller: "p2" });
+        moveCard(
+          draft,
+          id("c3"),
+          { zone: "battlefield", battlefield: 0, slot: "units" },
+          { controller: "p2" },
+        );
       });
       const [unit] = played.battlefields[0]!.units;
       expect(played.cards[unit!]).toMatchObject({ owner: "p1", controller: "p2" });
@@ -173,7 +182,9 @@ describe("zones", () => {
 
     it("throws for an unknown card or battlefield", () => {
       expect(() => move(makeState(), "nope", { zone: "trash", seat: "p1" })).toThrow(/nope/);
-      expect(() => move(makeState(), "c5", { zone: "battlefield", battlefield: 4 })).toThrow();
+      expect(() =>
+        move(makeState(), "c5", { zone: "battlefield", battlefield: 4, slot: "units" }),
+      ).toThrow();
     });
   });
 });
