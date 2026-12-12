@@ -15,7 +15,7 @@ import {
   type RunePool,
 } from "@/lib/sim/engine";
 import { buildState } from "./fixtures/build-state";
-import { DECK_DEFS } from "./fixtures/decks";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 
 function pool(partial: Partial<Omit<RunePool, "power">> & { power?: Partial<RunePool["power"]> }) {
   const empty = emptyRunePool();

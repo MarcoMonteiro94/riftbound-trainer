@@ -1,5 +1,7 @@
 /**
- * Layer 3 — the React driver. Holds the engine state, dispatches player
- * actions and exposes hooks for the UI. The only sim layer that may use React.
+ * Layer 3 — the client driver. Holds the match (config + intent log),
+ * dispatches player actions and, later, exposes hooks for the UI. The only sim
+ * layer that may use React; the controller itself is pure TypeScript.
  */
-export {};
+export * from "./match-controller";
+export * from "./scenarios";

@@ -27,7 +27,7 @@ import {
 import { effectSpecSchema, validateScript } from "@/lib/sim/scripts";
 
 import { buildState } from "./fixtures/build-state";
-import { DECK_DEFS } from "./fixtures/decks";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 
 const PROVIDERS = DEFAULT_RULES.effectProviders;
 

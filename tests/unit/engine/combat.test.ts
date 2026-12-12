@@ -22,7 +22,7 @@ import {
   type IntentInput,
   type Seat,
 } from "@/lib/sim/engine";
-import { DECK_DEFS } from "./fixtures/decks";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { buildState } from "./fixtures/build-state";
 
 /** The deck definitions plus a unit with Action timing (playable in a Showdown, 308.1.a). */

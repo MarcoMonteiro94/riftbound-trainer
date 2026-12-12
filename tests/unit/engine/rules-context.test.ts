@@ -37,7 +37,7 @@ import {
   type SpellResolver,
 } from "@/lib/sim/engine";
 import { DEFS as BASE_DEFS, makeState } from "./fixtures";
-import { DECK_DEFS, duelConfig } from "./fixtures/decks";
+import { DECK_DEFS, duelConfig } from "@/lib/sim/client/fixtures/decks";
 
 const DEFS: CardDefinitionMap = {
   ...BASE_DEFS,

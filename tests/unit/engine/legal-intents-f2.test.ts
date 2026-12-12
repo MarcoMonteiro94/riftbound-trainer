@@ -21,7 +21,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import { buildState } from "./fixtures/build-state";
-import { DECK_DEFS } from "./fixtures/decks";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 
 const unit = (might: number): CardDefinition => ({
   id: `t-might-${might}`,

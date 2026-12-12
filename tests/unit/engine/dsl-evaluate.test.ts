@@ -20,7 +20,7 @@ import {
 } from "@/lib/sim/engine";
 
 import { buildState } from "./fixtures/build-state";
-import { DECK_DEFS as DEFS } from "./fixtures/decks";
+import { DECK_DEFS as DEFS } from "@/lib/sim/client/fixtures/decks";
 
 function ctx(over: Partial<EvalContext> = {}): EvalContext {
   return {

@@ -17,7 +17,7 @@ import {
   type Seat,
   type StandardMoveRule,
 } from "@/lib/sim/engine";
-import { DECK_DEFS } from "./fixtures/decks";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { buildState } from "./fixtures/build-state";
 
 const DEFS: CardDefinitionMap = DECK_DEFS;
