@@ -6,6 +6,14 @@
  * truncate and re-apply the log. The controller keeps the current state as a
  * cache, so a dispatch costs one `applyIntent`; undo replays the kept prefix
  * from the baseline (the state after `initialIntents`).
+ *
+ * A concession is final (650, 651.1): once a seat has conceded, `undo` and
+ * `canUndo` refuse, even though no bot has played since. Conceding ends the
+ * match at once, so the bot never gets a turn to answer it; letting the
+ * player take it back would turn concede into a free "restart from here", and
+ * an online match (F7) cannot undo it either. The UI asks for confirmation
+ * before sending it instead. A loss on points can still be undone: replaying
+ * a lost position is a training tool, giving up is not a move.
  */
 
 import {
@@ -124,6 +132,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
 
   /** The log index of the viewer's last undoable intent, or -1. */
   const undoPoint = () => {
+    if (state.status.kind === "finished" && state.status.reason === "concede") return -1;
     for (let i = log.length - 1; i >= floor; i--) {
       if (log[i]!.intent.seat === viewer) return i;
     }

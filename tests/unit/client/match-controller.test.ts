@@ -213,6 +213,17 @@ describe("undo / redo", () => {
     expect(controller.redo()).toBe(false);
   });
 
+  it("a concession is final: it cannot be undone, even before the bot plays", () => {
+    const controller = createMatchController(OPTIONS);
+    step(controller, 3);
+    expect(controller.canUndo()).toBe(true);
+    expect(controller.dispatch({ type: "concede", seat: "p1" })).toEqual({ ok: true });
+    expect(controller.getState().status).toMatchObject({ kind: "finished", winner: "p2" });
+    expect(controller.canUndo()).toBe(false);
+    expect(controller.undo()).toBe(false);
+    expect(controller.getLog()).toHaveLength(4);
+  });
+
   it("cannot undo when the viewer has not acted", () => {
     const controller = createMatchController({ ...OPTIONS, viewer: "p2" });
     step(controller, 1); // p1's mulligan
