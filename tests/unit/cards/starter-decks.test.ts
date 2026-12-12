@@ -142,51 +142,79 @@ describe("starterDefinitionMap", () => {
 
 describe("docs/starter-decks.md", () => {
   const doc = readFileSync(path.resolve(__dirname, "../../../docs/starter-decks.md"), "utf8");
-  /** Matrix rows: `| Card name | type | ... |`, keyed by the first cell. */
-  const rows = new Map(
-    doc
-      .split("\n")
-      .filter(
-        (line) => line.startsWith("| ") && !line.startsWith("| Carta") && !/^\|[-\s|]+$/.test(line),
-      )
-      .map((line) => [line.split("|")[1]!.trim(), line] as const),
-  );
+  const lines = doc.split("\n");
+  const cells = (line: string) =>
+    line
+      .split("|")
+      .slice(1, -1)
+      .map((cell) => cell.trim());
+  const issues = (cell: string) =>
+    [...cell.matchAll(/#(\d+)/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
+  const tableRows = (columns: number) =>
+    lines
+      .filter((line) => line.startsWith("| ") && !/^\|[-\s|:]+$/.test(line))
+      .map(cells)
+      .filter((row) => row.length === columns)
+      .slice(1); // header
 
-  it("has a matrix row for every distinct card of both starters", () => {
-    const names = new Set(STARTER_DECKS.flatMap(distinctNames));
-    const missing = [...names].filter((name) => !rows.has(name));
-    expect(missing).toEqual([]);
+  // Matrix: Carta | Deck | Tipo | Texto | Mecânicas | Issues F3 | Grupo F4 | Main atual
+  const matrix = tableRows(8);
+  const names = new Set(STARTER_DECKS.flatMap(distinctNames));
+
+  it("has exactly one matrix row per distinct card of both starters, plus the Recruit token", () => {
+    expect(matrix.map((row) => row[0]).sort()).toEqual([...names, "Recruit (token)"].sort());
   });
 
-  it("gives every row an F3 issue or the 'sem texto' mark", () => {
-    const names = new Set(STARTER_DECKS.flatMap(distinctNames));
-    for (const name of names) {
-      const row = rows.get(name)!;
-      const f3 = [...row.matchAll(/#(\d+)/g)]
-        .map((m) => Number(m[1]))
-        .filter((n) => n >= 40 && n <= 71);
-      expect(f3.length > 0 || row.includes("sem texto"), name).toBe(true);
+  it("gives every row an F3 issue or the 'sem texto' mark in its Issues F3 column", () => {
+    for (const row of matrix) {
+      expect(issues(row[5]!).length > 0 || row[5] === "sem texto", row[0]).toBe(true);
+    }
+  });
+
+  it("marks a card as working on main exactly when all its F3 issues are merged", () => {
+    const mergedLine = lines.find((line) => line.startsWith("- **Na main**:"));
+    expect(mergedLine).toBeDefined();
+    const merged = new Set(issues(mergedLine!));
+    for (const row of matrix) {
+      const ready = issues(row[5]!).every((issue) => merged.has(issue));
+      expect(row[7], row[0]).toBe(ready ? "✅" : "⏳");
+    }
+  });
+
+  it("lists each deck's quantities as in STARTER_DECKS", () => {
+    for (const deck of STARTER_DECKS) {
+      const start = lines.findIndex((line) => line.startsWith(`### ${deck.name}`));
+      expect(start, deck.name).toBeGreaterThan(-1);
+      const end = lines.findIndex((line, index) => index > start && line.startsWith("#"));
+      const section = lines.slice(start, end);
+      const listed = section
+        .filter((line) => /^\|\s+\d+ \|/.test(line))
+        .map(cells)
+        .map(([count, name]) => ({ name: name!, count: Number(count) }));
+      expect(listed, deck.name).toEqual(deck.mainDeck.map(({ name, count }) => ({ name, count })));
+      expect(section.join("\n")).toContain(`Chosen Champion: ${deck.champion}`);
+      expect(section.join("\n")).toContain(`Legend: ${deck.legend}`);
+      expect(section.join("\n")).toContain(
+        `Battlefields: ${deck.battlefields[0]} (impresso), ${deck.battlefields.slice(1).join(", ")}`,
+      );
     }
   });
 
   it("derives each F4 group's dependencies from the matrix, plus the harness (#70)", () => {
-    const cells = (line: string) => line.split("|").map((cell) => cell.trim());
-    const issues = (cell: string) => [...cell.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
     const expected = new Map<number, Set<number>>();
-    for (const line of rows.values()) {
-      const row = cells(line);
-      if (row.length < 9) continue; // only the matrix has 8 columns
-      const [group] = issues(row[7]!);
+    for (const row of matrix) {
+      const [group] = issues(row[6]!);
       if (group === undefined) continue;
       const deps = expected.get(group) ?? new Set([70]);
-      for (const issue of issues(row[6]!)) deps.add(issue);
+      for (const issue of issues(row[5]!)) deps.add(issue);
       expected.set(group, deps);
     }
-    expect([...expected.keys()].sort()).toEqual([100, 101, 102, 103, 104, 105]);
+    expect([...expected.keys()].sort((a, b) => a - b)).toEqual([100, 101, 102, 103, 104, 105]);
+    const depsTable = new Map(tableRows(2).map((row) => [row[0]!, row[1]!] as const));
     for (const [group, deps] of expected) {
-      const line = rows.get(`#${group}`);
-      expect(line, `#${group}`).toBeDefined();
-      expect(issues(cells(line!)[2]!).sort(), `#${group}`).toEqual([...deps].sort());
+      const listed = depsTable.get(`#${group}`);
+      expect(listed, `#${group}`).toBeDefined();
+      expect(issues(listed!), `#${group}`).toEqual([...deps].sort((a, b) => a - b));
     }
   });
 });

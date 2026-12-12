@@ -81,78 +81,77 @@ Total: 40.
 Uma linha por carta distinta dos dois decks (legends, champion, main deck, runas e battlefields),
 mais o token que elas criam.
 
-- **Issues F3**: as issues da F3 (#40–#71) que precisam estar na `main` para o script da carta
-  funcionar. Já estão na `main`: #40 (AST da DSL), #41 (símbolos de custo), #42 (decisões),
-  #43 (keywords), #44 (filtros e condições), #45 (executor), #46 (passivas) e #47 (registries). Elas
-  aparecem só quando a carta depende delas e de nada mais. Toda carta com script depende ainda do
-  harness de cenários (#70), que não se repete por linha.
+- **Issues F3**: todas as issues da F3 (#40–#71, mais as abertas por esta matriz) de que o script
+  da carta depende diretamente, já mescladas ou não. Toda carta com script depende ainda do harness
+  de cenários (#70), que não se repete por linha.
+- **Na main**: #40, #41, #42, #43, #44, #45, #46, #47, #48 (posição de `main` em 47eca19).
 - **Grupo F4**: a issue de script em que a carta cai: #100 unidades sem texto e keywords de
   combate e entrada, #101 spells de dano, kill, buff e zona, #102 habilidades disparadas,
   #103 passivas, #104 tokens, replacement e restantes, #105 battlefields.
-- **Main atual**: ✅ quando as dependências F3 da carta já estão todas na `main` (a carta joga hoje
-  ou só falta o script dela), ⏳ quando ainda falta alguma. Posição de `main` em 1cb5679 (#46).
+- **Main atual**: ✅ quando todas as issues F3 da linha estão em "Na main" (a carta joga hoje ou só
+  falta o script dela), ⏳ quando ainda falta alguma. O teste confere essa coluna contra "Na main".
 - Mecânicas: `kw` keyword, `trig` habilidade disparada, `pas` passiva, `rep` replacement,
   `alvo` escolha de alvo, `tok` token, `zona` step de zona (draw, discard, return, look/recycle),
   `rec` step de status ou recurso (ready, buff, Might no turno, channel), `dsl` resolução de spell.
 
-| Carta                    | Deck  | Tipo        | Texto                                                                                             | Mecânicas                                                      | Issues F3          | Grupo F4 | Main atual |
-| ------------------------ | ----- | ----------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------ | -------- | ---------- |
-| Annie - Dark Child       | Annie | legend      | At the end of your turn, ready 2 runes.                                                           | trig (fim do turno), rec (ready runas)                         | #56, #50           | #102     | ⏳         |
-| Annie - Fiery            | Annie | unit, champ | Your spells and abilities deal 1 Bonus Damage.                                                    | pas (Bonus Damage sobre deal)                                  | #46, #68           | #103     | ⏳         |
-| Annie - Stubborn         | Annie | unit, champ | When you play me, return a spell from your trash to your hand.                                    | trig (play me), alvo (escolha no trash), zona (return to hand) | #56, #52, #49      | #102     | ⏳         |
-| Pouty Poro               | Annie | unit        | [Deflect]                                                                                         | kw (Deflect: custo extra para escolher)                        | #53                | #100     | ⏳         |
-| Mystic Poro              | Annie | unit        | [Vision]                                                                                          | kw disparada (Vision: look + recycle)                          | #60, #49           | #102     | ⏳         |
-| Traveling Merchant       | Annie | unit        | When I move, discard 1, then draw 1.                                                              | trig (move), zona (discard, draw)                              | #56, #49           | #102     | ⏳         |
-| Sneaky Deckhand          | Annie | unit        | You may play me to an open battlefield.                                                           | permissão de location (jogar em battlefield)                   | #64                | #104     | ⏳         |
-| Maddened Marauder        | Annie | unit        | [Tank]. When you play me, move a unit from a battlefield to its base.                             | kw (Tank), trig (play me), alvo, move                          | #68, #56, #52      | #102     | ⏳         |
-| Sai Scout                | Annie | unit        | [Vision]. You may play me to an open battlefield.                                                 | kw disparada (Vision), permissão de location                   | #60, #49, #64      | #104     | ⏳         |
-| Tibbers                  | Annie | unit, sig   | When you play me, deal 3 to all units at battlefields.                                            | trig (play me), deal em área                                   | #56, #68           | #102     | ⏳         |
-| Gust                     | Annie | spell       | [Reaction]. Return a unit at a battlefield with 3 Might or less to its owner's hand.              | dsl, alvo (filtro de Might e location), zona (return to hand)  | #48, #52, #49      | #101     | ⏳         |
-| Incinerate               | Annie | spell       | [Action]. Deal 2 to a unit at a battlefield.                                                      | dsl, alvo, deal                                                | #48, #52, #68      | #101     | ⏳         |
-| Flash                    | Annie | spell       | [Reaction]. Move up to 2 friendly units to base.                                                  | dsl, alvo (up to), move                                        | #48, #52, #68      | #101     | ⏳         |
-| Morbid Return            | Annie | spell       | [Action]. Return a unit from your trash to your hand.                                             | dsl, alvo (no trash), zona (return to hand)                    | #48, #52, #49      | #101     | ⏳         |
-| Disintegrate             | Annie | spell       | [Action]. Deal 3 to a unit at a battlefield. If this kills it, draw 1.                            | dsl, alvo, deal, condição sobre o resultado, zona (draw)       | #48, #52, #68, #49 | #101     | ⏳         |
-| Firestorm                | Annie | spell       | Deal 3 to all enemy units at a battlefield.                                                       | dsl, alvo (battlefield), deal em área                          | #48, #52, #68      | #101     | ⏳         |
-| Fury Rune                | Annie | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                      | sem texto          | —        | ✅         |
-| Chaos Rune               | Annie | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                      | sem texto          | —        | ✅         |
-| Void Gate                | Annie | battlefield | Spells and abilities affecting units here each deal 1 Bonus Damage.                               | pas (Bonus Damage sobre deal, por location)                    | #46, #68           | #105     | ⏳         |
-| Windswept Hillock        | Annie | battlefield | Units here have [Ganking].                                                                        | pas (concede keyword), kw (Ganking no movimento)               | #46, #68           | #105     | ⏳         |
-| Grove of the God-Willow  | Annie | battlefield | When you hold here, draw 1.                                                                       | trig (hold), zona (draw)                                       | #56, #49           | #105     | ⏳         |
-| Garen - Might of Demacia | Garen | legend      | When you conquer, if you have 4+ units at that battlefield, draw 2.                               | trig (conquer) com condição de contagem, zona (draw)           | #56, #49           | #102     | ⏳         |
-| Garen - Rugged           | Garen | unit, champ | [Assault 2], [Shield 2]                                                                           | kw de combate (Assault, Shield)                                | #68                | #100     | ⏳         |
-| Garen - Commander        | Garen | unit, champ | Other friendly units have +1 Might here.                                                          | pas (Might por location)                                       | #46                | #103     | ✅         |
-| Daring Poro              | Garen | unit        | [Assault]                                                                                         | kw de combate (Assault)                                        | #68                | #100     | ⏳         |
-| Crackshot Corsair        | Garen | unit        | When I attack, deal 1 to an enemy unit here.                                                      | trig (attack), alvo, deal                                      | #56, #52, #68      | #102     | ⏳         |
-| First Mate               | Garen | unit        | When you play me, ready another unit.                                                             | trig (play me), alvo, rec (ready)                              | #56, #52, #50      | #102     | ⏳         |
-| Faithful Manufactor      | Garen | unit        | When you play me, play a 1 Might Recruit unit token here.                                         | trig (play me), tok                                            | #56, #51           | #104     | ⏳         |
-| Noxian Drummer           | Garen | unit        | When I move to a battlefield, play a 1 Might Recruit unit token here.                             | trig (move), tok                                               | #56, #51           | #104     | ⏳         |
-| Vanguard Sergeant        | Garen | unit        | (sem texto)                                                                                       | sem texto                                                      | sem texto          | #100     | ✅         |
-| Dune Drake               | Garen | unit        | When I attack, give me +2 Might this turn if there is a ready enemy unit here.                    | trig (attack) com condição, rec (Might no turno)               | #56, #50           | #102     | ⏳         |
-| Petty Officer            | Garen | unit        | [Assault]                                                                                         | kw de combate (Assault)                                        | #68                | #100     | ⏳         |
-| Vanguard Attendant       | Garen | unit        | I enter ready.                                                                                    | rep (entra pronta)                                             | #59                | #100     | ⏳         |
-| Confront                 | Garen | spell       | [Action]. Units you play this turn enter ready. Draw 1.                                           | dsl, rep com duração (entram prontas no turno), zona (draw)    | #48, #59, #58, #49 | #104     | ⏳         |
-| Back to Back             | Garen | spell       | [Reaction]. Give two friendly units each +2 Might this turn.                                      | dsl, alvo (2 unidades), rec (Might no turno)                   | #48, #52, #50      | #101     | ⏳         |
-| Decisive Strike          | Garen | spell, sig  | [Action]. Give friendly units +2 Might this turn.                                                 | dsl, rec (Might no turno, em massa)                            | #48, #50           | #101     | ⏳         |
-| Recruit the Vanguard     | Garen | spell       | [Action]. Play four 1 Might Recruit unit tokens.                                                  | dsl, tok (base ou battlefield controlado)                      | #48, #51           | #104     | ⏳         |
-| Body Rune                | Garen | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                      | sem texto          | —        | ✅         |
-| Order Rune               | Garen | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                      | sem texto          | —        | ✅         |
-| Trifarian War Camp       | Garen | battlefield | Units here have +1 Might.                                                                         | pas (Might por location)                                       | #46                | #105     | ✅         |
-| Altar to Unity           | Garen | battlefield | When you hold here, play a 1 Might Recruit unit token in your base.                               | trig (hold), tok                                               | #56, #51           | #105     | ⏳         |
-| Navori Fighting Pit      | Garen | battlefield | When you hold here, buff a unit here.                                                             | trig (hold), alvo, rec (buff)                                  | #56, #52, #50      | #105     | ⏳         |
-| Recruit (token)          | Garen | unit, token | (sem texto: 1 Might, criado por Faithful Manufactor, Noxian Drummer, Recruit the Vanguard, Altar) | tok (definição)                                                | #51                | #104     | ⏳         |
+| Carta                    | Deck  | Tipo        | Texto                                                                                             | Mecânicas                                                       | Issues F3                | Grupo F4 | Main atual |
+| ------------------------ | ----- | ----------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------ | -------- | ---------- |
+| Annie - Dark Child       | Annie | legend      | At the end of your turn, ready 2 runes.                                                           | trig (fim do turno), rec (ready runas)                          | #56, #50                 | #102     | ⏳         |
+| Annie - Fiery            | Annie | unit, champ | Your spells and abilities deal 1 Bonus Damage.                                                    | pas (Bonus Damage sobre deal)                                   | #46, #68                 | #103     | ⏳         |
+| Annie - Stubborn         | Annie | unit, champ | When you play me, return a spell from your trash to your hand.                                    | trig (play me), alvo (escolha no trash), zona (return to hand)  | #56, #52, #49            | #102     | ⏳         |
+| Pouty Poro               | Annie | unit        | [Deflect]                                                                                         | kw (Deflect: custo extra para escolher), alvo                   | #53, #52                 | #104     | ⏳         |
+| Mystic Poro              | Annie | unit        | [Vision]                                                                                          | kw disparada (Vision: look + recycle)                           | #60, #49                 | #102     | ⏳         |
+| Traveling Merchant       | Annie | unit        | When I move, discard 1, then draw 1.                                                              | trig (move), zona (discard, draw)                               | #56, #49                 | #102     | ⏳         |
+| Sneaky Deckhand          | Annie | unit        | You may play me to an open battlefield.                                                           | permissão de location (jogar em battlefield)                    | #64                      | #104     | ⏳         |
+| Maddened Marauder        | Annie | unit        | [Tank]. When you play me, move a unit from a battlefield to its base.                             | kw (Tank), trig (play me), alvo, move                           | #68, #56, #52            | #102     | ⏳         |
+| Sai Scout                | Annie | unit        | [Vision]. You may play me to an open battlefield.                                                 | kw disparada (Vision), permissão de location                    | #60, #49, #64            | #104     | ⏳         |
+| Tibbers                  | Annie | unit, sig   | When you play me, deal 3 to all units at battlefields.                                            | trig (play me), deal em área                                    | #56, #68                 | #102     | ⏳         |
+| Gust                     | Annie | spell       | [Reaction]. Return a unit at a battlefield with 3 Might or less to its owner's hand.              | dsl, alvo (filtro de Might e location), zona (return to hand)   | #48, #52, #49            | #101     | ⏳         |
+| Incinerate               | Annie | spell       | [Action]. Deal 2 to a unit at a battlefield.                                                      | dsl, alvo, deal                                                 | #48, #52, #68            | #101     | ⏳         |
+| Flash                    | Annie | spell       | [Reaction]. Move up to 2 friendly units to base.                                                  | dsl, alvo (up to), move                                         | #48, #52, #68            | #101     | ⏳         |
+| Morbid Return            | Annie | spell       | [Action]. Return a unit from your trash to your hand.                                             | dsl, alvo (no trash), zona (return to hand)                     | #48, #52, #49            | #101     | ⏳         |
+| Disintegrate             | Annie | spell       | [Action]. Deal 3 to a unit at a battlefield. If this kills it, draw 1.                            | dsl, alvo, deal, condição sobre o resultado (#148), zona (draw) | #48, #52, #68, #49, #148 | #101     | ⏳         |
+| Firestorm                | Annie | spell       | Deal 3 to all enemy units at a battlefield.                                                       | dsl, alvo (battlefield), deal em área                           | #48, #52, #68            | #101     | ⏳         |
+| Fury Rune                | Annie | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                       | sem texto                | —        | ✅         |
+| Chaos Rune               | Annie | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                       | sem texto                | —        | ✅         |
+| Void Gate                | Annie | battlefield | Spells and abilities affecting units here each deal 1 Bonus Damage.                               | pas (Bonus Damage sobre deal, por location)                     | #46, #68                 | #105     | ⏳         |
+| Windswept Hillock        | Annie | battlefield | Units here have [Ganking].                                                                        | pas (concede keyword), kw (Ganking no movimento)                | #46, #68                 | #105     | ⏳         |
+| Grove of the God-Willow  | Annie | battlefield | When you hold here, draw 1.                                                                       | trig (hold), zona (draw)                                        | #56, #49                 | #105     | ⏳         |
+| Garen - Might of Demacia | Garen | legend      | When you conquer, if you have 4+ units at that battlefield, draw 2.                               | trig (conquer) com condição de contagem, zona (draw)            | #56, #49                 | #102     | ⏳         |
+| Garen - Rugged           | Garen | unit, champ | [Assault 2], [Shield 2]                                                                           | kw de combate (Assault, Shield)                                 | #68                      | #100     | ⏳         |
+| Garen - Commander        | Garen | unit, champ | Other friendly units have +1 Might here.                                                          | pas (Might por location)                                        | #46                      | #103     | ✅         |
+| Daring Poro              | Garen | unit        | [Assault]                                                                                         | kw de combate (Assault)                                         | #68                      | #100     | ⏳         |
+| Crackshot Corsair        | Garen | unit        | When I attack, deal 1 to an enemy unit here.                                                      | trig (attack), alvo, deal                                       | #56, #52, #68            | #102     | ⏳         |
+| First Mate               | Garen | unit        | When you play me, ready another unit.                                                             | trig (play me), alvo, rec (ready)                               | #56, #52, #50            | #102     | ⏳         |
+| Faithful Manufactor      | Garen | unit        | When you play me, play a 1 Might Recruit unit token here.                                         | trig (play me), tok                                             | #56, #51                 | #104     | ⏳         |
+| Noxian Drummer           | Garen | unit        | When I move to a battlefield, play a 1 Might Recruit unit token here.                             | trig (move), tok                                                | #56, #51                 | #104     | ⏳         |
+| Vanguard Sergeant        | Garen | unit        | (sem texto)                                                                                       | sem texto                                                       | sem texto                | #100     | ✅         |
+| Dune Drake               | Garen | unit        | When I attack, give me +2 Might this turn if there is a ready enemy unit here.                    | trig (attack) com condição, rec (Might no turno)                | #56, #50                 | #102     | ⏳         |
+| Petty Officer            | Garen | unit        | [Assault]                                                                                         | kw de combate (Assault)                                         | #68                      | #100     | ⏳         |
+| Vanguard Attendant       | Garen | unit        | I enter ready.                                                                                    | rep (entra pronta)                                              | #59                      | #100     | ⏳         |
+| Confront                 | Garen | spell       | [Action]. Units you play this turn enter ready. Draw 1.                                           | dsl, rep com duração (entram prontas no turno), zona (draw)     | #48, #59, #58, #49       | #104     | ⏳         |
+| Back to Back             | Garen | spell       | [Reaction]. Give two friendly units each +2 Might this turn.                                      | dsl, alvo (2 unidades), rec (Might no turno)                    | #48, #52, #50            | #101     | ⏳         |
+| Decisive Strike          | Garen | spell, sig  | [Action]. Give friendly units +2 Might this turn.                                                 | dsl, rec (Might no turno, em massa)                             | #48, #50                 | #101     | ⏳         |
+| Recruit the Vanguard     | Garen | spell       | [Action]. Play four 1 Might Recruit unit tokens.                                                  | dsl, tok (base ou battlefield controlado)                       | #48, #51                 | #104     | ⏳         |
+| Body Rune                | Garen | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                       | sem texto                | —        | ✅         |
+| Order Rune               | Garen | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                       | sem texto                | —        | ✅         |
+| Trifarian War Camp       | Garen | battlefield | Units here have +1 Might.                                                                         | pas (Might por location)                                        | #46                      | #105     | ✅         |
+| Altar to Unity           | Garen | battlefield | When you hold here, play a 1 Might Recruit unit token in your base.                               | trig (hold), tok                                                | #56, #51                 | #105     | ⏳         |
+| Navori Fighting Pit      | Garen | battlefield | When you hold here, buff a unit here.                                                             | trig (hold), alvo, rec (buff)                                   | #56, #52, #50            | #105     | ⏳         |
+| Recruit (token)          | Garen | unit, token | (sem texto: 1 Might, criado por Faithful Manufactor, Noxian Drummer, Recruit the Vanguard, Altar) | tok (definição)                                                 | #51                      | #104     | ⏳         |
 
-Nenhuma carta escolhida pede mecânica sem issue na F3, então nenhuma troca nem issue nova foi
-necessária. Vanguard Sergeant não tem script; o lote #100 só confirma que ela joga.
+Uma carta pedia mecânica sem issue na F3: o "If this kills it, draw 1" de Disintegrate, que lê se o
+dano do próprio efeito foi letal. Ela fica na lista (é da lista oficial) e a mecânica ganhou a #148. Vanguard Sergeant não tem script; o lote #100 só confirma que ela joga.
 
 ### Dependências das issues de script
 
-O "Depende de" de cada issue da F4 é a união das colunas acima para o seu grupo, mais #99 e #70:
+O "Depende de" de cada issue da F4 é a união da coluna "Issues F3" das cartas do grupo, mais o harness (#70); o #99 entra em todas:
 
-| Grupo F4 | Depende de (F3)                             |
-| -------- | ------------------------------------------- |
-| #100     | #53, #59, #68, #70                          |
-| #101     | #48, #49, #50, #52, #68, #70                |
-| #102     | #49, #50, #52, #56, #60, #68, #70           |
-| #103     | #46, #68, #70                               |
-| #104     | #48, #49, #51, #56, #58, #59, #60, #64, #70 |
-| #105     | #46, #49, #50, #51, #52, #56, #68, #70      |
+| Grupo F4 | Depende de (F3)                                       |
+| -------- | ----------------------------------------------------- |
+| #100     | #59, #68, #70                                         |
+| #101     | #48, #49, #50, #52, #68, #70, #148                    |
+| #102     | #49, #50, #52, #56, #60, #68, #70                     |
+| #103     | #46, #68, #70                                         |
+| #104     | #48, #49, #51, #52, #53, #56, #58, #59, #60, #64, #70 |
+| #105     | #46, #49, #50, #51, #52, #56, #68, #70                |
