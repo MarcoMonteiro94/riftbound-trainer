@@ -84,7 +84,7 @@ mais o token que elas criam.
 - **Issues F3**: todas as issues da F3 (#40–#71, mais as abertas por esta matriz) de que o script
   da carta depende diretamente, já mescladas ou não. Toda carta com script depende ainda do harness
   de cenários (#70), que não se repete por linha.
-- **Na main**: #40, #41, #42, #43, #44, #45, #46, #47, #48 (posição de `main` em 47eca19).
+- **Na main**: #40, #41, #42, #43, #44, #45, #46, #47, #48, #50 (posição de `main` em bd53719).
 - **Grupo F4**: a issue de script em que a carta cai: #100 unidades sem texto e keywords de
   combate e entrada, #101 spells de dano, kill, buff e zona, #102 habilidades disparadas,
   #103 passivas, #104 tokens, replacement e restantes, #105 battlefields.
@@ -131,7 +131,7 @@ mais o token que elas criam.
 | Vanguard Attendant       | Garen | unit        | I enter ready.                                                                                    | rep (entra pronta)                                              | #59                      | #100     | ⏳         |
 | Confront                 | Garen | spell       | [Action]. Units you play this turn enter ready. Draw 1.                                           | dsl, rep com duração (entram prontas no turno), zona (draw)     | #48, #59, #58, #49       | #104     | ⏳         |
 | Back to Back             | Garen | spell       | [Reaction]. Give two friendly units each +2 Might this turn.                                      | dsl, alvo (2 unidades), rec (Might no turno)                    | #48, #52, #50            | #101     | ⏳         |
-| Decisive Strike          | Garen | spell, sig  | [Action]. Give friendly units +2 Might this turn.                                                 | dsl, rec (Might no turno, em massa)                             | #48, #50                 | #101     | ⏳         |
+| Decisive Strike          | Garen | spell, sig  | [Action]. Give friendly units +2 Might this turn.                                                 | dsl, rec (Might no turno, em massa)                             | #48, #50                 | #101     | ✅         |
 | Recruit the Vanguard     | Garen | spell       | [Action]. Play four 1 Might Recruit unit tokens.                                                  | dsl, tok (base ou battlefield controlado)                       | #48, #51                 | #104     | ⏳         |
 | Body Rune                | Garen | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                       | sem texto                | —        | ✅         |
 | Order Rune               | Garen | rune        | (sem texto: habilidades de runa embutidas da F2)                                                  | sem texto                                                       | sem texto                | —        | ✅         |
