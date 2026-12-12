@@ -1,9 +1,0 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
-
-exports[`smoke: bot play until victory (323.1, 474, 487) > replay(config, log) reaches the same final hash, stable across runs 1`] = `
-[
-  "d3cfefc8db60ffac",
-  "4d26aff741aa54dc",
-  "be47f33ceb8bddb2",
-]
-`;
