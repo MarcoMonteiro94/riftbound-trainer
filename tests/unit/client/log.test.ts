@@ -294,6 +294,8 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   mulligan: "You mulliganed 2 cards",
   decisionRequested: "You must make a decision",
   decided: "You decided",
+  targeted: "You chose a card and a card as targets",
+  chainItemRemoved: "Opponent's triggered ability left the chain: no legal targets",
   cleanup: "Combat Cleanup",
   unitKilled: "Opponent's unit died to lethal damage",
   battlefieldControlLost: "You lost control of a Battlefield",
