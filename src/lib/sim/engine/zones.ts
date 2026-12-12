@@ -52,13 +52,22 @@ export type ZoneRef =
       readonly zone: Exclude<PlayerCardZone, "mainDeck" | "runeDeck">;
       readonly seat: Seat;
     }
-  | { readonly zone: "battlefield" | "facedown"; readonly battlefield: number }
+  | {
+      readonly zone: "battlefield";
+      readonly battlefield: number;
+      /** Which list of the battlefield: `units` (default) or `gear` for other permanents. */
+      readonly slot?: BattlefieldSlot;
+    }
+  | { readonly zone: "facedown"; readonly battlefield: number }
   | { readonly zone: "chain" };
+
+/** The lists of permanents at a battlefield (`BattlefieldState.units` and `.gear`). */
+export type BattlefieldSlot = "units" | "gear";
 
 /** Where a card currently is. A battlefield card itself sits in the Battlefield Zone. */
 export type CardLocation =
   | { readonly zone: PlayerCardZone; readonly seat: Seat }
-  | { readonly zone: "battlefield"; readonly battlefield: number }
+  | { readonly zone: "battlefield"; readonly battlefield: number; readonly slot: BattlefieldSlot }
   | { readonly zone: "facedown"; readonly battlefield: number }
   | { readonly zone: "battlefieldCard"; readonly battlefield: number }
   | { readonly zone: "chain" };
@@ -85,7 +94,8 @@ export function locateCard(state: GameState, id: CardInstanceId): CardLocation |
   }
   for (const [battlefield, bf] of state.battlefields.entries()) {
     if (bf.card === id) return { zone: "battlefieldCard", battlefield };
-    if (bf.units.includes(id)) return { zone: "battlefield", battlefield };
+    if (bf.units.includes(id)) return { zone: "battlefield", battlefield, slot: "units" };
+    if (bf.gear.includes(id)) return { zone: "battlefield", battlefield, slot: "gear" };
     if (bf.facedown === id) return { zone: "facedown", battlefield };
   }
   if (state.chain.some((item) => item.card === id)) return { zone: "chain" };
@@ -132,9 +142,10 @@ export interface MoveOptions {
  * (a new one when the move crosses a non-board zone, 124). Reducers validate
  * the move first; a bad call here is an engine bug and throws.
  *
- * Not checked here yet: that a Champion Legend never leaves the Legend Zone
- * (107.4.d) and that a facedown card's controller controls the battlefield
- * (107.3.c). The reducers that move legends and hide cards enforce them.
+ * A Facedown Zone takes one card (107.3.b), and only one whose controller
+ * after the move controls the battlefield (107.3.c). Not checked here yet:
+ * that a Champion Legend never leaves the Legend Zone (107.4.d); the reducers
+ * that move legends enforce it.
  */
 export function moveCard(
   draft: Draft<GameState>,
@@ -165,6 +176,11 @@ export function moveCard(
         `moveCard: facedown zone of battlefield ${to.battlefield} is occupied`,
       );
     }
+    if (to.zone === "facedown" && bf.controller !== controller) {
+      throw new ConservationError(
+        `moveCard: ${controller} does not control battlefield ${to.battlefield} (107.3.c)`,
+      );
+    }
   }
 
   // Take the card out of where it is.
@@ -172,7 +188,7 @@ export function moveCard(
     const index = draft.chain.findIndex((item) => item.card === id);
     draft.chain.splice(index, 1);
   } else if (from.zone === "battlefield") {
-    removeFrom(draft.battlefields[from.battlefield]!.units, id);
+    removeFrom(draft.battlefields[from.battlefield]![from.slot], id);
   } else if (from.zone === "facedown") {
     draft.battlefields[from.battlefield]!.facedown = null;
   } else {
@@ -203,7 +219,7 @@ export function moveCard(
       draft.chain.push({ kind: "card", card: movedId });
       break;
     case "battlefield":
-      draft.battlefields[to.battlefield]!.units.push(movedId);
+      draft.battlefields[to.battlefield]![to.slot ?? "units"].push(movedId);
       break;
     case "facedown":
       draft.battlefields[to.battlefield]!.facedown = movedId;

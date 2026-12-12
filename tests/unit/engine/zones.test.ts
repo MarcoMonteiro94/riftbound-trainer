@@ -120,7 +120,11 @@ describe("zones", () => {
     });
 
     it("respects the facedown zone occupancy of one (107.3.b)", () => {
-      const first = move(makeState(), "c3", { zone: "facedown", battlefield: 0 });
+      // 107.3.c: only a player who controls the battlefield can have a card there.
+      const controlled = produce(makeState(), (draft) => {
+        draft.battlefields[0]!.controller = "p1";
+      });
+      const first = move(controlled, "c3", { zone: "facedown", battlefield: 0 });
       expect(first.state.battlefields[0]!.facedown).toBe(first.id);
       assertConservation(first.state);
       expect(() => move(first.state, "c7", { zone: "facedown", battlefield: 0 })).toThrow(

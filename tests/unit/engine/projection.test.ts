@@ -61,7 +61,16 @@ function richState(seed = 42): GameState {
     players: { p1, p2 },
     battlefields: [
       { ...base.battlefields[0]!, units: [bf1Unit] },
-      { card: bf2, units: [bf2Unit], facedown },
+      {
+        card: bf2,
+        owner: "p2",
+        controller: "p2",
+        contestedBy: null,
+        units: [bf2Unit],
+        gear: [],
+        facedown,
+        showdown: null,
+      },
     ],
     chain: [{ kind: "card", card: onChain }],
   };
