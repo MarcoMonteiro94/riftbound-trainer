@@ -191,6 +191,7 @@ describe("activateRune", () => {
           ability: "exhaust",
           added: { energy: 1 },
         },
+        { kind: "cleanup", special: null, reasons: ["statusChange"] },
       ]);
     });
 
@@ -243,6 +244,7 @@ describe("activateRune", () => {
           ability: "recycle",
           added: { power: "fury", amount: 1 },
         },
+        { kind: "cleanup", special: null, reasons: ["boardChange"] },
       ]);
     });
 

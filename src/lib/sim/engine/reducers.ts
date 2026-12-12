@@ -4,6 +4,7 @@
  */
 
 import type { Draft } from "immer";
+import { markCleanup } from "./cleanup";
 import { drawCards, recycle } from "./deck";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
@@ -40,7 +41,9 @@ export const concede: Reducer<"concede"> = (draft, intent) => {
  * owner's Rune Deck (417.1.b), ready or not, and adds Power of its domain.
  * Add abilities resolve at once: no chain item, no priority change (430.2).
  * Only the rune's controller may activate it (191.4). When a player may
- * activate (430.3) is left to the turn structure.
+ * activate (430.3) is left to the turn structure. Exhausting changes a status
+ * (124.2, 319.7) and recycling takes the rune off the board (319.6), so both
+ * mark a Cleanup.
  */
 export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, reject }) => {
   const id = cardInstanceId(intent.runeId);
@@ -61,6 +64,7 @@ export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, rej
     if (rune.exhausted) return reject("card_exhausted", `Rune ${intent.runeId} is exhausted`);
     rune.exhausted = true;
     pool.energy += 1;
+    markCleanup(draft, "statusChange"); // 319.7: Exhausted is a status (124.2).
     return [
       {
         kind: "runeActivated",
@@ -78,6 +82,7 @@ export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, rej
   }
   moveCard(draft, id, { zone: "runeDeck", seat: rune.owner, position: "bottom" });
   pool.power[domain] += 1;
+  markCleanup(draft, "boardChange"); // 319.6: the rune left the board.
   return [
     {
       kind: "runeActivated",

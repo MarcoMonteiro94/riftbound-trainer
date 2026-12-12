@@ -164,6 +164,52 @@ export interface Cost {
   readonly power: readonly Domain[];
 }
 
+/* ---------------------------------------------------------------- */
+/*  Tasks                                                           */
+/* ---------------------------------------------------------------- */
+
+/**
+ * Why a Cleanup became an Outstanding Task: the triggers of 319, plus
+ * `cleanupChanged` for the repeat of 322 / 324.2. Kept for logs and events.
+ */
+export const CLEANUP_REASONS = [
+  /** 319.1: the game moved to or from an Open or Closed state. */
+  "openClosedTransition",
+  /** 319.2: the game moved between Phases. */
+  "phaseTransition",
+  /** 319.3: a Pending Item was added to the Chain. */
+  "chainItemAdded",
+  /** 319.4: a Pending Item became Finalized. */
+  "chainItemFinalized",
+  /** 319.5: a Chain Item was removed from the Chain. */
+  "chainItemRemoved",
+  /** 319.6: Game Objects entered or left the Board. */
+  "boardChange",
+  /** 319.7: the status (124.2: Exhausted, Readied, Stunned…) of Game Objects changed. */
+  "statusChange",
+  /** 319.8: a Move was completed. */
+  "moveCompleted",
+  /** 322, 324.2: the previous Cleanup changed the game state. */
+  "cleanupChanged",
+] as const;
+export type CleanupReason = (typeof CLEANUP_REASONS)[number];
+
+/**
+ * A Special Cleanup (324) adds steps defined by the rule that invokes it. Only
+ * the Ending Special Cleanup (317.2) exists in Phase 1; Combat comes later.
+ */
+export type SpecialCleanup = "ending";
+
+/**
+ * An Outstanding Task (333–334). Only Cleanups exist for now. A normal Cleanup
+ * collects every reason marked while it waits in the queue.
+ */
+export interface PendingTask {
+  readonly kind: "cleanup";
+  readonly special: SpecialCleanup | null;
+  readonly reasons: readonly CleanupReason[];
+}
+
 export type GameStatus =
   | { readonly kind: "setup" }
   | { readonly kind: "playing" }
@@ -179,6 +225,13 @@ export interface GameState {
   readonly players: Readonly<Record<Seat, PlayerZones>>;
   readonly battlefields: readonly BattlefieldState[];
   readonly chain: readonly ChainItem[];
+  /** Outstanding Tasks, handled in order before anything else happens (333–334). */
+  readonly pendingTasks: readonly PendingTask[];
+  /**
+   * A Chain Item is resolving: no Cleanup may happen now, so a marked one only
+   * waits in `pendingTasks` until the resolution ends (321).
+   */
+  readonly resolving: boolean;
   /** Each player's Rune Pool (166). */
   readonly runePools: Readonly<Record<Seat, RunePool>>;
   readonly turn: TurnState;
@@ -210,4 +263,22 @@ export type GameEvent =
         { readonly energy: number } | { readonly power: Domain; readonly amount: number };
     }
   /** A player set aside `count` cards, drew as many and recycled them (117). */
-  | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number };
+  | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number }
+  | {
+      /** A Cleanup ran (318–324); emitted before the events of its steps. */
+      readonly kind: "cleanup";
+      readonly special: SpecialCleanup | null;
+      readonly reasons: readonly CleanupReason[];
+    }
+  | {
+      /**
+       * Cleanup step 3a killed a unit with lethal damage (323.4) and put it in
+       * its owner's Trash, where it is a new object (124).
+       */
+      readonly kind: "unitKilled";
+      /** The unit's id on the board. */
+      readonly unit: CardInstanceId;
+      readonly owner: Seat;
+      /** Its new id in the Trash. */
+      readonly trashId: CardInstanceId;
+    };

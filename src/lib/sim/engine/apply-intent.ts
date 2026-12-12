@@ -3,12 +3,14 @@
  *
  * `applyIntent` parses the intent with Zod, runs the checks shared by every
  * intent (game over, `expectedSeq`), then hands an Immer draft to the intent's
- * reducer and increments `seq`. Any rejection throws inside `produce`, which
+ * reducer, runs the Outstanding Tasks it queued (`runTasks`) and increments
+ * `seq`. Any rejection throws inside `produce`, which
  * discards the draft, so a rejected intent leaves the state and rng exactly as
  * they were.
  */
 
 import { produce } from "immer";
+import { runTasks } from "./cleanup";
 import { assertConservation } from "./conservation";
 import { isIllegalIntentError, rejecter, type IllegalIntentError, type Reject } from "./errors";
 import { intentSchema, type Intent, type IntentInput, type IntentType } from "./intents";
@@ -84,6 +86,8 @@ function runIntent(state: GameState, input: IntentInput, defs: CardDefinitionMap
   let events: GameEvent[] = [];
   const next = produce(state, (draft) => {
     events = reducer(draft, intent, { defs, reject });
+    // 333–334: Outstanding Tasks (Cleanups the reducer marked) run before anything else.
+    events.push(...runTasks(draft, { defs }));
     draft.seq += 1;
   });
   return { intent, state: next, events };
