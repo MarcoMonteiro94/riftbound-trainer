@@ -4,14 +4,8 @@
  * Every listed part must be paid; an empty cost is free.
  */
 
-import type { Domain } from "../types";
+import type { PowerSymbol } from "../types";
 import type { ObjectFilter } from "./filter";
-
-/**
- * One power symbol: a domain's power, `C` the power of one of the card's own
- * domains, `A` power of any domain.
- */
-export type PowerSymbol = Domain | "C" | "A";
 
 export interface CostExpr {
   readonly energy?: number;

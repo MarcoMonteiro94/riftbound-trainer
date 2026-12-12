@@ -1,15 +1,15 @@
 /**
  * Catalog entry → engine `CardDefinition`.
  *
- * The Power part of the cost (131) is one Domain per symbol. The Riftcodex
- * only gives how many symbols there are, so a single-domain card pays each
- * with its domain, and a card with several domains and Power reads its cost
- * from `data/overrides.json` (131.3.a, 135.2.e.6.c). Without an override the
- * card does not become a definition: guessing the cost would make it playable
- * with the wrong runes.
+ * The Power part of the cost (131.3) is one `PowerSymbol` per symbol. The
+ * Riftcodex only gives how many symbols there are, so a single-domain card
+ * pays each with its domain, and a card with several domains prints [C], the
+ * split symbol any of its domains pays (135.2.e.6.c): every multi-domain card
+ * with Power in the catalog was checked against its image. `data/overrides.json`
+ * can still give a card other symbols.
  */
 
-import type { CardDefinition, CardTiming, Domain } from "@/lib/sim/engine";
+import type { CardDefinition, CardTiming, PowerSymbol } from "@/lib/sim/engine";
 import { cardOverridesSchema, type CardOverrides, type CatalogCard } from "./catalog-schema";
 import overridesJson from "./data/overrides.json";
 
@@ -44,7 +44,7 @@ export function timingOf(card: CatalogCard): CardTiming | undefined {
   return undefined;
 }
 
-function powerCostOf(card: CatalogCard, overrides: CardOverrides): readonly Domain[] {
+function powerCostOf(card: CatalogCard, overrides: CardOverrides): readonly PowerSymbol[] {
   if (card.powerCount === 0) return [];
   if (card.powerCostVerified) {
     const [domain] = card.domains;
@@ -57,16 +57,21 @@ function powerCostOf(card: CatalogCard, overrides: CardOverrides): readonly Doma
   }
   const override = overrides.powerCost[card.name];
   if (override === undefined) {
-    throw new CardCatalogError(
-      `"${card.name}": the domain of its ${card.powerCount} Power symbol(s) is not in the data; add it to data/overrides.json (powerCost)`,
-    );
+    if (card.domains.length < 2) {
+      throw new CardCatalogError(
+        `"${card.name}": ${card.powerCount} Power symbol(s) on a card with ${card.domains.length} domains; add its cost to data/overrides.json (powerCost)`,
+      );
+    }
+    return Array.from({ length: card.powerCount }, (): PowerSymbol => "C");
   }
   if (override.length !== card.powerCount) {
     throw new CardCatalogError(
       `"${card.name}": the override has ${override.length} Power symbol(s), the card prints ${card.powerCount}`,
     );
   }
-  const outside = override.filter((domain) => !card.domains.includes(domain));
+  const outside = override.filter(
+    (symbol) => symbol !== "C" && symbol !== "A" && !card.domains.includes(symbol),
+  );
   if (outside.length > 0) {
     throw new CardCatalogError(
       `"${card.name}": override domains ${outside.join(", ")} are not domains of the card`,

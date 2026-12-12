@@ -43,7 +43,8 @@ schema Zod e executado pelo engine. Carta nova = script novo, não um `if` novo 
 `src/lib/sim/cards/data/catalog.json` é um snapshot versionado da Riftcodex (fonte primária), um
 item por nome canônico. Atualize com `pnpm cards:import` (`tools/import-riftcodex.ts`, o único
 código que acessa a rede); testes nunca acessam a rede. `data/overrides.json` é editado à mão:
-`powerCost` dá o domínio de cada símbolo de Power de cartas multi-domínio, e `textSource` escolhe
+`powerCost` dá os símbolos de Power de uma carta multi-domínio quando não são todos [C] (o padrão,
+135.2.e.6.c; confira cartas novas na imagem), e `textSource` escolhe
 a impressão quando as impressões de um nome divergem em texto ou custo (o importador falha e lista
 as divergências sem override).
 

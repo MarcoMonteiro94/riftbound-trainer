@@ -52,10 +52,10 @@ async function main() {
   const options = (await resolveConfig(file)) ?? {};
   await writeFile(file, await format(JSON.stringify(cards), { ...options, filepath: file }));
   const unverified = cards.filter((card) => !card.powerCostVerified);
-  const missing = unverified.filter((card) => overrides.powerCost[card.name] === undefined);
+  const asC = unverified.filter((card) => overrides.powerCost[card.name] === undefined);
   console.log(`${items.length} printings → ${cards.length} cards written to catalog.json`);
   console.log(
-    `${unverified.length} card(s) with several domains and Power; ${missing.length} without a powerCost override`,
+    `${unverified.length} card(s) with several domains and Power; ${asC.length} read as [C] (check new ones against the card image)`,
   );
 }
 

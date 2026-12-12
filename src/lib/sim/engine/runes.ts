@@ -68,26 +68,167 @@ export function channel(
   return channeled;
 }
 
+/* ---------------------------------------------------------------- */
+/*  Power symbols                                                   */
+/* ---------------------------------------------------------------- */
+
 /**
- * Pay `cost` from `pool` (131, 356.6). Pure: returns the pool left after
- * paying, or an `IllegalIntentError` (`cannot_pay_cost`, carrying the cost) if
- * the pool cannot cover it; the input is never mutated. The error's `intent`
- * field holds the cost: a reducer that pays should rethrow it through its own
+ * A Power symbol read against the paying card (135.2.e.4–135.2.e.6):
+ * - `domain`: only that domain's Power (or universal) pays it;
+ * - `anyOf`: Power of any of these domains pays it ([C] of a multi-domain
+ *   card, 135.2.e.6.c);
+ * - `any`: Power of any domain pays it ([A], 135.2.e.5.a, and [C] of a card
+ *   without a domain, 135.2.e.6.b).
+ * Universal Power pays every kind (163.2.b).
+ */
+export type ResolvedPowerSymbol =
+  | { readonly kind: "domain"; readonly domain: Domain }
+  | { readonly kind: "anyOf"; readonly domains: readonly Domain[] }
+  | { readonly kind: "any" };
+
+/** Where one Power symbol is paid from: a domain's Power or universal Power. */
+export type PowerSource = Domain | "universal";
+
+const isDomain = (value: unknown): value is Domain =>
+  typeof value === "string" && (DOMAINS as readonly string[]).includes(value);
+
+/**
+ * The Power symbols of `cost`, in order, read for a card of `cardDomains`.
+ * [C] is the card's domain on a single-domain card (135.2.e.6), [A] on a card
+ * without a domain (135.2.e.6.b) and any of its domains on a multi-domain
+ * card (135.2.e.6.c, listed in `DOMAINS` order). An unknown symbol or domain
+ * is an engine bug and throws.
+ */
+export function resolveSymbols(
+  cost: Pick<Cost, "power">,
+  cardDomains: readonly Domain[],
+): ResolvedPowerSymbol[] {
+  for (const domain of cardDomains) {
+    if (!isDomain(domain)) throw new RangeError(`resolveSymbols: unknown domain ${domain}`);
+  }
+  const own = DOMAINS.filter((domain) => cardDomains.includes(domain));
+  return cost.power.map((symbol): ResolvedPowerSymbol => {
+    if (isDomain(symbol)) return { kind: "domain", domain: symbol };
+    if (symbol === "A") return { kind: "any" };
+    if (symbol === "C") {
+      if (own.length === 0) return { kind: "any" };
+      if (own.length === 1) return { kind: "domain", domain: own[0]! };
+      return { kind: "anyOf", domains: own };
+    }
+    throw new RangeError(`resolveSymbols: unknown Power symbol ${String(symbol)}`);
+  });
+}
+
+/** The domains whose Power pays `symbol` (universal Power always does). */
+export function domainsPaying(symbol: ResolvedPowerSymbol): readonly Domain[] {
+  switch (symbol.kind) {
+    case "domain":
+      return [symbol.domain];
+    case "anyOf":
+      return symbol.domains;
+    case "any":
+      return DOMAINS;
+  }
+}
+
+const TIER: Readonly<Record<ResolvedPowerSymbol["kind"], number>> = {
+  domain: 0,
+  anyOf: 1,
+  any: 2,
+};
+
+/**
+ * The order the automatic allocation pays symbols in: fixed domains first
+ * (by `DOMAINS`), then the card's domain sets, then [A]. Each symbol only
+ * takes Power the earlier ones could not use, so the order never makes a
+ * payable cost fail. Returns the indexes into `symbols`.
+ */
+export function paymentOrder(symbols: readonly ResolvedPowerSymbol[]): number[] {
+  const rank = (symbol: ResolvedPowerSymbol) =>
+    TIER[symbol.kind] * DOMAINS.length +
+    (symbol.kind === "domain" ? DOMAINS.indexOf(symbol.domain) : 0);
+  return symbols
+    .map((symbol, index) => ({ index, rank: rank(symbol) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ index }) => index);
+}
+
+/**
+ * Of `domains`, the one with the most Power left in `power` (ties by
+ * `DOMAINS` order), or undefined when none has any.
+ */
+export function fullestDomain(
+  domains: readonly Domain[],
+  power: Readonly<Record<Domain, number>>,
+): Domain | undefined {
+  let best: Domain | undefined;
+  for (const domain of DOMAINS) {
+    if (!domains.includes(domain) || power[domain] <= 0) continue;
+    if (best === undefined || power[domain] > power[best]) best = domain;
+  }
+  return best;
+}
+
+function describeSymbol(symbol: ResolvedPowerSymbol): string {
+  switch (symbol.kind) {
+    case "domain":
+      return `[${DOMAIN_SYMBOLS[symbol.domain]}]`;
+    case "anyOf":
+      return `[C] (${symbol.domains.map((domain) => DOMAIN_SYMBOLS[domain]).join(" or ")})`;
+    case "any":
+      return "[A]";
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Paying a cost                                                   */
+/* ---------------------------------------------------------------- */
+
+export interface PayCostOptions {
+  /**
+   * Where each Power symbol of the cost is paid from, one entry per symbol in
+   * cost order. Without it the engine picks (see `payCost`).
+   */
+  readonly allocation?: readonly PowerSource[];
+}
+
+/**
+ * Pay `cost` for a card of `cardDomains` from `pool` (131, 135.2.e, 356.6).
+ * Pure: returns the pool left after paying, or an `IllegalIntentError`
+ * (`cannot_pay_cost`, carrying the cost) if the pool cannot cover it; the
+ * input is never mutated. The error's `intent` field holds the cost: a
+ * reducer that pays should rethrow it through its own
  * `reject(error.code, error.message)` so the rejection carries the intent.
  *
- * Spending order, which is deterministic:
- * 1. Energy comes only from the pool's Energy; Power never pays Energy.
- * 2. Each Power symbol of a domain comes from that domain's Power first.
- * 3. Only what a domain's Power cannot cover comes from universal Power
- *    (163.2.b). Universal Power is interchangeable, so the order in which
- *    domains draw on it does not change the result.
+ * Energy comes only from the pool's Energy; Power never pays Energy. A
+ * negative Energy amount (after reductions) is paid as 0 (357.1).
  *
- * A negative Energy amount (after reductions) is paid as 0 (357.1).
+ * The rules do not say which Power pays a symbol when several could, so
+ * without an `allocation` the engine picks, deterministically:
+ * 1. Symbols are paid fixed domains first, then [C] of a multi-domain card,
+ *    then [A] (`paymentOrder`).
+ * 2. Each symbol takes domain Power before universal Power (163.2.b): it
+ *    never spends universal Power while Power of a domain it accepts is left.
+ * 3. When several domains would do, it takes the one with the most Power
+ *    left in the pool, ties by `DOMAINS` order (`fullestDomain`).
+ * This pays every cost that can be paid: a fixed symbol has no choice, and
+ * the [C] symbols of one card all accept the same domains, so taking domain
+ * Power whenever it fits never leaves a later symbol short.
+ *
+ * With an `allocation`, each symbol is paid from the source it names; an
+ * allocation that names a source the symbol does not accept, one the pool
+ * does not hold, or has the wrong length cannot pay.
  */
-export function payCost(pool: RunePool, cost: Cost): RunePool | IllegalIntentError {
+export function payCost(
+  pool: RunePool,
+  cost: Cost,
+  cardDomains: readonly Domain[] = [],
+  options: PayCostOptions = {},
+): RunePool | IllegalIntentError {
   if (!Number.isInteger(cost.energy)) {
     throw new RangeError(`payCost: energy must be an integer, got ${cost.energy}`);
   }
+  const symbols = resolveSymbols(cost, cardDomains);
   const fail = (message: string) => new IllegalIntentError("cannot_pay_cost", message, cost);
 
   const energyDue = Math.max(0, cost.energy);
@@ -95,26 +236,48 @@ export function payCost(pool: RunePool, cost: Cost): RunePool | IllegalIntentErr
     return fail(`Needs ${energyDue} Energy, but the pool has ${pool.energy}`);
   }
 
-  const due = {} as Record<Domain, number>;
-  for (const domain of DOMAINS) due[domain] = 0;
-  for (const domain of cost.power) {
-    if (!Object.hasOwn(due, domain)) throw new RangeError(`payCost: unknown domain ${domain}`);
-    due[domain] += 1;
-  }
-
   const power = { ...pool.power };
   let universal = pool.universal;
-  for (const domain of DOMAINS) {
-    const fromDomain = Math.min(due[domain], power[domain]);
-    power[domain] -= fromDomain;
-    const shortfall = due[domain] - fromDomain;
-    if (shortfall > universal) {
+  const { allocation } = options;
+
+  if (allocation !== undefined) {
+    if (allocation.length !== symbols.length) {
       return fail(
-        `Needs ${due[domain]} [${DOMAIN_SYMBOLS[domain]}], but the pool has ` +
-          `${pool.power[domain]} and not enough universal Power`,
+        `The allocation names ${allocation.length} source(s) for ${symbols.length} Power symbol(s)`,
       );
     }
-    universal -= shortfall;
+    for (const [index, symbol] of symbols.entries()) {
+      const source = allocation[index]!;
+      if (source === "universal") {
+        if (universal <= 0) return fail(`No universal Power left for ${describeSymbol(symbol)}`);
+        universal -= 1;
+        continue;
+      }
+      if (!domainsPaying(symbol).includes(source)) {
+        return fail(
+          `${DOMAIN_SYMBOLS[source] ?? source} Power cannot pay ${describeSymbol(symbol)}`,
+        );
+      }
+      if (power[source] <= 0) {
+        return fail(`No [${DOMAIN_SYMBOLS[source]}] Power left for ${describeSymbol(symbol)}`);
+      }
+      power[source] -= 1;
+    }
+    return { energy: pool.energy - energyDue, power, universal };
+  }
+
+  for (const index of paymentOrder(symbols)) {
+    const symbol = symbols[index]!;
+    const domain = fullestDomain(domainsPaying(symbol), power);
+    if (domain !== undefined) {
+      power[domain] -= 1;
+    } else if (universal > 0) {
+      universal -= 1;
+    } else {
+      return fail(
+        `Needs ${symbols.map(describeSymbol).join("")}, but the pool has no Power left for ${describeSymbol(symbol)}`,
+      );
+    }
   }
 
   return { energy: pool.energy - energyDue, power, universal };
