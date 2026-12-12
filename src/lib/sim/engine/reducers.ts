@@ -5,11 +5,13 @@
 
 import { current, type Draft } from "immer";
 import { assertPriority, passPriority as passChainPriority, type EngineRules } from "./chain";
+import { markCleanup } from "./cleanup";
 import { decisionKind } from "./decisions";
 import { drawCards, recycle } from "./deck";
 import { playCard } from "./play";
 import { winGame } from "./points";
 import { activateRuneAbility } from "./rune-abilities";
+import { passFocus as passShowdownFocus } from "./showdown";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
 import {
@@ -98,7 +100,7 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, reject })
 
 /**
  * 316.9: only the Turn Player ends the turn (410, 411.1), in their Main Phase
- * and in a Neutral Open State (316.5.b): nothing on the chain. Ending the turn
+ * and in a Neutral Open State (316.5.b): no Showdown and nothing on the chain. Ending the turn
  * is a Discretionary Action, so the Turn Player must hold Priority (312.1).
  */
 export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => {
@@ -109,12 +111,38 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => 
   if (draft.turn.phase !== "main") {
     reject("invalid_phase", `The turn ends from the Main Phase, not ${draft.turn.phase}`);
   }
+  if (draft.showdown !== null) {
+    reject("showdown_in_progress", "The turn ends only in a Neutral State (no Showdown)");
+  }
   if (draft.chain.items.length > 0 || draft.resolving) {
     reject("chain_not_empty", "The turn ends only in a Neutral Open State (empty chain)");
   }
   assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
   endMainPhase(draft, { defs, events });
+  return events;
+};
+
+/**
+ * 347.2: the player with Focus passes it, in a Showdown Open State (empty
+ * chain). After every player passed in sequence the Showdown ends (348) and a
+ * Cleanup follows: the state goes back to Neutral Open (319.1) and the points
+ * of a Conquer are checked for victory (323.1).
+ */
+export const passFocus: Reducer<"passFocus"> = (draft, intent, { defs, reject }) => {
+  if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
+  const showdown = draft.showdown;
+  if (showdown === null) return reject("no_focus", "There is no Showdown, so no Focus to pass");
+  if (showdown.focus !== intent.seat) {
+    reject("no_focus", `${intent.seat} does not have Focus (${showdown.focus ?? "nobody"} has it)`);
+  }
+  if (draft.chain.items.length > 0 || draft.resolving) {
+    reject("chain_not_empty", "Focus is passed only in a Showdown Open State (empty chain)");
+  }
+  assertPriority(draft as GameState, intent.seat, reject);
+  const events: GameEvent[] = [];
+  passShowdownFocus(draft, intent.seat, { defs, events });
+  if (draft.showdown === null) markCleanup(draft, "openClosedTransition");
   return events;
 };
 
@@ -171,6 +199,7 @@ export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   startGame,
   endTurn,
   passPriority,
+  passFocus,
   playCard,
   decide,
 };

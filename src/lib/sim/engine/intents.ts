@@ -67,6 +67,13 @@ export const endTurnIntent = z.object({ ...base, type: z.literal("endTurn") });
  */
 export const passPriorityIntent = z.object({ ...base, type: z.literal("passPriority") });
 
+/**
+ * 347.2: the player with Focus passes it during a Showdown, with an empty
+ * chain. Once every player has passed in sequence the Showdown ends (347.2.a,
+ * 348); otherwise the next player gains Focus (347.2.b).
+ */
+export const passFocusIntent = z.object({ ...base, type: z.literal("passFocus") });
+
 /** One Add ability of a rune to activate while paying a cost (357.1.a, 430.3). */
 export const runeActivationSchema = z.object({
   runeId: z.string().min(1),
@@ -117,6 +124,7 @@ export const intentSchema = z.discriminatedUnion("type", [
   startGameIntent,
   endTurnIntent,
   passPriorityIntent,
+  passFocusIntent,
   playCardIntent,
   decideIntent,
 ]);

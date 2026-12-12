@@ -8,9 +8,9 @@
  * queued (322, 324.2), until one changes nothing. While a Chain Item is
  * resolving (`GameState.resolving`), no Cleanup happens: it waits (321).
  *
- * Each step is a function `(draft, ctx) => changed`. The steps that need
- * Combat or Showdowns are named no-ops here,
- * filled by later issues. They live in exported objects (`CLEANUP_STEPS`,
+ * Each step is a function `(draft, ctx) => changed`. The Showdown steps (6
+ * and 9) live in `showdown.ts`; the ones that need Combat are named no-ops
+ * here, filled by later issues. They live in exported objects (`CLEANUP_STEPS`,
  * `ENDING_CLEANUP_STEPS`, `COMBAT_CLEANUP_STEPS`) and are always called through them, so tests can
  * replace a step; nothing outside the engine and its tests should patch them.
  *
@@ -24,6 +24,7 @@ import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
 import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
+import { stageShowdowns, startShowdown } from "./showdown";
 import type {
   CardDefinitionMap,
   CardInstanceId,
@@ -325,11 +326,6 @@ function recallAndRemoveHidden(draft: Draft<GameState>, { events }: CleanupConte
   return recalls.length > 0 || hiddenRemoved;
 }
 
-/** 323.7, step 6: stage a Showdown at each Contested battlefield with no Combat. Phase 2. */
-function stageShowdowns(): boolean {
-  return false;
-}
-
 /** 323.8–323.9, steps 7 and 7a: stage (or unstage) a Combat at Contested battlefields. Phase 2. */
 function stageCombats(): boolean {
   return false;
@@ -358,11 +354,6 @@ function removeContested(draft: Draft<GameState>): boolean {
   return changed;
 }
 
-/** 323.11, step 9: in a Neutral Open State, the Turn Player starts a staged Showdown. Phase 2. */
-function startShowdown(): boolean {
-  return false;
-}
-
 /** 323.12–323.13, steps 10 and 10a: start a staged Combat, or turn a Showdown into one. Phase 2. */
 function startCombat(): boolean {
   return false;
@@ -375,9 +366,11 @@ export const CLEANUP_STEPS = {
   killLethalDamage,
   battlefieldControl,
   recallAndRemoveHidden,
+  /** 323.7, step 6 (`showdown.ts`). */
   stageShowdowns,
   stageCombats,
   removeContested,
+  /** 323.11, step 9 (`showdown.ts`). */
   startShowdown,
   startCombat,
 } satisfies Record<string, CleanupStep>;

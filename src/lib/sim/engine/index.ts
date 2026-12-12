@@ -27,6 +27,17 @@ export * from "./rune-abilities";
 export * from "./play";
 export * from "./rules";
 export * from "./decisions";
+export {
+  SHOWDOWN_HOOKS,
+  START_SHOWDOWN,
+  beginShowdown,
+  endShowdown,
+  passFocusOn,
+  stageShowdowns,
+  startShowdown,
+  type ShowdownContext,
+  type ShowdownHook,
+} from "./showdown";
 export { REDUCERS, type Reducer, type ReducerContext } from "./reducers";
 export { applyIntent, checkIntent, type ApplyResult, type CheckResult } from "./apply-intent";
 export * from "./hash";

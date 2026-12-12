@@ -252,14 +252,24 @@ export interface ChainItem {
   readonly status: "pending" | "finalized";
   readonly sourceId?: CardInstanceId;
   readonly payload: ChainItemPayload;
+  /**
+   * How the item got on the chain, when it was not played or activated: a
+   * triggered ability or an ability that Adds resources. A chain opened by
+   * such an item does not pass Focus when it closes (346.1, 340.2.a). Absent
+   * for a card played or an ability activated.
+   */
+  readonly origin?: ChainItemOrigin;
 }
+
+/** 346.1: the ways an item gets on the chain that do not pass Focus when it closes. */
+export type ChainItemOrigin = "triggered" | "add";
 
 /**
  * The Chain (330.1: there is only one) and Priority (311–312). `items` is in
  * the order they were added, oldest first. `priority` is who may take
  * Discretionary Actions now (null: nobody, 312.1.b). `passes` are the players
  * who passed Priority in sequence since the last item was added (339.1).
- * Focus (313) only exists in a Showdown, which is Phase 2.
+ * Focus (313) only exists in a Showdown and lives in `GameState.showdown`.
  */
 export interface ChainState {
   readonly items: readonly ChainItem[];
