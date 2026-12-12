@@ -96,6 +96,8 @@ export const playCardIntent = z.object({
   cardId: cardInstanceIdSchema,
   location: playLocationSchema.optional(),
   payWith: z.array(runeActivationSchema).optional(),
+});
+
 /**
  * 412: `seat` answers the pending decision `decisionId`. Only the deciding
  * seat may answer; the answer is checked by the decision kind's schema and
