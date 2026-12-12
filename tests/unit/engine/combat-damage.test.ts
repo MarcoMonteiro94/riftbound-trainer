@@ -411,8 +411,10 @@ describe("Combat Damage Step: 467.1 and 467.3", () => {
 describe("Kill attribution of Combat damage (429.5.c.2)", () => {
   it("a unit killed by Combat damage is attributed to every opposing unit", () => {
     const { state, attackers, defenders } = combat([3, 2], [1]);
-    const asked = closeShowdown(state).state;
-    const dealt = act(asked, decide(asked, "p2", { [attackers[0]!]: 1 })).state;
+    // No Resolution Step: the Cleanups below are run by hand.
+    const rules = engineRules({ combat: { resolution: () => {} } });
+    const asked = closeShowdown(state, rules).state;
+    const dealt = act(asked, decide(asked, "p2", { [attackers[0]!]: 1 }), rules).state;
     expect(dealt.cards[defenders[0]!]!.lastDamage).toEqual({
       source: attackers[0],
       sources: attackers,

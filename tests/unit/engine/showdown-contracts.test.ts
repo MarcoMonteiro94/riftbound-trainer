@@ -280,7 +280,7 @@ describe("Phase 2 events are part of GameEvent", () => {
         combat: true,
       },
       { kind: "unitsHealed", units: [P1_UNIT] },
-      { kind: "combatEnded", battlefield: BF },
+      { kind: "combatEnded", battlefield: BF, result: { winner: "p1", loser: "p2" } },
       {
         kind: "unitMoved",
         unit: P1_UNIT,

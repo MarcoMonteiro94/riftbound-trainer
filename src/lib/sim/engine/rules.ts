@@ -107,6 +107,7 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
       designated: input.combat?.designated ?? DEFAULT_COMBAT_RULES.designated,
       damage: input.combat?.damage ?? DEFAULT_COMBAT_RULES.damage,
       resolution: input.combat?.resolution ?? DEFAULT_COMBAT_RULES.resolution,
+      end: input.combat?.end ?? DEFAULT_COMBAT_RULES.end,
     }),
     standardMoveDestinations: Object.freeze([
       ...(input.standardMoveDestinations ?? STANDARD_MOVE_DESTINATIONS),

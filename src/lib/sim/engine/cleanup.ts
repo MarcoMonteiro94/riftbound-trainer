@@ -10,7 +10,8 @@
  *
  * Each step is a function `(draft, ctx) => changed`. The Showdown steps (6
  * and 9) live in `showdown.ts`, the Combat ones (2, 7, 10 and the Combat
- * Special Cleanup's 3d) in `combat.ts`. They live in exported objects (`CLEANUP_STEPS`,
+ * Special Cleanup's 3d) in `combat.ts`. The other Tasks of the Resolution
+ * Step (468.2–468.7) are run by `combat-resolution.ts`. They live in exported objects (`CLEANUP_STEPS`,
  * `ENDING_CLEANUP_STEPS`, `COMBAT_CLEANUP_STEPS`) and are always called through them, so tests can
  * replace a step; nothing outside the engine and its tests should patch them.
  *
@@ -22,6 +23,7 @@
 import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { combatDesignations, recallAttackers, stageCombats, startCombat } from "./combat";
+import { runCombatTask } from "./combat-resolution";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
 import { expireThisTurnEffects as expireThisTurn, getMight, removeEffectsOffBoard } from "./layers";
@@ -29,6 +31,7 @@ import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
 import { stageShowdowns, startShowdown } from "./showdown";
 import type {
+  BattlefieldState,
   CardDefinitionMap,
   CardInstanceId,
   CleanupReason,
@@ -95,7 +98,9 @@ export interface RunTasksContext {
  * Handle the Outstanding Tasks in order until none is left (333–334), and
  * return the events they produced. Does nothing while a Chain Item is
  * resolving (321), stops at a pending decision (412) and stops for good when
- * the game ends (196), discarding the Tasks left. Throws
+ * the game ends (196), discarding the Tasks left. A Task of the Resolution
+ * Step waits while an item on the chain is Pending, so the caller's FEPR
+ * finalizes it first (468.2, 468.4, 468.6 reminders). Throws
  * `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
  */
 export function runTasks(draft: Draft<GameState>, { defs, rules }: RunTasksContext): GameEvent[] {
@@ -109,13 +114,22 @@ export function runTasks(draft: Draft<GameState>, { defs, rules }: RunTasksConte
     draft.pendingDecision === null &&
     draft.pendingTasks.length > 0
   ) {
+    const next = draft.pendingTasks[0]!;
+    if (next.kind === "combat" && draft.chain.items.some((item) => item.status === "pending")) {
+      break;
+    }
     const task = draft.pendingTasks.shift()!;
     iterations += 1;
     if (iterations > MAX_CLEANUP_ITERATIONS) {
+      const what =
+        task.kind === "cleanup" ? `reasons: ${task.reasons.join(", ")}` : `combat ${task.step}`;
       throw new InternalEngineError(
-        `Cleanup did not stabilize after ${MAX_CLEANUP_ITERATIONS} iterations ` +
-          `(next reasons: ${task.reasons.join(", ")})`,
+        `Tasks did not settle after ${MAX_CLEANUP_ITERATIONS} iterations (next ${what})`,
       );
+    }
+    if (task.kind === "combat") {
+      runCombatTask(draft, task, { defs, events, rules });
+      continue;
     }
     events.push({ kind: "cleanup", special: task.special, reasons: [...task.reasons] });
     cleanup(draft, { defs, events, rules }, { special: task.special ?? undefined });
@@ -346,15 +360,27 @@ function recallAndRemoveHidden(draft: Draft<GameState>, { events }: CleanupConte
 
   let hiddenRemoved = false;
   for (const bf of draft.battlefields) {
-    const hidden = bf.facedown;
-    if (hidden === null) continue;
-    const { owner, controller } = draft.cards[hidden]!;
-    if (bf.controller === controller) continue;
-    const trashId = moveCard(draft, hidden, { zone: "trash", seat: owner });
-    events.push({ kind: "hiddenRemoved", battlefield: bf.card, owner, trashId });
-    hiddenRemoved = true;
+    if (removeForeignHidden(draft, bf, events)) hiddenRemoved = true;
   }
   return recalls.length > 0 || hiddenRemoved;
+}
+
+/**
+ * 323.6.a, 468.5.c (107.3.d): the Hidden card at `bf`, if its controller does
+ * not control `bf`, goes to its owner's Trash. Returns whether one went.
+ */
+export function removeForeignHidden(
+  draft: Draft<GameState>,
+  bf: Draft<BattlefieldState>,
+  events: GameEvent[],
+): boolean {
+  const hidden = bf.facedown;
+  if (hidden === null) return false;
+  const { owner, controller } = draft.cards[hidden]!;
+  if (bf.controller === controller) return false;
+  const trashId = moveCard(draft, hidden, { zone: "trash", seat: owner });
+  events.push({ kind: "hiddenRemoved", battlefield: bf.card, owner, trashId });
+  return true;
 }
 
 /**

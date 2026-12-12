@@ -35,6 +35,7 @@ export * from "./dsl";
 export * from "./decisions";
 export * from "./combat";
 export * from "./combat-damage";
+export * from "./combat-resolution";
 export {
   DEFAULT_SHOWDOWN_RULES,
   START_SHOWDOWN,
