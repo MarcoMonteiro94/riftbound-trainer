@@ -161,24 +161,7 @@ export function canonicalAssignment(
   targets: readonly AssignmentTarget[],
 ): Record<string, number> {
   validate(total, targets);
-  const result: Record<string, number> = {};
-  if (targets.length === 0 || total === 0) return result;
-
-  const ordered = inOrder(targets);
-  let left = total;
-  let last: AssignmentTarget | undefined;
-  for (const t of ordered) {
-    if (t.lethalRemaining === null || left === 0) continue;
-    const give = Math.min(left, t.lethalRemaining);
-    result[t.id] = give;
-    left -= give;
-    last = t;
-  }
-  if (left > 0) {
-    const sink = last ?? ordered[0]!;
-    result[sink.id] = (result[sink.id] ?? 0) + left;
-  }
-  return result;
+  return concentrated(total, inOrder(targets));
 }
 
 /**
@@ -213,4 +196,118 @@ export function hasSingleLegalAssignment(
     return group.length === 1;
   }
   return true;
+}
+
+/** The most assignments `assignmentCandidates` offers. */
+export const MAX_ASSIGNMENT_CANDIDATES = 8;
+
+/** Orders `assignmentCandidates` looks at before it stops, a bound on its work. */
+const MAX_ORDERS_EXAMINED = 5040;
+
+/**
+ * Lethal in the order given (no reordering by priority), leftover on the last
+ * unit that can be dealt damage, or on the first target when none can.
+ */
+function concentrated(total: number, ordered: readonly AssignmentTarget[]): Record<string, number> {
+  const result: Record<string, number> = {};
+  if (ordered.length === 0 || total === 0) return result;
+  let left = total;
+  let last: AssignmentTarget | undefined;
+  for (const t of ordered) {
+    if (t.lethalRemaining === null || left === 0) continue;
+    const give = Math.min(left, t.lethalRemaining);
+    result[t.id] = give;
+    left -= give;
+    last = t;
+  }
+  if (left > 0) {
+    const sink = last ?? ordered[0]!;
+    result[sink.id] = (result[sink.id] ?? 0) + left;
+  }
+  return result;
+}
+
+/** The units of `remaining` that may come next: those of the lowest priority, in order. */
+function nextInOrder(remaining: readonly Damageable[]): Damageable[] {
+  const lowest = Math.min(...remaining.map((t) => t.priority));
+  return remaining.filter((t) => t.priority === lowest);
+}
+
+/**
+ * The orders in which `left` damage reaches units of `remaining`, each cut
+ * where the damage runs out (the rest of the order changes nothing).
+ */
+function* damageOrders(remaining: readonly Damageable[], left: number): Generator<Damageable[]> {
+  if (left === 0 || remaining.length === 0) {
+    yield [];
+    return;
+  }
+  for (const next of nextInOrder(remaining)) {
+    const rest = remaining.filter((t) => t !== next);
+    const after = left - Math.min(left, next.lethalRemaining);
+    for (const tail of damageOrders(rest, after)) yield [next, ...tail];
+  }
+}
+
+/**
+ * A deterministic sample of the legal assignments, for `legalIntents` and
+ * bots: `canonicalAssignment` first. When the damage covers every lethal, the
+ * leftover then goes to each other unit in turn; otherwise lethal is
+ * concentrated in other orders that respect priority (any order inside one
+ * priority, 467.2.c.7), taking turns on which unit gets damage first, so the
+ * sample varies who dies. Distinct, at most `limit`
+ * (`MAX_ASSIGNMENT_CANDIDATES`), and every one legal (`isLegalAssignment`).
+ */
+export function assignmentCandidates(
+  total: number,
+  targets: readonly AssignmentTarget[],
+  limit: number = MAX_ASSIGNMENT_CANDIDATES,
+): Record<string, number>[] {
+  const canonical = canonicalAssignment(total, targets);
+  const result: Record<string, number>[] = [canonical];
+  const key = (assignment: Assignment) =>
+    JSON.stringify(Object.entries(assignment).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const seen = new Set([key(canonical)]);
+  const offer = (candidate: Record<string, number>) => {
+    const id = key(candidate);
+    if (seen.has(id) || !isLegalAssignment(total, targets, candidate).ok) return;
+    seen.add(id);
+    result.push(candidate);
+  };
+
+  const damageable = inOrder(targets).filter(canBeDealtDamage);
+  const owed = lethalOwed(targets);
+  if (total >= owed) {
+    // Every lethal is covered: only where the leftover goes changes.
+    for (const sink of damageable) {
+      if (result.length >= limit || total === owed) break;
+      const candidate = Object.fromEntries(damageable.map((t) => [t.id, t.lethalRemaining]));
+      candidate[sink.id] = candidate[sink.id]! + total - owed;
+      offer(candidate);
+    }
+    return result;
+  }
+
+  // One stream of orders per unit that may be first, taken in turns.
+  const streams = nextInOrder(damageable).map((first) =>
+    (function* () {
+      const rest = damageable.filter((t) => t !== first);
+      const after = total - Math.min(total, first.lethalRemaining);
+      for (const tail of damageOrders(rest, after)) yield [first, ...tail];
+    })(),
+  );
+  let examined = 0;
+  while (streams.length > 0 && result.length < limit && examined < MAX_ORDERS_EXAMINED) {
+    for (let i = 0; i < streams.length && result.length < limit;) {
+      const next = streams[i]!.next();
+      if (next.done) {
+        streams.splice(i, 1);
+        continue;
+      }
+      examined += 1;
+      offer(concentrated(total, next.value));
+      i += 1;
+    }
+  }
+  return result;
 }

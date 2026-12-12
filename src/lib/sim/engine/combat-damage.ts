@@ -24,6 +24,7 @@ import type { Draft } from "immer";
 import { z } from "zod";
 import { combatRules, type CombatContext, type CombatHook } from "./combat";
 import {
+  assignmentCandidates,
   canonicalAssignment,
   hasSingleLegalAssignment,
   isLegalAssignment,
@@ -261,7 +262,7 @@ export const assignCombatDamage: DecisionKind<Assignment> = Object.freeze<Decisi
     },
     candidates: (_state, decision) => {
       const { total, targets } = optionOf(decision.options);
-      return [canonicalAssignment(total, targets)];
+      return assignmentCandidates(total, targets);
     },
   },
 );

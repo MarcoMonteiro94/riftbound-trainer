@@ -15,9 +15,12 @@
  * and only Actions and Reactions may be played (308.1.a, 347).
  *
  * Pure and deterministic, with a fixed order: decide, mulligan, startGame,
- * passPriority or passFocus or endTurn, playCard, activateRune, concede. A `playCard`
- * carries one payment: the canonical one of `canonicalPayment`, not every
- * combination of runes. Intents never carry `expectedSeq`.
+ * passPriority or passFocus or endTurn, playCard, activateRune, standardMove,
+ * concede. A `playCard` carries one payment: the canonical one of
+ * `canonicalPayment`, not every combination of runes. A `standardMove` moves
+ * one ready unit to one Destination, plus one canonical group per
+ * battlefield: every ready unit in the Base together (144.3), not every
+ * subset. Intents never carry `expectedSeq`.
  */
 
 import { checkIntent } from "./apply-intent";
@@ -27,7 +30,7 @@ import { MAX_MULLIGAN } from "./config";
 import { decisionKind } from "./decisions";
 import type { IntentInput, RuneActivation } from "./intents";
 import { totalCost } from "./play";
-import { validUnitPlayLocations } from "./query";
+import { locationOf, validUnitPlayLocations } from "./query";
 import {
   DOMAINS,
   type CardDefinition,
@@ -36,6 +39,7 @@ import {
   type Cost,
   type Domain,
   type GameState,
+  type Location,
   type Seat,
 } from "./types";
 
@@ -133,7 +137,68 @@ function priorityCandidates(state: GameState, seat: Seat, defs: CardDefinitionMa
       candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "exhaust" });
     candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "recycle" });
   }
+  candidates.push(...standardMoveCandidates(state, seat, defs));
   return candidates;
+}
+
+/**
+ * 144: each ready unit `seat` controls on the board (by id) to each other
+ * Location (its Base, then the battlefields in order), then every ready unit
+ * in the Base together to each battlefield when there are two or more. Only
+ * the Turn Player in a Neutral Open State may Standard Move (144.1); the
+ * Origin → Destination rules are left to `checkIntent`.
+ */
+function standardMoveCandidates(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+): IntentInput[] {
+  if (
+    state.turn.turnPlayer !== seat ||
+    state.turn.phase !== "main" ||
+    state.showdown !== null ||
+    state.chain.items.length > 0
+  ) {
+    return [];
+  }
+  const destinations: Location[] = [
+    { kind: "base", seat },
+    ...state.battlefields.map((bf): Location => ({ kind: "battlefield", id: bf.card })),
+  ];
+  const ready = (id: CardInstanceId) => {
+    const card = state.cards[id];
+    return (
+      card !== undefined &&
+      card.controller === seat &&
+      !card.exhausted &&
+      definitionOf(state, defs, id)?.type === "unit"
+    );
+  };
+  const inBase = state.players[seat].base.filter(ready).sort(compareIds);
+  const units = [...inBase, ...state.battlefields.flatMap((bf) => bf.units.filter(ready))].sort(
+    compareIds,
+  );
+
+  const candidates: IntentInput[] = [];
+  for (const unit of units) {
+    const from = locationOf(state, unit);
+    for (const destination of destinations) {
+      if (from !== null && sameLocation(from, destination)) continue;
+      candidates.push({ type: "standardMove", seat, unitIds: [unit], destination });
+    }
+  }
+  if (inBase.length > 1) {
+    for (const destination of destinations) {
+      if (destination.kind !== "battlefield") continue;
+      candidates.push({ type: "standardMove", seat, unitIds: inBase, destination });
+    }
+  }
+  return candidates;
+}
+
+function sameLocation(a: Location, b: Location): boolean {
+  if (a.kind === "base") return b.kind === "base" && a.seat === b.seat;
+  return b.kind === "battlefield" && a.id === b.id;
 }
 
 /* ---------------------------------------------------------------- */

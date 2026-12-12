@@ -293,12 +293,16 @@ describe("Combat Damage Step: assignment decisions (467.2.c)", () => {
     expect(resolution).toHaveBeenCalledTimes(1);
   });
 
-  it("legalIntents offers a legal assignment for the pending decision", () => {
-    const { state } = fiveVsTwoThrees();
+  it("legalIntents offers the canonical assignment and the other lethal order", () => {
+    const { state, defenders } = fiveVsTwoThrees();
+    const [d1, d2] = defenders as [CardInstanceId, CardInstanceId];
     const asked = closeShowdown(state).state;
     const intents = legalIntents(asked, "p1", DEFS).filter((intent) => intent.type === "decide");
-    expect(intents).toHaveLength(1);
-    expect(checkIntent(asked, intents[0]!, DEFS).ok).toBe(true);
+    expect(intents.map((intent) => intent.type === "decide" && intent.answer)).toEqual([
+      { [d1]: 3, [d2]: 2 },
+      { [d2]: 3, [d1]: 2 },
+    ]);
+    for (const intent of intents) expect(checkIntent(asked, intent, DEFS).ok).toBe(true);
     expect(legalIntents(asked, "p2", DEFS).every((intent) => intent.type === "concede")).toBe(true);
   });
 });

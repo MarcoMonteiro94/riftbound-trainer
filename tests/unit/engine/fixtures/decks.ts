@@ -33,6 +33,8 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
     card("a-gear", "gear", ["calm"], 1),
     card("a-spell", "spell", ["fury"], 1),
     card("a-reaction", "spell", ["calm"], 0, [], { timing: "reaction" }),
+    card("a-action", "spell", ["fury"], 1, [], { timing: "action" }),
+    unit("a-unit-6", "calm", 5, ["calm", "calm"], 6),
     card("a-rune-fury", "rune", ["fury"]),
     card("a-rune-calm", "rune", ["calm"]),
     card("a-bf-1", "battlefield", []),
@@ -48,6 +50,8 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
     card("b-spell", "spell", ["mind"], 2, ["mind"]),
     card("b-action", "spell", ["body"], 1, [], { timing: "action" }),
     card("b-reaction", "spell", ["mind"], 1, [], { timing: "reaction" }),
+    unit("b-unit-2", "mind", 2, [], 1),
+    unit("b-unit-5", "body", 4, ["body"], 5),
     card("b-rune-mind", "rune", ["mind"]),
     card("b-rune-body", "rune", ["body"]),
     card("b-bf-1", "battlefield", []),
@@ -99,4 +103,23 @@ export const DECK_B = {
 /** A Duel config with deck A for p1 and deck B for p2. */
 export function duelConfig(seed: number): GameConfigInput {
   return { seed, mode: "duel", players: { p1: DECK_A, p2: DECK_B } };
+}
+
+/**
+ * The Phase 2 decks (smoke test until victory): decks A and B plus units of
+ * Might 1 to 6 and more `action` / `reaction` spells, all without text.
+ */
+export const DECK_A_F2 = {
+  ...DECK_A,
+  mainDeck: [...DECK_A.mainDeck, "a-unit-6", "a-unit-3", "a-action", "a-action", "a-reaction"],
+};
+
+export const DECK_B_F2 = {
+  ...DECK_B,
+  mainDeck: [...DECK_B.mainDeck, "b-unit-2", "b-unit-5", "b-unit-4", "b-action", "b-reaction"],
+};
+
+/** A Duel config with the Phase 2 decks: A for p1, B for p2. */
+export function duelConfigF2(seed: number): GameConfigInput {
+  return { seed, mode: "duel", players: { p1: DECK_A_F2, p2: DECK_B_F2 } };
 }
