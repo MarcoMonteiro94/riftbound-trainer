@@ -26,6 +26,7 @@ export * from "./battlefields";
 export * from "./rune-abilities";
 export * from "./play";
 export * from "./rules";
+export * from "./dsl";
 export * from "./decisions";
 export {
   SHOWDOWN_HOOKS,

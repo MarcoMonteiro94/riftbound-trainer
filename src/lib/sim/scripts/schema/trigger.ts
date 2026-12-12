@@ -1,0 +1,58 @@
+import { z } from "zod";
+
+import type { GameEventKind, TriggerCondition } from "@/lib/sim/engine";
+
+import { conditionSchema } from "./condition";
+import { objectFilterSchema } from "./filter";
+
+/**
+ * Every `GameEvent` kind. The `satisfies` below fails the typecheck when the
+ * engine adds a kind that is missing here (or this lists one it lacks).
+ */
+const GAME_EVENT_KINDS = [
+  "turnStarted",
+  "phaseStarted",
+  "stepStarted",
+  "burnOut",
+  "gameEnded",
+  "runeActivated",
+  "cardPlayed",
+  "mulligan",
+  "decisionRequested",
+  "decided",
+  "cleanup",
+  "unitKilled",
+  "battlefieldControlLost",
+  "recalled",
+  "hiddenRemoved",
+  "pointsGained",
+  "pointsLost",
+  "scored",
+  "finalPointDenied",
+  "controlEstablished",
+  "showdownStaged",
+  "showdownStarted",
+  "focusPassed",
+  "showdownEnded",
+  "combatStaged",
+  "combatStarted",
+  "combatDamageAssigned",
+  "damageDealt",
+  "unitsHealed",
+  "combatEnded",
+  "unitMoved",
+  "controllerChanged",
+] as const satisfies readonly GameEventKind[];
+
+type MissingKinds = Exclude<GameEventKind, (typeof GAME_EVENT_KINDS)[number]>;
+const allKindsListed: [MissingKinds] extends [never] ? true : MissingKinds = true;
+void allKindsListed;
+
+export const gameEventKindSchema = z.enum(GAME_EVENT_KINDS);
+
+export const triggerConditionSchema = z.strictObject({
+  event: gameEventKindSchema,
+  filter: objectFilterSchema.optional(),
+  role: z.enum(["attacker", "defender"]).optional(),
+  condition: conditionSchema.optional(),
+}) satisfies z.ZodType<TriggerCondition>;
