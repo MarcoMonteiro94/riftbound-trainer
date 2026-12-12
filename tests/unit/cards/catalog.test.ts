@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import {
+  CARD_CATALOG,
+  CARD_OVERRIDES,
+  cardIdOf,
+  catalogCardSchema,
+  findCatalogCard,
+} from "@/lib/sim/cards";
+import catalogJson from "@/lib/sim/cards/data/catalog.json";
+import { forbidNetwork } from "./no-network";
+
+forbidNetwork();
+
+describe("catalog.json (versioned snapshot)", () => {
+  it("parses with z.array(catalogCardSchema)", () => {
+    expect(() => z.array(catalogCardSchema).parse(catalogJson)).not.toThrow();
+    expect(CARD_CATALOG.length).toBeGreaterThan(900);
+  });
+
+  it("has one entry per canonical name, sorted by name", () => {
+    const names = CARD_CATALOG.map((card) => card.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+    expect(names.some((name) => /\((Alternate Art|Overnumbered|Signature)\)/.test(name))).toBe(
+      false,
+    );
+  });
+
+  it('merges a Champion reprinted as "Name, Title" into its "Name - Title" entry', () => {
+    expect(findCatalogCard("Jinx, Demolitionist")).toBeUndefined();
+    const ids = findCatalogCard("Jinx - Demolitionist")?.prints.map((print) => print.riftbound_id);
+    expect(ids).toEqual(expect.arrayContaining(["ogn-030-298", "ven-168-166"]));
+  });
+
+  it("gives every card a distinct definition id", () => {
+    const ids = CARD_CATALOG.map((card) => cardIdOf(card.name));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("lists Jinx - Rebel once, with its printings", () => {
+    expect(CARD_CATALOG.filter((card) => card.name === "Jinx - Rebel")).toHaveLength(1);
+    const ids = findCatalogCard("Jinx - Rebel")?.prints.map((print) => print.riftbound_id);
+    expect(ids).toEqual(expect.arrayContaining(["ogn-202-298", "pr-202-298", "opp-202-298"]));
+  });
+
+  it("extracts the printed keywords of Rengar - Unseen", () => {
+    const keywords = findCatalogCard("Rengar - Unseen")?.printedKeywords;
+    expect(keywords).toEqual(
+      expect.arrayContaining([
+        { name: "Assault", value: 2 },
+        { name: "Accelerate" },
+        { name: "Deflect" },
+        { name: "Ganking" },
+      ]),
+    );
+  });
+
+  it("leaves a keyword printed without a number with no value", () => {
+    const assault = findCatalogCard("Lucian - Gunslinger")?.printedKeywords.find(
+      (keyword) => keyword.name === "Assault",
+    );
+    expect(assault).toEqual({ name: "Assault" });
+    expect(assault).not.toHaveProperty("value");
+  });
+
+  it("splits the rules text of Lucian - Gunslinger on <br />", () => {
+    expect(findCatalogCard("Lucian - Gunslinger")?.rulesText).toEqual([
+      "[Assault] (+1 :rb_might: while I'm an attacker.)",
+      "When I attack, deal damage equal to my [Assault] to an enemy unit here.",
+    ]);
+  });
+
+  it("only has the six Basic Runes as runes (164.1)", () => {
+    const runes = CARD_CATALOG.filter((card) => card.type === "rune");
+    expect(runes.map((card) => card.name).sort()).toEqual([
+      "Body Rune",
+      "Calm Rune",
+      "Chaos Rune",
+      "Fury Rune",
+      "Mind Rune",
+      "Order Rune",
+    ]);
+    expect(runes.every((card) => card.supertype === "basic")).toBe(true);
+  });
+
+  it("marks the Power cost unverified exactly on cards with several domains and Power", () => {
+    for (const card of CARD_CATALOG) {
+      const expected = card.powerCount === 0 || card.domains.length === 1;
+      expect(card.powerCostVerified, card.name).toBe(expected);
+    }
+  });
+
+  it("has overrides only for cards in the catalog", () => {
+    for (const [name, cost] of Object.entries(CARD_OVERRIDES.powerCost)) {
+      const card = findCatalogCard(name);
+      expect(card, name).toBeDefined();
+      expect(card?.powerCostVerified, name).toBe(false);
+      expect(cost).toHaveLength(card?.powerCount ?? -1);
+    }
+    for (const name of Object.keys(CARD_OVERRIDES.textSource)) {
+      expect(findCatalogCard(name), name).toBeDefined();
+    }
+  });
+});

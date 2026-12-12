@@ -10,6 +10,7 @@ não há deploy.
 src/lib/sim/
   engine/   1. Engine de regras: TypeScript puro
   scripts/  2. Card scripts declarativos: DSL validada com Zod, interpretada pelo engine
+  cards/    Catálogo de cartas impressas (data/catalog.json) e o adapter para CardDefinition
   client/   3. Driver React: guarda o estado, despacha ações, expõe hooks para a UI
   online/   Transporte e persistência do jogo online (Supabase), em volta do engine
 ```
@@ -19,7 +20,7 @@ As dependências só descem: `client` e `online` importam `engine` e `scripts`; 
 
 ### O engine é puro
 
-`src/lib/sim/engine/` e `src/lib/sim/scripts/`:
+`src/lib/sim/engine/`, `src/lib/sim/scripts/` e `src/lib/sim/cards/`:
 
 - nada de React, Next, Supabase, Drizzle, `@/lib/db`, `client`, `online` ou `@/app`;
 - nada de `Math.random`, `Date`, `Date.now`, `performance.now`, `crypto`, `fetch`, `window`,
@@ -36,6 +37,15 @@ Se o engine precisa de algo de fora, a camada de cima passa como dado.
 
 O comportamento de cada carta é dado, não código: um objeto na DSL de `scripts/`, validado por um
 schema Zod e executado pelo engine. Carta nova = script novo, não um `if` novo no engine.
+
+### Catálogo de cartas
+
+`src/lib/sim/cards/data/catalog.json` é um snapshot versionado da Riftcodex (fonte primária), um
+item por nome canônico. Atualize com `pnpm cards:import` (`tools/import-riftcodex.ts`, o único
+código que acessa a rede); testes nunca acessam a rede. `data/overrides.json` é editado à mão:
+`powerCost` dá o domínio de cada símbolo de Power de cartas multi-domínio, e `textSource` escolhe
+a impressão quando as impressões de um nome divergem em texto ou custo (o importador falha e lista
+as divergências sem override).
 
 ## Outras pastas
 
