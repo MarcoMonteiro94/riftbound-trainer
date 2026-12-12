@@ -1,0 +1,163 @@
+/**
+ * Match construction: the Setup Process of a 1v1 Duel (110–118, 487).
+ *
+ * Everything random (the battlefield each player puts in, both shuffles, the
+ * First Player) comes from the rng seeded by the config, in a fixed order, so
+ * the same config always builds the same state. Setup stops at the mulligan
+ * (117): the `mulligan` intent takes it from there.
+ */
+
+import { produce } from "immer";
+import {
+  DUEL_BATTLEFIELDS_PER_PLAYER,
+  DUEL_VICTORY_SCORE,
+  OPENING_HAND_SIZE,
+  gameConfigSchema,
+  type DeckConfig,
+  type GameConfigInput,
+} from "./config";
+import { drawCards } from "./deck";
+import { GameConfigError } from "./errors";
+import { nextInt, seedRng, shuffle, type RngState } from "./rng";
+import { emptyRunePool } from "./runes";
+import {
+  SEATS,
+  cardInstanceId,
+  opponentOf,
+  type BattlefieldState,
+  type CardDefinitionMap,
+  type CardInstance,
+  type CardInstanceId,
+  type CardType,
+  type GameState,
+  type PlayerZones,
+  type Seat,
+} from "./types";
+
+/** Card types each slot of the config accepts (103.2–103.5). */
+const MAIN_DECK_TYPES: readonly CardType[] = ["unit", "gear", "spell"];
+
+function checkDefinitions(seat: Seat, deck: DeckConfig, defs: CardDefinitionMap): void {
+  const check = (defId: string, slot: string, allowed: readonly CardType[]) => {
+    const def = defs[defId];
+    if (!def) {
+      throw new GameConfigError(
+        "unknown_definition",
+        `No definition for ${defId} (${seat} ${slot})`,
+      );
+    }
+    if (!allowed.includes(def.type)) {
+      throw new GameConfigError(
+        "wrong_card_type",
+        `${defId} is a ${def.type} and cannot be ${seat}'s ${slot}`,
+      );
+    }
+  };
+  check(deck.legend, "legend", ["legend"]);
+  check(deck.champion, "champion", ["unit"]);
+  for (const defId of deck.mainDeck) check(defId, "main deck card", MAIN_DECK_TYPES);
+  for (const defId of deck.runeDeck) check(defId, "rune", ["rune"]);
+  for (const defId of deck.battlefields) check(defId, "battlefield", ["battlefield"]);
+}
+
+/**
+ * Build a Duel from a config: legends and champions in place (111, 112), one
+ * battlefield per player drawn at random (487.4–487.5), both decks shuffled
+ * (114), a random First Player (115) and 4 cards drawn each (116). The result
+ * waits in the mulligan phase for the First Player (117).
+ *
+ * Throws a `ZodError` when the config's shape is wrong and a
+ * `GameConfigError` when a definition is missing or of the wrong type.
+ */
+export function createGame(input: GameConfigInput, defs: CardDefinitionMap): GameState {
+  const config = gameConfigSchema.parse(input);
+  for (const seat of SEATS) checkDefinitions(seat, config.players[seat], defs);
+
+  let rng: RngState = seedRng(config.seed);
+  const draw = (bound: number) => {
+    const result = nextInt(rng, bound);
+    rng = result.rng;
+    return result.value;
+  };
+  const shuffled = (items: readonly string[]) => {
+    const result = shuffle(rng, items);
+    rng = result.rng;
+    return result.items;
+  };
+
+  // 487.4: each player puts in one of their battlefields, at random.
+  const battlefieldDefs = {} as Record<Seat, string>;
+  for (const seat of SEATS) {
+    battlefieldDefs[seat] = config.players[seat].battlefields[draw(DUEL_BATTLEFIELDS_PER_PLAYER)]!;
+  }
+  // 114: the Main Deck and the Rune Deck are shuffled separately.
+  const order = {} as Record<Seat, { main: string[]; runes: string[] }>;
+  for (const seat of SEATS) {
+    order[seat] = {
+      main: shuffled(config.players[seat].mainDeck),
+      runes: shuffled(config.players[seat].runeDeck),
+    };
+  }
+  // 115: a fair random method picks the First Player; nobody chooses.
+  const firstPlayer = SEATS[draw(SEATS.length)]!;
+
+  // Instance ids follow a fixed order, so they are stable across runs.
+  const cards: Record<CardInstanceId, CardInstance> = {};
+  let nextInstance = 0;
+  const mint = (defId: string, owner: Seat): CardInstanceId => {
+    const id = cardInstanceId(`c${nextInstance++}`);
+    cards[id] = { id, defId, owner, controller: owner, exhausted: false, damage: 0 };
+    return id;
+  };
+
+  const players = {} as Record<Seat, PlayerZones>;
+  for (const seat of SEATS) {
+    const deck = config.players[seat];
+    players[seat] = {
+      legendZone: [mint(deck.legend, seat)], // 111
+      championZone: [mint(deck.champion, seat)], // 112
+      mainDeck: order[seat].main.map((defId) => mint(defId, seat)),
+      runeDeck: order[seat].runes.map((defId) => mint(defId, seat)),
+      hand: [],
+      trash: [],
+      banishment: [],
+      base: [],
+      points: 0,
+    };
+  }
+  // 113, 487.5: the chosen battlefields enter the Battlefield Zone together.
+  // The card's `controller` is just its owner; who controls the battlefield (from units
+  // there) is tracked by the battlefield control issue, not by this field.
+  const battlefields: BattlefieldState[] = SEATS.map((seat) => ({
+    card: mint(battlefieldDefs[seat], seat),
+    units: [],
+    facedown: null,
+  }));
+
+  const initial: GameState = {
+    seq: 0,
+    rng,
+    nextInstance,
+    cards,
+    players,
+    battlefields,
+    chain: [],
+    runePools: { p1: emptyRunePool(), p2: emptyRunePool() },
+    turn: {
+      number: 0,
+      activePlayer: firstPlayer,
+      firstPlayer,
+      phase: "mulligan",
+      mulliganSeat: firstPlayer,
+    },
+    status: { kind: "setup" },
+    victoryScore: DUEL_VICTORY_SCORE,
+  };
+
+  // 116: each player draws 4, in turn order.
+  return produce(initial, (draft) => {
+    for (const seat of [firstPlayer, opponentOf(firstPlayer)]) {
+      drawCards(draft, seat, OPENING_HAND_SIZE);
+    }
+  });
+}

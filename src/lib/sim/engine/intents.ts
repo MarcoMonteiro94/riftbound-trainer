@@ -8,7 +8,8 @@
  */
 
 import { z } from "zod";
-import { SEATS } from "./types";
+import { MAX_MULLIGAN } from "./config";
+import { SEATS, cardInstanceId } from "./types";
 
 export const seatSchema = z.enum(SEATS);
 
@@ -32,7 +33,26 @@ export const activateRuneIntent = z.object({
   ability: z.enum(["exhaust", "recycle"]),
 });
 
-export const intentSchema = z.discriminatedUnion("type", [concedeIntent, activateRuneIntent]);
+export const cardInstanceIdSchema = z.string().min(1).transform(cardInstanceId);
+
+/**
+ * 117.1–117.3: set aside up to 2 cards from hand, draw as many, then recycle
+ * the set-aside cards. An empty list keeps the hand.
+ */
+export const mulliganIntent = z.object({
+  ...base,
+  type: z.literal("mulligan"),
+  cardIds: z
+    .array(cardInstanceIdSchema)
+    .max(MAX_MULLIGAN)
+    .refine((ids) => new Set(ids).size === ids.length, "cardIds must not repeat a card"),
+});
+
+export const intentSchema = z.discriminatedUnion("type", [
+  concedeIntent,
+  activateRuneIntent,
+  mulliganIntent,
+]);
 
 export type Intent = z.infer<typeof intentSchema>;
 export type IntentType = Intent["type"];

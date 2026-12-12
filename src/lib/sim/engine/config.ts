@@ -1,0 +1,43 @@
+/**
+ * The match configuration: seed, mode and each seat's deck (103.2–103.5).
+ *
+ * The schema checks shape only. Deck legality (domain identity, copies, the
+ * 40-card minimum) is Phase 6; here the main deck only has to cover the
+ * opening hand plus a full mulligan, so setup can never run out of cards.
+ */
+
+import { z } from "zod";
+
+/** Cards drawn for the opening hand (116). */
+export const OPENING_HAND_SIZE = 4;
+/** Most cards a player may set aside in a mulligan (117.1). */
+export const MAX_MULLIGAN = 2;
+/** Runes in a Rune Deck (103.4). */
+export const RUNE_DECK_SIZE = 12;
+/** Battlefields each player brings to a 1v1 Duel (487.4). */
+export const DUEL_BATTLEFIELDS_PER_PLAYER = 3;
+/** Points to win a 1v1 Duel (487.3). */
+export const DUEL_VICTORY_SCORE = 8;
+
+const defIdSchema = z.string().min(1);
+
+export const deckConfigSchema = z.object({
+  /** The Champion Legend (103.2). */
+  legend: defIdSchema,
+  /** The Chosen Champion (103.3.b), kept out of `mainDeck`. */
+  champion: defIdSchema,
+  mainDeck: z.array(defIdSchema).min(OPENING_HAND_SIZE + MAX_MULLIGAN),
+  runeDeck: z.array(defIdSchema).length(RUNE_DECK_SIZE),
+  battlefields: z.array(defIdSchema).length(DUEL_BATTLEFIELDS_PER_PLAYER),
+});
+
+export const gameConfigSchema = z.object({
+  seed: z.number().int(),
+  /** Phase 1 supports only the 1v1 Duel (487). */
+  mode: z.literal("duel"),
+  players: z.object({ p1: deckConfigSchema, p2: deckConfigSchema }),
+});
+
+export type DeckConfig = z.infer<typeof deckConfigSchema>;
+export type GameConfig = z.infer<typeof gameConfigSchema>;
+export type GameConfigInput = z.input<typeof gameConfigSchema>;
