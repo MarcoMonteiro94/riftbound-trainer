@@ -15,9 +15,10 @@
  *
  * Kinds travel in `EngineRules.decisionKinds`, like chain item types, never
  * in module state. The built-in ones (`DECISION_KINDS`, `rules.ts`) are
- * `chooseBattlefield` (323.11, 323.12, 463.1) and the Combat Damage
- * assignment (467.2.c); card choices, targets and modes (Phase 3) add their
- * own through `engineRules`.
+ * `chooseBattlefield` (323.11, 323.12, 463.1), the Combat Damage
+ * assignment (467.2.c) and the kinds the card-script DSL asks for
+ * (`decision-kinds.ts`: yesNo, chooseObjects, chooseMode, orderItems,
+ * chooseNumber, distribute); others come through `engineRules`.
  */
 
 import type { Draft } from "immer";
@@ -65,7 +66,17 @@ export interface DecisionKind<A = unknown> {
    * options describe the choice instead of listing answers (a damage split)
    * overrides it.
    */
-  readonly soleAnswer?: (state: GameState, options: readonly DecisionOption[]) => A | undefined;
+  readonly soleAnswer?: (
+    state: GameState,
+    options: readonly DecisionOption[],
+    decision: PendingDecision,
+  ) => A | undefined;
+  /**
+   * Checks the options and `params` of a new decision of this kind; a
+   * malformed request (no legal answer, a missing parameter) is an engine bug
+   * and throws `InternalEngineError`.
+   */
+  readonly validate?: (decision: PendingDecision) => void;
   /**
    * Answers `legalIntents` offers. Defaults to the options themselves; a kind
    * whose options describe the choice (a damage split) offers a sample of its
@@ -83,7 +94,8 @@ export function decisionKind(name: string, rules: EngineRules): DecisionKind {
 
 /**
  * Ask `seat` to choose among `options` for a decision of kind `kind`.
- * `resume` is serializable data the kind's `resume` continues from. With one
+ * `resume` is serializable data the kind's `resume` continues from; `params`
+ * are the kind's public parameters (`min`, `max`…), seen by both seats. With one
  * legal answer (`soleAnswer`) the kind's `resume` runs at once and null is returned; otherwise the
  * decision becomes `GameState.pendingDecision` and is returned, and the
  * caller must stop: the rest of its Task runs through `resume`. Asking while
@@ -97,6 +109,7 @@ export function requestDecision(
   options: readonly DecisionOption[],
   ctx: DecisionContext,
   resume: DecisionData = {},
+  params: DecisionData = {},
 ): PendingDecision | null {
   const handler = decisionKind(kind, ctx.rules);
   if (draft.pendingDecision !== null) {
@@ -117,11 +130,12 @@ export function requestDecision(
   }
   const id = decisionId(`dc${draft.nextInstance}`);
   draft.nextInstance += 1;
-  const decision: PendingDecision = { id, seat, kind, options: [...options], resume };
+  const decision: PendingDecision = { id, seat, kind, options: [...options], params, resume };
+  handler.validate?.(decision);
 
   // No useless click: with one legal answer the engine answers on its own.
   const sole = handler.soleAnswer
-    ? handler.soleAnswer(draft as GameState, options)
+    ? handler.soleAnswer(draft as GameState, options, decision)
     : options.length === 1
       ? options[0]
       : undefined;

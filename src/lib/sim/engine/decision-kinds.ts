@@ -1,0 +1,453 @@
+/**
+ * The decision kinds the card-script DSL asks for (Phase 3), on top of the
+ * pending-decision mechanism of `decisions.ts`:
+ *
+ * - `yesNo`: "you may" (383.3.a, 403.1). Declining is always an option, so it
+ *   always creates a decision, even when only "no" is viable.
+ * - `chooseObjects { options, min, max }`: choose between `min` and `max` of
+ *   the options (cards, targets…). Must choose when a legal choice exists
+ *   (355.16–355.17, 403.4.b).
+ * - `chooseMode { modes, pick }`: choose exactly `pick` distinct modes (355.3).
+ * - `orderItems { items }`: put the items in an order (383.3.d, 417.5.a,
+ *   437.1.a). One item creates no decision.
+ * - `chooseNumber { min, max }`: choose a whole number in the range (204.3,
+ *   "any amount").
+ * - `distribute { total, targets, minEach }`: split `total` among the targets,
+ *   at least `minEach` each (355.14.e–355.14.h).
+ *
+ * The options of a decision are the things chosen among (object ids, modes,
+ * items, numbers, targets); the kind's other parameters (`min`, `max`,
+ * `pick`, `total`, `minEach`) travel in `PendingDecision.params`, which both
+ * seats see, so they must hold public data only. The options are seen only by
+ * the deciding seat; the other sees how many there are (128, 107.3.f), except
+ * for `yesNo`, which always shows two so that it does not tell whether "yes"
+ * is viable.
+ *
+ * The continuation is data, never a closure: `resume` holds the name of an
+ * entry of `EngineRules.decisionContinuations` and the frame of the DSL
+ * executor that asked, so a state with a pending decision survives a JSON
+ * round trip and replays the same way. With one legal answer
+ * (`chooseObjects`, `chooseMode`, `chooseNumber`, `distribute`, a single-item
+ * `orderItems`) no decision appears and the continuation runs at once.
+ */
+
+import type { Draft } from "immer";
+import { z } from "zod";
+import {
+  requestDecision,
+  type DecisionContext,
+  type DecisionKind,
+  type ResumeContext,
+} from "./decisions";
+import { InternalEngineError } from "./errors";
+import type {
+  DecisionData,
+  DecisionOption,
+  DecisionValue,
+  GameState,
+  PendingDecision,
+  Seat,
+} from "./types";
+
+/**
+ * Continues the DSL executor once a decision is answered: `answer` is the
+ * checked answer, `frame` the executor frame saved when it asked.
+ */
+export type DecisionContinuation = (
+  draft: Draft<GameState>,
+  answer: DecisionValue,
+  frame: DecisionValue,
+  ctx: ResumeContext,
+) => void;
+
+/** What the F3 kinds keep in `PendingDecision.resume`. */
+export interface ContinuationData {
+  /** The entry of `EngineRules.decisionContinuations` that continues the Task. */
+  readonly continuation: string;
+  /** The executor frame, plain JSON. */
+  readonly frame: DecisionValue;
+}
+
+const continuationSchema = z.object({ continuation: z.string(), frame: z.unknown() });
+
+/** At most this many answers are offered by `legalIntents` for one decision. */
+export const MAX_DECISION_CANDIDATES = 64;
+
+/** Run the continuation named in `ctx.decision.resume`; an unknown one is an engine bug. */
+function continueWith(draft: Draft<GameState>, answer: DecisionValue, ctx: ResumeContext): void {
+  const parsed = continuationSchema.safeParse(ctx.decision.resume);
+  const name = parsed.success ? parsed.data.continuation : undefined;
+  const table = ctx.rules.decisionContinuations;
+  const handler = name !== undefined && Object.hasOwn(table, name) ? table[name] : undefined;
+  if (!handler || !parsed.success) {
+    throw new InternalEngineError(`No decision continuation ${String(name)}`);
+  }
+  handler(draft, answer, parsed.data.frame as DecisionValue, ctx);
+}
+
+const intSchema = z.number().int();
+
+function numberParam(decision: PendingDecision, name: string): number {
+  const value = decision.params[name];
+  if (!intSchema.safeParse(value).success) {
+    throw new InternalEngineError(`Decision ${decision.kind} needs an integer ${name}`);
+  }
+  return value as number;
+}
+
+function stringOptions(decision: PendingDecision): string[] {
+  if (!decision.options.every((option) => typeof option === "string")) {
+    throw new InternalEngineError(`Decision ${decision.kind} needs string options`);
+  }
+  return decision.options as string[];
+}
+
+/** Whether `answer` holds distinct options of `decision`. */
+function distinctOptions(decision: PendingDecision, answer: readonly string[]): boolean {
+  return (
+    new Set(answer).size === answer.length && answer.every((a) => decision.options.includes(a))
+  );
+}
+
+/** The `size`-combinations of `items`, in order, at most `limit` of them. */
+function combinations<T>(items: readonly T[], size: number, limit: number): T[][] {
+  const out: T[][] = [];
+  const pick: T[] = [];
+  const walk = (start: number): void => {
+    if (out.length >= limit) return;
+    if (pick.length === size) {
+      out.push([...pick]);
+      return;
+    }
+    for (let i = start; i <= items.length - (size - pick.length); i += 1) {
+      pick.push(items[i]!);
+      walk(i + 1);
+      pick.pop();
+    }
+  };
+  walk(0);
+  return out;
+}
+
+/** The permutations of `items`, in lexicographic index order, at most `limit` of them. */
+function permutations<T>(items: readonly T[], limit: number): T[][] {
+  const out: T[][] = [];
+  const used = items.map(() => false);
+  const pick: T[] = [];
+  const walk = (): void => {
+    if (out.length >= limit) return;
+    if (pick.length === items.length) {
+      out.push([...pick]);
+      return;
+    }
+    items.forEach((item, i) => {
+      if (used[i]) return;
+      used[i] = true;
+      pick.push(item);
+      walk();
+      pick.pop();
+      used[i] = false;
+    });
+  };
+  walk();
+  return out;
+}
+
+/* ---------------------------------------------------------------- */
+/*  yesNo (383.3.a, 403.1)                                          */
+/* ---------------------------------------------------------------- */
+
+/**
+ * "You may": the options are `[true, false]`, or `[false]` when only
+ * declining is viable. It always creates a decision: declining is always an
+ * option, so there is never a single answer to make for the player.
+ */
+export const yesNo: DecisionKind<boolean> = Object.freeze<DecisionKind<boolean>>({
+  answerSchema: z.boolean(),
+  validate: (decision) => {
+    if (!decision.options.includes(false)) {
+      throw new InternalEngineError("yesNo must offer declining (false)");
+    }
+    if (!decision.options.every((option) => option === true || option === false)) {
+      throw new InternalEngineError("yesNo options are true and false");
+    }
+  },
+  isLegal: (_state, decision, answer) => decision.options.includes(answer),
+  soleAnswer: () => undefined,
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
+/*  chooseObjects (355.16–355.17, 403.4.b)                          */
+/* ---------------------------------------------------------------- */
+
+const idsSchema = z.array(z.string());
+
+/** `min` and `max` of a `chooseObjects`, with `max` capped at the number of options. */
+function objectBounds(decision: PendingDecision): { min: number; max: number } {
+  const min = numberParam(decision, "min");
+  const max = numberParam(decision, "max");
+  return { min, max: Math.min(max, decision.options.length) };
+}
+
+/**
+ * Choose between `min` and `max` distinct options. With one legal choice
+ * (take every option, or none when `max` is 0) the engine makes it.
+ */
+export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<string[]>>({
+  answerSchema: idsSchema,
+  validate: (decision) => {
+    stringOptions(decision);
+    const min = numberParam(decision, "min");
+    const max = numberParam(decision, "max");
+    if (min < 0 || max < min || min > decision.options.length) {
+      throw new InternalEngineError(
+        `chooseObjects needs 0 <= min <= max and min <= ${decision.options.length} options`,
+      );
+    }
+  },
+  isLegal: (_state, decision, answer) => {
+    const { min, max } = objectBounds(decision);
+    return answer.length >= min && answer.length <= max && distinctOptions(decision, answer);
+  },
+  soleAnswer: (_state, options, decision) => {
+    const { min, max } = objectBounds(decision);
+    if (max === 0) return [];
+    return min === options.length ? (stringOptions(decision) as string[]) : undefined;
+  },
+  candidates: (_state, decision) => {
+    const { min, max } = objectBounds(decision);
+    const out: string[][] = [];
+    for (let size = min; size <= max && out.length < MAX_DECISION_CANDIDATES; size += 1) {
+      out.push(
+        ...combinations(stringOptions(decision), size, MAX_DECISION_CANDIDATES - out.length),
+      );
+    }
+    return out;
+  },
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
+/*  chooseMode (355.3)                                              */
+/* ---------------------------------------------------------------- */
+
+/** Choose exactly `pick` distinct modes; with as many modes as `pick` the engine chooses. */
+export const chooseMode: DecisionKind<string[]> = Object.freeze<DecisionKind<string[]>>({
+  answerSchema: idsSchema,
+  validate: (decision) => {
+    stringOptions(decision);
+    const pick = numberParam(decision, "pick");
+    if (pick < 1 || pick > decision.options.length) {
+      throw new InternalEngineError(
+        `chooseMode needs 1 <= pick <= ${decision.options.length} modes`,
+      );
+    }
+  },
+  isLegal: (_state, decision, answer) =>
+    answer.length === numberParam(decision, "pick") && distinctOptions(decision, answer),
+  soleAnswer: (_state, options, decision) =>
+    numberParam(decision, "pick") === options.length ? stringOptions(decision) : undefined,
+  candidates: (_state, decision) =>
+    combinations(stringOptions(decision), numberParam(decision, "pick"), MAX_DECISION_CANDIDATES),
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
+/*  orderItems (383.3.d, 417.5.a, 437.1.a)                          */
+/* ---------------------------------------------------------------- */
+
+/** Put every item in an order: only exact permutations of the options. One item: no decision. */
+export const orderItems: DecisionKind<string[]> = Object.freeze<DecisionKind<string[]>>({
+  answerSchema: idsSchema,
+  validate: (decision) => {
+    stringOptions(decision);
+  },
+  isLegal: (_state, decision, answer) =>
+    answer.length === decision.options.length && distinctOptions(decision, answer),
+  soleAnswer: (_state, options, decision) =>
+    options.length === 1 ? stringOptions(decision) : undefined,
+  candidates: (_state, decision) => permutations(stringOptions(decision), MAX_DECISION_CANDIDATES),
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
+/*  chooseNumber (204.3)                                            */
+/* ---------------------------------------------------------------- */
+
+/** Choose a whole number from `min` to `max`; the options are those numbers. */
+export const chooseNumber: DecisionKind<number> = Object.freeze<DecisionKind<number>>({
+  answerSchema: intSchema,
+  validate: (decision) => {
+    const min = numberParam(decision, "min");
+    const max = numberParam(decision, "max");
+    const expected = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+    if (max < min || JSON.stringify(decision.options) !== JSON.stringify(expected)) {
+      throw new InternalEngineError("chooseNumber options are the numbers from min to max");
+    }
+  },
+  isLegal: (_state, decision, answer) =>
+    answer >= numberParam(decision, "min") && answer <= numberParam(decision, "max"),
+  candidates: (_state, decision) => {
+    // A wide range ("any amount") offers its first numbers and its maximum.
+    const numbers = decision.options as number[];
+    if (numbers.length <= MAX_DECISION_CANDIDATES) return numbers;
+    return [...numbers.slice(0, MAX_DECISION_CANDIDATES - 1), numbers[numbers.length - 1]!];
+  },
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
+/*  distribute (355.14.e–355.14.h)                                  */
+/* ---------------------------------------------------------------- */
+
+/** A split: target → amount. A target left out gets 0. */
+export type Distribution = Record<string, number>;
+
+/** The canonical split: `minEach` each and the rest on the first target. */
+function canonicalDistribution(decision: PendingDecision): Distribution {
+  const targets = stringOptions(decision);
+  const total = numberParam(decision, "total");
+  const minEach = numberParam(decision, "minEach");
+  const split = Object.fromEntries(targets.map((target) => [target, minEach]));
+  split[targets[0]!] = total - minEach * (targets.length - 1);
+  return split;
+}
+
+/**
+ * Split `total` among the targets (the options), every target getting at
+ * least `minEach` and the parts adding up to `total`. With one target, or
+ * nothing left once everyone has `minEach`, the engine splits.
+ */
+export const distribute: DecisionKind<Distribution> = Object.freeze<DecisionKind<Distribution>>({
+  answerSchema: z.record(z.string(), z.number().int().nonnegative()),
+  validate: (decision) => {
+    const targets = stringOptions(decision);
+    const total = numberParam(decision, "total");
+    const minEach = numberParam(decision, "minEach");
+    if (minEach < 0 || total < minEach * targets.length) {
+      throw new InternalEngineError(
+        `distribute needs total >= minEach x ${targets.length} targets`,
+      );
+    }
+  },
+  isLegal: (_state, decision, answer) => {
+    const targets = stringOptions(decision);
+    const minEach = numberParam(decision, "minEach");
+    if (!Object.keys(answer).every((key) => targets.includes(key))) return false;
+    if (!targets.every((target) => (answer[target] ?? 0) >= minEach)) return false;
+    const sum = Object.values(answer).reduce((acc, part) => acc + part, 0);
+    return sum === numberParam(decision, "total");
+  },
+  soleAnswer: (_state, options, decision) => {
+    const total = numberParam(decision, "total");
+    const minEach = numberParam(decision, "minEach");
+    return options.length === 1 || total === minEach * options.length
+      ? canonicalDistribution(decision)
+      : undefined;
+  },
+  candidates: (_state, decision) => {
+    // One sample per target: `minEach` each and the rest on that target.
+    const targets = stringOptions(decision);
+    const total = numberParam(decision, "total");
+    const minEach = numberParam(decision, "minEach");
+    return targets.map((heavy) =>
+      Object.fromEntries(
+        targets.map((target) => [
+          target,
+          target === heavy ? total - minEach * (targets.length - 1) : minEach,
+        ]),
+      ),
+    );
+  },
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
+/*  Asking                                                          */
+/* ---------------------------------------------------------------- */
+
+/** The F3 decision kinds, built into `DECISION_KINDS` (`rules.ts`). */
+export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.freeze({
+  yesNo: yesNo as DecisionKind,
+  chooseObjects: chooseObjects as DecisionKind,
+  chooseMode: chooseMode as DecisionKind,
+  orderItems: orderItems as DecisionKind,
+  chooseNumber: chooseNumber as DecisionKind,
+  distribute: distribute as DecisionKind,
+});
+
+/** A request of one of the F3 kinds, as the DSL executor makes it. */
+export type DecisionRequest =
+  | { readonly kind: "yesNo"; readonly yesViable: boolean }
+  | {
+      readonly kind: "chooseObjects";
+      readonly options: readonly string[];
+      readonly min: number;
+      readonly max: number;
+    }
+  | { readonly kind: "chooseMode"; readonly modes: readonly string[]; readonly pick: number }
+  | { readonly kind: "orderItems"; readonly items: readonly string[] }
+  | { readonly kind: "chooseNumber"; readonly min: number; readonly max: number }
+  | {
+      readonly kind: "distribute";
+      readonly total: number;
+      readonly targets: readonly string[];
+      readonly minEach: number;
+    };
+
+function optionsAndParams(request: DecisionRequest): {
+  options: DecisionOption[];
+  params: DecisionData;
+} {
+  switch (request.kind) {
+    case "yesNo":
+      return { options: request.yesViable ? [true, false] : [false], params: {} };
+    case "chooseObjects":
+      return { options: [...request.options], params: { min: request.min, max: request.max } };
+    case "chooseMode":
+      return { options: [...request.modes], params: { pick: request.pick } };
+    case "orderItems":
+      return { options: [...request.items], params: {} };
+    case "chooseNumber": {
+      const length = Math.max(0, request.max - request.min + 1);
+      return {
+        options: Array.from({ length }, (_, i) => request.min + i),
+        params: { min: request.min, max: request.max },
+      };
+    }
+    case "distribute":
+      return {
+        options: [...request.targets],
+        params: { total: request.total, minEach: request.minEach },
+      };
+  }
+}
+
+/**
+ * Ask `seat` for a decision of one of the F3 kinds. `continuation` names the
+ * entry of `EngineRules.decisionContinuations` that resumes the executor, with
+ * `frame`, once the answer is in (at once when the engine answers on its own,
+ * and then null is returned). Otherwise the pending decision is returned and
+ * the caller must stop.
+ */
+export function askDecision(
+  draft: Draft<GameState>,
+  seat: Seat,
+  request: DecisionRequest,
+  continuation: string,
+  frame: DecisionValue,
+  ctx: DecisionContext,
+): PendingDecision | null {
+  if (!Object.hasOwn(ctx.rules.decisionContinuations, continuation)) {
+    throw new InternalEngineError(`No decision continuation ${continuation}`);
+  }
+  const { options, params } = optionsAndParams(request);
+  // A copy, so the frame the continuation gets is the same plain data whether
+  // the engine answers at once or the decision waits in the state.
+  const resume: ContinuationData = {
+    continuation,
+    frame: JSON.parse(JSON.stringify(frame)) as DecisionValue,
+  };
+  return requestDecision(draft, seat, request.kind, options, ctx, { ...resume }, params);
+}
