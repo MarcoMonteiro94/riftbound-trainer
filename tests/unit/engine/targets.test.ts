@@ -94,6 +94,65 @@ const DEFS: CardDefinitionMap = {
       { kind: "testSplit", of: "t" },
     ),
   ),
+  /** "Exhaust an enemy unit and a friendly unit." */
+  enemyAndFriend: spellDef(
+    "enemyAndFriend",
+    seq(
+      { kind: "choose", filter: ENEMY_UNIT, count: { exact: 1 }, bind: "a" },
+      {
+        kind: "choose",
+        filter: { type: "unit", controller: "friendly" },
+        count: { exact: 1 },
+        bind: "b",
+      },
+      { kind: "exhaust", target: { bound: "a" } },
+      { kind: "exhaust", target: { bound: "b" } },
+    ),
+  ),
+  /** "Exhaust an enemy unit, then another enemy unit." */
+  twoInTurn: spellDef(
+    "twoInTurn",
+    seq(
+      { kind: "choose", filter: ENEMY_UNIT, count: { exact: 1 }, bind: "a" },
+      {
+        kind: "choose",
+        filter: { ...ENEMY_UNIT, not: { in: { bound: "a" } } },
+        count: { exact: 1 },
+        bind: "b",
+      },
+      { kind: "exhaust", target: { bound: "a" } },
+      { kind: "exhaust", target: { bound: "b" } },
+    ),
+  ),
+  /** "Choose an enemy unit, then another, ready enemy unit." */
+  thenReady: spellDef(
+    "thenReady",
+    seq(
+      { kind: "choose", filter: ENEMY_UNIT, count: { exact: 1 }, bind: "a" },
+      {
+        kind: "choose",
+        filter: { ...ENEMY_UNIT, exhausted: false, not: { in: { bound: "a" } } },
+        count: { exact: 1 },
+        bind: "b",
+      },
+    ),
+  ),
+  /** A unit with a triggered ability "exhaust up to 1 enemy unit". */
+  upToTrigSource: {
+    ...BASE_DEFS.unit!,
+    id: "upToTrigSource",
+    abilities: [
+      {
+        id: "trig",
+        kind: "triggered",
+        trigger: { event: "cardPlayed" },
+        effect: seq(
+          { kind: "choose", filter: ENEMY_UNIT, count: { upTo: 1 }, bind: "t" },
+          { kind: "exhaust", target: { bound: "t" } },
+        ),
+      },
+    ],
+  },
   /** A unit with a triggered ability "exhaust an enemy unit". */
   trigSource: {
     ...BASE_DEFS.unit!,
@@ -529,14 +588,14 @@ describe("split 3 between 2 targets (355.14)", () => {
 
 describe("a triggered ability's targets (403.2–403.4)", () => {
   /** Puts p1's `trig` ability on the chain as a triggered item, then settles it. */
-  function trigger(state: GameState, source: CardInstanceId) {
+  function trigger(state: GameState, source: CardInstanceId, defId = "trigSource") {
     let events: GameEvent[] = [];
     const next = produce(state, (draft) => {
       pushPending(draft, {
         kind: "ability",
         controller: "p1",
         sourceId: source,
-        payload: { type: PLAY_ABILITY, defId: "trigSource" },
+        payload: { type: PLAY_ABILITY, defId },
         abilityId: "trig",
         origin: "triggered",
         frame: { source, controller: "p1", bindings: {}, targets: {}, modes: [] },
@@ -582,6 +641,17 @@ describe("a triggered ability's targets (403.2–403.4)", () => {
     expect(locateCard(resolved, source)).toMatchObject({ zone: "base" });
   });
 
+  it('"up to 1" with no option is Finalized with no target and no decision', () => {
+    const { state, ids } = setup([{ defId: "upToTrigSource", seat: "p1", zone: "base" }]);
+    const { state: after, events } = trigger(state, ids[0]!, "upToTrigSource");
+    expect(after.pendingDecision).toBeNull();
+    expect(after.chain.items[0]).toMatchObject({
+      status: "finalized",
+      frame: { targets: { t: [] } },
+    });
+    expect(targetedEvents(events)).toEqual([]);
+  });
+
   it("with 1 legal target, is Finalized at once and emits `targeted`", () => {
     const { state, ids } = setup([
       { defId: "trigSource", seat: "p1", zone: "base" },
@@ -590,5 +660,79 @@ describe("a triggered ability's targets (403.2–403.4)", () => {
     const { state: after, events } = trigger(state, ids[0]!);
     expect(after.chain.items[0]!.status).toBe("finalized");
     expect(targetedEvents(events)).toHaveLength(1);
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  Several targets                                                 */
+/* ---------------------------------------------------------------- */
+
+describe("several target choices (355.8)", () => {
+  it("rejects the play before any question when a later choice has no option", () => {
+    const { state, ids } = setup([
+      { defId: "enemyAndFriend", seat: "p1", zone: "hand" },
+      { defId: "unit", seat: "p2", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+    ]);
+    // makeState's own p1 unit is the only friendly one: take it away.
+    const noFriend = produce(state, (draft) => {
+      for (const id of draft.players.p1.base) delete draft.cards[id];
+      draft.players.p1.base = [];
+    });
+    expect(rejection(noFriend, { type: "playCard", seat: "p1", cardId: ids[0]! })).toBe(
+      "no_legal_targets",
+    );
+  });
+
+  it("asks each choice in turn, then plays with both", () => {
+    const { state, ids } = setup([
+      { defId: "enemyAndFriend", seat: "p1", zone: "hand" },
+      { defId: "unit", seat: "p1", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+    ]);
+    const [spell, friend, a] = ids as CardInstanceId[];
+    const first = play(state, spell!).state;
+    expect(first.pendingDecision!.options).toHaveLength(2);
+    const second = decide(first, [a]).state;
+    expect(second.chain.items).toEqual([]);
+    expect(second.pendingDecision!.options).toContain(friend);
+    const played = decide(second, [friend]);
+    expect(played.state.chain.items[0]!.frame?.targets).toEqual({ a: [a], b: [friend] });
+    expect(targetedEvents(played.events)).toHaveLength(2);
+  });
+
+  it("a later target that reads an invalid earlier one still acts on what is left (359.3.e.8)", () => {
+    const { state, ids } = setup([
+      { defId: "twoInTurn", seat: "p1", zone: "hand" },
+      { defId: "unit", seat: "p2", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+    ]);
+    const [spell, a, b] = ids as [CardInstanceId, CardInstanceId, CardInstanceId];
+    const chosen = decide(play(state, spell).state, [a]).state;
+    expect(chosen.chain.items[0]!.frame?.targets).toEqual({ a: [a], b: [b] });
+    const bounced = produce(chosen, (draft) => {
+      moveCard(draft, a, { zone: "hand", seat: "p2" });
+    });
+    const resolved = resolveAll(bounced);
+    expect(resolved.cards[b]!.exhausted).toBe(true);
+  });
+});
+
+describe("355.16: no choice that makes a later one impossible", () => {
+  it("leaves out the option that would leave the next choice empty", () => {
+    const { state, ids } = setup([
+      { defId: "thenReady", seat: "p1", zone: "hand" },
+      { defId: "unit", seat: "p2", zone: "base" },
+      { defId: "unit", seat: "p2", zone: "base" },
+    ]);
+    const [spell, tired, ready] = ids as [CardInstanceId, CardInstanceId, CardInstanceId];
+    const tiredState = produce(state, (draft) => {
+      draft.cards[tired]!.exhausted = true;
+    });
+    // Choosing the ready unit first would leave no ready unit for the second.
+    const played = play(tiredState, spell);
+    expect(played.state.pendingDecision).toBeNull();
+    expect(played.state.chain.items[0]!.frame?.targets).toEqual({ a: [tired], b: [ready] });
   });
 });

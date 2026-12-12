@@ -395,6 +395,8 @@ function readsAny(value: unknown, names: ReadonlySet<string>): boolean {
 function skipsInvalid(run: ExecutorRun, step: ActionStep): boolean {
   const invalid = run.frame.invalid ?? [];
   if (invalid.length === 0) return false;
+  // A target step binds what revalidation left of its targets (359.3.e.8).
+  if (step.kind === "choose" || step.kind === "split") return false;
   const { bind: _bind, ...reads } = step;
   void _bind;
   if (!readsAny(reads, new Set(invalid))) return false;

@@ -99,7 +99,9 @@ export function targetChoiceKey(bind: string): string {
 /**
  * The target specs of `program`, in order. Not those of a Reflexive or
  * Delayed Trigger it creates (355.5.b: they choose when they are put on the
- * chain); of a `chooseMode`, only the chosen `modes`.
+ * chain); of a `chooseMode`, only the chosen `modes` (no card chooses its
+ * modes while played yet: that is the modes issue's). Both branches of an
+ * `if` count: the condition is only known when it resolves.
  */
 export function targetSpecsOf(
   program: Step | undefined,
@@ -182,14 +184,19 @@ export function frameOfItem(item: ChainItem): ExecutorFrame {
 /*  Legality (355.9, 359.3.e.2)                                     */
 /* ---------------------------------------------------------------- */
 
-function evalCtxOf(frame: ExecutorFrame, defs: CardDefinitionMap, rules: EvalContext["rules"]) {
+function evalCtxOf(
+  frame: ExecutorFrame,
+  defs: CardDefinitionMap,
+  rules: EvalContext["rules"],
+  targets: Readonly<Record<string, readonly CardInstanceId[]>> = frame.targets,
+) {
   return {
     defs,
     rules,
     source: frame.source,
     controller: frame.controller,
     // Earlier targets can restrict later ones (`in: { bound }`).
-    bindings: { ...frame.targets, ...frame.bindings },
+    bindings: { ...targets, ...frame.bindings },
   } satisfies EvalContext;
 }
 
@@ -286,28 +293,77 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     throw new InternalEngineError("chooseTargets needs the rules and a chooser");
   }
   const self = item.kind === "card" ? item.sourceId : undefined;
-  for (const spec of specs) {
-    const frame = frameOfItem(item as ChainItem);
-    const options = legalTargets(state, spec, evalCtxOf(frame, env.defs, env.rules), self);
-    if (tooFew(spec, options)) {
-      env.reject(
-        "no_legal_targets",
-        `No legal choice for "${spec.bind}" (${options.length} legal option(s)) (355.8, 403.3)`,
+  const frame = frameOfItem(item as ChainItem);
+  const optionsOf = (spec: TargetSpec, known: Readonly<Record<string, CardInstanceId[]>>) =>
+    legalTargets(state, spec, evalCtxOf(frame, env.defs, env.rules!, known), self);
+  const noTarget = (spec: TargetSpec, options: readonly CardInstanceId[]): never =>
+    env.reject(
+      "no_legal_targets",
+      `No legal choice for "${spec.bind}" (${options.length} legal option(s)) (355.8, 403.3)`,
+    );
+  /**
+   * Whether the choices from `from` on can still be made with `known` (355.8).
+   * One that reads a choice not made yet cannot be checked now: it is checked
+   * when the play is redone with that answer.
+   */
+  const restPossible = (from: number, known: Record<string, CardInstanceId[]>): boolean =>
+    specs
+      .slice(from)
+      .every(
+        (spec) => readsOtherThan(spec, Object.keys(known)) || !tooFew(spec, optionsOf(spec, known)),
       );
+
+  // The targets chosen so far. Once a choice is awaited, the later ones are
+  // only checked: each is made when the play is redone with the answers.
+  const known: Record<string, CardInstanceId[]> = { ...frame.targets } as Record<
+    string,
+    CardInstanceId[]
+  >;
+  let awaiting = false;
+  for (const [index, spec] of specs.entries()) {
+    // One that reads a choice not made yet is checked once that is answered.
+    if (readsOtherThan(spec, Object.keys(known))) continue;
+    const all = optionsOf(spec, known);
+    if (tooFew(spec, all)) noTarget(spec, all);
+    if (awaiting) continue;
+    // 355.16: no option that makes a later choice impossible.
+    const options = all.filter((id) => restPossible(index + 1, { ...known, [spec.bind]: [id] }));
+    if (tooFew(spec, options)) noTarget(spec, options);
+    if (options.length === 0 && !restPossible(index + 1, { ...known, [spec.bind]: [] })) {
+      noTarget(spec, options);
     }
     const answer = env.choose(
       targetChoiceKey(spec.bind),
       item.controller,
       targetRequest(spec, options),
     );
-    // Awaited: the play is redone with the answer, and the later choices
-    // (which may read this one) are made then.
-    if (answer === undefined) return;
+    if (answer === undefined) {
+      awaiting = true;
+      continue;
+    }
     const targets = answer as CardInstanceId[];
+    known[spec.bind] = targets;
     recordTargets(item, spec.bind, targets);
     if (targets.length > 0) env.events?.push(targetedEvent(item as ChainItem, targets));
   }
 };
+
+/** The names a spec's filter reads (`{ bound }`). */
+function boundNames(value: unknown, out: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(value)) value.forEach((item) => boundNames(item, out));
+  else if (typeof value === "object" && value !== null) {
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "bound" && typeof child === "string") out.add(child);
+      else boundNames(child, out);
+    }
+  }
+  return out;
+}
+
+/** Whether `spec`'s filter reads a name that is not in `known`. */
+function readsOtherThan(spec: TargetSpec, known: readonly string[]): boolean {
+  return [...boundNames(spec.filter)].some((name) => !known.includes(name));
+}
 
 /* ---------------------------------------------------------------- */
 /*  Triggered abilities (403.2–403.4)                               */
@@ -347,6 +403,11 @@ export function finalizeTriggerTargets(
       return "removed";
     }
     const request = targetRequest(spec, options);
+    if (request.max === 0) {
+      // "Up to" with nothing to choose: no target, and no decision (355.13).
+      recordTargets(item, spec.bind, []);
+      continue;
+    }
     const continuation: TriggerTargetsFrame = { item: item.id, bind: spec.bind };
     const asked = askDecision(
       draft,
@@ -414,13 +475,14 @@ export function revalidateTargets(
 ): ExecutorFrame {
   const specs = targetSpecsOf(program, frame.modes);
   if (specs.length === 0) return frame;
-  const evalCtx = evalCtxOf(frame, ctx.defs, ctx.rules);
   const targets: Record<string, CardInstanceId[]> = { ...frame.targets } as Record<
     string,
     CardInstanceId[]
   >;
   const invalid = new Set(frame.invalid ?? []);
   for (const spec of specs) {
+    // In order: a later target that reads an earlier one sees what is left of it.
+    const evalCtx = evalCtxOf(frame, ctx.defs, ctx.rules, targets);
     const chosen = frame.targets[spec.bind] ?? [];
     const legal = chosen.filter((id) => isLegalTarget(state, spec, id, evalCtx));
     targets[spec.bind] = legal;
