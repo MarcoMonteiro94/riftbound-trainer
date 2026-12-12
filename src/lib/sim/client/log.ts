@@ -250,8 +250,8 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.seat;
         text =
           event.source === null
-            ? `${event.seat} usou uma habilidade`
-            : `${event.seat} usou uma habilidade de ${card(event.source, "uma carta")}`;
+            ? `${who(event.seat)} used an ability`
+            : `${who(event.seat)} used an ability of ${card(event.source, "a card")}`;
         break;
       case "cardsDrawn": {
         seat = event.seat;

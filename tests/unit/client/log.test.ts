@@ -276,6 +276,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   gameEnded: "You won the game",
   runeActivated: "You recycled a Rune and added 1 Fury Power",
   cardPlayed: `Opponent played ${DEFS["b-unit-1"]!.name}`,
+  abilityActivated: "You used an ability of a card",
   cardsDrawn: "Opponent drew 1 card",
   mulligan: "You mulliganed 2 cards",
   decisionRequested: "You must make a decision",
