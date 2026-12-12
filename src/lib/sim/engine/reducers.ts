@@ -207,6 +207,8 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
   if (payWith.length > 0 && (paidCostOf(decision) === null || parsed.data !== true)) {
     reject("invalid_intent", "Runes are activated here only to pay the cost of a yes (430.3)");
   }
+  // 430.3: as on a card's cost, the timing is the one before the cost is paid.
+  const timing = playTiming(draft as GameState, intent.seat);
   // A plain copy: the draft entry is about to be cleared.
   const answered = current(draft.pendingDecision!) as PendingDecision;
   draft.pendingDecision = null;
@@ -215,7 +217,9 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
   ];
   // Without Priority (430.3: Add Reactions while a cost is paid), before it is paid.
   for (const { runeId, ability } of payWith) {
-    events.push(activateRuneAbility(draft, intent.seat, runeId, ability, defs, reject));
+    events.push(
+      ...activateRuneAbility(draft, intent.seat, runeId, ability, timing, { defs, rules, reject }),
+    );
   }
   kind.resume(draft, parsed.data, { defs, events, rules, decision: answered });
   return events;
