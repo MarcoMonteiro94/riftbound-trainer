@@ -169,6 +169,7 @@ describe("playCard: units (354–359)", () => {
     });
     const unit = findIn(next, "p1", "base", "unit2");
     expect(unit).toBeDefined();
+    expect(unit).not.toBe(card); // a new object on the board (124)
     expect(next.cards[unit!]!.exhausted).toBe(true);
     expect(next.cards[unit!]!.controller).toBe("p1");
     expect(next.players.p1.hand).not.toContain(card);
@@ -221,7 +222,12 @@ describe("playCard: units (354–359)", () => {
         location: { kind: "battlefield", id: bfId(state) },
         payWith: [exhaust(setup.r1), exhaust(setup.r2)],
       };
+      const before = structuredClone(state);
       expect(rejectionCode(state, intent)).toBe("invalid_location");
+      expect(state).toEqual(before);
+      // The same state still plays the unit to the Base: nothing was spent.
+      const ok = applyIntent(state, { ...intent, location: { kind: "base" } }, DEFS).state;
+      expect(findIn(ok, "p1", "base", "unit2")).toBeDefined();
       expect(state.cards[setup.r1]!.exhausted).toBe(false);
       expect(state.cards[setup.r2]!.exhausted).toBe(false);
       expect(state.players.p1.hand).toContain(setup.card);
@@ -261,7 +267,9 @@ describe("playCard: costs (356–357)", () => {
       cardId: card,
       payWith: [exhaust(r1), exhaust(r2)],
     };
+    const before = structuredClone(state);
     expect(rejectionCode(state, intent)).toBe("cannot_pay_cost");
+    expect(state).toEqual(before);
     expect(state.cards[r1]!.exhausted).toBe(false);
     expect(state.runePools.p1.energy).toBe(0);
   });

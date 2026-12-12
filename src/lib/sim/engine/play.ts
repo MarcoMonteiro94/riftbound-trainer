@@ -36,6 +36,7 @@ import { activateRuneAbility } from "./rune-abilities";
 import { payCost } from "./runes";
 import {
   type CardDefinition,
+  type CardDefinitionMap,
   type CardInstanceId,
   type CardTiming,
   type ChainItem,
@@ -177,7 +178,7 @@ interface StepContext {
 function playableCard(
   { draft, seat, reject }: Omit<StepContext, "def">,
   cardId: CardInstanceId,
-  defs: Readonly<Record<string, CardDefinition>>,
+  defs: CardDefinitionMap,
 ): CardDefinition {
   const card = Object.hasOwn(draft.cards, cardId) ? draft.cards[cardId] : undefined;
   if (!card) return reject("card_not_found", `No card ${cardId}`);
@@ -249,8 +250,32 @@ function makeChoices(
   }
   const chosen: Location =
     location?.kind === "battlefield" ? location : { kind: "base", seat: location?.seat ?? seat };
+  assertUnitLocation(draft as GameState, seat, chosen, reject);
   const item = draft.chain.items.find((candidate) => candidate.id === itemId)!;
   item.payload = { type: PLAY_UNIT, location: chosen } satisfies PlayUnitPayload;
+}
+
+/** 355.2.a: `seat` may play a unit to their own Base or to a battlefield they control. */
+function assertUnitLocation(
+  state: GameState,
+  seat: Seat,
+  location: Location,
+  reject: Reject,
+): void {
+  if (location.kind === "base") {
+    if (location.seat !== seat) {
+      reject("invalid_location", `${seat} cannot play a unit to ${location.seat}'s Base`);
+    }
+    return;
+  }
+  const bf = state.battlefields.find((candidate) => candidate.card === location.id);
+  if (!bf) return reject("invalid_location", `No battlefield ${location.id}`);
+  if (bf.controller !== seat) {
+    reject(
+      "invalid_location",
+      `${seat} does not control battlefield ${location.id} (${bf.controller ?? "nobody"} does)`,
+    );
+  }
 }
 
 /** 356, step 3: the total cost. Only the base cost in Phase 1; never below 0 (356.6). */
@@ -267,7 +292,7 @@ function payCosts(
   { draft, seat, reject }: StepContext,
   cost: Cost,
   payWith: IntentOf<"playCard">["payWith"],
-  defs: Readonly<Record<string, CardDefinition>>,
+  defs: CardDefinitionMap,
 ): GameEvent[] {
   const events = (payWith ?? []).map(({ runeId, ability }) =>
     activateRuneAbility(draft, seat, runeId, ability, defs, reject),
@@ -280,28 +305,15 @@ function payCosts(
 
 /**
  * 358, step 5: the play is legal. Timing was checked before step 1 (it reads
- * the state before the card moved); here the choices must still be valid.
- * A unit's battlefield must be one its player controls (355.2.a). Failing
- * throws, which undoes every step (358.5).
+ * the state before the card moved) and the cost was paid in step 4; here the
+ * choices must still be valid after paying (355.2.a). Failing throws, which
+ * undoes every step (358.5).
  */
 function checkLegality({ draft, seat, def, reject }: StepContext, itemId: ChainItemId): void {
   if (def.type !== "unit") return;
   const item = draft.chain.items.find((candidate) => candidate.id === itemId)!;
   const { location } = item.payload as unknown as PlayUnitPayload;
-  if (location.kind === "base") {
-    if (location.seat !== seat) {
-      reject("invalid_location", `${seat} cannot play a unit to ${location.seat}'s Base`);
-    }
-    return;
-  }
-  const bf = draft.battlefields.find((candidate) => candidate.card === location.id);
-  if (!bf) return reject("invalid_location", `No battlefield ${location.id}`);
-  if (bf.controller !== seat) {
-    reject(
-      "invalid_location",
-      `${seat} does not control battlefield ${location.id} (${bf.controller ?? "nobody"} does)`,
-    );
-  }
+  assertUnitLocation(draft as GameState, seat, location, reject);
 }
 
 /* ---------------------------------------------------------------- */
