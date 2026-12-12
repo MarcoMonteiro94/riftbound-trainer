@@ -143,8 +143,60 @@ export interface BattlefieldState {
   readonly gear: readonly CardInstanceId[];
   /** The Facedown Zone: one card at most (107.3.b), controlled by the battlefield's controller (107.3.c). */
   readonly facedown: CardInstanceId | null;
-  /** Ongoing Showdown or Combat here: always null until Phase 2 adds them. */
-  readonly showdown: null;
+  /**
+   * A Showdown or Combat is Staged here (323.7–323.9) and waits to start
+   * (323.11–323.13). Only one is ongoing at a time (462), so the ongoing one
+   * lives in `GameState.showdown`, not here.
+   */
+  readonly staged: BattlefieldStaged;
+}
+
+/** What is Staged at a battlefield (323.7–323.9). */
+export interface BattlefieldStaged {
+  /** 323.7: a Showdown is Staged here. */
+  readonly showdown: boolean;
+  /** 323.8–323.9: a Combat is Staged here. */
+  readonly combat: boolean;
+}
+
+/** 466.2.c: the designation of a unit in a Combat. */
+export type CombatDesignation = "attacker" | "defender";
+
+/** The Steps of Combat (465–468): Combat Showdown (466), Combat Damage (467), Resolution (468). */
+export type CombatStep = "showdown" | "damage" | "resolution";
+
+/**
+ * An ongoing Combat (461–468), always inside the ongoing Showdown, which is
+ * then a Combat Showdown (462.1, 466.2). Public.
+ */
+export interface CombatState {
+  /** 466.2.c.1: the Attacker, the player whose units applied Contested. */
+  readonly attacker: Seat;
+  /** 466.2.c.2: the Defender, the player who did not apply Contested. */
+  readonly defender: Seat;
+  /**
+   * 466.2.c.3, 323.2: the units designated Attacker or Defender, by id. Every
+   * key is a unit at the Combat's battlefield (checked by `assertConservation`).
+   */
+  readonly designations: Readonly<Record<CardInstanceId, CombatDesignation>>;
+  readonly step: CombatStep;
+}
+
+/**
+ * The ongoing Showdown (344–348), Combat or not. A Showdown State exists
+ * exactly while this is set (343.1). There is at most one (462, 323.11). Public.
+ */
+export interface ShowdownState {
+  /** The battlefield (its card's id) where it happens. */
+  readonly battlefield: CardInstanceId;
+  /** A Non-Combat Showdown (348.2) or a Combat Showdown (466, 348.1). */
+  readonly kind: "nonCombat" | "combat";
+  /** 345, 466.2.c.1: who holds Focus; null when nobody does. */
+  readonly focus: Seat | null;
+  /** 347.2: the players who passed Focus in sequence; all of them passing closes it (348). */
+  readonly focusPasses: readonly Seat[];
+  /** Set exactly when `kind` is `combat`. */
+  readonly combat: CombatState | null;
 }
 
 /** Id of one Chain Item, unique in the match (derived from `nextInstance`). */
@@ -221,7 +273,11 @@ export interface TurnState {
   readonly turnsStarted: Readonly<Record<Seat, number>>;
 }
 
-export type GameEndReason = "concede";
+/**
+ * Why the match ended: a concession, or a player reached the Victory Score
+ * (194.2, 323.1, 474).
+ */
+export type GameEndReason = "concede" | "victory";
 
 /* ---------------------------------------------------------------- */
 /*  Resources                                                       */
@@ -278,10 +334,10 @@ export const CLEANUP_REASONS = [
 export type CleanupReason = (typeof CLEANUP_REASONS)[number];
 
 /**
- * A Special Cleanup (324) adds steps defined by the rule that invokes it. Only
- * the Ending Special Cleanup (317.2) exists in Phase 1; Combat comes later.
+ * A Special Cleanup (324) adds steps defined by the rule that invokes it: the
+ * Ending Special Cleanup (317.2) and the Combat Special Cleanup (468.1.a).
  */
-export type SpecialCleanup = "ending";
+export type SpecialCleanup = "ending" | "combat";
 
 /**
  * An Outstanding Task (333–334). Only Cleanups exist for now. A normal Cleanup
@@ -321,6 +377,16 @@ export interface GameState {
   readonly status: GameStatus;
   /** Points needed to win: 8 in a 1v1 Duel (487.3). */
   readonly victoryScore: number;
+  /**
+   * The ongoing Showdown or Combat (343–348, 462), null in a Neutral State.
+   * Public. Staged ones are marked on each battlefield (`staged`).
+   */
+  readonly showdown: ShowdownState | null;
+  /**
+   * The battlefields (their card ids) each player Scored this turn: one Score
+   * per battlefield per turn per player (472). Public.
+   */
+  readonly scoredThisTurn: Readonly<Record<Seat, readonly CardInstanceId[]>>;
 }
 
 /* ---------------------------------------------------------------- */
@@ -409,4 +475,91 @@ export type GameEvent =
       readonly battlefield: CardInstanceId;
       readonly owner: Seat;
       readonly trashId: CardInstanceId;
+    }
+  /** A player gained points (194.1, 473.1, 432). */
+  | { readonly kind: "pointsGained"; readonly seat: Seat; readonly amount: number }
+  /** A player lost points. */
+  | { readonly kind: "pointsLost"; readonly seat: Seat; readonly amount: number }
+  | {
+      /** 469–472: `seat` Scored `battlefield` by Conquering or Holding it. */
+      readonly kind: "scored";
+      readonly seat: Seat;
+      readonly battlefield: CardInstanceId;
+      readonly method: "conquer" | "hold";
+    }
+  | {
+      /**
+       * 473.1.b.1: a Conquer would have given `seat` its Final Point without
+       * having Scored every battlefield this turn; it draws a card instead.
+       */
+      readonly kind: "finalPointDenied";
+      readonly seat: Seat;
+      readonly battlefield: CardInstanceId;
+    }
+  /** 190.4, 468.5: `seat` established control of `battlefield`. */
+  | {
+      readonly kind: "controlEstablished";
+      readonly battlefield: CardInstanceId;
+      readonly seat: Seat;
+    }
+  /** 323.7: a Showdown was Staged at `battlefield`. */
+  | { readonly kind: "showdownStaged"; readonly battlefield: CardInstanceId }
+  /** 323.11, 344–345: a Showdown started; `focus` gains Focus. */
+  | {
+      readonly kind: "showdownStarted";
+      readonly battlefield: CardInstanceId;
+      readonly focus: Seat;
+    }
+  /** 346–347: Focus passed from one player to the other. */
+  | {
+      readonly kind: "focusPassed";
+      readonly battlefield: CardInstanceId;
+      readonly from: Seat;
+      readonly to: Seat;
+    }
+  /** 347.2.a, 348: the Showdown at `battlefield` ended. */
+  | { readonly kind: "showdownEnded"; readonly battlefield: CardInstanceId }
+  /** 323.8: a Combat was Staged at `battlefield`. */
+  | { readonly kind: "combatStaged"; readonly battlefield: CardInstanceId }
+  /** 323.12–323.13, 462, 466.2: a Combat started at `battlefield`. */
+  | {
+      readonly kind: "combatStarted";
+      readonly battlefield: CardInstanceId;
+      readonly attacker: Seat;
+      readonly defender: Seat;
+    }
+  | {
+      /** 467.2.c: `seat` assigned its Combat Damage among the opposing units. */
+      readonly kind: "combatDamageAssigned";
+      readonly battlefield: CardInstanceId;
+      readonly seat: Seat;
+      readonly assignments: readonly {
+        readonly unit: CardInstanceId;
+        readonly amount: number;
+      }[];
+    }
+  | {
+      /** Damage dealt to `target` (142.4); `source` is null when none applies. */
+      readonly kind: "damageDealt";
+      readonly target: CardInstanceId;
+      readonly amount: number;
+      readonly source: CardInstanceId | null;
+    }
+  /** Units were healed: their damage went to 0 (317.2.b, 468.1.a.1). */
+  | { readonly kind: "unitsHealed"; readonly units: readonly CardInstanceId[] }
+  /** 468.7: the Combat at `battlefield` ended. */
+  | { readonly kind: "combatEnded"; readonly battlefield: CardInstanceId }
+  /** A unit Moved between Locations (197–200). */
+  | {
+      readonly kind: "unitMoved";
+      readonly unit: CardInstanceId;
+      readonly from: Location;
+      readonly to: Location;
+    }
+  /** 191: control of a permanent changed. */
+  | {
+      readonly kind: "controllerChanged";
+      readonly card: CardInstanceId;
+      readonly from: Seat;
+      readonly to: Seat;
     };

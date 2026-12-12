@@ -11,7 +11,7 @@
  * Each step is a function `(draft, ctx) => changed`. The steps that need
  * Combat, Showdowns, battlefield control or victory are named no-ops here,
  * filled by later issues. They live in exported objects (`CLEANUP_STEPS`,
- * `ENDING_CLEANUP_STEPS`) and are always called through them, so tests can
+ * `ENDING_CLEANUP_STEPS`, `COMBAT_CLEANUP_STEPS`) and are always called through them, so tests can
  * replace a step; nothing outside the engine and its tests should patch them.
  */
 
@@ -131,19 +131,20 @@ export function cleanup(
 /** The step functions of one Cleanup, in order, read from the step objects at call time. */
 function stepsFor(special: SpecialCleanup | undefined): CleanupStep[] {
   const s = CLEANUP_STEPS;
-  const ending: CleanupStep[] =
-    special === "ending"
-      ? [
-          ENDING_CLEANUP_STEPS.healUnits,
-          ENDING_CLEANUP_STEPS.expireThisTurnEffects,
-          ENDING_CLEANUP_STEPS.emptyRunePools,
-        ]
-      : [];
+  const inserted: Record<SpecialCleanup, CleanupStep[]> = {
+    ending: [
+      ENDING_CLEANUP_STEPS.healUnits,
+      ENDING_CLEANUP_STEPS.expireThisTurnEffects,
+      ENDING_CLEANUP_STEPS.emptyRunePools,
+    ],
+    combat: [COMBAT_CLEANUP_STEPS.healUnits, COMBAT_CLEANUP_STEPS.recallAttackers],
+  };
+  const extra = special === undefined ? [] : inserted[special];
   return [
     s.victory,
     s.combatDesignations,
     s.killLethalDamage,
-    ...ending,
+    ...extra,
     s.battlefieldControl,
     s.recallAndRemoveHidden,
     s.stageShowdowns,
@@ -232,14 +233,14 @@ function hasUnitsAt(state: GameState, bf: GameState["battlefields"][number], sea
 /**
  * 323.5, step 4 (190.4.c): a player loses control of a battlefield where they
  * control no units, if the turn is in an Open State (309.2: no chain) and no
- * Showdown or Combat is ongoing there (none exists before Phase 2).
+ * Showdown or Combat is ongoing there (190.4.b).
  */
 function battlefieldControl(draft: Draft<GameState>, { events }: CleanupContext): boolean {
   if (draft.chain.items.length > 0) return false;
   let changed = false;
   for (const bf of draft.battlefields) {
     const seat = bf.controller;
-    if (seat === null || bf.showdown !== null) continue;
+    if (seat === null || draft.showdown?.battlefield === bf.card) continue;
     if (hasUnitsAt(draft as GameState, bf, seat)) continue;
     bf.controller = null;
     events.push({ kind: "battlefieldControlLost", battlefield: bf.card, seat });
@@ -305,7 +306,7 @@ function removeContested(draft: Draft<GameState>): boolean {
   let changed = false;
   for (const bf of draft.battlefields) {
     const applier = bf.contestedBy;
-    if (applier === null || bf.showdown !== null) continue;
+    if (applier === null || draft.showdown?.battlefield === bf.card) continue;
     if (hasUnitsAt(draft as GameState, bf, applier)) continue;
     bf.contestedBy = null;
     changed = true;
@@ -383,4 +384,23 @@ export const ENDING_CLEANUP_STEPS = {
   healUnits,
   expireThisTurnEffects,
   emptyRunePools,
+} satisfies Record<string, CleanupStep>;
+
+/* ---------------------------------------------------------------- */
+/*  Extra steps of the Combat Special Cleanup (468.1.a)             */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 468.1.a.2, step 3d: recall the Attackers present at the battlefield if
+ * Defenders are still there. Phase 2 (Combat).
+ */
+function recallAttackers(): boolean {
+  return false;
+}
+
+/** The steps the Combat Special Cleanup inserts after 3a (468.1.a), in this order. */
+export const COMBAT_CLEANUP_STEPS = {
+  /** 468.1.a.1, step 3c: heal all units. */
+  healUnits,
+  recallAttackers,
 } satisfies Record<string, CleanupStep>;

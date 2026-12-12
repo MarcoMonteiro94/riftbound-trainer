@@ -1,5 +1,6 @@
 /**
- * Pure queries on battlefields and locations (170.11, 190, 197–200, 355.2.a).
+ * Pure queries on battlefields and locations (170.11, 190, 197–200, 355.2.a)
+ * and on the Showdown State (343).
  *
  * Cards (Phase 3) and Combat (Phase 2) read the board through these. Contested
  * is not exposed here: effects cannot reference it yet (190.3.d).
@@ -10,6 +11,7 @@ import type {
   BattlefieldState,
   CardDefinitionMap,
   CardInstanceId,
+  CombatState,
   GameState,
   Location,
   Seat,
@@ -86,4 +88,14 @@ export function validUnitPlayLocations(state: GameState, seat: Seat): Location[]
       .filter((bf) => bf.controller === seat)
       .map((bf): Location => ({ kind: "battlefield", id: bf.card })),
   ];
+}
+
+/** 343.1: the turn is in a Showdown State (a Showdown or Combat is ongoing); else Neutral (343.2). */
+export function isShowdownState(state: GameState): boolean {
+  return state.showdown !== null;
+}
+
+/** The Combat ongoing at battlefield `bf` (461–468), or null if there is none there. */
+export function combatAt(state: GameState, bf: CardInstanceId): CombatState | null {
+  return state.showdown?.battlefield === bf ? state.showdown.combat : null;
 }

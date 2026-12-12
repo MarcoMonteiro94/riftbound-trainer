@@ -134,7 +134,7 @@ export function makeState(seed = 42): GameState {
         units: [],
         gear: [],
         facedown: null,
-        showdown: null,
+        staged: { showdown: false, combat: false },
       },
     ],
     chain: { items: [], priority: "p1", passes: [] },
@@ -152,5 +152,7 @@ export function makeState(seed = 42): GameState {
     },
     status: { kind: "playing" },
     victoryScore: 8,
+    showdown: null,
+    scoredThisTurn: { p1: [], p2: [] },
   };
 }

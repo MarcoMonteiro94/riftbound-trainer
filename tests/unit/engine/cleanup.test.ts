@@ -5,6 +5,7 @@ import {
   assertConservation,
   cardInstanceId,
   CLEANUP_STEPS,
+  COMBAT_CLEANUP_STEPS,
   emptyRunePool,
   ENDING_CLEANUP_STEPS,
   getMight,
@@ -409,5 +410,35 @@ describe("reducers mark a Cleanup (319)", () => {
       "unitKilled",
       "cleanup",
     ]);
+  });
+});
+
+describe("Combat Special Cleanup (468.1.a)", () => {
+  it("runs 3c (heal) and 3d (recall Attackers) between 3a and step 4", () => {
+    const order: string[] = [];
+    const spy = <T extends object>(steps: T, name: keyof T & string) =>
+      vi.spyOn(steps, name as never).mockImplementation((() => {
+        order.push(name);
+        return false;
+      }) as never);
+    spy(CLEANUP_STEPS, "killLethalDamage");
+    spy(CLEANUP_STEPS, "battlefieldControl");
+    spy(COMBAT_CLEANUP_STEPS, "healUnits");
+    spy(COMBAT_CLEANUP_STEPS, "recallAttackers");
+    spy(ENDING_CLEANUP_STEPS, "emptyRunePools");
+    const { events } = runOn(makeState(), (draft) =>
+      markCleanup(draft, "chainItemRemoved", { special: "combat" }),
+    );
+    expect(order).toEqual([
+      "killLethalDamage",
+      "healUnits",
+      "recallAttackers",
+      "battlefieldControl",
+    ]);
+    expect(cleanups(events)[0]).toEqual({
+      kind: "cleanup",
+      special: "combat",
+      reasons: ["chainItemRemoved"],
+    });
   });
 });

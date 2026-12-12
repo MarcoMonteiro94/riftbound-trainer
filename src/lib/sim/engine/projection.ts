@@ -16,7 +16,11 @@
  *   (107.3.f); the occupied Facedown Zone stays visible to both.
  * - **Public:** everything else — Base and battlefields (107.1.d, 107.2.c),
  *   the chain (108.1.b), trash (108.2.d), Champion Zone (108.3.e),
- *   banishment (108.6.e) and the Legend Zone.
+ *   banishment (108.6.e) and the Legend Zone. The Showdown State is public
+ *   too: `showdown` (battlefield, kind, Focus, passes, the Combat with its
+ *   Attacker, Defender and unit designations), each battlefield's `staged`
+ *   marks and `scoredThisTurn`. They name only board cards, so the walk below
+ *   keeps them as they are.
  *
  * ## Placeholders
  *

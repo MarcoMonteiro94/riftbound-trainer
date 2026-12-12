@@ -140,7 +140,7 @@ describe("battlefields after setup (113, 487.5, 170)", () => {
       for (const bf of state.battlefields) {
         expect(bf.controller).toBeNull();
         expect(bf.contestedBy).toBeNull();
-        expect(bf.showdown).toBeNull();
+        expect(bf.staged).toEqual({ showdown: false, combat: false });
         expect(bf.owner).toBe(state.cards[bf.card]!.owner);
         expect(controllerOf(state, bf.card)).toBeNull();
         expect(isUncontrolled(state, bf.card)).toBe(true);
@@ -265,7 +265,7 @@ describe("validUnitPlayLocations (355.2.a)", () => {
         units: [],
         gear: [],
         facedown: null,
-        showdown: null,
+        staged: { showdown: false, combat: false },
       });
     });
     expect(validUnitPlayLocations(state, "p1")).toEqual([
