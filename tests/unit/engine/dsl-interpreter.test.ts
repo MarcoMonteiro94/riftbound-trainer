@@ -16,6 +16,7 @@ import {
   type ObjectFilter,
   type RunResult,
   type StepHandler,
+  winGame,
   type Step,
 } from "@/lib/sim/engine";
 import { DEFS, makeState } from "./fixtures";
@@ -372,5 +373,126 @@ describe("repeat (820.1.d.1)", () => {
     const fromCopy = finish(copy);
     expect(fromCopy).toEqual(fromOriginal);
     expect(points(fromCopy)).toBe(1119);
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  Review follow-ups                                               */
+/* ---------------------------------------------------------------- */
+
+/** Two questions in one step: choose a unit, then a number; the memo carries the unit. */
+interface TestTwoStep {
+  readonly kind: "testTwo";
+}
+
+const testTwo: StepHandler<TestTwoStep> = {
+  run: () => ({
+    ask: { kind: "chooseObjects", options: ["c5", "c8"], min: 1, max: 1 },
+    memo: "unit",
+  }),
+  resume: (draft, _step, answer, _env, memo) => {
+    if (memo === "unit") {
+      return {
+        ask: { kind: "chooseObjects", options: ["c5", "c8"], min: 1, max: 1 },
+        memo: { first: (answer as string[])[0]! },
+      };
+    }
+    const first = (memo as { first: string }).first;
+    const second = (answer as string[])[0]!;
+    draft.players.p1.points = Number(`${first.slice(1)}${second.slice(1)}`);
+    return { did: true };
+  },
+};
+
+/** Ends the game (196). */
+const testWin: StepHandler = {
+  run: (draft) => {
+    winGame(draft, "p1", "victory");
+    return { did: true };
+  },
+};
+
+const MORE = engineRules({
+  stepHandlers: {
+    testCounter: testCounter as StepHandler,
+    testChoose: testChoose as StepHandler,
+    testTwo: testTwo as StepHandler,
+    testWin,
+  },
+});
+
+describe("executor details", () => {
+  it("a handler that asks twice gets each answer with its memo", () => {
+    const { state } = start([act({ kind: "testTwo" })], {}, MORE);
+    const second = decide(state, ["c8"], MORE);
+    expect(second.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    expect(points(decide(second, ["c5"], MORE))).toBe(85);
+  });
+
+  it("nothing runs after the game ends", () => {
+    const { state, result } = start(
+      [act({ kind: "testWin" }), { kind: "may", step: counter(1) }, counter(2)],
+      {},
+      MORE,
+    );
+    expect(state.status.kind).toBe("finished");
+    expect(state.pendingDecision).toBeNull();
+    expect(result.suspended).toBeUndefined();
+    expect(points(state)).toBe(0);
+  });
+
+  it("many answers the engine makes on its own do not grow the call stack", () => {
+    const { state } = start([
+      {
+        kind: "repeat",
+        times: 3000,
+        step: choose({ type: "unit", controller: "friendly" }, "mine"),
+      },
+      { kind: "ifYouDid", then: counter(7) },
+    ]);
+    expect(points(state)).toBe(7);
+  });
+
+  it("a declined or empty 'you may' does not inherit an earlier step's result", () => {
+    const steps: Step[] = [
+      counter(1),
+      { kind: "may", step: { kind: "sequence", steps: [] } },
+      { kind: "ifYouDid", then: counter(2) },
+    ];
+    expect(points(decide(start(steps).state, true))).toBe(1);
+  });
+
+  it("payToDo binds what a payAny cost paid", () => {
+    const rules = engineRules({
+      stepHandlers: { testCounter: testCounter as StepHandler },
+      costPayer: { canPay: () => true, pay: () => 2 },
+    });
+    const { state } = start(
+      [
+        {
+          kind: "payToDo",
+          cost: { payAny: { of: "energy", bind: "paid" } },
+          step: { kind: "repeat", times: { bound: "paid" }, step: counter(3) },
+        },
+      ],
+      {},
+      rules,
+    );
+    expect(points(decide(state, true, rules))).toBe(33);
+  });
+
+  it("returns the events it produced, the decision request among them", () => {
+    const { result } = start([{ kind: "may", step: counter(1) }]);
+    expect(result.events).toEqual([
+      expect.objectContaining({ kind: "decisionRequested", seat: "p1", decision: "yesNo" }),
+    ]);
+  });
+
+  it("a malformed saved frame is an engine bug", () => {
+    const { state } = start([{ kind: "may", step: counter(1) }]);
+    const broken = produce(state, (draft) => {
+      draft.pendingDecision!.resume = { continuation: EXECUTOR_CONTINUATION, frame: { stack: 3 } };
+    });
+    expect(() => decide(broken, true)).toThrow(InternalEngineError);
   });
 });

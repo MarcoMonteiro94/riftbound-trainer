@@ -63,7 +63,8 @@ export interface ExecutorFrame {
   readonly targets: Readonly<Record<string, readonly CardInstanceId[]>>;
   /**
    * The modes chosen for the effect's `chooseMode` (355.3), as indices into
-   * its `modes`. The choice is made beforehand; here they are executed.
+   * its `modes`. The choice is made beforehand; here they are executed. One
+   * `chooseMode` per effect: every `chooseMode` node reads this list.
    */
   readonly modes: readonly number[];
 }
@@ -78,15 +79,20 @@ export interface ActionStep {
  * What an action did: `did` tells the next `ifYouDid` (359.3.e.14); `value`
  * is what `bind` records (the objects it acted on, a count). Or a decision to
  * ask: the executor asks, saves the run and calls the handler's `resume` with
- * the answer.
+ * the answer and `memo`, the handler's own plain data (which question this
+ * is, what an earlier answer was). The seat defaults to the controller.
  */
 export type StepOutcome =
   | { readonly did: boolean; readonly value?: BoundValue }
-  | { readonly ask: DecisionRequest; readonly seat?: Seat };
+  | {
+      readonly ask: DecisionRequest;
+      readonly seat?: Seat;
+      readonly memo?: DecisionValue;
+    };
 
 /** What an action handler sees besides the draft and its step. */
 export interface StepEnv {
-  /** The frame now, with the bindings so far. */
+  /** A snapshot of the frame now, with the bindings so far. */
   readonly frame: ExecutorFrame;
   /** For `evaluateCondition`, `objectsMatching`, `evaluateAmount`. */
   readonly evalCtx: EvalContext;
@@ -97,14 +103,27 @@ export interface StepEnv {
 /** Runs one kind of action step. */
 export interface StepHandler<S extends ActionStep = ActionStep> {
   run(draft: Draft<GameState>, step: S, env: StepEnv): StepOutcome;
-  /** Continues after the decision `run` asked for, with the checked answer. */
-  resume?(draft: Draft<GameState>, step: S, answer: DecisionValue, env: StepEnv): StepOutcome;
+  /**
+   * Continues after the decision `run` (or an earlier `resume`) asked for,
+   * with the checked answer and the `memo` of that ask (null without one).
+   */
+  resume?(
+    draft: Draft<GameState>,
+    step: S,
+    answer: DecisionValue,
+    env: StepEnv,
+    memo: DecisionValue,
+  ): StepOutcome;
 }
 
-/** Pays the cost inside an instruction ("[do X] to [do Y]", 204.3). */
+/**
+ * Pays the cost inside an instruction ("[do X] to [do Y]", 204.3). `pay`
+ * returns how much was paid when the cost is `payAny`; the executor binds it
+ * under `payAny.bind` (0 when nothing is returned).
+ */
 export interface CostPayer {
   canPay(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv): boolean;
-  pay(draft: Draft<GameState>, cost: CostExpr, payer: Seat, env: StepEnv): void;
+  pay(draft: Draft<GameState>, cost: CostExpr, payer: Seat, env: StepEnv): number | void;
 }
 
 /** A cost with no part (an empty cost is free, 201). */
@@ -156,6 +175,8 @@ type Cursor =
 interface Waiting {
   readonly path: PathKey[];
   readonly on: "may" | "payToDo" | "action";
+  /** The handler's `memo`, for an action. */
+  readonly memo: DecisionValue;
 }
 
 /** The whole state of an effect being executed. Plain JSON, saved in the decision. */
@@ -199,7 +220,13 @@ const runSchema = z.object({
     ]),
   ),
   did: z.boolean(),
-  waiting: z.object({ path: pathSchema, on: z.enum(["may", "payToDo", "action"]) }).nullable(),
+  waiting: z
+    .object({
+      path: pathSchema,
+      on: z.enum(["may", "payToDo", "action"]),
+      memo: z.custom<DecisionValue>((value) => value !== undefined),
+    })
+    .nullable(),
 });
 
 /** Upper bound on nodes one call runs; a well-formed effect never reaches it. */
@@ -220,7 +247,8 @@ function stepAt(run: ExecutorRun, path: readonly PathKey[]): Step {
 }
 
 function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
-  const { frame } = run;
+  // A snapshot: what a handler keeps does not change with later steps.
+  const frame: ExecutorFrame = JSON.parse(JSON.stringify(run.frame)) as ExecutorFrame;
   return {
     frame,
     evalCtx: {
@@ -243,9 +271,24 @@ function handlerOf(kind: string, ctx: ExecutorContext): StepHandler {
 }
 
 /**
- * Ask for `request`, saving the run. Returns false: the caller stops, because
- * either the decision now waits in the state or the engine answered at once
- * and the rest of the effect already ran through the continuation.
+ * Where `resumeSteps` leaves an answer the engine made on its own (one legal
+ * answer) while `ask` is still on the stack, so the run goes on in the same
+ * loop instead of recursing. It travels on the context object `askDecision`
+ * hands to the continuation, never in module state.
+ */
+const INLINE = Symbol("executorInlineAnswer");
+
+interface InlineBox {
+  answered: boolean;
+  answer: DecisionValue;
+}
+
+type InlineContext = ExecutorContext & { readonly [INLINE]?: InlineBox };
+
+/**
+ * Ask for `request`, saving the run. False: the run stops, the decision waits
+ * in the state. True: the engine answered at once and the run went on past
+ * the node that asked (or stopped again: then the decision is pending).
  */
 function ask(
   draft: Draft<GameState>,
@@ -254,10 +297,14 @@ function ask(
   request: DecisionRequest,
   waiting: Waiting,
   ctx: ExecutorContext,
-): false {
+): boolean {
   run.waiting = waiting;
-  askDecision(draft, seat, request, EXECUTOR_CONTINUATION, run as unknown as DecisionValue, ctx);
-  return false;
+  const box: InlineBox = { answered: false, answer: null };
+  const asking: InlineContext = { ...ctx, [INLINE]: box };
+  askDecision(draft, seat, request, EXECUTOR_CONTINUATION, run as unknown as DecisionValue, asking);
+  run.waiting = null;
+  if (!box.answered) return false;
+  return answer(draft, run, waiting, box.answer, ctx);
 }
 
 /**
@@ -285,29 +332,23 @@ function settle(
   const step = stepAt(run, path) as ActionStep;
   let outcome = first;
   while ("ask" in outcome) {
+    const memo = outcome.memo ?? null;
     const request = normalized(outcome.ask);
     if (request !== null) {
-      return ask(
-        draft,
-        run,
-        outcome.seat ?? run.frame.controller,
-        request,
-        { path, on: "action" },
-        ctx,
-      );
+      const seat = outcome.seat ?? run.frame.controller;
+      return ask(draft, run, seat, request, { path, on: "action", memo }, ctx);
     }
-    outcome = resumeAction(draft, run, step, [], ctx);
+    outcome = resumeAction(draft, run, step, [], memo, ctx);
   }
   run.did = outcome.did;
   if (step.bind !== undefined) {
     // An impossible or partial step still binds what it did (359.3.e.11).
-    run.frame.bindings[step.bind] =
-      outcome.value === undefined ? [] : (structuredCloneValue(outcome.value) as BoundValue);
+    run.frame.bindings[step.bind] = copyValue(outcome.value ?? []);
   }
   return true;
 }
 
-function structuredCloneValue(value: BoundValue): BoundValue {
+function copyValue(value: BoundValue): BoundValue {
   return typeof value === "number" ? value : [...value];
 }
 
@@ -316,13 +357,46 @@ function resumeAction(
   run: ExecutorRun,
   step: ActionStep,
   answer: DecisionValue,
+  memo: DecisionValue,
   ctx: ExecutorContext,
 ): StepOutcome {
   const handler = handlerOf(step.kind, ctx);
   if (!handler.resume) {
     throw new InternalEngineError(`Step ${step.kind} asked for a decision but cannot resume`);
   }
-  return handler.resume(draft, step, answer, envOf(run, ctx));
+  return handler.resume(draft, step, answer, envOf(run, ctx), memo);
+}
+
+/**
+ * Apply `value`, the answer to the node in `waiting`, to the run. False: the
+ * run stopped on another decision.
+ */
+function answer(
+  draft: Draft<GameState>,
+  run: ExecutorRun,
+  waiting: Waiting,
+  value: DecisionValue,
+  ctx: ExecutorContext,
+): boolean {
+  const step = stepAt(run, waiting.path);
+  switch (waiting.on) {
+    case "may":
+    case "payToDo":
+      // The option's own steps say whether it was done; nothing done is "no".
+      run.did = false;
+      if (value !== true) return true;
+      if (waiting.on === "payToDo") {
+        const { cost } = step as PayToDoStep;
+        const paid = ctx.rules.costPayer.pay(draft, cost, run.frame.controller, envOf(run, ctx));
+        if (cost.payAny) run.frame.bindings[cost.payAny.bind] = paid ?? 0;
+      }
+      run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
+      return true;
+    case "action": {
+      const outcome = resumeAction(draft, run, step as ActionStep, value, waiting.memo, ctx);
+      return settle(draft, run, waiting.path, outcome, ctx);
+    }
+  }
 }
 
 /** 355.3: the chosen modes, checked, in the order they are written. */
@@ -340,6 +414,8 @@ function chosenModes(run: ExecutorRun, step: ChooseModeStep): number[] {
   return [...modes].sort((a, b) => a - b);
 }
 
+const YES_NO: DecisionRequest = { kind: "yesNo", yesViable: true };
+
 /** Execute the node at `path`. False: the run stopped on a decision. */
 function execute(
   draft: Draft<GameState>,
@@ -348,34 +424,28 @@ function execute(
   ctx: ExecutorContext,
 ): boolean {
   const step = stepAt(run, path);
-  const env = envOf(run, ctx);
   switch (step.kind) {
     case "sequence":
       run.stack.push({ at: "seq", path, next: 0 });
       return true;
     case "if": {
-      const holds = evaluateCondition(draft as GameState, (step as IfStep).condition, env.evalCtx);
-      if (holds) run.stack.push({ at: "exec", path: [...path, "then"] });
-      else if ((step as IfStep).else) run.stack.push({ at: "exec", path: [...path, "else"] });
-      else run.did = false;
+      const { condition, else: otherwise } = step as IfStep;
+      if (evaluateCondition(draft as GameState, condition, envOf(run, ctx).evalCtx)) {
+        run.stack.push({ at: "exec", path: [...path, "then"] });
+      } else if (otherwise) {
+        run.stack.push({ at: "exec", path: [...path, "else"] });
+      } else {
+        run.did = false;
+      }
       return true;
     }
     case "may":
       // 383.3.a.3: decided now, by the controller.
-      return ask(
-        draft,
-        run,
-        run.frame.controller,
-        { kind: "yesNo", yesViable: true },
-        {
-          path,
-          on: "may",
-        },
-        ctx,
-      );
+      return ask(draft, run, run.frame.controller, YES_NO, { path, on: "may", memo: null }, ctx);
     case "payToDo": {
       // 204.3: paying is the condition for doing; with no way to pay, nothing is done.
       const { cost } = step as PayToDoStep;
+      const env = envOf(run, ctx);
       if (!ctx.rules.costPayer.canPay(draft as GameState, cost, run.frame.controller, env)) {
         run.did = false;
         return true;
@@ -384,11 +454,8 @@ function execute(
         draft,
         run,
         run.frame.controller,
-        { kind: "yesNo", yesViable: true },
-        {
-          path,
-          on: "payToDo",
-        },
+        YES_NO,
+        { path, on: "payToDo", memo: null },
         ctx,
       );
     }
@@ -400,7 +467,8 @@ function execute(
       return true;
     }
     case "repeat": {
-      const times = evaluateAmount(draft as GameState, (step as RepeatStep).times, env.evalCtx);
+      const { times: amount } = step as RepeatStep;
+      const times = evaluateAmount(draft as GameState, amount, envOf(run, ctx).evalCtx);
       if (!Number.isInteger(times) || times < 0) {
         throw new InternalEngineError(`repeat needs a whole number of times, not ${times}`);
       }
@@ -417,15 +485,22 @@ function execute(
       return true;
     }
     default: {
+      // Actions, and the control nodes whose issues register them as handlers
+      // (`doThis`, `createDelayed`).
       const handler = handlerOf(step.kind, ctx);
-      return settle(draft, run, path, handler.run(draft, step as ActionStep, env), ctx);
+      const outcome = handler.run(draft, step as ActionStep, envOf(run, ctx));
+      return settle(draft, run, path, outcome, ctx);
     }
   }
 }
 
-/** Run until the stack is empty (true) or a decision stops it (false). */
+/**
+ * Run until the stack is empty (true) or a decision stops it (false). Nothing
+ * runs once the game is over (195–196).
+ */
 function drive(draft: Draft<GameState>, run: ExecutorRun, ctx: ExecutorContext): boolean {
   for (let count = 0; count < MAX_NODES; count += 1) {
+    if (draft.status.kind === "finished") return true;
     const top = run.stack[run.stack.length - 1];
     if (top === undefined) return true;
     switch (top.at) {
@@ -456,19 +531,6 @@ function drive(draft: Draft<GameState>, run: ExecutorRun, ctx: ExecutorContext):
   throw new InternalEngineError("The effect did not terminate");
 }
 
-function finish(
-  draft: Draft<GameState>,
-  ctx: ExecutorContext,
-  from: number,
-  completed: boolean,
-): RunResult {
-  const events = ctx.events.slice(from);
-  const pending = draft.pendingDecision;
-  if (completed || pending === null) return { events };
-  // A plain copy: the draft dies with its producer.
-  return { events, suspended: (isDraft(pending) ? current(pending) : pending) as PendingDecision };
-}
-
 /**
  * Execute `steps` for `frame` on the draft. Returns the events produced and,
  * when the effect stopped on a decision, that decision: the rest runs when it
@@ -490,20 +552,32 @@ export function runSteps(
     }),
   ) as ExecutorRun;
   const from = ctx.events.length;
-  return finish(draft, ctx, from, drive(draft, run, ctx));
+  const completed = drive(draft, run, ctx);
+  const events = ctx.events.slice(from);
+  const pending = draft.pendingDecision;
+  if (completed || pending === null) return { events };
+  // A plain copy: the draft dies with its producer.
+  return { events, suspended: (isDraft(pending) ? current(pending) : pending) as PendingDecision };
 }
 
 /**
  * The continuation of every decision the executor asks (`decisionContinuations`):
  * restores the run saved in the decision, applies the answer to the node that
- * asked and runs on.
+ * asked and runs on. An answer the engine made on its own, while the executor
+ * is still asking, goes back to `ask` instead.
  */
 export function resumeSteps(
   draft: Draft<GameState>,
-  answer: DecisionValue,
+  value: DecisionValue,
   saved: DecisionValue,
   ctx: ResumeContext,
 ): void {
+  const box = (ctx as ResumeContext & { readonly [INLINE]?: InlineBox })[INLINE];
+  if (box !== undefined && !box.answered) {
+    box.answered = true;
+    box.answer = value;
+    return;
+  }
   const parsed = runSchema.safeParse(saved);
   if (!parsed.success || parsed.data.waiting === null) {
     throw new InternalEngineError("Malformed executor frame");
@@ -511,40 +585,7 @@ export function resumeSteps(
   const run = JSON.parse(JSON.stringify(parsed.data)) as ExecutorRun;
   const waiting = run.waiting!;
   run.waiting = null;
-  const step = stepAt(run, waiting.path);
-  switch (waiting.on) {
-    case "may":
-      if (answer === true) run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
-      else run.did = false;
-      break;
-    case "payToDo":
-      if (answer === true) {
-        ctx.rules.costPayer.pay(
-          draft,
-          (step as PayToDoStep).cost,
-          run.frame.controller,
-          envOf(run, ctx),
-        );
-        run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
-      } else {
-        run.did = false;
-      }
-      break;
-    case "action":
-      if (
-        !settle(
-          draft,
-          run,
-          waiting.path,
-          resumeAction(draft, run, step as ActionStep, answer, ctx),
-          ctx,
-        )
-      ) {
-        return;
-      }
-      break;
-  }
-  drive(draft, run, ctx);
+  if (answer(draft, run, waiting, value, ctx)) drive(draft, run, ctx);
 }
 
 /** The built-in decision continuations: the executor's. */
