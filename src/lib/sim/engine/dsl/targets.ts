@@ -30,8 +30,7 @@
  */
 
 import type { Draft } from "immer";
-import type { ChainContext } from "../chain";
-import { markCleanup } from "../cleanup";
+import { removeFromChain, type ChainContext } from "../chain";
 import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
 import { InternalEngineError } from "../errors";
@@ -441,21 +440,11 @@ export const resumeTriggerTargets: DecisionContinuation = (
 
 /** 403.4: a Pending item leaves the chain without being Finalized (not a counter, 403.4.a). */
 function removePending(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): void {
-  const chain = draft.chain;
-  const index = chain.items.findIndex((candidate) => candidate.id === id);
-  if (index < 0) throw new InternalEngineError(`No item ${id} to remove`);
-  const [item] = chain.items.splice(index, 1);
-  ctx.events.push({
-    kind: "chainItemRemoved",
-    seat: item!.controller,
-    item: id,
-    reason: "noLegalTargets",
-  });
-  markCleanup(draft, "chainItemRemoved");
-  if (chain.items.length === 0) {
-    markCleanup(draft, "openClosedTransition");
-    delete chain.openedBy;
-  }
+  const item = draft.chain.items.find((candidate) => candidate.id === id);
+  if (!item) throw new InternalEngineError(`No item ${id} to remove`);
+  const seat = item.controller;
+  removeFromChain(draft, id, ctx);
+  ctx.events.push({ kind: "chainItemRemoved", seat, item: id, reason: "noLegalTargets" });
 }
 
 /* ---------------------------------------------------------------- */

@@ -67,10 +67,11 @@ export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandl
     [START_COMBAT]: beginCombat,
   });
 
-/** The built-in decision continuations: the executor's and the target choices'. */
+/** The built-in decision continuations: the executor's, the triggers' (383.3) and the target choices'. */
 export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuation>> = Object.freeze(
   {
     ...DECISION_CONTINUATIONS,
+    ...TRIGGER_CONTINUATIONS,
     [PLAY_CHOICES_CONTINUATION]: resumePlayCard,
     [TRIGGER_TARGETS_CONTINUATION]: resumeTriggerTargets,
     [ACTIVATE_CHOICES_CONTINUATION]: resumeActivateAbility,
@@ -88,10 +89,6 @@ export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
 
 /** Pays the free part of a cost and its XP (203.3); energy and power come with their issue. */
 export const DEFAULT_COST_PAYER: CostPayer = withXpCosts(FREE_COSTS_ONLY);
-/** The built-in decision continuations: the DSL executor's and the triggers' (383.3). */
-export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuation>> = Object.freeze(
-  { ...DECISION_CONTINUATIONS, ...TRIGGER_CONTINUATIONS },
-);
 
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
