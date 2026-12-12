@@ -88,7 +88,7 @@ describe("createGame (110-118, 487)", () => {
 
   it("varies the first player and the deck order across seeds", () => {
     const states = Array.from({ length: 12 }, (_, seed) => createGame(config(seed), DEFS));
-    const firstPlayers = new Set(states.map((s) => s.turn.activePlayer));
+    const firstPlayers = new Set(states.map((s) => s.turn.firstPlayer));
     expect(firstPlayers).toEqual(new Set(["p1", "p2"]));
     const mainOrders = new Set(
       states.map((s) => defIds(s, [...s.players.p1.hand, ...s.players.p1.mainDeck]).join(",")),
@@ -236,6 +236,15 @@ describe("mulligan (117)", () => {
     for (const cardIds of cases) {
       expect(rejectionCode(state, { type: "mulligan", seat, cardIds })).toBe("invalid_intent");
     }
+  });
+
+  it("leaves the state and rng untouched when rejected", () => {
+    const state = start();
+    const snapshot = structuredClone(state);
+    const seat = state.turn.mulliganSeat!;
+    const cardIds = [state.players[seat].hand[0]!, state.players[seat].mainDeck[0]!];
+    expect(rejectionCode(state, { type: "mulligan", seat, cardIds })).toBe("invalid_intent");
+    expect(state).toEqual(snapshot);
   });
 
   it("rejects the player whose turn it is not to choose as not_your_turn", () => {
