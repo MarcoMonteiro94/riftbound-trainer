@@ -461,11 +461,14 @@ export interface PendingDecision {
 export type EffectLayer = 1 | 2 | 3 | 4;
 
 /**
- * What a continuous effect does. This phase covers Might only, with the ops of
- * the DSL (`EffectOp`): `setBaseMight` (layer 2) and `modifyMight` (layer 4).
- * Layers 1 and 3 have no op yet.
+ * What a continuous effect does, with the ops of the DSL (`EffectOp`):
+ * `setBaseMight` (layer 2), `grantKeyword` and `removeKeyword` (layer 3,
+ * 801.3) and `modifyMight` (layer 4). Layer 1 has no op yet.
  */
-export type ContinuousEffectOp = Extract<EffectOp, { kind: "setBaseMight" | "modifyMight" }>;
+export type ContinuousEffectOp = Extract<
+  EffectOp,
+  { kind: "setBaseMight" | "grantKeyword" | "removeKeyword" | "modifyMight" }
+>;
 
 /**
  * When a continuous effect ends by itself: never, in the Ending Special
@@ -484,7 +487,7 @@ export interface ContinuousEffect {
   readonly timestamp: number;
   /** The object that created it. */
   readonly sourceId: CardInstanceId;
-  /** The unit it affects. A new object (124) is not affected: the effect goes in the Cleanup. */
+  /** The object it affects. A new object (124) is not affected: the effect goes in the Cleanup. */
   readonly target: CardInstanceId;
   readonly layer: EffectLayer;
   readonly op: ContinuousEffectOp;

@@ -8,7 +8,8 @@
  * Phase 3) derive them from the state on every read.
  *
  * `resolveMight` is pure and keeps no cache. It applies the layers in order
- * (479): 1 Copy and 3 Ability-Altering have no op yet; 2 sets the Base Might
+ * (479): 1 Copy has no op yet; 3 Ability-Altering (keywords) is read by
+ * `keywords.ts` and does not change Might; 2 sets the Base Might
  * (the latest `setBaseMight` wins); 4 adds and subtracts, increases before
  * reductions (479.4.e), each group by timestamp. Without conditional effects
  * no effect can depend on another (480–481), so timestamp order is enough
@@ -18,7 +19,7 @@
  * only `mightForReference` turns it into 0 (143.2.c).
  */
 
-import type { Draft } from "immer";
+import { castDraft, type Draft } from "immer";
 import { markCleanup } from "./cleanup";
 import { InternalEngineError } from "./errors";
 import type {
@@ -58,6 +59,9 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer {
   switch (op.kind) {
     case "setBaseMight":
       return 2;
+    case "grantKeyword":
+    case "removeKeyword":
+      return 3;
     case "modifyMight":
       return 4;
   }
@@ -100,8 +104,11 @@ function printedMight(state: GameState, defs: CardDefinitionMap, id: CardInstanc
   return def.might ?? 0;
 }
 
-/** The stored and provided effects on `id`, checked against their layer. */
-function effectsOn(
+/**
+ * The stored and provided effects on `id`, checked against their layer. Shared
+ * with `keywords.ts`, which reads layer 3.
+ */
+export function collectEffects(
   state: GameState,
   defs: CardDefinitionMap,
   id: CardInstanceId,
@@ -130,10 +137,10 @@ export function resolveMight(
   providers: readonly EffectProvider[] = [],
 ): ResolvedMight {
   const printed = printedMight(state, defs, id);
-  const effects = effectsOn(state, defs, id, providers).sort(byTimestamp);
+  const effects = collectEffects(state, defs, id, providers).sort(byTimestamp);
   const inLayer = (layer: EffectLayer) => effects.filter((effect) => effect.layer === layer);
 
-  // Layer 1 (Copy, 479.1) and layer 3 (Ability-Altering, 479.3): no op yet.
+  // Layer 1 (Copy, 479.1): no op yet. Layer 3 (479.3) is keywords (`keywords.ts`).
   // Layer 2 (479.2): the latest Base Might set wins.
   let base = printed;
   for (const effect of inLayer(2)) {
@@ -215,7 +222,7 @@ export function addEffect(
     duration: input.duration,
     ...(snapshot === undefined ? {} : { snapshot }),
   };
-  draft.effects.push(effect);
+  draft.effects.push(castDraft(effect));
   draft.nextTimestamp = timestamp + 1;
   markCleanup(draft, "effectsChanged");
   return effect;

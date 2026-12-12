@@ -102,6 +102,17 @@ describe("keywords", () => {
     expect(cardScriptSchema.safeParse(script).success).toBe(false);
   });
 
+  it("a summing keyword takes a number, not a cost", () => {
+    expect(keywordInstanceSchema.safeParse({ id: "assault", value: 2 }).success).toBe(true);
+    expect(keywordInstanceSchema.safeParse({ id: "hunt" }).success).toBe(true);
+    expect(keywordInstanceSchema.safeParse({ id: "shield", value: { energy: 1 } }).success).toBe(
+      false,
+    );
+    expect(keywordInstanceSchema.safeParse({ id: "equip", value: { energy: 1 } }).success).toBe(
+      true,
+    );
+  });
+
   it("accepts a Dependent Keyword with its ability (727)", () => {
     const legion = {
       id: "legion",
