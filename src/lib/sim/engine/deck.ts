@@ -26,8 +26,10 @@ import { moveCard } from "./zones";
  * point (432.2.c; in a 1v1 the only opponent, so no decision) and the draw
  * goes on (432.2.d). With the trash empty too the deck stays empty: that card
  * is not drawn and the next one burns out again (432.3), one point per card.
- * The victory check of those points is Phase 2. Burn Out events go to
- * `events` when given.
+ * Phase 2 must check victory here, between Burn Outs (432.3.c), not only at
+ * the next Cleanup. The trash goes to the Main Deck as a whole (432.2.b); a
+ * rune in the trash would belong in the Rune Deck (417.1.b), but nothing puts
+ * one there yet. Burn Out events go to `events` when given.
  */
 export function drawCards(
   draft: Draft<GameState>,

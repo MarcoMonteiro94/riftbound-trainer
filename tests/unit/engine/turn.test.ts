@@ -323,7 +323,11 @@ describe("Rune Pools", () => {
     }).state;
     expect(withEnergy.runePools[seat].energy).toBe(1);
 
-    const seen: { ending?: RunePool; beginning?: RunePool } = {};
+    const seen: { ending?: RunePool; expiration?: RunePool; beginning?: RunePool } = {};
+    TURN_HOOKS.expirationStepTriggers = (draft) => {
+      seen.expiration = snapshot(draft.runePools[seat]);
+      return false;
+    };
     TURN_HOOKS.endingStepEffects = (draft) => {
       seen.ending = snapshot(draft.runePools[seat]);
     };
@@ -332,7 +336,8 @@ describe("Rune Pools", () => {
     };
     endTurn(withEnergy);
     expect(seen.ending?.energy).toBe(1);
-    // Emptied by the Ending Special Cleanup, before the next turn begins.
+    // Emptied by the Ending Special Cleanup (step 3e), inside the Expiration Step.
+    expect(seen.expiration).toEqual(emptyRunePool());
     expect(seen.beginning).toEqual(emptyRunePool());
   });
 
