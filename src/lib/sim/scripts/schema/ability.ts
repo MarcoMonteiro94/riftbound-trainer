@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import type { Ability, AbilityLimit, DelayedAbility } from "@/lib/sim/engine";
+import {
+  UNTRIGGERABLE_EVENTS,
+  type Ability,
+  type AbilityLimit,
+  type DelayedAbility,
+} from "@/lib/sim/engine";
 
 import { conditionSchema } from "./condition";
 import { costSchema } from "./cost";
@@ -58,7 +63,12 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
     z.strictObject({
       ...base(),
       kind: z.literal("triggered"),
-      trigger: triggerConditionSchema,
+      trigger: triggerConditionSchema.refine(
+        (trigger) => !UNTRIGGERABLE_EVENTS.has(trigger.event),
+        {
+          message: "the engine's own events (cleanup, decisions) do not trigger abilities",
+        },
+      ),
       optional: z.literal(true).optional(),
       cost: costSchema.optional(),
       effect: stepSchema,

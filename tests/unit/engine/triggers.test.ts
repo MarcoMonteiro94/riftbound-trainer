@@ -168,6 +168,28 @@ const DEFS: CardDefinitionMap = {
       effect: counter(1),
     },
   ]),
+  // "When an opponent plays a unit, …"
+  opponentWatcher: unitDef("opponentWatcher", [
+    {
+      id: "theirs",
+      kind: "triggered",
+      trigger: { event: "cardPlayed", player: "opponent", filter: { type: "unit" } },
+      effect: counter(7),
+    },
+  ]),
+  // "When one of your phases starts, …"
+  endingWatcher: unitDef("endingWatcher", [
+    {
+      id: "ending",
+      kind: "triggered",
+      trigger: { event: "phaseStarted", player: "you" },
+      effect: counter(1),
+    },
+  ]),
+  // Listens to the engine's own bookkeeping, which never triggers.
+  cleanupWatcher: unitDef("cleanupWatcher", [
+    { id: "loop", kind: "triggered", trigger: { event: "cleanup" }, effect: counter(1) },
+  ]),
   drawSpell: spellDef("drawSpell", draw(1)),
   drawThenMay: spellDef("drawThenMay", {
     kind: "sequence",
@@ -273,6 +295,34 @@ describe("Play Effects (383.4.a)", () => {
 });
 
 describe("ordering simultaneous triggers (383.3.d)", () => {
+  it("a Play Effect and another trigger of the same player on the same play are ordered together, with the unit on the board", () => {
+    const { state, ids } = setup([
+      { defId: "watcher", seat: "p1", zone: "base" },
+      { defId: "playDraw", seat: "p1", zone: "hand" },
+    ]);
+    const asked = play(state, "p1", ids[1]!);
+    expect(asked.pendingDecision).toMatchObject({ seat: "p1", kind: "orderItems" });
+    expect(asked.chain.items).toEqual([]);
+    const unit = asked.players.p1.base.find((id) => asked.cards[id]!.defId === "playDraw")!;
+    expect(triggerOf(asked, "onPlay").sourceId).toBe(unit);
+
+    const answer = ["onPlay", "w"].map((abilityId) => triggerOf(asked, abilityId).id);
+    const ordered = decide(asked, answer).state;
+    expect(ordered.chain.items.map((item) => item.abilityId)).toEqual(["onPlay", "w"]);
+  });
+
+  it("the Turn Player's Play Effect goes on the chain before an opponent's trigger on the same play (383.3.d.1)", () => {
+    const { state, ids } = setup([
+      { defId: "opponentWatcher", seat: "p2", zone: "base" },
+      { defId: "playDraw", seat: "p1", zone: "hand" },
+    ]);
+    const after = play(state, "p1", ids[1]!);
+    expect(after.chain.items.map((item) => [item.controller, item.abilityId])).toEqual([
+      ["p1", "onPlay"],
+      ["p2", "theirs"],
+    ]);
+  });
+
   it.each([
     [["b", "a"], 12],
     [["a", "b"], 21],
@@ -395,6 +445,33 @@ describe('limits per turn (383.3.e, 386): "once each turn, when you draw"', () =
     expect(p1Turn.turn.turnPlayer).toBe("p1");
     expect(p1Turn.chain.items).toHaveLength(1);
     expect(p1Turn.chain.items[0]).toMatchObject({ abilityId: "onDraw", sourceId: watcher });
+  });
+});
+
+describe("events of the turn walk", () => {
+  it("a phaseStarted of the turn that ended is the ending player's", () => {
+    const { state, ids } = setup([{ defId: "endingWatcher", seat: "p1", zone: "base" }]);
+    // p1 ends the turn: its Ending Phase starts, then p2's turn up to the Main Phase.
+    const after = apply(state, { type: "endTurn", seat: "p1" });
+    expect(after.turn.turnPlayer).toBe("p2");
+    // Only p1's Ending Phase counts as "your" phase, read after the walk (p2's turn).
+    expect(after.chain.items.map((item) => [item.sourceId, item.abilityId])).toEqual([
+      [ids[0], "ending"],
+    ]);
+  });
+});
+
+describe("the engine's own events", () => {
+  it("never trigger, and the script schema rejects them", () => {
+    const { state, ids } = setup([
+      { defId: "cleanupWatcher", seat: "p1", zone: "base" },
+      { defId: "zeroUnit", seat: "p1", zone: "hand" },
+    ]);
+    const after = play(state, "p1", ids[1]!);
+    expect(after.chain.items).toEqual([]);
+    expect(after.pendingTriggers).toEqual([]);
+    const parsed = abilitySchema.safeParse(DEFS.cleanupWatcher!.abilities![0]);
+    expect(parsed.success).toBe(false);
   });
 });
 

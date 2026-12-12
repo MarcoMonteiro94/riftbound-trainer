@@ -24,6 +24,13 @@
  * permanent. Limits ("once each turn", "N times", 383.3.e, 386) count in
  * `GameState.abilityUses` when the ability triggers.
  *
+ * Known limits: the events of one step (a whole reducer, or one Task) are read
+ * on the state at its end, not right after each one; the turn walk of
+ * `endTurn` runs in one step, so what triggers in an Ending or Beginning step
+ * goes on the chain in the Main Phase that follows; a trigger's cost is paid
+ * from the Rune Pool only (no rune can be activated while its `yesNo` is
+ * pending).
+ *
  * Not here: reflexive and delayed triggers, keywords that trigger (Deathknell,
  * Vision…), and "activate" a named trigger without its event (383.4.g).
  */
@@ -82,6 +89,17 @@ export interface CollectOptions {
 /* ---------------------------------------------------------------- */
 /*  What an event is about                                          */
 /* ---------------------------------------------------------------- */
+
+/**
+ * The engine's own bookkeeping, not game events a card can name: a trigger
+ * on them would feed itself (a trigger put on the chain marks a Cleanup).
+ * The script schema rejects them; here they never match.
+ */
+export const UNTRIGGERABLE_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
+  "cleanup",
+  "decisionRequested",
+  "decided",
+]);
 
 /** Events whose objects leave the board: their sources look back (383.2.c.3). */
 const LEAVES_BOARD: ReadonlySet<GameEvent["kind"]> = new Set([
@@ -161,8 +179,15 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
     case "turnStarted":
       return event.turnPlayer;
     case "phaseStarted":
+      // A Duel alternates turns: an earlier turn of the same walk is the other player's.
+      return event.turn === after.turn.number
+        ? after.turn.turnPlayer
+        : opponentOf(after.turn.turnPlayer);
     case "stepStarted":
-      return after.turn.turnPlayer;
+      // The Ending steps of a turn the walk already left belong to the other player.
+      return event.phase === "ending" && after.turn.phase !== "ending"
+        ? opponentOf(after.turn.turnPlayer)
+        : after.turn.turnPlayer;
     case "gameEnded":
       return event.winner;
     case "unitKilled":
@@ -377,6 +402,7 @@ export function collectTriggers(
   const found: TriggerMatch[] = [];
   const counted = new Map<string, number>();
   for (const event of events) {
+    if (UNTRIGGERABLE_EVENTS.has(event.kind)) continue;
     for (const source of sourcesFor(event, state, defs, before)) {
       const instance = source.state.cards[source.id]!;
       const where = locateCard(source.state, source.id);
@@ -450,12 +476,14 @@ function abilityOf(defs: CardDefinitionMap, defId: string, abilityId: string): T
   return ability;
 }
 
-/** A Play Effect whose card is still Pending on the chain waits (383.4.a). */
-function waitsForItem(state: GameState, trigger: PendingTrigger): boolean {
-  return (
-    trigger.afterItem !== undefined &&
-    state.chain.items.some((item) => item.id === trigger.afterItem && item.status === "pending")
-  );
+/**
+ * A card being played or an ability being activated is still Pending: what
+ * triggered waits until it is Finalized (383.4.a), so that every trigger of
+ * the same event (its Play Effects included) goes on the chain together, in
+ * the order of 383.3.d–383.3.d.1, with the permanent already on the board.
+ */
+function playStillPending(state: GameState): boolean {
+  return state.chain.items.some((item) => item.status === "pending" && item.origin === undefined);
 }
 
 /**
@@ -526,10 +554,8 @@ function putTriggerOnChain(
  * Returns whether anything happened.
  */
 export function flushTriggers(draft: Draft<GameState>, ctx: ChainContext): boolean {
-  const ready = draft.pendingTriggers.filter(
-    (trigger) => !waitsForItem(draft as GameState, trigger as PendingTrigger),
-  );
-  if (ready.length === 0) return false;
+  if (draft.pendingTriggers.length === 0 || playStillPending(draft as GameState)) return false;
+  const ready = draft.pendingTriggers;
   const turnPlayer = draft.turn.turnPlayer;
   for (const seat of [turnPlayer, opponentOf(turnPlayer)]) {
     const mine = ready.filter((trigger) => trigger.controller === seat) as PendingTrigger[];

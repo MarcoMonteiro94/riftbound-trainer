@@ -414,6 +414,9 @@ export function awardPriority(draft: Draft<GameState>): void {
   chain.priority ??= chain.items.at(-1)!.controller;
 }
 
+/** `settleChain` gives up past this many steps: something keeps triggering itself. */
+export const MAX_SETTLE_ITERATIONS = 1000;
+
 export interface SettleContext {
   readonly defs: CardDefinitionMap;
   readonly rules: EngineRules;
@@ -443,7 +446,12 @@ export function settleChain(
   const ctx: ChainContext = { defs, rules, events };
   const watch = hasTriggeredAbilities(defs);
   if (watch && prior !== undefined) queueTriggers(draft, prior.events, prior.before, ctx);
-  for (;;) {
+  for (let iterations = 1; ; iterations += 1) {
+    if (iterations > MAX_SETTLE_ITERATIONS) {
+      throw new InternalEngineError(
+        `The chain did not settle after ${MAX_SETTLE_ITERATIONS} steps (triggers feeding each other?)`,
+      );
+    }
     // The state before this step, for the look-back of 383.2.c.3.
     const before = watch ? (current(draft) as GameState) : undefined;
     const from = events.length;
