@@ -373,6 +373,8 @@ describe("chooseBattlefield", () => {
         controller: "p2",
         exhausted: false,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       };
       draft.battlefields.push({
         card: BF2,

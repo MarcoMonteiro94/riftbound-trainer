@@ -90,6 +90,8 @@ function card(id: string, defId: string, owner: Seat): CardInstance {
     controller: owner,
     exhausted: false,
     damage: 0,
+    damageBy: {},
+    lastDamage: null,
   };
 }
 

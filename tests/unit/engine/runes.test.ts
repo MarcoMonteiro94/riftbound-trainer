@@ -35,6 +35,8 @@ function withRuneDeck(state: GameState, seat: Seat, count: number): GameState {
         controller: seat,
         exhausted: false,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       };
       draft.players[seat].runeDeck.push(id);
     }
@@ -53,6 +55,8 @@ function withRunesInBase(exhausted = false): GameState {
         controller: seat,
         exhausted,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       };
       draft.players[seat].base.push(id);
     }

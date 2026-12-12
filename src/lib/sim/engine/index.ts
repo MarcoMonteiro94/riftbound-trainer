@@ -13,6 +13,7 @@ export * from "./runes";
 export * from "./config";
 export { drawCards, recycle } from "./deck";
 export * from "./replacement";
+export * from "./damage";
 export { createGame } from "./create-game";
 export * from "./projection";
 export * from "./cleanup";

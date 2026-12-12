@@ -64,6 +64,8 @@ function withDeck(state: GameState, extra: number): GameState {
         controller: "p1",
         exhausted: false,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       };
       draft.players.p1.mainDeck.push(id);
     }

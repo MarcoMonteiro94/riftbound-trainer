@@ -127,7 +127,16 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
   const idOf = (index: number): CardInstanceId => {
     const id = cardInstanceId(`c${numbers[index]!}`);
     const { defId, owner } = slots[index]!;
-    cards[id] = { id, defId, owner, controller: owner, exhausted: false, damage: 0 };
+    cards[id] = {
+      id,
+      defId,
+      owner,
+      controller: owner,
+      exhausted: false,
+      damage: 0,
+      damageBy: {},
+      lastDamage: null,
+    };
     return id;
   };
 

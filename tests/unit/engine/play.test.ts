@@ -106,6 +106,8 @@ function withCards(
         controller: c.seat,
         exhausted: c.exhausted ?? false,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       };
       draft.players[c.seat][c.zone].push(id);
       ids.push(id);

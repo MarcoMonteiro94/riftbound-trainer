@@ -9,10 +9,10 @@
  *
  * ## The pieces
  *
- * - `ReplaceableEvent`: what can be replaced. Only `takeFromMainDeck` (draws)
- *   and `burnOut` are performed so far; `dealDamage`, `kill`, `gainPoints` and
- *   `enterBoard` are the shapes the damage, points and card-script (Phase 3)
- *   issues fill in.
+ * - `ReplaceableEvent`: what can be replaced. `takeFromMainDeck` (draws),
+ *   `burnOut`, `dealDamage`, `kill` and `recall` are performed (the last three
+ *   by `damage.ts`); `gainPoints` and `enterBoard` are the shapes the points
+ *   and card-script (Phase 3) issues fill in.
  * - `ReplacementEffect`: one active interceptor in `GameState.replacements`,
  *   plain data. Its `kind` names an entry of `REPLACEMENT_KINDS`, which holds
  *   the behavior (`applies`, `replace`), like decision kinds and chain item
@@ -49,6 +49,7 @@
  */
 
 import type { Draft } from "immer";
+import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import { gainPoints } from "./points";
 import { shuffle } from "./rng";
@@ -57,6 +58,7 @@ import {
   type CardInstanceId,
   type GameEvent,
   type GameState,
+  type KillCause,
   type Location,
   type Seat,
 } from "./types";
@@ -69,9 +71,6 @@ import { moveCard } from "./zones";
 /** Where `takeFromMainDeck` puts the cards: the hand (a draw, 409) or the trash (432.1.b). */
 export type TakeDestination = "hand" | "trash";
 
-/** Why a unit is killed. */
-export type KillCause = "lethalDamage" | "effect";
-
 /** An event a replacement effect can replace (370.1). Plain, serializable data. */
 export type ReplaceableEvent =
   /** Take `count` cards from the top of `seat`'s Main Deck to `to` (409, 432.1). */
@@ -83,15 +82,27 @@ export type ReplaceableEvent =
     }
   /** 432.2.b–c: `seat` burns out. Produced by the Burn Out rule interceptor. */
   | { readonly kind: "burnOut"; readonly seat: Seat }
-  /** Deal `amount` damage to `target` (142.4). Performed by the damage issue. */
+  /**
+   * Deal `amount` damage to unit `target` (418), marked by `responsible`
+   * (142.3.a). An amount below 1 after the replacements is not dealt (438.4).
+   */
   | {
       readonly kind: "dealDamage";
       readonly target: CardInstanceId;
       readonly amount: number;
       readonly source: CardInstanceId | null;
+      readonly responsible: Seat;
+      readonly combat: boolean;
     }
-  /** Kill `unit`. Performed by a later issue. */
-  | { readonly kind: "kill"; readonly unit: CardInstanceId; readonly cause: KillCause }
+  /** Kill `unit` (429), attributed to `attributedTo` (429.5). */
+  | {
+      readonly kind: "kill";
+      readonly unit: CardInstanceId;
+      readonly cause: KillCause;
+      readonly attributedTo: CardInstanceId | null;
+    }
+  /** Recall `card` to its controller's Base (459.1); what "would die, recall instead" produces. */
+  | { readonly kind: "recall"; readonly card: CardInstanceId }
   /** `seat` gains `amount` points (194.1). Performed by the points issue. */
   | { readonly kind: "gainPoints"; readonly seat: Seat; readonly amount: number }
   /** `card` enters the board at `location`, exhausted or ready. Phase 3. */
@@ -184,9 +195,15 @@ export const MAX_REPLACEMENT_DEPTH = 10;
 export interface PerformContext {
   /** Where executed events push the `GameEvent`s they produce, when given. */
   readonly events?: GameEvent[];
+  /** The death hooks a performed `kill` runs (`killUnits` sets them). */
+  readonly onDeath?: readonly DeathHook[];
 }
 
-/** An event that actually happened, with the new ids of the cards it moved. */
+/**
+ * An event that actually happened, with the new ids of the cards it moved (for
+ * `dealDamage`, `kill` and `recall`: the card it affected, `[]` when it
+ * found nothing to do).
+ */
 export interface ExecutedEvent {
   readonly event: ReplaceableEvent;
   readonly cards: readonly CardInstanceId[];
@@ -293,8 +310,19 @@ function execute(
     case "burnOut":
       ctx.events?.push(...burnOut(draft, event.seat));
       return [];
-    case "dealDamage":
+    case "dealDamage": {
+      const { target, amount, source, responsible, combat } = event;
+      return markDamage(draft, target, amount, { source, responsible, combat }, ctx.events);
+    }
     case "kill":
+      return executeKill(
+        draft,
+        { unit: event.unit, cause: event.cause, attributedTo: event.attributedTo },
+        ctx.events,
+        ctx.onDeath,
+      );
+    case "recall":
+      return executeRecall(draft, event.card, ctx.events);
     case "gainPoints":
     case "enterBoard":
       throw new InternalEngineError(`perform: ${event.kind} is not performed yet`);

@@ -270,7 +270,14 @@ describe("Phase 2 events are part of GameEvent", () => {
         seat: "p1",
         assignments: [{ unit: P2_UNIT, amount: 3 }],
       },
-      { kind: "damageDealt", target: P2_UNIT, amount: 3, source: P1_UNIT },
+      {
+        kind: "damageDealt",
+        target: P2_UNIT,
+        amount: 3,
+        source: P1_UNIT,
+        responsible: "p1",
+        combat: true,
+      },
       { kind: "unitsHealed", units: [P1_UNIT] },
       { kind: "combatEnded", battlefield: BF },
       {

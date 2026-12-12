@@ -20,6 +20,7 @@
  */
 
 import type { Draft } from "immer";
+import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { InternalEngineError } from "./errors";
 import { victoryWinner, winGame } from "./points";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
@@ -241,20 +242,27 @@ function combatDesignations(): boolean {
 }
 
 /**
- * 323.4, step 3a: every unit with lethal damage (142.4.b) is killed and placed
- * in its owner's Trash (124: a new object). All lethal units are found first
- * and then killed, so the order of kills does not change which units die.
- * Read as a Kill (429) for future Deathknell triggers (Phase 3).
+ * 323.4, step 3a: every unit with lethal damage (142.4.b) is killed (429.2)
+ * through `killUnits`, into its owner's Trash (124: a new object). All lethal
+ * units are found first and then killed, so the order of kills does not
+ * change which units die. Each kill is attributed to the source of the last
+ * damage marked on the unit (429.5.c). With Combat damage that is one of its
+ * unit sources; 429.5.c.2 names them all, which the Combat Damage Step adds.
  */
 function killLethalDamage(draft: Draft<GameState>, { defs, events }: CleanupContext): boolean {
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, defs, id));
+  let changed = false;
   for (const unit of lethal) {
-    const owner = draft.cards[unit]!.owner;
-    const trashId = moveCard(draft, unit, { zone: "trash", seat: owner });
-    events.push({ kind: "unitKilled", unit, owner, trashId });
+    // An earlier kill (a replacement, a death hook) may have moved it already.
+    if (!isOnBoard(draft, unit)) continue;
+    const attributedTo = draft.cards[unit]!.lastDamage?.source ?? null;
+    const executed = killUnits(draft, [unit], { cause: "lethal", attributedTo }, events);
+    // A kill replaced by something that changed nothing is no change (322):
+    // otherwise a "recall instead" on a unit in its Base would loop.
+    if (executed.some(({ cards }) => cards.length > 0)) changed = true;
   }
-  return lethal.length > 0;
+  return changed;
 }
 
 /** Whether `seat` controls a unit at battlefield `bf`. */
@@ -378,17 +386,9 @@ export const CLEANUP_STEPS = {
 /*  Extra steps of the Ending Special Cleanup (317.2)               */
 /* ---------------------------------------------------------------- */
 
-/** 317.2.b, step 3c: heal all units (their damage goes to 0). */
-function healUnits(draft: Draft<GameState>, { defs }: CleanupContext): boolean {
-  let changed = false;
-  for (const id of unitsOnBoard(draft as GameState, defs)) {
-    const instance = draft.cards[id]!;
-    if (instance.damage !== 0) {
-      instance.damage = 0;
-      changed = true;
-    }
-  }
-  return changed;
+/** 317.2.b, step 3c: heal all units (419: their damage goes to 0). */
+function healUnits(draft: Draft<GameState>, { defs, events }: CleanupContext): boolean {
+  return heal(draft, unitsOnBoard(draft as GameState, defs), events).length > 0;
 }
 
 /**

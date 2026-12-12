@@ -89,6 +89,8 @@ describe("step 3a: units with lethal damage die (323.4, 142.4.b)", () => {
       unit: P2_UNIT,
       owner: "p2",
       trashId: trashed,
+      cause: "lethal",
+      attributedTo: null,
     });
     expect(() => assertConservation(next)).not.toThrow();
   });

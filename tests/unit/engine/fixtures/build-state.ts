@@ -54,7 +54,16 @@ export function buildState(options: BuildOptions = {}): GameState {
   let next = 0;
   const add = (defId: string, owner: Seat, exhausted = false): CardInstanceId => {
     const id = cardInstanceId(`c${next++}`);
-    cards[id] = { id, defId, owner, controller: owner, exhausted, damage: 0 };
+    cards[id] = {
+      id,
+      defId,
+      owner,
+      controller: owner,
+      exhausted,
+      damage: 0,
+      damageBy: {},
+      lastDamage: null,
+    };
     return id;
   };
 

@@ -80,8 +80,29 @@ export interface CardInstance {
   readonly owner: Seat;
   readonly controller: Seat;
   readonly exhausted: boolean;
+  /** Damage marked on it (142.4); 0 off the board. */
   readonly damage: number;
+  /** How much of `damage` each player marked (142.3.b: "your damage"). */
+  readonly damageBy: Partial<Record<Seat, number>>;
+  /** The last damage marked on it, for the kill attribution of 429.5.c; null when healed. */
+  readonly lastDamage: DamageInfo | null;
 }
+
+/** Who and what dealt one instance of damage (418.6). */
+export interface DamageInfo {
+  /** The object that dealt it (418.6.a); null when none applies. */
+  readonly source: CardInstanceId | null;
+  /** The player who marked it: the one responsible for the Deal (142.3.a, 418.6.b.4). */
+  readonly responsible: Seat;
+  /** Combat damage, dealt by the units in a Combat (418.6.c). */
+  readonly combat: boolean;
+}
+
+/**
+ * Why a unit is killed (429.1–429.2): an instruction ("kill a unit") or the
+ * lethal damage check of the Cleanup (323.4).
+ */
+export type KillCause = "instruction" | "lethal";
 
 /* ---------------------------------------------------------------- */
 /*  Zones                                                           */
@@ -517,8 +538,9 @@ export type GameEvent =
     }
   | {
       /**
-       * Cleanup step 3a killed a unit with lethal damage (323.4) and put it in
-       * its owner's Trash, where it is a new object (124).
+       * A unit was killed (429): by an instruction or by lethal damage in the
+       * Cleanup (323.4), and put in its owner's Trash, where it is a new
+       * object (124).
        */
       readonly kind: "unitKilled";
       /** The unit's id on the board. */
@@ -526,6 +548,13 @@ export type GameEvent =
       readonly owner: Seat;
       /** Its new id in the Trash. */
       readonly trashId: CardInstanceId;
+      readonly cause: KillCause;
+      /**
+       * What the kill is attributed to (429.5.c): the spell or ability of an
+       * instruction, the source of the last damage for a lethal kill; null
+       * when nothing is known.
+       */
+      readonly attributedTo: CardInstanceId | null;
     }
   /** Cleanup step 4 (323.5): `seat` lost control of `battlefield`. */
   | {
@@ -608,11 +637,13 @@ export type GameEvent =
       }[];
     }
   | {
-      /** Damage dealt to `target` (142.4); `source` is null when none applies. */
+      /** Damage dealt to `target` (142.4, 418); `source` is null when none applies. */
       readonly kind: "damageDealt";
       readonly target: CardInstanceId;
       readonly amount: number;
       readonly source: CardInstanceId | null;
+      readonly responsible: Seat;
+      readonly combat: boolean;
     }
   /** Units were healed: their damage went to 0 (317.2.b, 468.1.a.1). */
   | { readonly kind: "unitsHealed"; readonly units: readonly CardInstanceId[] }

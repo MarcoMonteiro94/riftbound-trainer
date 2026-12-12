@@ -88,6 +88,8 @@ function addToHand(state: GameState, cardId: string, defId: string, owner: Seat)
       controller: owner,
       exhausted: false,
       damage: 0,
+      damageBy: {},
+      lastDamage: null,
     };
     draft.players[owner].hand.push(cid);
   });
@@ -256,6 +258,8 @@ describe("validUnitPlayLocations (355.2.a)", () => {
         controller: "p2",
         exhausted: false,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       };
       draft.battlefields.push({
         card,
@@ -434,6 +438,8 @@ describe("Cleanup step 5: recall (323.6, 459.1)", () => {
         controller: "p1",
         exhausted: true,
         damage: 0,
+        damageBy: {},
+        lastDamage: null,
       };
       draft.players.p1.base.push(gear);
     });
