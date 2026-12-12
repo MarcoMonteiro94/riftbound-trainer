@@ -14,6 +14,7 @@ export * from "./config";
 export { drawCards, recycle } from "./deck";
 export * from "./replacement";
 export * from "./damage";
+export * from "./combat-assignment";
 export { createGame } from "./create-game";
 export * from "./projection";
 export * from "./cleanup";
