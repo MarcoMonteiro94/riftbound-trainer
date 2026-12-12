@@ -1,36 +1,30 @@
 /**
- * Deck actions shared by reducers: drawing (409) with Burn Out (432) and
- * recycling (417).
+ * Deck actions shared by reducers: drawing (409, with Burn Out through the
+ * replacement pipeline) and recycling (417).
  */
 
 import type { Draft } from "immer";
 import { ConservationError } from "./errors";
-import { gainPoints } from "./points";
 import { shuffle } from "./rng";
 import {
-  opponentOf,
   type CardDefinitionMap,
   type CardInstanceId,
   type GameEvent,
   type GameState,
   type Seat,
 } from "./types";
+import { perform } from "./replacement";
 import { moveCard } from "./zones";
 
 /**
  * Draw `count` cards from the top of the seat's Main Deck into its hand and
  * return their new ids (409).
  *
- * Drawing from an empty Main Deck is a Burn Out (432), a direct rule, not a
- * replacement: the player draws what it can (432.1.a, 432.2.a), recycles its
- * trash into the Main Deck in random order (432.2.b), an opponent gains 1
- * point (432.2.c; in a 1v1 the only opponent, so no decision) and the draw
- * goes on (432.2.d). With the trash empty too the deck stays empty: that card
- * is not drawn and the next one burns out again (432.3), one point per card.
- * Phase 2 must check victory here, between Burn Outs (432.3.c), not only at
- * the next Cleanup. The trash goes to the Main Deck as a whole (432.2.b); a
- * rune in the trash would belong in the Rune Deck (417.1.b), but nothing puts
- * one there yet. Burn Out events go to `events` when given.
+ * The draw is performed as a replaceable `takeFromMainDeck` event (370), so
+ * replacement effects see it first. Drawing from an empty Main Deck is the
+ * Burn Out rule interceptor (432, 369.2; see `replacement.ts`), whose events
+ * go to `events` when given. Phase 2 must check victory between Burn Outs
+ * (432.3.c), not only at the next Cleanup.
  */
 export function drawCards(
   draft: Draft<GameState>,
@@ -38,38 +32,10 @@ export function drawCards(
   count: number,
   events?: GameEvent[],
 ): CardInstanceId[] {
-  const drawn: CardInstanceId[] = [];
-  for (let i = 0; i < count; i++) {
-    if (draft.players[seat].mainDeck.length === 0) {
-      const burned = burnOut(draft, seat);
-      events?.push(...burned);
-    }
-    const top = draft.players[seat].mainDeck[0];
-    if (top === undefined) continue;
-    drawn.push(moveCard(draft, top, { zone: "hand", seat }));
-  }
-  return drawn;
-}
-
-/**
- * 432.2.b–c: recycle the trash into the Main Deck at random, then the
- * opponent gains 1 point. Returns the `burnOut` event and the point's
- * `pointsGained`.
- */
-function burnOut(draft: Draft<GameState>, seat: Seat): GameEvent[] {
-  const trash = [...draft.players[seat].trash];
-  let order = trash;
-  if (trash.length > 1) {
-    const shuffled = shuffle(draft.rng, trash);
-    draft.rng = shuffled.rng;
-    order = shuffled.items;
-  }
-  for (const id of order) moveCard(draft, id, { zone: "mainDeck", seat, position: "bottom" });
-  const pointTo = opponentOf(seat);
-  return [
-    { kind: "burnOut", seat, recycled: trash.length, pointTo },
-    ...gainPoints(draft, pointTo, 1, "burnOut"),
-  ];
+  if (count <= 0) return [];
+  return perform(draft, { kind: "takeFromMainDeck", seat, count, to: "hand" }, { events })
+    .filter((done) => done.event.kind === "takeFromMainDeck" && done.event.to === "hand")
+    .flatMap((done) => done.cards);
 }
 
 /**

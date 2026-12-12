@@ -20,7 +20,8 @@
  *   too: `showdown` (battlefield, kind, Focus, passes, the Combat with its
  *   Attacker, Defender and unit designations), each battlefield's `staged`
  *   marks and `scoredThisTurn`. They name only board cards, so the walk below
- *   keeps them as they are.
+ *   keeps them as they are. The active replacement effects (`replacements`)
+ *   are public too; a `sourceId` naming a hidden card is relabelled by the walk.
  *
  * ## Placeholders
  *
