@@ -123,10 +123,12 @@ describe("Hold in the Scoring Step (315.2.b, 471.2)", () => {
     expect(state.players.p2.points).toBe(0);
   });
 
-  it("p1's Hold records nothing for p2", () => {
-    const start = control(base("p2"), 0, "p1");
-    const { state } = endTurn(start);
-    expect(state.scoredThisTurn.p2).toEqual([]);
+  it("p1's Hold records nothing for p2, even with p2 controlling the other battlefield", () => {
+    const start = control(control(base("p2"), 0, "p1"), 1, "p2");
+    const [bf0] = bfs(start);
+    const { state, events } = endTurn(start);
+    expect(state.scoredThisTurn).toEqual({ p1: [bf0], p2: [] });
+    expect(scored(events).every((e) => e.seat === "p1")).toBe(true);
     expect(state.players.p2.points).toBe(0);
   });
 });
@@ -215,6 +217,26 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
       ev.push(...runTasks(draft, { defs: DEFS }));
     });
     expect(cleaned.state.status).toEqual({ kind: "finished", winner: "p1", reason: "victory" });
+  });
+
+  it("a denied Final Point with an empty Main Deck burns out as any draw (432)", () => {
+    const start = produce(withPoints(base(), "p1", 7), (draft) => {
+      draft.players.p1.trash.push(...draft.players.p1.mainDeck);
+      draft.players.p1.mainDeck = [];
+    });
+    const [bf0] = bfs(start);
+    const { state, events } = on(start, (draft, ev) =>
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+    );
+    expect(state.players.p1.points).toBe(7);
+    expect(state.players.p2.points).toBe(1);
+    expect(events.map((e) => e.kind)).toEqual([
+      "controlEstablished",
+      "scored",
+      "finalPointDenied",
+      "burnOut",
+      "pointsGained",
+    ]);
   });
 
   it("below Victory Score - 1 a Conquer gives the point even with battlefields left", () => {

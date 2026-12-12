@@ -66,7 +66,8 @@ function battlefieldOf(draft: Draft<GameState>, id: CardInstanceId): Draft<Battl
  * without `seat` having Scored every battlefield this turn, this one
  * included (473.1.b): then `seat` draws a card instead (`finalPointDenied`).
  * A Hold is never restricted (473.1.a.1). Then the battlefield's Conquer or
- * Hold abilities trigger (473.2).
+ * Hold abilities trigger (473.2). The caller has checked that `seat`
+ * controls the battlefield (`establishControl`, the Scoring Step).
  */
 export function score(
   draft: Draft<GameState>,
