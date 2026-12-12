@@ -41,6 +41,10 @@ export const ILLEGAL_INTENT_CODES = [
   "not_your_decision",
   /** `decide` with no decision pending. */
   "no_pending_decision",
+  /** The action needs a Neutral State, but a Showdown is ongoing (308, 316.9). */
+  "showdown_in_progress",
+  /** `passFocus` from a seat without Focus, or outside a Showdown (313, 347). */
+  "no_focus",
   /** A card reference that is unknown or not visible to the seat (projection handles). */
   "invalid_reference",
 ] as const;

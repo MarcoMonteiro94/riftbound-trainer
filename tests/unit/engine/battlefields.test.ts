@@ -544,7 +544,10 @@ describe("Cleanup step 8: Contested (323.10, 323.10.a)", () => {
       placeUnit(draft, P1_UNIT, { kind: "base", seat: "p1" });
     });
     const { state, events } = runOn(state0, () => {});
-    expect(events.filter((event) => event.kind === "cleanup")).toHaveLength(2);
+    // 1: reapplies Contested for p2; 2: Stages and starts p2's Showdown
+    // (323.7, 323.11); 3: changes nothing.
+    expect(events.filter((event) => event.kind === "cleanup")).toHaveLength(3);
+    expect(state.showdown?.focus).toBe("p2");
     expect(state.pendingTasks).toEqual([]);
   });
 });

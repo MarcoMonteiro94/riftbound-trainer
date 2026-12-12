@@ -15,13 +15,16 @@
  * `GameState.resolving`: nothing else may finalize or resolve meanwhile, and
  * Cleanups wait until it ends (158.3, 320–321).
  *
- * Phase 1 has no Showdowns, so there is no Focus (313.5) and the turn is
- * always Neutral. In a 1v1 Duel the next player in turn order is the other seat.
+ * In a Showdown, Priority with no chain goes to the player with Focus (335.1),
+ * and when a chain closes Focus passes to the next player (346), unless a
+ * triggered or Add ability opened it (346.1, `ChainState.openedBy`). In a 1v1
+ * Duel the next player in turn order is the other seat.
  */
 
 import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import { InternalEngineError, type Reject } from "./errors";
+import { passFocusOn } from "./showdown";
 import {
   opponentOf,
   SEATS,
@@ -29,6 +32,7 @@ import {
   type CardInstanceId,
   type ChainItem,
   type ChainItemId,
+  type ChainItemOrigin,
   type ChainItemPayload,
   type GameEvent,
   type GameState,
@@ -114,13 +118,17 @@ export interface NewChainItem {
   /** For a `card` item, the card to put on the chain (it gets a new id, 124). */
   readonly sourceId?: CardInstanceId;
   readonly payload: ChainItemPayload;
+  /** A triggered or Add ability (346.1); omitted for a card played or an ability activated. */
+  readonly origin?: ChainItemOrigin;
 }
 
 /**
  * Add a Pending item to the Chain and return its id. A card item moves its
  * card into the chain zone. Adding restarts the pass sequence (339.1) and
  * marks a Cleanup (319.3), plus the Open→Closed transition when the Chain was
- * empty (319.1). Who may add an item is the caller's check.
+ * empty (319.1). In a Showdown, playing a card or activating an ability (an
+ * item with no `origin`) also restarts the sequence of Focus passes (347.2.a,
+ * 348). Who may add an item is the caller's check.
  */
 export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainItemId {
   const chain = draft.chain;
@@ -145,7 +153,13 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
       payload: item.payload,
     });
   }
+  if (item.origin !== undefined) chain.items.at(-1)!.origin = item.origin;
+  if (wasOpen) {
+    if (item.origin === undefined) delete chain.openedBy;
+    else chain.openedBy = item.origin;
+  }
   chain.passes = [];
+  if (draft.showdown !== null && item.origin === undefined) draft.showdown.focusPasses = [];
   if (wasOpen) markCleanup(draft, "openClosedTransition");
   markCleanup(draft, "chainItemAdded");
   return chain.items.at(-1)!.id;
@@ -200,6 +214,10 @@ export function resolveNewest(draft: Draft<GameState>, ctx: ChainContext): void 
 /**
  * Resolve one Finalized item with `resolving` set (320–321), take it off the
  * chain and mark the Cleanups of 319.5 and, when the chain empties, 319.1.
+ * When the chain empties during a Showdown, Focus passes to the next player
+ * (346, 340.2.a): the next after the holder, who has not changed since the
+ * chain opened. Not when a triggered or Add ability opened the chain (346.1,
+ * `ChainState.openedBy`, which is cleared with the chain).
  */
 function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): void {
   assertNotResolving(draft, "resolve");
@@ -223,7 +241,12 @@ function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext
   if (index >= 0) draft.chain.items.splice(index, 1);
 
   markCleanup(draft, "chainItemRemoved");
-  if (draft.chain.items.length === 0) markCleanup(draft, "openClosedTransition");
+  if (draft.chain.items.length === 0) {
+    markCleanup(draft, "openClosedTransition");
+    const openedBy = draft.chain.openedBy;
+    delete draft.chain.openedBy;
+    if (draft.showdown?.focus != null && openedBy === undefined) passFocusOn(draft, ctx.events);
+  }
 }
 
 /**
@@ -246,8 +269,9 @@ function afterChainChange(draft: Draft<GameState>): void {
 /**
  * Give Priority to whoever the rules name now. Nobody has it while a Task is
  * Outstanding or a decision is pending, an item is Pending or one is resolving (335, 337), nor outside
- * a game in progress. With no chain, the Turn Player gets it in their Main
- * Phase (312.2.a, 335). With a chain and nobody holding it, the controller of
+ * a game in progress. With no chain, the player with Focus gets it during a
+ * Showdown (335.1), and otherwise the Turn Player in their Main Phase
+ * (312.2.a, 335). With a chain and nobody holding it, the controller of
  * the newest item gets it (312.2.c, 340.4); otherwise the holder keeps it.
  */
 export function awardPriority(draft: Draft<GameState>): void {
@@ -264,7 +288,8 @@ export function awardPriority(draft: Draft<GameState>): void {
   }
   if (chain.items.length === 0) {
     chain.passes = [];
-    chain.priority = draft.turn.phase === "main" ? draft.turn.turnPlayer : null;
+    if (draft.showdown !== null) chain.priority = draft.showdown.focus;
+    else chain.priority = draft.turn.phase === "main" ? draft.turn.turnPlayer : null;
     return;
   }
   chain.priority ??= chain.items.at(-1)!.controller;

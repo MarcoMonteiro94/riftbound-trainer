@@ -11,8 +11,11 @@
  * seat's `decide` and `concede` are accepted (333–335, 412). The candidates below mirror these checks only to
  * skip work: the reducers remain the authority.
  *
+ * In a Showdown the player with Focus passes it instead of ending the turn,
+ * and only Actions and Reactions may be played (308.1.a, 347).
+ *
  * Pure and deterministic, with a fixed order: decide, mulligan, startGame,
- * passPriority, endTurn, playCard, activateRune, concede. A `playCard`
+ * passPriority or passFocus or endTurn, playCard, activateRune, concede. A `playCard`
  * carries one payment: the canonical one of `canonicalPayment`, not every
  * combination of runes. Intents never carry `expectedSeq`.
  */
@@ -98,7 +101,9 @@ function priorityCandidates(state: GameState, seat: Seat, defs: CardDefinitionMa
   if (state.status.kind !== "playing" || state.chain.priority !== seat) return [];
   const candidates: IntentInput[] = [];
   const closed = state.chain.items.length > 0;
+  const showdown = state.showdown !== null;
   if (closed) candidates.push({ type: "passPriority", seat });
+  else if (showdown) candidates.push({ type: "passFocus", seat });
   else if (state.turn.turnPlayer === seat) candidates.push({ type: "endTurn", seat });
 
   const zones = state.players[seat];
@@ -106,6 +111,7 @@ function priorityCandidates(state: GameState, seat: Seat, defs: CardDefinitionMa
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
     if (closed && def.timing !== "reaction") continue; // 309.1.a, 159.2
+    if (showdown && def.timing === undefined) continue; // 308.1.a
     const payWith = canonicalPayment(state, seat, totalCost(def), defs);
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
