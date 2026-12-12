@@ -338,7 +338,9 @@ export function spendXp(draft: Draft<GameState>, seat: Seat, amount: number, env
  * XP). The rest of the cost goes to `base`.
  */
 export function withXpCosts(base: CostPayer): CostPayer {
-  const rest = (cost: CostExpr): CostExpr => ({ ...cost, spendXp: undefined });
+  // The cost without its `spendXp` key, for `base`.
+  const rest = (cost: CostExpr): CostExpr =>
+    Object.fromEntries(Object.entries(cost).filter(([key]) => key !== "spendXp")) as CostExpr;
   return Object.freeze<CostPayer>({
     canPay: (state, cost, payer, env) =>
       canSpendXp(state, payer, cost.spendXp ?? 0) && base.canPay(state, rest(cost), payer, env),

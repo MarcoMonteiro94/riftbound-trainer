@@ -37,7 +37,29 @@ const IN_HAND = id("c3");
 
 const DEFS: CardDefinitionMap = {
   ...BASE_DEFS,
-  spell: { ...BASE_DEFS.unit!, id: "spell", type: "spell", might: undefined },
+  // "While I have 4 or more :rb_might:, I have [Assault]." (a passive reading its own Might)
+  proud: {
+    ...BASE_DEFS.unit!,
+    id: "proud",
+    abilities: [
+      {
+        id: "proud",
+        kind: "passive",
+        condition: {
+          kind: "count",
+          filter: { self: true, might: { op: "gte", value: 4 } },
+          compare: { op: "gte", value: 1 },
+        },
+        effects: [
+          {
+            affects: "self",
+            op: { kind: "grantKeyword", keyword: { id: "assault" } },
+            duration: "whileSourceOnBoard",
+          },
+        ],
+      },
+    ],
+  },
 };
 
 const FRAME: ExecutorFrame = {
@@ -214,6 +236,16 @@ describe("buff (427, 701–705)", () => {
     expect(twice.state.cards[UNIT]!.counters).toEqual({ [BUFF_COUNTER]: 1 });
     expect(twice.events).toEqual([]);
     expect(getMight(twice.state, DEFS, UNIT, DEFAULT_RULES.effectProviders)).toBe(4);
+  });
+
+  it("a passive that reads Might sees the Buff (703)", () => {
+    const proud = produce(makeState(), (draft) => {
+      draft.cards[UNIT]!.defId = "proud";
+    });
+    const providers = DEFAULT_RULES.effectProviders;
+    expect(keywordValue(proud, DEFS, UNIT, "assault", providers)).toBe(0);
+    const { state } = run([{ kind: "buff", target: "self" }], { state: proud, frame: SELF_UNIT });
+    expect(keywordValue(state, DEFS, UNIT, "assault", providers)).toBe(1);
   });
 
   it("buffs every matching unit that has none", () => {
@@ -516,5 +548,16 @@ describe("double (433)", () => {
     ]);
     expect(state.effects).toHaveLength(1);
     expect(result.suspended).toBeUndefined();
+    expect(getMight(state, DEFS, UNIT)).toBe(-2);
+    // Not done: the `ifYouDid` after it does not run.
+    const linked = run(
+      [
+        { kind: "giveMight", target: mine, amount: -5, duration: "thisTurn" },
+        { kind: "double", attribute: "might", target: mine, duration: "thisTurn" },
+        { kind: "ifYouDid", then: { kind: "gainXp", amount: 1 } },
+      ],
+      {},
+    );
+    expect(xpOf(linked.state, "p1")).toBe(0);
   });
 });

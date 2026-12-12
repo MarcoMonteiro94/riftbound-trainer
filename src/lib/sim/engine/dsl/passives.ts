@@ -25,8 +25,8 @@
  * target; the setup's objects come before everything (-1). 482.1 makes
  * timestamps relative, so only the order matters, and only inside a layer.
  *
- * Conditions and filters are read with the stored effects only, not the
- * passives themselves: a passive that reads keywords or Might of the objects
+ * Conditions and filters are read with the stored effects and the Buffs
+ * (`buffProvider`), not the passives themselves: a passive that reads keywords or Might of the objects
  * passives change would otherwise call itself forever. Ordering passives by
  * their dependencies (481.2) is the extension point for that.
  *
@@ -201,10 +201,11 @@ export const passiveEffects: EffectProvider = (state, defs) => {
     const where = locateCard(state, id);
     if (where === null || isInactive(state, id)) continue;
 
-    // The stored effects only: see the module header (481.2).
+    // The stored effects only, and the Buffs: see the module header (481.2).
+    // `buffProvider` reads counters only, never a passive, so it cannot loop.
     const ctx: EvalContext = {
       defs,
-      rules: { effectProviders: [] },
+      rules: { effectProviders: [buffProvider] },
       source: id,
       controller: instance.controller,
       bindings: {},
