@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   applyIntent,
   assertConservation,
+  chainItemId,
   createGame,
   drawCards,
   emptyRunePool,
@@ -194,7 +195,14 @@ describe("endTurn", () => {
     const seat = state.turn.turnPlayer;
     const withChain = produce(state, (draft) => {
       const card = draft.players[seat].hand.shift()!;
-      draft.chain.push({ kind: "card", card });
+      draft.chain.items.push({
+        id: chainItemId("ch0"),
+        kind: "card",
+        controller: seat,
+        status: "finalized",
+        sourceId: card,
+        payload: { type: "spell" },
+      });
     });
     expect(rejectionCode(withChain, { type: "endTurn", seat })).toBe("chain_not_empty");
   });

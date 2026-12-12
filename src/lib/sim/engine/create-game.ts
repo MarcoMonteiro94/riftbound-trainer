@@ -168,7 +168,7 @@ export function createGame(input: GameConfigInput, defs: CardDefinitionMap): Gam
     cards,
     players,
     battlefields,
-    chain: [],
+    chain: { items: [], priority: null, passes: [] },
     pendingTasks: [],
     resolving: false,
     runePools: { p1: emptyRunePool(), p2: emptyRunePool() },

@@ -61,12 +61,19 @@ export const startGameIntent = z.object({ ...base, type: z.literal("startGame") 
  */
 export const endTurnIntent = z.object({ ...base, type: z.literal("endTurn") });
 
+/**
+ * 338.1.b, 339: the player with Priority passes it. Once every player has
+ * passed in sequence, the newest item on the chain resolves (340).
+ */
+export const passPriorityIntent = z.object({ ...base, type: z.literal("passPriority") });
+
 export const intentSchema = z.discriminatedUnion("type", [
   concedeIntent,
   activateRuneIntent,
   mulliganIntent,
   startGameIntent,
   endTurnIntent,
+  passPriorityIntent,
 ]);
 
 export type Intent = z.infer<typeof intentSchema>;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertConservation,
   cardInstanceId,
+  chainItemId,
   ConservationError,
   type GameState,
 } from "@/lib/sim/engine";
@@ -38,7 +39,19 @@ describe("assertConservation", () => {
     const state = makeState();
     const broken: GameState = {
       ...state,
-      chain: [{ kind: "card", card: cardInstanceId("ghost") }],
+      chain: {
+        ...state.chain,
+        items: [
+          {
+            id: chainItemId("ch99"),
+            kind: "card",
+            controller: "p1",
+            status: "finalized",
+            sourceId: cardInstanceId("ghost"),
+            payload: { type: "spell" },
+          },
+        ],
+      },
     };
     expect(() => assertConservation(broken)).toThrow(/ghost/);
   });

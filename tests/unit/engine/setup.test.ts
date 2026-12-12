@@ -151,7 +151,7 @@ describe("createGame (110-118, 487)", () => {
     expect(state.turn.number).toBe(0);
     expect(state.seq).toBe(0);
     expect(state.victoryScore).toBe(8);
-    expect(state.chain).toEqual([]);
+    expect(state.chain).toEqual({ items: [], priority: null, passes: [] });
     for (const seat of SEATS) expect(state.runePools[seat]).toEqual(emptyRunePool());
   });
 

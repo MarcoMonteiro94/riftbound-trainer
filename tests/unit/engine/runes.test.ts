@@ -217,7 +217,7 @@ describe("activateRune", () => {
         { type: "activateRune", seat: "p1", runeId: "p1rune", ability: "exhaust" },
         DEFS,
       ).state;
-      expect(next.chain).toEqual([]);
+      expect(next.chain).toEqual({ items: [], priority: "p1", passes: [] });
     });
   });
 

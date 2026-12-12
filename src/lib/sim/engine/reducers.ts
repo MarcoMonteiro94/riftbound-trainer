@@ -4,6 +4,7 @@
  */
 
 import type { Draft } from "immer";
+import { assertPriority, passPriority as passChainPriority } from "./chain";
 import { markCleanup } from "./cleanup";
 import { drawCards, recycle } from "./deck";
 import type { Reject } from "./errors";
@@ -41,8 +42,9 @@ export const concede: Reducer<"concede"> = (draft, intent) => {
  * rune; `recycle` (Recycle this: Add [C]) sends it to the bottom of its
  * owner's Rune Deck (417.1.b), ready or not, and adds Power of its domain.
  * Add abilities resolve at once: no chain item, no priority change (430.2).
- * Only the rune's controller may activate it (191.4). When a player may
- * activate (430.3) is left to the turn structure. Exhausting changes a status
+ * Only the rune's controller may activate it (191.4). It needs no Priority:
+ * an Add Reaction may be activated whenever a cost is paid (430.3), and
+ * adding is a Limited Action (430.4, 312.1.b.1). Exhausting changes a status
  * (124.2, 319.7) and recycling takes the rune off the board (319.6), so both
  * mark a Cleanup.
  */
@@ -141,7 +143,8 @@ export const startGame: Reducer<"startGame"> = (draft, intent, { defs, reject })
 
 /**
  * 316.9: only the Turn Player ends the turn (410, 411.1), in their Main Phase
- * and in a Neutral Open State (316.5.b): nothing on the chain.
+ * and in a Neutral Open State (316.5.b): nothing on the chain. Ending the turn
+ * is a Discretionary Action, so the Turn Player must hold Priority (312.1).
  */
 export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
@@ -151,11 +154,28 @@ export const endTurn: Reducer<"endTurn"> = (draft, intent, { defs, reject }) => 
   if (draft.turn.phase !== "main") {
     reject("invalid_phase", `The turn ends from the Main Phase, not ${draft.turn.phase}`);
   }
-  if (draft.chain.length > 0 || draft.resolving) {
+  if (draft.chain.items.length > 0 || draft.resolving) {
     reject("chain_not_empty", "The turn ends only in a Neutral Open State (empty chain)");
   }
+  assertPriority(draft as GameState, intent.seat, reject);
   const events: GameEvent[] = [];
   endMainPhase(draft, { defs, events });
+  return events;
+};
+
+/**
+ * 338.1.b, 339–340: only the player with Priority passes it. When both have
+ * passed in sequence the newest item resolves and the cycle restarts
+ * (340.3–340.4); otherwise the other seat gains Priority.
+ */
+export const passPriority: Reducer<"passPriority"> = (draft, intent, { defs, reject }) => {
+  if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
+  assertPriority(draft as GameState, intent.seat, reject);
+  if (draft.chain.items.length === 0) {
+    reject("chain_empty", "There is no chain to pass Priority on; end the turn instead");
+  }
+  const events: GameEvent[] = [];
+  passChainPriority(draft, intent.seat, { defs, events });
   return events;
 };
 
@@ -165,4 +185,5 @@ export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   mulligan,
   startGame,
   endTurn,
+  passPriority,
 };

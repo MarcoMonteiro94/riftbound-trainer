@@ -3,14 +3,15 @@
  *
  * `applyIntent` parses the intent with Zod, runs the checks shared by every
  * intent (game over, `expectedSeq`), then hands an Immer draft to the intent's
- * reducer, runs the Outstanding Tasks it queued (`runTasks`) and increments
+ * reducer, runs the Outstanding Tasks it queued and the chain's Finalize
+ * step (`settleChain`), awards Priority and increments
  * `seq`. Any rejection throws inside `produce`, which
  * discards the draft, so a rejected intent leaves the state and rng exactly as
  * they were.
  */
 
 import { produce } from "immer";
-import { runTasks } from "./cleanup";
+import { settleChain } from "./chain";
 import { assertConservation } from "./conservation";
 import { isIllegalIntentError, rejecter, type IllegalIntentError, type Reject } from "./errors";
 import { intentSchema, type Intent, type IntentInput, type IntentType } from "./intents";
@@ -86,8 +87,9 @@ function runIntent(state: GameState, input: IntentInput, defs: CardDefinitionMap
   let events: GameEvent[] = [];
   const next = produce(state, (draft) => {
     events = reducer(draft, intent, { defs, reject });
-    // 333–334: Outstanding Tasks (Cleanups the reducer marked) run before anything else.
-    events.push(...runTasks(draft, { defs }));
+    // 333–336: Outstanding Tasks run first, then FEPR finalizes Pending items
+    // and Priority goes to whoever the rules name.
+    events.push(...settleChain(draft, { defs }));
     draft.seq += 1;
   });
   return { intent, state: next, events };

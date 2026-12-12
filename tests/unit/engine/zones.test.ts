@@ -137,11 +137,20 @@ describe("zones", () => {
     });
 
     it("puts a card on the chain and takes it off", () => {
-      const onChain = move(makeState(), "c3", { zone: "chain" });
-      expect(onChain.state.chain).toEqual([{ kind: "card", card: onChain.id }]);
+      const onChain = move(makeState(), "c3", { zone: "chain", payload: { type: "spell" } });
+      expect(onChain.state.chain.items).toEqual([
+        {
+          id: expect.any(String),
+          kind: "card",
+          controller: "p1",
+          status: "pending",
+          sourceId: onChain.id,
+          payload: { type: "spell" },
+        },
+      ]);
       const resolved = move(onChain.state, onChain.id, { zone: "base", seat: "p1" });
       expect(resolved.id).not.toBe(onChain.id);
-      expect(resolved.state.chain).toEqual([]);
+      expect(resolved.state.chain.items).toEqual([]);
       assertConservation(resolved.state);
     });
 

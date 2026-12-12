@@ -137,7 +137,7 @@ export function makeState(seed = 42): GameState {
         showdown: null,
       },
     ],
-    chain: [],
+    chain: { items: [], priority: "p1", passes: [] },
     pendingTasks: [],
     resolving: false,
     runePools: { p1: emptyRunePool(), p2: emptyRunePool() },
