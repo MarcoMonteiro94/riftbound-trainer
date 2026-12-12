@@ -5,19 +5,13 @@
 
 import type { Draft } from "immer";
 import { assertPriority, passPriority as passChainPriority } from "./chain";
-import { markCleanup } from "./cleanup";
 import { drawCards, recycle } from "./deck";
+import { playCard } from "./play";
+import { activateRuneAbility } from "./rune-abilities";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
-import {
-  cardInstanceId,
-  opponentOf,
-  type CardDefinitionMap,
-  type GameEvent,
-  type GameState,
-} from "./types";
+import { opponentOf, type CardDefinitionMap, type GameEvent, type GameState } from "./types";
 import { endMainPhase, startFirstTurn } from "./turn";
-import { locateCard, moveCard } from "./zones";
 
 export interface ReducerContext {
   readonly defs: CardDefinitionMap;
@@ -38,67 +32,16 @@ export const concede: Reducer<"concede"> = (draft, intent) => {
 };
 
 /**
- * 164.2: a basic rune's Add abilities. `exhaust` ([E]: Add [1]) needs a ready
- * rune; `recycle` (Recycle this: Add [C]) sends it to the bottom of its
- * owner's Rune Deck (417.1.b), ready or not, and adds Power of its domain.
- * Add abilities resolve at once: no chain item, no priority change (430.2).
- * Only the rune's controller may activate it (191.4). Activating an ability is
- * a Discretionary Action, so it needs Priority (312.1, 316.5.b, 411.1). Add
- * Reactions may also be activated without Priority while a cost is being paid
- * (204.4.b.1, 430.3, 445.2.c); that window comes with the pay-costs step of
- * playing cards, as an internal call, not through this intent. Exhausting changes a status
- * (124.2, 319.7) and recycling takes the rune off the board (319.6), so both
- * mark a Cleanup.
+ * 164.2: a basic rune's Add abilities (`activateRuneAbility`). Activating an
+ * ability is a Discretionary Action, so it needs Priority (312.1, 316.5.b,
+ * 411.1). Add Reactions may also be activated without Priority while a cost is
+ * being paid (204.4.b.1, 430.3, 445.2.c): that happens inside `playCard`
+ * (`payWith`), not through this intent.
  */
 export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, reject }) => {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   assertPriority(draft as GameState, intent.seat, reject);
-  const id = cardInstanceId(intent.runeId);
-  const rune = Object.hasOwn(draft.cards, id) ? draft.cards[id] : undefined;
-  if (!rune) return reject("card_not_found", `No card ${intent.runeId}`);
-  const def = defs[rune.defId];
-  if (def?.type !== "rune") return reject("invalid_target", `${intent.runeId} is not a rune`);
-  const where = locateCard(draft as GameState, id);
-  if (where?.zone !== "base") {
-    return reject("invalid_target", `Rune ${intent.runeId} is not on the board`);
-  }
-  if (rune.controller !== intent.seat) {
-    return reject("not_controller", `Rune ${intent.runeId} is controlled by ${rune.controller}`);
-  }
-  const pool = draft.runePools[intent.seat];
-
-  if (intent.ability === "exhaust") {
-    if (rune.exhausted) return reject("card_exhausted", `Rune ${intent.runeId} is exhausted`);
-    rune.exhausted = true;
-    pool.energy += 1;
-    markCleanup(draft, "statusChange"); // 319.7: Exhausted is a status (124.2).
-    return [
-      {
-        kind: "runeActivated",
-        seat: intent.seat,
-        rune: id,
-        ability: "exhaust",
-        added: { energy: 1 },
-      },
-    ];
-  }
-
-  const [domain, ...others] = def.domains;
-  if (domain === undefined || others.length > 0) {
-    return reject("invalid_target", `Rune ${intent.runeId} is not a basic rune of one domain`);
-  }
-  moveCard(draft, id, { zone: "runeDeck", seat: rune.owner, position: "bottom" });
-  pool.power[domain] += 1;
-  markCleanup(draft, "boardChange"); // 319.6: the rune left the board.
-  return [
-    {
-      kind: "runeActivated",
-      seat: intent.seat,
-      rune: id,
-      ability: "recycle",
-      added: { power: domain, amount: 1 },
-    },
-  ];
+  return [activateRuneAbility(draft, intent.seat, intent.runeId, intent.ability, defs, reject)];
 };
 
 /**
@@ -190,4 +133,5 @@ export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   startGame,
   endTurn,
   passPriority,
+  playCard,
 };
