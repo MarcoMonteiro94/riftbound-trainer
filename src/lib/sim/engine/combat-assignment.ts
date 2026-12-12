@@ -161,24 +161,7 @@ export function canonicalAssignment(
   targets: readonly AssignmentTarget[],
 ): Record<string, number> {
   validate(total, targets);
-  const result: Record<string, number> = {};
-  if (targets.length === 0 || total === 0) return result;
-
-  const ordered = inOrder(targets);
-  let left = total;
-  let last: AssignmentTarget | undefined;
-  for (const t of ordered) {
-    if (t.lethalRemaining === null || left === 0) continue;
-    const give = Math.min(left, t.lethalRemaining);
-    result[t.id] = give;
-    left -= give;
-    last = t;
-  }
-  if (left > 0) {
-    const sink = last ?? ordered[0]!;
-    result[sink.id] = (result[sink.id] ?? 0) + left;
-  }
-  return result;
+  return concentrated(total, inOrder(targets));
 }
 
 /**
@@ -213,4 +196,93 @@ export function hasSingleLegalAssignment(
     return group.length === 1;
   }
   return true;
+}
+
+/** The most assignments `assignmentCandidates` offers. */
+export const MAX_ASSIGNMENT_CANDIDATES = 8;
+
+/** Orders `assignmentCandidates` looks at before it stops, so wide fights stay cheap. */
+const MAX_ORDERS_EXAMINED = 5040;
+
+/**
+ * Lethal in the order given (no reordering by priority), leftover on the last
+ * unit that can be dealt damage, or on the first target when none can.
+ */
+function concentrated(total: number, ordered: readonly AssignmentTarget[]): Record<string, number> {
+  const result: Record<string, number> = {};
+  if (ordered.length === 0 || total === 0) return result;
+  let left = total;
+  let last: AssignmentTarget | undefined;
+  for (const t of ordered) {
+    if (t.lethalRemaining === null || left === 0) continue;
+    const give = Math.min(left, t.lethalRemaining);
+    result[t.id] = give;
+    left -= give;
+    last = t;
+  }
+  if (left > 0) {
+    const sink = last ?? ordered[0]!;
+    result[sink.id] = (result[sink.id] ?? 0) + left;
+  }
+  return result;
+}
+
+/** Every permutation of `items`, in lexicographic order of their indexes. */
+function* permutations<T>(items: readonly T[]): Generator<T[]> {
+  if (items.length <= 1) {
+    yield [...items];
+    return;
+  }
+  for (let i = 0; i < items.length; i++) {
+    const rest = [...items.slice(0, i), ...items.slice(i + 1)];
+    for (const tail of permutations(rest)) yield [items[i]!, ...tail];
+  }
+}
+
+/** Every order that respects priority: the product of each priority's permutations. */
+function* priorityOrders(groups: readonly AssignmentTarget[][]): Generator<AssignmentTarget[]> {
+  if (groups.length === 0) {
+    yield [];
+    return;
+  }
+  const [first, ...rest] = groups;
+  for (const head of permutations(first!)) {
+    for (const tail of priorityOrders(rest)) yield [...head, ...tail];
+  }
+}
+
+/**
+ * A deterministic sample of the legal assignments, for `legalIntents` and
+ * bots: `canonicalAssignment` first, then lethal concentrated in each other
+ * order that respects priority (any order inside one priority, 467.2.c.7),
+ * the leftover on the last unit of the order. Distinct, at most
+ * `MAX_ASSIGNMENT_CANDIDATES`, and every one legal (`isLegalAssignment`).
+ */
+export function assignmentCandidates(
+  total: number,
+  targets: readonly AssignmentTarget[],
+  limit: number = MAX_ASSIGNMENT_CANDIDATES,
+): Record<string, number>[] {
+  const canonical = canonicalAssignment(total, targets);
+  const result: Record<string, number>[] = [canonical];
+  const key = (assignment: Assignment) =>
+    JSON.stringify(Object.entries(assignment).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const seen = new Set([key(canonical)]);
+
+  const groups: AssignmentTarget[][] = [];
+  for (const target of inOrder(targets)) {
+    const group = groups.at(-1);
+    if (group && group[0]!.priority === target.priority) group.push(target);
+    else groups.push([target]);
+  }
+  let examined = 0;
+  for (const order of priorityOrders(groups)) {
+    if (result.length >= limit || ++examined > MAX_ORDERS_EXAMINED) break;
+    const candidate = concentrated(total, order);
+    const id = key(candidate);
+    if (seen.has(id) || !isLegalAssignment(total, targets, candidate).ok) continue;
+    seen.add(id);
+    result.push(candidate);
+  }
+  return result;
 }
