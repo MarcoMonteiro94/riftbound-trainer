@@ -20,7 +20,21 @@ export default defineConfig({
     baseURL,
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Every spec runs on both: the board is first-class on laptop and phone.
+  // Both use Chromium (the only browser CI installs); mobile is a Pixel 7 at 390x844.
+  projects: [
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "mobile",
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 390, height: 844 },
+      },
+    },
+  ],
   webServer: customBaseURL
     ? undefined
     : {

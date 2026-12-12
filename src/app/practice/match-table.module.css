@@ -1,0 +1,224 @@
+/* The match table. Phone first: the areas stack in reading order (opponent,
+   battlefields, you, hand, panel) and the page scrolls vertically. From 900px
+   the board fills the viewport with the panel beside it (DESIGN.md: the turn
+   log always visible beside the board). Tokens only. */
+
+.table {
+  max-width: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 100dvh;
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition: background-color var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .back:hover {
+    background-color: var(--color-tint-hover);
+  }
+}
+
+.back:active {
+  background-color: var(--color-tint-pressed);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+}
+
+.status {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.source {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* A player's row: their Base beside their runes. */
+.side {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.grow {
+  flex: 1 1 0;
+}
+
+.label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-text);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: var(--leading-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.empty {
+  color: var(--color-text-placeholder);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.battlefields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.battlefield {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: calc(var(--card-h-phone) + var(--space-12));
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-fill-1);
+}
+
+.battlefieldName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: var(--leading-title);
+}
+
+.hand {
+  min-height: calc(var(--card-h-phone) + var(--space-8));
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.panelSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.panelSection + .panelSection {
+  border-top: 1px solid var(--color-divider);
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: var(--leading-title);
+}
+
+@media (min-width: 900px) {
+  .table {
+    height: 100dvh;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    gap: var(--space-4);
+  }
+
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--log-panel);
+    gap: var(--space-4);
+  }
+
+  /* A short window scrolls the board, not the page. */
+  .field {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .battlefields {
+    flex: 1 1 auto;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+
+  .battlefield {
+    min-height: calc(var(--card-h) + var(--space-12));
+  }
+
+  .side .zone {
+    min-height: calc(var(--card-h) + var(--space-8));
+  }
+
+  .hand {
+    min-height: calc(var(--card-h) + var(--space-8));
+  }
+
+  .panel {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
