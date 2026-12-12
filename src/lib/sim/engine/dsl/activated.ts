@@ -33,19 +33,24 @@
  */
 
 import type { Draft } from "immer";
-import { assertPriority, finalizeOldest, type ChainContext } from "../chain";
+import { z } from "zod";
+import { assertPriority, finalizeOldest, type ChainContext, type EngineRules } from "../chain";
+import type { DecisionContinuation } from "../decision-kinds";
 import { markCleanup } from "../cleanup";
-import { InternalEngineError, type Reject } from "../errors";
-import { runFinalization } from "../finalize";
+import { InternalEngineError, rejecter, type Reject } from "../errors";
+import { finalizeOrAsk } from "../finalize";
+import { activateAbilityIntent, type IntentOf } from "../intents";
 import { timingOf } from "../keywords";
 import { PLAY_ABILITY, playTiming, timingAllows, type PlayAbilityPayload } from "../play";
 import type { Reducer } from "../reducers";
 import { activateRuneAbility } from "../rune-abilities";
 import type {
   CardDefinition,
+  CardDefinitionMap,
   CardInstance,
   CardInstanceId,
   Cost,
+  DecisionValue,
   GameEvent,
   GameState,
   Seat,
@@ -57,6 +62,7 @@ import { evaluateCondition, type EvalContext } from "./evaluate";
 import type { ExecutorFrame, StepEnv } from "./interpreter";
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
+import { targetSpecsOf } from "./targets";
 
 /** The step kind that Adds to the Rune Pool (430, the runes-and-Add issue defines it). */
 export const ADD_STEP_KIND = "add";
@@ -216,7 +222,48 @@ export const activateAbility: Reducer<"activateAbility"> = (
   draft,
   intent,
   { defs, rules, reject },
-) => {
+) => activateWithAnswers(draft, intent, {}, { defs, rules, reject }, true);
+
+/** The continuation of an activation waiting on a target choice: `resumeActivateAbility`. */
+export const ACTIVATE_CHOICES_CONTINUATION = "activateChoices";
+
+/** What an activation waiting on a choice keeps: the intent, the answers so far and the choice asked. */
+const activateChoicesSchema = z.object({
+  intent: activateAbilityIntent,
+  key: z.string(),
+  answers: z.record(
+    z.string(),
+    z.custom<DecisionValue>((value) => value !== undefined),
+  ),
+});
+
+/**
+ * Activates again with the new answer (like `resumePlayCard`): nothing but
+ * `decide` or `concede` happened since it was asked; only Priority, taken
+ * away while the decision waits (335), is not checked again.
+ */
+export const resumeActivateAbility: DecisionContinuation = (draft, answer, saved, ctx) => {
+  const parsed = activateChoicesSchema.safeParse(saved);
+  if (!parsed.success) throw new InternalEngineError("Malformed activation continuation");
+  const { intent, answers, key } = parsed.data;
+  ctx.events.push(
+    ...activateWithAnswers(
+      draft,
+      intent,
+      { ...answers, [key]: answer },
+      { defs: ctx.defs, rules: ctx.rules, reject: rejecter(intent) },
+      false,
+    ),
+  );
+};
+
+function activateWithAnswers(
+  draft: Draft<GameState>,
+  intent: IntentOf<"activateAbility">,
+  answers: Readonly<Record<string, DecisionValue>>,
+  { defs, rules, reject }: { defs: CardDefinitionMap; rules: EngineRules; reject: Reject },
+  checkPriority: boolean,
+): GameEvent[] {
   const { seat } = intent;
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   const act = findAbility(draft, intent.sourceId, intent.abilityId, defs, reject);
@@ -239,7 +286,7 @@ export const activateAbility: Reducer<"activateAbility"> = (
         `${draft.turn.phase} phase (381)`,
     );
   }
-  assertPriority(draft as GameState, seat, reject);
+  if (checkPriority) assertPriority(draft as GameState, seat, reject);
 
   const evalCtx: EvalContext = {
     defs,
@@ -275,7 +322,8 @@ export const activateAbility: Reducer<"activateAbility"> = (
     modes: [],
   };
 
-  const { events: paid } = runFinalization(
+  // 403.2–403.3: targets, asked before anything happens (`finalizeOrAsk`).
+  const outcome = finalizeOrAsk(
     draft,
     {
       item: {
@@ -312,11 +360,18 @@ export const activateAbility: Reducer<"activateAbility"> = (
         }
         return added;
       },
+      answers,
     },
     rules.finalization,
-    { defs, reject },
+    { defs, reject, rules },
+    targetSpecsOf(ability.effect).length > 0,
+    {
+      continuation: ACTIVATE_CHOICES_CONTINUATION,
+      saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,
+    },
   );
-  events.push(...paid);
+  if ("asked" in outcome) return outcome.asked;
+  events.push(...outcome.done.events);
   if (ability.limit !== undefined) markAbilityUsed(draft, source.id, ability.id);
 
   if (add) {
@@ -330,4 +385,4 @@ export const activateAbility: Reducer<"activateAbility"> = (
     }
   }
   return events;
-};
+}

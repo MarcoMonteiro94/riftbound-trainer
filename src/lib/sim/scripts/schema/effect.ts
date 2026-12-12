@@ -31,7 +31,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       timing: z.enum(["action", "reaction"]).optional(),
       types: z.array(z.enum(CARD_TYPES)).min(1).optional(),
     }),
-    z.strictObject({ kind: z.literal("untargetable") }),
+    z.strictObject({ kind: z.literal("untargetable"), by: z.literal("enemy").optional() }),
   ]),
 );
 

@@ -21,3 +21,4 @@ export * from "./interpreter";
 export * from "./steps/status";
 export * from "./steps/zones";
 export * from "./triggers";
+export * from "./targets";

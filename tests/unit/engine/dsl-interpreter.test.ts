@@ -11,6 +11,7 @@ import {
   runSteps,
   STEP_HANDLERS,
   STATUS_STEP_HANDLERS,
+  TARGET_STEP_HANDLERS,
   type CostPayer,
   type ExecutorFrame,
   type GameState,
@@ -125,6 +126,7 @@ describe("the executor's rules", () => {
     expect(Object.keys(STEP_HANDLERS)).toEqual([
       ...Object.keys(STATUS_STEP_HANDLERS),
       ...Object.keys(ZONE_STEP_HANDLERS),
+      ...Object.keys(TARGET_STEP_HANDLERS),
     ]);
     expect(Object.hasOwn(DEFAULT_RULES.stepHandlers, "testCounter")).toBe(false);
   });

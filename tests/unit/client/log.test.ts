@@ -116,6 +116,19 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     decision: "yesNo",
   },
   decided: { kind: "decided", id: decisionId("d1"), seat: "p1", decision: "yesNo" },
+  targeted: {
+    kind: "targeted",
+    seat: "p1",
+    item: chainItemId("i1"),
+    source: id("c901"),
+    targets: [id("c903"), id("c909")],
+  },
+  chainItemRemoved: {
+    kind: "chainItemRemoved",
+    seat: "p2",
+    item: chainItemId("i2"),
+    reason: "noLegalTargets",
+  },
   cleanup: { kind: "cleanup", special: "combat", reasons: ["phaseTransition"] },
   unitKilled: {
     kind: "unitKilled",
@@ -281,6 +294,8 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   mulligan: "You mulliganed 2 cards",
   decisionRequested: "You must make a decision",
   decided: "You decided",
+  targeted: "You chose a card and a card as targets",
+  chainItemRemoved: "Opponent's triggered ability left the chain: no legal targets",
   cleanup: "Combat Cleanup",
   unitKilled: "Opponent's unit died to lethal damage",
   battlefieldControlLost: "You lost control of a Battlefield",

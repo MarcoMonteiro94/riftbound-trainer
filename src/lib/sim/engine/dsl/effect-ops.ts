@@ -38,4 +38,10 @@ export type EffectOp =
       readonly timing?: "action" | "reaction";
       readonly types?: readonly CardType[];
     }
-  | { readonly kind: "untargetable" };
+  /**
+   * 756–758: the object cannot be chosen as a target (355.9.b). `by: "enemy"`:
+   * only by spells and abilities its controller's opponents control ("I can't
+   * be chosen by enemy spells and abilities", 757.1); without it, by none.
+   * Criteria ("all enemy units") still affect it (355.10.d).
+   */
+  | { readonly kind: "untargetable"; readonly by?: "enemy" };

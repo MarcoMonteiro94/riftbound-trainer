@@ -16,7 +16,7 @@
 
 import { InternalEngineError } from "../errors";
 import { hasKeyword } from "../keywords";
-import { mightForReference } from "../layers";
+import { allEffects, mightForReference } from "../layers";
 import { locationOf } from "../query";
 import type { EngineRules } from "../chain";
 import {
@@ -279,14 +279,47 @@ export function matchesFilter(
   return true;
 }
 
+/**
+ * 756–758: whether `ctx.controller`'s spells and abilities cannot choose
+ * `objectId` (an `untargetable` effect on it, 757). Only target choices read
+ * it: criteria still match the object (355.10.d).
+ */
+export function isUntargetable(
+  state: GameState,
+  objectId: CardInstanceId,
+  ctx: EvalContext,
+): boolean {
+  const instance = instanceOf(state, objectId);
+  if (!instance) return false;
+  const controller = controllerOfObject(state, instance, locateCard(state, objectId));
+  return allEffects(state, ctx.defs, ctx.rules.effectProviders).some(
+    (effect) =>
+      effect.target === objectId &&
+      effect.op.kind === "untargetable" &&
+      (effect.op.by === undefined || controller !== ctx.controller),
+  );
+}
+
+export interface MatchOptions {
+  /**
+   * The objects are candidates for a target choice (355.9): leave out the
+   * untargetable ones (758). Off by default: a criterion ("all enemy units")
+   * is not a choice (355.10.d).
+   */
+  readonly targeting?: boolean;
+}
+
 /** Every object matching `filter`, in the order of `state.cards`. */
 export function objectsMatching(
   state: GameState,
   filter: ObjectFilter,
   ctx: EvalContext,
+  options: MatchOptions = {},
 ): CardInstanceId[] {
-  return (Object.keys(state.cards) as CardInstanceId[]).filter((id) =>
-    matchesFilter(state, id, filter, ctx),
+  return (Object.keys(state.cards) as CardInstanceId[]).filter(
+    (id) =>
+      matchesFilter(state, id, filter, ctx) &&
+      !(options.targeting === true && isUntargetable(state, id, ctx)),
   );
 }
 

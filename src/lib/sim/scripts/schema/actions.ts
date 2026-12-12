@@ -2,6 +2,7 @@ import type { z } from "zod";
 
 import { STATUS_STEP_SCHEMAS } from "./steps/status";
 import { ZONE_STEP_SCHEMAS } from "./steps/zones";
+import { TARGET_STEP_SCHEMAS } from "./steps/targets";
 
 /**
  * Schemas of the action steps (draw, kill, buff…). Each issue that adds an
@@ -11,4 +12,5 @@ import { ZONE_STEP_SCHEMAS } from "./steps/zones";
 export const ACTION_STEP_SCHEMAS = [
   ...STATUS_STEP_SCHEMAS,
   ...ZONE_STEP_SCHEMAS,
+  ...TARGET_STEP_SCHEMAS,
 ] as const satisfies readonly z.ZodObject[];
