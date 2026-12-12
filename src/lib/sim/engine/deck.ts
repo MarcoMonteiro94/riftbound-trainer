@@ -23,8 +23,9 @@ import { moveCard } from "./zones";
  * The draw is performed as a replaceable `takeFromMainDeck` event (370), so
  * replacement effects see it first. Drawing from an empty Main Deck is the
  * Burn Out rule interceptor (432, 369.2; see `replacement.ts`), whose events
- * go to `events` when given. Phase 2 must check victory between Burn Outs
- * (432.3.c), not only at the next Cleanup.
+ * go to `events` when given. While the deck stays empty it burns out again,
+ * and those Burn Outs can end the game at once (432.3.c.1): callers check
+ * `status` after a draw.
  */
 export function drawCards(
   draft: Draft<GameState>,

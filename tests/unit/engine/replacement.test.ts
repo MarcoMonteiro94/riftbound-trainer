@@ -130,7 +130,9 @@ describe("Burn Out through the replacement pipeline (432, 369.2)", () => {
   const cases: [number, number, number][] = [];
   for (const deck of [0, 1, 2]) {
     for (const trash of [0, 1, 3]) {
-      for (const count of [1, 2, 4, 6]) cases.push([deck, trash, count]);
+      // Only draws the deck and the trash cover: past that, 432.3 repeats the
+      // Burn Out (burn-out-repeat.test.ts) where F1 gave one point per card.
+      for (const count of [1, 2, 4, 6]) if (count <= deck + trash) cases.push([deck, trash, count]);
     }
   }
 
@@ -168,7 +170,7 @@ describe("Burn Out through the replacement pipeline (432, 369.2)", () => {
     const { executed } = draw(deckAndTrash(1, 3), "p1", 3);
     expect(executed.map((e) => e.event)).toEqual([
       { kind: "takeFromMainDeck", seat: "p1", count: 1, to: "hand" },
-      { kind: "burnOut", seat: "p1" },
+      { kind: "burnOut", seat: "p1", first: true, rest: 2, to: "hand" },
       { kind: "takeFromMainDeck", seat: "p1", count: 2, to: "hand" },
     ]);
   });
@@ -295,7 +297,12 @@ describe("perform and 370.2", () => {
   it("events with no executor yet throw instead of being skipped", () => {
     expect(() =>
       produce(makeState(), (draft) => {
-        perform(draft, { kind: "gainPoints", seat: "p1", amount: 1 });
+        perform(draft, {
+          kind: "enterBoard",
+          card: "c1" as CardInstanceId,
+          exhausted: false,
+          location: { kind: "base", seat: "p1" },
+        });
       }),
     ).toThrow(InternalEngineError);
   });

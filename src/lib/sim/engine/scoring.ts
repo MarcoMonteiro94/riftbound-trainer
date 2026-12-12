@@ -88,6 +88,8 @@ export function score(
     ctx.events.push({ kind: "finalPointDenied", seat, battlefield });
     // 432: an empty Main Deck burns out as in any draw.
     drawCards(draft, seat, FINAL_POINT_DENIED_DRAW, ctx.events);
+    // 432.3.c.1, 196: a repeated Burn Out may have ended the game.
+    if (draft.status.kind === "finished") return;
   } else {
     ctx.events.push(...gainPoints(draft, seat, 1, method));
   }

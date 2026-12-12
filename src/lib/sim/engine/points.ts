@@ -25,8 +25,8 @@ function assertAmount(name: string, amount: number): void {
 /**
  * `seat` gains `amount` points (194.1). Returns the `pointsGained` event, or
  * nothing for 0. Victory is checked by the next Cleanup (323.1), not here.
- * `source` is the hook for replacement effects on gaining points (the
- * interceptor issue routes this through `perform`).
+ * `source` is what replacement effects on gaining points read; the Burn Out
+ * point goes through `perform` (a `gainPoints` event) so they can apply.
  */
 export function gainPoints(
   draft: Draft<GameState>,

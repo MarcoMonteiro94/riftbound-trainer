@@ -202,6 +202,8 @@ export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext): void
   const present = SEATS.filter((seat) => hasUnitsAt(draft as GameState, bf, seat));
   if (present.length === 1) {
     establishControl(draft, battlefield, present[0]!, ctx);
+    // 196: the Conquer's draw can end the game through Burn Out (432.3.c.1).
+    if (draft.status.kind === "finished") return;
     bf.contestedBy = null;
   }
   draft.showdown = null;

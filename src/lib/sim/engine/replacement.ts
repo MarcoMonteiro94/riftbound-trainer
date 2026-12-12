@@ -10,9 +10,9 @@
  * ## The pieces
  *
  * - `ReplaceableEvent`: what can be replaced. `takeFromMainDeck` (draws),
- *   `burnOut`, `dealDamage`, `kill` and `recall` are performed (the last three
- *   by `damage.ts`); `gainPoints` and `enterBoard` are the shapes the points
- *   and card-script (Phase 3) issues fill in.
+ *   `burnOut`, `gainPoints` (only the Burn Out point so far), `dealDamage`,
+ *   `kill` and `recall` are performed (the last three by `damage.ts`);
+ *   `enterBoard` is the shape the card-script issues (Phase 3) fill in.
  * - `ReplacementEffect`: one active interceptor in `GameState.replacements`,
  *   plain data. Its `kind` names an entry of `REPLACEMENT_KINDS`, which holds
  *   the behavior (`applies`, `replace`), like decision kinds and chain item
@@ -51,7 +51,7 @@
 import type { Draft } from "immer";
 import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
-import { gainPoints } from "./points";
+import { gainPoints, victoryWinner, winGame, type PointSource } from "./points";
 import { shuffle } from "./rng";
 import {
   opponentOf,
@@ -80,8 +80,22 @@ export type ReplaceableEvent =
       readonly count: number;
       readonly to: TakeDestination;
     }
-  /** 432.2.b–c: `seat` burns out. Produced by the Burn Out rule interceptor. */
-  | { readonly kind: "burnOut"; readonly seat: Seat }
+  /**
+   * 432.2.b–c: `seat` burns out. Produced by the Burn Out rule interceptor.
+   * The first Burn Out of an action carries what is left of it (432.2.d):
+   * `rest` more cards to take to `to`. Executing it recycles the trash, gives
+   * the point and then completes the action from the state it left, burning
+   * out again (`first: false`) while the Main Deck stays empty (432.3).
+   */
+  | {
+      readonly kind: "burnOut";
+      readonly seat: Seat;
+      readonly first: true;
+      readonly rest: number;
+      readonly to: TakeDestination;
+    }
+  /** 432.3: a further Burn Out of the same action; its point cannot be replaced (432.3.b). */
+  | { readonly kind: "burnOut"; readonly seat: Seat; readonly first: false }
   /**
    * Deal `amount` damage to unit `target` (418), marked by `responsible`
    * (142.3.a). An amount below 1 after the replacements is not dealt (438.4).
@@ -103,8 +117,17 @@ export type ReplaceableEvent =
     }
   /** Recall `card` to its controller's Base (459.1); what "would die, recall instead" produces. */
   | { readonly kind: "recall"; readonly card: CardInstanceId }
-  /** `seat` gains `amount` points (194.1). Performed by the points issue. */
-  | { readonly kind: "gainPoints"; readonly seat: Seat; readonly amount: number }
+  /**
+   * `seat` gains `amount` points (194.1). `irreplaceable`: no replacement
+   * applies to it (432.3.b); `perform` executes it as it is.
+   */
+  | {
+      readonly kind: "gainPoints";
+      readonly seat: Seat;
+      readonly amount: number;
+      readonly source: PointSource;
+      readonly irreplaceable?: boolean;
+    }
   /** `card` enters the board at `location`, exhausted or ready. Phase 3. */
   | {
       readonly kind: "enterBoard";
@@ -231,9 +254,18 @@ function performChain(
   applied: ReadonlySet<string>,
   executed: ExecutedEvent[],
 ): void {
-  const effect = chooseReplacement(draft, event, applied);
+  // 196: once the game is over nothing else happens; the rest of the
+  // action that ended it (a Burn Out win, 432.3.c.1) is abandoned.
+  if (draft.status.kind === "finished") return;
+  const effect =
+    event.kind === "gainPoints" && event.irreplaceable === true
+      ? undefined
+      : chooseReplacement(draft, event, applied);
   if (effect === undefined) {
     executed.push({ event, cards: execute(draft, event, ctx) });
+    if (event.kind === "burnOut" && event.first) {
+      completeAfterBurnOut(draft, event, ctx, applied, executed);
+    }
     return;
   }
   if (applied.size >= MAX_REPLACEMENT_DEPTH) {
@@ -308,7 +340,7 @@ function execute(
     case "takeFromMainDeck":
       return takeFromMainDeck(draft, event.seat, event.count, event.to);
     case "burnOut":
-      ctx.events?.push(...burnOut(draft, event.seat));
+      burnOut(draft, event.seat, event.first, ctx);
       return [];
     case "dealDamage": {
       const { target, amount, source, responsible, combat } = event;
@@ -324,6 +356,8 @@ function execute(
     case "recall":
       return executeRecall(draft, event.card, ctx.events);
     case "gainPoints":
+      ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
+      return [];
     case "enterBoard":
       throw new InternalEngineError(`perform: ${event.kind} is not performed yet`);
   }
@@ -349,11 +383,13 @@ function takeFromMainDeck(
  * 432.2.b–c: recycle the trash into the Main Deck in random order, then the
  * opponent gains 1 point (in a 1v1 the only opponent, so no decision). The
  * trash goes as a whole (432.2.b); a rune in it would belong in the Rune Deck
- * (417.1.b), but nothing puts one there yet. The point goes through
- * `gainPoints` directly, not yet as a performed `gainPoints` event. Returns the
- * `burnOut` event and the point's `pointsGained`.
+ * (417.1.b), but nothing puts one there yet. The point is a performed
+ * `gainPoints`: replaceable for the first Burn Out of the action, not for the
+ * ones after it (432.3.b), which also win the game at once when they take the
+ * opponent to the Victory Score with more points than every other player
+ * (432.3.c, 432.3.c.1). The first one's point waits for the Cleanup (323.1).
  */
-function burnOut(draft: Draft<GameState>, seat: Seat): GameEvent[] {
+function burnOut(draft: Draft<GameState>, seat: Seat, first: boolean, ctx: PerformContext): void {
   const trash = [...draft.players[seat].trash];
   let order = trash;
   if (trash.length > 1) {
@@ -363,10 +399,55 @@ function burnOut(draft: Draft<GameState>, seat: Seat): GameEvent[] {
   }
   for (const id of order) moveCard(draft, id, { zone: "mainDeck", seat, position: "bottom" });
   const pointTo = opponentOf(seat);
-  return [
-    { kind: "burnOut", seat, recycled: trash.length, pointTo },
-    ...gainPoints(draft, pointTo, 1, "burnOut"),
-  ];
+  ctx.events?.push({ kind: "burnOut", seat, recycled: trash.length, pointTo });
+  perform(
+    draft,
+    { kind: "gainPoints", seat: pointTo, amount: 1, source: "burnOut", irreplaceable: !first },
+    ctx,
+  );
+  if (!first && draft.status.kind !== "finished" && victoryWinner(draft) === pointTo) {
+    const ended = winGame(draft, pointTo, "victory");
+    ctx.events?.push(ended);
+  }
+}
+
+/**
+ * 432.2.d, 432.3: complete the action after its first Burn Out, from the
+ * state the Burn Out left (so an effect that changed the deck or the trash in
+ * between is seen). While cards are left to take: take what the Main Deck
+ * holds; when it is empty, burn out again. Runs in the chain of the first
+ * Burn Out, so neither the Burn Out rule nor any replacement already applied
+ * applies to these pieces again (370.2). Stops when the game ends
+ * (432.3.a). Each further Burn Out gives the opponent a point, so the
+ * opponent reaches the Victory Score within `victoryScore + 1` of them;
+ * more is an engine bug.
+ */
+function completeAfterBurnOut(
+  draft: Draft<GameState>,
+  event: Extract<ReplaceableEvent, { kind: "burnOut"; first: true }>,
+  ctx: PerformContext,
+  chain: ReadonlySet<string>,
+  executed: ExecutedEvent[],
+): void {
+  const { seat, to } = event;
+  let rest = event.rest;
+  let repeats = 0;
+  while (rest > 0 && draft.status.kind !== "finished") {
+    const inDeck = draft.players[seat].mainDeck.length;
+    if (inDeck > 0) {
+      const count = Math.min(rest, inDeck);
+      performChain(draft, { kind: "takeFromMainDeck", seat, count, to }, ctx, chain, executed);
+      rest -= count;
+      continue;
+    }
+    repeats += 1;
+    if (repeats > draft.victoryScore + 1) {
+      throw new InternalEngineError(
+        `Burn Out repeated ${repeats} times for ${seat} with no winner (432.3.a)`,
+      );
+    }
+    performChain(draft, { kind: "burnOut", seat, first: false }, ctx, chain, executed);
+  }
 }
 
 /* ---------------------------------------------------------------- */
@@ -377,25 +458,15 @@ const BURN_OUT_KIND = "rule:burnOut";
 
 /**
  * Burn Out (432, 369.2): taking more cards to the hand than the Main Deck
- * holds becomes "take what there is" (432.1.a), the Burn Out (432.2.b–c) and
- * "take the rest" (432.2.d) from the recycled deck.
+ * holds becomes "take what there is" (432.1.a) and the Burn Out
+ * (432.2.b–c), which carries the rest of the take and completes it once it
+ * has happened (432.2.d, `completeAfterBurnOut`): the rest is planned from the
+ * state after the Burn Out, not before. While the deck stays empty the action
+ * burns out again (432.3), each further point irreplaceable (432.3.b) and
+ * winning at once (432.3.c); the game's end abandons the action.
  *
- * 432.3: while the deck stays empty, every further card burns out again, one
- * point each (the victory check between them, 432.3.c, is its own issue). The
- * rest cannot burn out through this same interceptor (370.2), so it is split
- * here, from the state: after the Burn Out the deck holds the whole trash
- * (T cards), the rest takes min(rest, T) and each card left after that burns
- * out again with nothing to recycle. With T = 0 the first missing card is not
- * taken at all.
- *
- * Only draws for now: "put into trash" from the Main Deck (432.1.b) adds to
- * the trash it recycles, so it needs its own split (out of scope).
- *
- * Phase 3 caveats: the split is planned from the state before its pieces run,
- * and Burn Out cannot apply again to its own pieces (370.2). An effect that
- * replaces one of the pieces (sends a card to the trash, grows a take past
- * the deck) leaves the draw short with no further Burn Out. The 432.3 issue
- * should plan the rest at the executed `burnOut` instead.
+ * Only draws for now: "put into trash" from the Main Deck (432.1.b) is out of
+ * scope.
  */
 registerReplacementKind(BURN_OUT_KIND, {
   applies: (event, state) =>
@@ -406,16 +477,9 @@ registerReplacementKind(BURN_OUT_KIND, {
     if (event.kind !== "takeFromMainDeck") return [event];
     const { seat, to } = event;
     const available = state.players[seat].mainDeck.length;
-    const rest = event.count - available;
-    const afterBurnOut = Math.min(rest, state.players[seat].trash.length);
-    const repeats = rest - Math.max(afterBurnOut, 1);
     const instead: ReplaceableEvent[] = [];
     if (available > 0) instead.push({ kind: "takeFromMainDeck", seat, count: available, to });
-    instead.push({ kind: "burnOut", seat });
-    if (afterBurnOut > 0) {
-      instead.push({ kind: "takeFromMainDeck", seat, count: afterBurnOut, to });
-    }
-    for (let i = 0; i < repeats; i++) instead.push({ kind: "burnOut", seat });
+    instead.push({ kind: "burnOut", seat, first: true, rest: event.count - available, to });
     return instead;
   },
 });
