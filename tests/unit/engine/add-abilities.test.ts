@@ -124,6 +124,29 @@ const DEFS: CardDefinitionMap = {
       effect: { kind: "draw", amount: 1 } as Step,
     },
   ]),
+  // "Pay any amount of Energy: Draw that many." An amount chosen in the cost itself is not modelled.
+  payAnyCostGear: gear("payAnyCostGear", [
+    {
+      id: "draw",
+      kind: "activated",
+      cost: { payAny: { of: "energy", bind: "paid" } },
+      effect: { kind: "draw", amount: { bound: "paid" } } as Step,
+    },
+  ]),
+  // "[E]: You may pay any amount of Power to Add that much [A]": Power amounts are not modelled.
+  powerHenge: gear("powerHenge", [
+    {
+      id: "add",
+      kind: "activated",
+      keywords: REACTION,
+      cost: { exhaustSelf: true },
+      effect: {
+        kind: "payToDo",
+        cost: { payAny: { of: "power", bind: "paid" } },
+        step: { kind: "add", universal: { bound: "paid" } },
+      },
+    },
+  ]),
   // A {0, [R]} unit.
   furyUnit: { ...BASE_DEFS.unit!, id: "furyUnit", energyCost: 0, powerCost: ["fury"] },
   // A {1} unit.
@@ -518,5 +541,66 @@ describe("Ancient Henge: 'Pay any amount of Energy to Add that much [A]' (204.3)
         payWith: [{ sourceId: ids[1]!, abilityId: "add" }],
       }),
     ).toBe("invalid_intent");
+  });
+
+  it("on a Closed chain, gives Priority and the passes back as they were (430.2)", () => {
+    const { state, ids } = setup([
+      { defId: "plainSpell", seat: "p1", zone: "hand" },
+      { defId: "henge", seat: "p2", zone: "base" },
+    ]);
+    const closed = produce(
+      pass(apply(state, { type: "playCard", seat: "p1", cardId: ids[0]! }), "p1"),
+      (draft) => {
+        draft.runePools.p2.energy = 3;
+      },
+    );
+    expect(closed.chain).toMatchObject({ priority: "p2", passes: ["p1"] });
+    const asked = apply(closed, {
+      type: "activateAbility",
+      seat: "p2",
+      sourceId: ids[1]!,
+      abilityId: "add",
+    });
+    const done = apply(asked, {
+      type: "decide",
+      seat: "p2",
+      decisionId: asked.pendingDecision!.id,
+      answer: 2,
+    });
+    expect(done.runePools.p2).toMatchObject({ energy: 1, universal: 2 });
+    expect(done.chain.items.map((item) => item.id)).toEqual(
+      closed.chain.items.map((item) => item.id),
+    );
+    expect(done.chain).toMatchObject({ priority: "p2", passes: ["p1"] });
+  });
+
+  it("an activation cost of 'any amount' is still refused, never paid as 0", () => {
+    const { state, ids } = setup([{ defId: "payAnyCostGear", seat: "p1", zone: "base" }]);
+    const funded = produce(state, (draft) => {
+      draft.runePools.p1.energy = 3;
+    });
+    expect(
+      rejection(funded, {
+        type: "activateAbility",
+        seat: "p1",
+        sourceId: ids[0]!,
+        abilityId: "draw",
+      }),
+    ).toBe("cannot_pay_cost");
+  });
+
+  it("'any amount of Power' is not offered: the instruction is skipped", () => {
+    const { state, ids } = setup([{ defId: "powerHenge", seat: "p1", zone: "base" }]);
+    const funded = produce(state, (draft) => {
+      draft.runePools.p1.power.fury = 2;
+    });
+    const next = apply(funded, {
+      type: "activateAbility",
+      seat: "p1",
+      sourceId: ids[0]!,
+      abilityId: "add",
+    });
+    expect(next.pendingDecision).toBeNull();
+    expect(next.runePools.p1).toMatchObject({ universal: 0, power: { fury: 2 } });
   });
 });

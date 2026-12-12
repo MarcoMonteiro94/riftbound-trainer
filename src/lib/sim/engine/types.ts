@@ -342,6 +342,12 @@ export interface ChainItem {
    * for a card played or an ability activated.
    */
   readonly origin?: ChainItemOrigin;
+  /**
+   * For an Add ability (430.2) whose effect waits on a decision: the Priority
+   * and the passes in sequence when it was activated, given back when it
+   * finishes resolving, since an Add never changes them.
+   */
+  readonly addRestore?: { readonly priority: Seat | null; readonly passes: readonly Seat[] };
 }
 
 /** 346.1: the ways an item gets on the chain that do not pass Focus when it closes. */

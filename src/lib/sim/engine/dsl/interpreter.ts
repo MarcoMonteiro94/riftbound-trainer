@@ -536,15 +536,17 @@ function execute(
       // 204.3: paying is the condition for doing; with no way to pay, nothing is done.
       const { cost } = step as PayToDoStep;
       const env = envOf(run, ctx);
-      if (!ctx.rules.costPayer.canPay(draft as GameState, cost, run.frame.controller, env)) {
-        run.did = false;
-        return true;
-      }
+      const payer = ctx.rules.costPayer;
       const max =
         cost.payAny === undefined
           ? null
-          : (ctx.rules.costPayer.maxAny?.(draft as GameState, cost, run.frame.controller, env) ??
-            null);
+          : (payer.maxAny?.(draft as GameState, cost, run.frame.controller, env) ?? null);
+      // With a chosen amount, the rest of the cost must be payable on its own.
+      const due = max === null ? cost : withPaidAny(cost, 0);
+      if (!payer.canPay(draft as GameState, due, run.frame.controller, env)) {
+        run.did = false;
+        return true;
+      }
       if (max !== null) {
         // "Pay any amount": the controller names it (0 included).
         return ask(

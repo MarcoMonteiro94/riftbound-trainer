@@ -369,7 +369,7 @@ function activateWithAnswers(
         payload: { type: PLAY_ABILITY, defId: def.id } satisfies PlayAbilityPayload,
         abilityId: ability.id,
         frame,
-        ...(add ? { origin: "add" as const } : {}),
+        ...(add ? { origin: "add" as const, addRestore: before } : {}),
       },
       baseCost: poolCost(baseCost),
       domains: def.domains,
@@ -421,8 +421,8 @@ function activateWithAnswers(
 
   if (add) {
     // 401.2, 430.2: it resolves now, and Priority does not change hands. An
-    // Add effect that stopped on a decision would leave them to the chain;
-    // no Add step asks one.
+    // Add effect that stops on a decision ("pay any amount", 204.3) gets them
+    // back from its item's `addRestore` when it ends (`settleChain`).
     finalizeOldest(draft, ctx);
     if (!draft.resolving) {
       draft.chain.priority = before.priority;

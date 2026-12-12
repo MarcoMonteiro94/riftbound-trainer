@@ -127,10 +127,14 @@ export const RESOURCE_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Obj
 /*  Paying from the Rune Pool                                       */
 /* ---------------------------------------------------------------- */
 
-/** The cost without its Energy, Power and `payAny`, for the next payer. */
+/**
+ * The cost without its Energy and Power, for the next payer. A `payAny`
+ * stays: an amount nobody chose (outside `maxAny`'s question, or of Power)
+ * is not this payer's, so the base refuses it.
+ */
 function nonPool(cost: CostExpr): CostExpr {
   return Object.fromEntries(
-    Object.entries(cost).filter(([key]) => key !== "energy" && key !== "power" && key !== "payAny"),
+    Object.entries(cost).filter(([key]) => key !== "energy" && key !== "power"),
   ) as CostExpr;
 }
 
@@ -161,8 +165,7 @@ export function withPoolCosts(base: CostPayer): CostPayer {
         throw new InternalEngineError(`${payer} cannot pay ${JSON.stringify(cost)} from the pool`);
       }
       draft.runePools[payer] = left;
-      base.pay(draft, nonPool(cost), payer, env);
-      return 0;
+      return base.pay(draft, nonPool(cost), payer, env);
     },
     maxAny: (state, cost, payer, env) => {
       if (cost.payAny?.of !== "energy") return null;
