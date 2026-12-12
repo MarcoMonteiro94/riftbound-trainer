@@ -328,14 +328,31 @@ describe("requestDecision edge cases", () => {
     expect(answered).toEqual(["1+2", "0+0"]);
   });
 
-  it("refuses to let the turn walk go on past a decision (not supported yet)", () => {
+  it("pauses the turn walk on a decision of its Cleanups and resumes it once answered", () => {
+    let asked = false;
     vi.spyOn(STEPS, "startCombat").mockImplementation((draft, ctx) => {
-      if (draft.turn.phase !== "main") requestDecision(draft, "p1", "fakePick", ["a", "b"], ctx);
+      if (draft.turn.phase === "main" || asked) return false;
+      asked = true;
+      requestDecision(draft, "p1", "fakePick", ["a", "b"], ctx);
       return false;
     });
-    expect(() => applyIntent(makeState(), { type: "endTurn", seat: "p1" }, DEFS, RULES)).toThrow(
-      InternalEngineError,
+    const { state } = applyIntent(makeState(), { type: "endTurn", seat: "p1" }, DEFS, RULES);
+    expect(state.pendingDecision).toMatchObject({ seat: "p1", kind: "fakePick" });
+    expect(state.turn).toMatchObject({ number: 1, turnPlayer: "p1" });
+    expect(state.turn.phase).not.toBe("main");
+    expect(state.chain.priority).toBeNull();
+
+    const decision = state.pendingDecision!;
+    const { state: next } = applyIntent(
+      state,
+      { type: "decide", seat: "p1", decisionId: decision.id, answer: "b" },
+      DEFS,
+      RULES,
     );
+    expect(answered).toEqual(["b"]);
+    expect(next.turn).toMatchObject({ number: 2, turnPlayer: "p2", phase: "main" });
+    expect(next.turn.walk).toBeUndefined();
+    expect(next.chain.priority).toBe("p2");
   });
 });
 

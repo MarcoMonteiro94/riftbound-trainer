@@ -43,6 +43,7 @@ import type { ScoringRules } from "./scoring";
 import type { ShowdownRules } from "./showdown";
 import type { StandardMoveRule } from "./standard-move";
 import { passFocusOn } from "./showdown";
+import { advanceTurnWalk, noteFinalizedDuringWalk } from "./turn";
 import {
   opponentOf,
   SEATS,
@@ -492,11 +493,18 @@ function settleStep(draft: Draft<GameState>, ctx: ChainContext): boolean {
   // 334–336, 383.3: triggers go on the chain before anyone gains Priority.
   if (flushTriggers(draft, ctx)) return true;
   const oldest = draft.chain.items.find((item) => item.status === "pending");
-  if (!oldest) return false;
+  if (!oldest) {
+    // 334–336: the turn walk goes on only once its step's chain is gone.
+    if (draft.chain.items.length > 0 || draft.pendingTasks.length > 0) return false;
+    return advanceTurnWalk(draft, ctx);
+  }
   const ready = handlerFor(oldest, ctx).prepare?.(draft, snapshot(oldest), ctx) ?? "ready";
   if (ready === "waiting") return true;
   const finalized = finalizeOldest(draft, ctx);
-  if (finalized !== null) releasePlayEffects(draft, finalized);
+  if (finalized !== null) {
+    releasePlayEffects(draft, finalized);
+    noteFinalizedDuringWalk(draft);
+  }
   return true;
 }
 

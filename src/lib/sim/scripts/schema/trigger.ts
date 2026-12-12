@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { GameEventKind, TriggerCondition } from "@/lib/sim/engine";
+import { GAME_PHASES, type GameEventKind, type TriggerCondition } from "@/lib/sim/engine";
 
 import { conditionSchema } from "./condition";
 import { objectFilterSchema } from "./filter";
@@ -76,5 +76,7 @@ export const triggerConditionSchema = z.strictObject({
   role: z.enum(["attacker", "defender"]).optional(),
   player: z.enum(["you", "opponent"]).optional(),
   method: z.enum(["conquer", "hold"]).optional(),
+  phase: z.enum(GAME_PHASES).optional(),
+  step: z.enum(["beginning", "scoring", "ending", "expiration"]).optional(),
   condition: z.lazy(() => conditionSchema).optional(),
 }) satisfies z.ZodType<TriggerCondition>;

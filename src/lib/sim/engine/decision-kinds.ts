@@ -40,13 +40,16 @@ import {
   type ResumeContext,
 } from "./decisions";
 import { InternalEngineError } from "./errors";
-import type {
-  DecisionData,
-  DecisionOption,
-  DecisionValue,
-  GameState,
-  PendingDecision,
-  Seat,
+import {
+  DOMAINS,
+  type Cost,
+  type DecisionData,
+  type DecisionOption,
+  type DecisionValue,
+  type Domain,
+  type GameState,
+  type PendingDecision,
+  type Seat,
 } from "./types";
 
 /**
@@ -364,6 +367,31 @@ export const distribute: DecisionKind<Distribution> = Object.freeze<DecisionKind
 });
 
 /* ---------------------------------------------------------------- */
+/*  A decision that pays a cost (383.3.b, 430.3)                    */
+/* ---------------------------------------------------------------- */
+
+/** A Rune Pool cost a "yes" pays, and the domains its [C] symbols are paid with. */
+export interface PaidCost {
+  readonly cost: Cost;
+  readonly domains: readonly Domain[];
+}
+
+const paidCostSchema = z.object({
+  cost: z.object({ energy: z.number().int().min(0), power: z.array(z.string()) }),
+  domains: z.array(z.enum(DOMAINS)),
+});
+
+/**
+ * The cost a "yes" to `decision` pays (public: it is printed on the card), or
+ * null when answering pays nothing.
+ */
+export function paidCostOf(decision: PendingDecision): PaidCost | null {
+  if (decision.kind !== "yesNo") return null;
+  const parsed = paidCostSchema.safeParse(decision.params);
+  return parsed.success ? (parsed.data as PaidCost) : null;
+}
+
+/* ---------------------------------------------------------------- */
 /*  Asking                                                          */
 /* ---------------------------------------------------------------- */
 
@@ -379,7 +407,15 @@ export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.
 
 /** A request of one of the F3 kinds, as the DSL executor makes it. */
 export type DecisionRequest =
-  | { readonly kind: "yesNo"; readonly yesViable: boolean }
+  | {
+      readonly kind: "yesNo";
+      readonly yesViable: boolean;
+      /**
+       * "Yes" pays this Rune Pool cost (383.3.b): the answer may activate
+       * rune Add abilities to pay it (430.3, `decide`'s `payWith`).
+       */
+      readonly pays?: PaidCost;
+    }
   | {
       readonly kind: "chooseObjects";
       readonly options: readonly string[];
@@ -402,7 +438,16 @@ function optionsAndParams(request: DecisionRequest): {
 } {
   switch (request.kind) {
     case "yesNo":
-      return { options: request.yesViable ? [true, false] : [false], params: {} };
+      return {
+        options: request.yesViable ? [true, false] : [false],
+        params:
+          request.pays === undefined
+            ? {}
+            : {
+                cost: { energy: request.pays.cost.energy, power: [...request.pays.cost.power] },
+                domains: [...request.pays.domains],
+              },
+      };
     case "chooseObjects":
       return { options: [...request.options], params: { min: request.min, max: request.max } };
     case "chooseMode":
