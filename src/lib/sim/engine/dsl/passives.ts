@@ -1,0 +1,243 @@
+/**
+ * Passive abilities (363–366): statements of fact that hold while their
+ * condition does. `passiveEffects` walks the objects, keeps the passives that
+ * are active now and turns their effects into `ContinuousEffect`s. It is the
+ * built-in provider of `EFFECT_PROVIDERS` (#24), so keywords, Might and,
+ * later, costs and permissions see a passive without knowing where it came
+ * from. Nothing is stored: every read derives the effects from the state.
+ *
+ * A passive is active when (365–366, 386.3, 720–725):
+ * - its source is in the zone it works in: the board by default (365.1), or
+ *   the zone its text names (`zone`, 366.1: "play me only…", Undying Legion
+ *   in the trash). A passive that only changes its own card's cost works in
+ *   every zone the card can be played from (366.2, 366.2.a): the hand, the
+ *   Champion Zone and the chain while the card is being played, plus the zone
+ *   it names. A facedown card's text is hidden, so its passives are not;
+ * - its text is not Inactive (`isInactive`);
+ * - a limited one ("once each turn", "N times each turn") was applied fewer
+ *   times this turn than its limit (`GameState.abilityUses`); "on each of
+ *   your turns" also needs it to be its controller's turn;
+ * - its condition ("if", "while", 364.3.a) holds now.
+ *
+ * Timestamps (482): an effect carries its source's (`CardInstance.timestamp`,
+ * given when the object came to be: for a permanent, when it entered the
+ * board, 359.2.a). Ties go by printed order (ability, then effect), then by
+ * target; the setup's objects come before everything (-1). 482.1 makes
+ * timestamps relative, so only the order matters, and only inside a layer.
+ *
+ * Conditions and filters are read with the stored effects only, not the
+ * passives themselves: a passive that reads keywords or Might of the objects
+ * passives change would otherwise call itself forever. Ordering passives by
+ * their dependencies (481.2) is the extension point for that.
+ *
+ * Replacement effects in passives (368.1) are not here: they are
+ * `GameState.replacements`.
+ */
+
+import type { Draft } from "immer";
+import { InternalEngineError } from "../errors";
+import { allEffects, layerOf, type EffectProvider } from "../layers";
+import {
+  opponentOf,
+  type CardDefinitionMap,
+  type CardInstance,
+  type CardInstanceId,
+  type ContinuousEffect,
+  type GameState,
+  type Seat,
+} from "../types";
+import { locateCard, type CardLocation } from "../zones";
+import type { AbilityZone, PassiveAbility } from "./ability";
+import type { EffectSpec } from "./effect";
+import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
+
+/** The timestamp of an object of the setup: older than any given one. */
+const SETUP_TIMESTAMP = -1;
+
+/** The key of an ability's use counter in `GameState.abilityUses`. */
+export function abilityUseKey(sourceId: CardInstanceId, abilityId: string): string {
+  return `${sourceId}:${abilityId}`;
+}
+
+/** How many times `abilityId` of `sourceId` was applied this turn (386.3). */
+export function abilityUses(state: GameState, sourceId: CardInstanceId, abilityId: string): number {
+  const key = abilityUseKey(sourceId, abilityId);
+  return Object.hasOwn(state.abilityUses, key) ? state.abilityUses[key]! : 0;
+}
+
+/**
+ * Record that a limited ability was applied once more this turn (386.3). A
+ * "once each turn" passive leaves `passiveEffects` after this until the next
+ * turn starts, when `beginTurn` empties the counters.
+ */
+export function markAbilityUsed(
+  draft: Draft<GameState>,
+  sourceId: CardInstanceId,
+  abilityId: string,
+): void {
+  const key = abilityUseKey(sourceId, abilityId);
+  draft.abilityUses[key] = abilityUses(draft as GameState, sourceId, abilityId) + 1;
+}
+
+/**
+ * 720–725, 135.4: whether `objectId`'s rules text is Inactive, so it makes no
+ * effect. The text of an attached card is Inactive (135.4); nothing can be
+ * attached yet (the Equipment issue adds it), so no object is Inactive.
+ */
+export function isInactive(state: GameState, objectId: CardInstanceId): boolean {
+  // Attachment (Equipment) is not modelled yet, so nothing is attached.
+  void state;
+  void objectId;
+  return false;
+}
+
+/** A permanent at a Location, a legend in the Legend Zone, a battlefield in play (107). */
+function onBoard(where: CardLocation): boolean {
+  return (
+    where.zone === "base" ||
+    where.zone === "battlefield" ||
+    where.zone === "legendZone" ||
+    where.zone === "battlefieldCard"
+  );
+}
+
+/** The card is on the chain still being played (Pending), when its cost is set (356). */
+function beingPlayed(state: GameState, id: CardInstanceId): boolean {
+  return state.chain.items.some(
+    (item) => item.kind === "card" && item.sourceId === id && item.status === "pending",
+  );
+}
+
+function inZone(where: CardLocation, zone: AbilityZone): boolean {
+  return zone === "board" ? onBoard(where) : where.zone === zone;
+}
+
+/** 366.2: the passive only changes the cost of its own card ("I cost [2] less"). */
+function changesOwnCost(ability: PassiveAbility): boolean {
+  return ability.effects.every(
+    (effect) => effect.affects === "self" && effect.op.kind === "modifyCost",
+  );
+}
+
+/** Whether `ability` works where its source is now (365.1, 366.1, 366.2.a). */
+function worksHere(
+  state: GameState,
+  id: CardInstanceId,
+  where: CardLocation,
+  ability: PassiveAbility,
+): boolean {
+  if (where.zone === "facedown") return false;
+  if (changesOwnCost(ability)) {
+    // 366.2.a: every zone the card can be played from, and the one it names.
+    if (where.zone === "hand" || where.zone === "championZone") return true;
+    if (where.zone === "chain") return beingPlayed(state, id);
+    return ability.zone !== undefined && ability.zone !== "board" && where.zone === ability.zone;
+  }
+  return inZone(where, ability.zone ?? "board");
+}
+
+/** Within its limit this turn (386.3); "on each of your turns" only on its controller's. */
+function withinLimit(state: GameState, instance: CardInstance, ability: PassiveAbility): boolean {
+  const { limit } = ability;
+  if (limit === undefined) return true;
+  if (limit.per === "yourTurn" && state.turn.turnPlayer !== instance.controller) return false;
+  return abilityUses(state, instance.id, ability.id) < limit.times;
+}
+
+/** What an effect spec of a passive affects now, in a stable order. */
+function targetsOf(
+  state: GameState,
+  spec: EffectSpec,
+  ctx: EvalContext,
+  order: (a: CardInstanceId, b: CardInstanceId) => number,
+): (CardInstanceId | Seat)[] {
+  const { affects } = spec;
+  if (affects === "self") return [ctx.source!];
+  if ("player" in affects) {
+    if (layerOf(spec.op) !== null) {
+      throw new InternalEngineError(
+        `Passive of ${ctx.source}: ${spec.op.kind} cannot affect a player`,
+      );
+    }
+    return [affects.player === "you" ? ctx.controller : opponentOf(ctx.controller)];
+  }
+  if ("bound" in affects) {
+    throw new InternalEngineError(`Passive of ${ctx.source}: nothing is bound in a passive`);
+  }
+  return objectsMatching(state, affects, ctx).sort(order);
+}
+
+const pad = (n: number) => String(n).padStart(3, "0");
+
+/**
+ * The continuous effects of every active passive ability (363–366), ordered
+ * by timestamp, then printed order, then target. Pure; the provider of
+ * `EFFECT_PROVIDERS`.
+ */
+export const passiveEffects: EffectProvider = (state, defs) => {
+  const timestampOf = (id: CardInstanceId) => state.cards[id]!.timestamp ?? SETUP_TIMESTAMP;
+  const numberOf = (id: CardInstanceId) => Number(id.slice(1));
+  const order = (a: CardInstanceId, b: CardInstanceId) =>
+    timestampOf(a) - timestampOf(b) || numberOf(a) - numberOf(b) || (a < b ? -1 : a > b ? 1 : 0);
+
+  const effects: ContinuousEffect[] = [];
+  const sources = (Object.keys(state.cards) as CardInstanceId[]).sort(order);
+  for (const id of sources) {
+    const instance = state.cards[id]!;
+    const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
+    if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
+    const passives = (def.abilities ?? [])
+      .map((ability, index) => ({ ability, index }))
+      .filter(
+        (entry): entry is { ability: PassiveAbility; index: number } =>
+          entry.ability.kind === "passive",
+      );
+    if (passives.length === 0) continue;
+    const where = locateCard(state, id);
+    if (where === null || isInactive(state, id)) continue;
+
+    // The stored effects only: see the module header (481.2).
+    const ctx: EvalContext = {
+      defs,
+      rules: { effectProviders: [] },
+      source: id,
+      controller: instance.controller,
+      bindings: {},
+    };
+    for (const { ability, index } of passives) {
+      if (!worksHere(state, id, where, ability)) continue;
+      if (!withinLimit(state, instance, ability)) continue;
+      if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
+      ability.effects.forEach((spec, effectIndex) => {
+        for (const target of targetsOf(state, spec, ctx, order)) {
+          effects.push({
+            id: `passive:${id}:${pad(index)}:${pad(effectIndex)}:${target}`,
+            timestamp: timestampOf(id),
+            sourceId: id,
+            target,
+            layer: layerOf(spec.op),
+            op: spec.op,
+            duration: "whileActive",
+          });
+        }
+      });
+    }
+  }
+  return effects;
+};
+
+/** The built-in effect providers (#24): the passive abilities. */
+export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([passiveEffects]);
+
+/**
+ * Every continuous effect in play now: `GameState.effects`, then what each
+ * provider derives (by default the passives). Stable: the same state gives
+ * the same list in the same order. Pure.
+ */
+export function activeEffects(
+  state: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): ContinuousEffect[] {
+  return allEffects(state, defs, providers);
+}

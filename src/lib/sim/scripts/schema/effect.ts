@@ -37,7 +37,12 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
 
 export const effectSpecSchema: z.ZodType<EffectSpec> = z.lazy(() =>
   z.strictObject({
-    affects: z.union([z.literal("self"), boundRefSchema, objectFilterSchema]),
+    affects: z.union([
+      z.literal("self"),
+      boundRefSchema,
+      z.strictObject({ player: z.enum(["you", "opponent"]) }),
+      objectFilterSchema,
+    ]),
     op: effectOpSchema,
     duration: durationSchema,
   }),

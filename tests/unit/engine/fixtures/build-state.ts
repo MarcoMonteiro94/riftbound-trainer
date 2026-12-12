@@ -128,6 +128,7 @@ export function buildState(options: BuildOptions = {}): GameState {
     replacements: [],
     effects: [],
     nextTimestamp: 0,
+    abilityUses: {},
   };
   assertConservation(state);
   return state;

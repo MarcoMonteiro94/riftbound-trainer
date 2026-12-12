@@ -152,6 +152,8 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
   turn.turnsStarted[seat] += 1;
   // 371: "N times each turn" replacements start over.
   resetReplacementUses(draft);
+  // 386.3: "once / N times each turn" passives and abilities start over.
+  draft.abilityUses = {};
   // 472: one Score per battlefield per turn, so the record starts empty.
   draft.scoredThisTurn = { p1: [], p2: [] };
   // 812.1.c: "this turn" starts over.

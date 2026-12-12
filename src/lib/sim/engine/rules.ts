@@ -19,6 +19,7 @@ import {
   type CostPayer,
   type StepHandler,
 } from "./dsl/interpreter";
+import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
@@ -61,7 +62,7 @@ export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandl
 export const DEFAULT_RULES: EngineRules = Object.freeze({
   resolveSpell: noSpellEffect,
   itemTypes: PLAY_ITEM_TYPES,
-  effectProviders: Object.freeze([]),
+  effectProviders: EFFECT_PROVIDERS,
   combat: DEFAULT_COMBAT_RULES,
   standardMoveDestinations: STANDARD_MOVE_DESTINATIONS,
   decisionKinds: DECISION_KINDS,
@@ -78,7 +79,7 @@ export interface EngineRulesInput {
   readonly resolveSpell?: SpellResolver;
   /** Extra Chain Item types; a built-in one cannot be replaced. */
   readonly itemTypes?: Readonly<Record<string, ChainItemHandler>>;
-  /** The passive-effect providers (`layers.ts`), in order. */
+  /** Extra effect providers (`layers.ts`), after the built-in `EFFECT_PROVIDERS` (passives). */
   readonly effectProviders?: readonly EffectProvider[];
   /** Combat hooks to replace; the others keep their defaults. */
   readonly combat?: Partial<CombatRules>;
@@ -119,7 +120,7 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
   return Object.freeze({
     resolveSpell: input.resolveSpell ?? noSpellEffect,
     itemTypes: extend("Chain item type", PLAY_ITEM_TYPES, input.itemTypes),
-    effectProviders: Object.freeze([...(input.effectProviders ?? [])]),
+    effectProviders: Object.freeze([...EFFECT_PROVIDERS, ...(input.effectProviders ?? [])]),
     combat: Object.freeze({
       start: input.combat?.start ?? DEFAULT_COMBAT_RULES.start,
       designated: input.combat?.designated ?? DEFAULT_COMBAT_RULES.designated,
