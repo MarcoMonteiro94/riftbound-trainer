@@ -158,12 +158,13 @@ describe("smoke: bot play until victory (323.1, 474, 487)", () => {
   });
 
   it("replay(config, log) reaches the same final hash, stable across runs", () => {
+    // The pinned hashes prove stability across runs; playing every seed again
+    // (with the per-step property check) doubled the cost and timed out in CI (#154).
     const hashes = matches.map(({ seed, log, state }) => {
       const replayed = replay(duelConfigF2(seed), log, DEFS).state;
       expect(hashState(replayed)).toBe(hashState(state));
       return hashState(state);
     });
-    expect(hashes).toEqual(SEEDS.map((seed) => hashState(play(seed).state)));
     expect(hashes).toEqual(["723efb24e68102b4", "2ce7ba4f6d51ce85", "c8e7945b714f739c"]);
   });
 });
