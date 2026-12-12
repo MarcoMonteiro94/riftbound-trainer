@@ -15,6 +15,7 @@
  */
 
 import { InternalEngineError } from "../errors";
+import { hasKeyword } from "../keywords";
 import { mightForReference } from "../layers";
 import { locationOf } from "../query";
 import type { EngineRules } from "../chain";
@@ -223,10 +224,10 @@ export function matchesFilter(
   if (filter.tags !== undefined && !filter.tags.every((tag) => def.tags.includes(tag))) {
     return false;
   }
-  // Printed keywords; granted ones join when layer 3 exists (479.3).
+  // Printed, granted and removed keywords (801.3, layer 3).
   if (
     filter.keyword !== undefined &&
-    !(def.keywords ?? []).some((keyword) => keyword.id === filter.keyword)
+    !hasKeyword(state, ctx.defs, objectId, filter.keyword, ctx.rules.effectProviders)
   ) {
     return false;
   }

@@ -19,6 +19,7 @@ export { createGame } from "./create-game";
 export * from "./projection";
 export * from "./cleanup";
 export * from "./layers";
+export * from "./keywords";
 export * from "./points";
 export * from "./scoring";
 export * from "./chain";
