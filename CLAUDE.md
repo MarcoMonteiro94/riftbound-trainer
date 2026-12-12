@@ -49,8 +49,7 @@ schema Zod e executado pelo engine. Carta nova = script novo, não um `if` novo 
 ## Antes de entregar
 
 `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`. O CI
-(lint, typecheck, test, build e e2e) está guardado em `docs/ci/ci.yml.pending` até o token ganhar
-o escopo `workflow`; para ativar, mova para `.github/workflows/ci.yml`.
+(`.github/workflows/ci.yml`) roda isso e o smoke E2E do Playwright em todo PR e push na `main`.
 
 ## Regras do repo
 

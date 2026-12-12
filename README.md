@@ -38,3 +38,6 @@ pnpm dev                     # http://localhost:3000
 | `pnpm db:studio`   | Drizzle Studio                                                  |
 
 Primeira vez no Playwright: `pnpm exec playwright install chromium`.
+
+O CI (`.github/workflows/ci.yml`) roda format, lint, typecheck, test, build e o smoke E2E em todo
+PR e push na `main`.
