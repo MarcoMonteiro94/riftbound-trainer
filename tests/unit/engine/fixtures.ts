@@ -161,5 +161,6 @@ export function makeState(seed = 42): GameState {
     replacements: [],
     effects: [],
     nextTimestamp: 0,
+    abilityUses: {},
   };
 }

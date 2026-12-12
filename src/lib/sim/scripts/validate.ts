@@ -3,14 +3,17 @@
  * - a binding is defined (`bind: name`) before a step reads it (`{ bound: name }`);
  * - `doThis` (a Reflexive Trigger, 388) only appears inside an effect;
  * - `ifYouDid` follows a `may` or `payToDo` in the same sequence;
- * - ability ids are unique on the card (linked abilities refer to them, 395).
+ * - ability ids are unique on the card (linked abilities refer to them, 395);
+ * - an effect that affects a player (`{ player }`) has an op outside the
+ *   layers (`modifyCost`, `permission`, `untargetable`): a player has no
+ *   Might nor keywords.
  *
  * Action steps are checked generically: every `{ bound }` inside them is a
  * read, and their `bind` defines a name for the steps after them. So the
  * issues that add actions need no change here.
  */
 
-import type { Ability, CostExpr, Step } from "@/lib/sim/engine";
+import { layerOf, type Ability, type CostExpr, type EffectSpec, type Step } from "@/lib/sim/engine";
 
 import type { CardScript } from "./schema";
 
@@ -43,6 +46,14 @@ class Checker {
 
   private report(path: string, message: string) {
     this.issues.push({ path, message });
+  }
+
+  /** A player can only be affected by an op outside the layers. */
+  effectSpec(effect: EffectSpec, path: string) {
+    const { affects } = effect;
+    if (typeof affects === "object" && "player" in affects && layerOf(effect.op) !== null) {
+      this.report(`${path}.op`, `${effect.op.kind} cannot affect a player`);
+    }
   }
 
   /** Reports every `{ bound }` inside `value` that `scope` does not define. */
@@ -81,6 +92,7 @@ class Checker {
       case "passive":
         this.reads(scope, ability.condition, `${path}.condition`);
         this.reads(scope, ability.effects, `${path}.effects`);
+        ability.effects.forEach((effect, i) => this.effectSpec(effect, `${path}.effects.${i}`));
         return;
       case "replacement":
         this.reads(scope, ability.replaces, `${path}.replaces`);

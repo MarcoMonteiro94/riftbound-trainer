@@ -101,6 +101,12 @@ export interface CardInstance {
   readonly damageBy: Partial<Record<Seat, number>>;
   /** The last damage marked on it, for the kill attribution of 429.5.c; null when healed. */
   readonly lastDamage: DamageInfo | null;
+  /**
+   * 482: when this object came to be (124), from `GameState.nextTimestamp`:
+   * for a permanent, when it entered the board (359.2.a), which orders its
+   * passives. Absent for the objects of the setup, older than any timestamp.
+   */
+  readonly timestamp?: number;
 }
 
 /** Who and what dealt one instance of damage (418.6). */
@@ -515,33 +521,39 @@ export type EffectLayer = 1 | 2 | 3 | 4;
 /**
  * What a continuous effect does, with the ops of the DSL (`EffectOp`):
  * `setBaseMight` (layer 2), `grantKeyword` and `removeKeyword` (layer 3,
- * 801.3) and `modifyMight` (layer 4). Layer 1 has no op yet.
+ * 801.3) and `modifyMight` (layer 4). Layer 1 has no op yet. The other ops
+ * (`modifyCost`, `permission`, `untargetable`) change how an object is
+ * played or targeted, not its traits: they belong to no layer (`layer: null`)
+ * and the rules that need them read them from `activeEffects`.
  */
-export type ContinuousEffectOp = Extract<
-  EffectOp,
-  { kind: "setBaseMight" | "grantKeyword" | "removeKeyword" | "modifyMight" }
->;
+export type ContinuousEffectOp = EffectOp;
 
 /**
  * When a continuous effect ends by itself: never, in the Ending Special
- * Cleanup (317.2.c) or at the end of the Combat (468.7.c).
+ * Cleanup (317.2.c) or at the end of the Combat (468.7.c). `whileActive` is a
+ * passive ability's (365): it is never stored, so it lasts as long as the
+ * passive is active.
  */
-export type ContinuousEffectDuration = "permanent" | "thisTurn" | "thisCombat";
+export type ContinuousEffectDuration = "permanent" | "thisTurn" | "thisCombat" | "whileActive";
 
 /**
  * A continuous effect already created (by a spell, an ability or, through
  * `EngineRules.effectProviders`, a passive ability). Public.
  */
 export interface ContinuousEffect {
-  /** Unique in the match (`effect:<timestamp>` for stored ones). */
+  /** Unique in the match (`effect:<timestamp>` for stored ones, `passive:…` for passives). */
   readonly id: string;
   /** 482: the order of the effects of a layer; from `GameState.nextTimestamp`. */
   readonly timestamp: number;
   /** The object that created it. */
   readonly sourceId: CardInstanceId;
-  /** The object it affects. A new object (124) is not affected: the effect goes in the Cleanup. */
-  readonly target: CardInstanceId;
-  readonly layer: EffectLayer;
+  /**
+   * The object it affects, or a player (a passive "you may…", "your spells
+   * cost…"). A new object (124) is not affected: the effect goes in the Cleanup.
+   */
+  readonly target: CardInstanceId | Seat;
+  /** Its layer (479); null for an op outside the layers (see `ContinuousEffectOp`). */
+  readonly layer: EffectLayer | null;
   readonly op: ContinuousEffectOp;
   readonly duration: ContinuousEffectDuration;
   /**
@@ -614,8 +626,16 @@ export interface GameState {
    * them from the board. Public.
    */
   readonly effects: readonly ContinuousEffect[];
-  /** The timestamp (482) the next stored effect gets. */
+  /**
+   * The timestamp (482) the next stored effect or new object gets
+   * (`CardInstance.timestamp`).
+   */
   readonly nextTimestamp: number;
+  /**
+   * How many times each limited ability was applied this turn (386.3, 371),
+   * by `abilityUseKey(source, abilityId)`. Emptied when a turn starts. Public.
+   */
+  readonly abilityUses: Readonly<Record<string, number>>;
 }
 
 /* ---------------------------------------------------------------- */

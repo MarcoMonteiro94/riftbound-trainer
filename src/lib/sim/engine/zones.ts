@@ -239,7 +239,10 @@ export function moveCard(
       damage: 0,
       damageBy: {},
       lastDamage: null,
+      // 482: the new object's timestamp (its board entry orders its passives).
+      timestamp: draft.nextTimestamp,
     };
+    draft.nextTimestamp += 1;
     delete draft.cards[id];
     draft.cards[movedId] = castDraft(renewed);
     // The same card, as far as "played this turn" goes (812.1.c). Into a

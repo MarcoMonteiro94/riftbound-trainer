@@ -51,7 +51,7 @@ const setBase = (value: number, target = UNIT): NewContinuousEffect => ({
 const modify = (
   amount: number,
   limits: { min?: number; max?: number } = {},
-  duration: ContinuousEffect["duration"] = "permanent",
+  duration: NewContinuousEffect["duration"] = "permanent",
 ): NewContinuousEffect => ({
   sourceId: SOURCE,
   target: UNIT,

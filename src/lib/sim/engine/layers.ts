@@ -30,14 +30,19 @@ import type {
   EffectLayer,
   GameState,
 } from "./types";
+import { SEATS, type Seat } from "./types";
+
+function isSeat(target: CardInstanceId | Seat): target is Seat {
+  return (SEATS as readonly string[]).includes(target);
+}
 
 /**
  * Derives the effects of passive abilities from the board (365). They are
  * never stored, so a limit in them is evaluated on every read (479.4.b does
- * not snapshot passives). Each carries a timestamp of its own; nothing records
- * yet when a source arrived, so Phase 3 must give passives timestamps
- * comparable with `GameState.nextTimestamp` (482) and add the dependency
- * check of 481.2.
+ * not snapshot passives). Each carries the timestamp of its source
+ * (`CardInstance.timestamp`), on the scale of `GameState.nextTimestamp`
+ * (482). `passiveEffects` (`dsl/passives.ts`) is the built-in one; the
+ * dependency check of 481.2 is still to come.
  */
 export type EffectProvider = (
   state: GameState,
@@ -54,8 +59,8 @@ export interface ResolvedMight {
   readonly effective: number;
 }
 
-/** The layer each op belongs to (479). */
-export function layerOf(op: ContinuousEffectOp): EffectLayer {
+/** The layer each op belongs to (479); null for the ops outside the layers. */
+export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
   switch (op.kind) {
     case "setBaseMight":
       return 2;
@@ -64,6 +69,10 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer {
       return 3;
     case "modifyMight":
       return 4;
+    case "modifyCost":
+    case "permission":
+    case "untargetable":
+      return null;
   }
 }
 
@@ -105,6 +114,18 @@ function printedMight(state: GameState, defs: CardDefinitionMap, id: CardInstanc
 }
 
 /**
+ * Every continuous effect in play: the stored ones (`GameState.effects`), then
+ * what each provider derives, in provider order. Pure.
+ */
+export function allEffects(
+  state: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): ContinuousEffect[] {
+  return [...state.effects, ...providers.flatMap((provide) => provide(state, defs))];
+}
+
+/**
  * The stored and provided effects on `id`, checked against their layer. Shared
  * with `keywords.ts`, which reads layer 3.
  */
@@ -114,8 +135,7 @@ export function collectEffects(
   id: CardInstanceId,
   providers: readonly EffectProvider[],
 ): ContinuousEffect[] {
-  const all = [...state.effects, ...providers.flatMap((provide) => provide(state, defs))];
-  const on = all.filter((effect) => effect.target === id);
+  const on = allEffects(state, defs, providers).filter((effect) => effect.target === id);
   for (const effect of on) {
     if (effect.layer !== layerOf(effect.op)) {
       throw new InternalEngineError(
@@ -186,7 +206,8 @@ export interface NewContinuousEffect {
   readonly sourceId: CardInstanceId;
   readonly target: CardInstanceId;
   readonly op: ContinuousEffectOp;
-  readonly duration: ContinuousEffect["duration"];
+  /** A stored effect ends by itself; `whileActive` is only for passives, which are never stored. */
+  readonly duration: Exclude<ContinuousEffect["duration"], "whileActive">;
 }
 
 /**
@@ -262,7 +283,10 @@ export function removeEffectsOffBoard(
   draft: Draft<GameState>,
   onBoard: (id: CardInstanceId) => boolean,
 ): boolean {
-  const kept = draft.effects.filter((effect) => onBoard(effect.target));
+  // A player never leaves, so an effect on a player stays.
+  const kept = draft.effects.filter(
+    (effect) => isSeat(effect.target) || onBoard(effect.target as CardInstanceId),
+  );
   if (kept.length === draft.effects.length) return false;
   draft.effects = kept;
   return true;
