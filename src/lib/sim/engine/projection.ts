@@ -1,0 +1,273 @@
+/**
+ * Per-seat views of a match: what one player may know (128.3–128.5).
+ *
+ * The server holds the full `GameState`; each client only ever receives
+ * `projectState(state, seat)`, the same type with every card the seat cannot
+ * see replaced by a placeholder, so everything that reads a `GameState`
+ * keeps working on it unchanged.
+ *
+ * ## Visibility for viewer V
+ *
+ * - **Secret (hidden from everyone):** both Main Decks (108.4.e) and both
+ *   Rune Decks (108.5.d), V's own included. Their sizes stay public (108.4.d).
+ * - **Private:** a hand is seen only by its owner (108.7.c); its size is
+ *   public (108.7.e). A facedown card is seen only by its controller
+ *   (107.3.f); the occupied Facedown Zone stays visible to both.
+ * - **Public:** everything else — Base and battlefields (107.1.d, 107.2.c),
+ *   the chain (108.1.b), trash (108.2.d), Champion Zone (108.3.e),
+ *   banishment (108.6.e) and the Legend Zone.
+ *
+ * ## Placeholders
+ *
+ * - A hidden zone keeps its length; its cards become **handles**
+ *   `?${owner}:${zone}:${index}`, `index` being the position in the zone. The
+ *   zones are `mainDeck`, `runeDeck`, `hand` and `facedown.<battlefield>`.
+ *   Handles are re-derived on every projection: a card that moves between
+ *   hidden zones simply gets a new one, so it cannot be tracked.
+ * - `cards` lists only visible ids plus one `{ defId: HIDDEN_DEF_ID, owner }`
+ *   entry per handle, so the projection still passes `assertConservation`.
+ * - A hidden card referenced anywhere else is **relabelled**: the k-th
+ *   distinct hidden card of a zone met in a projection becomes the k-th handle
+ *   of that zone. The label says nothing about where the real card is, so
+ *   permuting a hidden zone never changes a projection. A generic deep walk
+ *   does this for every field except the zones and `cards`, so a new field is
+ *   hidden by default.
+ * - `rng` is scrubbed to `{ state: 0 }`.
+ *
+ * Out of scope for now: deck searches and cards revealed by effects (Phase 3).
+ */
+
+import { IllegalIntentError } from "./errors";
+import type { IntentInput } from "./intents";
+import {
+  SEATS,
+  cardInstanceId,
+  type CardInstance,
+  type CardInstanceId,
+  type GameState,
+  type PlayerZones,
+  type Seat,
+} from "./types";
+
+/** `defId` of a card the viewer cannot see. Never a real print id. */
+export const HIDDEN_DEF_ID = "__hidden__";
+
+/** Whether `id` is a placeholder (`?owner:zone:index`) rather than a real card id. */
+export function isHandle(id: string): boolean {
+  return id.startsWith("?");
+}
+
+/** One zone hidden from the viewer. */
+interface HiddenZone {
+  readonly key: string;
+  readonly owner: Seat;
+  /** Controller shown on the placeholders (the facedown card's controller). */
+  readonly controller: Seat;
+  readonly cards: readonly CardInstanceId[];
+  readonly handles: readonly CardInstanceId[];
+}
+
+interface View {
+  readonly viewer: Seat;
+  readonly allIds: ReadonlySet<string>;
+  readonly visible: ReadonlySet<CardInstanceId>;
+  readonly zones: ReadonlyMap<string, HiddenZone>;
+  /** Zone key of every hidden card. */
+  readonly zoneOf: ReadonlyMap<CardInstanceId, string>;
+  /** Positional handle → real id. */
+  readonly handles: ReadonlyMap<string, CardInstanceId>;
+}
+
+function handleOf(owner: Seat, zone: string, index: number): CardInstanceId {
+  return cardInstanceId(`?${owner}:${zone}:${index}`);
+}
+
+const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The zones `viewer` cannot see, in a fixed order. */
+function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
+  const zones: HiddenZone[] = [];
+  const push = (owner: Seat, controller: Seat, zone: string, cards: readonly CardInstanceId[]) =>
+    zones.push({
+      key: `${owner}:${zone}`,
+      owner,
+      controller,
+      cards,
+      handles: cards.map((_, index) => handleOf(owner, zone, index)),
+    });
+  for (const owner of SEATS) {
+    const player = state.players[owner];
+    push(owner, owner, "mainDeck", player.mainDeck);
+    push(owner, owner, "runeDeck", player.runeDeck);
+    if (owner !== viewer) push(owner, owner, "hand", player.hand);
+  }
+  state.battlefields.forEach((bf, index) => {
+    if (bf.facedown === null) return;
+    const card = state.cards[bf.facedown];
+    if (!card || card.controller === viewer) return;
+    push(card.owner, card.controller, `facedown.${index}`, [bf.facedown]);
+  });
+  return zones;
+}
+
+function buildView(state: GameState, viewer: Seat): View {
+  const allIds = new Set<string>(Object.keys(state.cards));
+  const zones = new Map<string, HiddenZone>();
+  const zoneOf = new Map<CardInstanceId, string>();
+  const handles = new Map<string, CardInstanceId>();
+  for (const zone of hiddenZones(state, viewer)) {
+    zones.set(zone.key, zone);
+    zone.cards.forEach((card, index) => {
+      zoneOf.set(card, zone.key);
+      handles.set(zone.handles[index]!, card);
+    });
+  }
+  const visible = new Set<CardInstanceId>();
+  for (const cid of allIds) {
+    if (!zoneOf.has(cid as CardInstanceId)) visible.add(cid as CardInstanceId);
+  }
+  return { viewer, allIds, visible, zones, zoneOf, handles };
+}
+
+/**
+ * Relabels hidden cards for references outside the zones: the k-th distinct
+ * hidden card of a zone met becomes that zone's k-th handle.
+ */
+function relabeler(view: View): (id: CardInstanceId) => CardInstanceId {
+  const assigned = new Map<CardInstanceId, CardInstanceId>();
+  const used = new Map<string, number>();
+  return (cid) => {
+    if (view.visible.has(cid)) return cid;
+    const known = assigned.get(cid);
+    if (known) return known;
+    const key = view.zoneOf.get(cid);
+    const zone = key === undefined ? undefined : view.zones.get(key);
+    if (key === undefined || zone === undefined) {
+      throw new Error(`Projection bug: hidden card ${cid} is in no hidden zone`);
+    }
+    const k = used.get(key) ?? 0;
+    used.set(key, k + 1);
+    const label = zone.handles[k];
+    if (label === undefined) throw new Error(`Projection bug: zone ${key} ran out of handles`);
+    assigned.set(cid, label);
+    return label;
+  };
+}
+
+/**
+ * Deep copy of `value` with every string that is a card id of the match
+ * (values and object keys) passed through `map`. Other values are kept.
+ */
+function mapCardIds(
+  value: unknown,
+  allIds: ReadonlySet<string>,
+  map: (id: CardInstanceId) => string,
+): unknown {
+  if (typeof value === "string") return allIds.has(value) ? map(value as CardInstanceId) : value;
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((item) => mapCardIds(item, allIds, map));
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const mappedKey = allIds.has(key) ? map(key as CardInstanceId) : key;
+    out[mappedKey] = mapCardIds(item, allIds, map);
+  }
+  return out;
+}
+
+function projectPlayer(state: GameState, owner: Seat, view: View): PlayerZones {
+  const player = state.players[owner];
+  const zone = (name: string, real: readonly CardInstanceId[]) =>
+    view.zones.get(`${owner}:${name}`)?.handles ?? real;
+  return {
+    ...player,
+    mainDeck: zone("mainDeck", player.mainDeck),
+    runeDeck: zone("runeDeck", player.runeDeck),
+    hand: zone("hand", player.hand),
+  };
+}
+
+/** The real ids `viewer` may see in `state` (see the module header). */
+export function visibleCards(state: GameState, viewer: Seat): ReadonlySet<CardInstanceId> {
+  return buildView(state, viewer).visible;
+}
+
+/**
+ * `state` as `viewer` may see it: same shape, hidden cards replaced by
+ * handles, rng scrubbed. Deterministic, and identical for any two states that
+ * differ only in which real cards sit in the zones hidden from `viewer`.
+ */
+export function projectState(state: GameState, viewer: Seat): GameState {
+  const view = buildView(state, viewer);
+
+  const entries: [CardInstanceId, CardInstance][] = [...view.visible].map((cid) => [
+    cid,
+    state.cards[cid]!,
+  ]);
+  for (const zone of view.zones.values()) {
+    for (const handle of zone.handles) {
+      entries.push([
+        handle,
+        {
+          id: handle,
+          defId: HIDDEN_DEF_ID,
+          owner: zone.owner,
+          controller: zone.controller,
+          exhausted: false,
+          damage: 0,
+        },
+      ]);
+    }
+  }
+  const cards: Record<CardInstanceId, CardInstance> = {};
+  for (const [cid, card] of entries.sort(([a], [b]) => byId(a, b))) cards[cid] = card;
+
+  const players = Object.fromEntries(
+    SEATS.map((seat) => [seat, projectPlayer(state, seat, view)]),
+  ) as Record<Seat, PlayerZones>;
+  const battlefields = state.battlefields.map((bf, index) => {
+    if (bf.facedown === null) return bf;
+    const hidden = view.zones.get(`${state.cards[bf.facedown]?.owner}:facedown.${index}`);
+    return hidden ? { ...bf, facedown: hidden.handles[0]! } : bf;
+  });
+
+  // Everything but `cards` goes through the generic walk, so a new field is
+  // hidden by default. Handles are not ids of the match, so the projected
+  // zones pass through unchanged.
+  const swept = mapCardIds(
+    { ...state, cards: {}, players, battlefields, rng: { state: 0 } },
+    view.allIds,
+    relabeler(view),
+  ) as GameState;
+  return { ...swept, cards };
+}
+
+/**
+ * Server side: map the handles in an intent `seat` submitted against its view
+ * of `state` back to real ids. Only handles of the seat's own zones resolve;
+ * an unknown or foreign handle, or a real id the seat cannot see, is
+ * rejected as `invalid_reference` (so ids cannot be probed by guessing).
+ */
+export function resolveHandles(state: GameState, seat: Seat, intent: IntentInput): IntentInput {
+  const view = buildView(state, seat);
+  const invalid = (message: string): never => {
+    throw new IllegalIntentError("invalid_reference", message, intent);
+  };
+  const resolve = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      if (isHandle(value)) {
+        const real = view.handles.get(value);
+        const zone = real && view.zones.get(view.zoneOf.get(real)!);
+        // Only handles of zones the seat controls (its own decks) resolve.
+        return zone?.controller === seat ? real! : invalid(`Unknown card reference ${value}`);
+      }
+      if (view.allIds.has(value) && !view.visible.has(value as CardInstanceId)) {
+        return invalid(`Card ${value} is not visible to ${seat}`);
+      }
+      return value;
+    }
+    if (value === null || typeof value !== "object") return value;
+    if (Array.isArray(value)) return value.map(resolve);
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)]));
+  };
+  return resolve(intent) as IntentInput;
+}

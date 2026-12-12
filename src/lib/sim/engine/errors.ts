@@ -25,6 +25,8 @@ export const ILLEGAL_INTENT_CODES = [
   "not_controller",
   /** The Rune Pool does not hold enough Energy or Power for the cost (131, 356.6). */
   "cannot_pay_cost",
+  /** A card reference that is unknown or not visible to the seat (projection handles). */
+  "invalid_reference",
 ] as const;
 
 export type IllegalIntentCode = (typeof ILLEGAL_INTENT_CODES)[number];

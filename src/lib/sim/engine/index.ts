@@ -13,5 +13,6 @@ export * from "./runes";
 export * from "./config";
 export { drawCards, recycle } from "./deck";
 export { createGame } from "./create-game";
+export * from "./projection";
 export { REDUCERS, type Reducer, type ReducerContext } from "./reducers";
 export { applyIntent, checkIntent, type ApplyResult, type CheckResult } from "./apply-intent";
