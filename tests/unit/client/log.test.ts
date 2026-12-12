@@ -168,6 +168,19 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     to: { kind: "battlefield", id: id("c906") },
   },
   controllerChanged: { kind: "controllerChanged", card: id("c905"), from: "p1", to: "p2" },
+  exhausted: { kind: "exhausted", card: id("c905"), by: "p1" },
+  readied: { kind: "readied", card: id("c905"), by: "p1" },
+  stunned: { kind: "stunned", unit: id("c905"), by: "p2" },
+  countersChanged: {
+    kind: "countersChanged",
+    card: id("c905"),
+    counter: "buff",
+    added: -1,
+    spent: true,
+    by: "p1",
+  },
+  xpChanged: { kind: "xpChanged", seat: "p1", amount: 2 },
+  runesChanneled: { kind: "runesChanneled", seat: "p2", runes: [id("c910")] },
 };
 
 describe("formatEvents: every GameEvent kind", () => {

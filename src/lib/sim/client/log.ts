@@ -358,6 +358,43 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.to;
         text = `${event.to} tomou o controle de ${card(event.card, "uma carta")} de ${event.from}`;
         break;
+      case "exhausted":
+        seat = event.by;
+        text = `${card(event.card, "uma carta")} foi exaurida`;
+        break;
+      case "readied":
+        seat = event.by;
+        text = `${card(event.card, "uma carta")} foi preparada`;
+        break;
+      case "stunned":
+        seat = event.by;
+        text = `${card(event.unit, "uma unidade")} foi atordoada`;
+        break;
+      case "countersChanged": {
+        seat = event.by;
+        const target = card(event.card, "uma carta");
+        const amount = Math.abs(event.added);
+        const what =
+          event.counter === "buff"
+            ? plural(amount, "bônus", "bônus")
+            : plural(amount, `marcador ${event.counter}`, `marcadores ${event.counter}`);
+        text =
+          event.added > 0
+            ? `${target} recebeu ${what}`
+            : `${target} ${event.spent ? "gastou" : "perdeu"} ${what}`;
+        break;
+      }
+      case "xpChanged":
+        seat = event.seat;
+        text =
+          event.amount > 0
+            ? `${event.seat} ganhou ${event.amount} XP`
+            : `${event.seat} gastou ${-event.amount} XP`;
+        break;
+      case "runesChanneled":
+        seat = event.seat;
+        text = `${event.seat} canalizou ${plural(event.runes.length, "runa", "runas")}`;
+        break;
       default:
         return unknownKind(event);
     }
