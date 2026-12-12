@@ -244,7 +244,7 @@ function afterChainChange(draft: Draft<GameState>): void {
 
 /**
  * Give Priority to whoever the rules name now. Nobody has it while a Task is
- * Outstanding, an item is Pending or one is resolving (335, 337), nor outside
+ * Outstanding or a decision is pending, an item is Pending or one is resolving (335, 337), nor outside
  * a game in progress. With no chain, the Turn Player gets it in their Main
  * Phase (312.2.a, 335). With a chain and nobody holding it, the controller of
  * the newest item gets it (312.2.c, 340.4); otherwise the holder keeps it.
@@ -255,6 +255,7 @@ export function awardPriority(draft: Draft<GameState>): void {
     draft.status.kind !== "playing" ||
     draft.resolving ||
     draft.pendingTasks.length > 0 ||
+    draft.pendingDecision !== null ||
     chain.items.some((item) => item.status === "pending")
   ) {
     chain.priority = null;
@@ -283,7 +284,9 @@ export function settleChain(draft: Draft<GameState>, { defs }: SettleContext): G
   const ctx: ChainContext = { defs, events };
   for (;;) {
     events.push(...runTasks(draft, { defs }));
-    if (draft.resolving || draft.status.kind === "finished") break;
+    if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
+      break;
+    }
     if (finalizeOldest(draft, ctx) === null) break;
   }
   if (!draft.resolving) awardPriority(draft);

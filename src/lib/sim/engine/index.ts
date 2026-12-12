@@ -21,5 +21,6 @@ export * from "./query";
 export * from "./battlefields";
 export * from "./rune-abilities";
 export * from "./play";
+export * from "./decisions";
 export { REDUCERS, type Reducer, type ReducerContext } from "./reducers";
 export { applyIntent, checkIntent, type ApplyResult, type CheckResult } from "./apply-intent";

@@ -96,6 +96,16 @@ export const playCardIntent = z.object({
   cardId: cardInstanceIdSchema,
   location: playLocationSchema.optional(),
   payWith: z.array(runeActivationSchema).optional(),
+/**
+ * 412: `seat` answers the pending decision `decisionId`. Only the deciding
+ * seat may answer; the answer is checked by the decision kind's schema and
+ * `isLegal`. Allowed (with `concede`) while a decision is pending.
+ */
+export const decideIntent = z.object({
+  ...base,
+  type: z.literal("decide"),
+  decisionId: z.string().min(1),
+  answer: z.unknown(),
 });
 
 export const intentSchema = z.discriminatedUnion("type", [
@@ -106,6 +116,7 @@ export const intentSchema = z.discriminatedUnion("type", [
   endTurnIntent,
   passPriorityIntent,
   playCardIntent,
+  decideIntent,
 ]);
 
 export type Intent = z.infer<typeof intentSchema>;

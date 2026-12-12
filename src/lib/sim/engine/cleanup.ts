@@ -78,12 +78,14 @@ export interface RunTasksContext {
 /**
  * Handle the Outstanding Tasks in order until none is left (333–334), and
  * return the events they produced. Does nothing while a Chain Item is
- * resolving (321). Throws `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
+ * resolving (321) and stops at a pending decision (412). Throws `InternalEngineError` past `MAX_CLEANUP_ITERATIONS`.
  */
 export function runTasks(draft: Draft<GameState>, { defs }: RunTasksContext): GameEvent[] {
   const events: GameEvent[] = [];
   let iterations = 0;
-  while (!draft.resolving && draft.pendingTasks.length > 0) {
+  // 333–335: a pending decision is part of the Task that asked; nothing else
+  // runs until it is answered (`decide` calls this again).
+  while (!draft.resolving && draft.pendingDecision === null && draft.pendingTasks.length > 0) {
     const task = draft.pendingTasks.shift()!;
     iterations += 1;
     if (iterations > MAX_CLEANUP_ITERATIONS) {
@@ -116,6 +118,12 @@ export function cleanup(
   let changed = false;
   for (const step of stepsFor(options.special)) {
     if (step(draft, ctx)) changed = true;
+    // A step asked a player to choose: this Cleanup stops here and a new one
+    // runs after the answer, as after any change (322).
+    if (draft.pendingDecision !== null) {
+      changed = true;
+      break;
+    }
   }
   if (changed) {
     const next = draft.pendingTasks[0];

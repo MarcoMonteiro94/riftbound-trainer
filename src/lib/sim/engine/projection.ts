@@ -47,6 +47,10 @@
  * out as a random permutation, so an id met elsewhere (in text, before a card
  * was drawn) is not tied to a deck position or a decklist slot either.
  *
+ * A pending decision (412) shows its id, kind and deciding seat to both
+ * seats; its options only to the deciding seat (`[]` for the other) and its
+ * continuation data (`resume`) to neither.
+ *
  * Out of scope for now: deck searches and cards revealed by effects (Phase 3).
  */
 
@@ -269,11 +273,30 @@ export function projectState(state: GameState, viewer: Seat): GameState {
     return hidden ? { ...bf, facedown: hidden.handles[0]! } : bf;
   });
 
+  // A pending decision is public (who decides what); its options are seen
+  // only by the deciding seat, and its continuation data by nobody.
+  const pendingDecision =
+    state.pendingDecision === null
+      ? null
+      : {
+          ...state.pendingDecision,
+          options: state.pendingDecision.seat === viewer ? state.pendingDecision.options : [],
+          resume: {},
+        };
+
   // Everything but `cards` goes through the generic walk, so a new field is
   // hidden by default. Handles are not ids of the match, so the projected
   // zones pass through unchanged.
   const swept = mapCardIds(
-    { ...state, cards: {}, players, battlefields, rng: { state: 0 }, nextInstance: 0 },
+    {
+      ...state,
+      cards: {},
+      players,
+      battlefields,
+      pendingDecision,
+      rng: { state: 0 },
+      nextInstance: 0,
+    },
     view.allIds,
     relabeler(view),
   ) as GameState;

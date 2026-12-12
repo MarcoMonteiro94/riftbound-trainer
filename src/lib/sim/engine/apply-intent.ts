@@ -69,6 +69,12 @@ function checkPreconditions(state: GameState, intent: Intent, reject: Reject): v
   if (intent.expectedSeq !== undefined && intent.expectedSeq !== state.seq) {
     reject("stale_seq", `Expected seq ${intent.expectedSeq}, but the game is at ${state.seq}`);
   }
+  // 333–335: a pending decision is part of a Task; nothing else happens until
+  // it is answered. A player may still concede at any time (650).
+  const decision = state.pendingDecision;
+  if (decision !== null && intent.type !== "decide" && intent.type !== "concede") {
+    reject("decision_pending", `Waiting for ${decision.seat} to decide ${decision.kind}`);
+  }
 }
 
 function runIntent(state: GameState, input: IntentInput, defs: CardDefinitionMap): ApplyResult {

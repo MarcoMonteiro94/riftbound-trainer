@@ -35,6 +35,12 @@ export const ILLEGAL_INTENT_CODES = [
   "invalid_timing",
   /** The chosen Location is not one the card may be played to (355.2, 359.2). */
   "invalid_location",
+  /** A decision is pending: only `decide` and `concede` are accepted (333–335). */
+  "decision_pending",
+  /** `decide` from a seat other than the deciding one (412). */
+  "not_your_decision",
+  /** `decide` with no decision pending. */
+  "no_pending_decision",
   /** A card reference that is unknown or not visible to the seat (projection handles). */
   "invalid_reference",
 ] as const;
