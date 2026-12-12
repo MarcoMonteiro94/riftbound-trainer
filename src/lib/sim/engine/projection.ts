@@ -56,7 +56,8 @@
  *
  * A pending decision (412) shows its id, kind, deciding seat and parameters
  * to both seats; its options only to the deciding seat (the other sees one
- * `null` per option: how many, not which, 128 and 107.3.f) and its
+ * `null` per option: how many, not which, 128 and 107.3.f; always two for a
+ * `yesNo`) and its
  * continuation data (`resume`) to neither.
  *
  * Out of scope for now: deck searches and cards revealed by effects (Phase 3).
@@ -300,7 +301,10 @@ export function projectState(state: GameState, viewer: Seat): GameState {
 
   // A pending decision is public (who decides what, among how many); its
   // options are seen only by the deciding seat, and its continuation data by
-  // nobody.
+  // nobody. A "you may" always shows two options: one would tell that "yes"
+  // is not viable (a hand with no legal card, 128).
+  const hiddenOptions = (decision: NonNullable<GameState["pendingDecision"]>) =>
+    decision.kind === "yesNo" ? [null, null] : decision.options.map(() => null);
   const pendingDecision =
     state.pendingDecision === null
       ? null
@@ -309,7 +313,7 @@ export function projectState(state: GameState, viewer: Seat): GameState {
           options:
             state.pendingDecision.seat === viewer
               ? state.pendingDecision.options
-              : state.pendingDecision.options.map(() => null),
+              : hiddenOptions(state.pendingDecision),
           resume: {},
         };
 

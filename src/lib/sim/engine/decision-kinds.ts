@@ -18,8 +18,10 @@
  * The options of a decision are the things chosen among (object ids, modes,
  * items, numbers, targets); the kind's other parameters (`min`, `max`,
  * `pick`, `total`, `minEach`) travel in `PendingDecision.params`, which both
- * seats see. The options are seen only by the deciding seat; the other sees
- * how many there are (128, 107.3.f).
+ * seats see, so they must hold public data only. The options are seen only by
+ * the deciding seat; the other sees how many there are (128, 107.3.f), except
+ * for `yesNo`, which always shows two so that it does not tell whether "yes"
+ * is viable.
  *
  * The continuation is data, never a closure: `resume` holds the name of an
  * entry of `EngineRules.decisionContinuations` and the frame of the DSL
@@ -286,6 +288,12 @@ export const chooseNumber: DecisionKind<number> = Object.freeze<DecisionKind<num
   },
   isLegal: (_state, decision, answer) =>
     answer >= numberParam(decision, "min") && answer <= numberParam(decision, "max"),
+  candidates: (_state, decision) => {
+    // A wide range ("any amount") offers its first numbers and its maximum.
+    const numbers = decision.options as number[];
+    if (numbers.length <= MAX_DECISION_CANDIDATES) return numbers;
+    return [...numbers.slice(0, MAX_DECISION_CANDIDATES - 1), numbers[numbers.length - 1]!];
+  },
   resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
 });
 
@@ -435,6 +443,11 @@ export function askDecision(
     throw new InternalEngineError(`No decision continuation ${continuation}`);
   }
   const { options, params } = optionsAndParams(request);
-  const resume: ContinuationData = { continuation, frame };
+  // A copy, so the frame the continuation gets is the same plain data whether
+  // the engine answers at once or the decision waits in the state.
+  const resume: ContinuationData = {
+    continuation,
+    frame: JSON.parse(JSON.stringify(frame)) as DecisionValue,
+  };
   return requestDecision(draft, seat, request.kind, options, ctx, { ...resume }, params);
 }

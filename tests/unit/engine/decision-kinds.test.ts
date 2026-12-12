@@ -274,6 +274,19 @@ describe("yesNo", () => {
     expect(accepts(state, "yes")).toBe(false);
   });
 
+  it("shows the other seat two options whether or not yes is viable", () => {
+    const viable = ask({ kind: "yesNo", yesViable: true });
+    vi.restoreAllMocks();
+    const notViable = ask({ kind: "yesNo", yesViable: false });
+    expect(projectState(viable, "p2").pendingDecision!.options).toEqual([null, null]);
+    expect(projectState(notViable, "p2").pendingDecision!.options).toEqual([null, null]);
+    expect(projectState(notViable, "p1").pendingDecision!.options).toEqual([false]);
+  });
+
+  it("offers legalIntents only the viable answers", () => {
+    expect(offeredAnswers(ask({ kind: "yesNo", yesViable: false }))).toEqual([false]);
+  });
+
   it("always creates the decision, even when only no is viable", () => {
     const state = ask({ kind: "yesNo", yesViable: false });
     expect(state.pendingDecision).toMatchObject({ kind: "yesNo", options: [false] });
@@ -319,6 +332,14 @@ describe("chooseNumber", () => {
     expect(accepts(state, 1.5)).toBe(false);
   });
 
+  it("offers a capped sample of a wide range, with its maximum", () => {
+    const state = ask({ kind: "chooseNumber", min: 0, max: 1000 });
+    const offered = offeredAnswers(state);
+    expect(offered).toHaveLength(MAX_DECISION_CANDIDATES);
+    expect(offered).toContain(1000);
+    for (const answer of offered.slice(-2)) expect(accepts(state, answer)).toBe(true);
+  });
+
   it("chooses on its own when min equals max", () => {
     ask({ kind: "chooseNumber", min: 2, max: 2 });
     expect(resumed).toEqual([{ answer: 2, frame: FRAME }]);
@@ -349,7 +370,7 @@ describe("projection of a chooseObjects over hand cards", () => {
     const theirs = projectState(state, "p2").pendingDecision!;
     expect(theirs).toMatchObject({ kind: "chooseObjects", seat: "p1", params: { min: 1, max: 1 } });
     expect(theirs.options).toHaveLength(2);
-    expect(JSON.stringify(theirs)).not.toContain("c3");
+    expect(theirs.options).toEqual([null, null]);
     expect(theirs.resume).toEqual({});
   });
 });
@@ -386,5 +407,45 @@ describe("a pending F3 decision", () => {
     });
     applyIntent(base(), EXHAUST, DEFS, RULES);
     expect(error).toBeInstanceOf(InternalEngineError);
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  Malformed requests are engine bugs                              */
+/* ---------------------------------------------------------------- */
+
+describe("a malformed request", () => {
+  it.each<[string, DecisionRequest]>([
+    [
+      "chooseObjects with max < min",
+      { kind: "chooseObjects", options: ["a", "b"], min: 2, max: 1 },
+    ],
+    ["chooseObjects with negative min", { kind: "chooseObjects", options: ["a"], min: -1, max: 1 }],
+    ["chooseMode picking more than it has", { kind: "chooseMode", modes: ["a"], pick: 2 }],
+    ["chooseMode picking none", { kind: "chooseMode", modes: ["a", "b"], pick: 0 }],
+    ["chooseNumber with max < min", { kind: "chooseNumber", min: 3, max: 1 }],
+    ["chooseNumber with a fractional bound", { kind: "chooseNumber", min: 0.5, max: 2 }],
+    [
+      "distribute with too little to give minEach",
+      { kind: "distribute", total: 1, targets: ["a", "b"], minEach: 1 },
+    ],
+  ])("throws: %s", (_name, request) => {
+    expect(() => ask(request)).toThrow(InternalEngineError);
+  });
+});
+
+describe("the frame", () => {
+  it("is copied when asked, so later changes to the caller's object do not reach it", () => {
+    const frame = { bonus: 1, list: [1] };
+    vi.spyOn(STEPS, "startCombat").mockImplementationOnce((draft, ctx) => {
+      askDecision(draft, "p1", { kind: "yesNo", yesViable: true }, "fakeExecutor", frame, ctx);
+      return true;
+    });
+    const { state } = applyIntent(base(), EXHAUST, DEFS, RULES);
+    frame.list.push(2);
+    expect(state.pendingDecision!.resume).toEqual({
+      continuation: "fakeExecutor",
+      frame: { bonus: 1, list: [1] },
+    });
   });
 });
