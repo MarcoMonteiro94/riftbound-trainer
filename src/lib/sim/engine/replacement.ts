@@ -39,10 +39,13 @@
  *
  * ## Depth
  *
- * 370.2 guarantees the chain ends. `MAX_REPLACEMENT_DEPTH` only turns an
- * interceptor that breaks 370.2 (an engine or script bug) into an
- * `InternalEngineError`, instead of silently not applying, which would change
- * the game.
+ * 370.2 guarantees the chain ends, and the applied set enforces it, so a
+ * chain only grows past `MAX_REPLACEMENT_DEPTH` when interceptors are added to
+ * the state while it runs (a bug) or more than 10 replacements, Burn Out
+ * included, legitimately apply to one event. Either way it throws an
+ * `InternalEngineError` instead of silently not applying, which would change
+ * the game. Effect ids must be unique (checked) and should not embed card ids,
+ * which the projection relabels.
  */
 
 import type { Draft } from "immer";
@@ -238,6 +241,11 @@ function chooseReplacement(
   event: ReplaceableEvent,
   applied: ReadonlySet<string>,
 ): ReplacementEffect | undefined {
+  const ids = new Set(RULE_REPLACEMENTS.map((rule) => rule.id));
+  for (const effect of state.replacements) {
+    if (ids.has(effect.id)) throw new InternalEngineError(`Duplicate replacement id ${effect.id}`);
+    ids.add(effect.id);
+  }
   const effects = [...state.replacements].sort(
     (a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
@@ -354,6 +362,12 @@ const BURN_OUT_KIND = "rule:burnOut";
  *
  * Only draws for now: "put into trash" from the Main Deck (432.1.b) adds to
  * the trash it recycles, so it needs its own split (out of scope).
+ *
+ * Phase 3 caveats: the split is planned from the state before its pieces run,
+ * and Burn Out cannot apply again to its own pieces (370.2). An effect that
+ * replaces one of the pieces (sends a card to the trash, grows a take past
+ * the deck) leaves the draw short with no further Burn Out. The 432.3 issue
+ * should plan the rest at the executed `burnOut` instead.
  */
 registerReplacementKind(BURN_OUT_KIND, {
   applies: (event, state) =>

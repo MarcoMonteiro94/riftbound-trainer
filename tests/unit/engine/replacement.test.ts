@@ -265,6 +265,31 @@ describe("perform and 370.2", () => {
     expect(() => draw(state, "p1", 1)).toThrow(InternalEngineError);
   });
 
+  it("two effects with the same id are an engine bug", () => {
+    fakeKind("test:relay2", { applies: isDraw, replace: (event) => [event] });
+    const state = withEffects(
+      makeState(),
+      effect("dup", "test:relay2"),
+      effect("dup", "test:relay2"),
+    );
+    expect(() => draw(state, "p1", 1)).toThrow(InternalEngineError);
+  });
+
+  it("drawCards returns only the cards that went to the hand", () => {
+    fakeKind("test:mill", {
+      applies: isDraw,
+      replace: (event) => (event.kind === "takeFromMainDeck" ? [{ ...event, to: "trash" }] : []),
+    });
+    const state = withEffects(makeState(), effect("mill", "test:mill"));
+    let drawn: CardInstanceId[] = [];
+    const after = produce(state, (draft) => {
+      drawn = drawCards(draft, "p1", 1);
+    });
+    expect(drawn).toEqual([]);
+    expect(after.players.p1.trash).toHaveLength(1);
+    expect(after.players.p1.hand).toEqual(state.players.p1.hand);
+  });
+
   it("events with no executor yet throw instead of being skipped", () => {
     expect(() =>
       produce(makeState(), (draft) => {
