@@ -20,7 +20,19 @@ const base = {
 /** A player may concede at any time (650); in 1v1 the other player wins (651.1). */
 export const concedeIntent = z.object({ ...base, type: z.literal("concede") });
 
-export const intentSchema = z.discriminatedUnion("type", [concedeIntent]);
+/**
+ * Activate one of a basic rune's Add abilities (164.2): `exhaust` ([E]: Add
+ * [1]) or `recycle` (Recycle this: Add [C]). Add abilities resolve at once,
+ * with no chain item and no priority change (430.2).
+ */
+export const activateRuneIntent = z.object({
+  ...base,
+  type: z.literal("activateRune"),
+  runeId: z.string().min(1),
+  ability: z.enum(["exhaust", "recycle"]),
+});
+
+export const intentSchema = z.discriminatedUnion("type", [concedeIntent, activateRuneIntent]);
 
 export type Intent = z.infer<typeof intentSchema>;
 export type IntentType = Intent["type"];
