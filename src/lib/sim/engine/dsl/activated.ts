@@ -43,7 +43,8 @@ import { activateAbilityIntent, type IntentOf } from "../intents";
 import { timingOf } from "../keywords";
 import { PLAY_ABILITY, playTiming, timingAllows, type PlayAbilityPayload } from "../play";
 import type { Reducer } from "../reducers";
-import { activateRuneAbility } from "../rune-abilities";
+import { recycleInOrder } from "../deck";
+import { activatePayWith } from "../rune-abilities";
 import type {
   CardDefinition,
   CardDefinitionMap,
@@ -63,14 +64,27 @@ import type { ExecutorFrame, StepEnv } from "./interpreter";
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
 import { targetSpecsOf } from "./targets";
+import { addsUnresolvedC } from "./steps/resources";
 
-/** The step kind that Adds to the Rune Pool (430, the runes-and-Add issue defines it). */
+/** The step kind that Adds to the Rune Pool (430, `steps/resources.ts`). */
 export const ADD_STEP_KIND = "add";
 
-/** Whether `step` only Adds (a single Add, or a sequence of them). */
+/**
+ * Whether `step` only Adds: a single Add, a sequence of them, or an Add
+ * behind a cost of its own ("Pay any amount of Energy to Add that much [A]",
+ * 204.3).
+ */
 function onlyAdds(step: Step): boolean {
-  if ((step.kind as string) === ADD_STEP_KIND) return true;
-  return step.kind === "sequence" && step.steps.length > 0 && step.steps.every(onlyAdds);
+  switch (step.kind) {
+    case ADD_STEP_KIND:
+      return true;
+    case "sequence":
+      return step.steps.length > 0 && step.steps.every(onlyAdds);
+    case "payToDo":
+      return onlyAdds(step.step);
+    default:
+      return false;
+  }
 }
 
 /** 401.2, 430: an ability whose effect is an Add resolves as soon as it is finalized. */
@@ -84,16 +98,20 @@ export function baseCostOptions(ability: ActivatedAbility): readonly CostExpr[] 
 }
 
 /** The part of a cost paid from the Rune Pool (energy and power). */
-function poolCost(cost: CostExpr): Cost {
+export function poolCost(cost: CostExpr): Cost {
   return { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
 }
 
-/** The part of a cost paid otherwise: everything but energy, power and [E]. */
-function otherCost(cost: CostExpr): CostExpr {
+/** The part of a cost paid otherwise: everything but energy, power, [E] and "Recycle this". */
+export function otherCost(cost: CostExpr): CostExpr {
   return Object.fromEntries(
     Object.entries(cost).filter(
       ([key, value]) =>
-        value !== undefined && key !== "energy" && key !== "power" && key !== "exhaustSelf",
+        value !== undefined &&
+        key !== "energy" &&
+        key !== "power" &&
+        key !== "exhaustSelf" &&
+        key !== "recycleSelf",
     ),
   ) as CostExpr;
 }
@@ -102,7 +120,7 @@ function otherCost(cost: CostExpr): CostExpr {
 /*  Before step 1                                                   */
 /* ---------------------------------------------------------------- */
 
-interface Activation {
+export interface Activation {
   readonly source: CardInstance;
   readonly def: CardDefinition;
   readonly ability: ActivatedAbility;
@@ -110,7 +128,7 @@ interface Activation {
 }
 
 /** The source and its activated ability `abilityId`, working where the source is (380). */
-function findAbility(
+export function findAbility(
   draft: Draft<GameState>,
   sourceId: CardInstanceId,
   abilityId: string,
@@ -143,13 +161,13 @@ function findAbility(
  * to the player who controls it, and to nobody while it is uncontrolled;
  * anything else to its controller (378.1: its owner when nobody took it).
  */
-function activatorOf(state: GameState, { source, where }: Activation): Seat | null {
+export function activatorOf(state: GameState, { source, where }: Activation): Seat | null {
   if (where.zone === "battlefieldCard") return state.battlefields[where.battlefield]!.controller;
   return source.controller;
 }
 
 /** Within its limit this turn; "on each of your turns" only on its controller's. */
-function assertLimit(state: GameState, seat: Seat, act: Activation, reject: Reject): void {
+export function assertLimit(state: GameState, seat: Seat, act: Activation, reject: Reject): void {
   const { limit } = act.ability;
   if (limit === undefined) return;
   if (limit.per === "yourTurn" && state.turn.turnPlayer !== seat) {
@@ -171,11 +189,26 @@ function assertLimit(state: GameState, seat: Seat, act: Activation, reject: Reje
  * 135.2.e.2: [E] exhausts the source, which must be ready. Exhausted is a
  * status (124.2), so it marks a Cleanup (319.7).
  */
-function exhaustSource(draft: Draft<GameState>, act: Activation, reject: Reject): void {
+export function exhaustSource(draft: Draft<GameState>, act: Activation, reject: Reject): void {
   const card = draft.cards[act.source.id]!;
   if (card.exhausted) reject("card_exhausted", `${act.def.name} is exhausted`);
   card.exhausted = true;
   markCleanup(draft, "statusChange");
+}
+
+/**
+ * "Recycle this" (417): the source goes to the bottom of its owner's deck (a
+ * rune to the Rune Deck), ready, as a new object (124). It leaves the board,
+ * so it marks a Cleanup (319.6). Returns the new object's id.
+ */
+export function recycleSource(
+  draft: Draft<GameState>,
+  act: Activation,
+  defs: Readonly<Record<string, CardDefinition>>,
+): CardInstanceId {
+  const [id] = recycleInOrder(draft, act.source.owner, [act.source.id], defs);
+  markCleanup(draft, "boardChange");
+  return id!;
 }
 
 /**
@@ -184,7 +217,7 @@ function exhaustSource(draft: Draft<GameState>, act: Activation, reject: Reject)
  * pay makes the activation illegal (403.3). A `payAny` amount is bound into
  * the frame.
  */
-function payOthers(
+export function payOthers(
   draft: Draft<GameState>,
   cost: CostExpr,
   frame: Draft<ExecutorFrame>,
@@ -269,6 +302,9 @@ function activateWithAnswers(
   const act = findAbility(draft, intent.sourceId, intent.abilityId, defs, reject);
   const { ability, def, source } = act;
 
+  if (addsUnresolvedC(ability.effect, def.domains)) {
+    reject("invalid_target", `${def.name} has several domains: its Add [C] is not modelled`);
+  }
   const activator = activatorOf(draft as GameState, act);
   if (activator !== seat) {
     reject("not_controller", `${def.name} is controlled by ${activator ?? "nobody"} (378)`);
@@ -333,29 +369,38 @@ function activateWithAnswers(
         payload: { type: PLAY_ABILITY, defId: def.id } satisfies PlayAbilityPayload,
         abilityId: ability.id,
         frame,
-        ...(add ? { origin: "add" as const } : {}),
+        ...(add ? { origin: "add" as const, addRestore: before } : {}),
       },
       baseCost: poolCost(baseCost),
       domains: def.domains,
-      // 405: [E] while the source is surely where it was, then the rune Add
-      // abilities (357.1.a) and the parts the cost payer handles.
+      // 405: [E] and "Recycle this" while the source is surely where it was,
+      // then the Add abilities of `payWith` (357.1.a, 430.3) and the parts
+      // the cost payer handles.
       prepay: (d) => {
-        if (baseCost.exhaustSelf) exhaustSource(d, act, reject);
-        const added = (intent.payWith ?? []).map(({ runeId, ability: runeAbility }) =>
-          activateRuneAbility(d, seat, runeId, runeAbility, defs, reject),
-        );
-        const others = otherCost(baseCost);
-        if (Object.keys(others).length > 0) {
-          // The item step 1 put on the chain (its id is only returned
-          // afterwards). Nothing else is Pending: activating needed Priority.
-          const item = d.chain.items.findLast(
+        // The item step 1 put on the chain (its id is only returned
+        // afterwards). Nothing else is Pending: activating needed Priority.
+        const item = () =>
+          d.chain.items.findLast(
             (candidate) =>
               candidate.status === "pending" &&
               candidate.sourceId === source.id &&
               candidate.abilityId === ability.id,
           )!;
+        if (baseCost.exhaustSelf) exhaustSource(d, act, reject);
+        if (baseCost.recycleSelf) {
+          // The effect reads the source where it went (an Add [C] its domain).
+          const frame = item().frame!;
+          frame.source = recycleSource(d, act, defs);
+        }
+        const added = activatePayWith(d, seat, intent.payWith ?? [], timing, {
+          defs,
+          rules,
+          reject,
+        });
+        const others = otherCost(baseCost);
+        if (Object.keys(others).length > 0) {
           const paidOthers: GameEvent[] = [];
-          payOthers(d, others, item.frame!, { ...ctx, events: paidOthers }, reject);
+          payOthers(d, others, item().frame!, { ...ctx, events: paidOthers }, reject);
           added.push(...paidOthers);
         }
         return added;
@@ -376,8 +421,8 @@ function activateWithAnswers(
 
   if (add) {
     // 401.2, 430.2: it resolves now, and Priority does not change hands. An
-    // Add effect that stopped on a decision would leave them to the chain;
-    // no Add step asks one.
+    // Add effect that stops on a decision ("pay any amount", 204.3) gets them
+    // back from its item's `addRestore` when it ends (`settleChain`).
     finalizeOldest(draft, ctx);
     if (!draft.resolving) {
       draft.chain.priority = before.priority;

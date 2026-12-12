@@ -10,6 +10,8 @@
  */
 
 import type { CardDefinition, KeywordInstance, PowerSymbol } from "@/lib/sim/engine";
+import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
+import type { ScriptMap } from "@/lib/sim/scripts";
 import { cardOverridesSchema, type CardOverrides, type CatalogCard } from "./catalog-schema";
 import overridesJson from "./data/overrides.json";
 
@@ -87,11 +89,18 @@ function powerCostOf(card: CatalogCard, overrides: CardOverrides): readonly Powe
   return override;
 }
 
+/**
+ * The engine definition of `card`: its printed data, plus its script's
+ * abilities and spell effect when `scripts` has one for its name (the Basic
+ * Runes' Add abilities, 164.2).
+ */
 export function toCardDefinition(
   card: CatalogCard,
   overrides: CardOverrides = CARD_OVERRIDES,
+  scripts: ScriptMap = CARD_SCRIPTS,
 ): CardDefinition {
   const keywords = timingKeywordsOf(card);
+  const script = Object.hasOwn(scripts, card.name) ? scripts[card.name] : undefined;
   return {
     id: cardIdOf(card.name),
     name: card.name,
@@ -102,5 +111,7 @@ export function toCardDefinition(
     ...(card.might !== null ? { might: card.might } : {}),
     ...(keywords.length > 0 ? { keywords } : {}),
     tags: card.tags,
+    ...(script && script.abilities.length > 0 ? { abilities: script.abilities } : {}),
+    ...(script?.effect !== undefined ? { effect: script.effect } : {}),
   };
 }

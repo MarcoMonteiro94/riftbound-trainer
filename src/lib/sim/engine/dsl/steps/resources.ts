@@ -1,0 +1,175 @@
+/**
+ * The Add step (430, 166–168): put Energy and Power in "you"'s Rune Pool.
+ * Every ability that says "Add" adds to its controller's pool (166.1, 168),
+ * whatever its source: a rune, a gear, a unit or a legend.
+ *
+ * - `energy`: that much Energy ([1], [2]…, 162).
+ * - `power`: one Power per symbol. A domain symbol adds that domain's Power;
+ *   [C] the domain of the source (163.2.a.1: a basic rune's own domain), or
+ *   universal Power when the source has no domain; [A] universal Power
+ *   (163.2.b), which pays a symbol of any domain.
+ * - `universal`: that much universal Power ("Add that much [A]").
+ *
+ * The step itself never waits: an Add resolves at once (430.2). It reports
+ * `did: true` when it added something, and binds the total it added.
+ */
+
+import type { Draft } from "immer";
+import { InternalEngineError } from "../../errors";
+import type { CardDefinition, Domain, GameState, PowerSymbol, RunePool, Seat } from "../../types";
+import type { Amount } from "../amount";
+import { evaluateAmount } from "../evaluate";
+import { isIllegalIntentError } from "../../errors";
+import { payCost } from "../../runes";
+import type { CostExpr } from "../cost";
+import type { CostPayer, StepEnv, StepHandler } from "../interpreter";
+import type { Step } from "../step";
+
+/** 430: "Add [energy][power…]" to your Rune Pool. */
+export interface AddStep {
+  readonly kind: "add";
+  readonly energy?: Amount;
+  readonly power?: readonly PowerSymbol[];
+  /** Universal Power ([A]) by amount: "Add that much [A]". */
+  readonly universal?: Amount;
+  readonly bind?: string;
+}
+
+declare module "../step" {
+  interface StepKinds {
+    add: AddStep;
+  }
+}
+
+function wholeAmount(state: GameState, amount: Amount | undefined, env: StepEnv): number {
+  if (amount === undefined) return 0;
+  const value = evaluateAmount(state, amount, env.evalCtx);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new InternalEngineError(`add needs a whole number, not ${value}`);
+  }
+  return value;
+}
+
+/**
+ * The source's definition. A source that paid its cost by leaving the board
+ * ("Recycle this") is read where it went: the frame names the object it
+ * became (last known information of the same card).
+ */
+function sourceDef(state: GameState, env: StepEnv): CardDefinition | undefined {
+  const { source } = env.frame;
+  if (source === null) return undefined;
+  const card = Object.hasOwn(state.cards, source) ? state.cards[source] : undefined;
+  if (!card) return undefined;
+  return Object.hasOwn(env.ctx.defs, card.defId) ? env.ctx.defs[card.defId] : undefined;
+}
+
+/**
+ * Where one Power symbol of an Add goes: a domain, or universal Power. [C]
+ * of a multi-domain source would be the player's choice; no card does that
+ * (no non-basic rune exists), so it is an engine bug until one does.
+ */
+function powerDestination(
+  state: GameState,
+  symbol: PowerSymbol,
+  env: StepEnv,
+): Domain | "universal" {
+  if (symbol === "A") return "universal";
+  if (symbol !== "C") return symbol;
+  const domains = sourceDef(state, env)?.domains ?? [];
+  if (domains.length === 0) return "universal";
+  if (domains.length === 1) return domains[0]!;
+  throw new InternalEngineError("Add [C] from a source of several domains is not modelled");
+}
+
+/**
+ * Whether `step` holds an Add [C] that a source of `domains` cannot resolve
+ * (several domains: the player's choice, not modelled). Activating such an
+ * ability is rejected up front instead of failing mid-resolution.
+ */
+export function addsUnresolvedC(step: Step, domains: readonly Domain[]): boolean {
+  if (domains.length < 2) return false;
+  switch (step.kind) {
+    case "add":
+      return step.power?.includes("C") ?? false;
+    case "sequence":
+      return step.steps.some((inner) => addsUnresolvedC(inner, domains));
+    case "payToDo":
+      return addsUnresolvedC(step.step, domains);
+    default:
+      return false;
+  }
+}
+
+const add: StepHandler<AddStep> = {
+  run: (draft: Draft<GameState>, step, env) => {
+    const state = draft as GameState;
+    const energy = wholeAmount(state, step.energy, env);
+    const universal = wholeAmount(state, step.universal, env);
+    const pool = draft.runePools[env.frame.controller];
+    pool.energy += energy;
+    pool.universal += universal;
+    for (const symbol of step.power ?? []) {
+      const where = powerDestination(state, symbol, env);
+      if (where === "universal") pool.universal += 1;
+      else pool.power[where] += 1;
+    }
+    const total = energy + universal + (step.power?.length ?? 0);
+    return { did: total > 0, value: total };
+  },
+};
+
+/** The handlers of this file, by step kind, for `STEP_HANDLERS`. */
+export const RESOURCE_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
+  add: add as StepHandler,
+});
+
+/* ---------------------------------------------------------------- */
+/*  Paying from the Rune Pool                                       */
+/* ---------------------------------------------------------------- */
+
+/**
+ * The cost without its Energy and Power, for the next payer. A `payAny`
+ * stays: an amount nobody chose (outside `maxAny`'s question, or of Power)
+ * is not this payer's, so the base refuses it.
+ */
+function nonPool(cost: CostExpr): CostExpr {
+  return Object.fromEntries(
+    Object.entries(cost).filter(([key]) => key !== "energy" && key !== "power"),
+  ) as CostExpr;
+}
+
+/** The pool left after paying the Energy and Power of `cost`, or null when it cannot. */
+function poolAfter(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv): RunePool | null {
+  const left = payCost(
+    state.runePools[payer],
+    { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] },
+    sourceDef(state, env)?.domains ?? [],
+  );
+  return isIllegalIntentError(left) ? null : left;
+}
+
+/**
+ * `base` that also pays the Energy and Power of a cost inside an instruction
+ * from the payer's Rune Pool (204.3, 131), [C] read against the effect's
+ * source. "Pay any amount of Energy" lets the player choose up to what the
+ * pool holds beyond the cost's other Energy (`maxAny`). The rest of the cost
+ * goes to `base`.
+ */
+export function withPoolCosts(base: CostPayer): CostPayer {
+  return Object.freeze<CostPayer>({
+    canPay: (state, cost, payer, env) =>
+      poolAfter(state, cost, payer, env) !== null && base.canPay(state, nonPool(cost), payer, env),
+    pay: (draft, cost, payer, env) => {
+      const left = poolAfter(draft as GameState, cost, payer, env);
+      if (left === null) {
+        throw new InternalEngineError(`${payer} cannot pay ${JSON.stringify(cost)} from the pool`);
+      }
+      draft.runePools[payer] = left;
+      return base.pay(draft, nonPool(cost), payer, env);
+    },
+    maxAny: (state, cost, payer, env) => {
+      if (cost.payAny?.of !== "energy") return null;
+      return poolAfter(state, cost, payer, env)?.energy ?? 0;
+    },
+  });
+}

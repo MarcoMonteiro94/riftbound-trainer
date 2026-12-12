@@ -196,6 +196,8 @@ export interface NewChainItem {
   readonly abilityId?: string;
   /** For an `ability` item: the frame its effect runs with. */
   readonly frame?: ExecutorFrame;
+  /** For an Add ability: Priority and the passes to give back when it ends (430.2). */
+  readonly addRestore?: ChainItem["addRestore"];
 }
 
 /**
@@ -232,6 +234,12 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
     } as Draft<ChainItem>);
   }
   if (item.origin !== undefined) chain.items.at(-1)!.origin = item.origin;
+  if (item.addRestore !== undefined) {
+    chain.items.at(-1)!.addRestore = {
+      priority: item.addRestore.priority,
+      passes: [...item.addRestore.passes],
+    };
+  }
   if (wasOpen) {
     if (item.origin === undefined) delete chain.openedBy;
     else chain.openedBy = item.origin;
@@ -356,7 +364,10 @@ function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext
  * when a triggered or Add ability opened the chain (346.1,
  * `ChainState.openedBy`, which is cleared with the chain).
  */
-function finishResolution(draft: Draft<GameState>, ctx: ChainContext): void {
+function finishResolution(
+  draft: Draft<GameState>,
+  ctx: ChainContext,
+): ChainItem["addRestore"] | undefined {
   const id = draft.chain.resolvingItem;
   if (id === undefined) throw new InternalEngineError("finishResolution: nothing is resolving");
   draft.resolving = false;
@@ -368,6 +379,7 @@ function finishResolution(draft: Draft<GameState>, ctx: ChainContext): void {
     const card = draft.cards[item.sourceId!]!;
     moveCard(draft, item.sourceId!, { zone: "trash", seat: card.owner });
   }
+  const restore = item?.addRestore === undefined ? undefined : snapshot(item).addRestore;
   const index = draft.chain.items.findIndex((candidate) => candidate.id === id);
   if (index >= 0) draft.chain.items.splice(index, 1);
 
@@ -378,6 +390,7 @@ function finishResolution(draft: Draft<GameState>, ctx: ChainContext): void {
     delete draft.chain.openedBy;
     if (draft.showdown?.focus != null && openedBy === undefined) passFocusOn(draft, ctx.events);
   }
+  return restore;
 }
 
 /**
@@ -481,9 +494,15 @@ export function settleChain(
 /** One step of `settleChain`; false when there is nothing left to do now. */
 function settleStep(draft: Draft<GameState>, ctx: ChainContext): boolean {
   if (resumedResolutionEnded(draft)) {
-    // The answer let a suspended effect end (412): its item leaves now.
-    finishResolution(draft, ctx);
-    afterChainChange(draft);
+    // The answer let a suspended effect end (412): its item leaves now. An
+    // Add gives Priority and the passes back as they were (430.2).
+    const restore = finishResolution(draft, ctx);
+    if (restore !== undefined && draft.chain.items.length > 0) {
+      draft.chain.priority = restore.priority;
+      draft.chain.passes = [...restore.passes];
+    } else {
+      afterChainChange(draft);
+    }
   }
   ctx.events.push(...runTasks(draft, { defs: ctx.defs, rules: ctx.rules }));
   if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {

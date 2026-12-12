@@ -5,6 +5,7 @@
  */
 
 import type { CardDefinition, CardDefinitionMap, Domain, GameConfigInput } from "@/lib/sim/engine";
+import { BASIC_RUNE_ABILITIES } from "@/lib/sim/scripts/cards";
 
 function card(
   id: string,
@@ -16,6 +17,10 @@ function card(
 ): CardDefinition {
   return { id, name: id, type, domains, energyCost, powerCost, tags: [], ...extra };
 }
+
+/** A Basic Rune: its script's two Add abilities (164.2). */
+const rune = (id: string, domain: Domain) =>
+  card(id, "rune", [domain], 0, [], { abilities: BASIC_RUNE_ABILITIES });
 
 const unit = (id: string, domain: Domain, energy: number, power: Domain[], might: number) =>
   card(id, "unit", [domain], energy, power, { might });
@@ -35,8 +40,8 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
     card("a-reaction", "spell", ["calm"], 0, [], { timing: "reaction" }),
     card("a-action", "spell", ["fury"], 1, [], { timing: "action" }),
     unit("a-unit-6", "calm", 5, ["calm", "calm"], 6),
-    card("a-rune-fury", "rune", ["fury"]),
-    card("a-rune-calm", "rune", ["calm"]),
+    rune("a-rune-fury", "fury"),
+    rune("a-rune-calm", "calm"),
     card("a-bf-1", "battlefield", []),
     card("a-bf-2", "battlefield", []),
     card("a-bf-3", "battlefield", []),
@@ -52,8 +57,8 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
     card("b-reaction", "spell", ["mind"], 1, [], { timing: "reaction" }),
     unit("b-unit-2", "mind", 2, [], 1),
     unit("b-unit-5", "body", 4, ["body"], 5),
-    card("b-rune-mind", "rune", ["mind"]),
-    card("b-rune-body", "rune", ["body"]),
+    rune("b-rune-mind", "mind"),
+    rune("b-rune-body", "body"),
     card("b-bf-1", "battlefield", []),
     card("b-bf-2", "battlefield", []),
     card("b-bf-3", "battlefield", []),

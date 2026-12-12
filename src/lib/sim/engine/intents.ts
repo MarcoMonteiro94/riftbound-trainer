@@ -82,6 +82,19 @@ export const runeActivationSchema = z.object({
 export type RuneActivation = z.infer<typeof runeActivationSchema>;
 
 /**
+ * Any other Add ability to activate while paying a cost (357.1.a, 430.3): a
+ * gear's, a unit's or a legend's, named by its source and ability id.
+ */
+export const addActivationSchema = z.object({
+  sourceId: z.string().min(1).transform(cardInstanceId),
+  abilityId: z.string().min(1),
+});
+
+/** One entry of `payWith`: a rune's ability, or any source's Add ability. */
+export const payWithEntrySchema = z.union([runeActivationSchema, addActivationSchema]);
+export type PayWithEntry = z.infer<typeof payWithEntrySchema>;
+
+/**
  * 355.2.a: where a unit is played. A Base is the player's own (the seat, if
  * given, must be theirs); a battlefield is named by its card's instance id.
  */
@@ -94,21 +107,22 @@ export type PlayLocation = z.infer<typeof playLocationSchema>;
 /**
  * 353–359: play a card from hand or the Champion Zone (108.3.d). `location`
  * is a unit's Location (355.2.a; the Base when omitted). `payWith` lists the
- * rune Add abilities activated, in order, while paying the cost (357.1.a,
- * 430.3) before the pool is debited.
+ * Add abilities (a rune's, or any source's with the right timing) activated,
+ * in order, while paying the cost (357.1.a, 430.3) before the pool is
+ * debited.
  */
 export const playCardIntent = z.object({
   ...base,
   type: z.literal("playCard"),
   cardId: cardInstanceIdSchema,
   location: playLocationSchema.optional(),
-  payWith: z.array(runeActivationSchema).optional(),
+  payWith: z.array(payWithEntrySchema).optional(),
 });
 
 /**
  * 377–381, 399–407: activate the activated ability `abilityId` of `sourceId`.
  * `costChoice` picks the Base Cost when the ability lists several (204.1.b):
- * 0 is its `cost`, 1… its `alternativeCosts`. `payWith` lists the rune Add
+ * 0 is its `cost`, 1… its `alternativeCosts`. `payWith` lists the Add
  * abilities activated while paying (405, 357.1.a), as in `playCard`.
  */
 export const activateAbilityIntent = z.object({
@@ -117,7 +131,7 @@ export const activateAbilityIntent = z.object({
   sourceId: cardInstanceIdSchema,
   abilityId: z.string().min(1),
   costChoice: z.number().int().min(0).optional(),
-  payWith: z.array(runeActivationSchema).optional(),
+  payWith: z.array(payWithEntrySchema).optional(),
 });
 
 /**
