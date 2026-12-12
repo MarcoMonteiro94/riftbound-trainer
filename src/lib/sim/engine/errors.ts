@@ -33,7 +33,10 @@ export const ILLEGAL_INTENT_CODES = [
   "cannot_pay_cost",
   /** The card cannot be played now (152–155, 159.2, 310.1.a): wrong phase, turn or state. */
   "invalid_timing",
-  /** The chosen Location is not one the card may be played to (355.2, 359.2). */
+  /**
+   * The chosen Location is not one the card may be played to (355.2, 359.2),
+   * or not a Destination its Standard Move allows (144.4).
+   */
   "invalid_location",
   /** A decision is pending: only `decide` and `concede` are accepted (333–335). */
   "decision_pending",

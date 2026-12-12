@@ -12,6 +12,7 @@ import { playCard } from "./play";
 import { winGame } from "./points";
 import { activateRuneAbility } from "./rune-abilities";
 import { passFocus as passShowdownFocus } from "./showdown";
+import { standardMove } from "./standard-move";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
 import {
@@ -209,4 +210,5 @@ export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   passFocus,
   playCard,
   decide,
+  standardMove,
 };

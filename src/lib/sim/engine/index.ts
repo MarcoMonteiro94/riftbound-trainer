@@ -26,6 +26,7 @@ export * from "./turn";
 export * from "./query";
 export * from "./battlefields";
 export * from "./movement";
+export * from "./standard-move";
 export * from "./rune-abilities";
 export * from "./play";
 export * from "./rules";

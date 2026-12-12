@@ -12,6 +12,7 @@ import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
 import { PLAY_ITEM_TYPES } from "./play";
+import { STANDARD_MOVE_DESTINATIONS, type StandardMoveRule } from "./standard-move";
 
 /** 359.3.d with no script: the spell has no effect and goes to the Trash (by the chain). */
 export const noSpellEffect: SpellResolver = () => {};
@@ -22,6 +23,7 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   itemTypes: PLAY_ITEM_TYPES,
   effectProviders: Object.freeze([]),
   combat: DEFAULT_COMBAT_RULES,
+  standardMoveDestinations: STANDARD_MOVE_DESTINATIONS,
 });
 
 export interface EngineRulesInput {
@@ -32,6 +34,8 @@ export interface EngineRulesInput {
   readonly effectProviders?: readonly EffectProvider[];
   /** Combat hooks to replace; the others stay no-ops. */
   readonly combat?: Partial<CombatRules>;
+  /** Replaces the Standard Move Origin → Destination rules (144.4); keep the defaults by spreading them. */
+  readonly standardMoveDestinations?: readonly StandardMoveRule[];
 }
 
 /** The default rules with `input` on top. Replacing a built-in item type is an engine bug. */
@@ -51,5 +55,8 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
       designated: input.combat?.designated ?? DEFAULT_COMBAT_RULES.designated,
       damage: input.combat?.damage ?? DEFAULT_COMBAT_RULES.damage,
     }),
+    standardMoveDestinations: Object.freeze([
+      ...(input.standardMoveDestinations ?? STANDARD_MOVE_DESTINATIONS),
+    ]),
   });
 }

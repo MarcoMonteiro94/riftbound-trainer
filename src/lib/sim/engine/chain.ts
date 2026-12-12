@@ -26,6 +26,7 @@ import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
+import type { StandardMoveRule } from "./standard-move";
 import { passFocusOn } from "./showdown";
 import {
   opponentOf,
@@ -65,6 +66,11 @@ export interface EngineRules {
   readonly effectProviders: readonly EffectProvider[];
   /** The hooks of a Combat (466.2.b, 466.2.d, 467). */
   readonly combat: CombatRules;
+  /**
+   * 144.4: the Origin → Destination pairs a Standard Move allows
+   * (`STANDARD_MOVE_DESTINATIONS` by default; Ganking adds one, 144.4.c).
+   */
+  readonly standardMoveDestinations: readonly StandardMoveRule[];
 }
 
 export interface ChainContext {
