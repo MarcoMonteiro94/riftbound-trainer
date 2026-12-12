@@ -24,6 +24,7 @@ import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
 import { resetReplacementUses } from "./replacement";
 import { channel, emptyRunePools } from "./runes";
+import { holdControlledBattlefields } from "./scoring";
 import {
   opponentOf,
   type CardDefinitionMap,
@@ -64,13 +65,13 @@ export type TurnHook = (draft: Draft<GameState>, ctx: TurnContext) => void;
 export type ExpirationHook = (draft: Draft<GameState>, ctx: TurnContext) => boolean;
 
 /**
- * Hooks for the timing points of the turn. All no-ops in Phase 1: card
- * effects are Phase 3 and Hold (Scoring) is Phase 2.
+ * Hooks for the timing points of the turn. Card effects are Phase 3, so all
+ * but the Scoring Step are no-ops for now.
  */
 export const TURN_HOOKS: {
   /** 315.2.a.1: "at the start of the Beginning Phase" effects. */
   beginningStepEffects: TurnHook;
-  /** 315.2.b, 469: the Turn Player Holds the battlefields they control. Phase 2. */
+  /** 315.2.b, 471.2: the Turn Player Holds the battlefields they control. */
   scoringStep: TurnHook;
   /** 316.4: "at the start of the Main Phase" effects. */
   startOfMainEffects: TurnHook;
@@ -80,7 +81,7 @@ export const TURN_HOOKS: {
   expirationStepTriggers: ExpirationHook;
 } = {
   beginningStepEffects: () => {},
-  scoringStep: () => {},
+  scoringStep: holdControlledBattlefields,
   startOfMainEffects: () => {},
   endingStepEffects: () => {},
   expirationStepTriggers: () => false,
@@ -148,6 +149,8 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
   turn.turnsStarted[seat] += 1;
   // 371: "N times each turn" replacements start over.
   resetReplacementUses(draft);
+  // 472: one Score per battlefield per turn, so the record starts empty.
+  draft.scoredThisTurn = { p1: [], p2: [] };
   ctx.events.push({ kind: "turnStarted", number: turn.number, turnPlayer: seat });
 
   setPhase(draft, "awaken", ctx);
