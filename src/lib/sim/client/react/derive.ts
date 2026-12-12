@@ -1,0 +1,82 @@
+/**
+ * UI helpers derived from a seat's legal intents: which cards can be played,
+ * where, and which units can move. Pure functions over `legalIntents`, so the
+ * UI never re-derives a rule the engine already checked.
+ */
+
+import {
+  cardInstanceId,
+  type CardInstanceId,
+  type IntentInput,
+  type Location,
+  type PlayLocation,
+} from "@/lib/sim/engine";
+
+type PlayCardInput = Extract<IntentInput, { type: "playCard" }>;
+type StandardMoveInput = Extract<IntentInput, { type: "standardMove" }>;
+
+const isPlay = (intent: IntentInput): intent is PlayCardInput => intent.type === "playCard";
+const isMove = (intent: IntentInput): intent is StandardMoveInput => intent.type === "standardMove";
+
+/** A stable key for a Location, to drop the same place named twice. */
+function locationKey(location: PlayLocation | Location): string {
+  return location.kind === "battlefield"
+    ? `battlefield:${location.id}`
+    : `base:${location.seat ?? ""}`;
+}
+
+function uniqueLocations<T extends PlayLocation | Location>(locations: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return locations.filter((location) => {
+    const key = locationKey(location);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Each card with at least one legal `playCard`, once, in intent order. */
+export function playableCards(intents: readonly IntentInput[]): CardInstanceId[] {
+  return [...new Set(intents.filter(isPlay).map((intent) => intent.cardId))].map(cardInstanceId);
+}
+
+/**
+ * The locations of `cardId`'s legal `playCard` intents, each once, in intent
+ * order. Empty for a card played without a location (gear, spells) or with no
+ * legal play.
+ */
+export function legalLocationsFor(
+  intents: readonly IntentInput[],
+  cardId: CardInstanceId,
+): PlayLocation[] {
+  return uniqueLocations(
+    intents
+      .filter(isPlay)
+      .flatMap((intent) =>
+        intent.cardId === cardId && intent.location ? [intent.location as PlayLocation] : [],
+      ),
+  );
+}
+
+/** Each unit named by a legal `standardMove`, once, in intent order. */
+export function movableUnits(intents: readonly IntentInput[]): CardInstanceId[] {
+  return [...new Set(intents.filter(isMove).flatMap((intent) => intent.unitIds))].map(
+    cardInstanceId,
+  );
+}
+
+/** The destinations of `unitId`'s legal single-unit `standardMove` intents, each once. */
+export function moveDestinationsFor(
+  intents: readonly IntentInput[],
+  unitId: CardInstanceId,
+): Location[] {
+  return uniqueLocations(
+    intents
+      .filter(isMove)
+      .flatMap((intent) =>
+        intent.unitIds.length === 1 && intent.unitIds[0] === unitId
+          ? [intent.destination as Location]
+          : [],
+      ),
+  );
+}
