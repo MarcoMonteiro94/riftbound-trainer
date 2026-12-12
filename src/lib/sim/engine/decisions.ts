@@ -98,9 +98,10 @@ export function decisionKind(name: string, rules: EngineRules): DecisionKind {
  * are the kind's public parameters (`min`, `max`…), seen by both seats. With one
  * legal answer (`soleAnswer`) the kind's `resume` runs at once and null is returned; otherwise the
  * decision becomes `GameState.pendingDecision` and is returned, and the
- * caller must stop: the rest of its Task runs through `resume`. Asking while
- * another decision is pending, while a Chain Item resolves, with no option, a
- * repeated option or an unknown kind is an engine bug.
+ * caller must stop: the rest of its Task runs through `resume`. A Chain Item
+ * may ask while it resolves: it stays on the chain, resolving, until the
+ * effect ends (`settleChain`). Asking while another decision is pending, with
+ * no option, a repeated option or an unknown kind is an engine bug.
  */
 export function requestDecision(
   draft: Draft<GameState>,
@@ -123,10 +124,6 @@ export function requestDecision(
   const keys = new Set(options.map((option) => JSON.stringify(option)));
   if (keys.size !== options.length) {
     throw new InternalEngineError(`Decision ${kind} for ${seat} repeats an option`);
-  }
-  if (draft.resolving) {
-    // Continuing a resolution after an answer needs its own machinery (Phase 3).
-    throw new InternalEngineError(`Cannot ask for ${kind} while a Chain Item resolves`);
   }
   const id = decisionId(`dc${draft.nextInstance}`);
   draft.nextInstance += 1;

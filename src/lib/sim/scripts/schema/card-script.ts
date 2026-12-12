@@ -3,11 +3,17 @@ import { z } from "zod";
 import { abilitySchema } from "./ability";
 import { keywordInstanceSchema } from "./keyword";
 import { nameSchema } from "./primitives";
+import { stepSchema } from "./step";
 
-/** A card's behaviour: its printed abilities and keywords, keyed by card name. */
+/**
+ * A card's behaviour, keyed by card name: its printed abilities and keywords
+ * and, for a spell, the instructions it executes when it resolves (359.3.d,
+ * `CardDefinition.effect`).
+ */
 export const cardScriptSchema = z.strictObject({
   name: nameSchema,
   abilities: z.array(abilitySchema),
+  effect: stepSchema.optional(),
   keywords: z.array(keywordInstanceSchema).min(1).optional(),
 });
 

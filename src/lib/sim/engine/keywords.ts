@@ -160,7 +160,9 @@ export function keywordsOf(
   const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
   if (!def) throw new InternalEngineError(`keywordsOf: no definition ${instance.defId} for ${id}`);
 
-  let current: KeywordInstance[] = [...(def.keywords ?? [])];
+  // A legacy `timing` counts as a printed [Action] or [Reaction] (806, 813).
+  const legacy: KeywordInstance[] = def.timing === undefined ? [] : [{ id: def.timing }];
+  let current: KeywordInstance[] = [...(def.keywords ?? []), ...legacy];
   const altering = collectEffects(state, defs, id, providers)
     .filter((effect) => effect.layer === 3)
     .sort(byTimestamp);

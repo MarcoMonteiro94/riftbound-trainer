@@ -33,6 +33,20 @@ describe("validateScript", () => {
     expect(validateScript(triggered(seq(bind, read)))).toEqual([]);
   });
 
+  it("checks a spell's effect (359.3.d) like an ability's", () => {
+    const read: Step = { kind: "repeat", times: { bound: "x" }, step: leaf("l") };
+    const spell = (effect: Step): CardScript => ({ name: "Fake Spell", abilities: [], effect });
+    const printed = (fullScript.abilities[3] as { effect: Step }).effect;
+    expect(cardScriptSchema.parse(spell(printed)).effect).toEqual(printed);
+    expect(
+      cardScriptSchema.safeParse({ ...spell(printed), effect: { kind: "nope" } }).success,
+    ).toBe(false);
+    expect(validateScript(spell(seq(fakeAction({ bind: "x" }), read)))).toEqual([]);
+    expect(validateScript(spell(seq(read, fakeAction({ bind: "x" }))))).toEqual([
+      { path: "effect.steps.0.times", message: '"x" is used before it is bound' },
+    ]);
+  });
+
   it("checks reads inside action steps, before their own bind", () => {
     expect(validateScript(triggered(fakeAction({ bind: "x", from: { bound: "x" } })))).toHaveLength(
       1,

@@ -13,7 +13,9 @@
  * and resolves it. The rules travel with each call, never in module state, so
  * the result depends only on the state, the intent and the context. A resolution sets
  * `GameState.resolving`: nothing else may finalize or resolve meanwhile, and
- * Cleanups wait until it ends (158.3, 320–321).
+ * Cleanups wait until it ends (158.3, 320–321). An effect that stops on a
+ * decision (412) keeps its item on the chain with `resolving` set; once the
+ * answer lets it end, `settleChain` finishes the resolution (`finishResolution`).
  *
  * In a Showdown, Priority with no chain goes to the player with Focus (335.1),
  * and when a chain closes Focus passes to the next player (346), unless a
@@ -25,7 +27,8 @@ import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
-import type { CostPayer, StepHandler } from "./dsl/interpreter";
+import type { CostPayer, ExecutorFrame, StepHandler } from "./dsl/interpreter";
+import type { FinalizationHooks } from "./finalize";
 import type { BattlefieldChoiceHandler, DecisionKind } from "./decisions";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
@@ -63,6 +66,11 @@ export type SpellResolver = (draft: Draft<GameState>, item: ChainItem, ctx: Chai
 export interface EngineRules {
   /** 359.3.d, 401.1, 407.5: what resolving a spell does. */
   readonly resolveSpell: SpellResolver;
+  /**
+   * The hooks of the finalization pipeline (`finalize.ts`): choices (355,
+   * 402) and total cost (356, 403). None by default.
+   */
+  readonly finalization: FinalizationHooks;
   /** The Chain Item types, by `payload.type`. */
   readonly itemTypes: Readonly<Record<string, ChainItemHandler>>;
   /**
@@ -160,6 +168,10 @@ export interface NewChainItem {
   readonly payload: ChainItemPayload;
   /** A triggered or Add ability (346.1); omitted for a card played or an ability activated. */
   readonly origin?: ChainItemOrigin;
+  /** For an `ability` item: the ability of the source's definition. */
+  readonly abilityId?: string;
+  /** For an `ability` item: the frame its effect runs with. */
+  readonly frame?: ExecutorFrame;
 }
 
 /**
@@ -191,7 +203,9 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
       status: "pending",
       ...(item.sourceId === undefined ? {} : { sourceId: item.sourceId }),
       payload: item.payload,
-    });
+      ...(item.abilityId === undefined ? {} : { abilityId: item.abilityId }),
+      ...(item.frame === undefined ? {} : { frame: copyFrame(item.frame) }),
+    } as Draft<ChainItem>);
   }
   if (item.origin !== undefined) chain.items.at(-1)!.origin = item.origin;
   if (wasOpen) {
@@ -225,7 +239,7 @@ export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): Chai
 
   if (handler.resolvesImmediately?.(draft as GameState, finalized)) {
     // 337.2, 430.2.a: resolves at once and Priority does not pass.
-    resolveItem(draft, finalized.id, ctx);
+    if (!resolveItem(draft, finalized.id, ctx)) return finalized;
   }
   afterChainChange(draft);
   return finalized;
@@ -249,19 +263,16 @@ export function resolveNewest(draft: Draft<GameState>, ctx: ChainContext): void 
   }
   const newest = items.at(-1);
   if (!newest) throw new InternalEngineError("resolveNewest: the chain is empty");
-  resolveItem(draft, newest.id, ctx);
-  afterChainChange(draft);
+  if (resolveItem(draft, newest.id, ctx)) afterChainChange(draft);
 }
 
 /**
- * Resolve one Finalized item with `resolving` set (320–321), take it off the
- * chain and mark the Cleanups of 319.5 and, when the chain empties, 319.1.
- * When the chain empties during a Showdown, Focus passes to the next player
- * (346, 340.2.a): the next after the holder, who has not changed since the
- * chain opened. Not when a triggered or Add ability opened the chain (346.1,
- * `ChainState.openedBy`, which is cleared with the chain).
+ * Resolve one Finalized item with `resolving` set (320–321). Returns false
+ * when its effect stopped on a decision (412): the item stays on the chain,
+ * still resolving, and `settleChain` finishes it once the answer lets the
+ * effect end. Otherwise the resolution is finished here (`finishResolution`).
  */
-function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): void {
+function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext): boolean {
   assertNotResolving(draft, "resolve");
   const item = draft.chain.items.find((candidate) => candidate.id === id);
   if (item?.status !== "finalized") {
@@ -269,15 +280,34 @@ function resolveItem(draft: Draft<GameState>, id: ChainItemId, ctx: ChainContext
   }
   const resolved = snapshot(item);
   draft.resolving = true;
+  draft.chain.resolvingItem = id;
   handlerFor(resolved, ctx).resolve(draft, resolved, ctx);
-  draft.resolving = false;
+  if (draft.pendingDecision !== null && draft.status.kind !== "finished") return false;
+  finishResolution(draft, ctx);
+  return true;
+}
 
-  if (
-    resolved.kind === "card" &&
-    locateCard(draft as GameState, resolved.sourceId!)?.zone === "chain"
-  ) {
-    const card = draft.cards[resolved.sourceId!]!;
-    moveCard(draft, resolved.sourceId!, { zone: "trash", seat: card.owner });
+/**
+ * End the resolution of `ChainState.resolvingItem`: clear `resolving`, move a
+ * card still on the chain to its owner's Trash (a spell, 359.3.d, 108.2: a new
+ * object, 124), take the item off the chain (340.1, 407.5) and mark the
+ * Cleanups of 319.5 and, when the chain empties, 319.1. When the chain
+ * empties during a Showdown, Focus passes to the next player (346, 340.2.a):
+ * the next after the holder, who has not changed since the chain opened. Not
+ * when a triggered or Add ability opened the chain (346.1,
+ * `ChainState.openedBy`, which is cleared with the chain).
+ */
+function finishResolution(draft: Draft<GameState>, ctx: ChainContext): void {
+  const id = draft.chain.resolvingItem;
+  if (id === undefined) throw new InternalEngineError("finishResolution: nothing is resolving");
+  draft.resolving = false;
+  delete draft.chain.resolvingItem;
+
+  // A unit or gear already left the chain with its card (359.2).
+  const item = draft.chain.items.find((candidate) => candidate.id === id);
+  if (item?.kind === "card" && locateCard(draft as GameState, item.sourceId!)?.zone === "chain") {
+    const card = draft.cards[item.sourceId!]!;
+    moveCard(draft, item.sourceId!, { zone: "trash", seat: card.owner });
   }
   const index = draft.chain.items.findIndex((candidate) => candidate.id === id);
   if (index >= 0) draft.chain.items.splice(index, 1);
@@ -343,23 +373,40 @@ export interface SettleContext {
 }
 
 /**
- * Run Tasks before FEPR (334): Outstanding Tasks first, then finalize one
- * Pending item and repeat (334.2.a, 337.3), until neither is left; then award
- * Priority. Returns the events produced. During a resolution it only leaves
- * the queued Tasks for later (321).
+ * Run Tasks before FEPR (334): first finish a resolution whose effect was
+ * waiting on the decision just answered, then Outstanding Tasks, then finalize
+ * one Pending item and repeat (334.2.a, 337.3), until neither is left; then
+ * award Priority. Returns the events produced. While a resolution waits on a
+ * decision it only leaves the queued Tasks for later (321).
  */
 export function settleChain(draft: Draft<GameState>, { defs, rules }: SettleContext): GameEvent[] {
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
   for (;;) {
+    if (resumedResolutionEnded(draft)) {
+      // The answer let a suspended effect end (412): its item leaves now.
+      finishResolution(draft, ctx);
+      afterChainChange(draft);
+    }
     events.push(...runTasks(draft, { defs, rules }));
     if (draft.resolving || draft.pendingDecision !== null || draft.status.kind === "finished") {
       break;
     }
     if (finalizeOldest(draft, ctx) === null) break;
   }
-  if (!draft.resolving) awardPriority(draft);
+  // Nobody has Priority while an item resolves (321, 335).
+  awardPriority(draft);
   return events;
+}
+
+/** An item was resolving, waiting on a decision, and nothing is pending now. */
+function resumedResolutionEnded(draft: Draft<GameState>): boolean {
+  return (
+    draft.resolving &&
+    draft.chain.resolvingItem !== undefined &&
+    draft.pendingDecision === null &&
+    draft.status.kind !== "finished"
+  );
 }
 
 /**
@@ -390,6 +437,11 @@ function assertNotResolving(draft: Draft<GameState>, action: string): void {
   if (draft.resolving) {
     throw new InternalEngineError(`Cannot ${action} a chain item while another is resolving (321)`);
   }
+}
+
+/** A plain copy of a frame, so the state never shares it with the caller. */
+function copyFrame(frame: ExecutorFrame): ExecutorFrame {
+  return JSON.parse(JSON.stringify(frame)) as ExecutorFrame;
 }
 
 /** A plain copy of a draft item, safe to keep after the draft changes or `produce` ends. */
