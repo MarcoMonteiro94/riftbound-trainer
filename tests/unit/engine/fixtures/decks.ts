@@ -1,0 +1,102 @@
+/**
+ * Two minimal synthetic decks for scenario and smoke tests: units, gear and
+ * spells with no text, of several costs and domains, plus the legend,
+ * champion, runes and battlefields a Duel config needs.
+ */
+
+import type { CardDefinition, CardDefinitionMap, Domain, GameConfigInput } from "@/lib/sim/engine";
+
+function card(
+  id: string,
+  type: CardDefinition["type"],
+  domains: readonly Domain[],
+  energyCost = 0,
+  powerCost: readonly Domain[] = [],
+  extra: Partial<CardDefinition> = {},
+): CardDefinition {
+  return { id, name: id, type, domains, energyCost, powerCost, tags: [], ...extra };
+}
+
+const unit = (id: string, domain: Domain, energy: number, power: Domain[], might: number) =>
+  card(id, "unit", [domain], energy, power, { might });
+
+/** Every definition the two decks use. */
+export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
+  [
+    // Deck A: Fury / Calm.
+    card("a-legend", "legend", ["fury", "calm"]),
+    unit("a-champion", "fury", 3, ["fury"], 4),
+    unit("a-unit-1", "fury", 1, [], 1),
+    unit("a-unit-2", "calm", 2, [], 2),
+    unit("a-unit-3", "fury", 2, ["fury"], 3),
+    unit("a-unit-5", "calm", 4, ["calm"], 5),
+    card("a-gear", "gear", ["calm"], 1),
+    card("a-spell", "spell", ["fury"], 1),
+    card("a-reaction", "spell", ["calm"], 0, [], { timing: "reaction" }),
+    card("a-rune-fury", "rune", ["fury"]),
+    card("a-rune-calm", "rune", ["calm"]),
+    card("a-bf-1", "battlefield", []),
+    card("a-bf-2", "battlefield", []),
+    card("a-bf-3", "battlefield", []),
+    // Deck B: Mind / Body.
+    card("b-legend", "legend", ["mind", "body"]),
+    unit("b-champion", "mind", 2, ["mind"], 3),
+    unit("b-unit-1", "body", 1, [], 2),
+    unit("b-unit-3", "mind", 3, [], 3),
+    unit("b-unit-4", "body", 3, ["body"], 4),
+    card("b-gear", "gear", ["body"], 2),
+    card("b-spell", "spell", ["mind"], 2, ["mind"]),
+    card("b-action", "spell", ["body"], 1, [], { timing: "action" }),
+    card("b-reaction", "spell", ["mind"], 1, [], { timing: "reaction" }),
+    card("b-rune-mind", "rune", ["mind"]),
+    card("b-rune-body", "rune", ["body"]),
+    card("b-bf-1", "battlefield", []),
+    card("b-bf-2", "battlefield", []),
+    card("b-bf-3", "battlefield", []),
+  ].map((def) => [def.id, def]),
+);
+
+const twice = (ids: string[]) => [...ids, ...ids];
+
+export const DECK_A = {
+  legend: "a-legend",
+  champion: "a-champion",
+  mainDeck: twice([
+    "a-unit-1",
+    "a-unit-1",
+    "a-unit-2",
+    "a-unit-2",
+    "a-unit-3",
+    "a-unit-5",
+    "a-gear",
+    "a-spell",
+    "a-spell",
+    "a-reaction",
+  ]),
+  runeDeck: [...Array<string>(6).fill("a-rune-fury"), ...Array<string>(6).fill("a-rune-calm")],
+  battlefields: ["a-bf-1", "a-bf-2", "a-bf-3"],
+};
+
+export const DECK_B = {
+  legend: "b-legend",
+  champion: "b-champion",
+  mainDeck: twice([
+    "b-unit-1",
+    "b-unit-1",
+    "b-unit-3",
+    "b-unit-3",
+    "b-unit-4",
+    "b-gear",
+    "b-spell",
+    "b-action",
+    "b-reaction",
+    "b-reaction",
+  ]),
+  runeDeck: [...Array<string>(6).fill("b-rune-mind"), ...Array<string>(6).fill("b-rune-body")],
+  battlefields: ["b-bf-1", "b-bf-2", "b-bf-3"],
+};
+
+/** A Duel config with deck A for p1 and deck B for p2. */
+export function duelConfig(seed: number): GameConfigInput {
+  return { seed, mode: "duel", players: { p1: DECK_A, p2: DECK_B } };
+}

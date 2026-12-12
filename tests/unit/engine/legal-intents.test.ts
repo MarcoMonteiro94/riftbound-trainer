@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyIntent,
+  canonicalPayment,
+  createGame,
+  legalIntents,
+  type GameState,
+  type IntentInput,
+  type Seat,
+} from "@/lib/sim/engine";
+import { buildState } from "./fixtures/build-state";
+import { DECK_DEFS, duelConfig } from "./fixtures/decks";
+
+const DEFS = DECK_DEFS;
+
+const types = (intents: readonly IntentInput[]) => [...new Set(intents.map((i) => i.type))];
+
+function expectAllAccepted(state: GameState, seat: Seat): IntentInput[] {
+  const intents = legalIntents(state, seat, DEFS);
+  for (const intent of intents) {
+    expect(() => applyIntent(state, intent, DEFS), JSON.stringify(intent)).not.toThrow();
+  }
+  return intents;
+}
+
+describe("legalIntents in setup", () => {
+  it("offers the mulligan seat every subset of 0 to 2 hand cards, and concede", () => {
+    const state = createGame(duelConfig(1), DEFS);
+    const seat = state.turn.mulliganSeat!;
+    const intents = expectAllAccepted(state, seat);
+    const mulligans = intents.filter((i) => i.type === "mulligan");
+    // 4 cards in hand: 1 + 4 + 6 subsets.
+    expect(mulligans).toHaveLength(11);
+    expect(mulligans[0]).toEqual({ type: "mulligan", seat, cardIds: [] });
+    expect(types(intents)).toEqual(["mulligan", "concede"]);
+  });
+
+  it("offers the other seat only concede while it is not their mulligan", () => {
+    const state = createGame(duelConfig(1), DEFS);
+    const other = state.turn.mulliganSeat === "p1" ? "p2" : "p1";
+    expect(expectAllAccepted(state, other)).toEqual([{ type: "concede", seat: other }]);
+  });
+
+  it("offers startGame to the First Player once both mulligans are done", () => {
+    let state = createGame(duelConfig(1), DEFS);
+    for (let i = 0; i < 2; i++) {
+      const seat = state.turn.mulliganSeat!;
+      state = applyIntent(state, { type: "mulligan", seat, cardIds: [] }, DEFS).state;
+    }
+    const first = state.turn.firstPlayer;
+    expect(expectAllAccepted(state, first)).toEqual([
+      { type: "startGame", seat: first },
+      { type: "concede", seat: first },
+    ]);
+  });
+
+  it("is empty once the game is over", () => {
+    const state = applyIntent(buildState(), { type: "concede", seat: "p1" }, DEFS).state;
+    expect(legalIntents(state, "p1", DEFS)).toEqual([]);
+    expect(legalIntents(state, "p2", DEFS)).toEqual([]);
+  });
+});
+
+describe("legalIntents in the Main Phase with Priority (312.1, 316.9)", () => {
+  const state = buildState({
+    p1: {
+      hand: ["a-unit-1", "a-unit-3", "a-gear", "a-spell", "a-reaction", "a-unit-5"],
+      runes: ["a-rune-fury", "a-rune-calm", "a-rune-fury"],
+      champion: "a-champion",
+    },
+    p2: {
+      hand: ["b-reaction", "b-unit-1"],
+      runes: ["b-rune-mind", "b-rune-body"],
+    },
+  });
+
+  it("gives the Turn Player endTurn, the playable cards, rune abilities and concede", () => {
+    const intents = expectAllAccepted(state, "p1");
+    expect(intents.some((i) => i.type === "endTurn")).toBe(true);
+    expect(intents.some((i) => i.type === "passPriority")).toBe(false);
+    expect(intents.at(-1)).toEqual({ type: "concede", seat: "p1" });
+    const played = intents.flatMap((i) => (i.type === "playCard" ? [i.cardId] : []));
+    const defOf = (id: string) => state.cards[id as keyof typeof state.cards]!.defId;
+    // a-unit-5 costs 4 + [calm] and there are 3 runes: not affordable.
+    expect(new Set(played.map(defOf))).toEqual(
+      new Set(["a-unit-1", "a-unit-3", "a-gear", "a-spell", "a-reaction", "a-champion"]),
+    );
+  });
+
+  it("gives the opponent only concede (no Priority, so no Reaction either)", () => {
+    expect(expectAllAccepted(state, "p2")).toEqual([{ type: "concede", seat: "p2" }]);
+  });
+
+  it("offers one unit play per valid Location (355.2.a)", () => {
+    const controlled = {
+      ...state,
+      battlefields: state.battlefields.map((bf) => ({ ...bf, controller: "p1" as const })),
+    };
+    const unitPlays = expectAllAccepted(controlled, "p1").filter(
+      (i) => i.type === "playCard" && controlled.cards[i.cardId as never]!.defId === "a-unit-1",
+    );
+    expect(unitPlays.map((i) => (i.type === "playCard" ? i.location : null))).toEqual([
+      { kind: "base", seat: "p1" },
+      { kind: "battlefield", id: controlled.battlefields[0]!.card },
+      { kind: "battlefield", id: controlled.battlefields[1]!.card },
+    ]);
+  });
+});
+
+describe("legalIntents with a spell on the chain (309.1.a, 159.2)", () => {
+  function withSpell(): GameState {
+    const state = buildState({
+      p1: {
+        hand: ["a-spell", "a-reaction", "a-unit-1"],
+        runes: ["a-rune-fury", "a-rune-calm", "a-rune-fury"],
+      },
+      p2: {
+        hand: ["b-reaction", "b-action", "b-unit-1"],
+        runes: ["b-rune-mind", "b-rune-body"],
+      },
+    });
+    const spell = state.players.p1.hand[0]!;
+    const play = legalIntents(state, "p1", DEFS).find(
+      (i) => i.type === "playCard" && i.cardId === spell,
+    )!;
+    return applyIntent(state, play, DEFS).state;
+  }
+
+  it.each(["p1", "p2"] as const)(
+    "gives the Priority holder (%s) passPriority, Reactions and concede, never endTurn",
+    (holder) => {
+      let state = withSpell();
+      expect(state.chain.items).toHaveLength(1);
+      if (holder === "p2")
+        state = applyIntent(state, { type: "passPriority", seat: "p1" }, DEFS).state;
+      expect(state.chain.priority).toBe(holder);
+
+      const intents = expectAllAccepted(state, holder);
+      expect(intents[0]).toEqual({ type: "passPriority", seat: holder });
+      expect(intents.at(-1)).toEqual({ type: "concede", seat: holder });
+      expect(intents.some((i) => i.type === "endTurn")).toBe(false);
+      for (const intent of intents) {
+        expect(["passPriority", "playCard", "activateRune", "concede"]).toContain(intent.type);
+        if (intent.type === "playCard") {
+          const defId = state.cards[intent.cardId as never]!.defId;
+          expect(DEFS[defId]!.timing).toBe("reaction");
+        }
+      }
+      expect(intents.some((i) => i.type === "playCard")).toBe(true);
+
+      const other = holder === "p1" ? "p2" : "p1";
+      expect(expectAllAccepted(state, other)).toEqual([{ type: "concede", seat: other }]);
+    },
+  );
+});
+
+describe("canonicalPayment", () => {
+  it("exhausts ready runes for Energy (domains needed for Power first, then id order)", () => {
+    const state = buildState({
+      p1: { runes: ["a-rune-calm", "a-rune-fury", "a-rune-fury", "a-rune-calm"] },
+    });
+    const [calm1, fury1, fury2] = state.players.p1.base;
+    // a-unit-3 costs 2 + [fury]: exhaust both fury runes, then recycle one of them.
+    expect(canonicalPayment(state, "p1", { energy: 2, power: ["fury"] }, DEFS)).toEqual([
+      { runeId: fury1, ability: "exhaust" },
+      { runeId: fury2, ability: "exhaust" },
+      { runeId: fury1, ability: "recycle" },
+    ]);
+    expect(canonicalPayment(state, "p1", { energy: 3, power: [] }, DEFS)).toEqual([
+      { runeId: calm1, ability: "exhaust" },
+      { runeId: fury1, ability: "exhaust" },
+      { runeId: fury2, ability: "exhaust" },
+    ]);
+  });
+
+  it("gets Energy and Power from one rune by exhausting and then recycling it", () => {
+    const state = buildState({ p1: { runes: ["a-rune-calm", "a-rune-fury"] } });
+    const [, fury] = state.players.p1.base;
+    expect(canonicalPayment(state, "p1", { energy: 1, power: ["fury"] }, DEFS)).toEqual([
+      { runeId: fury, ability: "exhaust" },
+      { runeId: fury, ability: "recycle" },
+    ]);
+  });
+
+  it("recycles exhausted runes first and uses what the pool already holds", () => {
+    const state = buildState({
+      p1: { runes: ["a-rune-fury", "a-rune-fury"], exhaustedRunes: ["a-rune-fury"] },
+    });
+    const [ready1, , exhausted] = state.players.p1.base;
+    const pooled: GameState = {
+      ...state,
+      runePools: { ...state.runePools, p1: { ...state.runePools.p1, energy: 1 } },
+    };
+    expect(canonicalPayment(pooled, "p1", { energy: 1, power: ["fury"] }, DEFS)).toEqual([
+      { runeId: exhausted, ability: "recycle" },
+    ]);
+    expect(canonicalPayment(pooled, "p1", { energy: 2, power: ["fury", "fury"] }, DEFS)).toEqual([
+      { runeId: ready1, ability: "exhaust" },
+      { runeId: ready1, ability: "recycle" },
+      { runeId: exhausted, ability: "recycle" },
+    ]);
+  });
+
+  it("returns an empty payment when the pool covers the cost", () => {
+    const state = buildState({ p1: { runes: ["a-rune-fury"] } });
+    expect(canonicalPayment(state, "p1", { energy: 0, power: [] }, DEFS)).toEqual([]);
+  });
+
+  it("returns null when the runes cannot cover the cost", () => {
+    const state = buildState({ p1: { runes: ["a-rune-fury"] } });
+    expect(canonicalPayment(state, "p1", { energy: 0, power: ["calm"] }, DEFS)).toBeNull();
+    expect(canonicalPayment(state, "p1", { energy: 2, power: [] }, DEFS)).toBeNull();
+  });
+});
