@@ -57,6 +57,24 @@ export class ConservationError extends Error {
   }
 }
 
+export const GAME_CONFIG_ERROR_CODES = ["unknown_definition", "wrong_card_type"] as const;
+export type GameConfigErrorCode = (typeof GAME_CONFIG_ERROR_CODES)[number];
+
+/**
+ * The match config names cards the definitions cannot back. The config's
+ * shape is checked by `gameConfigSchema` (a `ZodError`); this covers what the
+ * schema cannot see.
+ */
+export class GameConfigError extends Error {
+  readonly code: GameConfigErrorCode;
+
+  constructor(code: GameConfigErrorCode, message: string) {
+    super(message);
+    this.name = "GameConfigError";
+    this.code = code;
+  }
+}
+
 /** Throws the rejection for the intent being applied. */
 export type Reject = (code: IllegalIntentCode, message: string) => never;
 

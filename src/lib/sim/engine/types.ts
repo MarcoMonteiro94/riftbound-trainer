@@ -121,10 +121,21 @@ export interface ChainItem {
   readonly card: CardInstanceId;
 }
 
-/** Turn bookkeeping; phases come in a later issue. */
+/**
+ * Where the match is. Setup ends in `mulligan` (117) and then `ready`, waiting
+ * for turn 1; the turn phases (Awaken, Beginning, ...) come in a later issue.
+ */
+export type TurnPhase = "mulligan" | "ready";
+
+/** Turn bookkeeping. `number` is 0 until the first turn starts. */
 export interface TurnState {
   readonly number: number;
   readonly activePlayer: Seat;
+  /** The First Player (115, 118), drawn at random during setup. */
+  readonly firstPlayer: Seat;
+  readonly phase: TurnPhase;
+  /** Who chooses a mulligan now (117, in turn order); null outside the mulligan. */
+  readonly mulliganSeat: Seat | null;
 }
 
 export type GameEndReason = "concede";
@@ -172,6 +183,8 @@ export interface GameState {
   readonly runePools: Readonly<Record<Seat, RunePool>>;
   readonly turn: TurnState;
   readonly status: GameStatus;
+  /** Points needed to win: 8 in a 1v1 Duel (487.3). */
+  readonly victoryScore: number;
 }
 
 /* ---------------------------------------------------------------- */
@@ -195,4 +208,6 @@ export type GameEvent =
       readonly ability: RuneAbility;
       readonly added:
         { readonly energy: number } | { readonly power: Domain; readonly amount: number };
-    };
+    }
+  /** A player set aside `count` cards, drew as many and recycled them (117). */
+  | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number };

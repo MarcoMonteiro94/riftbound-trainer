@@ -4,6 +4,7 @@
  */
 
 import type { Draft } from "immer";
+import { drawCards, recycle } from "./deck";
 import type { Reject } from "./errors";
 import type { IntentOf, IntentType } from "./intents";
 import {
@@ -88,7 +89,39 @@ export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, rej
   ];
 };
 
+/**
+ * 117: in turn order, each player sets aside 0–2 cards from hand, draws as
+ * many (117.2) and then recycles the set-aside cards (117.3). Drawing first
+ * means a set-aside card cannot come straight back. After the second player
+ * the match is ready for turn 1 (118).
+ */
+export const mulligan: Reducer<"mulligan"> = (draft, intent, { defs, reject }) => {
+  if (draft.status.kind !== "setup" || draft.turn.phase !== "mulligan") {
+    reject("invalid_phase", "Mulligans happen only during setup");
+  }
+  if (draft.turn.mulliganSeat !== intent.seat) {
+    reject("not_your_turn", `It is ${draft.turn.mulliganSeat}'s turn to mulligan`);
+  }
+  const hand = draft.players[intent.seat].hand;
+  for (const id of intent.cardIds) {
+    if (!hand.includes(id)) reject("invalid_intent", `Card ${id} is not in ${intent.seat}'s hand`);
+  }
+
+  // The set-aside cards stay out of the way: the draw only touches the deck.
+  drawCards(draft, intent.seat, intent.cardIds.length);
+  recycle(draft, intent.seat, intent.cardIds, defs);
+
+  if (intent.seat === draft.turn.firstPlayer) {
+    draft.turn.mulliganSeat = opponentOf(intent.seat);
+  } else {
+    draft.turn.mulliganSeat = null;
+    draft.turn.phase = "ready";
+  }
+  return [{ kind: "mulligan", seat: intent.seat, count: intent.cardIds.length }];
+};
+
 export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   concede,
   activateRune,
+  mulligan,
 };

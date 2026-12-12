@@ -142,7 +142,7 @@ describe("applyIntent", () => {
     });
 
     it("is allowed at any time, even outside the conceding player's turn", () => {
-      const state: GameState = { ...makeState(), turn: { number: 2, activePlayer: "p1" } };
+      const state: GameState = { ...makeState(), turn: { ...makeState().turn, number: 2 } };
       const result = applyIntent(state, { type: "concede", seat: "p2" }, DEFS);
       expect(result.state.status.kind).toBe("finished");
     });
