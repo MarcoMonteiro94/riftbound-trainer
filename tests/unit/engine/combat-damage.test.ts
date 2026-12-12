@@ -1,6 +1,7 @@
 import { produce, type Draft } from "immer";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_RULES,
   addEffect,
   applyIntent,
   assertConservation,
@@ -422,7 +423,7 @@ describe("Kill attribution of Combat damage (429.5.c.2)", () => {
       const events: GameEvent[] = [];
       produce(dealt, (draft) => {
         markCleanup(draft, "cleanupChanged", special ? { special } : {});
-        events.push(...runTasks(draft, { defs: DEFS }));
+        events.push(...runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES }));
       });
       return ofKind(events, "unitKilled").find((e) => e.unit === defenders[0]);
     };
@@ -448,7 +449,7 @@ describe("dealDamage with per-hit origins (418.6.c.1)", () => {
         dealDamage(
           draft,
           [{ unit: defenders[0]!, amount: 1, from: { sources: [], responsible: "p1" } }],
-          { source: null, responsible: "p1", combat: true },
+          { source: null, responsible: "p1", combat: true, rules: DEFAULT_RULES },
         );
       }),
     ).toThrow(InternalEngineError);
@@ -464,7 +465,7 @@ describe("dealDamage with per-hit origins (418.6.c.1)", () => {
             { unit: defenders[0]!, amount: 1, from },
             { unit: defenders[0]!, amount: 1 },
           ],
-          { source: null, responsible: "p2" },
+          { source: null, responsible: "p2", rules: DEFAULT_RULES },
         );
       }),
     ).toThrow(InternalEngineError);
@@ -476,7 +477,7 @@ describe("dealDamage with per-hit origins (418.6.c.1)", () => {
           { unit: defenders[0]!, amount: 1, from },
           { unit: defenders[0]!, amount: 2, from: { ...from, sources: [...attackers] } },
         ],
-        { source: null, responsible: "p2", combat: true },
+        { source: null, responsible: "p2", combat: true, rules: DEFAULT_RULES },
         events,
       );
     });

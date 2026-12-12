@@ -34,6 +34,7 @@
  */
 
 import { castDraft, type Draft } from "immer";
+import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
 import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
 import type { CardInstanceId, DamageInfo, GameEvent, GameState, KillCause, Seat } from "./types";
@@ -72,6 +73,8 @@ export interface DealDamageOptions {
   readonly responsible: Seat;
   /** Combat damage (418.6.c). Default false. */
   readonly combat?: boolean;
+  /** The rules of this call: the replacement kinds the Deal goes through. */
+  readonly rules: EngineRules;
 }
 
 /**
@@ -111,7 +114,7 @@ export function dealDamage(
     }
     existing.amount += amount;
   }
-  const ctx: PerformContext = { events };
+  const ctx: PerformContext = { rules: options.rules, events };
   const marked: DamageHit[] = [];
   for (const [unit, { amount, from }] of merged) {
     const executed = perform(
@@ -242,6 +245,8 @@ export interface KillOptions {
   readonly attributedToAll?: readonly CardInstanceId[];
   /** The hooks to run before each unit leaves the board. Default `ON_DEATH_HOOKS`. */
   readonly onDeath?: readonly DeathHook[];
+  /** The rules of this call: the replacement kinds each kill goes through. */
+  readonly rules: EngineRules;
 }
 
 /**
@@ -259,7 +264,11 @@ export function killUnits(
   events?: GameEvent[],
 ): ExecutedEvent[] {
   for (const id of ids) assertOnBoard(draft, id, "killUnits");
-  const ctx: PerformContext = { events, onDeath: options.onDeath ?? ON_DEATH_HOOKS };
+  const ctx: PerformContext = {
+    rules: options.rules,
+    events,
+    onDeath: options.onDeath ?? ON_DEATH_HOOKS,
+  };
   const executed: ExecutedEvent[] = [];
   for (const unit of new Set(ids)) {
     if (!isOnBoard(draft, unit)) continue;

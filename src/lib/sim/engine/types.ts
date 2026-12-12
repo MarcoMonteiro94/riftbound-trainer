@@ -437,7 +437,7 @@ export type DecisionData = { readonly [key: string]: DecisionValue };
  * A choice the rules ask a player to make in the middle of a Task (412). Part
  * of that Task (333–335): while it is pending nobody has Priority and only
  * `decide` (from `seat`) and `concede` are accepted. `kind` names an entry of
- * `DECISION_KINDS`, whose `resume` continues the Task from `resume`.
+ * `EngineRules.decisionKinds`, whose `resume` continues the Task from `resume`.
  */
 export interface PendingDecision {
   readonly id: DecisionId;

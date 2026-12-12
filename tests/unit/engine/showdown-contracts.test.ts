@@ -1,6 +1,7 @@
 import { produce } from "immer";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_RULES,
   assertConservation,
   cardInstanceId,
   combatAt,
@@ -236,14 +237,14 @@ describe("Cleanup with an ongoing Showdown (323.5, 323.10, 190.4.b)", () => {
     };
     const next = produce(empty, (draft) => {
       markCleanup(draft, "boardChange");
-      runTasks(draft, { defs: DEFS });
+      runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
     });
     expect(next.battlefields[0]!.controller).toBe("p2");
     expect(next.battlefields[0]!.contestedBy).toBe("p1");
 
     const neutral = produce({ ...empty, showdown: null }, (draft) => {
       markCleanup(draft, "boardChange");
-      runTasks(draft, { defs: DEFS });
+      runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
     });
     expect(neutral.battlefields[0]!.controller).toBeNull();
     expect(neutral.battlefields[0]!.contestedBy).toBeNull();

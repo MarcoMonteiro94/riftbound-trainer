@@ -57,8 +57,8 @@ export interface TurnContext {
   readonly effectProviders?: readonly EffectProvider[];
   /** Where the walk pushes the events it produces. */
   readonly events: GameEvent[];
-  /** The rules of this call; `DEFAULT_RULES` when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call (hooks, decision and replacement kinds). */
+  readonly rules: EngineRules;
 }
 
 /** A place where game effects take place at a moment of the turn. */
@@ -177,7 +177,7 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
 
   enterPhase(draft, "draw", ctx);
   if (stopped(draft)) return;
-  drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.events);
+  drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.rules, ctx.events);
   // 432.3.c.1: repeated Burn Outs can win the game in the middle of the draw.
   if (stopped(draft)) return;
 

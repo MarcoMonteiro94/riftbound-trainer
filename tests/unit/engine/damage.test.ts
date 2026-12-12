@@ -4,14 +4,15 @@ import {
   assertConservation,
   cardInstanceId,
   dealDamage,
+  engineRules,
   healUnits,
   InternalEngineError,
   killUnits,
   markCleanup,
   projectState,
-  registerReplacementKind,
   runTasks,
   type DeathHook,
+  type EngineRules,
   type GameEvent,
   type GameState,
   type ReplacementKind,
@@ -27,13 +28,17 @@ const P2_UNIT = id("c8");
 const SPELL = id("c3");
 const OTHER_SPELL = id("c7");
 
-const undo: (() => void)[] = [];
+/** The replacement kinds a test adds (`fakeReplacement`); cleared after each test. */
+let extraKinds: Record<string, ReplacementKind> = {};
 afterEach(() => {
-  while (undo.length > 0) undo.pop()!();
+  extraKinds = {};
 });
 
+/** The rules of the current test: the default ones plus its fake replacement kinds. */
+const rules = (): EngineRules => engineRules({ replacementKinds: extraKinds });
+
 function fakeReplacement(name: string, kind: ReplacementKind): (s: GameState) => GameState {
-  undo.push(registerReplacementKind(name, kind));
+  extraKinds = { ...extraKinds, [name]: kind };
   return (state) => ({
     ...state,
     replacements: [
@@ -51,7 +56,7 @@ function run(
   const events: GameEvent[] = [];
   const next = produce(state, (draft) => {
     fn(draft, events);
-    events.push(...runTasks(draft, { defs: DEFS }));
+    events.push(...runTasks(draft, { defs: DEFS, rules: rules() }));
   });
   return { state: next, events };
 }
@@ -73,7 +78,7 @@ describe("dealDamage (142.3, 418)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 2 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
       markCleanup(draft, "chainItemRemoved");
@@ -102,7 +107,7 @@ describe("dealDamage (142.3, 418)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 2 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
     }).state;
@@ -110,7 +115,7 @@ describe("dealDamage (142.3, 418)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 1 }],
-        { source: OTHER_SPELL, responsible: "p2" },
+        { source: OTHER_SPELL, responsible: "p2", rules: rules() },
         events,
       );
       markCleanup(draft, "chainItemRemoved");
@@ -133,13 +138,13 @@ describe("dealDamage (142.3, 418)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 1 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 1 }],
-        { source: null, responsible: "p2" },
+        { source: null, responsible: "p2", rules: rules() },
         events,
       );
     });
@@ -151,7 +156,7 @@ describe("dealDamage (142.3, 418)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 1 }],
-        { source: P1_UNIT, responsible: "p1", combat: true },
+        { source: P1_UNIT, responsible: "p1", combat: true, rules: rules() },
         events,
       );
     });
@@ -166,14 +171,19 @@ describe("dealDamage (142.3, 418)", () => {
   it.each([0, -1])("damage %i marks nothing and emits nothing (418.1.e)", (amount) => {
     const before = makeState();
     const { state, events } = run(before, (draft, events) => {
-      dealDamage(draft, [{ unit: P2_UNIT, amount }], { source: SPELL, responsible: "p1" }, events);
+      dealDamage(
+        draft,
+        [{ unit: P2_UNIT, amount }],
+        { source: SPELL, responsible: "p1", rules: rules() },
+        events,
+      );
     });
     expect(state).toEqual(before);
     expect(events).toEqual([]);
   });
 
   it("rejects a non-integer amount or a target that is not a unit on the board", () => {
-    const opts = { source: SPELL, responsible: "p1" } as const;
+    const opts = { source: SPELL, responsible: "p1", rules: rules() } as const;
     expect(() =>
       run(makeState(), (draft) => dealDamage(draft, [{ unit: P2_UNIT, amount: 1.5 }], opts)),
     ).toThrow(InternalEngineError);
@@ -193,7 +203,7 @@ describe("dealDamage (142.3, 418)", () => {
           { unit: P1_UNIT, amount: 2 },
           { unit: P2_UNIT, amount: 3 },
         ],
-        { source: SPELL, responsible: "p2" },
+        { source: SPELL, responsible: "p2", rules: rules() },
         events,
       );
       markCleanup(draft, "chainItemRemoved");
@@ -218,7 +228,7 @@ describe("dealDamage (142.3, 418)", () => {
           { unit: P2_UNIT, amount: 1 },
           { unit: P2_UNIT, amount: 1 },
         ],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
     });
@@ -236,7 +246,7 @@ describe("dealDamage (142.3, 418)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 5 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
       markCleanup(draft, "chainItemRemoved");
@@ -256,7 +266,7 @@ describe("dealDamage (142.3, 418)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 2 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
     });
@@ -279,7 +289,7 @@ describe("killUnits (429)", () => {
       killUnits(
         draft,
         [P2_UNIT],
-        { cause: "instruction", attributedTo: SPELL, onDeath: [hook] },
+        { cause: "instruction", attributedTo: SPELL, onDeath: [hook], rules: rules() },
         events,
       );
     });
@@ -313,7 +323,7 @@ describe("killUnits (429)", () => {
       killUnits(
         draft,
         [P2_UNIT],
-        { cause: "instruction", attributedTo: SPELL, onDeath: [hook] },
+        { cause: "instruction", attributedTo: SPELL, onDeath: [hook], rules: rules() },
         events,
       );
     });
@@ -330,7 +340,12 @@ describe("killUnits (429)", () => {
       draft.cards[P2_UNIT]!.controller = "p1";
     });
     const { state } = run(stolen, (draft, events) => {
-      killUnits(draft, [P2_UNIT], { cause: "instruction", attributedTo: SPELL }, events);
+      killUnits(
+        draft,
+        [P2_UNIT],
+        { cause: "instruction", attributedTo: SPELL, rules: rules() },
+        events,
+      );
     });
     expect(state.battlefields[0]!.units).toEqual([]);
     expect(state.players.p1.trash).toEqual([]);
@@ -349,7 +364,7 @@ describe("killUnits (429)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 3 }],
-        { source: SPELL, responsible: "p2" },
+        { source: SPELL, responsible: "p2", rules: rules() },
         events,
       );
       markCleanup(draft, "chainItemRemoved");
@@ -370,7 +385,7 @@ describe("killUnits (429)", () => {
   it("rejects a card that is not a unit on the board", () => {
     expect(() =>
       run(makeState(), (draft) =>
-        killUnits(draft, [id("c7")], { cause: "instruction", attributedTo: null }),
+        killUnits(draft, [id("c7")], { cause: "instruction", attributedTo: null, rules: rules() }),
       ),
     ).toThrow(InternalEngineError);
   });
@@ -385,7 +400,7 @@ describe("healUnits (419)", () => {
           { unit: P1_UNIT, amount: 1 },
           { unit: P2_UNIT, amount: 2 },
         ],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
     }).state;
@@ -410,7 +425,7 @@ describe("healUnits (419)", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 2 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
     }).state;
@@ -427,7 +442,7 @@ describe("projection", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 2 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
     }).state;
@@ -449,7 +464,7 @@ describe("review regressions", () => {
           { unit: P2_UNIT, amount: 2 },
           { unit: P2_UNIT, amount: -2 },
         ],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
     });
@@ -466,7 +481,7 @@ describe("review regressions", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 3 }],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
       markCleanup(draft, "chainItemRemoved");
@@ -487,7 +502,7 @@ describe("review regressions", () => {
           { unit: P1_UNIT, amount: 3 },
           { unit: P2_UNIT, amount: 3 },
         ],
-        { source: SPELL, responsible: "p1" },
+        { source: SPELL, responsible: "p1", rules: rules() },
         events,
       );
       markCleanup(draft, "chainItemRemoved");
@@ -501,7 +516,7 @@ describe("review regressions", () => {
       dealDamage(
         draft,
         [{ unit: P2_UNIT, amount: 1 }],
-        { source: id("c99"), responsible: "p1" },
+        { source: id("c99"), responsible: "p1", rules: rules() },
         events,
       );
     }).state;

@@ -388,7 +388,7 @@ describe("Cleanups at the chain's triggers (319)", () => {
           draft.cards[cardInstanceId("c5")]!.damage = 99;
           // A Cleanup marked mid-resolution only waits (321.1).
           markCleanup(draft, "statusChange");
-          expect(runTasks(draft, { defs: ctx.defs })).toEqual([]);
+          expect(runTasks(draft, { defs: ctx.defs, rules: ctx.rules })).toEqual([]);
           expect(draft.pendingTasks.length).toBeGreaterThan(0);
           expect(draft.cards[cardInstanceId("c5")]).toBeDefined();
         },

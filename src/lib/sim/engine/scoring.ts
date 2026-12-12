@@ -10,11 +10,12 @@
  * Cleanup (323.1), not here.
  *
  * The Conquer and Hold abilities of battlefields (473.2) are Phase 3: their
- * place is `SCORE_HOOKS`, always called through that object so tests can
- * replace them.
+ * place is `EngineRules.scoring` (`DEFAULT_SCORING_RULES`: no-ops), which
+ * travels with each call like the other rules, never in module state.
  */
 
 import type { Draft } from "immer";
+import type { EngineRules } from "./chain";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
 import { gainPoints } from "./points";
@@ -33,6 +34,8 @@ export interface ScoringContext {
   readonly defs: CardDefinitionMap;
   /** Where scoring pushes the events it produces. */
   readonly events: GameEvent[];
+  /** The rules of this call: the Score hooks and the replacements of a draw. */
+  readonly rules: EngineRules;
 }
 
 /** 473.2: the battlefield's Conquer or Hold abilities trigger. */
@@ -43,11 +46,16 @@ export type ScoreHook = (
   ctx: ScoringContext,
 ) => void;
 
-/** Hooks for the abilities a Score triggers (473.2). No-ops until Phase 3. */
-export const SCORE_HOOKS: Record<ScoreMethod, ScoreHook> = {
-  conquer: () => {},
-  hold: () => {},
-};
+/** The hooks for the abilities a Score triggers (473.2), part of `EngineRules`. */
+export type ScoringRules = Readonly<Record<ScoreMethod, ScoreHook>>;
+
+const noScoreEffect: ScoreHook = () => {};
+
+/** No Conquer or Hold abilities: what every call uses until Phase 3 adds them. */
+export const DEFAULT_SCORING_RULES: ScoringRules = Object.freeze({
+  conquer: noScoreEffect,
+  hold: noScoreEffect,
+});
 
 /** Cards drawn instead of the Final Point (473.1.b.2). */
 export const FINAL_POINT_DENIED_DRAW = 1;
@@ -87,14 +95,14 @@ export function score(
   if (method === "conquer" && finalPoint && !scoredEvery) {
     ctx.events.push({ kind: "finalPointDenied", seat, battlefield });
     // 432: an empty Main Deck burns out as in any draw.
-    drawCards(draft, seat, FINAL_POINT_DENIED_DRAW, ctx.events);
+    drawCards(draft, seat, FINAL_POINT_DENIED_DRAW, ctx.rules, ctx.events);
     // 432.3.c.1, 196: a repeated Burn Out may have ended the game.
     if (draft.status.kind === "finished") return;
   } else {
     ctx.events.push(...gainPoints(draft, seat, 1, method));
   }
 
-  SCORE_HOOKS[method](draft, seat, battlefield, ctx);
+  ctx.rules.scoring[method](draft, seat, battlefield, ctx);
 }
 
 /**

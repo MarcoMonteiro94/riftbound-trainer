@@ -1,6 +1,7 @@
 import { produce, type Draft } from "immer";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_RULES,
   addEffect,
   cardInstanceId,
   engineRules,
@@ -69,7 +70,7 @@ function withEffects(state: GameState, ...effects: NewContinuousEffect[]): GameS
 function run(state: GameState, fn: (draft: Draft<GameState>) => void = () => {}): GameState {
   return produce(state, (draft) => {
     fn(draft);
-    runTasks(draft, { defs: DEFS });
+    runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
   });
 }
 
@@ -188,7 +189,7 @@ describe("lethal damage with effects (142.4.b)", () => {
     const rules = engineRules({ effectProviders: [minus5] });
     const state = produce(stateWith("unit", 1), (draft) => {
       markCleanup(draft, "statusChange");
-      runTasks(draft, { defs: DEFS, effectProviders: rules.effectProviders });
+      runTasks(draft, { defs: DEFS, effectProviders: rules.effectProviders, rules });
     });
     expect(state.players.p1.base).not.toContain(UNIT);
   });
@@ -325,7 +326,7 @@ describe("effects on a unit that left the board (124)", () => {
       draft.players.p1.base = [];
       draft.players.p1.trash.push(UNIT);
       markCleanup(draft, "boardChange");
-      runTasks(draft, { defs: DEFS });
+      runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
     });
     expect(moved.effects).toEqual([]);
   });

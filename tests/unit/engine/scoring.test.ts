@@ -1,5 +1,5 @@
 import { produce, type Draft } from "immer";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   applyIntent,
   assertConservation,
@@ -8,7 +8,8 @@ import {
   markCleanup,
   runTasks,
   score,
-  SCORE_HOOKS,
+  DEFAULT_RULES,
+  engineRules,
   type CardInstanceId,
   type GameEvent,
   type GameState,
@@ -67,11 +68,6 @@ function endTurn(state: GameState) {
 }
 
 const scored = (events: readonly GameEvent[]) => events.filter((e) => e.kind === "scored");
-
-const originalHooks = { ...SCORE_HOOKS };
-afterEach(() => {
-  Object.assign(SCORE_HOOKS, originalHooks);
-});
 
 describe("Hold in the Scoring Step (315.2.b, 471.2)", () => {
   it("p1 controlling one battlefield at the start of its turn gains 1 point", () => {
@@ -138,7 +134,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     const start = base();
     const [bf0] = bfs(start);
     const { state, events } = on(start, (draft, ev) =>
-      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
     );
     expect(state.battlefields[0]!.controller).toBe("p1");
     expect(state.players.p1.points).toBe(1);
@@ -154,7 +150,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     const start = base();
     const [bf0] = bfs(start);
     const { state, events } = on(start, (draft, ev) => {
-      const ctx = { defs: DEFS, events: ev };
+      const ctx = { defs: DEFS, events: ev, rules: DEFAULT_RULES };
       establishControl(draft, bf0, "p1", ctx);
       establishControl(draft, bf0, "p2", ctx);
       establishControl(draft, bf0, "p1", ctx);
@@ -172,7 +168,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     const start = control(base(), 0, "p1");
     const [bf0] = bfs(start);
     const { state, events } = on(start, (draft, ev) =>
-      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
     );
     expect(state).toBe(start);
     expect(events).toEqual([]);
@@ -184,7 +180,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     const deckBefore = start.players.p1.mainDeck.length;
     const handBefore = start.players.p1.hand.length;
     const { state, events } = on(start, (draft, ev) =>
-      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
     );
     expect(state.players.p1.points).toBe(7);
     expect(state.players.p1.hand).toHaveLength(handBefore + 1);
@@ -206,7 +202,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     expect(afterHold.scoredThisTurn.p1).toEqual([bf1]);
 
     const conquered = on(afterHold, (draft, ev) =>
-      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
     );
     expect(conquered.events.some((e) => e.kind === "finalPointDenied")).toBe(false);
     expect(conquered.state.players.p1.points).toBe(8);
@@ -214,7 +210,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
 
     const cleaned = on(conquered.state, (draft, ev) => {
       markCleanup(draft, "boardChange");
-      ev.push(...runTasks(draft, { defs: DEFS }));
+      ev.push(...runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES }));
     });
     expect(cleaned.state.status).toEqual({ kind: "finished", winner: "p1", reason: "victory" });
   });
@@ -226,7 +222,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     });
     const [bf0] = bfs(start);
     const { state, events } = on(start, (draft, ev) =>
-      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
     );
     expect(state.players.p1.points).toBe(7);
     expect(state.players.p2.points).toBe(1);
@@ -245,10 +241,10 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
       draft.players.p1.mainDeck = [];
     });
     const calls: string[] = [];
-    SCORE_HOOKS.conquer = () => calls.push("conquer");
+    const rules = engineRules({ scoring: { conquer: () => void calls.push("conquer") } });
     const [bf0] = bfs(start);
     const { state, events } = on(start, (draft, ev) =>
-      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev, rules }),
     );
     // p2: 7 → 8 (first Burn Out, waits for the Cleanup), 8 → 9 (wins at once).
     expect(state.players.p2.points).toBe(9);
@@ -261,7 +257,7 @@ describe("establishControl and Conquer (190.4, 468.5.d, 471.1)", () => {
     const start = withPoints(base(), "p1", 6);
     const [bf0] = bfs(start);
     const { state, events } = on(start, (draft, ev) =>
-      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev }),
+      establishControl(draft, bf0, "p1", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
     );
     expect(state.players.p1.points).toBe(7);
     expect(events.some((e) => e.kind === "finalPointDenied")).toBe(false);
@@ -273,7 +269,7 @@ describe("score (469–473)", () => {
     const start = base();
     const [bf0] = bfs(start);
     const { state, events } = on(start, (draft, ev) => {
-      const ctx = { defs: DEFS, events: ev };
+      const ctx = { defs: DEFS, events: ev, rules: DEFAULT_RULES };
       score(draft, "p1", bf0, "conquer", ctx);
       score(draft, "p1", bf0, "hold", ctx);
     });
@@ -283,12 +279,16 @@ describe("score (469–473)", () => {
 
   it("calls the Conquer / Hold hook only when the battlefield is Scored (473.2)", () => {
     const calls: [Seat, CardInstanceId, string][] = [];
-    SCORE_HOOKS.conquer = (_draft, seat, battlefield) => calls.push([seat, battlefield, "conquer"]);
-    SCORE_HOOKS.hold = (_draft, seat, battlefield) => calls.push([seat, battlefield, "hold"]);
+    const rules = engineRules({
+      scoring: {
+        conquer: (_draft, seat, battlefield) => void calls.push([seat, battlefield, "conquer"]),
+        hold: (_draft, seat, battlefield) => void calls.push([seat, battlefield, "hold"]),
+      },
+    });
     const start = base();
     const [bf0, bf1] = bfs(start);
     on(start, (draft, ev) => {
-      const ctx = { defs: DEFS, events: ev };
+      const ctx = { defs: DEFS, events: ev, rules };
       score(draft, "p1", bf0, "conquer", ctx);
       score(draft, "p1", bf0, "conquer", ctx);
       score(draft, "p1", bf1, "hold", ctx);
@@ -303,10 +303,14 @@ describe("score (469–473)", () => {
     const start = base();
     const notBf = start.players.p1.base[0]!;
     expect(() =>
-      on(start, (draft, ev) => score(draft, "p1", notBf, "hold", { defs: DEFS, events: ev })),
+      on(start, (draft, ev) =>
+        score(draft, "p1", notBf, "hold", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
+      ),
     ).toThrow(InternalEngineError);
     expect(() =>
-      on(start, (draft, ev) => establishControl(draft, notBf, "p1", { defs: DEFS, events: ev })),
+      on(start, (draft, ev) =>
+        establishControl(draft, notBf, "p1", { defs: DEFS, events: ev, rules: DEFAULT_RULES }),
+      ),
     ).toThrow(InternalEngineError);
   });
 });

@@ -2,6 +2,7 @@ import { produce } from "immer";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   applyIntent,
+  DEFAULT_RULES,
   assertConservation,
   chainItemId,
   createGame,
@@ -447,7 +448,7 @@ describe("Draw Phase and Burn Out (315.4, 432)", () => {
     const handBefore = prepared.players[seat].hand.length;
     const events: GameEvent[] = [];
     const after = produce(prepared, (draft) => {
-      expect(drawCards(draft, seat, 2, events)).toHaveLength(2);
+      expect(drawCards(draft, seat, 2, DEFAULT_RULES, events)).toHaveLength(2);
     });
     expect(after.players[seat].hand).toHaveLength(handBefore + 2);
     expect(after.players[seat].mainDeck).toHaveLength(1);

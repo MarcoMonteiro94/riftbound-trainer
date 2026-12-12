@@ -22,9 +22,8 @@
 import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { combatDamageStep } from "./combat-damage";
-import { registerBattlefieldChoice, requestDecision } from "./decisions";
+import { requestDecision } from "./decisions";
 import { InternalEngineError } from "./errors";
-import { SHOWDOWN_HOOKS } from "./showdown";
 import {
   SEATS,
   opponentOf,
@@ -43,8 +42,8 @@ export interface CombatContext {
   readonly defs: CardDefinitionMap;
   /** Where Combat pushes the events it produces. */
   readonly events: GameEvent[];
-  /** The rules of this call; `DEFAULT_RULES` (no-op hooks) when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call (Combat and Showdown hooks, decision kinds). */
+  readonly rules: EngineRules;
 }
 
 /** A place where Combat effects happen, at the Combat's battlefield. */
@@ -87,9 +86,9 @@ export const DEFAULT_COMBAT_RULES: CombatRules = Object.freeze({
   resolution: noCombatEffect,
 });
 
-/** The Combat hooks of `ctx`, or the defaults. */
+/** The Combat hooks of `ctx`. */
 export function combatRules(ctx: CombatContext): CombatRules {
-  return ctx.rules?.combat ?? DEFAULT_COMBAT_RULES;
+  return ctx.rules.combat;
 }
 
 /** The `chooseBattlefield` purpose that starts a Combat (323.12, 463.1). */
@@ -218,8 +217,6 @@ export function beginCombat(
   openCombat(draft, battlefield, ctx);
 }
 
-registerBattlefieldChoice(START_COMBAT, beginCombat);
-
 /**
  * 466.2: the Combat opens at `battlefield`, with a new Combat Showdown or by
  * turning the ongoing Non-Combat Showdown there into one. In the order of
@@ -258,9 +255,9 @@ function openCombat(draft: Draft<GameState>, battlefield: CardInstanceId, ctx: C
   }
   ctx.events.push({ kind: "combatStarted", battlefield, attacker, defender });
 
-  const rules = combatRules(ctx);
+  const rules = ctx.rules.combat;
   rules.start(draft, battlefield, ctx);
-  if (opensShowdown) SHOWDOWN_HOOKS.start(draft, battlefield, ctx);
+  if (opensShowdown) ctx.rules.showdown.start(draft, battlefield, ctx);
   // A start of combat effect may have ended the Combat; designate only in an ongoing one.
   if (draft.showdown?.battlefield !== battlefield || draft.showdown.combat === null) return;
   combatDesignations(draft);
@@ -284,7 +281,7 @@ export function closeCombatShowdown(draft: Draft<GameState>, ctx: CombatContext)
   }
   showdown.focus = null;
   combat.step = "damage";
-  combatRules(ctx).damage(draft, showdown.battlefield, ctx);
+  ctx.rules.combat.damage(draft, showdown.battlefield, ctx);
 }
 
 /* ---------------------------------------------------------------- */

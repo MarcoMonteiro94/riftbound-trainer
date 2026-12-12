@@ -7,13 +7,14 @@ import {
   checkIntent,
   CLEANUP_STEPS,
   DECISION_KINDS,
+  DEFAULT_RULES,
+  engineRules,
   IllegalIntentError,
   InternalEngineError,
   projectState,
-  registerBattlefieldChoice,
-  registerDecisionKind,
   requestDecision,
   type CleanupStep,
+  type DecisionKind,
   type GameEvent,
   type GameState,
   type IllegalIntentCode,
@@ -28,27 +29,50 @@ const id = cardInstanceId;
 /*  A fake decision kind and a fake Task that asks for it           */
 /* ---------------------------------------------------------------- */
 
-/** Answers given to the fake kind, in order. */
+/** Answers given to the fake kinds, in order. */
 const answered: string[] = [];
-let unregister: (() => void)[] = [];
+/** Battlefields given to the fake `chooseBattlefield` continuation, in order. */
+const chosen: string[] = [];
+
+const fakePick: DecisionKind<string> = {
+  answerSchema: z.string(),
+  isLegal: (_state, decision, answer) => decision.options.includes(answer),
+  resume: (draft, answer, { decision }) => {
+    answered.push(answer);
+    // A visible effect: the deciding seat scores one point.
+    draft.players[decision.seat].points += 1;
+  },
+};
+
+const fakeSplit: DecisionKind<number[]> = {
+  answerSchema: z.array(z.number().int().min(0)),
+  isLegal: (_state, decision, answer) => {
+    const [total] = decision.options as number[];
+    return answer.reduce((sum, part) => sum + part, 0) === total;
+  },
+  // Splitting 0 has one answer; any other total is a real choice.
+  soleAnswer: (_state, options) => (options[0] === 0 ? [0, 0] : undefined),
+  resume: (_draft, answer) => {
+    answered.push(answer.join("+"));
+  },
+};
+
+/** The rules of these tests: the fake kinds and a fake battlefield choice travel in them. */
+const RULES = engineRules({
+  decisionKinds: { fakePick: fakePick as DecisionKind, fakeSplit: fakeSplit as DecisionKind },
+  battlefieldChoices: {
+    fakeShowdown: (_draft, battlefield) => {
+      chosen.push(battlefield);
+    },
+  },
+});
 
 beforeEach(() => {
   answered.length = 0;
-  unregister = [
-    registerDecisionKind("fakePick", {
-      answerSchema: z.string(),
-      isLegal: (_state, decision, answer) => decision.options.includes(answer),
-      resume: (draft, answer, { decision }) => {
-        answered.push(answer);
-        // A visible effect: the deciding seat scores one point.
-        draft.players[decision.seat].points += 1;
-      },
-    }),
-  ];
+  chosen.length = 0;
 });
 
 afterEach(() => {
-  for (const off of unregister) off();
   vi.restoreAllMocks();
 });
 
@@ -86,7 +110,7 @@ function taskAsks(seat: Seat, options: string[]): { runs: () => number } {
 function expectRejected(state: GameState, intent: IntentInput, code: IllegalIntentCode): void {
   let error: unknown;
   try {
-    applyIntent(state, intent, DEFS);
+    applyIntent(state, intent, DEFS, RULES);
   } catch (caught) {
     error = caught;
   }
@@ -97,7 +121,7 @@ function expectRejected(state: GameState, intent: IntentInput, code: IllegalInte
 /** The state right after a Task asked p1 to pick "a" or "b". */
 function pending(): { state: GameState; events: GameEvent[]; runs: () => number } {
   const { runs } = taskAsks("p1", ["a", "b"]);
-  const { state, events } = applyIntent(withRune(), EXHAUST, DEFS);
+  const { state, events } = applyIntent(withRune(), EXHAUST, DEFS, RULES);
   return { state, events, runs };
 }
 
@@ -154,13 +178,17 @@ describe("requestDecision with two options", () => {
     const { state } = pending();
     expect(() =>
       produce(state, (draft) => {
-        requestDecision(draft, "p2", "fakePick", ["x", "y"], { defs: DEFS, events: [] });
+        requestDecision(draft, "p2", "fakePick", ["x", "y"], {
+          defs: DEFS,
+          events: [],
+          rules: RULES,
+        });
       }),
     ).toThrow(InternalEngineError);
   });
 
   it("rejects an unknown kind and an empty option list (engine bugs)", () => {
-    const ctx = { defs: DEFS, events: [] };
+    const ctx = { defs: DEFS, events: [], rules: RULES };
     expect(() =>
       produce(makeState(), (draft) => {
         requestDecision(draft, "p1", "nope", ["a", "b"], ctx);
@@ -221,7 +249,7 @@ describe("decide", () => {
   it("calls resume, clears the decision and lets the queued Tasks run again", () => {
     const { state, runs } = pending();
     const runsBefore = runs();
-    const { state: next, events } = applyIntent(state, decide(state, "p1", "b"), DEFS);
+    const { state: next, events } = applyIntent(state, decide(state, "p1", "b"), DEFS, RULES);
     expect(answered).toEqual(["b"]);
     expect(next.players.p1.points).toBe(state.players.p1.points + 1);
     expect(next.pendingDecision).toBeNull();
@@ -241,13 +269,13 @@ describe("decide", () => {
 
   it("lets the game go on after the answer", () => {
     const { state } = pending();
-    const { state: next } = applyIntent(state, decide(state, "p1", "a"), DEFS);
-    expect(() => applyIntent(next, { type: "endTurn", seat: "p1" }, DEFS)).not.toThrow();
+    const { state: next } = applyIntent(state, decide(state, "p1", "a"), DEFS, RULES);
+    expect(() => applyIntent(next, { type: "endTurn", seat: "p1" }, DEFS, RULES)).not.toThrow();
   });
 
   it("is a dry run under checkIntent", () => {
     const { state } = pending();
-    expect(checkIntent(state, decide(state, "p1", "a"), DEFS)).toEqual({ ok: true });
+    expect(checkIntent(state, decide(state, "p1", "a"), DEFS, RULES)).toEqual({ ok: true });
     expect(answered).toEqual(["a"]);
     expect(state.pendingDecision).not.toBeNull();
   });
@@ -256,7 +284,7 @@ describe("decide", () => {
 describe("requestDecision with one option", () => {
   it("resolves at once and no decision appears", () => {
     taskAsks("p2", ["only"]);
-    const { state, events } = applyIntent(withRune(), EXHAUST, DEFS);
+    const { state, events } = applyIntent(withRune(), EXHAUST, DEFS, RULES);
     expect(state.pendingDecision).toBeNull();
     expect(answered).toEqual(["only"]);
     expect(state.players.p2.points).toBe(1);
@@ -269,27 +297,17 @@ describe("requestDecision edge cases", () => {
   it("rejects a repeated option (an engine bug: it would force a useless click)", () => {
     expect(() =>
       produce(makeState(), (draft) => {
-        requestDecision(draft, "p1", "fakePick", ["a", "a"], { defs: DEFS, events: [] });
+        requestDecision(draft, "p1", "fakePick", ["a", "a"], {
+          defs: DEFS,
+          events: [],
+          rules: RULES,
+        });
       }),
     ).toThrow(InternalEngineError);
   });
 
   it("lets a kind name its sole answer when its options describe the choice", () => {
-    unregister.push(
-      registerDecisionKind("fakeSplit", {
-        answerSchema: z.array(z.number().int().min(0)),
-        isLegal: (_state, decision, answer) => {
-          const [total] = decision.options as number[];
-          return answer.reduce((sum, part) => sum + part, 0) === total;
-        },
-        // Splitting 0 has one answer; any other total is a real choice.
-        soleAnswer: (_state, options) => (options[0] === 0 ? [0, 0] : undefined),
-        resume: (_draft, answer) => {
-          answered.push(answer.join("+"));
-        },
-      }),
-    );
-    const ctx = { defs: DEFS, events: [] };
+    const ctx = { defs: DEFS, events: [], rules: RULES };
     const split = produce(makeState(), (draft) => {
       requestDecision(draft, "p1", "fakeSplit", [3], ctx);
     });
@@ -298,6 +316,7 @@ describe("requestDecision edge cases", () => {
       split,
       { type: "decide", seat: "p1", decisionId: split.pendingDecision!.id, answer: [1, 2] },
       DEFS,
+      RULES,
     );
     expect(next.pendingDecision).toBeNull();
     expect(answered).toEqual(["1+2"]);
@@ -314,7 +333,7 @@ describe("requestDecision edge cases", () => {
       if (draft.turn.phase !== "main") requestDecision(draft, "p1", "fakePick", ["a", "b"], ctx);
       return false;
     });
-    expect(() => applyIntent(makeState(), { type: "endTurn", seat: "p1" }, DEFS)).toThrow(
+    expect(() => applyIntent(makeState(), { type: "endTurn", seat: "p1" }, DEFS, RULES)).toThrow(
       InternalEngineError,
     );
   });
@@ -323,14 +342,14 @@ describe("requestDecision edge cases", () => {
 describe("concede with a pending decision", () => {
   it("is still accepted (650) and leaves nothing to decide", () => {
     const { state } = pending();
-    const { state: next } = applyIntent(state, { type: "concede", seat: "p2" }, DEFS);
+    const { state: next } = applyIntent(state, { type: "concede", seat: "p2" }, DEFS, RULES);
     expect(next.status).toEqual({ kind: "finished", winner: "p1", reason: "concede" });
     expect(next.pendingDecision).toBeNull();
   });
 
   it("is accepted from the deciding seat too", () => {
     const { state } = pending();
-    const { state: next } = applyIntent(state, { type: "concede", seat: "p1" }, DEFS);
+    const { state: next } = applyIntent(state, { type: "concede", seat: "p1" }, DEFS, RULES);
     expect(next.status).toMatchObject({ kind: "finished", winner: "p2" });
   });
 });
@@ -389,17 +408,6 @@ describe("chooseBattlefield", () => {
     });
   }
 
-  const chosen: string[] = [];
-
-  beforeEach(() => {
-    chosen.length = 0;
-    unregister.push(
-      registerBattlefieldChoice("fakeShowdown", (_draft, battlefield) => {
-        chosen.push(battlefield);
-      }),
-    );
-  });
-
   function asksBattlefield(options: string[]): void {
     let asked = false;
     vi.spyOn(STEPS, "startShowdown").mockImplementation((draft, ctx) => {
@@ -412,13 +420,15 @@ describe("chooseBattlefield", () => {
     });
   }
 
-  it("is registered", () => {
+  it("is built into the default rules", () => {
     expect(Object.hasOwn(DECISION_KINDS, "chooseBattlefield")).toBe(true);
+    expect(DEFAULT_RULES.decisionKinds.chooseBattlefield).toBe(DECISION_KINDS.chooseBattlefield);
+    expect(RULES.decisionKinds.chooseBattlefield).toBe(DECISION_KINDS.chooseBattlefield);
   });
 
   it("asks the Turn Player among battlefield ids and continues with the chosen one", () => {
     asksBattlefield([BF1, BF2]);
-    const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS);
+    const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS, RULES);
     expect(state.pendingDecision).toMatchObject({
       seat: "p1",
       kind: "chooseBattlefield",
@@ -426,21 +436,21 @@ describe("chooseBattlefield", () => {
       resume: { purpose: "fakeShowdown" },
     });
     expectRejected(state, decide(state, "p1", "c5"), "invalid_intent");
-    const { state: next } = applyIntent(state, decide(state, "p1", BF2), DEFS);
+    const { state: next } = applyIntent(state, decide(state, "p1", BF2), DEFS, RULES);
     expect(chosen).toEqual([BF2]);
     expect(next.pendingDecision).toBeNull();
   });
 
   it("picks the only battlefield on its own", () => {
     asksBattlefield([BF1]);
-    const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS);
+    const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS, RULES);
     expect(state.pendingDecision).toBeNull();
     expect(chosen).toEqual([BF1]);
   });
 
   it("is never shown to the other seat with its options", () => {
     asksBattlefield([BF1, BF2]);
-    const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS);
+    const { state } = applyIntent(twoBattlefields(), EXHAUST, DEFS, RULES);
     expect(projectState(state, "p2").pendingDecision!.options).toEqual([]);
     expect(projectState(state, "p1").pendingDecision!.options).toEqual([BF1, BF2]);
     // The continuation data is engine-internal: neither seat sees it.

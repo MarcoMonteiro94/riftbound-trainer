@@ -2,20 +2,51 @@
  * The pluggable parts of the rules (`EngineRules`), built from pure defaults.
  *
  * They reach the reducers and the chain with every call, like `defs`
- * (`applyIntent` → `ReducerContext` → `ChainContext`), instead of living in a
- * module-level registry: the result of an intent depends only on the state,
- * the intent and this context, never on import order or on earlier calls.
+ * (`applyIntent` → `ReducerContext` → `ChainContext`, and from there every
+ * Task, decision and replacement), instead of living in a module-level
+ * registry: the result of an intent depends only on the state, the intent and
+ * this context, never on import order or on earlier calls.
  */
 
-import { DEFAULT_COMBAT_RULES, type CombatRules } from "./combat";
+import { beginCombat, DEFAULT_COMBAT_RULES, START_COMBAT, type CombatRules } from "./combat";
+import { ASSIGN_COMBAT_DAMAGE, assignCombatDamage } from "./combat-damage";
+import { chooseBattlefield, type BattlefieldChoiceHandler, type DecisionKind } from "./decisions";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
 import { PLAY_ITEM_TYPES } from "./play";
+import { REPLACEMENT_KINDS, type ReplacementKind } from "./replacement";
+import { DEFAULT_SCORING_RULES, type ScoringRules } from "./scoring";
+import {
+  beginShowdown,
+  DEFAULT_SHOWDOWN_RULES,
+  START_SHOWDOWN,
+  type ShowdownRules,
+} from "./showdown";
 import { STANDARD_MOVE_DESTINATIONS, type StandardMoveRule } from "./standard-move";
 
 /** 359.3.d with no script: the spell has no effect and goes to the Trash (by the chain). */
 export const noSpellEffect: SpellResolver = () => {};
+
+/**
+ * The built-in decision kinds: `chooseBattlefield` (323.11, 323.12, 463.1) and
+ * the Combat Damage assignment (467.2.c). `engineRules` adds others but cannot
+ * replace these.
+ */
+export const DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.freeze({
+  chooseBattlefield: chooseBattlefield as DecisionKind,
+  [ASSIGN_COMBAT_DAMAGE]: assignCombatDamage as DecisionKind,
+});
+
+/**
+ * The built-in continuations of a `chooseBattlefield` decision: starting a
+ * Showdown (323.11) and a Combat (323.12, 463.1).
+ */
+export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandler>> =
+  Object.freeze({
+    [START_SHOWDOWN]: beginShowdown,
+    [START_COMBAT]: beginCombat,
+  });
 
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
@@ -24,6 +55,11 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   effectProviders: Object.freeze([]),
   combat: DEFAULT_COMBAT_RULES,
   standardMoveDestinations: STANDARD_MOVE_DESTINATIONS,
+  decisionKinds: DECISION_KINDS,
+  battlefieldChoices: BATTLEFIELD_CHOICES,
+  replacementKinds: REPLACEMENT_KINDS,
+  showdown: DEFAULT_SHOWDOWN_RULES,
+  scoring: DEFAULT_SCORING_RULES,
 });
 
 export interface EngineRulesInput {
@@ -36,19 +72,35 @@ export interface EngineRulesInput {
   readonly combat?: Partial<CombatRules>;
   /** Replaces the Standard Move Origin → Destination rules (144.4); keep the defaults by spreading them. */
   readonly standardMoveDestinations?: readonly StandardMoveRule[];
+  /** Extra decision kinds (card choices, targets, modes); a built-in one cannot be replaced. */
+  readonly decisionKinds?: Readonly<Record<string, DecisionKind>>;
+  /** Extra `chooseBattlefield` continuations, by purpose; a built-in one cannot be replaced. */
+  readonly battlefieldChoices?: Readonly<Record<string, BattlefieldChoiceHandler>>;
+  /** Extra replacement kinds; a built-in one (a rule interceptor) cannot be replaced. */
+  readonly replacementKinds?: Readonly<Record<string, ReplacementKind>>;
+  /** Showdown hooks to replace; the others stay no-ops. */
+  readonly showdown?: Partial<ShowdownRules>;
+  /** Score hooks to replace; the others stay no-ops. */
+  readonly scoring?: Partial<ScoringRules>;
 }
 
-/** The default rules with `input` on top. Replacing a built-in item type is an engine bug. */
-export function engineRules(input: EngineRulesInput = {}): EngineRules {
-  const extra = input.itemTypes ?? {};
-  for (const type of Object.keys(extra)) {
-    if (Object.hasOwn(PLAY_ITEM_TYPES, type)) {
-      throw new InternalEngineError(`Chain item type ${type} is built in`);
-    }
+/** `built` with `extra` on top, frozen. Replacing a built-in entry is an engine bug. */
+function extend<T>(
+  what: string,
+  built: Readonly<Record<string, T>>,
+  extra: Readonly<Record<string, T>> = {},
+): Readonly<Record<string, T>> {
+  for (const name of Object.keys(extra)) {
+    if (Object.hasOwn(built, name)) throw new InternalEngineError(`${what} ${name} is built in`);
   }
+  return Object.freeze({ ...built, ...extra });
+}
+
+/** The default rules with `input` on top. Replacing a built-in entry is an engine bug. */
+export function engineRules(input: EngineRulesInput = {}): EngineRules {
   return Object.freeze({
     resolveSpell: input.resolveSpell ?? noSpellEffect,
-    itemTypes: Object.freeze({ ...PLAY_ITEM_TYPES, ...extra }),
+    itemTypes: extend("Chain item type", PLAY_ITEM_TYPES, input.itemTypes),
     effectProviders: Object.freeze([...(input.effectProviders ?? [])]),
     combat: Object.freeze({
       start: input.combat?.start ?? DEFAULT_COMBAT_RULES.start,
@@ -59,5 +111,15 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
     standardMoveDestinations: Object.freeze([
       ...(input.standardMoveDestinations ?? STANDARD_MOVE_DESTINATIONS),
     ]),
+    decisionKinds: extend("Decision kind", DECISION_KINDS, input.decisionKinds),
+    battlefieldChoices: extend("Battlefield choice", BATTLEFIELD_CHOICES, input.battlefieldChoices),
+    replacementKinds: extend("Replacement kind", REPLACEMENT_KINDS, input.replacementKinds),
+    showdown: Object.freeze({
+      start: input.showdown?.start ?? DEFAULT_SHOWDOWN_RULES.start,
+    }),
+    scoring: Object.freeze({
+      conquer: input.scoring?.conquer ?? DEFAULT_SCORING_RULES.conquer,
+      hold: input.scoring?.hold ?? DEFAULT_SCORING_RULES.hold,
+    }),
   });
 }

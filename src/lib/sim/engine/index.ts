@@ -35,7 +35,7 @@ export * from "./decisions";
 export * from "./combat";
 export * from "./combat-damage";
 export {
-  SHOWDOWN_HOOKS,
+  DEFAULT_SHOWDOWN_RULES,
   START_SHOWDOWN,
   beginShowdown,
   endShowdown,
@@ -44,6 +44,7 @@ export {
   startShowdown,
   type ShowdownContext,
   type ShowdownHook,
+  type ShowdownRules,
 } from "./showdown";
 export { REDUCERS, type Reducer, type ReducerContext } from "./reducers";
 export { applyIntent, checkIntent, type ApplyResult, type CheckResult } from "./apply-intent";

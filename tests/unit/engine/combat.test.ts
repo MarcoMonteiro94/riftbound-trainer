@@ -293,7 +293,7 @@ describe("Designations during the Combat (323.2, 466.2.c.3.a)", () => {
     const { state, attacker } = inCombat();
     const next = produce(state, (draft) => {
       (draft.showdown!.combat!.designations as Record<string, string>)[attacker] = "defender";
-      const changed = cleanup(draft, { defs: DEFS, events: [] });
+      const changed = cleanup(draft, { defs: DEFS, events: [], rules: DEFAULT_RULES });
       expect(changed).toBe(true);
     });
     expect(next.showdown?.combat?.designations[attacker]).toBe("attacker");
@@ -424,7 +424,7 @@ describe("Combat Special Cleanup: recall the Attackers (468.1.a.2)", () => {
     const events: GameEvent[] = [];
     const next = produce(state, (draft) => {
       draft.pendingTasks.push({ kind: "cleanup", special: "combat", reasons: ["cleanupChanged"] });
-      events.push(...runTasks(draft, { defs: DEFS }));
+      events.push(...runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES }));
     });
     assertConservation(next);
     return { state: next, events };

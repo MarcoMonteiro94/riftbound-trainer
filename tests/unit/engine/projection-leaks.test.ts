@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_RULES,
   applyIntent,
   createGame,
   drawCards,
@@ -212,7 +213,7 @@ describe("projectState: ids inside text, from a real game", () => {
 
       // Once p2 draws them, the old ids are retired and scrubbed.
       const drawn = produce(state, (draft) => {
-        drawCards(draft, "p2", 3);
+        drawCards(draft, "p2", 3, DEFAULT_RULES);
       });
       expect(quote(deck.slice(0, 3), drawn)).toBe("p2 deck: ? ? ?");
     }

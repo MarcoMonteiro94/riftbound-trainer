@@ -4,6 +4,7 @@
  */
 
 import type { Draft } from "immer";
+import type { EngineRules } from "./chain";
 import { ConservationError } from "./errors";
 import { shuffle } from "./rng";
 import {
@@ -31,10 +32,11 @@ export function drawCards(
   draft: Draft<GameState>,
   seat: Seat,
   count: number,
+  rules: EngineRules,
   events?: GameEvent[],
 ): CardInstanceId[] {
   if (count <= 0) return [];
-  return perform(draft, { kind: "takeFromMainDeck", seat, count, to: "hand" }, { events })
+  return perform(draft, { kind: "takeFromMainDeck", seat, count, to: "hand" }, { rules, events })
     .filter((done) => done.event.kind === "takeFromMainDeck" && done.event.to === "hand")
     .flatMap((done) => done.cards);
 }

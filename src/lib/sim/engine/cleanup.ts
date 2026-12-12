@@ -57,8 +57,8 @@ export interface CleanupContext {
   readonly effectProviders?: readonly EffectProvider[];
   /** Where steps push the events they produce. */
   readonly events: GameEvent[];
-  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call (hooks, decision and replacement kinds). */
+  readonly rules: EngineRules;
   /** The Special Cleanup being run, set by `cleanup` for its steps (324). */
   readonly special?: SpecialCleanup;
 }
@@ -96,8 +96,8 @@ export interface RunTasksContext {
   readonly defs: CardDefinitionMap;
   /** `EngineRules.effectProviders`; none when absent. */
   readonly effectProviders?: readonly EffectProvider[];
-  /** The rules of this call (Combat hooks); `DEFAULT_RULES` when absent. */
-  readonly rules?: EngineRules;
+  /** The rules of this call (hooks, decision and replacement kinds). */
+  readonly rules: EngineRules;
 }
 
 /**
@@ -272,7 +272,7 @@ function victory(draft: Draft<GameState>, { events }: CleanupContext): boolean {
  * `attributedToAll` lists them.
  */
 function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean {
-  const { defs, events } = ctx;
+  const { defs, events, rules } = ctx;
   const state = draft as GameState;
   const lethal = unitsOnBoard(state, defs).filter((id) => hasLethalDamage(state, ctx, id));
   let changed = false;
@@ -292,6 +292,7 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
       {
         cause: "lethal",
         attributedTo,
+        rules,
         ...(plural ? { attributedToAll: [...last.sources!] } : {}),
       },
       events,

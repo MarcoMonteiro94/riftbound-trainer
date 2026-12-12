@@ -1,6 +1,7 @@
 import { produce, type Draft } from "immer";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_RULES,
   assertConservation,
   cardInstanceId,
   chainItemId,
@@ -65,7 +66,7 @@ function runOn(
   let events: GameEvent[] = [];
   const next = produce(state, (draft) => {
     fn(draft);
-    events = runTasks(draft, { defs: DEFS });
+    events = runTasks(draft, { defs: DEFS, rules: DEFAULT_RULES });
   });
   return { state: next, events };
 }
