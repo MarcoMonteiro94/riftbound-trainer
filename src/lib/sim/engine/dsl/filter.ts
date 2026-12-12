@@ -15,17 +15,46 @@ import type { KeywordId } from "./keyword";
  */
 export type FilterLocation = "here" | "battlefield" | "base";
 
+/**
+ * Where the object must be, when a script says so ("a unit in your trash",
+ * "a card in your hand"). Without it, each type refers to its usual zone
+ * (355.9.a): a unit, gear or rune on the board, a spell Finalized on the
+ * chain, a legend in the Legend Zone, a battlefield in the Battlefield Zone.
+ * `board` is a permanent at a Location (a Base or a battlefield).
+ */
+export const FILTER_ZONES = [
+  "board",
+  "hand",
+  "trash",
+  "banishment",
+  "championZone",
+  "facedown",
+] as const;
+
+export type FilterZone = (typeof FILTER_ZONES)[number];
+
+/**
+ * A battlefield status effects may read (170.11): occupied, uncontrolled or
+ * open. Contested is not one of them: effects cannot read it (190.3.d).
+ */
+export type BattlefieldStatus = "occupied" | "uncontrolled" | "open";
+
 export interface ObjectFilter {
   readonly type?: CardType | readonly CardType[];
   /** Relative to the source's controller. */
   readonly controller?: "friendly" | "enemy";
   readonly location?: FilterLocation;
+  readonly zone?: FilterZone;
   /** Every tag listed ("Poro", "Equipment"). */
   readonly tags?: readonly string[];
   readonly keyword?: KeywordId;
   readonly might?: NumberComparison;
+  /** 708: a unit with Might 5 or more (710 on the board, 711 its printed Might elsewhere). */
+  readonly mighty?: boolean;
   readonly cost?: NumberComparison;
   readonly exhausted?: boolean;
+  /** For battlefields only (170.11). */
+  readonly battlefieldStatus?: BattlefieldStatus;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */
   readonly self?: boolean;
   /** One of the objects a previous step bound. */

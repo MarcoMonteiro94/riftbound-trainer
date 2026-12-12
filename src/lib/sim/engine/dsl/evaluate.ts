@@ -1,0 +1,337 @@
+/**
+ * Pure reads of the card-script AST: which objects match a filter, whether a
+ * condition holds, how much an amount is worth. The executor, passives,
+ * targets and triggers all ask through these, so a rule is read one way only.
+ *
+ * Everything is read now, from the state passed in (359.3.f.2: referents are
+ * checked on execution). Might comes from `getMight` (layers, 143.2.c through
+ * `mightForReference`); nothing here computes Might on its own.
+ *
+ * The objects are card instances. Without a `zone`, each type refers to its
+ * usual zone (355.9.a): a unit, gear or rune on the board (355.9.a.1), a
+ * spell Finalized on the chain (355.9.a.2), a legend in the Legend Zone
+ * (355.9.a.4), a battlefield in the Battlefield Zone. Contested cannot be
+ * read (190.3.d): no filter asks for it.
+ */
+
+import { InternalEngineError } from "../errors";
+import { mightForReference } from "../layers";
+import { locationOf } from "../query";
+import type { EngineRules } from "../chain";
+import {
+  opponentOf,
+  type CardDefinition,
+  type CardDefinitionMap,
+  type CardInstance,
+  type CardInstanceId,
+  type CardType,
+  type GameState,
+  type Location,
+  type Seat,
+} from "../types";
+import { locateCard, type CardLocation } from "../zones";
+import type { Amount, BoundRef, NumberComparison } from "./amount";
+import type { Condition, Whose } from "./condition";
+import type { FilterZone, ObjectFilter } from "./filter";
+
+/** What a step bound with `bind: name`: a set of objects or a number. */
+export type BoundValue = readonly CardInstanceId[] | number;
+
+/** Who is asking, and what earlier steps bound. */
+export interface EvalContext {
+  readonly defs: CardDefinitionMap;
+  /** For `effectProviders`: the passives' share of Might. */
+  readonly rules: Pick<EngineRules, "effectProviders">;
+  /** The object the ability or spell comes from (359.3.f.1); null when there is none. */
+  readonly source: CardInstanceId | null;
+  /** The player "you", "friendly" and "enemy" are relative to (740.1, 359.3.f.4). */
+  readonly controller: Seat;
+  readonly bindings: Readonly<Record<string, BoundValue>>;
+}
+
+/** 708: Mighty is Might 5 or more. */
+export const MIGHTY_THRESHOLD = 5;
+
+/* ---------------------------------------------------------------- */
+/*  Lookups                                                         */
+/* ---------------------------------------------------------------- */
+
+function instanceOf(state: GameState, id: CardInstanceId): CardInstance | undefined {
+  return Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
+}
+
+function defOf(ctx: EvalContext, instance: CardInstance): CardDefinition {
+  const def = Object.hasOwn(ctx.defs, instance.defId) ? ctx.defs[instance.defId] : undefined;
+  if (!def) throw new InternalEngineError(`No definition ${instance.defId} for ${instance.id}`);
+  return def;
+}
+
+function bound(ctx: EvalContext, ref: BoundRef): BoundValue {
+  if (!Object.hasOwn(ctx.bindings, ref.bound)) {
+    throw new InternalEngineError(`"${ref.bound}" is not bound`);
+  }
+  return ctx.bindings[ref.bound]!;
+}
+
+function boundObjects(ctx: EvalContext, ref: BoundRef): readonly CardInstanceId[] {
+  const value = bound(ctx, ref);
+  if (typeof value === "number") {
+    throw new InternalEngineError(`"${ref.bound}" is a number, not a set of objects`);
+  }
+  return value;
+}
+
+function compare(value: number, comparison: NumberComparison): boolean {
+  switch (comparison.op) {
+    case "eq":
+      return value === comparison.value;
+    case "lt":
+      return value < comparison.value;
+    case "lte":
+      return value <= comparison.value;
+    case "gt":
+      return value > comparison.value;
+    case "gte":
+      return value >= comparison.value;
+  }
+}
+
+function sameLocation(a: Location, b: Location): boolean {
+  return a.kind === "base"
+    ? b.kind === "base" && a.seat === b.seat
+    : b.kind === "battlefield" && a.id === b.id;
+}
+
+/** A permanent at a Location: a Base or a battlefield (197–200). */
+function onBoard(where: CardLocation | null): boolean {
+  return where?.zone === "base" || where?.zone === "battlefield";
+}
+
+/** 355.9.a: the zone a type refers to when the filter names none. */
+function inDefaultZone(
+  state: GameState,
+  id: CardInstanceId,
+  type: CardType,
+  where: CardLocation | null,
+): boolean {
+  switch (type) {
+    case "unit":
+    case "gear":
+    case "rune":
+      return onBoard(where);
+    case "spell":
+      return state.chain.items.some(
+        (item) => item.kind === "card" && item.sourceId === id && item.status === "finalized",
+      );
+    case "legend":
+      return where?.zone === "legendZone";
+    case "battlefield":
+      return where?.zone === "battlefieldCard";
+  }
+}
+
+function inZone(where: CardLocation | null, zone: FilterZone): boolean {
+  return zone === "board" ? onBoard(where) : where?.zone === zone;
+}
+
+/** The player who controls `id`: a battlefield's controller (190.2), else the card's. */
+function controllerOfObject(
+  state: GameState,
+  instance: CardInstance,
+  where: CardLocation | null,
+): Seat | null {
+  if (where?.zone === "battlefieldCard") return state.battlefields[where.battlefield]!.controller;
+  return instance.controller;
+}
+
+/**
+ * Where "here" is (359.3.f.1): the source's Location, or the battlefield when
+ * the source is one. Null when the source is nowhere on the board.
+ */
+function hereOf(state: GameState, ctx: EvalContext): Location | null {
+  if (ctx.source === null || !instanceOf(state, ctx.source)) return null;
+  const where = locateCard(state, ctx.source);
+  if (where?.zone === "battlefieldCard") {
+    return { kind: "battlefield", id: state.battlefields[where.battlefield]!.card };
+  }
+  return locationOf(state, ctx.source);
+}
+
+/**
+ * 710–711: on the board, the Might abilities read (current, through the
+ * layers, negative as 0, 143.2.c); anywhere else the printed Might.
+ */
+function mightOf(
+  state: GameState,
+  ctx: EvalContext,
+  id: CardInstanceId,
+  def: CardDefinition,
+  where: CardLocation | null,
+): number {
+  if (onBoard(where)) return mightForReference(state, ctx.defs, id, ctx.rules.effectProviders);
+  return def.might ?? 0;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Filters                                                         */
+/* ---------------------------------------------------------------- */
+
+/** Whether `objectId` matches `filter` for `ctx` (355.9.a–b, 740). */
+export function matchesFilter(
+  state: GameState,
+  objectId: CardInstanceId,
+  filter: ObjectFilter,
+  ctx: EvalContext,
+): boolean {
+  const instance = instanceOf(state, objectId);
+  if (!instance) return false;
+  const def = defOf(ctx, instance);
+  const where = locateCard(state, objectId);
+
+  const types =
+    filter.type === undefined
+      ? null
+      : typeof filter.type === "string"
+        ? [filter.type]
+        : filter.type;
+  if (types !== null && !types.includes(def.type)) return false;
+  if (filter.zone !== undefined) {
+    if (!inZone(where, filter.zone)) return false;
+  } else if (!inDefaultZone(state, objectId, def.type, where)) {
+    return false;
+  }
+
+  if (filter.controller !== undefined) {
+    const controller = controllerOfObject(state, instance, where);
+    if (controller === null) return false;
+    const friendly = controller === ctx.controller;
+    if (friendly !== (filter.controller === "friendly")) return false;
+  }
+
+  if (filter.location !== undefined) {
+    const at =
+      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+    if (at === null) return false;
+    if (filter.location === "here") {
+      const here = hereOf(state, ctx);
+      if (here === null || !sameLocation(at, here)) return false;
+    } else if (at.kind !== filter.location) {
+      return false;
+    }
+  }
+
+  if (filter.tags !== undefined && !filter.tags.every((tag) => def.tags.includes(tag))) {
+    return false;
+  }
+  // Printed keywords; granted ones join when layer 3 exists (479.3).
+  if (
+    filter.keyword !== undefined &&
+    !(def.keywords ?? []).some((keyword) => keyword.id === filter.keyword)
+  ) {
+    return false;
+  }
+
+  if (filter.might !== undefined || filter.mighty !== undefined) {
+    if (def.type !== "unit") return false;
+    const might = mightOf(state, ctx, objectId, def, where);
+    if (filter.might !== undefined && !compare(might, filter.might)) return false;
+    if (filter.mighty !== undefined && might >= MIGHTY_THRESHOLD !== filter.mighty) return false;
+  }
+  if (filter.cost !== undefined && !compare(def.energyCost, filter.cost)) return false;
+  if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;
+
+  if (filter.battlefieldStatus !== undefined) {
+    if (where?.zone !== "battlefieldCard") return false;
+    const bf = state.battlefields[where.battlefield]!;
+    const occupied = bf.units.length > 0;
+    const uncontrolled = bf.controller === null;
+    const status = {
+      occupied,
+      uncontrolled,
+      open: !occupied && uncontrolled,
+    }[filter.battlefieldStatus];
+    if (!status) return false;
+  }
+
+  if (filter.self !== undefined && (objectId === ctx.source) !== filter.self) return false;
+  if (filter.in !== undefined && !boundObjects(ctx, filter.in).includes(objectId)) return false;
+  if (filter.not !== undefined && matchesFilter(state, objectId, filter.not, ctx)) return false;
+  if (
+    filter.anyOf !== undefined &&
+    !filter.anyOf.some((alternative) => matchesFilter(state, objectId, alternative, ctx))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Every object matching `filter`, in the order of `state.cards`. */
+export function objectsMatching(
+  state: GameState,
+  filter: ObjectFilter,
+  ctx: EvalContext,
+): CardInstanceId[] {
+  return (Object.keys(state.cards) as CardInstanceId[]).filter((id) =>
+    matchesFilter(state, id, filter, ctx),
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/*  Conditions                                                      */
+/* ---------------------------------------------------------------- */
+
+function seatOf(ctx: EvalContext, whose: Whose): Seat {
+  return whose === "you" ? ctx.controller : opponentOf(ctx.controller);
+}
+
+/** Whether `condition` holds now (364.3, 359.3.f.2). */
+export function evaluateCondition(
+  state: GameState,
+  condition: Condition,
+  ctx: EvalContext,
+): boolean {
+  switch (condition.kind) {
+    case "all":
+      return condition.conditions.every((c) => evaluateCondition(state, c, ctx));
+    case "any":
+      return condition.conditions.some((c) => evaluateCondition(state, c, ctx));
+    case "not":
+      return !evaluateCondition(state, condition.condition, ctx);
+    case "count":
+      return compare(objectsMatching(state, condition.filter, ctx).length, condition.compare);
+    case "source":
+      return ctx.source !== null && matchesFilter(state, ctx.source, condition.filter, ctx);
+    case "turn":
+      return (state.turn.turnPlayer === ctx.controller) === (condition.whose === "yours");
+    case "bound": {
+      const value = bound(ctx, condition);
+      return typeof value === "number" ? value !== 0 : value.length > 0;
+    }
+    case "handSize":
+      return compare(state.players[seatOf(ctx, condition.whose)].hand.length, condition.compare);
+    case "points":
+      return compare(state.players[seatOf(ctx, condition.whose)].points, condition.compare);
+    case "youPlayedAnotherCardThisTurn":
+      // 812.1.c: a card other than the source, Finalized by you this turn.
+      return state.finalizedThisTurn[ctx.controller].some((id) => id !== ctx.source);
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Amounts                                                         */
+/* ---------------------------------------------------------------- */
+
+/**
+ * How much `amount` is worth now. "Up to N" and "any number" are the most the
+ * chooser may pick (N, and `Infinity`); the choice itself is the executor's.
+ * A `{ bound }` reads the size of a bound set or the bound number; one that
+ * was never bound is an engine bug and throws.
+ */
+export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContext): number {
+  if (typeof amount === "number") return amount;
+  if (amount === "any") return Number.POSITIVE_INFINITY;
+  if ("upTo" in amount) return amount.upTo;
+  if ("countOf" in amount) return objectsMatching(state, amount.countOf, ctx).length;
+  const value = bound(ctx, amount);
+  return typeof value === "number" ? value : value.length;
+}

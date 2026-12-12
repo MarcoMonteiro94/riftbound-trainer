@@ -6,6 +6,9 @@
 import type { NumberComparison } from "./amount";
 import type { ObjectFilter } from "./filter";
 
+/** A player relative to the source's controller. */
+export type Whose = "you" | "opponent";
+
 export type Condition =
   | { readonly kind: "all"; readonly conditions: readonly Condition[] }
   | { readonly kind: "any"; readonly conditions: readonly Condition[] }
@@ -15,5 +18,14 @@ export type Condition =
   /** The source itself matches `filter` ("while I'm at a battlefield"). */
   | { readonly kind: "source"; readonly filter: ObjectFilter }
   | { readonly kind: "turn"; readonly whose: "yours" | "opponents" }
+  /** Cards in a player's hand, relative to the source's controller. */
+  | { readonly kind: "handSize"; readonly whose: Whose; readonly compare: NumberComparison }
+  /** A player's points (194). */
+  | { readonly kind: "points"; readonly whose: Whose; readonly compare: NumberComparison }
+  /**
+   * "If you have played another card this turn" (Legion, 812.1.b.1): a card
+   * other than the source was Finalized by you this turn (812.1.c).
+   */
+  | { readonly kind: "youPlayedAnotherCardThisTurn" }
   /** A previous step bound `name` to something non-empty / non-zero. */
   | { readonly kind: "bound"; readonly bound: string };

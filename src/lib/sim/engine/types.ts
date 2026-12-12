@@ -540,6 +540,15 @@ export interface GameState {
    */
   readonly scoredThisTurn: Readonly<Record<Seat, readonly CardInstanceId[]>>;
   /**
+   * The cards each player Finalized on the chain this turn (329, 812.1.c), by
+   * their current id: `moveCard` follows a card through its new ids (124), so
+   * a Legion card on the board still knows it is one of them. A card that went
+   * to a hidden zone becomes `null` (still a card played, no longer named).
+   * Read by the "played another card this turn" condition. Emptied when a
+   * turn starts. Public.
+   */
+  readonly finalizedThisTurn: Readonly<Record<Seat, readonly (CardInstanceId | null)[]>>;
+  /**
    * The active replacement effects (367–371), applied by `perform`. The rule
    * interceptors (Burn Out) are not here: they are always active. Public.
    */
