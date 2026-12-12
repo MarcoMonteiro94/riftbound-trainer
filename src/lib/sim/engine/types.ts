@@ -714,6 +714,14 @@ export type GameEvent =
       readonly defId: string;
       readonly item: ChainItemId;
     }
+  /**
+   * 409: `seat` drew `cards` (their ids in its hand) in its Draw Phase
+   * (316.1) or instead of a denied Final Point (473.1.b.1). The ids are
+   * private to `seat` (108.7.c), the count public (108.7.e): a client must
+   * get this event projected (only the count for the opponent). The opening
+   * hand and mulligan draws have no `cardsDrawn` (`mulligan` gives the count).
+   */
+  | { readonly kind: "cardsDrawn"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] }
   /** A player set aside `count` cards, drew as many and recycled them (117). */
   | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number }
   /** A Task asked `seat` for a decision of kind `decision` (412). */

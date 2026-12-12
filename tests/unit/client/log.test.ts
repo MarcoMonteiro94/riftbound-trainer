@@ -1,0 +1,330 @@
+/**
+ * The turn log formatter (#110): every GameEvent kind becomes a pt-BR line,
+ * grouped under one header per turn, using only what the viewer's projection
+ * shows.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  applyIntent,
+  cardInstanceId,
+  chainItemId,
+  decisionId,
+  createGame,
+  legalIntents,
+  projectState,
+  SEATS,
+  type CardInstanceId,
+  type GameEvent,
+  type GameState,
+  type IntentInput,
+  type Seat,
+} from "@/lib/sim/engine";
+import { formatEvents, groupLogByTurn, type LogEntry } from "@/lib/sim/client/log";
+import { DECK_DEFS, duelConfig } from "@tests/unit/engine/fixtures/decks";
+
+const DEFS = DECK_DEFS;
+const TURNS = 10;
+
+/** Same bot as the engine smoke test: the first legal intent, preferring `playCard`. */
+function botPick(intents: readonly IntentInput[]): IntentInput | null {
+  const options = intents.filter((intent) => intent.type !== "concede");
+  return options.find((intent) => intent.type === "playCard") ?? options[0] ?? null;
+}
+
+interface Batch {
+  readonly events: readonly GameEvent[];
+  /** The state right after the intent that produced `events`. */
+  readonly after: GameState;
+}
+
+/** Play 10 full turns of the smoke test, keeping each intent's events. */
+function playTurns(seed: number): { readonly state: GameState; readonly batches: Batch[] } {
+  let state = createGame(duelConfig(seed), DEFS);
+  const batches: Batch[] = [];
+  for (let step = 0; state.turn.number <= TURNS; step++) {
+    if (step >= 2000) throw new Error("No progress");
+    const pick = SEATS.map((seat) => botPick(legalIntents(state, seat, DEFS))).find(Boolean);
+    const result = applyIntent(state, pick!, DEFS);
+    state = result.state;
+    batches.push({ events: result.events, after: state });
+  }
+  return { state, batches };
+}
+
+/** Format each intent's events with the view right after it, as the client does. */
+function formatPerBatch(batches: readonly Batch[], viewer: Seat): LogEntry[] {
+  return batches.flatMap((batch) =>
+    formatEvents(batch.events, { view: projectState(batch.after, viewer), defs: DEFS, viewer }),
+  );
+}
+
+const RAW_ID = /(^|[^A-Za-z0-9])c\d+(?!\d)/;
+const BAD_TEXT = /undefined|null|NaN|\[object Object\]|\?p[12]:/;
+
+function expectClean(entries: readonly LogEntry[]): void {
+  for (const entry of entries) {
+    expect(entry.text, JSON.stringify(entry)).not.toMatch(BAD_TEXT);
+    expect(entry.text, JSON.stringify(entry)).not.toMatch(RAW_ID);
+    expect(entry.text.trim(), JSON.stringify(entry)).not.toBe("");
+    expect(Number.isInteger(entry.turn)).toBe(true);
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  One sample per kind: adding a kind to GameEvent breaks typecheck */
+/* ---------------------------------------------------------------- */
+
+const id = cardInstanceId;
+const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
+  turnStarted: { kind: "turnStarted", number: 3, turnPlayer: "p1" },
+  phaseStarted: { kind: "phaseStarted", turn: 3, phase: "main" },
+  stepStarted: { kind: "stepStarted", phase: "beginning", step: "scoring" },
+  burnOut: { kind: "burnOut", seat: "p2", recycled: 4, pointTo: "p1" },
+  gameEnded: { kind: "gameEnded", winner: "p1", reason: "victory" },
+  runeActivated: {
+    kind: "runeActivated",
+    seat: "p1",
+    rune: id("c900"),
+    ability: "recycle",
+    added: { power: "fury", amount: 1 },
+  },
+  cardPlayed: {
+    kind: "cardPlayed",
+    seat: "p2",
+    card: id("c901"),
+    defId: "b-unit-1",
+    item: chainItemId("i1"),
+  },
+  cardsDrawn: { kind: "cardsDrawn", seat: "p2", cards: [id("c902")] },
+  mulligan: { kind: "mulligan", seat: "p1", count: 2 },
+  decisionRequested: {
+    kind: "decisionRequested",
+    id: decisionId("d1"),
+    seat: "p1",
+    decision: "yesNo",
+  },
+  decided: { kind: "decided", id: decisionId("d1"), seat: "p1", decision: "yesNo" },
+  cleanup: { kind: "cleanup", special: "combat", reasons: ["phaseTransition"] },
+  unitKilled: {
+    kind: "unitKilled",
+    unit: id("c903"),
+    owner: "p2",
+    trashId: id("c904"),
+    cause: "lethal",
+    attributedTo: id("c905"),
+  },
+  battlefieldControlLost: { kind: "battlefieldControlLost", battlefield: id("c906"), seat: "p1" },
+  recalled: { kind: "recalled", card: id("c907"), seat: "p2" },
+  hiddenRemoved: {
+    kind: "hiddenRemoved",
+    battlefield: id("c906"),
+    owner: "p2",
+    trashId: id("c908"),
+  },
+  pointsGained: { kind: "pointsGained", seat: "p1", amount: 2 },
+  pointsLost: { kind: "pointsLost", seat: "p2", amount: 1 },
+  scored: { kind: "scored", seat: "p1", battlefield: id("c906"), method: "conquer" },
+  finalPointDenied: { kind: "finalPointDenied", seat: "p1", battlefield: id("c906") },
+  controlEstablished: { kind: "controlEstablished", battlefield: id("c906"), seat: "p2" },
+  showdownStaged: { kind: "showdownStaged", battlefield: id("c906") },
+  showdownStarted: { kind: "showdownStarted", battlefield: id("c906"), focus: "p1" },
+  focusPassed: { kind: "focusPassed", battlefield: id("c906"), from: "p1", to: "p2" },
+  showdownEnded: { kind: "showdownEnded", battlefield: id("c906") },
+  combatStaged: { kind: "combatStaged", battlefield: id("c906") },
+  combatStarted: {
+    kind: "combatStarted",
+    battlefield: id("c906"),
+    attacker: "p1",
+    defender: "p2",
+  },
+  combatDamageAssigned: {
+    kind: "combatDamageAssigned",
+    battlefield: id("c906"),
+    seat: "p1",
+    assignments: [
+      { unit: id("c903"), amount: 2 },
+      { unit: id("c909"), amount: 1 },
+    ],
+  },
+  damageDealt: {
+    kind: "damageDealt",
+    target: id("c903"),
+    amount: 3,
+    source: id("c905"),
+    responsible: "p1",
+    combat: true,
+  },
+  unitsHealed: { kind: "unitsHealed", units: [id("c903"), id("c909")] },
+  combatEnded: {
+    kind: "combatEnded",
+    battlefield: id("c906"),
+    result: { winner: "p1", loser: "p2" },
+  },
+  unitMoved: {
+    kind: "unitMoved",
+    unit: id("c905"),
+    from: { kind: "base", seat: "p1" },
+    to: { kind: "battlefield", id: id("c906") },
+  },
+  controllerChanged: { kind: "controllerChanged", card: id("c905"), from: "p1", to: "p2" },
+};
+
+describe("formatEvents: every GameEvent kind", () => {
+  // A started game, so names resolve against a real projection.
+  const view = projectState(createGame(duelConfig(3), DEFS), "p1");
+
+  for (const [kind, event] of Object.entries(SAMPLES)) {
+    it(`formats ${kind}`, () => {
+      const entries = formatEvents([event], { view, defs: DEFS, viewer: "p1" });
+      expect(entries).toHaveLength(1);
+      expect(entries[0]!.kind).toBe(kind);
+      expectClean(entries);
+    });
+  }
+
+  it("throws on a kind it does not know (the switch is exhaustive)", () => {
+    const unknown = { kind: "somethingNew" } as unknown as GameEvent;
+    expect(() => formatEvents([unknown], { view, defs: DEFS, viewer: "p1" })).toThrow(
+      /somethingNew/,
+    );
+  });
+
+  it("names a played card as printed and refers to it", () => {
+    const [entry] = formatEvents([SAMPLES.cardPlayed], { view, defs: DEFS, viewer: "p1" });
+    expect(entry!.text).toBe(`p2 jogou ${DEFS["b-unit-1"]!.name}`);
+    expect(entry!.seat).toBe("p2");
+    expect(entry!.cardRefs).toEqual([SAMPLES.cardPlayed.card]);
+  });
+
+  it("names a killed unit through its public trash id", () => {
+    const trash = view.battlefields[0]!.card;
+    const killed: GameEvent = { ...SAMPLES.unitKilled, trashId: trash, attributedTo: null };
+    const [entry] = formatEvents([killed], { view, defs: DEFS, viewer: "p1" });
+    expect(entry!.text).toContain(DEFS[view.cards[trash]!.defId]!.name);
+    expect(entry!.cardRefs).toContain(trash);
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/*  The 10-turn smoke game                                          */
+/* ---------------------------------------------------------------- */
+
+describe("formatEvents on the 10-turn smoke game", () => {
+  const run = playTurns(11);
+  const allEvents = run.batches.flatMap((batch) => batch.events);
+
+  it("covers draws, plays and turns in the run", () => {
+    const kinds = new Set(allEvents.map((event) => event.kind));
+    for (const kind of ["turnStarted", "cardsDrawn", "cardPlayed", "runeActivated"] as const) {
+      expect(kinds.has(kind)).toBe(true);
+    }
+  });
+
+  for (const viewer of SEATS) {
+    it(`gives clean lines for ${viewer}, per intent and in one go`, () => {
+      const perBatch = formatPerBatch(run.batches, viewer);
+      expect(perBatch).toHaveLength(allEvents.length);
+      expectClean(perBatch);
+
+      const whole = formatEvents(allEvents, {
+        view: projectState(run.state, viewer),
+        defs: DEFS,
+        viewer,
+      });
+      expect(whole).toHaveLength(allEvents.length);
+      expectClean(whole);
+      expect(whole.map((entry) => entry.turn)).toEqual(perBatch.map((entry) => entry.turn));
+    });
+
+    it(`refers only to cards ${viewer} can see or saw played`, () => {
+      for (const batch of run.batches) {
+        const view = projectState(batch.after, viewer);
+        const entries = formatEvents(batch.events, { view, defs: DEFS, viewer });
+        const played = new Set<CardInstanceId>(
+          batch.events.flatMap((event) => (event.kind === "cardPlayed" ? [event.card] : [])),
+        );
+        const trash = new Set<CardInstanceId>(
+          batch.events.flatMap((event) => (event.kind === "unitKilled" ? [event.trashId] : [])),
+        );
+        for (const entry of entries) {
+          for (const ref of entry.cardRefs) {
+            const seen = view.cards[ref] !== undefined || played.has(ref) || trash.has(ref);
+            expect(seen, `${ref} in ${entry.text}`).toBe(true);
+          }
+        }
+      }
+    });
+  }
+
+  it("shows the opponent's draw without the card's name, the viewer's own with it", () => {
+    const viewer: Seat = "p1";
+    let own = 0;
+    let theirs = 0;
+    for (const batch of run.batches) {
+      const view = projectState(batch.after, viewer);
+      const entries = formatEvents(batch.events, { view, defs: DEFS, viewer });
+      batch.events.forEach((event, index) => {
+        if (event.kind !== "cardsDrawn") return;
+        const entry = entries[index]!;
+        expect(entry.kind).toBe("cardsDrawn");
+        expect(entry.seat).toBe(event.seat);
+        const names = event.cards.map((card) => DEFS[batch.after.cards[card]!.defId]!.name);
+        if (event.seat === viewer) {
+          own += 1;
+          for (const name of names) expect(entry.text).toContain(name);
+          expect(entry.cardRefs).toEqual(event.cards);
+        } else {
+          theirs += 1;
+          expect(entry.text).toBe(`${event.seat} comprou 1 carta`);
+          expect(entry.cardRefs).toEqual([]);
+        }
+      });
+    }
+    expect(own).toBeGreaterThan(0);
+    expect(theirs).toBeGreaterThan(0);
+  });
+
+  it("does not name the opponent's draw even when given the full state", () => {
+    const batch = run.batches.find((b) =>
+      b.events.some((event) => event.kind === "cardsDrawn" && event.seat === "p2"),
+    )!;
+    const entries = formatEvents(batch.events, { view: batch.after, defs: DEFS, viewer: "p1" });
+    const draw = entries.find((entry) => entry.kind === "cardsDrawn" && entry.seat === "p2")!;
+    expect(draw.text).toBe("p2 comprou 1 carta");
+    expect(draw.cardRefs).toEqual([]);
+  });
+
+  it("never names a card hidden from the viewer, even from the full state", () => {
+    const hidden = run.state.players.p2.hand[0]!;
+    const event: GameEvent = { kind: "recalled", card: hidden, seat: "p2" };
+    const [entry] = formatEvents([event], { view: run.state, defs: DEFS, viewer: "p1" });
+    expect(entry!.text).toBe("Uma carta voltou para a base de p2");
+    expect(entry!.cardRefs).toEqual([]);
+  });
+
+  it("has one header per turn, at the start of its turn", () => {
+    for (const viewer of SEATS) {
+      const entries = formatPerBatch(run.batches, viewer);
+      const headers = entries.filter((entry) => entry.kind === "turnStarted");
+      expect(headers.map((entry) => entry.turn)).toEqual(
+        Array.from({ length: TURNS + 1 }, (_, i) => i + 1),
+      );
+      for (const header of headers) {
+        expect(header.text).toBe(`Turno ${header.turn} — ${header.seat}`);
+      }
+
+      const groups = groupLogByTurn(entries);
+      // Setup (mulligans, turn 0) has no header; every turn after it has one.
+      expect(groups.map((group) => group.turn)).toEqual(
+        Array.from({ length: TURNS + 2 }, (_, i) => i),
+      );
+      expect(groups[0]!.header).toBeNull();
+      for (const group of groups.slice(1)) {
+        expect(group.header?.kind).toBe("turnStarted");
+        expect(group.entries.every((entry) => entry.turn === group.turn)).toBe(true);
+        expect(group.entries.some((entry) => entry.kind === "turnStarted")).toBe(false);
+      }
+    }
+  });
+});

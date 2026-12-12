@@ -176,7 +176,8 @@ function beginTurn(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void 
 
   enterPhase(draft, "draw", ctx);
   if (stopped(draft)) return;
-  drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.rules, ctx.events);
+  const drawn = drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.rules, ctx.events);
+  if (drawn.length > 0) ctx.events.push({ kind: "cardsDrawn", seat, cards: drawn });
   // 432.3.c.1: repeated Burn Outs can win the game in the middle of the draw.
   if (stopped(draft)) return;
 
