@@ -51,6 +51,7 @@ export function Card({ card, size = "board" }: CardProps) {
     sizeClass,
     card.exhausted ? styles.exhausted : "",
     card.stunned ? styles.stunned : "",
+    card.facedown ? styles.facedownCard : "",
   ].join(" ");
   const showCost = card.energyCost !== null && (card.energyCost > 0 || card.powerCost.length > 0);
   return (
@@ -116,7 +117,12 @@ export function CardList({
   readonly label?: string;
 }) {
   return (
-    <ul className={strip ? styles.strip : styles.cards} aria-label={label}>
+    <ul
+      className={strip ? styles.strip : styles.cards}
+      aria-label={label}
+      // A scrolling strip must be reachable with the keyboard to scroll it.
+      tabIndex={strip ? 0 : undefined}
+    >
       {cards.map((card) => (
         <li key={card.id} className={styles.cardSlot}>
           <Card card={card} size={size} />

@@ -18,13 +18,13 @@ function Score({ title, points, max }: { title: string; points: number; max: num
 /** Turn, phase and both players' points against the Victory Score. */
 export function Scoreboard({ table }: { readonly table: TableView }) {
   return (
-    <header className={styles.scoreboard} aria-label="Scoreboard">
+    <section className={styles.scoreboard} aria-label="Scoreboard">
       <p className={styles.turn}>{table.turnText}</p>
       <div className={styles.scores}>
         <Score title="You" points={table.you.points} max={table.victoryScore} />
         <Score title="Opponent" points={table.opponent.points} max={table.victoryScore} />
         <span className={styles.victory}>{table.victoryScore} to win</span>
       </div>
-    </header>
+    </section>
   );
 }

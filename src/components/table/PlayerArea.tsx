@@ -30,6 +30,7 @@ function Piles({ player }: { readonly player: PlayerView }) {
 
 /** One player's side: hand, Base, Legend, Champion Zone, runes and piles. */
 export function PlayerArea({ player }: { readonly player: PlayerView }) {
+  const whose = player.isViewer ? "Your" : "Opponent's";
   const hand = (
     <Zone
       label={player.isViewer ? "Your hand" : "Opponent's hand"}
@@ -37,7 +38,12 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       empty={player.hand.length === 0}
       className={styles.handZone}
     >
-      <CardList cards={player.hand} size={player.isViewer ? "hand" : "board"} strip />
+      <CardList
+        cards={player.hand}
+        size={player.isViewer ? "hand" : "board"}
+        strip
+        label={player.isViewer ? "Cards in your hand" : "Cards in the opponent's hand"}
+      />
     </Zone>
   );
   return (
@@ -57,10 +63,20 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
         >
           <CardList cards={player.base} />
         </Zone>
-        <Zone label="Legend" empty={player.legend === null} className={styles.areaLegend}>
+        <Zone
+          label="Legend"
+          name={`${whose} Legend`}
+          empty={player.legend === null}
+          className={styles.areaLegend}
+        >
           {player.legend ? <Card card={player.legend} /> : null}
         </Zone>
-        <Zone label="Champion" empty={player.champion.length === 0} className={styles.areaChampion}>
+        <Zone
+          label="Champion Zone"
+          name={`${whose} Champion Zone`}
+          empty={player.champion.length === 0}
+          className={styles.areaChampion}
+        >
           <CardList cards={player.champion} />
         </Zone>
         <RuneArea player={player} />

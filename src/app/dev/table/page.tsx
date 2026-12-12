@@ -12,7 +12,8 @@ import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Table preview · Riftbound Trainer" };
 
-// Lido por requisição: a página só existe quando o servidor sobe com NEXT_PUBLIC_E2E=1.
+// A página só existe com NEXT_PUBLIC_E2E=1 no servidor. Dinâmica, então a flag é lida por
+// requisição (o webServer do Playwright a liga); um build feito com a flag a fixa ligada.
 export const dynamic = "force-dynamic";
 
 export default async function TablePreviewPage({

@@ -5,7 +5,8 @@
  * do Main Phase com cartas movidas entre zonas (só movidas, então
  * `assertConservation` continua valendo), para mostrar de uma vez cada estado
  * visual da mesa: unidade exausta, com dano, com buff, com keyword concedida,
- * battlefield controlado, contestado e com Facedown ocupada, mão grande.
+ * Might abaixo da impressa, unidade atordoada, battlefield controlado, contestado,
+ * Facedown ocupada (sua, visível, e do oponente, escondida), mão grande.
  */
 
 import { produce, type Draft } from "immer";
@@ -93,6 +94,8 @@ export function fullBoardPreview(): TablePreview {
     const poro = enter(take(draft, defs, "p1", "Pouty Poro"), { counters: { buff: 1 } });
     const mystic = enter(take(draft, defs, "p1", "Mystic Poro"));
     held.units.push(annie, scout, poro, mystic);
+    // p1 holds this battlefield, so its Facedown card is p1's: visible to p1 only.
+    held.facedown = take(draft, defs, "p1", "Gust");
     for (const op of [
       { kind: "grantKeyword", keyword: { id: "assault", value: 2 } },
       { kind: "modifyMight", amount: 2 },
@@ -127,8 +130,19 @@ export function fullBoardPreview(): TablePreview {
       enter(take(draft, defs, "p1", "Tibbers")),
       enter(take(draft, defs, "p1", "Traveling Merchant"), { exhausted: true }),
     );
+    const drake = enter(take(draft, defs, "p2", "Dune Drake"));
+    const weaken = draft.nextTimestamp++;
+    draft.effects.push({
+      id: `effect:${weaken}`,
+      timestamp: weaken,
+      sourceId: drake,
+      target: drake,
+      layer: 4,
+      op: { kind: "modifyMight", amount: -2 },
+      duration: "thisTurn",
+    });
     draft.players.p2.base.push(
-      enter(take(draft, defs, "p2", "Dune Drake")),
+      drake,
       enter(take(draft, defs, "p2", "Petty Officer"), { stunned: true }),
     );
 

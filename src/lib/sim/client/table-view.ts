@@ -52,6 +52,8 @@ export interface CardView {
   readonly keywords: readonly string[];
   readonly owner: Seat;
   readonly controller: Seat;
+  /** In a Facedown Zone and visible to the viewer only (their own facedown card). */
+  readonly facedown?: boolean;
   /** Accessible name: "Annie - Fiery, 4 Might, exhausted". */
   readonly label: string;
 }
@@ -91,10 +93,10 @@ export interface BattlefieldView {
   readonly controller: Seat | null;
   readonly contestedBy: Seat | null;
   readonly status: BattlefieldStatus;
-  /** Short status text: "Controlled by you", "Contested", "Uncontrolled". */
+  /** Short status text: "Controlled by you", "Contested by you · Controlled by the opponent", "Uncontrolled". */
   readonly statusText: string;
-  /** A Showdown or Combat is ongoing here. */
-  readonly showdown: boolean;
+  /** The Showdown or Combat ongoing here, if any. */
+  readonly showdown: "Showdown" | "Combat" | null;
   /** Units by side, the viewer's first. */
   readonly yourUnits: readonly CardView[];
   readonly opponentUnits: readonly CardView[];
@@ -177,6 +179,9 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
   if (!instance) throw new Error(`table view: unknown card ${id}`);
   const def =
     instance.defId === HIDDEN_DEF_ID || isHandle(id) ? undefined : ctx.defs[instance.defId];
+  if (def === undefined && instance.defId !== HIDDEN_DEF_ID && !isHandle(id)) {
+    throw new Error(`table view: no definition ${instance.defId} for ${id}`);
+  }
   if (def === undefined) {
     return {
       id,
@@ -237,7 +242,12 @@ function runeView(ctx: Ctx, id: CardInstanceId): RuneView {
   };
 }
 
-const whose = (seat: Seat, viewer: Seat) => (seat === viewer ? "you" : "opponent");
+/** A card in a Facedown Zone: the viewer sees it only because they control it (107.3.f). */
+function facedownView(card: CardView): CardView {
+  return card.hidden ? card : { ...card, facedown: true, label: `${card.label}, facedown` };
+}
+
+const whose = (seat: Seat, viewer: Seat) => (seat === viewer ? "you" : "the opponent");
 
 function playerView(ctx: Ctx, seat: Seat, viewer: Seat): PlayerView {
   const zones = ctx.state.players[seat];
@@ -286,7 +296,9 @@ export function buildTableView(
           : "uncontrolled";
     const statusText =
       status === "contested"
-        ? `Contested by ${whose(bf.contestedBy!, viewer)}`
+        ? bf.controller !== null
+          ? `Contested by ${whose(bf.contestedBy!, viewer)} · Controlled by ${whose(bf.controller, viewer)}`
+          : `Contested by ${whose(bf.contestedBy!, viewer)}`
         : status === "controlled"
           ? `Controlled by ${whose(bf.controller!, viewer)}`
           : "Uncontrolled";
@@ -299,11 +311,16 @@ export function buildTableView(
       contestedBy: bf.contestedBy,
       status,
       statusText,
-      showdown: state.showdown !== null && state.showdown.battlefield === bf.card,
+      showdown:
+        state.showdown === null || state.showdown.battlefield !== bf.card
+          ? null
+          : state.showdown.kind === "combat"
+            ? "Combat"
+            : "Showdown",
       yourUnits: units.filter((unit) => unit.controller === viewer),
       opponentUnits: units.filter((unit) => unit.controller !== viewer),
       gear: bf.gear.map(view),
-      facedown: bf.facedown === null ? null : view(bf.facedown),
+      facedown: bf.facedown === null ? null : facedownView(view(bf.facedown)),
     };
   });
   const { turn } = state;

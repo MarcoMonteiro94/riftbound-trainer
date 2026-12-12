@@ -12,7 +12,7 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   const power = DOMAINS.filter((domain) => pool.power[domain] > 0).map(
     (domain) => `${pool.power[domain]} ${titleCase(domain)}`,
   );
-  if (pool.universal > 0) power.push(`${pool.universal} any`);
+  if (pool.universal > 0) power.push(`${pool.universal} Universal`);
   return (
     <section aria-label={`${player.title}: Runes`} className={`${styles.zone} ${styles.areaRunes}`}>
       <h3 className={styles.zoneLabel}>
@@ -45,7 +45,7 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
           ))}
         </ul>
       )}
-      <p className={styles.pool} aria-label={`${player.title}: Rune Pool`}>
+      <p className={styles.pool} role="group" aria-label={`${player.title}: Rune Pool`}>
         <span>
           Energy <b>{pool.energy}</b>
         </span>

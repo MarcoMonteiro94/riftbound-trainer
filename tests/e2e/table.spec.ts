@@ -30,6 +30,20 @@ test.describe("/dev/table full board", () => {
     // No unit shows up on the other battlefield.
     await expect(held.getByRole("img", { name: /^Garen - Rugged/ })).toHaveCount(0);
     await expect(contested.getByRole("img", { name: /^Annie - Fiery/ })).toHaveCount(0);
+    // Your own Facedown card shows, marked as facedown.
+    await expect(
+      held
+        .getByRole("region", { name: /Facedown Zone/ })
+        .getByRole("img", { name: "Gust, Reaction, facedown", exact: true }),
+    ).toBeVisible();
+    // Stunned and Might below printed.
+    const opponentBase = page.getByRole("region", { name: "Opponent's Base" });
+    await expect(
+      opponentBase.getByRole("img", { name: "Petty Officer, 5 Might, stunned", exact: true }),
+    ).toBeVisible();
+    await expect(
+      opponentBase.getByRole("img", { name: "Dune Drake, 3 Might", exact: true }),
+    ).toBeVisible();
     // The opponent's Facedown card stays hidden.
     await expect(
       contested
@@ -49,7 +63,9 @@ test.describe("/dev/table full board", () => {
     const held = battlefield(page, "Windswept Hillock");
     const contested = battlefield(page, "Navori Fighting Pit");
     await expect(held.getByTestId("battlefield-status")).toHaveText("Controlled by you");
-    await expect(contested.getByTestId("battlefield-status")).toHaveText("Contested by you");
+    await expect(contested.getByTestId("battlefield-status")).toHaveText(
+      "Contested by you · Controlled by the opponent",
+    );
     const borderOf = (locator: typeof held) =>
       locator.evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(await borderOf(contested)).not.toBe(await borderOf(held));
@@ -69,6 +85,7 @@ test.describe("/dev/table full board", () => {
     const strip = page.getByRole("region", { name: "Your hand" }).getByRole("list");
     await expect(strip.getByRole("img")).toHaveCount(12);
     await expect(strip).toHaveCSS("overflow-x", "auto");
+    await expect(strip).toHaveAttribute("tabindex", "0");
     if (testInfo.project.name === "mobile") {
       const { scrollWidth, clientWidth } = await strip.evaluate((el) => ({
         scrollWidth: el.scrollWidth,
@@ -92,4 +109,6 @@ test("the scenarios of the match controller render too", async ({ page }) => {
   await page.goto("/dev/table?scenario=main-phase");
   await expect(page.getByTestId("battlefield-status")).toHaveText(["Uncontrolled", "Uncontrolled"]);
   await expect(page.getByRole("region", { name: "Your Base" }).getByText("Empty")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your Champion Zone" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Opponent's Legend" })).toBeVisible();
 });

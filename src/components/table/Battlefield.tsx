@@ -22,7 +22,9 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
         >
           {statusText}
         </span>
-        {showdown ? <span className={`${styles.chip} ${styles.chipPrimary}`}>Showdown</span> : null}
+        {showdown !== null ? (
+          <span className={`${styles.chip} ${styles.chipPrimary}`}>{showdown}</span>
+        ) : null}
       </header>
       <div className={styles.bfBody}>
         <div className={styles.bfSides}>

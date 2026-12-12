@@ -81,7 +81,7 @@ describe("full-board preview", () => {
     expect(held!.opponentUnits).toEqual([]);
 
     expect(contested!.status).toBe("contested");
-    expect(contested!.statusText).toBe("Contested by you");
+    expect(contested!.statusText).toBe("Contested by you · Controlled by the opponent");
     expect(contested!.yourUnits.map((u) => u.label)).toEqual([
       "Maddened Marauder, 4 Might, 1 damage",
     ]);
@@ -99,6 +99,10 @@ describe("full-board preview", () => {
     expect(view.you.hand.every((c) => !c.hidden)).toBe(true);
     const facedown = view.battlefields[1]!.facedown;
     expect(facedown?.hidden).toBe(true);
+    // Your own facedown card is visible to you and says so.
+    const own = view.battlefields[0]!.facedown;
+    expect(own?.hidden).toBe(false);
+    expect(own?.label).toBe("Gust, Reaction, facedown");
     expect(JSON.stringify(view.opponent.hand)).not.toContain("garen");
   });
 
@@ -112,6 +116,7 @@ describe("full-board preview", () => {
     expect(view.opponent.runes.filter((r) => r.exhausted)).toHaveLength(1);
     expect(view.you.legend?.name).toBe("Annie - Dark Child");
     expect(view.you.champion).toEqual([]);
+    expect(view.battlefields.every((b) => b.showdown === null)).toBe(true);
     expect(view.opponent.champion.map((c) => c.name)).toEqual(["Garen - Commander"]);
     expect(view.you.trash.map((c) => c.name)).toEqual(["Incinerate"]);
     expect(view.you.points).toBe(5);
@@ -119,7 +124,10 @@ describe("full-board preview", () => {
     expect(view.victoryScore).toBe(8);
     expect(view.you.mainDeckCount).toBeGreaterThan(0);
     expect(view.you.runeDeckCount).toBe(7);
-    expect(byName(view.opponent.base, "Petty Officer").stunned).toBe(true);
+    expect(byName(view.opponent.base, "Petty Officer").label).toBe(
+      "Petty Officer, 5 Might, stunned",
+    );
+    expect(byName(view.opponent.base, "Dune Drake").might).toEqual({ printed: 5, effective: 3 });
     expect(view.turnText).toBe("Turn 6 · Your turn · Main Phase");
   });
 });
@@ -136,5 +144,12 @@ describe("scenario previews", () => {
     const { state, defs, viewer } = projectedPreview("main-phase");
     const view = buildTableView(state, defs, viewer);
     expect(view.battlefields.map((b) => b.statusText)).toEqual(["Uncontrolled", "Uncontrolled"]);
+  });
+});
+
+describe("buildTableView guards", () => {
+  it("throws on a visible card with no definition instead of hiding it", () => {
+    const { state, viewer } = projectedPreview("full-board");
+    expect(() => buildTableView(state, {}, viewer)).toThrow(/no definition/);
   });
 });
