@@ -12,10 +12,10 @@ test.describe("/dev/table full board", () => {
   test("each unit is on its battlefield with its Might and state in its name", async ({ page }) => {
     const held = battlefield(page, "Windswept Hillock");
     for (const name of [
-      "Annie - Fiery, 4 Might, exhausted",
-      "Sai Scout, 5 Might, 2 damage, Vision",
-      "Pouty Poro, 3 Might, buffed, Deflect 1",
-      "Mystic Poro, 4 Might, Vision, Assault 2",
+      "Annie - Fiery, 4 Might, exhausted, Ganking",
+      "Sai Scout, 5 Might, 2 damage, Vision, Ganking",
+      "Pouty Poro, 3 Might, buffed, Deflect 1, Ganking",
+      "Mystic Poro, 4 Might, Vision, Ganking, Assault 2",
     ]) {
       await expect(held.getByRole("img", { name, exact: true })).toBeVisible();
     }

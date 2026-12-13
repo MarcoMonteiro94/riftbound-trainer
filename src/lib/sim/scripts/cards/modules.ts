@@ -25,6 +25,12 @@ import { FAITHFUL_MANUFACTOR } from "./faithful-manufactor";
 import { NOXIAN_DRUMMER } from "./noxian-drummer";
 import { CONFRONT } from "./confront";
 import { RECRUIT_THE_VANGUARD } from "./recruit-the-vanguard";
+import { VOID_GATE } from "./void-gate";
+import { WINDSWEPT_HILLOCK } from "./windswept-hillock";
+import { TRIFARIAN_WAR_CAMP } from "./trifarian-war-camp";
+import { GROVE_OF_THE_GOD_WILLOW } from "./grove-of-the-god-willow";
+import { ALTAR_TO_UNITY } from "./altar-to-unity";
+import { NAVORI_FIGHTING_PIT } from "./navori-fighting-pit";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -54,4 +60,10 @@ export const CARD_SCRIPT_MODULES = [
   NOXIAN_DRUMMER,
   CONFRONT,
   RECRUIT_THE_VANGUARD,
+  VOID_GATE,
+  WINDSWEPT_HILLOCK,
+  TRIFARIAN_WAR_CAMP,
+  GROVE_OF_THE_GOD_WILLOW,
+  ALTAR_TO_UNITY,
+  NAVORI_FIGHTING_PIT,
 ];

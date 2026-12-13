@@ -70,17 +70,20 @@ describe("full-board preview", () => {
     const [held, contested] = view.battlefields;
     expect(held!.status).toBe("controlled");
     expect(held!.statusText).toBe("Controlled by you");
+    // The held battlefield is the Windswept Hillock (#105): its units have [Ganking].
     expect(byName(held!.yourUnits, "Annie - Fiery").label).toBe(
-      "Annie - Fiery, 4 Might, exhausted",
+      "Annie - Fiery, 4 Might, exhausted, Ganking",
     );
-    expect(byName(held!.yourUnits, "Sai Scout").label).toBe("Sai Scout, 5 Might, 2 damage, Vision");
+    expect(byName(held!.yourUnits, "Sai Scout").label).toBe(
+      "Sai Scout, 5 Might, 2 damage, Vision, Ganking",
+    );
     // Buff (+1, layer 4) and a granted keyword plus +2 this turn (layers 3 and 4).
     expect(byName(held!.yourUnits, "Pouty Poro").might).toEqual({ printed: 2, effective: 3 });
     expect(byName(held!.yourUnits, "Pouty Poro").label).toBe(
-      "Pouty Poro, 3 Might, buffed, Deflect 1",
+      "Pouty Poro, 3 Might, buffed, Deflect 1, Ganking",
     );
     expect(byName(held!.yourUnits, "Mystic Poro").label).toBe(
-      "Mystic Poro, 4 Might, Vision, Assault 2",
+      "Mystic Poro, 4 Might, Vision, Ganking, Assault 2",
     );
     expect(held!.opponentUnits).toEqual([]);
 

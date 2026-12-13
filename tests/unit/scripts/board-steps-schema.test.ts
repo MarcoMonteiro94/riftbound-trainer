@@ -134,7 +134,7 @@ describe("bridge steps in a script", () => {
     ).toBe(false);
   });
 
-  it("bonusDamage must affect a player (712)", () => {
+  it("bonusDamage must affect a player or the units a filter matches (712)", () => {
     const passive = (affects: unknown) =>
       card([{ kind: "gainPoint" }], {
         abilities: [
@@ -152,8 +152,9 @@ describe("bridge steps in a script", () => {
         ],
       });
     expect(validateScript(passive({ player: "you" }))).toEqual([]);
+    expect(validateScript(passive({ type: "unit", location: "here" }))).toEqual([]);
     expect(validateScript(passive("self"))).toMatchObject([
-      { message: "bonusDamage must affect a player" },
+      { message: "bonusDamage must affect a player or the units a filter matches" },
     ]);
   });
 

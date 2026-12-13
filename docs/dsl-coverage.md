@@ -45,7 +45,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | gear        | 107   | 0               | 0             |
 | spell       | 233   | 3               | 3             |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 0               | 0             |
+| battlefield | 64    | 6               | 6             |
 | legend      | 49    | 2               | 2             |
 
 ## Registered steps
@@ -125,7 +125,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Alpha Wildclaw                       | unit        | Tank                                    | —                    | No     | —          |
 | Altar of Blood                       | battlefield | —                                       | —                    | No     | —          |
 | Altar of Memories                    | gear        | —                                       | —                    | No     | —          |
-| Altar to Unity                       | battlefield | —                                       | —                    | No     | —          |
+| Altar to Unity                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Amateur Recital                      | battlefield | —                                       | —                    | No     | —          |
 | Ambessa - Matriarch of War           | legend      | —                                       | —                    | No     | —          |
 | Ambessa - Respected and Feared       | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -421,7 +421,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Grand Strategem                      | spell       | Action                                  | —                    | No     | —          |
 | Grim Apothecary                      | unit        | Ambush                                  | —                    | No     | —          |
 | Grim Resolve                         | spell       | Action                                  | —                    | No     | —          |
-| Grove of the God-Willow              | battlefield | —                                       | —                    | No     | —          |
+| Grove of the God-Willow              | battlefield | —                                       | —                    | Yes    | Pass       |
 | Grumpy Rockbear                      | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Guardian Angel                       | gear        | Equip                                   | —                    | No     | —          |
 | Guardian of the Passage              | unit        | —                                       | —                    | No     | —          |
@@ -625,7 +625,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Nasus - Ascended                     | unit        | Deflect 2, Empower, Empowered           | —                    | No     | —          |
 | Nasus - Curator of the Sands         | legend      | —                                       | —                    | No     | —          |
 | Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | No     | —          |
-| Navori Fighting Pit                  | battlefield | —                                       | —                    | No     | —          |
+| Navori Fighting Pit                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Navori Scout                         | unit        | Deflect                                 | —                    | No     | —          |
 | Needlessly Large Yordle              | unit        | Shield 5, Tank                          | —                    | No     | —          |
 | Nidalee - Cat Form                   | unit        | Ambush                                  | —                    | No     | —          |
@@ -935,7 +935,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Trevor Snoozebottom                  | unit        | Shield                                  | —                    | No     | —          |
 | Tricksy Tentacles                    | spell       | —                                       | —                    | No     | —          |
 | Trifarian Gloryseeker                | unit        | Legion                                  | —                    | No     | —          |
-| Trifarian War Camp                   | battlefield | —                                       | —                    | No     | —          |
+| Trifarian War Camp                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Trinity Force                        | gear        | Equip                                   | —                    | No     | —          |
 | Trove Golem                          | unit        | —                                       | —                    | No     | —          |
 | Trusty Ramhound                      | unit        | —                                       | —                    | No     | —          |
@@ -985,7 +985,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vilemaw's Lair                       | battlefield | —                                       | —                    | No     | —          |
 | Void Assault                         | spell       | —                                       | —                    | No     | —          |
 | Void Drone                           | unit        | —                                       | —                    | No     | —          |
-| Void Gate                            | battlefield | —                                       | —                    | No     | —          |
+| Void Gate                            | battlefield | —                                       | —                    | Yes    | Pass       |
 | Void Hatchling                       | unit        | —                                       | —                    | No     | —          |
 | Void Rush                            | spell       | —                                       | —                    | No     | —          |
 | Void Seeker                          | spell       | Action                                  | —                    | No     | —          |
@@ -1008,7 +1008,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Wind Wall                            | spell       | Reaction                                | —                    | No     | —          |
 | Wind and Ghosts                      | spell       | Action                                  | —                    | No     | —          |
 | Windsinger                           | unit        | —                                       | —                    | No     | —          |
-| Windswept Hillock                    | battlefield | —                                       | —                    | No     | —          |
+| Windswept Hillock                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | Wizened Elder                        | unit        | —                                       | —                    | No     | —          |
 | World Atlas                          | gear        | Equip                                   | —                    | No     | —          |
 | Wraith of Echoes                     | unit        | —                                       | —                    | No     | —          |
