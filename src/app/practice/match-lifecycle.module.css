@@ -1,0 +1,258 @@
+/* Mulligan, início e fim da partida (#117). Tokens only. The opening hand is
+   the focus here, so its cards are larger than the board's: board size on a
+   phone, a step up from 720px. */
+
+.lifecycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.title {
+  margin: 0;
+  outline: none;
+  scroll-margin-top: var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-weight: 400;
+}
+
+.firstPlayer {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.firstPlayer strong {
+  color: var(--color-text);
+  font-weight: inherit;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.hand {
+  --tcard-w: var(--card-w);
+  --tcard-h: var(--card-h);
+  --thand-w: var(--card-w);
+  --thand-h: var(--card-h);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+}
+
+@media (min-width: 720px) {
+  .hand {
+    --thand-w: 96px;
+    --thand-h: 134px;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  color: var(--color-text-muted);
+  font: inherit;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  cursor: pointer;
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+/* Selected: the 2px primary outline (DESIGN.md) and lifted, so the two cards
+   that leave read at a glance. */
+.cardCaption {
+  max-width: var(--thand-w);
+  overflow: hidden;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 720px) {
+  .cardCaption {
+    display: none;
+  }
+}
+
+.card[aria-pressed="true"] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  transform: translateY(calc(-1 * var(--space-2)));
+}
+
+.card:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.primary,
+.secondary,
+.danger,
+.quiet {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.secondary,
+.quiet {
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.quiet {
+  margin-left: auto;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger);
+}
+
+@media (hover: hover) {
+  .secondary:hover,
+  .quiet:hover {
+    border-color: var(--color-border-hover);
+  }
+  .primary:hover {
+    background: var(--color-primary-hover);
+  }
+  .danger:hover {
+    background: var(--color-tint-pressed);
+  }
+}
+
+.secondary:active,
+.quiet:active,
+.danger:active {
+  background: var(--color-tint-pressed);
+}
+
+.primary:active {
+  background: var(--color-primary-pressed);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.danger:focus-visible,
+.quiet:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The concede confirmation takes its own row under the header. */
+.confirm {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+}
+
+.confirm p {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.result {
+  align-items: flex-start;
+}
+
+.score {
+  display: flex;
+  gap: var(--space-6);
+  margin: 0;
+}
+
+.score div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.score dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.score dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 400;
+  line-height: var(--leading-display);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}
