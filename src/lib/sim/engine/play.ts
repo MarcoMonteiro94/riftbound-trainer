@@ -61,10 +61,11 @@ import {
   type Reject,
 } from "./errors";
 import { finalizeOrAsk, totalCostOf, type ChooseHook, type FinalizationRequest } from "./finalize";
-import { playCardIntent, type IntentOf, type PlayLocation } from "./intents";
+import { playCardIntent, type IntentOf, type PlayLocation, type RuneActivation } from "./intents";
 import { hasKeyword, timingOf, type KeywordTiming } from "./keywords";
 import type { Reducer } from "./reducers";
 import { activatePayWith } from "./rune-abilities";
+import { payCost } from "./runes";
 import {
   chainItemId,
   type CardDefinition,
@@ -621,6 +622,35 @@ export function prospectiveCost(
     });
   } catch (error) {
     if (isIllegalIntentError(error)) return null;
+    throw error;
+  }
+}
+
+/** Preview the selected Adds against the play's cost before optional choices. */
+export function coversPlayCost(
+  state: GameState,
+  seat: Seat,
+  cardId: CardInstanceId,
+  payWith: readonly RuneActivation[],
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): boolean {
+  const card = state.cards[cardId];
+  const def = card && defs[card.defId];
+  if (!def) return false;
+  const cost = prospectiveCost(state, seat, cardId, def, defs, rules);
+  if (!cost) return false;
+  try {
+    const preview = produce(state, (draft) => {
+      activatePayWith(draft, seat, payWith, playTiming(state, seat), {
+        defs,
+        rules,
+        reject: rejecter(null),
+      });
+    });
+    return !isIllegalIntentError(payCost(preview.runePools[seat], cost, def.domains));
+  } catch (error) {
+    if (isIllegalIntentError(error)) return false;
     throw error;
   }
 }

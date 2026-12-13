@@ -55,6 +55,18 @@ const ACCELERATE: GameConfigInput = {
   },
 };
 
+/** `MAIN_THREE_RUNES` with Fury and Calm runes on p2's Base (2 Calm, 1 Fury), to choose which pay. */
+const MAIN_TWO_DOMAINS: GameConfigInput = {
+  ...MAIN_THREE_RUNES,
+  players: {
+    p1: DECK_B,
+    p2: {
+      ...MAIN_THREE_RUNES.players.p2,
+      runeDeck: [...Array<string>(10).fill("a-rune-fury"), ...Array<string>(2).fill("a-rune-calm")],
+    },
+  },
+};
+
 const NOXUS_HOPEFUL = toCardDefinition(findCatalogCard("Noxus Hopeful")!);
 const LEGION_DISCOUNT: GameConfigInput = {
   ...MAIN_THREE_RUNES,
@@ -161,6 +173,7 @@ export const SCENARIO_IDS = [
   "spell-on-chain",
   "showdown",
   "main-three-runes",
+  "main-two-domains",
   "legion-discount",
   "two-units",
   "quick-draw",
@@ -434,6 +447,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   "main-three-runes": {
     description: "Your Main Phase of turn 2: 3 ready runes, units costing 2 and 5 in hand.",
     config: MAIN_THREE_RUNES,
+    defs: DECK_DEFS,
+    viewer: "p2",
+    intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
+  },
+  "main-two-domains": {
+    description:
+      "Your Main Phase of turn 2: 3 ready runes of 2 domains (Fury, Calm), units costing 2 and 5.",
+    config: MAIN_TWO_DOMAINS,
     defs: DECK_DEFS,
     viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],

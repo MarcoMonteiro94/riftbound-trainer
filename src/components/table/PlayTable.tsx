@@ -3,16 +3,19 @@
 import { useState } from "react";
 import {
   cardInstanceId,
+  coversPlayCost,
   prospectiveCost,
   timingOf,
   type GameState,
   type Location,
   type PlayLocation,
+  type RuneActivation,
   type Seat,
 } from "@/lib/sim/engine";
 import { autoPay, buildTableView } from "@/lib/sim/client";
 import {
   groupMoveDestinations,
+  legalLocationsFor,
   moveIntentFor,
   movableUnits,
   playIntentFor,
@@ -24,6 +27,7 @@ import {
 } from "@/lib/sim/client/react";
 import { PlayContext } from "./play-interaction";
 import { MoveContext, type MoveInteraction } from "./move-interaction";
+import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import styles from "./play.module.css";
 
@@ -45,7 +49,12 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
   const view = useView(me);
   const intents = useLegalIntents(me);
   const dispatch = useDispatch();
-  const [selection, setSelection] = useState<{ id: string; view: GameState } | null>(null);
+  // `payWith` set: the player is choosing the runes ("Choose runes"); unset: auto-pay.
+  const [selection, setSelection] = useState<{
+    id: string;
+    view: GameState;
+    payWith?: readonly RuneActivation[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const selected = selection?.view === view ? selection.id : null;
   const playable = new Set<string>(playableCards(intents));
@@ -104,13 +113,65 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
       })
     );
   };
+  const chosen = selection?.view === view ? (selection.payWith ?? null) : null;
+  const covers =
+    selected !== null &&
+    chosen !== null &&
+    coversPlayCost(view, me, cardInstanceId(selected), chosen, defs, rules);
+  const exhaustsFirst = (picks: readonly RuneActivation[]) => [
+    ...picks.filter((pick) => pick.ability === "exhaust"),
+    ...picks.filter((pick) => pick.ability === "recycle"),
+  ];
+  const startChoosing = () => {
+    if (!selected) return;
+    setSelection({ id: selected, view, payWith: payment(view, selected) ?? [] });
+  };
+  const toggleRune = (runeId: string, ability: RuneAbility) => {
+    if (!selection || !chosen) return;
+    const has = chosen.some((pick) => pick.runeId === runeId && pick.ability === ability);
+    const next = has
+      ? chosen.filter((pick) => !(pick.runeId === runeId && pick.ability === ability))
+      : [...chosen, { runeId, ability }];
+    setSelection({ ...selection, payWith: next });
+  };
+  const runeInteraction: RuneInteraction = {
+    canActivate: (runeId, ability) =>
+      intents.some(
+        (intent) =>
+          intent.type === "activateRune" && intent.runeId === runeId && intent.ability === ability,
+      ),
+    activate: (runeId, ability) => {
+      const intent = controller
+        .legalIntents(me)
+        .find(
+          (other) =>
+            other.type === "activateRune" && other.runeId === runeId && other.ability === ability,
+        );
+      if (!intent) {
+        setError("This rune can no longer be used.");
+        return;
+      }
+      const result = dispatch(intent);
+      setError(result.ok ? null : `Couldn't use the rune: ${result.error.message}`);
+    },
+    picked: chosen,
+    toggle: toggleRune,
+  };
   const play = (location?: PlayLocation) => {
     if (!selected) return;
     // Re-read at confirmation: never send the intent/payment from an older render.
     const current = controller.getView(me);
+    if (chosen && !coversPlayCost(current, me, cardInstanceId(selected), chosen, defs, rules)) {
+      setError("The chosen runes don't cover the cost.");
+      return;
+    }
     const intent = playIntentFor(controller.legalIntents(me), cardInstanceId(selected), location);
     // The engine's own payment when auto-pay finds none (it should not happen).
-    const payWith = intent ? (payment(current, selected) ?? intent.payWith ?? []) : null;
+    const payWith = intent
+      ? chosen
+        ? exhaustsFirst(chosen)
+        : (payment(current, selected) ?? intent.payWith ?? [])
+      : null;
     if (!intent || !payWith) {
       setError("This card can no longer be played here.");
       cancel();
@@ -138,6 +199,9 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
   const cardName = selected ? defs[view.cards[cardInstanceId(selected)]!.defId]?.name : null;
   const noLocation =
     selected !== null && playIntentFor(intents, cardInstanceId(selected)) !== undefined;
+  const onlyLocation = selected ? legalLocationsFor(intents, cardInstanceId(selected)) : [];
+  // Choosing runes: Confirm plays where it can only be played; otherwise tap a destination.
+  const canConfirm = noLocation || onlyLocation.length === 1;
   return (
     <PlayContext.Provider
       value={{
@@ -158,63 +222,79 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
         play,
       }}
     >
-      <MoveContext.Provider value={moveInteraction}>
-        <div
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              cancel();
-              cancelMove();
-            }
-          }}
-        >
-          <Table
-            table={
-              reveal
-                ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
-                    revealOpponentDeck: true,
-                  })
-                : buildTableView(view, defs, me, rules.effectProviders)
-            }
-          />
-          {selected ? (
-            <div className={styles.prompt}>
-              <p role="status">
-                {noLocation
-                  ? `Play ${cardName}?`
-                  : `${cardName}: choose a highlighted location to play.`}
-              </p>
-              {noLocation ? (
-                <button type="button" className={styles.confirm} onClick={() => play()}>
-                  Confirm play
+      <RuneContext.Provider value={runeInteraction}>
+        <MoveContext.Provider value={moveInteraction}>
+          <div
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                cancel();
+                cancelMove();
+              }
+            }}
+          >
+            <Table
+              table={
+                reveal
+                  ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
+                      revealOpponentDeck: true,
+                    })
+                  : buildTableView(view, defs, me, rules.effectProviders)
+              }
+            />
+            {selected ? (
+              <div className={styles.prompt}>
+                <p role="status">
+                  {chosen
+                    ? covers
+                      ? `${cardName}: the chosen runes cover the cost.${canConfirm ? "" : " Choose a highlighted location to play."}`
+                      : `${cardName}: choose runes to cover the cost.`
+                    : noLocation
+                      ? `Play ${cardName}?`
+                      : `${cardName}: choose a highlighted location to play.`}
+                </p>
+                {(chosen ? canConfirm : noLocation) ? (
+                  <button
+                    type="button"
+                    className={styles.confirm}
+                    disabled={chosen !== null && !covers}
+                    onClick={() => play(noLocation ? undefined : onlyLocation[0])}
+                  >
+                    Confirm play
+                  </button>
+                ) : null}
+                {chosen ? null : (
+                  <button type="button" onClick={startChoosing}>
+                    Choose runes
+                  </button>
+                )}
+                <button type="button" onClick={cancel}>
+                  Cancel
                 </button>
-              ) : null}
-              <button type="button" onClick={cancel}>
-                Cancel
-              </button>
-            </div>
-          ) : null}
-          {group.length > 0 ? (
-            <div className={styles.prompt}>
-              <p role="status">
-                {destinations.length === 0
-                  ? "These units can't move to the same place. Deselect one."
-                  : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a highlighted destination or another ready unit.`}
-              </p>
-              <button type="button" onClick={cancelMove}>
-                Cancel
-              </button>
-            </div>
-          ) : null}
-          {error ? (
-            <div className={styles.notice} role="alert">
-              <p>{error}</p>
-              <button type="button" onClick={() => setError(null)}>
-                Dismiss
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </MoveContext.Provider>
+              </div>
+            ) : null}
+            {group.length > 0 ? (
+              <div className={styles.prompt}>
+                <p role="status">
+                  {destinations.length === 0
+                    ? "These units can't move to the same place. Deselect one."
+                    : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a highlighted destination or another ready unit.`}
+                </p>
+                <button type="button" onClick={cancelMove}>
+                  Cancel
+                </button>
+              </div>
+            ) : null}
+            {error ? (
+              <div className={styles.notice} role="alert">
+                <p>{error}</p>
+                <button type="button" onClick={() => setError(null)}>
+                  Dismiss
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </MoveContext.Provider>
+      </RuneContext.Provider>
     </PlayContext.Provider>
   );
 }
