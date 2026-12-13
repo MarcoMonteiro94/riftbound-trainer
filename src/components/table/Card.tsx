@@ -1,5 +1,6 @@
 import { HandCard } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
+import { PickCard } from "./pick-interaction";
 import type { CSSProperties } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -132,15 +133,22 @@ export function CardList({
     >
       {cards.map((card) => (
         <li key={card.id} className={styles.cardSlot}>
-          {playable ? (
-            <HandCard card={card} size={size}>
-              <Card card={card} size={size} />
-            </HandCard>
-          ) : (
-            <UnitCard card={card}>
-              <Card card={card} size={size} />
-            </UnitCard>
-          )}
+          <PickCard
+            card={card}
+            otherwise={
+              playable ? (
+                <HandCard card={card} size={size}>
+                  <Card card={card} size={size} />
+                </HandCard>
+              ) : (
+                <UnitCard card={card}>
+                  <Card card={card} size={size} />
+                </UnitCard>
+              )
+            }
+          >
+            <Card card={card} size={size} />
+          </PickCard>
         </li>
       ))}
     </ul>

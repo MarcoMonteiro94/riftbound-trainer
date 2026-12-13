@@ -6,7 +6,14 @@
 
 import { findCatalogCard, toCardDefinition } from "@/lib/sim/cards";
 import type { CardDefinitionMap, GameConfigInput, IntentInput, Seat } from "@/lib/sim/engine";
-import { DECK_A, DECK_B, DECK_DEFS, duelConfig, withSpells } from "./fixtures/decks";
+import {
+  DECK_A,
+  DECK_B,
+  DECK_DEFS,
+  ORDER_ITEMS_DEFS,
+  duelConfig,
+  withSpells,
+} from "./fixtures/decks";
 import { createMatchController, type MatchController } from "./match-controller";
 
 export interface Scenario {
@@ -167,6 +174,9 @@ export const SCENARIO_IDS = [
   "decision-choose-number",
   "decision-fallback",
   "decision-opponent",
+  "decision-choose-objects",
+  "decision-order-items",
+  "decision-distribute",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -345,6 +355,54 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passPriority", seat: "p1" },
     ],
   ),
+  "decision-choose-objects": {
+    description:
+      "p1 plays a spell that exhausts up to 2 units; four units are on the table (chooseObjects).",
+    config: spellsConfig("p1", "a-exhaust-two"),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [...OPPONENT_HOLDS_A_BATTLEFIELD, { type: "playCard", seat: "p1", cardId: "c73" }],
+  },
+  "decision-distribute": {
+    description:
+      "p1's spell split 3 among 2 units resolves and asks how to divide the 3 (distribute).",
+    config: spellsConfig("p1", "a-split-three"),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [
+      ...OPPONENT_HOLDS_A_BATTLEFIELD,
+      { type: "playCard", seat: "p1", cardId: "c73" },
+      { type: "decide", seat: "p1", decisionId: "dc107", answer: ["c90", "c93"] },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "decision-order-items": {
+    description:
+      "p1 has two units that trigger when a card is played; playing a third asks the order of the two triggers (orderItems).",
+    config: {
+      ...duelConfig(SEED),
+      players: {
+        p1: {
+          ...DECK_A,
+          mainDeck: DECK_A.mainDeck.map((id) =>
+            id === "a-unit-2" ? "a-trigger-x" : id === "a-spell" ? "a-trigger-y" : id,
+          ),
+        },
+        p2: DECK_B,
+      },
+    },
+    defs: ORDER_ITEMS_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1 },
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1 },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+      { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1 },
+    ],
+  },
   opening: {
     description: "A fresh Duel: both players still have to mulligan.",
     config: duelConfig(SEED),

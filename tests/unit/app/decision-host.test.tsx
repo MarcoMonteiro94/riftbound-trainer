@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { createScenarioController, type MatchController } from "@/lib/sim/client";
-import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { DecisionHost, decisionPanels } from "@/components/table/DecisionHost";
 import type { Seat } from "@/lib/sim/engine";
 
@@ -25,7 +24,7 @@ function render(controller: MatchController, seat: Seat = "p1", panels = decisio
   act(() =>
     root.render(
       <MatchProvider controller={controller}>
-        <DecisionHost seat={seat} defs={DECK_DEFS} panels={panels} />
+        <DecisionHost seat={seat} defs={controller.defs} panels={panels} />
       </MatchProvider>,
     ),
   );
@@ -126,7 +125,10 @@ describe("DecisionHost", () => {
   });
 
   it("a kind without a panel falls back to the legal answers and stays answerable", () => {
-    const c = render(createScenarioController("decision-fallback"));
+    const rest = Object.fromEntries(
+      Object.entries(decisionPanels).filter(([kind]) => kind !== "chooseObjects"),
+    );
+    const c = render(createScenarioController("decision-fallback"), "p1", rest);
     expect(container.textContent).toContain("Choose an option.");
     const options = [...container.querySelectorAll("button")].map((b) => b.textContent);
     expect(options).toEqual(["a-unit-2", "a-unit-2", "a-discard", "a-discard"]);
@@ -143,6 +145,79 @@ describe("DecisionHost", () => {
     expect(container.textContent).toContain("Choose an option.");
     click(button("Yes"));
     expect(lastIntent(c)).toMatchObject({ type: "decide", answer: true });
+  });
+
+  it("chooseObjects up to 2: counts, caps at 2 and confirms the chosen", () => {
+    const c = render(createScenarioController("decision-choose-objects"));
+    const options = c.getState().pendingDecision!.options as string[];
+    expect(options).toHaveLength(4);
+    expect(container.textContent).toContain("Choose up to 2 objects.");
+    const counter = () => container.querySelector('[data-testid="objects-counter"]')!.textContent;
+    const confirm = () => button("Confirm")!;
+    const items = () => [...container.querySelectorAll<HTMLButtonElement>("ul button")];
+    expect(counter()).toBe("0 of up to 2 chosen");
+    click(items()[0]);
+    click(items()[1]);
+    expect(counter()).toBe("2 of up to 2 chosen");
+    // A 3rd does not select: the rest are disabled.
+    expect(items()[2]!.disabled).toBe(true);
+    click(items()[2]);
+    expect(counter()).toBe("2 of up to 2 chosen");
+    click(items()[0]);
+    expect(counter()).toBe("1 of up to 2 chosen");
+    click(items()[2]);
+    click(confirm());
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: [options[1], options[2]] });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
+  it("chooseObjects up to 2 confirms with none chosen", () => {
+    const c = render(createScenarioController("decision-choose-objects"));
+    expect(button("Confirm")!.disabled).toBe(false);
+    click(button("Confirm"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: [] });
+  });
+
+  it("orderItems moves items up and down and sends the order", () => {
+    const c = render(createScenarioController("decision-order-items"));
+    const [first, second] = c.getState().pendingDecision!.options as string[];
+    const rows = () => [...container.querySelectorAll("ol li")].map((li) => li.textContent);
+    expect(rows()[0]).toContain("a-trigger-x");
+    expect(rows()[1]).toContain("a-trigger-y");
+    expect(button("Move a-trigger-x · Triggered ability up")!.disabled).toBe(true);
+    click(button("Move a-trigger-y · Triggered ability up"));
+    expect(rows()[0]).toContain("a-trigger-y");
+    click(button("Move a-trigger-y · Triggered ability down"));
+    click(button("Move a-trigger-x · Triggered ability down"));
+    expect(rows()[0]).toContain("a-trigger-y");
+    click(button("Confirm order"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: [second, first] });
+    // Both triggers went on the chain.
+    expect(c.getState().chain.items.map((item) => item.sourceId)).toHaveLength(2);
+  });
+
+  it("distribute 3 confirms only when the parts add up to 3", () => {
+    const c = render(createScenarioController("decision-distribute"));
+    const status = () => container.querySelector('[data-testid="distribute-left"]')!.textContent;
+    const confirm = () => button("Confirm")!;
+    expect(container.textContent).toContain("Split 3 among the targets.");
+    // Starts at the least each (1): 1 is left.
+    expect(status()).toBe("1 left to assign. (1 left)");
+    expect(confirm().disabled).toBe(true);
+    const more = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="More: "]')];
+    click(more[0]);
+    expect(status()).toBe("Ready to confirm.");
+    expect(confirm().disabled).toBe(false);
+    click(more[1]);
+    expect(confirm().disabled).toBe(true);
+    expect(status()).toContain("1 too many.");
+    const less = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Less: "]')];
+    // The least each is 1: a part can't go below it.
+    expect(less[1]!.disabled).toBe(false);
+    click(less[1]);
+    click(confirm());
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: { c90: 2, c93: 1 } });
+    expect(c.getState().pendingDecision).toBeNull();
   });
 
   it("combat damage keeps its own panel", () => {

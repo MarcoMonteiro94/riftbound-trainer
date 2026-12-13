@@ -7,9 +7,12 @@
 
 import {
   paidCostOf,
+  type CardDefinitionMap,
+  type CardInstanceId,
   type DecisionId,
   type DecisionValue,
   type Domain,
+  type GameState,
   type IntentInput,
   type PendingDecision,
   type PowerSymbol,
@@ -158,4 +161,119 @@ export function describeAnswer(
   return entries
     .map(([key, value]) => `${nameOf(key) ?? key}: ${describeAnswer(value, nameOf)}`)
     .join(", ");
+}
+
+/* ---------------------------------------------------------------- */
+/*  chooseObjects, orderItems, distribute (#119)                    */
+/* ---------------------------------------------------------------- */
+
+export interface ObjectBounds {
+  readonly min: number;
+  readonly max: number;
+  /** How many can be chosen at most: `max` capped at the options (as the engine does). */
+  readonly options: number;
+}
+
+/** `chooseObjects`: choose `min` to `max` of the options. */
+export function objectBounds(decision: PendingDecision): ObjectBounds {
+  const options = decision.options.length;
+  const min = int(decision.params.min) ?? 0;
+  const max = Math.min(int(decision.params.max) ?? options, options);
+  return { min, max, options };
+}
+
+const objects = (n: number) => `${n} ${n === 1 ? "object" : "objects"}`;
+
+/** How many objects to choose, in player words: "Choose up to 2 objects.", "Choose any number of objects."… */
+export function objectsInstruction({ min, max, options }: ObjectBounds): string {
+  if (min === max) return `Choose ${objects(max)}.`;
+  if (min === 0 && max === options) return "Choose any number of objects.";
+  if (min === 0) return `Choose up to ${objects(max)}.`;
+  return `Choose ${min} to ${objects(max)}.`;
+}
+
+/** The counter: "2 of up to 3 chosen" (or "1 of 2 chosen" when the count is fixed). */
+export function objectsCounter(count: number, { min, max }: ObjectBounds): string {
+  return `${count} of ${min === max ? "" : "up to "}${max} chosen`;
+}
+
+/** What is wrong with choosing `count` objects (the instruction), or null when the count fits. */
+export function objectsProblem(count: number, bounds: ObjectBounds): string | null {
+  return count >= bounds.min && count <= bounds.max ? null : objectsInstruction(bounds);
+}
+
+/** The ids with the one at `from` moved to `to` (clamped to the list). */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const next = [...items];
+  if (from < 0 || from >= next.length) return next;
+  const [item] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(next.length, to)), 0, item!);
+  return next;
+}
+
+export interface DistributeBounds {
+  readonly total: number;
+  readonly minEach: number;
+}
+
+/** `distribute`: how much to split and the least each target must get. */
+export function distributeBounds(decision: PendingDecision): DistributeBounds {
+  return { total: int(decision.params.total) ?? 0, minEach: int(decision.params.minEach) ?? 0 };
+}
+
+/** What the parts add up to, and how much is left to give. */
+export function distributionLeft(
+  targets: readonly string[],
+  amounts: Readonly<Record<string, number>>,
+  { total }: DistributeBounds,
+): number {
+  return total - targets.reduce((sum, id) => sum + (amounts[id] ?? 0), 0);
+}
+
+/** What is wrong with the split (null when it is whole and every target has its least). */
+export function distributionProblem(
+  targets: readonly string[],
+  amounts: Readonly<Record<string, number>>,
+  bounds: DistributeBounds,
+): string | null {
+  if (targets.some((id) => (amounts[id] ?? 0) < bounds.minEach)) {
+    return `Each target needs at least ${bounds.minEach}.`;
+  }
+  const left = distributionLeft(targets, amounts, bounds);
+  if (left > 0) return `${left} left to assign.`;
+  if (left < 0) return `${-left} too many.`;
+  return null;
+}
+
+/** A thing a decision lists: a card by its name, a pending trigger by its source's. */
+export function describeItem(
+  view: Pick<GameState, "cards" | "pendingTriggers">,
+  defs: CardDefinitionMap,
+  id: string,
+): string {
+  const card = view.cards[id as CardInstanceId];
+  if (card) return defs[card.defId]?.name ?? "Unknown card";
+  const trigger = view.pendingTriggers.find((candidate) => candidate.id === id);
+  if (trigger) {
+    const source = view.cards[trigger.sourceId];
+    const name = defs[source?.defId ?? trigger.defId]?.name ?? "Unknown card";
+    return `${name} · Triggered ability`;
+  }
+  return "Unknown item";
+}
+
+/** Names for a list of ids; the ones that repeat get "#1", "#2" in list order. */
+export function describeItems(
+  view: Pick<GameState, "cards" | "pendingTriggers">,
+  defs: CardDefinitionMap,
+  ids: readonly string[],
+): Readonly<Record<string, string>> {
+  const names = ids.map((id) => describeItem(view, defs, id));
+  return Object.fromEntries(
+    ids.map((id, index) => {
+      const name = names[index]!;
+      if (names.filter((other) => other === name).length < 2) return [id, name];
+      return [id, `${name} #${names.slice(0, index + 1).filter((other) => other === name).length}`];
+    }),
+  );
 }

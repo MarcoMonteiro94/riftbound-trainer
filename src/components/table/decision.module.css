@@ -179,3 +179,69 @@
     border-color: var(--color-border-hover);
   }
 }
+
+/* #119: lists that can be long ("any number") scroll inside the panel. */
+@media (min-width: 900px) {
+  .options {
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+}
+
+.toggle:disabled {
+  border-color: var(--color-border);
+  background: var(--color-fill-2);
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.position {
+  display: inline-block;
+  min-width: 1.5em;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.reorder {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.reorder button {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.reorder button:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.reorder button:enabled:active {
+  background: var(--color-tint-pressed);
+}
+
+.reorder button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.row[draggable="true"] {
+  cursor: grab;
+}
+
+.row[data-dragging] {
+  opacity: 0.5;
+}
+
+@media (hover: hover) {
+  .reorder button:enabled:hover {
+    border-color: var(--color-border-hover);
+  }
+}

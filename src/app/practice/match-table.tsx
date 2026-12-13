@@ -17,8 +17,8 @@ import { TurnLog } from "./turn-log";
 import type { PracticeOpponent } from "./practice-params";
 import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
+import { PickProvider } from "@/components/table/pick-interaction";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
-import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { ChainPanel } from "@/components/table/ChainPanel";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
 import {
@@ -102,7 +102,7 @@ export function MatchTable({
   const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
   const prefs = controlledPrefs ?? localPrefs;
   const setPrefs = onPrefsChange ?? setLocalPrefs;
-  const { viewer } = useMatchController();
+  const { viewer, defs } = useMatchController();
   const bot = vs === "bot";
   const botSeat: Seat = viewer === "p1" ? "p2" : "p1";
   const [handSeat, setSeat] = useHotSeat(prefs.autoSwitch && !bot);
@@ -126,31 +126,33 @@ export function MatchTable({
         onRematch={onRematch}
         onNewGame={onNewGame}
       />
-      <div className={styles.body}>
-        <div className={styles.field}>
-          <PlayTable seat={seat} reveal={prefs.reveal} />
+      <PickProvider seat={seat}>
+        <div className={styles.body}>
+          <div className={styles.field}>
+            <PlayTable seat={seat} reveal={prefs.reveal} />
+          </div>
+          <aside className={styles.panel} aria-label="Match panel" data-area="panel">
+            <PracticeControls
+              seat={seat}
+              vs={vs}
+              onVsChange={onVsChange}
+              onSeatChange={setSeat}
+              prefs={prefs}
+              onPrefsChange={setPrefs}
+              seeded={seeded}
+              onDecksChange={onDecksChange}
+              onRestart={onRematch}
+              onNewSeed={seeded ? onNewGame : undefined}
+            />
+            <ChainPanel key={seat} seat={seat} defs={defs} />
+            <DecisionSection seat={seat} />
+            <section className={`${styles.panelSection} ${styles.grow}`} aria-label="Turn log">
+              <h2 className={styles.panelTitle}>Turn log</h2>
+              <TurnLog viewer={seat} bot={bot ? botSeat : null} />
+            </section>
+          </aside>
         </div>
-        <aside className={styles.panel} aria-label="Match panel" data-area="panel">
-          <PracticeControls
-            seat={seat}
-            vs={vs}
-            onVsChange={onVsChange}
-            onSeatChange={setSeat}
-            prefs={prefs}
-            onPrefsChange={setPrefs}
-            seeded={seeded}
-            onDecksChange={onDecksChange}
-            onRestart={onRematch}
-            onNewSeed={seeded ? onNewGame : undefined}
-          />
-          <ChainPanel key={seat} seat={seat} defs={DECK_DEFS} />
-          <DecisionSection seat={seat} />
-          <section className={`${styles.panelSection} ${styles.grow}`} aria-label="Turn log">
-            <h2 className={styles.panelTitle}>Turn log</h2>
-            <TurnLog viewer={seat} bot={bot ? botSeat : null} />
-          </section>
-        </aside>
-      </div>
+      </PickProvider>
     </main>
   );
 }
@@ -193,6 +195,7 @@ function MatchHeader({
  * the source on the chain included, above it.
  */
 function DecisionSection({ seat }: { seat: Seat }) {
+  const { defs } = useMatchController();
   const pending = usePendingDecision(seat) !== null;
   return (
     <section
@@ -201,7 +204,7 @@ function DecisionSection({ seat }: { seat: Seat }) {
       data-testid="decision"
     >
       <h2 className={styles.panelTitle}>Decision</h2>
-      <DecisionHost seat={seat} defs={DECK_DEFS} />
+      <DecisionHost seat={seat} defs={defs} />
     </section>
   );
 }
