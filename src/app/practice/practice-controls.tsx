@@ -3,13 +3,12 @@
 /**
  * Os controles de treino do modo prática (#123): qual assento a tela joga
  * (hot-seat), a troca automática para quem age, revelar a mão e o deck do
- * oponente, a seed com o link copiável, reiniciar (mesma seed ou nova) e o
+ * oponente, a seed com o link copiável, reiniciar (mesma seed ou nova; desfazer/refazer ficam em `UndoRedoControls`) e o
  * deck de cada lado. Só apresenta: o estado mora em `MatchTable` e na sessão.
  */
 
 import { useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
-import { useUndoRedo } from "@/lib/sim/client/react";
 import { PRACTICE_DECKS, type SavedPracticeDeck, type PracticeDecks } from "@/lib/sim/client";
 import { practiceHref, type PracticeOpponent } from "./practice-params";
 import styles from "./practice-controls.module.css";
@@ -75,7 +74,6 @@ export function PracticeControls({
   onNewSeed,
 }: PracticeControlsProps) {
   const [copy, setCopy] = useState<CopyState>({ kind: "idle" });
-  const { canUndo, canRedo, undo, redo } = useUndoRedo();
   const bot = vs === "bot";
 
   const copyLink = async () => {
@@ -251,12 +249,6 @@ export function PracticeControls({
       ) : null}
 
       <div className={styles.actions}>
-        <button type="button" className={styles.button} disabled={!canUndo} onClick={undo}>
-          Undo
-        </button>
-        <button type="button" className={styles.button} disabled={!canRedo} onClick={redo}>
-          Redo
-        </button>
         {onRestart ? (
           <button type="button" className={styles.button} onClick={onRestart}>
             {seeded ? "Restart (same seed)" : "Restart"}
