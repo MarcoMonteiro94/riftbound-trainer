@@ -41,10 +41,9 @@ describe("cardScriptSchema", () => {
     ["abilities", 0, "effects", 0, "op"],
     ["abilities", 0, "effects", 0, "op", "keyword"],
     ["abilities", 1, "limit"],
-    ["abilities", 1, "replaces"],
-    ["abilities", 1, "replaces", "filter"],
-    ["abilities", 1, "instead"],
-    ["abilities", 1, "instead", "cost"],
+    ["abilities", 1, "filter"],
+    ["abilities", 1, "replaceWith", 0],
+    ["abilities", 1, "replaceWith", 0, "delayed"],
     ["abilities", 2, "cost"],
     ["abilities", 2, "cost", "discard"],
     ["abilities", 2, "cost", "discard", "filter"],
@@ -125,5 +124,25 @@ describe("keywords", () => {
       },
     };
     expect(keywordInstanceSchema.safeParse(legion).success).toBe(true);
+  });
+});
+
+describe("Replacement Ability and Skip schemas", () => {
+  const replacement = {
+    id: "enterReady",
+    kind: "replacement",
+    event: "enterBoard",
+    filter: { self: true },
+    replaceWith: [{ kind: "modifyEntry", exhausted: false }],
+    mode: "as",
+  };
+
+  it("validates event edits only on as entrance replacements", () => {
+    const parses = (ability: unknown) =>
+      cardScriptSchema.safeParse({ name: "Test Replacement", abilities: [ability] }).success;
+    expect(parses(replacement)).toBe(true);
+    expect(parses({ ...replacement, event: "unitKilled" })).toBe(false);
+    expect(parses({ ...replacement, mode: "instead" })).toBe(false);
+    expect(parses({ ...replacement, replaceWith: "skip" })).toBe(false);
   });
 });

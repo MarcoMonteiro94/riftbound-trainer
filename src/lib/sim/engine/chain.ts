@@ -40,7 +40,7 @@ import {
 import type { BattlefieldChoiceHandler, DecisionKind } from "./decisions";
 import { InternalEngineError, type Reject } from "./errors";
 import type { EffectProvider } from "./layers";
-import type { ReplacementKind } from "./replacement";
+import type { ReplacementKind, ReplacementRuntime } from "./replacement";
 import type { ScoringRules } from "./scoring";
 import type { ShowdownRules } from "./showdown";
 import type { StandardMoveRule } from "./standard-move";
@@ -108,6 +108,7 @@ export interface EngineRules {
   /** What a `chooseBattlefield` decision continues with, by `resume.purpose`. */
   readonly battlefieldChoices: Readonly<Record<string, BattlefieldChoiceHandler>>;
   /** The kinds of replacement effect (367), by name (`ReplacementEffect.kind`). */
+  readonly replacementRuntime?: ReplacementRuntime;
   readonly replacementKinds: Readonly<Record<string, ReplacementKind>>;
   /** The hooks of a Showdown ("start of showdown" effects, Phase 3). */
   readonly showdown: ShowdownRules;

@@ -230,7 +230,7 @@ describe("decision kinds in EngineRules (#79)", () => {
 describe("replacement kinds in EngineRules (#79)", () => {
   it("REPLACEMENT_KINDS are the built-in kinds of the default rules", () => {
     expect(DEFAULT_RULES.replacementKinds).toBe(REPLACEMENT_KINDS);
-    expect(Object.keys(REPLACEMENT_KINDS)).toEqual(["rule:burnOut"]);
+    expect(Object.keys(REPLACEMENT_KINDS)).toEqual(["rule:burnOut", "script"]);
     expect(SKIPPING.replacementKinds["rule:burnOut"]).toBe(REPLACEMENT_KINDS["rule:burnOut"]);
   });
 

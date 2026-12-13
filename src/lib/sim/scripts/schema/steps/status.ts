@@ -141,6 +141,9 @@ export const doubleStepSchema = z.strictObject({
 }) satisfies z.ZodType<StepKinds["double"]>;
 
 export const STATUS_STEP_SCHEMAS = [
+  targeted("kill"),
+  targeted("heal"),
+  targeted("recall"),
   exhaustStepSchema,
   readyStepSchema,
   stunStepSchema,

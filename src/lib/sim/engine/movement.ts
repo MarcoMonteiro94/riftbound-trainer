@@ -9,19 +9,29 @@
  */
 
 import type { Draft } from "immer";
+import type { EngineRules } from "./chain";
+import { perform } from "./replacement";
 import { applyContested } from "./battlefields";
 import { markCleanup } from "./cleanup";
 import { ConservationError } from "./errors";
 import { battlefieldIndex, locationOf } from "./query";
-import type { CardInstanceId, GameEvent, GameState, Location, Seat } from "./types";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  GameEvent,
+  GameState,
+  Location,
+  Seat,
+} from "./types";
 import { locateCard, moveCard } from "./zones";
 
 /** Who asked for the Move: a player's Standard Move (448) or an effect. */
 export type MoveCause = "standard" | "effect";
 
 export interface MoveUnitsOptions {
-  /** Not read yet: the hook for "when a unit Moves" triggers and Standard Move rules. */
   readonly cause: MoveCause;
+  readonly defs?: CardDefinitionMap;
+  readonly rules?: EngineRules;
 }
 
 export interface MoveUnitsResult {
@@ -85,7 +95,26 @@ export function moveUnits(
   options: MoveUnitsOptions,
   events?: GameEvent[],
 ): MoveUnitsResult {
-  const state = draft as GameState;
+  const plan = planMove(draft, unitIds, destination);
+  if (options.rules === undefined) return executeMovePlan(draft, plan, destination, events);
+  const moved: CardInstanceId[] = [];
+  const recalled: CardInstanceId[] = [];
+  for (const { unit } of plan) {
+    const executed = perform(
+      draft,
+      { kind: "move", unit, destination, cause: options.cause },
+      { rules: options.rules, defs: options.defs, events },
+    );
+    for (const result of executed) {
+      if (result.event.kind !== "move") continue;
+      moved.push(...result.cards);
+      recalled.push(...(result.recalled ?? []));
+    }
+  }
+  return { moved, recalled };
+}
+
+function planMove(state: GameState, unitIds: readonly CardInstanceId[], destination: Location) {
   const moving = new Set(unitIds);
   if (moving.size !== unitIds.length) {
     throw new ConservationError(`moveUnits: repeated unit in ${unitIds.join(", ")}`);
@@ -108,7 +137,16 @@ export function moveUnits(
     const seat = state.cards[unit]!.controller;
     return { unit, from, seat, recall: forbiddenFor(state, seat, destination, bfIndex, moving) };
   });
+  return plan;
+}
 
+function executeMovePlan(
+  draft: Draft<GameState>,
+  plan: ReturnType<typeof planMove>,
+  destination: Location,
+  events?: GameEvent[],
+): MoveUnitsResult {
+  const bfIndex = destination.kind === "battlefield" ? battlefieldIndex(draft, destination.id) : -1;
   const moved: CardInstanceId[] = [];
   const recalled: CardInstanceId[] = [];
   for (const { unit, from, seat, recall } of plan) {
@@ -138,6 +176,19 @@ export function moveUnits(
   }
   if (moved.length > 0 || recalled.length > 0) markCleanup(draft, "moveCompleted");
   return { moved, recalled };
+}
+
+/** Execute a Move that survived interception. An earlier replacement in the
+ * same action may have removed this unit or sent it to its destination. */
+export function executeMove(
+  draft: Draft<GameState>,
+  unit: CardInstanceId,
+  destination: Location,
+  events?: GameEvent[],
+): MoveUnitsResult {
+  const from = locationOf(draft, unit);
+  if (!from || sameLocation(from, destination)) return { moved: [], recalled: [] };
+  return executeMovePlan(draft, planMove(draft, [unit], destination), destination, events);
 }
 
 /**

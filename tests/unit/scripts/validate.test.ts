@@ -132,11 +132,18 @@ describe("validateScript", () => {
     const replacement: CardScript = {
       name: "Fake",
       abilities: [
-        { id: "r", kind: "replacement", replaces: { event: "unitKilled" }, instead: doThis },
+        {
+          id: "r",
+          kind: "replacement",
+          event: "kill",
+          filter: {},
+          mode: "instead",
+          replaceWith: [doThis],
+        },
       ],
     };
     expect(validateScript(replacement)).toEqual([
-      { path: "abilities.0.instead", message: "doThis is only allowed inside an effect" },
+      { path: "abilities.0.replaceWith.0", message: "doThis is only allowed inside an effect" },
     ]);
   });
 

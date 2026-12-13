@@ -96,10 +96,26 @@ class Checker {
         this.reads(scope, ability.effects, `${path}.effects`);
         ability.effects.forEach((effect, i) => this.effectSpec(effect, `${path}.effects.${i}`));
         return;
-      case "replacement":
-        this.reads(scope, ability.replaces, `${path}.replaces`);
-        this.step(scope, ability.instead, `${path}.instead`, { inEffect: false });
+      case "replacement": {
+        this.reads(scope, ability.filter, `${path}.filter`);
+        const inner = new Set([...scope, "event", "self"]);
+        this.reads(inner, ability.condition, `${path}.condition`);
+        if (ability.replaceWith === "skip") return;
+        // Entry edits are evaluated before any instructions run.
+        const steps = ability.replaceWith.flatMap((step, index) => {
+          if (step.kind !== "modifyEntry") return [{ step, index }];
+          this.reads(inner, step, `${path}.replaceWith.${index}`);
+          return [];
+        });
+        this.sequence(
+          inner,
+          steps.map(({ step }) => step),
+          `${path}.replaceWith`,
+          { inEffect: false },
+          steps.map(({ index }) => index),
+        );
         return;
+      }
       case "activated": {
         this.reads(scope, ability.condition, `${path}.condition`);
         const inner = this.cost(scope, ability.cost, `${path}.cost`);
@@ -195,11 +211,17 @@ class Checker {
     if (step.else) this.step(scope, step.else, `${path}.else`, ctx);
   }
 
-  private sequence(scope: Scope, steps: readonly Step[], path: string, ctx: Context): Scope {
+  private sequence(
+    scope: Scope,
+    steps: readonly Step[],
+    path: string,
+    ctx: Context,
+    indices?: readonly number[],
+  ): Scope {
     let current = scope;
     let option: Scope | undefined;
     steps.forEach((step, i) => {
-      const at = `${path}.${i}`;
+      const at = `${path}.${indices?.[i] ?? i}`;
       if (step.kind === "ifYouDid") {
         if (option === undefined) {
           this.report(at, "ifYouDid must follow a may or payToDo in a sequence");

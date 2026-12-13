@@ -56,7 +56,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `interpreter.ts`: executor de steps (máquina de pilha, estado em dados puros).
 - `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones).
 - `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
-- `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts`, `passives.ts`, `reflexive.ts`, `delayed.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
+- `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts`, `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
 - `evaluate.ts`: avalia amounts/condições/filtros.
 
 ## Scripts, cards, ai

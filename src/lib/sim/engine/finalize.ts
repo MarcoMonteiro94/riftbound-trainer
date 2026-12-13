@@ -328,9 +328,13 @@ export function finalizeOrAsk(
 ): FinalizeOrAsk {
   if (mayAsk) {
     let trial: FinalizationResult | undefined;
-    produce(current(draft) as GameState, (copy) => {
-      trial = runFinalization(copy, request, hooks, env);
-    });
+    const preview = () =>
+      produce(current(draft) as GameState, (copy) => {
+        trial = runFinalization(copy, request, hooks, env);
+      });
+    const previewReplacements = env.rules.replacementRuntime?.preview;
+    if (previewReplacements) previewReplacements(preview);
+    else preview();
     const awaiting = trial!.awaiting;
     if (awaiting !== undefined) {
       const asked: GameEvent[] = [];

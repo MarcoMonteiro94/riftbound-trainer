@@ -1,4 +1,4 @@
-import { produce, type Draft } from "immer";
+import { castDraft, produce, type Draft } from "immer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyIntent,
@@ -249,7 +249,7 @@ describe("perform and 370.2", () => {
     const replace = vi.fn((event: ReplaceableEvent) => {
       // Bug on purpose: a fresh interceptor every step dodges 370.2.
       spawned += 1;
-      target!.replacements.push(effect(`spawn${spawned}`, "test:spawner", 1 + spawned));
+      target!.replacements.push(castDraft(effect(`spawn${spawned}`, "test:spawner", 1 + spawned)));
       return [event];
     });
     fakeKind("test:spawner", { applies: isDraw, replace });
@@ -307,21 +307,22 @@ describe("perform and 370.2", () => {
     expect(after.players.p1.hand).toEqual(state.players.p1.hand);
   });
 
-  it("events with no executor yet throw instead of being skipped", () => {
-    expect(() =>
-      produce(makeState(), (draft) => {
-        perform(
-          draft,
-          {
-            kind: "enterBoard",
-            card: "c1" as CardInstanceId,
-            exhausted: false,
-            location: { kind: "base", seat: "p1" },
-          },
-          { rules: rules() },
-        );
-      }),
-    ).toThrow(InternalEngineError);
+  it("performs an entrance as a new board object", () => {
+    const state = produce(makeState(), (draft) => {
+      perform(
+        draft,
+        {
+          kind: "enterBoard",
+          card: "c1" as CardInstanceId,
+          exhausted: false,
+          location: { kind: "base", seat: "p1" },
+        },
+        { rules: rules() },
+      );
+    });
+    expect(state.players.p1.mainDeck).not.toContain("c1");
+    expect(state.players.p1.base).toHaveLength(2);
+    expect(state.cards[state.players.p1.base[1]!]!.exhausted).toBe(false);
   });
 });
 

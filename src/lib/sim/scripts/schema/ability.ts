@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   DELAYED_DURATIONS,
   UNTRIGGERABLE_EVENTS,
+  SCRIPT_REPLACEMENT_EVENTS,
   type Ability,
   type AbilityLimit,
   type DelayedAbility,
@@ -12,7 +13,8 @@ import { conditionSchema } from "./condition";
 import { costSchema } from "./cost";
 import { effectSpecSchema } from "./effect";
 import { keywordInstanceSchema } from "./keyword";
-import { nameSchema } from "./primitives";
+import { replacementFilterSchema } from "./filter";
+import { boundRefSchema, nameSchema } from "./primitives";
 import { stepSchema } from "./step";
 import { triggerConditionSchema } from "./trigger";
 
@@ -46,13 +48,66 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
       condition: conditionSchema.optional(),
       effects: z.array(effectSpecSchema).min(1),
     }),
-    z.strictObject({
-      ...base(),
-      kind: z.literal("replacement"),
-      replaces: triggerConditionSchema,
-      optional: z.boolean().optional(),
-      instead: stepSchema,
-    }),
+    z
+      .strictObject({
+        ...base(),
+        kind: z.literal("replacement"),
+        event: z.enum(SCRIPT_REPLACEMENT_EVENTS),
+        filter: replacementFilterSchema,
+        condition: conditionSchema.optional(),
+        mode: z.enum(["as", "instead"]),
+        may: z.boolean().optional(),
+        replaceWith: z.union([
+          z.literal("skip"),
+          z
+            .array(
+              z.union([
+                z
+                  .strictObject({
+                    kind: z.literal("modifyEntry"),
+                    exhausted: z.boolean().optional(),
+                    destination: z.union([boundRefSchema, replacementFilterSchema]).optional(),
+                  })
+                  .refine(
+                    (edit) => edit.exhausted !== undefined || edit.destination !== undefined,
+                    "Specify readiness or a destination for the entrance",
+                  ),
+                stepSchema,
+              ]),
+            )
+            .min(1),
+        ]),
+      })
+      .superRefine((ability, ctx) => {
+        if (ability.mode === "as" && ability.replaceWith === "skip") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["replaceWith"],
+            message: "Skip replaces the event instead",
+          });
+        }
+        if (
+          ability.replaceWith !== "skip" &&
+          ability.replaceWith.some(
+            (step) =>
+              step.kind === "modifyEntry" &&
+              (ability.event !== "enterBoard" || ability.mode !== "as"),
+          )
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["replaceWith"],
+            message: "Modify an entrance with an as replacement",
+          });
+        }
+        if (ability.may && ability.event === "reveal") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["may"],
+            message: "A Reveal replacement must be mandatory",
+          });
+        }
+      }),
     z.strictObject({
       ...base(),
       kind: z.literal("activated"),
@@ -78,9 +133,8 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
 );
 
 /**
- * A Delayed Ability (390–393). The engine creates Delayed Triggers (391.2)
- * and Delayed Passives (391.4); a trigger has no cost or limit, and only a
- * trigger ends after it is applied once (`once`).
+ * Delayed Abilities (390–393). Triggers and replacements may end after one
+ * application. A Delayed Trigger has no cost or use limit.
  */
 export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
   z
@@ -92,11 +146,15 @@ export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
       ability: abilitySchema,
     })
     .superRefine(({ window, ability }, ctx) => {
-      if (ability.kind !== "triggered" && ability.kind !== "passive") {
+      if (
+        ability.kind !== "triggered" &&
+        ability.kind !== "passive" &&
+        ability.kind !== "replacement"
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["ability", "kind"],
-          message: "a delayed ability is a triggered or a passive ability",
+          message: "A Delayed Ability must be a Triggered, Passive, or Replacement Ability",
         });
       }
       if (ability.kind === "triggered" && (ability.cost !== undefined || ability.limit)) {
@@ -106,11 +164,11 @@ export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
           message: "a delayed trigger has no cost or limit",
         });
       }
-      if (window.once && ability.kind !== "triggered") {
+      if (window.once && ability.kind === "passive") {
         ctx.addIssue({
           code: "custom",
           path: ["window", "once"],
-          message: "only a delayed trigger ends after it is applied once",
+          message: "A Delayed Passive Ability requires a duration",
         });
       }
     }),

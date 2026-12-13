@@ -10,14 +10,32 @@
  * they were.
  */
 
-import { produce } from "immer";
+import { produce, type Draft } from "immer";
 import { settleChain, type EngineRules } from "./chain";
 import { assertConservation } from "./conservation";
-import { isIllegalIntentError, rejecter, type IllegalIntentError, type Reject } from "./errors";
+import { syncPrintedReplacements } from "./dsl/replacements";
+import { visibleCards } from "./projection";
+import { askDecision } from "./decision-kinds";
+import {
+  InternalEngineError,
+  isIllegalIntentError,
+  rejecter,
+  type IllegalIntentError,
+  type Reject,
+} from "./errors";
 import { intentSchema, type Intent, type IntentInput, type IntentType } from "./intents";
-import { REDUCERS, type Reducer } from "./reducers";
+import { decide, REDUCERS, type Reducer } from "./reducers";
 import { DEFAULT_RULES } from "./rules";
-import type { CardDefinitionMap, GameEvent, GameState } from "./types";
+import {
+  decisionId,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type DecisionValue,
+  type GameEvent,
+  type GameState,
+  type PendingDecision,
+  type Seat,
+} from "./types";
 
 export interface ApplyResult {
   /** The intent as parsed by the schema: the canonical form to record. */
@@ -97,14 +115,143 @@ function runIntent(
   const intent = parsed.data;
   checkPreconditions(state, intent, reject);
 
-  const reducer = REDUCERS[intent.type] as Reducer<IntentType>;
+  return performIntent(state, intent, defs, rules, reject);
+}
+
+const REPLACEMENT_CHOICE = "replacementChoice";
+
+interface SavedReplacementChoice {
+  readonly intent: Intent;
+  readonly decision: PendingDecision | null;
+  readonly originalSeq: number;
+  readonly nextInstance: number;
+  readonly answers: readonly boolean[];
+}
+
+/** Stop the entire transaction before an optional replacement changes the event. */
+class AwaitReplacementChoice {
+  constructor(
+    readonly seat: Seat,
+    readonly sourceId: CardInstanceId | null,
+  ) {}
+}
+
+function performIntent(
+  state: GameState,
+  intent: Intent,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+  reject: Reject,
+): ApplyResult {
+  let initial = state;
+  let original = intent;
+  let answers: readonly boolean[] = [];
+  let decided: GameEvent[] = [];
+  const pending = state.pendingDecision;
+  if (intent.type === "decide" && pending?.resume.continuation === REPLACEMENT_CHOICE) {
+    const saved = pending.resume.frame as unknown as SavedReplacementChoice;
+    if (!saved || typeof intent.answer !== "boolean") {
+      return reject("invalid_intent", "Choose Yes or No to apply the replacement effect");
+    }
+    // Validate with the normal decision reducer. The continuation itself is replayed below.
+    produce(state, (draft) => {
+      decided = decide(draft, intent, { defs, rules: replacementDecisionRules(rules), reject });
+    });
+    original = saved.intent;
+    answers = [...saved.answers, intent.answer];
+    initial = {
+      ...state,
+      pendingDecision: saved.decision,
+      seq: saved.originalSeq,
+      nextInstance: saved.nextInstance,
+    };
+  }
+  let index = 0;
+  let previewing = false;
+  const runtimeRules: EngineRules = {
+    ...rules,
+    replacementRuntime: {
+      defs,
+      choose(seat, sourceId) {
+        const answer = answers[index];
+        if (answer === undefined) {
+          if (previewing) return false;
+          throw new AwaitReplacementChoice(seat, sourceId);
+        }
+        index += 1;
+        return answer;
+      },
+      preview(run) {
+        const before = index;
+        const wasPreviewing = previewing;
+        previewing = true;
+        try {
+          return run();
+        } finally {
+          index = before;
+          previewing = wasPreviewing;
+        }
+      },
+    },
+  };
+
   let events: GameEvent[] = [];
-  const next = produce(state, (draft) => {
-    events = reducer(draft, intent, { defs, rules, reject });
-    // 333–336: Outstanding Tasks run first, then the triggers go on the chain,
-    // FEPR finalizes Pending items and Priority goes to whoever the rules name.
-    events.push(...settleChain(draft, { defs, rules, prior: { events, before: state } }));
-    draft.seq += 1;
-  });
-  return { intent, state: next, events };
+  try {
+    const next = produce(initial, (draft) => {
+      const reducer = REDUCERS[original.type] as Reducer<IntentType>;
+      // Any rejection belongs to the intent being replayed.
+      events = reducer(draft, original, { defs, rules: runtimeRules, reject: rejecter(original) });
+      events.push(
+        ...settleChain(draft, { defs, rules: runtimeRules, prior: { events, before: initial } }),
+      );
+      syncPrintedReplacements(draft, defs);
+      draft.seq = state.seq + 1;
+    });
+    return { intent, state: next, events: [...decided, ...events] };
+  } catch (error) {
+    if (!(error instanceof AwaitReplacementChoice)) throw error;
+    const events = [...decided];
+    const saved: SavedReplacementChoice = {
+      intent: original,
+      decision: initial.pendingDecision,
+      originalSeq: initial.seq,
+      nextInstance: initial.nextInstance,
+      answers,
+    };
+    const next = produce(state, (draft) => {
+      draft.pendingDecision = null;
+      const source =
+        error.sourceId !== null && visibleCards(initial, error.seat).has(error.sourceId)
+          ? defs[initial.cards[error.sourceId]!.defId]?.name
+          : undefined;
+      askDecision(
+        draft,
+        error.seat,
+        { kind: "yesNo", yesViable: true, replacement: { source: source ?? null } },
+        REPLACEMENT_CHOICE,
+        saved as unknown as DecisionValue,
+        { defs, rules: replacementDecisionRules(rules), events },
+      );
+      // Prompt ids are in a separate namespace from the replayed transaction's objects/decisions.
+      const id = decisionId(`dc-replacement-${state.seq}`);
+      (draft.pendingDecision as Draft<PendingDecision> | null)!.id = id;
+      const requested = events.at(-1);
+      if (requested?.kind !== "decisionRequested")
+        throw new InternalEngineError("Missing replacement decision");
+      events[events.length - 1] = { ...requested, id };
+      draft.nextInstance = initial.nextInstance;
+      draft.seq += 1;
+    });
+    return { intent, state: next, events };
+  }
+}
+
+function replacementDecisionRules(rules: EngineRules): EngineRules {
+  return {
+    ...rules,
+    decisionContinuations: {
+      ...rules.decisionContinuations,
+      [REPLACEMENT_CHOICE]: () => {},
+    },
+  };
 }

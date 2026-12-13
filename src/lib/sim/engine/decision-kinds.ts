@@ -464,6 +464,7 @@ export type DecisionRequest =
        * rune Add abilities to pay it (430.3, `decide`'s `payWith`).
        */
       readonly pays?: PaidCost;
+      readonly replacement?: { readonly source: string | null };
     }
   | {
       readonly kind: "chooseObjects";
@@ -498,13 +499,16 @@ function optionsAndParams(request: DecisionRequest): {
     case "yesNo":
       return {
         options: request.yesViable ? [true, false] : [false],
-        params:
-          request.pays === undefined
-            ? {}
-            : {
-                cost: { energy: request.pays.cost.energy, power: [...request.pays.cost.power] },
-                domains: [...request.pays.domains],
-              },
+        params: {
+          ...(request.replacement && {
+            replacement: true,
+            replacementSource: request.replacement.source,
+          }),
+          ...(request.pays && {
+            cost: { energy: request.pays.cost.energy, power: [...request.pays.cost.power] },
+            domains: [...request.pays.domains],
+          }),
+        },
       };
     case "chooseObjects":
       return { options: [...request.options], params: { min: request.min, max: request.max } };

@@ -9,16 +9,13 @@
  *
  * ## The pieces
  *
- * - `ReplaceableEvent`: what can be replaced. `takeFromMainDeck` (draws, burns),
- *   `burnOut`, `gainPoints` (only the Burn Out point so far), `dealDamage`,
- *   `kill` and `recall` are performed (the last three by `damage.ts`);
- *   `enterBoard` is the shape the card-script issues (Phase 3) fill in.
+ * - `ReplaceableEvent`: an action routed through `perform` before it happens.
  * - `ReplacementEffect`: one active interceptor in `GameState.replacements`,
  *   plain data. Its `kind` names an entry of `EngineRules.replacementKinds`,
  *   which holds the behavior (`applies`, `replace`), like decision kinds and
  *   chain item types; the rules travel with each call, never in module
  *   state. "Delayed" replacements such as Prevent (438.7) are effects added
- *   to the state when created and removed when used or expired (Phase 3).
+ *   to the state when created and removed when used or expired.
  * - Rule interceptors (`RULE_REPLACEMENTS`): replacements the rules
  *   themselves make (369.2: Burn Out), always active. Their kinds are the
  *   built-in `REPLACEMENT_KINDS`, always in the rules. Burn Out is the only one.
@@ -32,10 +29,8 @@
  * executing changes the state the next is checked against.
  *
  * Effects apply in timestamp order (ties by id), then the rule interceptors.
- * The rules set no general order between two replacements that apply to the
- * same event; the only example (467.2.c.5) lets the controller of the
- * affected unit choose. That choice is Phase 3 (`chooseReplacement` below);
- * until then the order is deterministic. Rules go last so they see the event
+ * Rule 372 gives the affected object's controller the choice of order. The
+ * engine currently uses timestamp order. Rules go last so they see the event
  * the effects left: Burn Out checks the number of cards actually taken.
  *
  * ## Depth
@@ -50,9 +45,20 @@
  */
 
 import type { Draft } from "immer";
+import { placeUnit } from "./battlefields";
+import { markCleanup } from "./cleanup";
+import {
+  printedReplacements,
+  scriptReplacementKind,
+  runReplacementSteps,
+} from "./dsl/replacements";
+import type { ReplacementAbility } from "./dsl/ability";
+import type { BoundValue } from "./dsl/evaluate";
+import { markAbilityUsed } from "./dsl/passives";
 import type { EngineRules } from "./chain";
 import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
+import { executeMove, type MoveCause } from "./movement";
 import { gainPoints, victoryWinner, winGame, type PointSource } from "./points";
 import { shuffle } from "./rng";
 import {
@@ -64,6 +70,7 @@ import {
   type KillCause,
   type Location,
   type Seat,
+  type DelayedInstanceDuration,
 } from "./types";
 import { moveCard } from "./zones";
 
@@ -135,11 +142,20 @@ export type ReplaceableEvent =
       readonly source: PointSource;
       readonly irreplaceable?: boolean;
     }
-  /** `card` enters the board at `location`, exhausted or ready. Phase 3. */
+  | {
+      readonly kind: "move";
+      readonly unit: CardInstanceId;
+      readonly destination: Location;
+      readonly cause: MoveCause;
+    }
+  | { readonly kind: "reveal"; readonly card: CardInstanceId; readonly seat: Seat }
+  /** `card` enters the board at `location`, exhausted or ready. */
   | {
       readonly kind: "enterBoard";
       readonly card: CardInstanceId;
       readonly exhausted: boolean;
+      readonly controller?: Seat;
+      readonly permanent?: "unit" | "gear";
       readonly location: Location;
     };
 
@@ -155,7 +171,29 @@ export interface ReplacementUses {
  * `EngineRules.replacementKinds` entry named by `kind`; `timestamp` orders it
  * among the others.
  */
+export const SCRIPT_REPLACEMENT_EVENTS = [
+  "kill",
+  "recall",
+  "dealDamage",
+  "enterBoard",
+  "reveal",
+  "move",
+] as const;
+
+export type ScriptReplacementEvent = (typeof SCRIPT_REPLACEMENT_EVENTS)[number];
+
+export interface ScriptReplacementData {
+  readonly ability: ReplacementAbility;
+  readonly bindings: Readonly<Record<string, BoundValue>>;
+  readonly duration?: DelayedInstanceDuration;
+  readonly endsAfterTurn?: number;
+  readonly once?: true;
+  readonly printed?: true;
+}
+
 export interface ReplacementEffect {
+  readonly script?: ScriptReplacementData;
+
   /** Unique among the active effects and the rule interceptors. */
   readonly id: string;
   readonly kind: string;
@@ -175,6 +213,7 @@ export interface ReplacementKind {
     event: ReplaceableEvent,
     state: GameState,
     effect: ReplacementEffect,
+    ctx: PerformContext,
   ) => boolean;
   /**
    * The events that happen instead, in order (370.1.a). `[]`: the event does
@@ -184,6 +223,7 @@ export interface ReplacementKind {
     event: ReplaceableEvent,
     state: GameState,
     effect: ReplacementEffect,
+    ctx: PerformContext,
   ) => readonly ReplaceableEvent[];
 }
 
@@ -209,6 +249,16 @@ export interface PerformContext {
   readonly defs?: CardDefinitionMap;
 }
 
+/** Per-intent choices and the current script's replacement chain. */
+export interface ReplacementRuntime {
+  readonly defs: CardDefinitionMap;
+  readonly choose?: (seat: Seat, sourceId: CardInstanceId | null) => boolean;
+  readonly preview?: <T>(run: () => T) => T;
+  readonly chain?: ReadonlySet<string>;
+  readonly declined?: ReadonlySet<string>;
+  readonly collect?: ExecutedEvent[];
+}
+
 /**
  * An event that actually happened, with the new ids of the cards it moved (for
  * `dealDamage`, `kill` and `recall`: the card it affected, `[]` when it
@@ -217,6 +267,8 @@ export interface PerformContext {
 export interface ExecutedEvent {
   readonly event: ReplaceableEvent;
   readonly cards: readonly CardInstanceId[];
+  /** An illegal Move may Recall its unit instead (449.2.c). */
+  readonly recalled?: readonly CardInstanceId[];
 }
 
 /**
@@ -230,7 +282,17 @@ export function perform(
   ctx: PerformContext,
 ): ExecutedEvent[] {
   const executed: ExecutedEvent[] = [];
-  performChain(draft, event, ctx, new Set(), executed);
+  const runtime = ctx.rules.replacementRuntime;
+  const context = ctx.defs === undefined && runtime ? { ...ctx, defs: runtime.defs } : ctx;
+  performChain(
+    draft,
+    event,
+    context,
+    runtime?.chain ?? new Set(),
+    runtime?.declined ?? new Set(),
+    executed,
+  );
+  runtime?.collect?.push(...executed);
   return executed;
 }
 
@@ -239,19 +301,21 @@ function performChain(
   event: ReplaceableEvent,
   ctx: PerformContext,
   applied: ReadonlySet<string>,
+  declined: ReadonlySet<string>,
   executed: ExecutedEvent[],
 ): void {
   // 196: once the game is over nothing else happens; the rest of the
   // action that ended it (a Burn Out win, 432.3.c.1) is abandoned.
   if (draft.status.kind === "finished") return;
+  const passed = new Set(declined);
   const effect =
     event.kind === "gainPoints" && event.irreplaceable === true
       ? undefined
-      : chooseReplacement(draft, event, applied, ctx.rules);
+      : chooseReplacement(draft, event, applied, passed, ctx);
   if (effect === undefined) {
-    executed.push({ event, cards: execute(draft, event, ctx) });
+    executed.push(execute(draft, event, ctx));
     if (event.kind === "burnOut" && event.first) {
-      completeAfterBurnOut(draft, event, ctx, applied, executed);
+      completeAfterBurnOut(draft, event, ctx, applied, passed, executed);
     }
     return;
   }
@@ -261,37 +325,62 @@ function performChain(
         `the limit is ${MAX_REPLACEMENT_DEPTH} (370.2 broken?)`,
     );
   }
-  const instead = kindOf(effect, ctx.rules).replace(event, draft, effect);
+  const instead = kindOf(effect, ctx.rules).replace(event, draft, effect, ctx);
   markUsed(draft, effect);
   const chain = new Set(applied).add(effect.id);
-  for (const next of instead) performChain(draft, next, ctx, chain, executed);
+  const first = executed.length;
+  for (const next of instead) performChain(draft, next, ctx, chain, passed, executed);
+  const entered =
+    event.kind === "enterBoard" && effect.script?.ability.mode === "as"
+      ? executed
+          .slice(first)
+          .find((result) => result.event.kind === "enterBoard" && result.event.card === event.card)
+          ?.cards[0]
+      : undefined;
+  executed.push(...runReplacementSteps(draft, event, effect, ctx, chain, passed, entered));
 }
 
 /**
- * The replacement that applies next to `event`, or undefined. Phase 3: when
- * two or more apply, the controller of the affected object chooses
- * (467.2.c.5), through a pending decision; for now the first by timestamp.
+ * The next applicable replacement by timestamp. A controller can decline a
+ * "may"; the declined interceptor is skipped for the rest of this event.
  */
 function chooseReplacement(
   state: GameState,
   event: ReplaceableEvent,
   applied: ReadonlySet<string>,
-  rules: EngineRules,
+  declined: Set<string>,
+  ctx: PerformContext,
 ): ReplacementEffect | undefined {
   const ids = new Set(RULE_REPLACEMENTS.map((rule) => rule.id));
   for (const effect of state.replacements) {
     if (ids.has(effect.id)) throw new InternalEngineError(`Duplicate replacement id ${effect.id}`);
     ids.add(effect.id);
   }
-  const effects = [...state.replacements].sort(
+  const stored =
+    ctx.defs === undefined
+      ? state.replacements
+      : state.replacements.filter((effect) => !effect.script?.printed);
+  const effects = [...stored, ...printedReplacements(state, ctx.defs, event)].sort(
     (a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
-  return [...effects, ...RULE_REPLACEMENTS].find(
-    (effect) =>
-      !applied.has(effect.id) &&
-      (effect.uses === undefined || effect.uses.usedThisTurn < effect.uses.perTurn) &&
-      kindOf(effect, rules).applies(event, state, effect),
-  );
+  for (const effect of [...effects, ...RULE_REPLACEMENTS]) {
+    if (applied.has(effect.id) || declined.has(effect.id)) continue;
+    const limit = effect.script?.ability.limit;
+    if (limit?.per === "yourTurn" && effect.controller !== state.turn.turnPlayer) continue;
+    if (effect.uses && effect.uses.usedThisTurn >= effect.uses.perTurn) continue;
+    if (!kindOf(effect, ctx.rules).applies(event, state, effect, ctx)) continue;
+    if (effect.script?.ability.may && effect.controller !== null) {
+      const choose = ctx.rules.replacementRuntime?.choose;
+      if (choose === undefined)
+        throw new InternalEngineError("An optional replacement needs an intent");
+      if (!choose(effect.controller, effect.sourceId)) {
+        declined.add(effect.id);
+        continue;
+      }
+    }
+    return effect;
+  }
+  return undefined;
 }
 
 function kindOf(effect: ReplacementEffect, rules: EngineRules): ReplacementKind {
@@ -304,7 +393,14 @@ function kindOf(effect: ReplacementEffect, rules: EngineRules): ReplacementKind 
 }
 
 function markUsed(draft: Draft<GameState>, effect: ReplacementEffect): void {
+  if (effect.script?.once) {
+    draft.replacements = draft.replacements.filter((candidate) => candidate.id !== effect.id);
+  }
   if (effect.uses === undefined) return;
+  if (effect.script?.printed && effect.sourceId !== null) {
+    markAbilityUsed(draft, effect.sourceId, effect.script.ability.id);
+    return;
+  }
   const stored = draft.replacements.find((r) => r.id === effect.id);
   if (stored?.uses) stored.uses.usedThisTurn += 1;
 }
@@ -324,20 +420,20 @@ function execute(
   draft: Draft<GameState>,
   event: ReplaceableEvent,
   ctx: PerformContext,
-): CardInstanceId[] {
+): ExecutedEvent {
   switch (event.kind) {
     case "takeFromMainDeck":
-      return takeFromMainDeck(draft, event.seat, event.count, event.to);
+      return { event, cards: takeFromMainDeck(draft, event.seat, event.count, event.to) };
     case "burnOut":
       burnOut(draft, event.seat, event.first, ctx);
-      return [];
+      return { event, cards: [] };
     case "dealDamage": {
       const { target, amount, source, sources, responsible, combat } = event;
       const info = { source, ...(sources ? { sources } : {}), responsible, combat };
-      return markDamage(draft, target, amount, info, ctx.events);
+      return { event, cards: markDamage(draft, target, amount, info, ctx.events) };
     }
-    case "kill":
-      return executeKill(
+    case "kill": {
+      const cards = executeKill(
         draft,
         {
           unit: event.unit,
@@ -349,13 +445,55 @@ function execute(
         { rules: ctx.rules, ...(ctx.defs === undefined ? {} : { defs: ctx.defs }) },
         ctx.onDeath,
       );
+      return { event, cards };
+    }
     case "recall":
-      return executeRecall(draft, event.card, ctx.events);
+      return { event, cards: executeRecall(draft, event.card, ctx.events) };
     case "gainPoints":
       ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
-      return [];
-    case "enterBoard":
-      throw new InternalEngineError(`perform: ${event.kind} is not performed yet`);
+      return { event, cards: [] };
+    case "move": {
+      const result = executeMove(draft, event.unit, event.destination, ctx.events);
+      return { event, cards: result.moved, recalled: result.recalled };
+    }
+    case "reveal": {
+      const card = draft.cards[event.card];
+      if (card === undefined) return { event, cards: [] };
+      ctx.events?.push({
+        kind: "revealed",
+        seat: event.seat,
+        cards: [event.card],
+        defIds: [card.defId],
+      });
+      return { event, cards: [event.card] };
+    }
+    case "enterBoard": {
+      const controller = event.controller ?? draft.cards[event.card]!.controller;
+      const location = event.location;
+      let placed: CardInstanceId;
+      if (event.permanent === "gear") {
+        const index =
+          location.kind === "battlefield"
+            ? draft.battlefields.findIndex((bf) => bf.card === location.id)
+            : -1;
+        if (location.kind === "battlefield" && index < 0) {
+          throw new InternalEngineError(`No battlefield ${location.id}`);
+        }
+        placed = moveCard(
+          draft,
+          event.card,
+          index < 0
+            ? { zone: "base", seat: controller }
+            : { zone: "battlefield", battlefield: index, slot: "gear" },
+          { controller },
+        );
+        markCleanup(draft, "boardChange");
+      } else {
+        placed = placeUnit(draft, event.card, location, { controller });
+      }
+      draft.cards[placed]!.exhausted = event.exhausted;
+      return { event, cards: [placed] };
+    }
   }
 }
 
@@ -423,6 +561,7 @@ function completeAfterBurnOut(
   event: Extract<ReplaceableEvent, { kind: "burnOut"; first: true }>,
   ctx: PerformContext,
   chain: ReadonlySet<string>,
+  declined: ReadonlySet<string>,
   executed: ExecutedEvent[],
 ): void {
   const { seat, to } = event;
@@ -432,7 +571,14 @@ function completeAfterBurnOut(
     const inDeck = draft.players[seat].mainDeck.length;
     if (inDeck > 0) {
       const count = Math.min(rest, inDeck);
-      performChain(draft, { kind: "takeFromMainDeck", seat, count, to }, ctx, chain, executed);
+      performChain(
+        draft,
+        { kind: "takeFromMainDeck", seat, count, to },
+        ctx,
+        chain,
+        declined,
+        executed,
+      );
       rest -= count;
       continue;
     }
@@ -442,7 +588,7 @@ function completeAfterBurnOut(
         `Burn Out repeated ${repeats} times for ${seat} with no winner (432.3.a)`,
       );
     }
-    performChain(draft, { kind: "burnOut", seat, first: false }, ctx, chain, executed);
+    performChain(draft, { kind: "burnOut", seat, first: false }, ctx, chain, declined, executed);
   }
 }
 
@@ -478,6 +624,7 @@ const burnOutKind: ReplacementKind = Object.freeze<ReplacementKind>({
 /** The built-in replacement kinds; `engineRules` adds others but cannot replace these. */
 export const REPLACEMENT_KINDS: Readonly<Record<string, ReplacementKind>> = Object.freeze({
   [BURN_OUT_KIND]: burnOutKind,
+  script: scriptReplacementKind,
 });
 
 /** The replacements the rules make, always active, after every effect (369.2). */

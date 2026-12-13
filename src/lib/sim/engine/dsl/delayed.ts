@@ -15,6 +15,7 @@
  * - **Delayed Passives** (391.4): `delayedEffects` (`passives.ts`), one of the
  *   `EFFECT_PROVIDERS`, derives their effects while the window is open, so
  *   `activeEffects` (Might, keywords, costs) sees them.
+ * - **Delayed Replacements** (391.3): registered as script interceptors when created.
  * - **Expiration**: in step 3d of the Ending Special Cleanup (317.2.c) of the
  *   turn their window ends in (`expireDelayed`, `cleanup.ts`).
  * - **Linked** (394–398): `linkObjects` records objects an ability affected
@@ -27,16 +28,18 @@
  * of that same resolution that came after it (`fresh`): it starts with the
  * next step. Never a false trigger, at worst a missed one.
  *
- * Not here: Delayed Replacements (391.3), a Delayed Trigger's cost and
+ * A Delayed Trigger's cost and
  * limit, a `once` Delayed Passive ("the next spell you play"), and a Delayed
- * Linked Ability's implicit window (391.5): their windows are spans of turns.
+ * Linked Ability's implicit window (391.5) remain open. Windows are spans of turns.
  */
 
 import type { Draft } from "immer";
 import { InternalEngineError } from "../errors";
 import { thisTurnEnded, turnWindowEnd } from "../layers";
 import type { CardDefinitionMap, CardInstanceId, DelayedInstance, GameState } from "../types";
-import type { TriggeredAbility } from "./ability";
+import type { ReplacementEffect, ScriptReplacementEvent } from "../replacement";
+import type { ObjectFilter } from "./filter";
+import type { DelayedAbility, TriggeredAbility } from "./ability";
 import type { BoundRef } from "./amount";
 import type { BoundValue, EvalContext } from "./evaluate";
 import type { StepHandler } from "./interpreter";
@@ -66,8 +69,17 @@ export interface ReadLinkedStep {
   readonly bind: string;
 }
 
+/** 444: replace the next matching event in the window with nothing. */
+export interface SkipStep {
+  readonly kind: "skip";
+  readonly event: ScriptReplacementEvent;
+  readonly filter: ObjectFilter;
+  readonly window: DelayedAbility["window"];
+}
+
 declare module "./step" {
   interface StepKinds {
+    skip: SkipStep;
     linkObjects: LinkObjectsStep;
     readLinked: ReadLinkedStep;
   }
@@ -136,7 +148,11 @@ function sourceDefId(state: GameState, sourceId: CardInstanceId): string | null 
 const createDelayed: StepHandler<CreateDelayedStep> = {
   run: (draft, step, env) => {
     const { window, ability } = step.delayed;
-    if (ability.kind !== "triggered" && ability.kind !== "passive") {
+    if (
+      ability.kind !== "triggered" &&
+      ability.kind !== "passive" &&
+      ability.kind !== "replacement"
+    ) {
       throw new InternalEngineError(`A Delayed ${ability.kind} ability is not modelled`);
     }
     if (ability.kind === "triggered" && (ability.cost !== undefined || ability.limit)) {
@@ -168,13 +184,55 @@ const createDelayed: StepHandler<CreateDelayedStep> = {
     };
     draft.nextInstance += 1;
     draft.nextTimestamp += 1;
-    (draft.delayed as DelayedInstance[]).push(JSON.parse(JSON.stringify(instance)));
+    if (ability.kind === "replacement") {
+      const effect: ReplacementEffect = {
+        id: instance.id,
+        kind: "script",
+        timestamp: instance.timestamp,
+        sourceId,
+        controller,
+        script: {
+          ability,
+          bindings,
+          duration: window.duration,
+          ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
+          ...(window.once ? { once: true } : {}),
+        },
+        ...(ability.limit ? { uses: { perTurn: ability.limit.times, usedThisTurn: 0 } } : {}),
+      };
+      draft.replacements.push(JSON.parse(JSON.stringify(effect)));
+    } else {
+      draft.delayed.push(JSON.parse(JSON.stringify(instance)));
+    }
     return { did: true };
   },
 };
 
+const skip: StepHandler<SkipStep> = {
+  run: (draft, step, env) =>
+    createDelayed.run(
+      draft,
+      {
+        kind: "createDelayed",
+        delayed: {
+          window: { ...step.window, once: true },
+          ability: {
+            id: "skip",
+            kind: "replacement",
+            event: step.event,
+            filter: step.filter,
+            mode: "instead",
+            replaceWith: "skip",
+          },
+        },
+      },
+      env,
+    ),
+};
+
 /** The step handlers of Delayed and Linked Abilities. */
 export const DELAYED_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
+  skip: skip as StepHandler,
   createDelayed: createDelayed as StepHandler,
   linkObjects: linkObjects as StepHandler,
   readLinked: readLinked as StepHandler,
@@ -193,9 +251,14 @@ export function expireDelayed(draft: Draft<GameState>): boolean {
   const kept = draft.delayed.filter(
     (instance) => instance.endsAfterTurn === undefined || instance.endsAfterTurn > turn,
   );
-  if (kept.length === draft.delayed.length) return false;
-  draft.delayed = kept;
-  return true;
+  const keptReplacements = draft.replacements.filter(
+    (effect) => effect.script?.endsAfterTurn === undefined || effect.script.endsAfterTurn > turn,
+  );
+  const changed =
+    kept.length !== draft.delayed.length || keptReplacements.length !== draft.replacements.length;
+  if (kept.length !== draft.delayed.length) draft.delayed = kept;
+  if (keptReplacements.length !== draft.replacements.length) draft.replacements = keptReplacements;
+  return changed;
 }
 
 /** The Delayed Abilities created during the events just matched now see the next ones. */

@@ -14,7 +14,16 @@ const triggered = (effect: Step): CardScript => ({
 
 const replacement = (instead: Step): CardScript => ({
   name: "Fake",
-  abilities: [{ id: "r", kind: "replacement", replaces: { event: "unitKilled" }, instead }],
+  abilities: [
+    {
+      id: "r",
+      kind: "replacement",
+      event: "kill",
+      filter: {},
+      mode: "instead",
+      replaceWith: [instead],
+    },
+  ],
 });
 
 describe("doThis schema (388.1, 388.1.a, 388.4)", () => {
@@ -59,7 +68,7 @@ describe("validateScript on Reflexive Triggers", () => {
   it("only allows doModes inside an effect", () => {
     expect(validateScript(triggered(doModes(1)))).toEqual([]);
     expect(validateScript(replacement(doModes(1)))).toEqual([
-      { path: "abilities.0.instead", message: "doModes is only allowed inside an effect" },
+      { path: "abilities.0.replaceWith.0", message: "doModes is only allowed inside an effect" },
     ]);
   });
 

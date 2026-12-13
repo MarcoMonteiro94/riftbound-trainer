@@ -23,8 +23,8 @@
  *   Attacker, Defender and unit designations), each battlefield's `staged`
  *   marks and `scoredThisTurn`. They name only board cards, so the walk below
  *   keeps them as they are. `finalizedThisTurn` is public too and never names
- *   a hidden card (`moveCard` turns it to `null`). The active replacement and continuous effects
- *   (`replacements`, `effects`) are public too; a `sourceId` naming a hidden
+ *   a hidden card (`moveCard` turns it to `null`). Non-script replacements and continuous effects
+ *   are public too; a `sourceId` naming a hidden
  *   card is relabelled by the walk.
  *
  * ## Placeholders
@@ -331,6 +331,11 @@ export function projectState(state: GameState, viewer: Seat): GameState {
             state.pendingDecision.seat === viewer
               ? state.pendingDecision.options
               : hiddenOptions(state.pendingDecision),
+          params:
+            state.pendingDecision.seat !== viewer &&
+            state.pendingDecision.params.replacement === true
+              ? { replacement: true }
+              : state.pendingDecision.params,
           resume: {},
         };
 
@@ -346,6 +351,12 @@ export function projectState(state: GameState, viewer: Seat): GameState {
       players,
       battlefields,
       pendingDecision,
+      replacements: state.replacements.filter((effect) => effect.script === undefined),
+      abilityUses: Object.fromEntries(
+        Object.entries(state.abilityUses).filter(([key]) =>
+          view.visible.has(key.split(":", 1)[0] as CardInstanceId),
+        ),
+      ),
       rng: { state: 0 },
       nextInstance: 0,
     },

@@ -458,15 +458,38 @@ const reveal: StepHandler<RevealStep> = {
     } else {
       throw new InternalEngineError("reveal needs a target or an amount");
     }
-    if (cards.length > 0) {
-      env.ctx.events.push({
-        kind: "revealed",
-        seat: env.frame.controller,
-        cards,
-        defIds: cards.map((id) => draft.cards[id]!.defId),
-      });
+    const shown: CardInstanceId[] = [];
+    const events: GameEvent[] = [];
+    for (const card of cards) {
+      const executed = perform(
+        draft,
+        { kind: "reveal", card, seat: env.frame.controller },
+        { ...env.ctx, events },
+      );
+      shown.push(
+        ...executed.filter(({ event }) => event.kind === "reveal").flatMap(({ cards }) => cards),
+      );
     }
-    return done(cards);
+    // Keep a single Reveal log entry for consecutive cards revealed by this action.
+    const combined: GameEvent[] = [];
+    for (const event of events) {
+      const previous = combined.at(-1);
+      if (
+        event.kind === "revealed" &&
+        previous?.kind === "revealed" &&
+        event.seat === previous.seat
+      ) {
+        combined[combined.length - 1] = {
+          ...previous,
+          cards: [...previous.cards, ...event.cards],
+          defIds: [...previous.defIds, ...event.defIds],
+        };
+      } else {
+        combined.push(event);
+      }
+    }
+    env.ctx.events.push(...combined);
+    return done(shown);
   },
 };
 

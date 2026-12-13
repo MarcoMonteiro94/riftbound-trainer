@@ -780,7 +780,8 @@ export interface GameState {
   readonly hiddenFinalizedCards?: Readonly<Record<Seat, Readonly<Record<number, CardInstanceId>>>>;
   /**
    * The active replacement effects (367–371), applied by `perform`. The rule
-   * interceptors (Burn Out) are not here: they are always active. Public.
+   * interceptors (Burn Out) are always active. Script interceptors carry
+   * server-only bindings and are omitted from projections.
    */
   readonly replacements: readonly ReplacementEffect[];
   /**
