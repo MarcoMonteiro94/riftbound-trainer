@@ -33,12 +33,14 @@ import type { IntentInput } from "./intents";
 import { timingOf } from "./keywords";
 import { prospectiveCost } from "./play";
 import { canonicalPayment, runesOf } from "./payment";
+import { activeEffects } from "./dsl/passives";
 import { ambushLocations, validPlayLocations } from "./locations";
 import { locationOf } from "./query";
 import {
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
+  type ContinuousEffect,
   type GameState,
   type Location,
   type Seat,
@@ -131,6 +133,8 @@ function priorityCandidates(
   else if (state.turn.turnPlayer === seat) candidates.push({ type: "endTurn", seat });
 
   const zones = state.players[seat];
+  // The active effects, computed once for every card's Locations (355.2.b).
+  let effects: ContinuousEffect[] | undefined;
   for (const cardId of [...zones.hand, ...zones.championZone]) {
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
@@ -145,7 +149,14 @@ function priorityCandidates(
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
     const locations = timed
-      ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders)
+      ? validPlayLocations(
+          state,
+          seat,
+          cardId,
+          defs,
+          rules.effectProviders,
+          (effects ??= activeEffects(state, defs, rules.effectProviders)),
+        )
       : ambush;
     const baseOnly = def.type === "gear" && locations.length === 1 && locations[0]!.kind === "base";
     if (def.type === "unit" || (def.type === "gear" && !baseOnly)) {

@@ -60,7 +60,7 @@ import {
 } from "./errors";
 import { finalizeOrAsk, totalCostOf, type ChooseHook, type FinalizationRequest } from "./finalize";
 import { playCardIntent, type IntentOf, type PlayLocation } from "./intents";
-import { timingOf, type KeywordTiming } from "./keywords";
+import { hasKeyword, timingOf, type KeywordTiming } from "./keywords";
 import type { Reducer } from "./reducers";
 import { activatePayWith } from "./rune-abilities";
 import {
@@ -415,6 +415,32 @@ function battlefieldName(state: GameState, defs: CardDefinitionMap, id: CardInst
   return defId !== undefined && Object.hasOwn(defs, defId) ? defs[defId]!.name : String(id);
 }
 
+/**
+ * 355.2.a, 359.2.d: the default Location, valid with no effect to read (the
+ * common case, so a play does not scan every effect): a unit's own Base or a
+ * battlefield its player controls; a gear's own Base, unless it has Deploy.
+ */
+function isDefaultLocation(
+  state: GameState,
+  seat: Seat,
+  cardId: CardInstanceId,
+  def: CardDefinition,
+  location: Location,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): boolean {
+  if (def.type === "unit") {
+    if (location.kind === "base") return location.seat === seat;
+    return state.battlefields.some((bf) => bf.card === location.id && bf.controller === seat);
+  }
+  return (
+    def.type === "gear" &&
+    location.kind === "base" &&
+    location.seat === seat &&
+    !hasKeyword(state, defs, cardId, "deploy", rules.effectProviders)
+  );
+}
+
 /** 355.2: `location` is one of the Locations `seat` may play `cardId` to now. */
 function assertPlayLocation(
   state: GameState,
@@ -426,6 +452,7 @@ function assertPlayLocation(
   rules: EngineRules,
   reject: Reject,
 ): void {
+  if (isDefaultLocation(state, seat, cardId, def, location, defs, rules)) return;
   const valid = validPlayLocations(state, seat, cardId, defs, rules.effectProviders);
   if (includesLocation(valid, location)) return;
   if (location.kind === "base") {

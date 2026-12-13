@@ -69,10 +69,12 @@ export function ambushLocations(
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
 ): Location[] {
   if (definitionOf(state, defs, cardId)?.type !== "unit") return [];
-  if (!hasKeyword(state, defs, cardId, "ambush", providers)) return [];
-  return battlefields(state, (index) =>
+  const found = battlefields(state, (index) =>
     state.battlefields[index]!.units.some((id) => state.cards[id]?.controller === seat),
   );
+  // Sem battlefield elegível, não vale ler as keywords (o caminho comum).
+  if (found.length === 0 || !hasKeyword(state, defs, cardId, "ambush", providers)) return [];
+  return found;
 }
 
 /** As Locations que uma permissão (355.2.b) concede a `seat` para esta carta. */
@@ -115,10 +117,12 @@ export function validPlayLocations(
   cardId: CardInstanceId,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+  effects?: readonly ContinuousEffect[],
 ): Location[] {
   const def = definitionOf(state, defs, cardId);
   if (def === undefined || (def.type !== "unit" && def.type !== "gear")) return [];
-  const effects = activeEffects(state, defs, providers);
+  // `effects`: os `activeEffects` já calculados (quem consulta várias cartas os reusa).
+  effects ??= activeEffects(state, defs, providers);
   const found: Location[] = [];
   if (def.type === "unit") {
     found.push({ kind: "base", seat });
