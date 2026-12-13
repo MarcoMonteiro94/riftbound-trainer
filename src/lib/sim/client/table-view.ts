@@ -25,6 +25,7 @@ import {
   type Seat,
   type TurnPhase,
 } from "@/lib/sim/engine";
+import { showdownSummary } from "./combat";
 
 export interface MightView {
   readonly printed: number;
@@ -97,6 +98,8 @@ export interface BattlefieldView {
   readonly statusText: string;
   /** The Showdown or Combat ongoing here, if any. */
   readonly showdown: "Showdown" | "Combat" | null;
+  /** Who is in it, when there is one: "Attacker: You · Defender: Opponent · Focus: You". */
+  readonly showdownDetail: string | null;
   /** Units by side, the viewer's first. */
   readonly yourUnits: readonly CardView[];
   readonly opponentUnits: readonly CardView[];
@@ -286,6 +289,7 @@ export function buildTableView(
   providers: readonly EffectProvider[] = DEFAULT_RULES.effectProviders,
 ): TableView {
   const ctx: Ctx = { state, defs, providers };
+  const summary = showdownSummary(state, defs, viewer);
   const view = (id: CardInstanceId) => cardView(ctx, id);
   const battlefields = state.battlefields.map((bf): BattlefieldView => {
     const status: BattlefieldStatus =
@@ -317,6 +321,16 @@ export function buildTableView(
           : state.showdown.kind === "combat"
             ? "Combat"
             : "Showdown",
+      showdownDetail:
+        summary === null || summary.battlefield !== bf.card
+          ? null
+          : [
+              summary.attacker && `Attacker: ${summary.attacker}`,
+              summary.defender && `Defender: ${summary.defender}`,
+              `Focus: ${summary.focus ?? "None"}`,
+            ]
+              .filter(Boolean)
+              .join(" · "),
       yourUnits: units.filter((unit) => unit.controller === viewer),
       opponentUnits: units.filter((unit) => unit.controller !== viewer),
       gear: bf.gear.map(view),

@@ -1,4 +1,5 @@
 import { HandCard } from "./play-interaction";
+import { UnitCard } from "./move-interaction";
 import type { CSSProperties } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -131,7 +132,9 @@ export function CardList({
               <Card card={card} size={size} />
             </HandCard>
           ) : (
-            <Card card={card} size={size} />
+            <UnitCard card={card}>
+              <Card card={card} size={size} />
+            </UnitCard>
           )}
         </li>
       ))}

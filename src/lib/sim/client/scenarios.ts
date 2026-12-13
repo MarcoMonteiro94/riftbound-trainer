@@ -34,6 +34,51 @@ const MAIN_THREE_RUNES: GameConfigInput = {
   },
 };
 
+const BASE_P1 = { kind: "base", seat: "p1" } as const;
+const BASE_P2 = { kind: "base", seat: "p2" } as const;
+const PAY_C78_C79 = [
+  { runeId: "c78", ability: "exhaust" },
+  { runeId: "c79", ability: "exhaust" },
+] as const;
+
+/**
+ * Turnos 1 a 4: p1 joga uma a-unit-2 (2 Might); p2 joga duas b-unit-1
+ * (2 Might cada) e, no turno 4, move as duas para b-bf-3 e a conquista. No
+ * turno 5 p1 joga outra a-unit-2, que entra exausta. Os ids dependem da seed e
+ * da ordem exata destes intents.
+ */
+const OPPONENT_HOLDS_A_BATTLEFIELD: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c75",
+    location: BASE_P2,
+    payWith: [{ runeId: "c84", ability: "exhaust" }],
+  },
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c76",
+    location: BASE_P2,
+    payWith: [{ runeId: "c85", ability: "exhaust" }],
+  },
+  { type: "endTurn", seat: "p2" },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "standardMove",
+    seat: "p2",
+    unitIds: ["c90", "c93"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p2" },
+  { type: "passFocus", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+  { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1, payWith: [...PAY_C78_C79] },
+];
+
 export const SCENARIO_IDS = [
   "opening",
   "main-phase",
@@ -41,6 +86,9 @@ export const SCENARIO_IDS = [
   "spell-on-chain",
   "showdown",
   "main-three-runes",
+  "two-units",
+  "occupied-battlefield",
+  "assign-damage",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -87,6 +135,46 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
         unitIds: ["c84"],
         destination: { kind: "battlefield", id: "c28" },
       },
+    ],
+  },
+  "two-units": {
+    description: "p1 has two ready units in the Base and both battlefields are empty (turn 5).",
+    config: duelConfig(SEED),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1, payWith: [...PAY_C78_C79] },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+    ],
+  },
+  "occupied-battlefield": {
+    description:
+      "p2 holds a battlefield with two units; p1 has a ready unit and an exhausted one (turn 5).",
+    config: duelConfig(SEED),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: OPPONENT_HOLDS_A_BATTLEFIELD,
+  },
+  "assign-damage": {
+    description: "p1 attacked p2's battlefield and assigns 2 damage between two units.",
+    config: duelConfig(SEED),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [
+      ...OPPONENT_HOLDS_A_BATTLEFIELD,
+      {
+        type: "standardMove",
+        seat: "p1",
+        unitIds: ["c83"],
+        destination: { kind: "battlefield", id: "c5" },
+      },
+      { type: "passFocus", seat: "p1" },
+      { type: "passFocus", seat: "p2" },
     ],
   },
   opening: {

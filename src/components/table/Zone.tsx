@@ -1,4 +1,5 @@
 import { PlayDestination } from "./play-interaction";
+import { MoveDestination } from "./move-interaction";
 import type { PlayLocation } from "@/lib/sim/engine";
 import type { ReactNode } from "react";
 import styles from "./table.module.css";
@@ -39,6 +40,9 @@ export function Zone({
       className={[styles.zone, grow ? styles.grow : "", className ?? ""].join(" ")}
     >
       {location ? <PlayDestination location={location} label={label} /> : null}
+      {location?.kind === "base" && location.seat !== undefined ? (
+        <MoveDestination location={{ kind: "base", seat: location.seat }} label={label} />
+      ) : null}
       <h3 className={styles.zoneLabel}>
         {label}
         {count !== undefined ? <span className={styles.zoneCount}> · {count}</span> : null}

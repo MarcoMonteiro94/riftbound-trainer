@@ -1,4 +1,5 @@
 import { PlayDestination } from "./play-interaction";
+import { MoveDestination } from "./move-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
 import type { BattlefieldView } from "@/lib/sim/client";
 import { Card, CardList } from "./Card";
@@ -21,6 +22,10 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
         location={{ kind: "battlefield", id: cardInstanceId(battlefield.id) }}
         label={name}
       />
+      <MoveDestination
+        location={{ kind: "battlefield", id: cardInstanceId(battlefield.id) }}
+        label={name}
+      />
       <header className={styles.bfHead}>
         <h3 className={styles.bfName}>{name}</h3>
         <span
@@ -33,6 +38,11 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
           <span className={`${styles.chip} ${styles.chipPrimary}`}>{showdown}</span>
         ) : null}
       </header>
+      {battlefield.showdownDetail !== null ? (
+        <p className={styles.bfShowdown} data-testid="showdown-detail">
+          {battlefield.showdownDetail}
+        </p>
+      ) : null}
       <div className={styles.bfBody}>
         <div className={styles.bfSides}>
           {opponentUnits.length > 0 ? (

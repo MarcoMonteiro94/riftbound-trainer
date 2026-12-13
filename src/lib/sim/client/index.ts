@@ -8,3 +8,4 @@ export * from "./scenarios";
 export * from "./auto-pay";
 export * from "./derive";
 export * from "./table-view";
+export * from "./combat";
