@@ -7,3 +7,4 @@ export * from "./decks/starters";
 export { TOKEN_DEFINITIONS } from "./tokens";
 export * from "./catalog-filter";
 export * from "./rules-text";
+export * from "./deck-editor";

@@ -12,6 +12,9 @@ export default function HomePage() {
       <Link href="/cards" className={styles.secondary}>
         Cards
       </Link>
+      <Link href="/decks" className={styles.secondary}>
+        Decks
+      </Link>
     </main>
   );
 }

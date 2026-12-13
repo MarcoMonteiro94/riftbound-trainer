@@ -260,11 +260,11 @@ describe("validateDeck: edge cases", () => {
 });
 
 describe("DeckIssue", () => {
-  it("has a pt-BR message and the names involved", () => {
+  it("has an English message and the names involved", () => {
     const [issue] = validateDeck(annieWith({ mainDeck: swap("Gust", "Adaptatron") }), catalog);
     expect(issue).toEqual({
       code: "domain-identity",
-      message: expect.stringContaining("identidade de domínio"),
+      message: expect.stringContaining("domain identity"),
       cards: ["Adaptatron"],
     });
   });
