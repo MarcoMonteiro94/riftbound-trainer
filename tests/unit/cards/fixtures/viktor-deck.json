@@ -1,0 +1,73 @@
+{
+  "legend": "Viktor - Herald of the Arcane",
+  "champion": "Viktor - Leader",
+  "mainDeck": [
+    {
+      "name": "Viktor - Leader",
+      "count": 1
+    },
+    {
+      "name": "Siphon Power",
+      "count": 3
+    },
+    {
+      "name": "Albus Ferros",
+      "count": 3
+    },
+    {
+      "name": "Altar of Memories",
+      "count": 3
+    },
+    {
+      "name": "Applied Researchers",
+      "count": 3
+    },
+    {
+      "name": "Apprentice Mage",
+      "count": 3
+    },
+    {
+      "name": "Aspiring Engineer",
+      "count": 3
+    },
+    {
+      "name": "Atakhan",
+      "count": 3
+    },
+    {
+      "name": "Aurok General",
+      "count": 3
+    },
+    {
+      "name": "Ava Achiever",
+      "count": 3
+    },
+    {
+      "name": "B.F. Sword",
+      "count": 3
+    },
+    {
+      "name": "Back to Back",
+      "count": 3
+    },
+    {
+      "name": "Baited Hook",
+      "count": 3
+    },
+    {
+      "name": "Bandle Soldier",
+      "count": 3
+    }
+  ],
+  "runes": [
+    {
+      "name": "Mind Rune",
+      "count": 6
+    },
+    {
+      "name": "Order Rune",
+      "count": 6
+    }
+  ],
+  "battlefields": ["Abandoned Hall", "Altar of Blood", "Altar to Unity"]
+}
