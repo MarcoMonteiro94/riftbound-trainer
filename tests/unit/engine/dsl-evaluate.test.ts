@@ -181,6 +181,23 @@ describe("matchesFilter / objectsMatching (355.9.a, 740)", () => {
   });
 });
 
+describe("atEventBattlefield (the battlefield a trigger's event names)", () => {
+  it("matches the objects at that battlefield, and nothing without one", () => {
+    const { state, p1 } = board();
+    const [bf0, bf1] = state.battlefields.map((bf) => bf.card);
+    const here = state.battlefields[0]!.units;
+    const filter = { type: "unit" as const, atEventBattlefield: true as const };
+    expect(objectsMatching(state, filter, ctx())).toEqual([]);
+    expect(objectsMatching(state, filter, ctx({ eventBattlefield: bf0 }))).toEqual(here);
+    expect(objectsMatching(state, filter, ctx({ eventBattlefield: bf1 }))).toEqual(
+      state.battlefields[1]!.units,
+    );
+    // A unit in a base is at no battlefield.
+    expect(state.players.p1.base).toEqual([p1[2]]);
+    expect(matchesFilter(state, p1[2]!, filter, ctx({ eventBattlefield: bf0 }))).toBe(false);
+  });
+});
+
 describe("spells (355.9.a.2)", () => {
   it("{ type: spell } matches only a spell Finalized on the chain", () => {
     const state = buildState({ p1: { hand: ["a-spell", "a-reaction"] } });

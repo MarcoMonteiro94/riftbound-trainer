@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 8               | 8             |
+| unit        | 468   | 16              | 16            |
 | gear        | 107   | 0               | 0             |
 | spell       | 233   | 1               | 1             |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 0               | 0             |
-| legend      | 49    | 0               | 0             |
+| legend      | 49    | 2               | 2             |
 
 ## Registered steps
 
@@ -135,9 +135,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Angle Shot                           | spell       | Reaction                                | —                    | No     | —          |
 | Angler Beast                         | unit        | —                                       | —                    | No     | —          |
 | Anivia - Primal                      | unit        | —                                       | —                    | No     | —          |
-| Annie - Dark Child                   | legend      | —                                       | —                    | No     | —          |
+| Annie - Dark Child                   | legend      | —                                       | —                    | Yes    | Pass       |
 | Annie - Fiery                        | unit        | —                                       | —                    | Yes    | Pass       |
-| Annie - Stubborn                     | unit        | —                                       | —                    | No     | —          |
+| Annie - Stubborn                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Aphelios - Exalted                   | unit        | —                                       | —                    | No     | —          |
 | Applied Researchers                  | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Apprentice Mage                      | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -250,7 +250,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Corrupted Dragon                     | unit        | —                                       | —                    | No     | —          |
 | Counter Strike                       | spell       | Reaction                                | —                    | No     | —          |
 | Covert Informant                     | unit        | Empower, Empowered                      | —                    | No     | —          |
-| Crackshot Corsair                    | unit        | —                                       | —                    | No     | —          |
+| Crackshot Corsair                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Crescent Guardian                    | unit        | —                                       | —                    | No     | —          |
 | Crescent Strike                      | spell       | Action                                  | —                    | No     | —          |
 | Crimson Pigeons                      | unit        | —                                       | —                    | No     | —          |
@@ -321,7 +321,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Draven - Vanquisher                  | unit        | —                                       | —                    | No     | —          |
 | Dredge Up                            | spell       | Flow                                    | —                    | No     | —          |
 | Dropboarder                          | unit        | —                                       | —                    | No     | —          |
-| Dune Drake                           | unit        | —                                       | —                    | No     | —          |
+| Dune Drake                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Dune Surfer                          | unit        | —                                       | —                    | No     | —          |
 | Dunebreaker                          | unit        | —                                       | —                    | No     | —          |
 | Dusk Rose Lab                        | battlefield | —                                       | —                    | No     | —          |
@@ -373,7 +373,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Fiora - Victorious                   | unit        | —                                       | —                    | No     | —          |
 | Fiora - Worthy                       | unit        | —                                       | —                    | No     | —          |
 | Firestorm                            | spell       | —                                       | —                    | No     | —          |
-| First Mate                           | unit        | —                                       | —                    | No     | —          |
+| First Mate                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Fizz - Trickster                     | unit        | —                                       | —                    | No     | —          |
 | Flame Chompers                       | unit        | —                                       | —                    | No     | —          |
 | Flash                                | spell       | Reaction                                | —                    | No     | —          |
@@ -406,7 +406,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Garbage Grabber                      | gear        | —                                       | —                    | No     | —          |
 | Gardens of Becoming                  | battlefield | —                                       | —                    | No     | —          |
 | Garen - Commander                    | unit        | —                                       | —                    | Yes    | Pass       |
-| Garen - Might of Demacia             | legend      | —                                       | —                    | No     | —          |
+| Garen - Might of Demacia             | legend      | —                                       | —                    | Yes    | Pass       |
 | Garen - Rugged                       | unit        | Assault 2, Shield 2                     | —                    | Yes    | Pass       |
 | Gearhead                             | unit        | Accelerate                              | —                    | No     | —          |
 | Gem Jammer                           | unit        | —                                       | —                    | No     | —          |
@@ -568,7 +568,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lux - Illuminated                    | unit        | —                                       | —                    | No     | —          |
 | Lux - Lady of Luminosity             | legend      | —                                       | —                    | No     | —          |
 | Machine Evangel                      | unit        | Deathknell                              | —                    | No     | —          |
-| Maddened Marauder                    | unit        | Tank                                    | —                    | No     | —          |
+| Maddened Marauder                    | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Maduli the Gatekeeper                | unit        | —                                       | —                    | No     | —          |
 | Mageseeker Investigator              | unit        | —                                       | —                    | No     | —          |
 | Mageseeker Warden                    | unit        | —                                       | —                    | No     | —          |
@@ -618,7 +618,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mournful Witness                     | unit        | Empowered                               | —                    | No     | —          |
 | Mushroom Pouch                       | gear        | —                                       | —                    | No     | —          |
 | Mutated Mouser                       | unit        | Shield 2, Tank                          | —                    | No     | —          |
-| Mystic Poro                          | unit        | Vision                                  | —                    | No     | —          |
+| Mystic Poro                          | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Mystic Reversal                      | spell       | Reaction                                | —                    | No     | —          |
 | Mystic Vortex                        | battlefield | —                                       | —                    | No     | —          |
 | Nami - Headstrong                    | unit        | —                                       | —                    | No     | —          |
@@ -919,7 +919,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Thrill of the Hunt                   | spell       | Reaction                                | —                    | No     | —          |
 | Thwonk!                              | spell       | Action, Repeat                          | —                    | No     | —          |
 | Tianna Crownguard                    | unit        | Deflect                                 | —                    | No     | —          |
-| Tibbers                              | unit        | —                                       | —                    | No     | —          |
+| Tibbers                              | unit        | —                                       | —                    | Yes    | Pass       |
 | Tideturner                           | unit        | Hidden                                  | —                    | No     | —          |
 | Time Warp                            | spell       | —                                       | —                    | No     | —          |
 | Tomb-Raider Barbara                  | unit        | —                                       | —                    | No     | —          |
@@ -928,7 +928,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Towering Combatant                   | unit        | Shield 2, Tank                          | —                    | No     | —          |
 | Towering Pairofant                   | unit        | Assault                                 | —                    | No     | —          |
 | Trapping Grounds                     | battlefield | —                                       | —                    | No     | —          |
-| Traveling Merchant                   | unit        | —                                       | —                    | No     | —          |
+| Traveling Merchant                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Treasure Hoard                       | battlefield | —                                       | —                    | No     | —          |
 | Treasure Hunter                      | unit        | —                                       | —                    | No     | —          |
 | Treasure Trove                       | gear        | —                                       | —                    | No     | —          |

@@ -77,13 +77,15 @@ describe("full-board preview", () => {
     // Buff (+1, layer 4) and a granted keyword plus +2 this turn (layers 3 and 4).
     expect(byName(held!.yourUnits, "Pouty Poro").might).toEqual({ printed: 2, effective: 3 });
     expect(byName(held!.yourUnits, "Pouty Poro").label).toBe("Pouty Poro, 3 Might, buffed");
-    expect(byName(held!.yourUnits, "Mystic Poro").label).toBe("Mystic Poro, 4 Might, Assault 2");
+    expect(byName(held!.yourUnits, "Mystic Poro").label).toBe(
+      "Mystic Poro, 4 Might, Vision, Assault 2",
+    );
     expect(held!.opponentUnits).toEqual([]);
 
     expect(contested!.status).toBe("contested");
     expect(contested!.statusText).toBe("Contested by you · Controlled by the opponent");
     expect(contested!.yourUnits.map((u) => u.label)).toEqual([
-      "Maddened Marauder, 4 Might, 1 damage",
+      "Maddened Marauder, 4 Might, 1 damage, Tank",
     ]);
     expect(contested!.opponentUnits.map((u) => u.label)).toEqual([
       "Garen - Rugged, 5 Might, Assault 2, Shield 2",
