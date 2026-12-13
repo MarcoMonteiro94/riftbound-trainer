@@ -83,7 +83,11 @@ export interface DecisionKind<A = unknown> {
    * whose options describe the choice (a damage split) offers a sample of its
    * legal answers instead.
    */
-  readonly candidates?: (state: GameState, decision: PendingDecision) => readonly A[];
+  readonly candidates?: (
+    state: GameState,
+    decision: PendingDecision,
+    defs?: CardDefinitionMap,
+  ) => readonly A[];
 }
 
 /** The kind named `name` in `rules`; an unknown one is an engine bug. */

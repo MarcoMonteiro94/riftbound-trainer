@@ -109,7 +109,9 @@ export type PlayLocation = z.infer<typeof playLocationSchema>;
  * is a unit's Location (355.2.a; the Base when omitted). `payWith` lists the
  * Add abilities (a rune's, or any source's with the right timing) activated,
  * in order, while paying the cost (357.1.a, 430.3) before the pool is
- * debited.
+ * debited. A card with [Accelerate], [Repeat] or [Show Off] asks its optional
+ * choices as `yesNo` decisions (355.1.a); a "yes" that adds a cost is paid by
+ * the `decide` that answers it, so `payWith` then is not used (`optional-keywords.ts`).
  */
 export const playCardIntent = z.object({
   ...base,

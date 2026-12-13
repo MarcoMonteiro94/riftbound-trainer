@@ -857,6 +857,11 @@ export interface PendingTrigger {
    * card being played is Finalized, and then names the card where it went.
    */
   readonly afterItem?: ChainItemId;
+  /**
+   * What the play of the card bound that its Play Effects read: the objects a
+   * [Show Off] picked (`showedOff`, 832.1.c.1).
+   */
+  readonly bindings?: Readonly<Record<string, readonly CardInstanceId[]>>;
   /** A Delayed Trigger (391.2): what it runs, since no printed ability names it. */
   readonly delayed?: DelayedTriggerData;
 }

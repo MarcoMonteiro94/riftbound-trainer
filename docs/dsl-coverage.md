@@ -43,7 +43,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 2               | 2             |
 | gear        | 107   | 0               | 0             |
-| spell       | 233   | 0               | 0             |
+| spell       | 233   | 1               | 1             |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 0               | 0             |
 | legend      | 49    | 0               | 0             |
@@ -85,6 +85,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `ready`
 - `recall`
 - `recycle`
+- `remakeChoices`
 - `removeCounter`
 - `returnToHand`
 - `reveal`
@@ -281,7 +282,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Defiant Dance                        | spell       | Reaction                                | —                    | No     | —          |
 | Defy                                 | spell       | Reaction                                | —                    | No     | —          |
 | Demacian Diplomat                    | unit        | —                                       | —                    | No     | —          |
-| Desert's Call                        | spell       | Repeat                                  | —                    | No     | —          |
+| Desert's Call                        | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Determined Sentry                    | unit        | —                                       | —                    | No     | —          |
 | Detonate                             | spell       | —                                       | —                    | No     | —          |
 | Diana - Lunari                       | unit        | —                                       | —                    | No     | —          |

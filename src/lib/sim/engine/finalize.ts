@@ -22,7 +22,7 @@
 
 import { current, produce, type Draft } from "immer";
 import { pushPending, type EngineRules, type NewChainItem } from "./chain";
-import { askDecision, type DecisionRequest } from "./decision-kinds";
+import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
 import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
 import { payCost } from "./runes";
 import type {
@@ -233,8 +233,11 @@ export function runFinalization(
     choose: (key, seat, choice) => {
       const given = request.answers?.[key];
       if (given !== undefined) {
-        if (!answers(choice, given)) {
-          const code = choice.kind === "chooseMode" ? "invalid_intent" : "invalid_target";
+        if (!answers(choice, given, draft as GameState, baseEnv.defs)) {
+          const code =
+            choice.kind === "chooseMode" || choice.kind === "yesNo"
+              ? "invalid_intent"
+              : "invalid_target";
           return baseEnv.reject(code, `Not a legal choice for ${key}`);
         }
         return given;
@@ -277,8 +280,17 @@ function soleChoice(request: DecisionRequest): DecisionValue | undefined {
   return request.min === request.options.length ? [...request.options] : undefined;
 }
 
-/** Whether `value` is a legal answer to `request` (step 2 asks `chooseObjects` and `chooseMode`). */
-function answers(request: DecisionRequest, value: DecisionValue): boolean {
+/**
+ * Whether `value` is a legal answer to `request` (step 2 asks `chooseObjects`,
+ * `chooseMode` and, for the optional keywords, `yesNo`).
+ */
+function answers(
+  request: DecisionRequest,
+  value: DecisionValue,
+  state: GameState,
+  defs: CardDefinitionMap,
+): boolean {
+  if (request.kind === "yesNo") return value === false || (value === true && request.yesViable);
   if (!Array.isArray(value)) return false;
   const ids = value as unknown[];
   const strings = ids.every((id) => typeof id === "string");
@@ -298,7 +310,9 @@ function answers(request: DecisionRequest, value: DecisionValue): boolean {
     ids.length >= request.min &&
     ids.length <= request.max &&
     new Set(ids).size === ids.length &&
-    ids.every((id) => request.options.includes(id as string))
+    ids.every((id) => request.options.includes(id as string)) &&
+    // [Show Off], 832.1.c: "with different names".
+    (request.distinctNames !== true || haveDistinctNames(state, defs, ids as string[]))
   );
 }
 

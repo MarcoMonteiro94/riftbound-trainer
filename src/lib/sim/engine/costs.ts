@@ -39,6 +39,7 @@ import type { EngineRules } from "./chain";
 import type { CostHook } from "./finalize";
 import { keywordValue } from "./keywords";
 import { mightForReference, type EffectProvider } from "./layers";
+import { keywordCostEffects } from "./optional-keywords";
 import type {
   CardDefinitionMap,
   CardInstanceId,
@@ -429,7 +430,11 @@ export const costModifiersHook: CostHook = (state, item, cost, env) => {
     state,
     item,
     { baseCost: cost, optionalPaid: optionalPaidOf(item) },
-    activeEffects(state, env.defs, providers),
+    // 356.2.b: the optional additional costs of [Accelerate] and [Repeat] (`optional-keywords.ts`).
+    [
+      ...activeEffects(state, env.defs, providers),
+      ...keywordCostEffects(state, item, env.defs, providers),
+    ],
     { defs: env.defs, providers },
   );
   return { energy: total.energy, power: total.power };

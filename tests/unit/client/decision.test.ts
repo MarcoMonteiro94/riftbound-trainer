@@ -47,6 +47,19 @@ describe("decision helpers", () => {
     ).toBe("Pay 1 Power of any domain to use this optional effect?");
   });
 
+  it("yesNo names the keyword of an optional additional cost and the total it pays", () => {
+    expect(
+      yesNoQuestion(
+        decision("yesNo", {
+          keyword: "accelerate",
+          cost: { energy: 6, power: ["C"] },
+          domains: ["fury"],
+        }),
+      ),
+    ).toBe("Pay 6 Energy and 1 Fury Power in total to use Accelerate?");
+    expect(yesNoQuestion(decision("yesNo", { keyword: "showOff" }))).toBe("Use Show Off?");
+  });
+
   it("chooseMode bounds: pick, an optional min, repeat", () => {
     expect(modeBounds(decision("chooseMode", { pick: 1 }))).toEqual({
       min: 1,

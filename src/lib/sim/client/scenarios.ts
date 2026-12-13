@@ -35,6 +35,19 @@ const MAIN_THREE_RUNES: GameConfigInput = {
   },
 };
 
+/** `MAIN_THREE_RUNES` with only Calm runes, so p2's Calm [C] of Accelerate is payable on turn 2. */
+const ACCELERATE: GameConfigInput = {
+  ...MAIN_THREE_RUNES,
+  players: {
+    p1: DECK_B,
+    p2: {
+      ...DECK_A,
+      mainDeck: DECK_A.mainDeck.map((id) => (id === "a-unit-1" ? "a-unit-6" : id)),
+      runeDeck: DECK_A.runeDeck.map(() => "a-rune-calm"),
+    },
+  },
+};
+
 const NOXUS_HOPEFUL = toCardDefinition(findCatalogCard("Noxus Hopeful")!);
 const LEGION_DISCOUNT: GameConfigInput = {
   ...MAIN_THREE_RUNES,
@@ -149,6 +162,7 @@ export const SCENARIO_IDS = [
   "champion-ready",
   "decision-yes-no",
   "replacement-enter-ready",
+  "accelerate",
   "decision-choose-mode",
   "decision-choose-number",
   "decision-fallback",
@@ -284,6 +298,16 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
     },
     intents: KEEP_BOTH_AND_START,
+  },
+  accelerate: {
+    description: "Your Main Phase of turn 2: 3 Calm runes and a-unit-2 (cost 2) with [Accelerate].",
+    config: ACCELERATE,
+    viewer: "p2",
+    defs: {
+      ...DECK_DEFS,
+      "a-unit-2": { ...DECK_DEFS["a-unit-2"]!, keywords: [{ id: "accelerate" }] },
+    },
+    intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
   },
   "decision-yes-no": decisionScenario(
     "p1's spell resolves and asks: you may draw 1 (yesNo).",

@@ -81,6 +81,7 @@ import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
+import { SHOW_OFF_BINDING } from "./keyword";
 import { KEYWORD_TRIGGER_EVENTS, keywordAbilitiesOf, TRIGGERED_KEYWORDS } from "./keyword-triggers";
 import { delayedEvalContext, delayedTriggers, removeDelayed, settleFreshDelayed } from "./delayed";
 import { abilityUses, isInactive, markAbilityUsed } from "./passives";
@@ -460,6 +461,24 @@ function isPlayEffect(ability: TriggeredAbility): boolean {
   return ability.trigger.event === "cardPlayed" && ability.trigger.filter?.self === true;
 }
 
+/**
+ * 832.1.c.1: the objects a [Show Off] picked as the card was played, for the
+ * Play Effects of that card (they read them as `showedOff`).
+ */
+function playBindings(
+  state: GameState,
+  playedAs: ChainItemId | undefined,
+): Pick<PendingTrigger, "bindings"> | Record<string, never> {
+  if (playedAs === undefined) return {};
+  const bindings = state.chain.items.find((item) => item.id === playedAs)?.frame?.bindings;
+  if (bindings === undefined) return {};
+  const shown = Object.entries(bindings).filter(
+    (entry): entry is [string, readonly CardInstanceId[]] =>
+      entry[0].startsWith(SHOW_OFF_BINDING) && typeof entry[1] !== "number",
+  );
+  return shown.length === 0 ? {} : { bindings: Object.fromEntries(shown) };
+}
+
 /** Within its limit (383.3.e, 386.3), counting what triggered earlier in this batch. */
 function withinLimit(
   ability: TriggeredAbility,
@@ -544,6 +563,7 @@ export function collectTriggers(
           abilityId: ability.id,
           ...(printed.includes(ability) ? {} : { ability }),
           ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
+          ...playBindings(state, source.playedAs),
         });
       }
     }
@@ -684,7 +704,7 @@ function putTriggerOnChain(
   const frame: ExecutorFrame = {
     source: trigger.sourceId,
     controller: trigger.controller,
-    bindings: {},
+    bindings: { ...trigger.bindings },
     targets: {},
     modes: [],
   };
