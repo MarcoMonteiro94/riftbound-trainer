@@ -16,6 +16,7 @@
  * a lost position is a training tool, giving up is not a move.
  */
 
+import { botInput, botRng, type BotInput } from "@/lib/sim/ai";
 import {
   applyIntent,
   checkIntent,
@@ -65,6 +66,20 @@ export type DispatchResult =
 
 export type MatchListener = () => void;
 
+/** A bot que joga um assento: o runner pede a jogada (de forma assíncrona). */
+export interface BotRunnerLike {
+  choose(input: BotInput): Promise<IntentInput>;
+  cancel(): void;
+}
+
+export interface AttachBotOptions {
+  /**
+   * Seed dos rngs do bot (`botRng`), à parte da seed da partida. O padrão é
+   * sorteado aqui (o client pode; `ai` não); passe um valor para reproduzir.
+   */
+  readonly botSeed?: number;
+}
+
 export interface MatchController {
   readonly viewer: Seat;
   /** The card definitions and rules the match runs with, for UI previews (cost, payment). */
@@ -89,6 +104,17 @@ export interface MatchController {
   redo(): boolean;
   canUndo(): boolean;
   canRedo(): boolean;
+  /**
+   * Faz `runner` jogar `seat`: sempre que o assento tem Priority ou uma decisão,
+   * pede a jogada e a despacha. Qualquer mudança de estado (undo, redo, um
+   * intent do jogador) cancela o pedido em andamento e descarta a resposta que
+   * chegar depois. Devolve o detach.
+   */
+  attachBot(seat: Seat, runner: BotRunnerLike, options?: AttachBotOptions): () => void;
+  /** Há um pedido de jogada em andamento. */
+  isBotThinking(): boolean;
+  /** O último erro de um bot (rejeição, intent ilegal) ou `null`; limpa na próxima mudança de estado. */
+  getBotError(): Error | null;
   /** Increases on every change: a snapshot key for `useSyncExternalStore`. */
   getVersion(): number;
   /** Called after every change; returns the unsubscribe. */
@@ -123,6 +149,73 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   let views = new Map<Seat, GameState>();
   const listeners = new Set<MatchListener>();
 
+  interface BotSlot {
+    readonly runner: BotRunnerLike;
+    readonly botSeed: number;
+    /** O token do pedido em andamento; mudar/limpar descarta a resposta. */
+    pending: number | null;
+  }
+  const bots = new Map<Seat, BotSlot>();
+  let requestCounter = 0;
+  let botError: Error | null = null;
+
+  const notify = () => {
+    version += 1;
+    for (const listener of [...listeners]) listener();
+  };
+
+  /** Cancela todo pedido em andamento: o estado mudou por fora do bot. */
+  const cancelBots = () => {
+    for (const slot of bots.values()) {
+      if (slot.pending === null) continue;
+      slot.pending = null;
+      slot.runner.cancel();
+    }
+  };
+
+  const failBot = (error: unknown) => {
+    botError = error instanceof Error ? error : new Error(String(error));
+    notify();
+  };
+
+  const askBot = (seat: Seat, slot: BotSlot) => {
+    const legal = legalIntents(state, seat, defs, rules);
+    if (!legal.some((intent) => intent.type !== "concede")) return;
+    const token = ++requestCounter;
+    slot.pending = token;
+    const input = botInput(state, seat, defs, {
+      rng: botRng(slot.botSeed, seat, state.seq),
+      rules,
+      legal,
+    });
+    slot.runner.choose(input).then(
+      (intent) => {
+        if (slot.pending !== token) return;
+        slot.pending = null;
+        if (intent.seat !== seat) {
+          failBot(new Error(`The ${seat} bot answered for ${intent.seat}.`));
+          return;
+        }
+        const result = controller.dispatch(intent);
+        if (!result.ok)
+          failBot(new Error(`The ${seat} bot chose an illegal move: ${result.error.message}`));
+      },
+      (error) => {
+        if (slot.pending !== token) return;
+        slot.pending = null;
+        failBot(error);
+      },
+    );
+  };
+
+  /** Pede a jogada a cada bot cujo assento tem algo a fazer e ainda não perguntou. */
+  const askBots = () => {
+    if (state.status.kind === "finished") return;
+    for (const [seat, slot] of bots) {
+      if (slot.pending === null) askBot(seat, slot);
+    }
+  };
+
   const commit = (
     next: GameState,
     nextLog: readonly LogEntry[],
@@ -132,8 +225,10 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     log = nextLog;
     events = nextEvents;
     views = new Map();
-    version += 1;
-    for (const listener of [...listeners]) listener();
+    botError = null;
+    cancelBots();
+    notify();
+    askBots();
   };
 
   /** The log index of the viewer's last undoable intent, or -1. */
@@ -145,7 +240,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     return -1;
   };
 
-  return {
+  const controller: MatchController = {
     viewer,
     defs,
     rules,
@@ -216,6 +311,26 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     },
     canUndo: () => undoPoint() >= 0,
     canRedo: () => redoStack.length > 0,
+    attachBot(seat, runner, attachOptions = {}) {
+      bots.get(seat)?.runner.cancel();
+      const slot: BotSlot = {
+        runner,
+        botSeed: attachOptions.botSeed ?? Math.floor(Math.random() * 0x100000000),
+        pending: null,
+      };
+      bots.set(seat, slot);
+      askBots();
+      return () => {
+        if (bots.get(seat) !== slot) return;
+        bots.delete(seat);
+        if (slot.pending !== null) {
+          slot.pending = null;
+          runner.cancel();
+        }
+      };
+    },
+    isBotThinking: () => [...bots.values()].some((slot) => slot.pending !== null),
+    getBotError: () => botError,
     getVersion: () => version,
     subscribe(listener) {
       listeners.add(listener);
@@ -224,4 +339,5 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       };
     },
   };
+  return controller;
 }

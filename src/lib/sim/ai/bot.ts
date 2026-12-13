@@ -74,6 +74,16 @@ export interface BotInputOptions {
   readonly legal?: readonly IntentInput[];
 }
 
+/** The definitions of the cards a `view` shows (hidden placeholders have none). */
+export function visibleDefs(view: GameState, defs: CardDefinitionMap): CardDefinitionMap {
+  const visible: Record<string, CardDefinition> = {};
+  for (const card of Object.values(view.cards)) {
+    const def = defs[card.defId];
+    if (card.defId !== HIDDEN_DEF_ID && def) visible[card.defId] = def;
+  }
+  return visible;
+}
+
 /** What the host hands a bot for `seat` on the full `state`. */
 export function botInput(
   state: GameState,
@@ -83,16 +93,11 @@ export function botInput(
 ): BotInput {
   const rules = options.rules ?? DEFAULT_RULES;
   const view = projectState(state, seat);
-  const visible: Record<string, CardDefinition> = {};
-  for (const card of Object.values(view.cards)) {
-    const def = defs[card.defId];
-    if (card.defId !== HIDDEN_DEF_ID && def) visible[card.defId] = def;
-  }
   return {
     view,
     seat,
     legal: options.legal ?? legalIntents(state, seat, defs, rules),
-    defs: visible,
+    defs: visibleDefs(view, defs),
     rules,
     rng: options.rng,
   };

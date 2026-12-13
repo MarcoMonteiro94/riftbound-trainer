@@ -76,6 +76,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 ## Client (`src/lib/sim/client/`)
 
 - `match-controller.ts`: única porta da UI/bot/prática para o engine; guarda config + log de intents.
+- `bot-runner.ts` (`createBotRunner`: Web Worker com fallback síncrono), `bot-worker.ts` + `bot-worker-host.ts` (lado do worker), `bot-protocol.ts` (mensagens serializáveis, `BotLevel`); o controller usa `attachBot(seat, runner)`.
 - `src/lib/sim/client/react/match-context.tsx`: provider e hooks (`useSyncExternalStore`) sobre o controller.
 - `table-view.ts`, `combat.ts`, `derive.ts`, `decision.ts`: modelos de leitura planos a partir da projeção e dos intents legais (`decision.ts`: textos e resposta das decisões pendentes).
 - `auto-pay.ts`: escolhe como pagar um custo sem perguntar ao jogador.
