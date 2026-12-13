@@ -1,0 +1,176 @@
+/* Card tile and rules-text symbols; roles from tokens.css only. */
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--tile-tone);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  overflow-wrap: anywhere;
+  /* Off-screen tiles skip layout and paint: keeps long lists cheap on phones. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
+
+@media (hover: hover) {
+  .tile:hover {
+    border-color: var(--color-border-hover);
+    border-left-color: var(--tile-tone);
+  }
+}
+
+.tileHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tileName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: var(--leading-title);
+}
+
+.cost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  min-width: 28px;
+  box-sizing: border-box;
+  justify-content: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.power {
+  color: var(--color-primary);
+  font-size: var(--text-caption);
+  letter-spacing: -0.1em;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.might {
+  font-family: var(--font-display);
+  color: var(--color-text);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.domain,
+.keyword {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.domain {
+  border: 1px solid var(--chip-tone);
+  color: var(--color-text);
+}
+
+.keyword {
+  background-color: var(--color-fill-1);
+  color: var(--color-text-muted);
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.rulesItem {
+  padding-left: var(--space-2);
+}
+
+.term {
+  font-weight: 600;
+}
+
+.actions {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+/* Symbols inline with the text. */
+.sym {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin: 0 1px;
+  box-sizing: border-box;
+  vertical-align: -0.25em;
+  border-radius: var(--radius-full);
+  font-size: var(--text-caption);
+  line-height: 1;
+}
+
+.symEnergy {
+  background-color: var(--color-fill-2);
+  border: 1px solid var(--color-border-hover);
+  font-family: var(--font-mono);
+}
+
+.symRune {
+  width: 0.9em;
+  height: 0.9em;
+  background-color: var(--sym-tone);
+}
+
+.symRainbow {
+  background: conic-gradient(
+    var(--color-domain-fury),
+    var(--color-domain-body),
+    var(--color-domain-order),
+    var(--color-domain-calm),
+    var(--color-domain-mind),
+    var(--color-domain-chaos),
+    var(--color-domain-fury)
+  );
+}
+
+.symMight,
+.symExhaust {
+  width: auto;
+  height: auto;
+  color: var(--color-primary);
+  font-size: var(--text-small);
+}
+
+.symArrow {
+  color: var(--color-primary);
+  margin: 0 2px;
+}
