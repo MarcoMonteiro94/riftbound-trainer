@@ -104,6 +104,20 @@ jobs:
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
+      # The deck editor specs save to this Postgres.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -113,6 +127,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm db:migrate
       # Playwright serves this production build on port 3100 (playwright.config.ts).
       - run: pnpm build
       # Runs both Playwright projects: desktop (1440x900) and mobile (390x844, touch).

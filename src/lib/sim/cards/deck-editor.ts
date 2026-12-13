@@ -1,0 +1,241 @@
+/**
+ * Deck editor operations: pure functions over `DeckList` and the catalog.
+ * The editor UI (`/decks`) calls these; `validateDeck` stays the single
+ * judge of legality. Here live the rules of *adding* a card: what the picker
+ * offers (legend, champion, domain identity) and why an add is blocked.
+ *
+ * Player-facing strings are in English. Lists stay sorted by name so a saved
+ * deck read back from the database equals the list in memory.
+ */
+
+import { DUEL_BATTLEFIELDS_PER_PLAYER, RUNE_DECK_SIZE, type Domain } from "@/lib/sim/engine";
+import type { CatalogCard } from "./catalog-schema";
+import {
+  legendChampionTags,
+  MAX_COPIES,
+  MAX_SIGNATURES,
+  MIN_MAIN_DECK_SIZE,
+  type DeckList,
+  type DeckListEntry,
+} from "./deck-list";
+
+export { MAX_COPIES, MAX_SIGNATURES, MIN_MAIN_DECK_SIZE };
+export const RUNE_COUNT = RUNE_DECK_SIZE;
+export const BATTLEFIELD_COUNT = DUEL_BATTLEFIELDS_PER_PLAYER;
+/** The cost curve groups every cost from here up in one bar. */
+export const CURVE_MAX_COST = 7;
+
+const MAIN_DECK_TYPES: ReadonlySet<CatalogCard["type"]> = new Set(["unit", "gear", "spell"]);
+
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
+const sum = (entries: readonly DeckListEntry[]) => entries.reduce((n, e) => n + e.count, 0);
+
+export const emptyDeckList = (): DeckList => ({
+  legend: "",
+  champion: "",
+  mainDeck: [],
+  runes: [],
+  battlefields: [],
+});
+
+/** A card fits a domain identity when all its domains are in it; colorless fits any (103.2.b.3–5). */
+export function fitsIdentity(card: CatalogCard, legend: CatalogCard | undefined): boolean {
+  if (legend === undefined) return false;
+  const identity = new Set<Domain>(legend.domains);
+  return card.domains.every((d) => identity.has(d));
+}
+
+const hasChampionTag = (card: CatalogCard, legend: CatalogCard) => {
+  const tags = legendChampionTags(legend);
+  return card.tags.some((tag) => tags.includes(tag));
+};
+
+export const findLegend = (list: DeckList, catalog: readonly CatalogCard[]) =>
+  catalog.find((card) => card.type === "legend" && card.name === list.legend);
+
+/** Every Legend of the catalog, by name. */
+export const legendOptions = (catalog: readonly CatalogCard[]): CatalogCard[] =>
+  catalog.filter((card) => card.type === "legend").sort(byName);
+
+/** Champion units that can be the Chosen Champion of the legend (103.3.a.2). */
+export function championOptions(
+  catalog: readonly CatalogCard[],
+  legend: CatalogCard | undefined,
+): CatalogCard[] {
+  if (legend === undefined) return [];
+  return catalog
+    .filter(
+      (card) =>
+        card.type === "unit" &&
+        card.supertype === "champion" &&
+        hasChampionTag(card, legend) &&
+        fitsIdentity(card, legend),
+    )
+    .sort(byName);
+}
+
+/** What the picker offers for each slot: the catalog filtered by domain identity. */
+export type DeckSlotKind = "main" | "rune" | "battlefield";
+
+export function candidatesFor(
+  catalog: readonly CatalogCard[],
+  legend: CatalogCard | undefined,
+  slot: DeckSlotKind,
+): CatalogCard[] {
+  if (legend === undefined) return [];
+  return catalog.filter((card) => {
+    if (!fitsIdentity(card, legend)) return false;
+    if (slot === "rune") return card.type === "rune";
+    if (slot === "battlefield") return card.type === "battlefield";
+    if (!MAIN_DECK_TYPES.has(card.type) || card.supertype === "token") return false;
+    return card.supertype !== "signature" || hasChampionTag(card, legend);
+  });
+}
+
+/** Copies of a name in the Main Deck, the Chosen Champion included (103.3.b.1). */
+export function copiesInMainDeck(list: DeckList, name: string): number {
+  const listed = list.mainDeck.find((entry) => entry.name === name)?.count ?? 0;
+  return listed + (list.champion === name ? 1 : 0);
+}
+
+const signaturesIn = (list: DeckList, catalog: readonly CatalogCard[]) =>
+  list.mainDeck.reduce(
+    (n, { name, count }) =>
+      n + (catalog.find((c) => c.name === name)?.supertype === "signature" ? count : 0),
+    0,
+  );
+
+/** Why a card cannot be added to its slot now, or `null` when it can. */
+export function addBlockReason(
+  list: DeckList,
+  card: CatalogCard,
+  slot: DeckSlotKind,
+  catalog: readonly CatalogCard[],
+): string | null {
+  const legend = findLegend(list, catalog);
+  if (legend === undefined) return "Choose a Legend first: it sets which cards the deck can use.";
+  if (!fitsIdentity(card, legend))
+    return `${card.name} is outside ${legend.name}'s domain identity.`;
+  if (slot === "rune") {
+    if (card.type !== "rune") return `${card.name} is not a Rune.`;
+    return sum(list.runes) >= RUNE_COUNT
+      ? `The Rune Deck is full: it holds exactly ${RUNE_COUNT} runes. Remove one first.`
+      : null;
+  }
+  if (slot === "battlefield") {
+    if (card.type !== "battlefield") return `${card.name} is not a Battlefield.`;
+    if (list.battlefields.includes(card.name))
+      return `${card.name} is already in the deck: Battlefields must have different names.`;
+    return list.battlefields.length >= BATTLEFIELD_COUNT
+      ? `The deck is full: it holds exactly ${BATTLEFIELD_COUNT} Battlefields. Remove one first.`
+      : null;
+  }
+  if (!MAIN_DECK_TYPES.has(card.type) || card.supertype === "token")
+    return `${card.name} cannot go in the Main Deck: only Units, Gear and Spells can.`;
+  const copies = copiesInMainDeck(list, card.name);
+  if (copies >= MAX_COPIES) {
+    const champion = list.champion === card.name ? " The Chosen Champion counts as one." : "";
+    return `Can't add another ${card.name}: a deck holds at most ${MAX_COPIES} copies of a card.${champion}`;
+  }
+  if (card.supertype === "signature") {
+    if (!hasChampionTag(card, legend))
+      return `${card.name} is a Signature card of another champion.`;
+    if (signaturesIn(list, catalog) >= MAX_SIGNATURES)
+      return `Can't add ${card.name}: a deck holds at most ${MAX_SIGNATURES} Signature cards.`;
+  }
+  return null;
+}
+
+function adjust(entries: readonly DeckListEntry[], name: string, delta: number): DeckListEntry[] {
+  const found = entries.find((e) => e.name === name);
+  const count = (found?.count ?? 0) + delta;
+  const rest = entries.filter((e) => e.name !== name);
+  return [...rest, ...(count > 0 ? [{ name, count }] : [])].sort(byName);
+}
+
+/** Adds one copy; the list comes back unchanged when `addBlockReason` blocks it. */
+export function addCard(
+  list: DeckList,
+  card: CatalogCard,
+  slot: DeckSlotKind,
+  catalog: readonly CatalogCard[],
+): DeckList {
+  if (addBlockReason(list, card, slot, catalog) !== null) return list;
+  if (slot === "battlefield")
+    return { ...list, battlefields: [...list.battlefields, card.name].sort() };
+  if (slot === "rune") return { ...list, runes: adjust(list.runes, card.name, 1) };
+  return { ...list, mainDeck: adjust(list.mainDeck, card.name, 1) };
+}
+
+/** Removes one copy (a no-op when there is none). */
+export function removeCard(list: DeckList, name: string, slot: DeckSlotKind): DeckList {
+  if (slot === "battlefield")
+    return { ...list, battlefields: list.battlefields.filter((n) => n !== name) };
+  if (slot === "rune") return { ...list, runes: adjust(list.runes, name, -1) };
+  return { ...list, mainDeck: adjust(list.mainDeck, name, -1) };
+}
+
+/**
+ * Picks the Legend. Cards outside the new domain identity and a champion that
+ * no longer fits are dropped; the rest stays.
+ */
+export function setLegend(
+  list: DeckList,
+  legendName: string,
+  catalog: readonly CatalogCard[],
+): DeckList {
+  const legend = catalog.find((c) => c.type === "legend" && c.name === legendName);
+  if (legend === undefined) return list;
+  const keep = (name: string) => {
+    const card = catalog.find((c) => c.name === name);
+    return card !== undefined && fitsIdentity(card, legend);
+  };
+  const champion = championOptions(catalog, legend).some((c) => c.name === list.champion)
+    ? list.champion
+    : "";
+  return {
+    ...list,
+    legend: legend.name,
+    champion,
+    mainDeck: list.mainDeck.filter((e) => keep(e.name)),
+    runes: list.runes.filter((e) => keep(e.name)),
+    battlefields: list.battlefields.filter(keep),
+  };
+}
+
+export const setChampion = (list: DeckList, name: string): DeckList => ({
+  ...list,
+  champion: name,
+});
+
+export interface DeckCounts {
+  /** Main Deck size with the Chosen Champion (103.3). */
+  readonly main: number;
+  readonly runes: number;
+  readonly battlefields: number;
+}
+
+export function deckCounts(list: DeckList): DeckCounts {
+  return {
+    main: sum(list.mainDeck) + (list.champion === "" ? 0 : 1),
+    runes: sum(list.runes),
+    battlefields: list.battlefields.length,
+  };
+}
+
+/** Main Deck cards per Energy cost, 0 to `CURVE_MAX_COST` (the last bar is "7+"); costless cards are left out. */
+export function costCurve(list: DeckList, catalog: readonly CatalogCard[]): number[] {
+  const curve = Array.from<number>({ length: CURVE_MAX_COST + 1 }).fill(0);
+  const entries = [
+    ...list.mainDeck,
+    ...(list.champion === "" ? [] : [{ name: list.champion, count: 1 }]),
+  ];
+  for (const { name, count } of entries) {
+    const cost = catalog.find((c) => c.name === name)?.energyCost;
+    if (cost === null || cost === undefined) continue;
+    curve[Math.min(cost, CURVE_MAX_COST)]! += count;
+  }
+  return curve;
+}

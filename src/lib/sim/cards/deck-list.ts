@@ -1,7 +1,7 @@
 /**
  * A decklist by canonical catalog name (103), and the deck construction rules
  * as a pure function over the catalog: `validateDeck` lists every rule the
- * list breaks, with a pt-BR message, for the deck builder, the import and the
+ * list breaks, with an English message, for the deck builder, the import and the
  * start of a match.
  *
  * Rules: Core Rules rev. 2026-10-09, 103 (Deck Construction).
@@ -91,7 +91,7 @@ export type DeckIssueCode = (typeof DECK_ISSUE_CODES)[number];
 
 export interface DeckIssue {
   readonly code: DeckIssueCode;
-  /** pt-BR, for the deck builder. */
+  /** English, shown to the player by the deck builder. */
   readonly message: string;
   /** The canonical names involved, when the issue is about specific cards. */
   readonly cards?: readonly string[];
@@ -105,16 +105,16 @@ export interface ValidateDeckOptions {
 const MAIN_DECK_TYPES: ReadonlySet<CatalogCard["type"]> = new Set(["unit", "gear", "spell"]);
 
 const DOMAIN_NAMES: Readonly<Record<Domain, string>> = {
-  fury: "Fúria",
-  calm: "Calma",
-  mind: "Mente",
-  body: "Corpo",
-  chaos: "Caos",
-  order: "Ordem",
+  fury: "Fury",
+  calm: "Calm",
+  mind: "Mind",
+  body: "Body",
+  chaos: "Chaos",
+  order: "Order",
 };
 
 const domainList = (domains: readonly Domain[]) =>
-  domains.length === 0 ? "nenhum" : domains.map((domain) => DOMAIN_NAMES[domain]).join("/");
+  domains.length === 0 ? "none" : domains.map((domain) => DOMAIN_NAMES[domain]).join("/");
 
 const normalize = (text: string) => text.trim().toLocaleLowerCase("en-US");
 
@@ -177,12 +177,12 @@ export function validateDeck(
   const unknown = allNames.filter((name) => !byName.has(name));
   // unknown-card: every name must be a card of the catalog (102–103).
   if (unknown.length > 0)
-    report("unknown-card", `Cartas que não existem no catálogo: ${unknown.join(", ")}.`, unknown);
+    report("unknown-card", `Cards missing from the catalog: ${unknown.join(", ")}.`, unknown);
 
   const legendCard = byName.get(list.legend);
   // legend-type: the legend slot takes 1 Champion Legend (103.2).
   if (legendCard !== undefined && legendCard.type !== "legend")
-    report("legend-type", `${list.legend} não é uma Legend.`, [list.legend]);
+    report("legend-type", `${list.legend} is not a Legend.`, [list.legend]);
   const legend = legendCard?.type === "legend" ? legendCard : undefined;
   const identity = new Set<Domain>(legend?.domains ?? []);
   const championTags = legend === undefined ? [] : legendChampionTags(legend);
@@ -193,14 +193,14 @@ export function validateDeck(
     if (championCard.type !== "unit" || championCard.supertype !== "champion") {
       report(
         "champion-type",
-        `${list.champion} não é uma unidade campeã e não pode ser o Chosen Champion.`,
+        `${list.champion} is not a champion unit, so it cannot be the Chosen Champion.`,
         [list.champion],
       );
     } else if (legend !== undefined && !hasTag(championCard, championTags)) {
       // champion-tag: the Chosen Champion has the legend's champion tag (103.3.a.2).
       report(
         "champion-tag",
-        `${list.champion} não tem a tag de campeão da legend (${championTags.join(", ")}).`,
+        `${list.champion} lacks the Legend's champion tag (${championTags.join(", ")}).`,
         [list.champion],
       );
     }
@@ -211,7 +211,7 @@ export function validateDeck(
   if (mainDeckSize < MIN_MAIN_DECK_SIZE)
     report(
       "main-deck-size",
-      `O main deck tem ${mainDeckSize} cartas com o Chosen Champion; o mínimo é ${MIN_MAIN_DECK_SIZE}.`,
+      `The Main Deck has ${mainDeckSize} cards with the Chosen Champion; the minimum is ${MIN_MAIN_DECK_SIZE}.`,
     );
 
   // copy-limit: up to 3 copies of a name, the Chosen Champion included (103.3.b, 103.3.b.1).
@@ -221,7 +221,7 @@ export function validateDeck(
   if (overLimit.length > 0)
     report(
       "copy-limit",
-      `Mais de ${MAX_COPIES} cópias (contando o Chosen Champion): ${overLimit.join(", ")}.`,
+      `More than ${MAX_COPIES} copies (the Chosen Champion counts): ${overLimit.join(", ")}.`,
       overLimit,
     );
 
@@ -238,7 +238,7 @@ export function validateDeck(
     if (!MAIN_DECK_TYPES.has(card.type) || card.supertype === "token")
       report(
         "main-deck-type",
-        `${card.name} não pode ir no main deck (só unidades, equipamentos e feitiços).`,
+        `${card.name} cannot go in the Main Deck (only Units, Gear and Spells).`,
         [card.name],
       );
   }
@@ -250,18 +250,16 @@ export function validateDeck(
     const battlefieldCards = list.battlefields.flatMap((name) => byName.get(name) ?? []);
     for (const card of [...mainCards, ...battlefieldCards]) {
       if (card.type === "rune" || inIdentity(card, identity)) continue;
-      report(
-        "domain-identity",
-        `Cartas fora da identidade de domínio da legend (${identityText}).`,
-        [card.name],
-      );
+      report("domain-identity", `Cards outside the Legend's domain identity (${identityText}).`, [
+        card.name,
+      ]);
     }
 
     // rune-domain: runes are of the legend's domain identity (103.4.a.1).
     for (const { name } of list.runes) {
       const card = byName.get(name);
       if (card?.type === "rune" && !inIdentity(card, identity))
-        report("rune-domain", `Runas fora da identidade de domínio da legend (${identityText}).`, [
+        report("rune-domain", `Runes outside the Legend's domain identity (${identityText}).`, [
           name,
         ]);
     }
@@ -271,7 +269,7 @@ export function validateDeck(
       if (card.supertype === "signature" && !hasTag(card, championTags))
         report(
           "signature-tag",
-          `Signatures de outro campeão (a legend pede ${championTags.join(", ")}).`,
+          `Signature cards of another champion (the Legend asks for ${championTags.join(", ")}).`,
           [card.name],
         );
     }
@@ -286,7 +284,7 @@ export function validateDeck(
   if (signatureCount > MAX_SIGNATURES)
     report(
       "signature-limit",
-      `O deck tem ${signatureCount} Signatures; o máximo é ${MAX_SIGNATURES}.`,
+      `The deck has ${signatureCount} Signature cards; the maximum is ${MAX_SIGNATURES}.`,
       distinct(signatures.map((entry) => entry.name)),
     );
 
@@ -295,13 +293,13 @@ export function validateDeck(
   if (runeCount !== RUNE_DECK_SIZE)
     report(
       "rune-deck-size",
-      `O rune deck tem ${runeCount} runas; precisa de exatamente ${RUNE_DECK_SIZE}.`,
+      `The Rune Deck has ${runeCount} runes; it needs exactly ${RUNE_DECK_SIZE}.`,
     );
   // rune-type: the Rune Deck holds Rune cards (103.4.a).
   for (const { name } of list.runes) {
     const card = byName.get(name);
     if (card !== undefined && card.type !== "rune")
-      report("rune-type", `${name} não é uma runa e não pode ir no rune deck.`, [name]);
+      report("rune-type", `${name} is not a Rune, so it cannot go in the Rune Deck.`, [name]);
   }
 
   // battlefield-count: the mode of play sets the number; a Duel takes 3 (103.5.a, 487.4).
@@ -309,18 +307,18 @@ export function validateDeck(
   if (list.battlefields.length !== battlefieldCount)
     report(
       "battlefield-count",
-      `O deck tem ${list.battlefields.length} battlefields; o modo pede ${battlefieldCount}.`,
+      `The deck has ${list.battlefields.length} Battlefields; the mode asks for ${battlefieldCount}.`,
     );
   // battlefield-type: battlefield slots hold Battlefield cards (103.5).
   for (const name of list.battlefields) {
     const card = byName.get(name);
     if (card !== undefined && card.type !== "battlefield")
-      report("battlefield-type", `${name} não é um battlefield.`, [name]);
+      report("battlefield-type", `${name} is not a Battlefield.`, [name]);
   }
   // battlefield-duplicate: no two battlefields with the same name (103.5.c).
   const repeated = distinct(list.battlefields.filter((name, i, all) => all.indexOf(name) !== i));
   if (repeated.length > 0)
-    report("battlefield-duplicate", `Battlefields repetidos: ${repeated.join(", ")}.`, repeated);
+    report("battlefield-duplicate", `Repeated Battlefields: ${repeated.join(", ")}.`, repeated);
 
   return DECK_ISSUE_CODES.flatMap((code) => {
     const issue = found[code];
