@@ -8,7 +8,10 @@ import styles from "./play.module.css";
 export interface PlayInteraction {
   selected: string | null;
   reason(id: string): string | null;
+  /** Toggles the selection (tap). */
   select(id: string): void;
+  /** Selects without toggling (drag start). */
+  choose(id: string): void;
   cancel(): void;
   canPlayAt(location: PlayLocation): boolean;
   play(location?: PlayLocation): void;
@@ -41,18 +44,18 @@ export function HandCard({ card, children }: { card: CardView; children: ReactNo
     <div className={styles.handCard}>
       <button
         type="button"
-        aria-label={`Play ${card.name}`}
+        aria-label={`Select ${card.label}`}
         aria-pressed={play.selected === card.id}
         aria-describedby={reason ? `unplayable-${card.id}` : undefined}
         disabled={reason !== null}
-        title={reason ?? `Play ${card.name}`}
+        title={reason ?? card.label}
         className={styles.cardButton}
         draggable={reason === null}
         onClick={() => play.select(card.id)}
         onDragStart={(event) => {
           event.dataTransfer.setData("application/x-riftbound-card", card.id);
           event.dataTransfer.effectAllowed = "move";
-          play.select(card.id);
+          play.choose(card.id);
         }}
         onDragEnd={play.cancel}
       >

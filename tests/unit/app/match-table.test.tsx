@@ -85,5 +85,5 @@ describe("MatchTable", () => {
 
 it("connects the practice hand to the table's legal play controls", () => {
   renderTable({ kind: "scenario", id: "main-three-runes" }, "Scenario main-three-runes");
-  expect(container.querySelector('button[aria-label="Play a-unit-2"]')).not.toBeNull();
+  expect(container.querySelector('button[aria-label^="Select a-unit-2"]')).not.toBeNull();
 });

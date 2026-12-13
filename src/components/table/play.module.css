@@ -89,7 +89,10 @@
 }
 @media (hover: hover) {
   .cardButton:not(:disabled):hover {
-    filter: brightness(0.95);
+    outline-color: var(--color-primary-hover);
+  }
+  .prompt .confirm:hover {
+    background: var(--color-primary-hover);
   }
   .prompt button:hover,
   .notice button:hover {
@@ -106,4 +109,12 @@
 .notice button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 4px;
+}
+.prompt .confirm {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.prompt .confirm:active {
+  background: var(--color-primary-pressed);
 }

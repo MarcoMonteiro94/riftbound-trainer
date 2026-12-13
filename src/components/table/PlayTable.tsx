@@ -3,9 +3,8 @@
 import { useState } from "react";
 import {
   cardInstanceId,
-  DEFAULT_RULES,
   prospectiveCost,
-  type CardDefinitionMap,
+  timingOf,
   type GameState,
   type PlayLocation,
 } from "@/lib/sim/engine";
@@ -23,8 +22,9 @@ import { Table } from "./Table";
 import styles from "./play.module.css";
 
 /** Interaction layer over the read-only table; only the driver commits a play. */
-export function PlayTable({ defs }: { defs: CardDefinitionMap }) {
+export function PlayTable() {
   const controller = useMatchController();
+  const { defs, rules } = controller;
   const view = useView();
   const intents = useLegalIntents();
   const dispatch = useDispatch();
@@ -40,7 +40,7 @@ export function PlayTable({ defs }: { defs: CardDefinitionMap }) {
     const card = state.cards[cardId];
     const def = card && defs[card.defId];
     if (!def) return null;
-    const cost = prospectiveCost(state, controller.viewer, cardId, def, defs, DEFAULT_RULES);
+    const cost = prospectiveCost(state, controller.viewer, cardId, def, defs, rules);
     return (
       cost &&
       autoPay(state, controller.viewer, cost, defs, {
@@ -58,7 +58,8 @@ export function PlayTable({ defs }: { defs: CardDefinitionMap }) {
       cardInstanceId(selected),
       location,
     );
-    const payWith = payment(current, selected);
+    // The engine's own payment when auto-pay finds none (it should not happen).
+    const payWith = intent ? (payment(current, selected) ?? intent.payWith ?? []) : null;
     if (!intent || !payWith) {
       setError("This card can no longer be played here.");
       cancel();
@@ -73,7 +74,15 @@ export function PlayTable({ defs }: { defs: CardDefinitionMap }) {
     if (playable.has(id)) return null;
     if (view.status.kind === "finished") return "Game over";
     if (view.chain.priority !== controller.viewer) return "No Priority";
-    if (!payment(view, id)) return "Insufficient runes";
+    // Same order as the engine's legal intents: timing first, then the cost.
+    const timing = timingOf(view, defs, cardInstanceId(id), rules.effectProviders);
+    if (view.chain.items.length > 0 && timing !== "reaction") return "Only Reactions now";
+    if (view.showdown !== null && timing === "normal") return "Not during a Showdown";
+    const card = view.cards[cardInstanceId(id)];
+    const def = card && defs[card.defId];
+    const cost =
+      def && prospectiveCost(view, controller.viewer, cardInstanceId(id), def, defs, rules);
+    if (cost && !payment(view, id)) return "Insufficient runes";
     return "Cannot play now";
   };
   const cardName = selected ? defs[view.cards[cardInstanceId(selected)]!.defId]?.name : null;
@@ -87,6 +96,10 @@ export function PlayTable({ defs }: { defs: CardDefinitionMap }) {
         select: (id) => {
           setError(null);
           setSelection(selected === id ? null : { id, view });
+        },
+        choose: (id) => {
+          setError(null);
+          setSelection({ id, view });
         },
         cancel,
         canPlayAt,
@@ -107,8 +120,8 @@ export function PlayTable({ defs }: { defs: CardDefinitionMap }) {
                 : `${cardName}: choose a highlighted location to play.`}
             </p>
             {noLocation ? (
-              <button type="button" onClick={() => play()}>
-                Play {cardName}
+              <button type="button" className={styles.confirm} onClick={() => play()}>
+                Confirm play
               </button>
             ) : null}
             <button type="button" onClick={cancel}>

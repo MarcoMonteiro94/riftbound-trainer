@@ -50,7 +50,7 @@ export function MatchTable({ sourceLabel }: MatchTableProps) {
       <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, viewer)} />
       <div className={styles.body}>
         <div className={styles.field}>
-          <PlayTable defs={DECK_DEFS} />
+          <PlayTable />
         </div>
         <aside className={styles.panel} aria-label="Match panel" data-area="panel">
           <ChainPanel seat={seat} viewer={viewer} onSeatChange={setSeat} defs={DECK_DEFS} />
