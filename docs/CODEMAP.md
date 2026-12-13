@@ -1,0 +1,113 @@
+# CODEMAP
+
+Mapa curto do repo para quem chega sem contexto. Detalhes das regras de arquitetura: `CLAUDE.md`.
+Um teste (`tests/unit/docs/codemap.test.ts`) falha se este arquivo citar um caminho inexistente:
+ao mover ou apagar um arquivo, atualize o mapa.
+
+## Camadas
+
+As dependências só descem: `client`/`online` → `ai` → `scripts`/`cards` → `engine`.
+
+| Camada                | Pasta                     | Papel                                                               |
+| --------------------- | ------------------------- | ------------------------------------------------------------------- |
+| engine                | `src/lib/sim/engine/`     | Regras do jogo, TypeScript puro, `(state, intent) => state`         |
+| dsl (parte do engine) | `src/lib/sim/engine/dsl/` | AST e interpretador dos card scripts                                |
+| scripts               | `src/lib/sim/scripts/`    | Schemas Zod da DSL, validação semântica e um script por carta       |
+| cards                 | `src/lib/sim/cards/`      | Catálogo impresso (Riftcodex), decks, adapter para `CardDefinition` |
+| ai                    | `src/lib/sim/ai/`         | Bots e runner bot × bot                                             |
+| client                | `src/lib/sim/client/`     | Controller da partida, modelos de leitura e hooks React             |
+| online                | `src/lib/sim/online/`     | Transporte/persistência Supabase (ainda vazio)                      |
+| app                   | `src/app/`                | Rotas Next.js (App Router) e telas                                  |
+| components            | `src/components/`         | Componentes React de UI (mesa)                                      |
+| db                    | `src/lib/db/`             | Drizzle: schema (`schema.ts`), só servidor                          |
+
+## Engine (`src/lib/sim/engine/`)
+
+Entrada pública: `src/lib/sim/engine/index.ts` (reexporta tudo).
+
+Núcleo
+
+- `types.ts`: modelo de dados (`GameState`, zonas, cartas, eventos); tudo serializável.
+- `intents.ts`: schemas Zod dos intents, única forma de mudar o estado.
+- `apply-intent.ts`: porta única: valida o intent e roda o reducer (Immer).
+- `reducers.ts`: um reducer por intent; valida com `reject` antes de mutar.
+- `errors.ts`: falhas esperadas (intent ilegal) com mensagem em inglês para a UI.
+- `rules.ts`: `EngineRules`, as partes plugáveis das regras, passadas a cada chamada.
+- `legal-intents.ts`: intents que um assento pode enviar agora (UI e bots).
+- `projection.ts`: visão por assento (`projectState`); esconde informação oculta.
+- `replay.ts`, `hash.ts`: replay determinista (config + log de intents) e hash canônico.
+- `rng.ts`: PRNG seedado como funções puras sobre `GameState.rng`.
+- `config.ts`, `create-game.ts`, `deck.ts`: config da partida, Setup Process, compra/recycle.
+- `conservation.ts`: invariante de conservação de cartas (usada em testes).
+
+Turno, chain e combate
+
+- `turn.ts`: máquina de estados do turno; `cleanup.ts`: Cleanups e Tasks.
+- `chain.ts`, `play.ts`, `costs.ts`, `payment.ts`, `finalize.ts`: Chain/Priority, jogar cartas, custos e pagamento.
+- `runes.ts`, `rune-abilities.ts`: runas, Rune Pool, habilidades Add.
+- `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
+- `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.
+- `zones.ts`, `query.ts`, `damage.ts`: zonas, consultas puras, Deal/Heal/Kill.
+- `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores.
+- `decisions.ts`, `decision-kinds.ts`: decisões pendentes (o engine para e pergunta a um jogador).
+
+DSL (`src/lib/sim/engine/dsl/`)
+
+- `interpreter.ts`: executor de steps (máquina de pilha, estado em dados puros).
+- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones).
+- `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
+- `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts`, `passives.ts`, `reflexive.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
+- `evaluate.ts`: avalia amounts/condições/filtros.
+
+## Scripts, cards, ai
+
+- `src/lib/sim/scripts/schema/`: schemas Zod da DSL (espelham `src/lib/sim/engine/dsl/`); `card-script.ts` é o schema de uma carta.
+- `src/lib/sim/scripts/validate.ts`: checagens semânticas que o Zod não expressa (bindings etc.).
+- `src/lib/sim/scripts/cards/`: um módulo por carta; `index.ts` monta `CARD_SCRIPTS`; guia em `src/lib/sim/scripts/cards/README.md`.
+- `src/lib/sim/cards/data/catalog.json`: snapshot da Riftcodex (não edite à mão; `pnpm cards:import`).
+- `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
+- `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
+- `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).
+- `src/lib/sim/ai/bot.ts`: contrato do bot (`BotInput`); `random-bot.ts`: bot aleatório; `play-match.ts`: bot × bot.
+
+## Client (`src/lib/sim/client/`)
+
+- `match-controller.ts`: única porta da UI/bot/prática para o engine; guarda config + log de intents.
+- `src/lib/sim/client/react/match-context.tsx`: provider e hooks (`useSyncExternalStore`) sobre o controller.
+- `table-view.ts`, `combat.ts`, `derive.ts`: modelos de leitura planos a partir da projeção e dos intents legais.
+- `auto-pay.ts`: escolhe como pagar um custo sem perguntar ao jogador.
+- `log.ts`: eventos do engine → linhas de log em inglês.
+- `hot-seat.ts`, `practice-decks.ts`: modo prática (dois assentos na mesma tela, decks por lado).
+- `scenarios.ts`: cenários nomeados (`?scenario=<id>`) para testes e E2E.
+- `src/lib/sim/client/fixtures/`: decks sintéticos e previews da mesa.
+
+## App e componentes
+
+- `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`: home e layout raiz.
+- `src/app/tokens.css`: design tokens (CSS variables); contrato testado em `tests/unit/design/design-tokens.test.ts`.
+- `src/app/practice/`: rota de prática: `practice-session.tsx` (sessão), `match-table.tsx`, `match-lifecycle.tsx`, `practice-controls.tsx`, `practice-params.ts` (query params).
+- `src/components/table/`: mesa (`Table.tsx`, `PlayTable.tsx`, `PlayerArea.tsx`, `Battlefield.tsx`, `Card.tsx`, `ChainPanel.tsx`, `CombatDamagePanel.tsx`); `index.ts` reexporta.
+- `src/lib/db/`: `schema.ts` (Drizzle) e `index.ts`; migrations em `supabase/migrations/`.
+
+## Testes, fixtures, cenários
+
+- `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
+- `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
+- `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.
+- `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
+- `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E.
+- `tests/e2e/`: Playwright contra o build de produção (porta 3100); config em `playwright.config.ts`.
+- `tools/import-riftcodex.ts`: único código que acessa a rede (`pnpm cards:import`).
+- `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
+
+## Regras de arquitetura já decididas
+
+- Engine puro: sem React, Next, DB, `Math.random`, `Date`, `fetch`, storage. O ESLint (`eslint.config.mjs`) impõe; não use `eslint-disable`.
+- Aleatoriedade só pelo RNG seedado em `GameState.rng`; bot usa seed própria (da partida, assento e `seq`).
+- `EngineRules` (`src/lib/sim/engine/rules.ts`) em vez de registries globais: o resultado de um intent depende só do estado, do intent e desse contexto, nunca de ordem de import.
+- Projeção por jogador: UI e bots só veem `projectState` do assento e os intents legais calculados pelo host, nunca o `GameState` completo.
+- Carta nova = script novo na DSL (dado), não `if` novo no engine; o engine não importa `scripts`.
+- Dependências só descem (ver Camadas); `engine`, `scripts`, `cards` não importam `ai`.
+- Todo texto que o jogador vê (UI, log, erros, validação) é em inglês, com o vocabulário oficial do jogo em `DESIGN.md`. Comentários e docs internos podem ser em português.
+- `DESIGN.md` é local e fica fora do git (`.git/info/exclude`): não o cite como se estivesse no repo nem o comite.
+- Commits com mensagem de uma linha; antes de entregar: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
