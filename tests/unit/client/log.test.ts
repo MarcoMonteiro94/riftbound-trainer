@@ -123,6 +123,14 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     source: id("c901"),
     targets: [id("c903"), id("c909")],
   },
+  countered: {
+    kind: "countered",
+    seat: "p2",
+    item: chainItemId("i3"),
+    itemKind: "card",
+    source: id("c9"),
+    by: "p1",
+  },
   chainItemRemoved: {
     kind: "chainItemRemoved",
     seat: "p2",
@@ -295,6 +303,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   decisionRequested: "You must make a decision",
   decided: "You decided",
   targeted: "You chose a card and a card as targets",
+  countered: "Opponent's spell was countered",
   chainItemRemoved: "Opponent's triggered ability left the chain: no legal targets",
   cleanup: "Combat Cleanup",
   unitKilled: "Opponent's unit died to lethal damage",

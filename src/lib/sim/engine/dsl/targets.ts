@@ -35,14 +35,15 @@ import { askDecision, type DecisionContinuation, type DecisionRequest } from "..
 import type { ResumeContext } from "../decisions";
 import { InternalEngineError } from "../errors";
 import type { ChooseHook, FinalizationEnv } from "../finalize";
-import type {
-  CardDefinitionMap,
-  CardInstanceId,
-  ChainItem,
-  ChainItemId,
-  DecisionValue,
-  GameEvent,
-  GameState,
+import {
+  cardInstanceId,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type ChainItem,
+  type ChainItemId,
+  type DecisionValue,
+  type GameEvent,
+  type GameState,
 } from "../types";
 import { matchesFilter, objectsMatching, isUntargetable, type EvalContext } from "./evaluate";
 import type { ObjectFilter } from "./filter";
@@ -445,6 +446,77 @@ function removePending(draft: Draft<GameState>, id: ChainItemId, ctx: ChainConte
   const seat = item.controller;
   removeFromChain(draft, id, ctx);
   ctx.events.push({ kind: "chainItemRemoved", seat, item: id, reason: "noLegalTargets" });
+}
+
+/* ---------------------------------------------------------------- */
+/*  Making new choices (750–755)                                    */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 752.1: the choices `newChoices` remakes for `item`: its targets, in order.
+ * Modes, Locations and destinations are not chosen while playing yet, so
+ * there is nothing of theirs to remake.
+ */
+export function remadeSpecs(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+): TargetSpec[] {
+  return targetSpecsOf(effectOfItem(state, item, defs), item.frame?.modes ?? []);
+}
+
+/**
+ * 753.1–753.3: the legal options for `specs[index]`, with the earlier ones
+ * remade as `known`. The same legality as when the item was played (355.9,
+ * 355.16: no option that makes a later choice impossible), never the item
+ * itself. Null when the choice cannot be made: then the instruction is
+ * negated (753.2).
+ */
+export function remakeOptions(
+  state: GameState,
+  item: ChainItem,
+  specs: readonly TargetSpec[],
+  index: number,
+  known: Readonly<Record<string, CardInstanceId[]>>,
+  ctx: Pick<ChainContext, "defs" | "rules">,
+): CardInstanceId[] | null {
+  const frame = frameOfItem(item);
+  const self = item.kind === "card" ? item.sourceId : cardInstanceId(item.id);
+  const optionsOf = (spec: TargetSpec, with_: Readonly<Record<string, CardInstanceId[]>>) =>
+    legalTargets(state, spec, evalCtxOf(frame, ctx.defs, ctx.rules, with_), self);
+  const restPossible = (from: number, with_: Readonly<Record<string, CardInstanceId[]>>) =>
+    specs
+      .slice(from)
+      .every(
+        (spec) => readsOtherThan(spec, Object.keys(with_)) || !tooFew(spec, optionsOf(spec, with_)),
+      );
+  const spec = specs[index]!;
+  const all = optionsOf(spec, known);
+  if (tooFew(spec, all)) return null;
+  const options = all.filter((id) => restPossible(index + 1, { ...known, [spec.bind]: [id] }));
+  if (tooFew(spec, options)) return null;
+  if (options.length === 0 && !restPossible(index + 1, { ...known, [spec.bind]: [] })) return null;
+  return options;
+}
+
+/**
+ * 753–754: the remade targets replace every earlier choice of the item, and
+ * each target chosen is `targeted` again, even one chosen before (754).
+ */
+export function recordNewTargets(
+  item: Draft<ChainItem>,
+  specs: readonly TargetSpec[],
+  chosen: Readonly<Record<string, readonly CardInstanceId[]>>,
+  events: GameEvent[],
+): void {
+  item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
+  item.frame.targets = {};
+  delete item.frame.invalid;
+  for (const spec of specs) {
+    const targets = chosen[spec.bind] ?? [];
+    recordTargets(item, spec.bind, targets);
+    if (targets.length > 0) events.push(targetedEvent(item as ChainItem, targets));
+  }
 }
 
 /* ---------------------------------------------------------------- */

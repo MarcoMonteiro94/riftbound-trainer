@@ -60,6 +60,7 @@ const GAME_EVENT_KINDS = [
   "predicted",
   "burned",
   "targeted",
+  "countered",
   "chainItemRemoved",
 ] as const satisfies readonly GameEventKind[];
 

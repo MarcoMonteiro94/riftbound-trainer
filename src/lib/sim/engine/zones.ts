@@ -9,6 +9,7 @@
  */
 
 import { castDraft, type Draft } from "immer";
+import { markCleanup } from "./cleanup";
 import { ConservationError } from "./errors";
 import type {
   CardInstance,
@@ -223,15 +224,14 @@ export function moveCard(
 
   // Take the card out of where it is.
   if (from.zone === "chain") {
-    // The card leaving the chain takes its item with it. The Cleanups of 319.1
-    // and 319.5 and Priority are the chain's job (`resolveItem` in chain.ts);
-    // effects that take a card off the chain otherwise (Counter, Phase 3) must
-    // go through chain.ts too.
+    // 319.1/319.5 apply even when an effect removes the card before resolution.
     const items = draft.chain.items;
     items.splice(
       items.findIndex((item) => item.kind === "card" && item.sourceId === id),
       1,
     );
+    markCleanup(draft, "chainItemRemoved");
+    if (items.length === 0) markCleanup(draft, "openClosedTransition");
   } else if (from.zone === "battlefield") {
     removeFrom(draft.battlefields[from.battlefield]![from.slot], id);
   } else if (from.zone === "facedown") {
