@@ -26,7 +26,21 @@ export const stepSchema: z.ZodType<Step> = z.lazy(() =>
     z.strictObject({ kind: z.literal("repeat"), times: amountSchema, step: stepSchema }),
     z.strictObject({ kind: z.literal("payToDo"), cost: costSchema, step: stepSchema }),
     z.strictObject({ kind: z.literal("ifYouDid"), then: stepSchema, else: stepSchema.optional() }),
-    z.strictObject({ kind: z.literal("doThis"), step: stepSchema }),
+    z.strictObject({
+      kind: z.literal("doThis"),
+      times: z.number().int().positive().optional(),
+      may: z.literal(true).optional(),
+      step: stepSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("doModes"),
+      pick: z.union([
+        z.number().int().positive(),
+        z.strictObject({ upTo: z.number().int().positive() }),
+      ]),
+      repeat: z.literal(true).optional(),
+      modes: z.array(z.array(stepSchema).min(1)).min(2),
+    }),
     z.strictObject({ kind: z.literal("createDelayed"), delayed: delayedAbilitySchema }),
     ...ACTION_STEP_SCHEMAS,
   ]),

@@ -99,9 +99,9 @@ export function targetChoiceKey(bind: string): string {
 /**
  * The target specs of `program`, in order. Not those of a Reflexive or
  * Delayed Trigger it creates (355.5.b: they choose when they are put on the
- * chain); of a `chooseMode`, only the chosen `modes` (no card chooses its
- * modes while played yet: that is the modes issue's). Both branches of an
- * `if` count: the condition is only known when it resolves.
+ * chain); of a `chooseMode`, only the chosen `modes` (chosen before the
+ * targets, `modes.ts`). Both branches of an `if` count: the condition is
+ * only known when it resolves.
  */
 export function targetSpecsOf(
   program: Step | undefined,
@@ -139,7 +139,7 @@ export function targetSpecsOf(
           });
         return;
       default:
-        // `doThis`, `createDelayed` and the other actions choose nothing now.
+        // `doThis`, `doModes`, `createDelayed` and the other actions choose nothing now.
         return;
     }
   };
@@ -147,12 +147,32 @@ export function targetSpecsOf(
   return out;
 }
 
-/** The effect an item executes: a card's `effect`, or its ability's. */
+/** The `payload.type` of a Reflexive Trigger's item (389.1, `reflexive.ts`). */
+export const REFLEXIVE_ITEM = "reflexive";
+
+/**
+ * The payload of a Reflexive Trigger's item: the steps it executes, written
+ * in the effect that created it (it has no ability of its own), and its
+ * "you may" (388.4), `decided` once answered "yes".
+ */
+export interface ReflexivePayload {
+  readonly type: typeof REFLEXIVE_ITEM;
+  /** The definition of the source when it was created, or null without a source. */
+  readonly defId: string | null;
+  readonly step: Step;
+  readonly may?: true;
+  readonly decided?: true;
+}
+
+/** The effect an item executes: a card's `effect`, its ability's, or a Reflexive Trigger's. */
 export function effectOfItem(
   state: GameState,
   item: ChainItem,
   defs: CardDefinitionMap,
 ): Step | undefined {
+  if (item.payload.type === REFLEXIVE_ITEM) {
+    return (item.payload as unknown as ReflexivePayload).step;
+  }
   const defOf = (defId: string) => (Object.hasOwn(defs, defId) ? defs[defId] : undefined);
   if (item.kind === "card") {
     const card = item.sourceId === undefined ? undefined : state.cards[item.sourceId];

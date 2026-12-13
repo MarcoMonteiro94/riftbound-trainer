@@ -234,7 +234,8 @@ export function runFinalization(
       const given = request.answers?.[key];
       if (given !== undefined) {
         if (!answers(choice, given)) {
-          return baseEnv.reject("invalid_target", `Not a legal choice for ${key}`);
+          const code = choice.kind === "chooseMode" ? "invalid_intent" : "invalid_target";
+          return baseEnv.reject(code, `Not a legal choice for ${key}`);
         }
         return given;
       }
@@ -267,20 +268,37 @@ export function runFinalization(
 
 /** The answer the engine makes on its own for `request`, if only one is legal. */
 function soleChoice(request: DecisionRequest): DecisionValue | undefined {
+  if (request.kind === "chooseMode") {
+    const exact = request.min === undefined && !request.repeat;
+    return exact && request.pick === request.modes.length ? [...request.modes] : undefined;
+  }
   if (request.kind !== "chooseObjects") return undefined;
   if (request.max === 0) return [];
   return request.min === request.options.length ? [...request.options] : undefined;
 }
 
-/** Whether `value` is a legal answer to `request` (only `chooseObjects` is asked in step 2). */
+/** Whether `value` is a legal answer to `request` (step 2 asks `chooseObjects` and `chooseMode`). */
 function answers(request: DecisionRequest, value: DecisionValue): boolean {
-  if (request.kind !== "chooseObjects" || !Array.isArray(value)) return false;
+  if (!Array.isArray(value)) return false;
   const ids = value as unknown[];
+  const strings = ids.every((id) => typeof id === "string");
+  if (request.kind === "chooseMode") {
+    const min = request.min ?? request.pick;
+    return (
+      strings &&
+      ids.length >= min &&
+      ids.length <= request.pick &&
+      (request.repeat === true || new Set(ids).size === ids.length) &&
+      ids.every((id) => request.modes.includes(id as string))
+    );
+  }
+  if (request.kind !== "chooseObjects") return false;
   return (
+    strings &&
     ids.length >= request.min &&
     ids.length <= request.max &&
     new Set(ids).size === ids.length &&
-    ids.every((id) => typeof id === "string" && request.options.includes(id))
+    ids.every((id) => request.options.includes(id as string))
   );
 }
 

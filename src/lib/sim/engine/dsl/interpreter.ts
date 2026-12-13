@@ -44,6 +44,7 @@ import type {
   Step,
 } from "./step";
 import { CHAIN_STEP_HANDLERS } from "./steps/chain";
+import { REFLEXIVE_STEP_HANDLERS } from "./reflexive";
 import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
@@ -183,6 +184,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...TARGET_STEP_HANDLERS,
   ...RESOURCE_STEP_HANDLERS,
   ...CHAIN_STEP_HANDLERS,
+  ...REFLEXIVE_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */
@@ -596,7 +598,7 @@ function execute(
     }
     default: {
       // Actions, and the control nodes whose issues register them as handlers
-      // (`doThis`, `createDelayed`).
+      // (`doThis`, `doModes`: `reflexive.ts`; `createDelayed`).
       if (skipsInvalid(run, step as ActionStep)) return true;
       const handler = handlerOf(step.kind, ctx);
       const outcome = handler.run(draft, step as ActionStep, envOf(run, ctx));

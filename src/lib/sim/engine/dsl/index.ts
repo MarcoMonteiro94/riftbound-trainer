@@ -22,5 +22,7 @@ export * from "./steps/status";
 export * from "./steps/zones";
 export * from "./triggers";
 export * from "./targets";
+export * from "./modes";
+export * from "./reflexive";
 export * from "./steps/resources";
 export * from "./steps/chain";

@@ -42,7 +42,13 @@ import { InternalEngineError, rejecter, type Reject } from "../errors";
 import { finalizeOrAsk, type ChooseHook } from "../finalize";
 import { activateAbilityIntent, type IntentOf } from "../intents";
 import { timingOf } from "../keywords";
-import { PLAY_ABILITY, playTiming, timingAllows, type PlayAbilityPayload } from "../play";
+import {
+  choosesWhilePlayed,
+  PLAY_ABILITY,
+  playTiming,
+  timingAllows,
+  type PlayAbilityPayload,
+} from "../play";
 import type { Reducer } from "../reducers";
 import { recycleInOrder } from "../deck";
 import { activatePayWith } from "../rune-abilities";
@@ -65,7 +71,6 @@ import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate
 import type { ExecutorFrame, StepEnv } from "./interpreter";
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
-import { targetSpecsOf } from "./targets";
 import { addsUnresolvedC } from "./steps/resources";
 
 /** The step kind that Adds to the Rune Pool (430, `steps/resources.ts`). */
@@ -465,7 +470,7 @@ function activateWithAnswers(
     },
     rules.finalization,
     { defs, reject, rules },
-    targetSpecsOf(ability.effect).length > 0 || baseCost.discard !== undefined,
+    choosesWhilePlayed(ability.effect) || baseCost.discard !== undefined,
     {
       continuation: ACTIVATE_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,

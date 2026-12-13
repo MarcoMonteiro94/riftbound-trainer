@@ -319,6 +319,29 @@ describe("chooseMode", () => {
     expect(state.pendingDecision).toBeNull();
     expect(resumed).toEqual([{ answer: ["deal"], frame: FRAME }]);
   });
+
+  it("with `min`, accepts from min to pick distinct modes (up to, 388.1.b)", () => {
+    const state = ask({ kind: "chooseMode", modes: ["deal", "draw"], pick: 2, min: 0 });
+    expect(state.pendingDecision!.params).toEqual({ pick: 2, min: 0 });
+    expect(accepts(state, [])).toBe(true);
+    expect(accepts(state, ["draw"])).toBe(true);
+    expect(accepts(state, ["deal", "draw"])).toBe(true);
+    expect(accepts(state, ["deal", "deal"])).toBe(false);
+    expect(offeredAnswers(state)).toHaveLength(4);
+  });
+
+  it("with `repeat`, accepts a mode chosen twice and never chooses on its own", () => {
+    const state = ask({ kind: "chooseMode", modes: ["deal", "draw"], pick: 2, repeat: true });
+    expect(state.pendingDecision!.params).toEqual({ pick: 2, repeat: true });
+    expect(accepts(state, ["deal", "deal"])).toBe(true);
+    expect(accepts(state, ["deal", "draw"])).toBe(true);
+    expect(accepts(state, ["deal"])).toBe(false);
+    expect(offeredAnswers(state)).toEqual([
+      ["deal", "deal"],
+      ["deal", "draw"],
+      ["draw", "draw"],
+    ]);
+  });
 });
 
 describe("chooseNumber", () => {

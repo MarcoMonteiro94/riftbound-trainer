@@ -377,8 +377,10 @@ function finishResolution(
   // A unit or gear already left the chain with its card (359.2).
   const item = draft.chain.items.find((candidate) => candidate.id === id);
   if (item?.kind === "card" && locateCard(draft as GameState, item.sourceId!)?.zone === "chain") {
-    const card = draft.cards[item.sourceId!]!;
-    moveCard(draft, item.sourceId!, { zone: "trash", seat: card.owner });
+    const old = item.sourceId!;
+    const card = draft.cards[old]!;
+    const moved = moveCard(draft, old, { zone: "trash", seat: card.owner });
+    followSource(draft, old, moved);
   }
   const restore = item?.addRestore === undefined ? undefined : snapshot(item).addRestore;
   const index = draft.chain.items.findIndex((candidate) => candidate.id === id);
@@ -392,6 +394,19 @@ function finishResolution(
     if (draft.showdown?.focus != null && openedBy === undefined) passFocusOn(draft, ctx.events);
   }
   return restore;
+}
+
+/**
+ * The items the resolving card created (Reflexive Triggers, 389.1) name it as
+ * their source: they follow it to the Trash under its new id (124), so "this"
+ * reads the card where it went (388.4's example plays it from the Trash).
+ */
+function followSource(draft: Draft<GameState>, from: CardInstanceId, to: CardInstanceId): void {
+  for (const other of draft.chain.items) {
+    if (other.sourceId !== from) continue;
+    other.sourceId = to;
+    if (other.frame?.source === from) other.frame.source = to;
+  }
 }
 
 /**

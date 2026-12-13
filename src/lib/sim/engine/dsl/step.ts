@@ -72,11 +72,36 @@ export interface IfYouDidStep {
 
 /**
  * "Do this: …": a Reflexive Trigger (387–389). It only appears inside an
- * effect, and puts `step` on the chain as its own item.
+ * effect. When executed it creates `step` as its own Pending item on the
+ * chain (389.1), `times` of them ("Do this N times", 388.1.a), in order
+ * (389.2); the pipeline finalizes each one, with its own targets and modes.
+ * `may`: "you may" at its start, decided when it is finalized (388.4);
+ * declining removes the item.
  */
 export interface DoThisStep {
   readonly kind: "doThis";
+  readonly times?: number;
+  readonly may?: true;
   readonly step: Step;
+}
+
+/**
+ * How many modes a `doModes` takes: exactly n ("Do one/two of the following")
+ * or up to n ("Do up to two of the following", none included).
+ */
+export type ModePick = number | { readonly upTo: number };
+
+/**
+ * "Do one of the following" / "Do X of the following" (388.1.b): Reflexive
+ * Triggers among which the controller chooses as the step is executed. Each
+ * chosen mode becomes its own Pending item (389.1), in the order the modes
+ * are written (389.2). A mode is chosen at most once unless `repeat`.
+ */
+export interface DoModesStep {
+  readonly kind: "doModes";
+  readonly pick: ModePick;
+  readonly repeat?: true;
+  readonly modes: readonly (readonly Step[])[];
 }
 
 /** Creates a Delayed Ability (390–393): it is never printed, only created. */
@@ -95,6 +120,7 @@ export interface StepKinds {
   payToDo: PayToDoStep;
   ifYouDid: IfYouDidStep;
   doThis: DoThisStep;
+  doModes: DoModesStep;
   createDelayed: CreateDelayedStep;
 }
 
@@ -111,5 +137,6 @@ export const CONTROL_STEP_KINDS = [
   "payToDo",
   "ifYouDid",
   "doThis",
+  "doModes",
   "createDelayed",
 ] as const satisfies readonly StepKind[];
