@@ -46,3 +46,12 @@ describe("DSL schemas read by the evaluator", () => {
     expect(amountSchema.safeParse({ countOf: { contested: true } }).success).toBe(false);
   });
 });
+
+describe("atEventBattlefield", () => {
+  it("is a filter field that only accepts true", () => {
+    expect(objectFilterSchema.parse({ atEventBattlefield: true })).toEqual({
+      atEventBattlefield: true,
+    });
+    expect(objectFilterSchema.safeParse({ atEventBattlefield: false }).success).toBe(false);
+  });
+});

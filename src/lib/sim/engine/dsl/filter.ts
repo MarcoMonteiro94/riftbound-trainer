@@ -44,6 +44,12 @@ export interface ObjectFilter {
   /** Relative to the source's controller. */
   readonly controller?: "friendly" | "enemy";
   readonly location?: FilterLocation;
+  /**
+   * "At that battlefield": the object is at the battlefield the triggering
+   * event names (a Score, a Combat, a Showdown). Only a trigger's `condition`
+   * knows it (a legend has no "here"); anywhere else it matches nothing.
+   */
+  readonly atEventBattlefield?: true;
   readonly zone?: FilterZone;
   /** Every tag listed ("Poro", "Equipment"). */
   readonly tags?: readonly string[];

@@ -15,7 +15,7 @@ test.describe("/dev/table full board", () => {
       "Annie - Fiery, 4 Might, exhausted",
       "Sai Scout, 5 Might, 2 damage",
       "Pouty Poro, 3 Might, buffed",
-      "Mystic Poro, 4 Might, Assault 2",
+      "Mystic Poro, 4 Might, Vision, Assault 2",
     ]) {
       await expect(held.getByRole("img", { name, exact: true })).toBeVisible();
     }
@@ -23,7 +23,7 @@ test.describe("/dev/table full board", () => {
     for (const name of [
       "Garen - Rugged, 5 Might, Assault 2, Shield 2",
       "Vanguard Sergeant, 4 Might, exhausted",
-      "Maddened Marauder, 4 Might, 1 damage",
+      "Maddened Marauder, 4 Might, 1 damage, Tank",
     ]) {
       await expect(contested.getByRole("img", { name, exact: true })).toBeVisible();
     }

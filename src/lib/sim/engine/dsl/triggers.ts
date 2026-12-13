@@ -562,6 +562,8 @@ export function collectTriggers(
         ? { ...after, cards: { ...after.cards, [event.card]: { ...played, defId: event.defId } } }
         : after;
     const lookBack = lookBackOf(event, before);
+    const named = battlefieldOf(event);
+    const eventBattlefield = named === null ? {} : { eventBattlefield: named };
     for (const source of sourcesFor(event, state, defs, lookBack)) {
       const instance = source.state.cards[source.id]!;
       const where = locateCard(source.state, source.id);
@@ -573,6 +575,7 @@ export function collectTriggers(
         source: source.id,
         controller,
         bindings: {},
+        ...eventBattlefield,
       };
       // Vision and Temporary: the abilities of its keywords that name this event.
       const derived = keywordCandidate(event, source.state, source.id)

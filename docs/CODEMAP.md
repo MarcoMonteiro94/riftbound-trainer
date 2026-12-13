@@ -116,6 +116,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/scripts/starter-combat-keywords.test.ts`: lote #100 (Garen - Rugged, Daring Poro, Petty Officer, Vanguard Attendant, Vanguard Sergeant): Assault/Shield no Combat Damage Step e "I enter ready" com intents reais.
 - `tests/unit/scripts/starter-passives.test.ts`: lote #103 (Annie - Fiery, Garen - Commander): Might "here" em camada e Bonus Damage em spell/ability (não em Combat Damage), ligando e desligando com a carta no board.
 - `tests/unit/scripts/deal-lethal.test.ts`: "Deal 3 … If this kills it, draw 1" (Disintegrate) com intents reais: `bindLethal` + `dealtLethal`.
+- `tests/unit/scripts/starter-triggers.test.ts`: lote #102 (Annie - Dark Child, Annie - Stubborn, Mystic Poro, Traveling Merchant, Maddened Marauder, Tibbers, Garen - Might of Demacia, Crackshot Corsair, First Mate, Dune Drake): habilidades disparadas com intents reais.
 - `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
 

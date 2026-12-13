@@ -50,6 +50,8 @@ export interface EvalContext {
   /** The player "you", "friendly" and "enemy" are relative to (740.1, 359.3.f.4). */
   readonly controller: Seat;
   readonly bindings: Readonly<Record<string, BoundValue>>;
+  /** The battlefield the triggering event names, read by `atEventBattlefield` (a trigger's condition). */
+  readonly eventBattlefield?: CardInstanceId;
 }
 
 /** 708: Mighty is Might 5 or more. */
@@ -230,6 +232,7 @@ function abilityMatches(
   if (
     filter.zone !== undefined ||
     filter.location !== undefined ||
+    filter.atEventBattlefield !== undefined ||
     filter.tags !== undefined ||
     filter.keyword !== undefined ||
     filter.might !== undefined ||
@@ -300,6 +303,18 @@ export function matchesFilter(
       const here = hereOf(state, ctx);
       if (here === null || !sameLocation(at, here)) return false;
     } else if (at.kind !== filter.location) {
+      return false;
+    }
+  }
+
+  if (filter.atEventBattlefield !== undefined) {
+    const at =
+      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+    if (
+      ctx.eventBattlefield === undefined ||
+      at?.kind !== "battlefield" ||
+      at.id !== ctx.eventBattlefield
+    ) {
       return false;
     }
   }
