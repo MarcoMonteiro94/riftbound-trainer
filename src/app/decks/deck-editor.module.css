@@ -324,6 +324,7 @@
 }
 
 .tab,
+.play,
 .secondary,
 .step,
 .danger,
@@ -340,6 +341,12 @@
   transition:
     background-color var(--dur-quick) var(--ease),
     border-color var(--dur-quick) var(--ease);
+}
+
+.play {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
 }
 
 .tab[aria-selected="true"] {
@@ -380,6 +387,7 @@
 
 @media (hover: hover) {
   .tab:hover,
+  .play:hover,
   .secondary:hover,
   .step:hover:not([aria-disabled="true"]),
   .danger:hover {
@@ -392,6 +400,7 @@
 }
 
 .tab:active,
+.play:active,
 .secondary:active,
 .step:active:not([aria-disabled="true"]) {
   background-color: var(--color-tint-pressed);

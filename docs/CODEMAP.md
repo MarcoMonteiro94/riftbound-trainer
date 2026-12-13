@@ -71,6 +71,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; quem monta o mapa de definições de uma partida as inclui. Um teste cruza com o catálogo.
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
+- `src/lib/sim/cards/deck-list-to-config.ts`: converte listas salvas legais em configuração e definições da partida, com contagem de cartas sem script.
 - `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).
 - `src/lib/sim/ai/bot.ts`: contrato do bot (`BotInput`); `random-bot.ts`: bot aleatório; `play-match.ts`: bot × bot.
 - `src/lib/sim/ai/heuristic.ts`: bot guloso com pesos configuráveis; `tools/ai-arena.ts`: arena CLI com decks sintéticos.

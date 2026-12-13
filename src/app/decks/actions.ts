@@ -1,6 +1,6 @@
 "use server";
 
-import { createDb } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import {
   createDeckHandler,
   deleteDeckHandler,
@@ -8,10 +8,6 @@ import {
   listDecksHandler,
   updateDeckHandler,
 } from "./deck-handlers";
-
-// Um cliente por processo: as actions reaproveitam a conexão.
-let db: ReturnType<typeof createDb> | undefined;
-const getDb = () => (db ??= createDb());
 
 /** Cria um deck (ilegal vira rascunho com `is_legal = false`). */
 export async function createDeckAction(input: unknown) {

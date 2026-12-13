@@ -10,7 +10,7 @@
 import { useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { useUndoRedo } from "@/lib/sim/client/react";
-import { PRACTICE_DECKS, type PracticeDeckId, type PracticeDecks } from "@/lib/sim/client";
+import { PRACTICE_DECKS, type SavedPracticeDeck, type PracticeDecks } from "@/lib/sim/client";
 import { practiceHref, type PracticeOpponent } from "./practice-params";
 import styles from "./practice-controls.module.css";
 
@@ -44,7 +44,12 @@ export interface PracticeControlsProps {
   readonly prefs: HotSeatPrefs;
   readonly onPrefsChange: (prefs: HotSeatPrefs) => void;
   /** A seeded match: its seed and decks. Absent for a scenario. */
-  readonly seeded?: { readonly seed: number; readonly decks: PracticeDecks };
+  readonly seeded?: {
+    readonly seed: number;
+    readonly decks: PracticeDecks;
+    readonly savedDecks?: readonly SavedPracticeDeck[];
+    readonly savedDecksUnavailable?: boolean;
+  };
   readonly onDecksChange?: (decks: PracticeDecks) => void;
   /** Start this match over: same seed, same opening hands. */
   readonly onRestart?: () => void;
@@ -167,29 +172,60 @@ export function PracticeControls({
 
       {seeded && onDecksChange ? (
         <div className={styles.decks}>
-          {(["p1", "p2"] as const).map((side) => (
-            <label key={side} className={styles.field}>
-              <span className={styles.label}>{SEAT_NAMES[side]} deck</span>
-              <select
-                className={styles.select}
-                value={seeded.decks[side]}
-                onChange={(event) =>
-                  onDecksChange({
-                    ...seeded.decks,
-                    [side]: event.target.value as PracticeDeckId,
-                  })
-                }
-              >
-                {PRACTICE_DECKS.map((deck) => (
-                  <option key={deck.id} value={deck.id}>
-                    {deck.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
+          {(["p1", "p2"] as const).map((side) => {
+            const selected = seeded.savedDecks?.find(({ id }) => id === seeded.decks[side]);
+            const count = selected?.unscriptedCount ?? 0;
+            const selectId = `practice-deck-${side}`;
+            const warningId = `${selectId}-warning`;
+            return (
+              <div key={side} className={styles.field}>
+                <label htmlFor={selectId} className={styles.label}>
+                  {SEAT_NAMES[side]} deck
+                </label>
+                <select
+                  id={selectId}
+                  className={styles.select}
+                  value={seeded.decks[side]}
+                  aria-describedby={count > 0 ? warningId : undefined}
+                  onChange={(event) =>
+                    onDecksChange({ ...seeded.decks, [side]: event.target.value })
+                  }
+                >
+                  <optgroup label="Built-in decks">
+                    {PRACTICE_DECKS.map((deck) => (
+                      <option key={deck.id} value={deck.id}>
+                        {deck.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {seeded.savedDecks?.length ? (
+                    <optgroup label="Saved decks">
+                      {seeded.savedDecks.map((deck) => (
+                        <option key={deck.id} value={deck.id}>
+                          {deck.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                </select>
+                {count > 0 && (
+                  <p className={styles.warning} id={warningId}>
+                    {count === 1
+                      ? "1 card without a script plays without rules text."
+                      : `${count} cards without scripts play without rules text.`}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : null}
+
+      {seeded?.savedDecksUnavailable && (
+        <p className={styles.warning} role="status">
+          Couldn&apos;t load all saved decks.
+        </p>
+      )}
 
       {seeded ? (
         <div className={styles.seedRow}>

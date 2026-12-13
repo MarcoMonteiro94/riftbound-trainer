@@ -2,6 +2,7 @@ export * from "./catalog-schema";
 export * from "./catalog";
 export * from "./to-card-definition";
 export * from "./deck-list";
+export * from "./deck-list-to-config";
 export * from "./decks/starters";
 
 export { TOKEN_DEFINITIONS } from "./tokens";

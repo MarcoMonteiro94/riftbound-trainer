@@ -10,7 +10,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
-import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import { Card } from "@/components/table";
 import styles from "./match-lifecycle.module.css";
@@ -94,7 +93,8 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
   const dispatch = useDispatch();
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const hand = buildTableView(view, DECK_DEFS, seat).you.hand;
+  const { defs } = useMatchController();
+  const hand = buildTableView(view, defs, seat).you.hand;
   const full = selected.length >= MAX_MULLIGAN;
 
   const toggle = (id: string) =>
@@ -171,6 +171,7 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
   const view = useView(viewer);
   const dispatch = useDispatch();
   const [error, setError] = useState<string | null>(null);
+  const { defs } = useMatchController();
   const start = () => {
     const result = dispatch({ type: "startGame", seat: view.turn.firstPlayer });
     if (!result.ok) setError(`Couldn't start the game: ${result.error.message}`);
@@ -185,7 +186,7 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
       </div>
       <p className={styles.muted}>Both mulligans are done. Your hand:</p>
       <ul className={styles.hand} aria-label="Your hand">
-        {buildTableView(view, DECK_DEFS, viewer).you.hand.map((card) => (
+        {buildTableView(view, defs, viewer).you.hand.map((card) => (
           <li key={card.id} data-card-id={card.id}>
             <Card card={card} size="hand" />
           </li>

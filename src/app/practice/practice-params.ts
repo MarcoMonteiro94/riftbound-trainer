@@ -16,10 +16,10 @@ import {
   isPracticeDeckId,
   isScenarioId,
   practiceConfig,
-  PRACTICE_DECKS,
   SCENARIO_IDS,
   type MatchController,
   type PracticeDecks,
+  type SavedPracticeDeck,
   type ScenarioId,
 } from "@/lib/sim/client";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
@@ -59,7 +59,10 @@ export type PracticeParams =
   | { readonly kind: "missing-seed" }
   | { readonly kind: "invalid"; readonly reason: string };
 
-export function parsePracticeParams(params: { get(name: string): string | null }): PracticeParams {
+export function parsePracticeParams(
+  params: { get(name: string): string | null },
+  savedDecks: readonly SavedPracticeDeck[] = [],
+): PracticeParams {
   const rawVs = params.get("vs");
   if (rawVs !== null && rawVs !== "" && rawVs !== "bot" && rawVs !== "hotseat") {
     return {
@@ -94,10 +97,10 @@ export function parsePracticeParams(params: { get(name: string): string | null }
   for (const seat of ["p1", "p2"] as const satisfies readonly Seat[]) {
     const deck = params.get(seat);
     if (deck === null || deck === "") continue;
-    if (!isPracticeDeckId(deck)) {
+    if (!isPracticeDeckId(deck) && !savedDecks.some(({ id }) => id === deck)) {
       return {
         kind: "invalid",
-        reason: `Unknown deck "${deck}" for ${seat === "p1" ? "Player 1" : "Player 2"}. Known decks: ${PRACTICE_DECKS.map((d) => d.id).join(", ")}.`,
+        reason: `Unknown deck "${deck}" for ${seat === "p1" ? "Player 1" : "Player 2"}. Choose an available deck in Practice.`,
       };
     }
     decks[seat] = deck;
@@ -127,11 +130,17 @@ export function practiceHref(
 }
 
 /** The controller for a setup; p1 is the seat at this screen. */
-export function createPracticeController(setup: PracticeSetup): MatchController {
+export function createPracticeController(
+  setup: PracticeSetup,
+  savedDecks: readonly SavedPracticeDeck[] = [],
+): MatchController {
   if (setup.kind === "scenario") return createScenarioController(setup.id);
+  const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
+  const p1 = savedDecks.find(({ id }) => id === decks.p1);
+  const p2 = savedDecks.find(({ id }) => id === decks.p2);
   return createMatchController({
-    config: practiceConfig(setup.seed, setup.decks ?? DEFAULT_PRACTICE_DECKS),
-    defs: DECK_DEFS,
+    config: practiceConfig(setup.seed, decks, savedDecks),
+    defs: { ...DECK_DEFS, ...p1?.defs, ...p2?.defs },
     viewer: "p1",
   });
 }

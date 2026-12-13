@@ -24,6 +24,15 @@ async function addCopies(page: Page, tab: string, name: string, copies: number) 
   await expect(target.getByTestId("copies")).toHaveText(String(copies));
 }
 
+async function expectAnnieOpeningHand(page: Page) {
+  const opening = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  await expect(opening).toHaveCount(4);
+  for (const card of await opening.all()) {
+    const label = await card.getAttribute("aria-label");
+    expect(annie.mainDeck.some(({ name }) => name === label?.split(",")[0])).toBe(true);
+  }
+}
+
 test("the 4th copy of a card is blocked and the panel says why", async ({ page }) => {
   await page.goto("/decks/new");
   await expect(page.getByTestId("catalog-empty")).toBeVisible();
@@ -52,6 +61,7 @@ test("cards outside the Legend's domain identity are not offered", async ({ page
 test("a legal deck turns the panel green, saves and survives a reload, then deletes", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const name = uniqueName("Annie E2E");
   await page.goto("/decks/new");
   await page.getByLabel("Deck name").fill(name);
@@ -71,6 +81,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await page.getByRole("button", { name: "Save deck" }).click();
   await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}/);
   await expect(page.getByTestId("save-status")).toHaveText("Saved as a legal deck.");
+  const savedId = new URL(page.url()).pathname.split("/").at(-1)!;
 
   await page.reload();
   await expect(page.getByLabel("Deck name")).toHaveValue(name);
@@ -78,6 +89,44 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await expect(page.getByTestId("legality")).toHaveAttribute("data-legal", "true");
   await expect(page.getByTestId("counter-main")).toHaveText("40/40");
   await expect(page.getByTestId("counter-runes")).toHaveText("12/12");
+
+  const play = page.getByRole("link", { name: "Play in practice" });
+  await expect(play).toBeVisible();
+  if (process.env.PRACTICE_SCREENSHOTS) {
+    await play.scrollIntoViewIfNeeded();
+    await play
+      .locator("..")
+      .screenshot({ path: test.info().outputPath("editor-play.png"), scale: "css" });
+  }
+  await play.click();
+  await expect(page).toHaveURL(/\/practice\?seed=\d+&p1=/);
+  const p1 = page.getByLabel("Player 1 deck", { exact: true });
+  const p2 = page.getByLabel("Player 2 deck", { exact: true });
+  await expect(p1).toHaveValue(savedId);
+  await expect(page.getByText("44 cards without scripts play without rules text.")).toBeVisible();
+  await expectAnnieOpeningHand(page);
+  const practice = page.getByRole("region", { name: "Practice" });
+  if (process.env.PRACTICE_SCREENSHOTS)
+    await practice.screenshot({
+      path: test.info().outputPath("practice-saved-deck.png"),
+      scale: "css",
+    });
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  await expect(page.getByRole("button", { name: "Keep hand" })).toHaveCount(0);
+  await practice.getByRole("button", { name: "Hot-seat" }).click();
+  await expect(page).toHaveURL(/vs=hotseat/);
+  await p1.selectOption("a");
+  await expect(p1).toHaveValue("a");
+  await p2.selectOption({ label: name });
+  await expect(p2).toHaveValue(savedId);
+  await expect(page.getByText("44 cards without scripts play without rules text.")).toBeVisible();
+  await page.reload();
+  await expect(p2).toHaveValue(savedId);
+  const mulligan = page.locator("[data-mulligan-seat]");
+  if ((await mulligan.getAttribute("data-mulligan-seat")) === "p1")
+    await page.getByRole("button", { name: "Keep hand" }).click();
+  await expect(mulligan).toHaveAttribute("data-mulligan-seat", "p2");
+  await expectAnnieOpeningHand(page);
 
   await page.goto("/decks");
   const row = page.getByTestId("deck-row").filter({ hasText: name });
@@ -108,6 +157,12 @@ test("an incomplete deck saves as a draft", async ({ page }) => {
   await page.getByRole("button", { name: "Save deck" }).click();
   await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}/);
   await expect(page.getByTestId("save-status")).toHaveText("Saved as a draft.");
+  await expect(page.getByRole("link", { name: "Play in practice" })).toHaveCount(0);
+  const id = new URL(page.url()).pathname.split("/").at(-1);
+  await page.goto(`/practice?seed=4&p1=${id}`);
+  await expect(page.getByRole("alert").filter({ hasText: "Unknown deck" })).toBeVisible();
+  await page.goto("/practice?seed=4");
+  await expect(page.getByRole("option", { name, exact: true })).toHaveCount(0);
   await page.goto("/decks");
   await expect(
     page.getByTestId("deck-row").filter({ hasText: name }).getByTestId("deck-status"),
