@@ -170,5 +170,7 @@ export function makeState(seed = 42): GameState {
     nextTimestamp: 0,
     abilityUses: {},
     pendingTriggers: [],
+    delayed: [],
+    linked: {},
   };
 }

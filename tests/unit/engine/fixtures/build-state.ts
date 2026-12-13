@@ -130,6 +130,8 @@ export function buildState(options: BuildOptions = {}): GameState {
     nextTimestamp: 0,
     abilityUses: {},
     pendingTriggers: [],
+    delayed: [],
+    linked: {},
   };
   assertConservation(state);
   return state;

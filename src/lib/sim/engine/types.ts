@@ -8,6 +8,7 @@
 
 import type {
   Ability,
+  BoundValue,
   EffectDuration,
   EffectOp,
   ExecutorFrame,
@@ -133,7 +134,8 @@ export interface CardInstance {
   readonly timestamp?: number;
   /**
    * 424.1.a: Stunned is a binary state; absent means not stunned. A new object
-   * (124) is never stunned. When it ends and what it does in Combat are F2's.
+   * (124) is never stunned. It ends in step 3d of the Ending Special Cleanup
+   * (424.1.a.2, `cleanup.ts`).
    */
   readonly stunned?: boolean;
   /** 442: Empowered is binary and does not persist on a new object (124). */
@@ -628,10 +630,11 @@ export type ContinuousEffectOp = EffectOp;
 
 /**
  * When a continuous effect ends by itself: never, in the Ending Special
- * Cleanup (317.2.c) or at the end of the Combat (468.7.c): the DSL's
+ * Cleanup (317.2.c) of this turn or of a later one (`endsAfterTurn`), at the
+ * end of the Combat (468.7.c) or when its source leaves the board: the DSL's
  * `EffectDuration`, so a script's duration is stored as written. `whileActive`
- * is a passive ability's (365): it is never stored, so it lasts as long as the
- * passive is active.
+ * is a passive ability's (365), or a Delayed Passive's (391.4): it is never
+ * stored, so it lasts as long as the passive is active.
  */
 export type ContinuousEffectDuration = EffectDuration | "whileActive";
 
@@ -660,6 +663,65 @@ export interface ContinuousEffect {
    * applies, fixed when the effect was added. Absent when there is no limit.
    */
   readonly snapshot?: number;
+  /**
+   * `untilEndOfNextTurn`, `untilYourNextTurn`: the number of the turn in whose
+   * Ending Special Cleanup it expires (317.2.c), fixed when it was added.
+   */
+  readonly endsAfterTurn?: number;
+}
+
+/**
+ * A Delayed Ability created by a `createDelayed` step (390–393), active while
+ * its window is open. It belongs to no object (393): it works even after its
+ * source left the board. Public, like the effects.
+ */
+export interface DelayedInstance {
+  /** Unique in the match (`dl<n>`, from `nextInstance`). */
+  readonly id: string;
+  /** 482: when it was created; the timestamp of a Delayed Passive's effects. */
+  readonly timestamp: number;
+  /** The object whose effect created it (it may be gone, 393); "this", "me". */
+  readonly sourceId: CardInstanceId;
+  /**
+   * The source's definition when it was created: of the card, or of the
+   * resolving item when the source already left (a "when I die" trigger);
+   * null when neither names one.
+   */
+  readonly defId: string | null;
+  /** "You": the controller of the effect that created it. */
+  readonly controller: Seat;
+  /**
+   * 359.3.f.3.a: what the creating effect had bound or targeted, read when the
+   * ability was created; its steps and filters read them as `{ bound }`.
+   */
+  readonly bindings: Readonly<Record<string, BoundValue>>;
+  readonly duration: DelayedInstanceDuration;
+  /** The turn in whose Ending Special Cleanup it expires (317.2.c); absent when `permanent`. */
+  readonly endsAfterTurn?: number;
+  /** It ends after it triggers once (`DelayedAbility.window.once`). */
+  readonly once?: true;
+  /**
+   * Created during the events being matched now: it only sees the events
+   * after them (it did not exist before, 359.3.f.3.a). `queueTriggers`
+   * clears it once those events were matched.
+   */
+  readonly fresh?: true;
+  readonly ability: Ability;
+}
+
+export type DelayedInstanceDuration =
+  "thisTurn" | "untilEndOfNextTurn" | "untilYourNextTurn" | "permanent";
+
+/** What a Delayed Trigger that triggered carries to the chain (it has no printed ability). */
+export interface DelayedTriggerData {
+  /** The `DelayedInstance` that triggered. */
+  readonly id: string;
+  /** Its source's definition (`DelayedInstance.defId`). */
+  readonly defId: string | null;
+  readonly step: Step;
+  /** 383.3.a: its "you may", decided when it is finalized. */
+  readonly may?: true;
+  readonly bindings: Readonly<Record<string, BoundValue>>;
 }
 
 export type GameStatus =
@@ -744,6 +806,15 @@ export interface GameState {
    * Player's first, each player ordering their own (383.3.d–383.3.d.1). Public.
    */
   readonly pendingTriggers: readonly PendingTrigger[];
+  /** The Delayed Abilities whose window is open (390–393), oldest first. Public. */
+  readonly delayed: readonly DelayedInstance[];
+  /**
+   * Linked abilities (394–398): the objects an ability of a set affected, by
+   * `linkKey(source, linkId)`, so another ability of the same set can refer
+   * to them (`linkObjects`, `readLinked`). An object that changed zones is a
+   * new one (124) and is no longer among them. Public.
+   */
+  readonly linked: Readonly<Record<string, readonly CardInstanceId[]>>;
 }
 
 /**
@@ -772,6 +843,8 @@ export interface PendingTrigger {
    * card being played is Finalized, and then names the card where it went.
    */
   readonly afterItem?: ChainItemId;
+  /** A Delayed Trigger (391.2): what it runs, since no printed ability names it. */
+  readonly delayed?: DelayedTriggerData;
 }
 
 /* ---------------------------------------------------------------- */

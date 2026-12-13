@@ -14,6 +14,7 @@ import {
   CHAIN_STEP_HANDLERS,
   REFLEXIVE_STEP_HANDLERS,
   KEYWORD_STEP_HANDLERS,
+  DELAYED_STEP_HANDLERS,
   STATUS_STEP_HANDLERS,
   TARGET_STEP_HANDLERS,
   type CostPayer,
@@ -135,6 +136,7 @@ describe("the executor's rules", () => {
       ...Object.keys(CHAIN_STEP_HANDLERS),
       ...Object.keys(REFLEXIVE_STEP_HANDLERS),
       ...Object.keys(KEYWORD_STEP_HANDLERS),
+      ...Object.keys(DELAYED_STEP_HANDLERS),
     ]);
     expect(Object.hasOwn(DEFAULT_RULES.stepHandlers, "testCounter")).toBe(false);
   });

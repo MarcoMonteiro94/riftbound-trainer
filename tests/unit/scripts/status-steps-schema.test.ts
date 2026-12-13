@@ -45,11 +45,17 @@ describe("status step schemas", () => {
     expect(accepts({ kind: "gainXp", amount: -1 })).toBe(false);
   });
 
-  it("reject a duration a stored effect cannot end yet", () => {
-    for (const duration of ["untilEndOfNextTurn", "whileSourceOnBoard"]) {
-      expect(accepts({ kind: "giveMight", target: "self", amount: 1, duration })).toBe(false);
-      expect(accepts({ kind: "double", attribute: "might", target: "self", duration })).toBe(false);
+  it("accept the durations of #58 and reject an unknown one", () => {
+    for (const duration of ["untilEndOfNextTurn", "untilYourNextTurn", "whileSourceOnBoard"]) {
+      expect(accepts({ kind: "giveMight", target: "self", amount: 1, duration })).toBe(true);
+      expect(accepts({ kind: "double", attribute: "might", target: "self", duration })).toBe(true);
+      expect(accepts({ kind: "grantKeyword", target: "self", keyword: "assault", duration })).toBe(
+        true,
+      );
     }
+    expect(accepts({ kind: "giveMight", target: "self", amount: 1, duration: "forever" })).toBe(
+      false,
+    );
   });
 
   it("reject a cost as the value of a summing keyword", () => {
@@ -69,7 +75,7 @@ describe("durations: the DSL and ContinuousEffect agree (#24)", () => {
   it("every effect duration is a DSL duration, and thisCombat is one", () => {
     expect(DURATIONS).toContain("thisCombat");
     for (const duration of EFFECT_DURATIONS) expect(DURATIONS).toContain(duration);
-    expect(effectDurationSchema.options).toEqual(["thisTurn", "thisCombat", "permanent"]);
+    expect(effectDurationSchema.options).toEqual([...DURATIONS]);
     expect(durationSchema.safeParse("thisCombat").success).toBe(true);
   });
 });

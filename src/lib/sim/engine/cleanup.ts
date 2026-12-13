@@ -25,6 +25,7 @@ import type { EngineRules } from "./chain";
 import { combatDesignations, recallAttackers, stageCombats, startCombat } from "./combat";
 import { runCombatTask } from "./combat-resolution";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
+import { expireDelayed } from "./dsl/delayed";
 import { InternalEngineError } from "./errors";
 import { expireThisTurnEffects as expireThisTurn, getMight, removeEffectsOffBoard } from "./layers";
 import { victoryWinner, winGame } from "./points";
@@ -440,9 +441,21 @@ function healUnits(draft: Draft<GameState>, { defs, events }: CleanupContext): b
   return heal(draft, unitsOnBoard(draft as GameState, defs), events).length > 0;
 }
 
-/** 317.2.c, step 3d: every "this turn" effect expires (`layers.ts`). */
+/**
+ * 317.2.c, step 3d: every "this turn" effect expires (`layers.ts`), with the
+ * effects and Delayed Abilities whose span of turns ends with this one
+ * (`dsl/delayed.ts`), and Stunned units lose the status (424.1.a.2).
+ */
 function expireThisTurnEffects(draft: Draft<GameState>): boolean {
-  return expireThisTurn(draft);
+  const effects = expireThisTurn(draft);
+  const delayed = expireDelayed(draft);
+  let stun = false;
+  for (const card of Object.values(draft.cards)) {
+    if (card.stunned !== true) continue;
+    delete card.stunned;
+    stun = true;
+  }
+  return effects || delayed || stun;
 }
 
 /** 317.2.d, step 3e: each Rune Pool empties; unspent Energy and Power are lost (167). */

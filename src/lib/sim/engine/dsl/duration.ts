@@ -1,13 +1,17 @@
 /**
  * How long an effect lasts. "This turn" ends in the Ending Phase (317.2.c);
- * "this combat" at the end of the Combat (468.7.c); "until the end of your
- * next turn" survives one more turn; `whileSourceOnBoard` is the span of a
- * passive (365); `permanent` never ends by itself.
+ * "this combat" at the end of the Combat (468.7.c); "until the end of next
+ * turn" survives one more turn, of any player (the literal reading, #58);
+ * "until your next turn" lasts through the controller's next turn; both end
+ * at the same point as "this turn" (317.2.c). `whileSourceOnBoard` ends when
+ * the object that created it leaves the board (a passive's span, 365);
+ * `permanent` never ends by itself.
  */
 export const DURATIONS = [
   "thisTurn",
   "thisCombat",
   "untilEndOfNextTurn",
+  "untilYourNextTurn",
   "whileSourceOnBoard",
   "permanent",
 ] as const;
@@ -17,13 +21,22 @@ export type Duration = (typeof DURATIONS)[number];
 /**
  * The durations a stored `ContinuousEffect` (#24) knows how to end: the ones
  * a step that creates an effect (`giveMight`, `grantKeyword`, `double`) may
- * ask for. The others need the delayed-expiration issue (until the end of the
- * next turn) or a passive provider (while the source is on the board).
+ * ask for. Since #58, every duration.
  */
-export const EFFECT_DURATIONS = [
+export const EFFECT_DURATIONS = DURATIONS;
+
+export type EffectDuration = (typeof EFFECT_DURATIONS)[number];
+
+/**
+ * The windows of a Delayed Ability (391): a span of turns. `whileSourceOnBoard`
+ * is not one (393: it works even after its source left the board), nor
+ * `thisCombat` (no card creates one yet).
+ */
+export const DELAYED_DURATIONS = [
   "thisTurn",
-  "thisCombat",
+  "untilEndOfNextTurn",
+  "untilYourNextTurn",
   "permanent",
 ] as const satisfies readonly Duration[];
 
-export type EffectDuration = (typeof EFFECT_DURATIONS)[number];
+export type DelayedDuration = (typeof DELAYED_DURATIONS)[number];

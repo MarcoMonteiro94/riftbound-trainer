@@ -106,7 +106,7 @@ export const fullScript = {
           {
             kind: "createDelayed",
             delayed: {
-              window: { duration: "thisTurn", once: true },
+              window: { duration: "thisTurn" },
               ability: {
                 id: "nextSpell",
                 kind: "passive",

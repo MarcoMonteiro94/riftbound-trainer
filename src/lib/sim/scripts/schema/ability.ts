@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  DELAYED_DURATIONS,
   UNTRIGGERABLE_EVENTS,
   type Ability,
   type AbilityLimit,
@@ -76,12 +77,41 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
   ]),
 );
 
+/**
+ * A Delayed Ability (390–393). The engine creates Delayed Triggers (391.2)
+ * and Delayed Passives (391.4); a trigger has no cost or limit, and only a
+ * trigger ends after it is applied once (`once`).
+ */
 export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
-  z.strictObject({
-    window: z.strictObject({
-      duration: z.enum(["thisTurn", "untilEndOfNextTurn", "permanent"]),
-      once: z.literal(true).optional(),
+  z
+    .strictObject({
+      window: z.strictObject({
+        duration: z.enum(DELAYED_DURATIONS),
+        once: z.literal(true).optional(),
+      }),
+      ability: abilitySchema,
+    })
+    .superRefine(({ window, ability }, ctx) => {
+      if (ability.kind !== "triggered" && ability.kind !== "passive") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ability", "kind"],
+          message: "a delayed ability is a triggered or a passive ability",
+        });
+      }
+      if (ability.kind === "triggered" && (ability.cost !== undefined || ability.limit)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ability"],
+          message: "a delayed trigger has no cost or limit",
+        });
+      }
+      if (window.once && ability.kind !== "triggered") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["window", "once"],
+          message: "only a delayed trigger ends after it is applied once",
+        });
+      }
     }),
-    ability: abilitySchema,
-  }),
 );

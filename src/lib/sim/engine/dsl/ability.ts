@@ -8,7 +8,7 @@
 
 import type { Condition } from "./condition";
 import type { CostExpr } from "./cost";
-import type { Duration } from "./duration";
+import type { DelayedDuration } from "./duration";
 import type { EffectSpec } from "./effect";
 import type { KeywordInstance } from "./keyword";
 import type { Step } from "./step";
@@ -84,12 +84,14 @@ export type Ability = PassiveAbility | ReplacementAbility | ActivatedAbility | T
 
 /**
  * A Delayed Ability (390–393): any other structure (391.1), active only in its
- * window. `once`: it ends after it is applied or triggers once ("the next
- * spell you play this turn").
+ * window. `once`: it ends after it triggers once ("the next time a friendly
+ * unit dies this turn"). The engine creates Delayed Triggers (391.2) and
+ * Delayed Passives (391.4) (`dsl/delayed.ts`); Delayed Replacements (391.3)
+ * are not modelled yet.
  */
 export interface DelayedAbility {
   readonly window: {
-    readonly duration: Exclude<Duration, "whileSourceOnBoard">;
+    readonly duration: DelayedDuration;
     readonly once?: true;
   };
   readonly ability: Ability;

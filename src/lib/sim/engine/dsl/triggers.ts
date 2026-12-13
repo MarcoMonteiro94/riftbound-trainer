@@ -42,8 +42,13 @@
  * Such a trigger carries its ability (`PendingTrigger.ability`, then the
  * item's payload), since a granted keyword may be gone when it resolves.
  *
- * Not here: reflexive and delayed triggers, and "activate" a named trigger
- * without its event (383.4.g).
+ * Delayed Triggers (391.2, `delayed.ts`) are matched here too, after the
+ * printed ones of each event, with the bindings their creating effect had
+ * (359.3.f.3.a); they need no source on the board (393). A `once` one
+ * triggers at most once and then ends.
+ *
+ * Not here: reflexive triggers (`reflexive.ts`) and "activate" a named
+ * trigger without its event (383.4.g).
  */
 
 import type { Draft } from "immer";
@@ -76,7 +81,9 @@ import type { CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
 import { KEYWORD_TRIGGER_EVENTS, keywordAbilitiesOf, TRIGGERED_KEYWORDS } from "./keyword-triggers";
+import { delayedEvalContext, delayedTriggers, removeDelayed, settleFreshDelayed } from "./delayed";
 import { abilityUses, isInactive, markAbilityUsed } from "./passives";
+import { pushCarriedTrigger } from "./reflexive";
 
 /** The `payload.type` of an ability item (`play.ts`'s `PLAY_ABILITY`). */
 const PLAY_ABILITY = "playAbility";
@@ -507,6 +514,29 @@ export function collectTriggers(
         });
       }
     }
+    // 391.2, 393: the Delayed Triggers, whether or not their source is still there.
+    for (const delayed of delayedTriggers(state, true)) {
+      if (delayed.once && counted.has(delayed.id)) continue;
+      const evalCtx = delayedEvalContext(delayed, defs, rules);
+      const source: Source = { id: delayed.sourceId, state };
+      const { ability } = delayed;
+      if (!triggersOn(ability, source, delayed.controller, event, state, evalCtx, before)) continue;
+      counted.set(delayed.id, 1);
+      found.push({
+        controller: delayed.controller,
+        sourceId: delayed.sourceId,
+        // A PendingTrigger names a definition; a Delayed Trigger may have none.
+        defId: delayed.defId ?? "",
+        abilityId: ability.id,
+        delayed: {
+          id: delayed.id,
+          defId: delayed.defId,
+          step: ability.effect,
+          ...(ability.optional ? { may: true as const } : {}),
+          bindings: delayed.bindings,
+        },
+      });
+    }
   }
   return found;
 }
@@ -521,7 +551,10 @@ export function queueTriggers(
   before: GameState | undefined,
   ctx: Pick<ChainContext, "defs" | "rules">,
 ): number {
-  if (events.length === 0 || draft.status.kind !== "playing") return 0;
+  if (events.length === 0 || draft.status.kind !== "playing") {
+    settleFreshDelayed(draft);
+    return 0;
+  }
   const found = collectTriggers(draft as GameState, events, ctx.defs, {
     ...(before === undefined ? {} : { before }),
     rules: ctx.rules,
@@ -529,10 +562,20 @@ export function queueTriggers(
   for (const match of found) {
     const id = `tr${draft.nextInstance}`;
     draft.nextInstance += 1;
-    draft.pendingTriggers.push({ id, ...match } as Draft<PendingTrigger>);
+    draft.pendingTriggers.push(
+      JSON.parse(JSON.stringify({ id, ...match })) as Draft<PendingTrigger>,
+    );
+    if (match.delayed !== undefined) {
+      // A "next time" Delayed Trigger ends as it triggers.
+      const instance = draft.delayed.find((candidate) => candidate.id === match.delayed!.id);
+      if (instance?.once) removeDelayed(draft, instance.id);
+      continue;
+    }
     const ability = match.ability ?? abilityOf(ctx.defs, match.defId, match.abilityId);
     if (ability.limit !== undefined) markAbilityUsed(draft, match.sourceId, match.abilityId);
   }
+  // What was created during these events sees the next ones (359.3.f.3.a).
+  settleFreshDelayed(draft);
   return found.length;
 }
 
@@ -593,6 +636,18 @@ function putTriggerOnChain(
   const index = draft.pendingTriggers.findIndex((candidate) => candidate.id === trigger.id);
   if (index < 0) throw new InternalEngineError(`No pending trigger ${trigger.id}`);
   draft.pendingTriggers.splice(index, 1);
+  if (trigger.delayed !== undefined) {
+    // 391.2: it carries its steps; finalized like a Reflexive Trigger's item.
+    pushCarriedTrigger(draft, {
+      controller: trigger.controller,
+      source: trigger.sourceId,
+      defId: trigger.delayed.defId,
+      step: trigger.delayed.step,
+      may: trigger.delayed.may === true,
+      bindings: trigger.delayed.bindings,
+    });
+    return;
+  }
   const frame: ExecutorFrame = {
     source: trigger.sourceId,
     controller: trigger.controller,

@@ -25,5 +25,6 @@ export * from "./keyword-triggers";
 export * from "./targets";
 export * from "./modes";
 export * from "./reflexive";
+export * from "./delayed";
 export * from "./steps/resources";
 export * from "./steps/chain";
