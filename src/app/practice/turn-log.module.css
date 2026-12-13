@@ -1,0 +1,53 @@
+/* O log de turno. Tokens only; a última ação do bot leva o destaque dourado suave. */
+
+.empty {
+  margin: 0;
+  color: var(--color-text-placeholder);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.action {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+
+.action[data-last-bot-action="true"] {
+  border-left-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.who {
+  flex: none;
+  min-width: 3.5em;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: var(--leading-small);
+  text-transform: uppercase;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

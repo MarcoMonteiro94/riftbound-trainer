@@ -183,6 +183,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     if (!legal.some((intent) => intent.type !== "concede")) return;
     const token = ++requestCounter;
     slot.pending = token;
+    // Quem mostra "bot pensando…" lê `isBotThinking`: avisa que o pedido abriu.
+    notify();
     const input = botInput(state, seat, defs, {
       rng: botRng(slot.botSeed, seat, state.seq),
       rules,

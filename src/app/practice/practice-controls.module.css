@@ -157,3 +157,8 @@
     background: var(--color-tint-hover);
   }
 }
+
+.button:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}

@@ -4,12 +4,40 @@ import { createScenarioController } from "@/lib/sim/client";
 import {
   MAX_SEED,
   createPracticeController,
+  opponentOf,
   parsePracticeParams,
+  type PracticeSetup,
   practiceHref,
   randomSeed,
 } from "@/app/practice/practice-params";
 
 const params = (query: string) => parsePracticeParams(new URLSearchParams(query));
+
+describe("vs", () => {
+  it("a seeded match plays the bot by default, hot-seat on request", () => {
+    expect(opponentOf(params("seed=1") as PracticeSetup)).toBe("bot");
+    expect(params("seed=1&vs=hotseat")).toEqual({ kind: "seed", seed: 1, vs: "hotseat" });
+    expect(opponentOf(params("seed=1&vs=bot") as PracticeSetup)).toBe("bot");
+  });
+
+  it("a scenario is hot-seat unless it asks for the bot", () => {
+    expect(opponentOf(params("scenario=main-phase") as PracticeSetup)).toBe("hotseat");
+    expect(params("scenario=main-phase&vs=bot")).toEqual({
+      kind: "scenario",
+      id: "main-phase",
+      vs: "bot",
+    });
+  });
+
+  it("rejects an unknown opponent", () => {
+    expect(params("seed=1&vs=cpu")).toMatchObject({ kind: "invalid" });
+  });
+
+  it("practiceHref leaves the default bot out and keeps hot-seat", () => {
+    expect(practiceHref(3, undefined, "bot")).toBe("/practice?seed=3");
+    expect(practiceHref(3, undefined, "hotseat")).toBe("/practice?seed=3&vs=hotseat");
+  });
+});
 
 describe("parsePracticeParams", () => {
   it("reads ?seed= as a match seed", () => {

@@ -36,6 +36,8 @@ export interface MatchLifecycleProps {
    * padrão o viewer do controller.
    */
   readonly seat?: Seat;
+  /** O assento que o bot joga (#132), ou nada no hot-seat: a mão dele nunca aparece. */
+  readonly botSeat?: Seat;
   /** Same seed, same opening hands. */
   readonly onRematch?: () => void;
   /** A fresh seed. */
@@ -48,18 +50,35 @@ function useActiveSeat(seat: Seat | undefined): Seat {
   return seat ?? viewer;
 }
 
-export function MatchLifecycle({ seat, onRematch, onNewGame }: MatchLifecycleProps) {
+export function MatchLifecycle({ seat, botSeat, onRematch, onNewGame }: MatchLifecycleProps) {
   const viewer = useActiveSeat(seat);
   const view = useView(viewer);
   if (view.status.kind === "finished") {
     return <GameResult seat={viewer} onRematch={onRematch} onNewGame={onNewGame} />;
   }
   const deciding = view.turn.mulliganSeat;
+  if (deciding !== null && deciding === botSeat) return <BotMulligan />;
   if (deciding !== null) {
     return <Mulligan key={`${view.seq}:${deciding}`} seat={deciding} viewer={viewer} />;
   }
-  if (view.turn.phase === "ready") return <ReadyToStart viewer={viewer} />;
+  if (view.turn.phase === "ready") {
+    return <ReadyToStart viewer={viewer} botStarts={view.turn.firstPlayer === botSeat} />;
+  }
   return null;
+}
+
+/** The bot decides its own mulligan; its hand stays hidden. */
+function BotMulligan() {
+  return (
+    <section className={styles.lifecycle} aria-labelledby="bot-mulligan-title">
+      <h2 id="bot-mulligan-title" className={styles.title}>
+        Opponent&apos;s mulligan
+      </h2>
+      <p className={styles.muted} role="status">
+        The bot is choosing its mulligan…
+      </p>
+    </section>
+  );
 }
 
 function FirstPlayer({ view, viewer }: { view: GameState; viewer: Seat }) {
@@ -147,7 +166,7 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
   );
 }
 
-function ReadyToStart({ viewer }: { viewer: Seat }) {
+function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const dispatch = useDispatch();
@@ -173,9 +192,15 @@ function ReadyToStart({ viewer }: { viewer: Seat }) {
         ))}
       </ul>
       <div className={styles.actions}>
-        <button type="button" className={styles.primary} onClick={start}>
-          Start game
-        </button>
+        {botStarts ? (
+          <p className={styles.muted} role="status">
+            The bot goes first and is starting the game…
+          </p>
+        ) : (
+          <button type="button" className={styles.primary} onClick={start}>
+            Start game
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className={styles.error}>

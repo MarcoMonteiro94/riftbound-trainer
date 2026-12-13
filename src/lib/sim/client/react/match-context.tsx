@@ -179,3 +179,15 @@ export function usePendingDecision(seat?: Seat): PendingDecision | null {
 function sameDecision(a: PendingDecision | null, b: PendingDecision | null): boolean {
   return a === b || (a !== null && b !== null && a.id === b.id && a.seat === b.seat);
 }
+
+/** A bot is choosing (or about to play) its move: for the "thinking…" indicator. */
+export function useBotThinking(): boolean {
+  const { controller } = useStore();
+  return useMatchSnapshot(useCallback(() => controller.isBotThinking(), [controller]));
+}
+
+/** The last bot failure (an illegal move, a worker error) or null. */
+export function useBotError(): Error | null {
+  const { controller } = useStore();
+  return useMatchSnapshot(useCallback(() => controller.getBotError(), [controller]));
+}

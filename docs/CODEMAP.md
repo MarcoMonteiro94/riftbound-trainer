@@ -81,6 +81,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `bot-runner.ts` (`createBotRunner`: Web Worker com fallback síncrono), `bot-worker.ts` + `bot-worker-host.ts` (lado do worker), `bot-protocol.ts` (mensagens serializáveis, `BotLevel`); o controller usa `attachBot(seat, runner)`.
 - `src/lib/sim/client/react/match-context.tsx`: provider e hooks (`useSyncExternalStore`) sobre o controller.
 - `table-view.ts`, `combat.ts`, `derive.ts`, `decision.ts`: modelos de leitura planos a partir da projeção e dos intents legais (`decision.ts`: textos e resposta das decisões pendentes).
+- `paced-runner.ts`: `createPacedRunner`, a pausa entre as ações do bot na prática ("Skip animation" a tira).
 - `auto-pay.ts`: escolhe como pagar um custo sem perguntar ao jogador.
 - `log.ts`: eventos do engine → linhas de log em inglês.
 - `hot-seat.ts`, `practice-decks.ts`: modo prática (dois assentos na mesma tela, decks por lado).
@@ -92,7 +93,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`: home e layout raiz.
 - `src/app/tokens.css`: design tokens (CSS variables); contrato testado em `tests/unit/design/design-tokens.test.ts`.
 - `src/app/cards/`: rota de cartas (`catalog-browser.tsx`: filtros na URL, paginação "Show more"); filtros puros em `src/lib/sim/cards/catalog-filter.ts`, texto de regras em `rules-text.ts`; `src/components/cards/` (`CardTile`, `RulesText`), reutilizável pelo editor.
-- `src/app/practice/`: rota de prática: `practice-session.tsx` (sessão), `match-table.tsx`, `match-lifecycle.tsx`, `practice-controls.tsx`, `practice-params.ts` (query params).
+- `src/app/practice/`: rota de prática: `practice-session.tsx` (sessão), `match-table.tsx`, `match-lifecycle.tsx`, `practice-controls.tsx`, `practice-params.ts` (query params, `?vs=bot|hotseat`), `bot-status.tsx` ("Bot is thinking…" e a última ação), `turn-log.tsx` (log com o rótulo do assento).
 - `src/components/table/`: mesa (`Table.tsx`, `PlayTable.tsx`, `PlayerArea.tsx`, `Battlefield.tsx`, `Card.tsx`, `ChainPanel.tsx`, `CombatDamagePanel.tsx`, `DecisionHost.tsx` com os painéis de decisão por kind); `index.ts` reexporta.
 - `src/lib/db/`: `schema.ts` (Drizzle: `decks`, `deck_cards`), `decks.ts` (repositório CRUD, recebe o `db`) e `index.ts`; server actions em `src/app/decks/actions.ts` (lógica em `deck-handlers.ts`); migrations em `supabase/migrations/`; testes de banco em `tests/db/` (`pnpm test:db`, precisa de `DATABASE_URL`).
 

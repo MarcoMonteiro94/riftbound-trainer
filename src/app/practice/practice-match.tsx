@@ -7,9 +7,11 @@ import { DEFAULT_PRACTICE_DECKS } from "@/lib/sim/client";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { PracticeSession } from "./practice-session";
 import {
+  opponentOf,
   parsePracticeParams,
   practiceHref,
   randomSeed,
+  type PracticeOpponent,
   type PracticeSetup,
 } from "./practice-params";
 import styles from "./practice.module.css";
@@ -27,8 +29,8 @@ export function PracticeMatch() {
   // controller; anything else (a hash change, a re-render) keeps the match.
   const key =
     params.kind === "seed"
-      ? `seed:${params.seed}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p2}`
-      : `scenario:${params.id}`;
+      ? `seed:${params.seed}:${opponentOf(params)}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p2}`
+      : `scenario:${params.id}:${opponentOf(params)}`;
   return <PracticeTable key={key} setup={params} prefs={prefs} onPrefsChange={setPrefs} />;
 }
 
@@ -46,10 +48,13 @@ function PracticeTable({
   return (
     <PracticeSession
       setup={setup}
-      onNewGame={() => router.push(practiceHref(randomSeed(), decks))}
+      onNewGame={() => router.push(practiceHref(randomSeed(), decks, opponentOf(setup)))}
       onDecksChange={
-        setup.kind === "seed" ? (next) => router.push(practiceHref(setup.seed, next)) : undefined
+        setup.kind === "seed"
+          ? (next) => router.push(practiceHref(setup.seed, next, opponentOf(setup)))
+          : undefined
       }
+      onVsChange={(vs) => router.push(vsHref(setup, vs))}
       prefs={prefs}
       onPrefsChange={onPrefsChange}
     />
@@ -92,4 +97,10 @@ function InvalidSetup({ reason }: { reason: string }) {
       </div>
     </main>
   );
+}
+
+/** The same match against the other opponent: same seed or scenario, same decks. */
+function vsHref(setup: PracticeSetup, vs: PracticeOpponent): string {
+  if (setup.kind === "seed") return practiceHref(setup.seed, setup.decks, vs);
+  return `/practice?scenario=${encodeURIComponent(setup.id)}&vs=${vs}`;
 }

@@ -1,0 +1,60 @@
+/* O estado do bot sobre a mesa. Tokens only. */
+
+.status {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.status[data-thinking="true"] {
+  border-color: var(--color-primary);
+}
+
+.status p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  margin-right: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dots {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+  animation: pulse 1s var(--ease) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots {
+    animation: none;
+  }
+}
+
+.error {
+  color: var(--color-danger-text);
+}
