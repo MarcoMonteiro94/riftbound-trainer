@@ -36,7 +36,7 @@ import {
 } from "./chain";
 import { markCleanup } from "./cleanup";
 import type { DecisionContinuation } from "./decision-kinds";
-import type { TriggeredAbility } from "./dsl/ability";
+import type { ActivatedAbility, TriggeredAbility } from "./dsl/ability";
 import { runSteps } from "./dsl/interpreter";
 import { prepareTrigger } from "./dsl/triggers";
 import { finalizeModes, modeStepOf } from "./dsl/modes";
@@ -196,7 +196,7 @@ export interface PlayAbilityPayload {
    * The ability itself, when the definition does not hold it: one derived
    * from a keyword (`derivedAbilities`), which may be gone with its source.
    */
-  readonly ability?: TriggeredAbility;
+  readonly ability?: TriggeredAbility | ActivatedAbility;
 }
 
 /**

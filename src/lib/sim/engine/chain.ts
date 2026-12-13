@@ -280,7 +280,9 @@ export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): Chai
   }
   item.status = "finalized";
   // 812.1.c: a card Finalized by its controller this turn.
-  if (item.kind === "card") draft.finalizedThisTurn[item.controller].push(item.sourceId!);
+  if (item.kind === "card" && draft.cards[item.sourceId!]?.token !== true) {
+    draft.finalizedThisTurn[item.controller].push(item.sourceId!);
+  }
   markCleanup(draft, "chainItemFinalized");
   const finalized = snapshot(item);
 
@@ -478,6 +480,11 @@ export interface SettleContext {
   readonly prior?: { readonly events: readonly GameEvent[]; readonly before: GameState };
 }
 
+/** Empower records its triggers at the status transition inside the effect. */
+function unsettledEvents(events: readonly GameEvent[]): GameEvent[] {
+  return events.filter((event) => event.kind !== "becameEmpowered");
+}
+
 /**
  * Run Tasks before FEPR (334): first finish a resolution whose effect was
  * waiting on the decision just answered, then Outstanding Tasks, then put the
@@ -495,7 +502,8 @@ export function settleChain(
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
   const watch = hasTriggeredAbilities(defs);
-  if (watch && prior !== undefined) queueTriggers(draft, prior.events, prior.before, ctx);
+  if (watch && prior !== undefined)
+    queueTriggers(draft, unsettledEvents(prior.events), prior.before, ctx);
   for (let iterations = 1; ; iterations += 1) {
     if (iterations > MAX_SETTLE_ITERATIONS) {
       throw new InternalEngineError(
@@ -506,7 +514,9 @@ export function settleChain(
     const before = watch ? (current(draft) as GameState) : undefined;
     const from = events.length;
     const progressed = settleStep(draft, ctx);
-    const triggered = watch ? queueTriggers(draft, events.slice(from), before, ctx) : 0;
+    const triggered = watch
+      ? queueTriggers(draft, unsettledEvents(events.slice(from)), before, ctx)
+      : 0;
     if (!progressed && triggered === 0) break;
   }
   // Nobody has Priority while an item resolves (321, 335).

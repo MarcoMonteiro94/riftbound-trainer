@@ -99,8 +99,8 @@ export function toCardDefinition(
   overrides: CardOverrides = CARD_OVERRIDES,
   scripts: ScriptMap = CARD_SCRIPTS,
 ): CardDefinition {
-  const keywords = timingKeywordsOf(card);
   const script = Object.hasOwn(scripts, card.name) ? scripts[card.name] : undefined;
+  const keywords = [...timingKeywordsOf(card), ...(script?.keywords ?? [])];
   return {
     id: cardIdOf(card.name),
     name: card.name,

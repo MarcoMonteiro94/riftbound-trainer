@@ -100,7 +100,7 @@ export function activateAddAbility(
   timing: PlayTiming,
   { defs, rules, reject }: AddContext,
 ): GameEvent[] {
-  const act = findAbility(draft, sourceId, abilityId, defs, reject);
+  const act = findAbility(draft, sourceId, abilityId, defs, reject, rules.effectProviders);
   const { ability, def, source } = act;
   if (!isAddAbility(ability)) {
     return reject("invalid_intent", `${def.name}'s ability ${abilityId} is not an Add ability`);

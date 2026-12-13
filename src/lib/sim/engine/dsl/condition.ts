@@ -27,5 +27,7 @@ export type Condition =
    * other than the source was Finalized by you this turn (812.1.c).
    */
   | { readonly kind: "youPlayedAnotherCardThisTurn" }
+  | { readonly kind: "sourceEmpowered" }
+  | { readonly kind: "xp"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A previous step bound `name` to something non-empty / non-zero. */
   | { readonly kind: "bound"; readonly bound: string };

@@ -52,6 +52,7 @@ import { askDecision } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
 import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../errors";
 import type { FinalizationEnv } from "../finalize";
+import { keywordsOf } from "../keywords";
 import { canonicalPayment } from "../payment";
 import { payCost } from "../runes";
 import {
@@ -70,6 +71,7 @@ import {
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
 import type { TriggeredAbility } from "./ability";
+import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
@@ -145,6 +147,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "exhausted":
     case "readied":
     case "countersChanged":
+    case "becameEmpowered":
       return [event.card];
     case "stunned":
       return [event.unit];
@@ -212,6 +215,7 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
     case "readied":
     case "stunned":
     case "countersChanged":
+    case "becameEmpowered":
       return event.by;
     case "hiddenRemoved":
       return event.owner;
@@ -264,11 +268,6 @@ function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[]
   );
 }
 
-/** `"id":"vision"` and the like: a keyword instance of a keyword matched on events. */
-const EVENT_KEYWORD_MARKS = TRIGGERED_KEYWORDS.filter((id) => id !== "deathknell").map(
-  (id) => `"id":"${id}"`,
-);
-
 /**
  * Whether anything can trigger on events: a definition with a triggered
  * ability, or one that mentions Vision or Temporary anywhere (printed, or
@@ -276,11 +275,14 @@ const EVENT_KEYWORD_MARKS = TRIGGERED_KEYWORDS.filter((id) => id !== "deathknell
  * whatever this says.
  */
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
+  const markers = TRIGGERED_KEYWORDS.filter((id) => id !== "deathknell").map(
+    (id) => `"id":"${id}"`,
+  );
   const all = Object.values(defs);
   if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
   return all.some((def) => {
     const text = JSON.stringify(def);
-    return EVENT_KEYWORD_MARKS.some((mark) => text.includes(mark));
+    return text.includes('"kind":"triggered"') || markers.some((mark) => text.includes(mark));
   });
 }
 
@@ -310,9 +312,17 @@ function sourcesFor(
   defs: CardDefinitionMap,
   before?: GameState,
 ): Source[] {
-  const withTriggers = (state: GameState, id: CardInstanceId) =>
-    triggeredAbilities(defs[state.cards[id]!.defId]).length > 0 ||
-    keywordCandidate(event, state, id);
+  const withTriggers = (state: GameState, id: CardInstanceId) => {
+    if (!Object.hasOwn(defs, state.cards[id]!.defId)) return false;
+    const where = locateCard(state, id);
+    return (
+      onBoard(where) ||
+      where?.zone === "trash" ||
+      where?.zone === "banishment" ||
+      where?.zone === "championZone" ||
+      (event.kind === "cardPlayed" && event.card === id)
+    );
+  };
   const sources: Source[] = (Object.keys(after.cards) as CardInstanceId[])
     .filter((id) => withTriggers(after, id))
     .map((id) => ({ id, state: after }));
@@ -470,7 +480,12 @@ export function collectTriggers(
           )
         : [];
       const printed = triggeredAbilities(defs[instance.defId]);
-      for (const ability of [...printed, ...derived]) {
+      const dependent = Object.hasOwn(defs, instance.defId)
+        ? dependentKeywordAbilities(
+            keywordsOf(source.state, defs, source.id, rules.effectProviders),
+          ).filter((ability) => ability.kind === "triggered")
+        : [];
+      for (const ability of [...printed, ...derived, ...dependent]) {
         if (source.playedAs !== undefined) {
           if (!isPlayEffect(ability)) continue;
         } else if (!worksAt(where, ability)) {
@@ -550,15 +565,12 @@ function playStillPending(state: GameState): boolean {
 
 /**
  * The card of `item` was Finalized (and, for a permanent, entered the
- * board): its Play Effects now name it where it is (`finalizedThisTurn`
- * follows it through its new ids, 124) and may go on the chain.
+ * board): its Play Effects can now go on the chain. `moveCard` updates their source.
  */
 export function releasePlayEffects(draft: Draft<GameState>, item: ChainItem): void {
   if (item.kind !== "card") return;
-  const now = draft.finalizedThisTurn[item.controller].at(-1);
   for (const trigger of draft.pendingTriggers) {
     if (trigger.afterItem !== item.id) continue;
-    if (now != null) trigger.sourceId = now;
     delete trigger.afterItem;
   }
 }

@@ -47,6 +47,7 @@ const GAME_EVENT_KINDS = [
   "exhausted",
   "readied",
   "stunned",
+  "becameEmpowered",
   "countersChanged",
   "xpChanged",
   "runesChanneled",

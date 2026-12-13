@@ -203,6 +203,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
   exhausted: { kind: "exhausted", card: id("c905"), by: "p1" },
   readied: { kind: "readied", card: id("c905"), by: "p1" },
   stunned: { kind: "stunned", unit: id("c905"), by: "p2" },
+  becameEmpowered: { kind: "becameEmpowered", card: id("c905"), by: "p1" },
   countersChanged: {
     kind: "countersChanged",
     card: id("c905"),
@@ -331,6 +332,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   exhausted: "A card was exhausted",
   readied: "A card was readied",
   stunned: "A unit was stunned",
+  becameEmpowered: "A card became Empowered",
   countersChanged: "A card spent 1 buff",
   xpChanged: "You gained 2 XP",
   runesChanneled: "Opponent channeled 1 Rune",

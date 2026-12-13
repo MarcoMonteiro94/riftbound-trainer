@@ -41,7 +41,7 @@ import { markCleanup } from "../cleanup";
 import { InternalEngineError, rejecter, type Reject } from "../errors";
 import { finalizeOrAsk, type ChooseHook } from "../finalize";
 import { activateAbilityIntent, type IntentOf } from "../intents";
-import { timingOf } from "../keywords";
+import { keywordsOf, timingOf } from "../keywords";
 import {
   choosesWhilePlayed,
   PLAY_ABILITY,
@@ -66,6 +66,7 @@ import type {
 } from "../types";
 import { locateCard, moveCard, type CardLocation } from "../zones";
 import type { ActivatedAbility } from "./ability";
+import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { CostExpr } from "./cost";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
 import type { ExecutorFrame, StepEnv } from "./interpreter";
@@ -193,12 +194,17 @@ export function findAbility(
   abilityId: string,
   defs: Readonly<Record<string, CardDefinition>>,
   reject: Reject,
+  providers: EngineRules["effectProviders"] = [],
 ): Activation {
   const source = Object.hasOwn(draft.cards, sourceId) ? draft.cards[sourceId] : undefined;
   if (!source) return reject("card_not_found", `No card ${sourceId}`);
   const def = Object.hasOwn(defs, source.defId) ? defs[source.defId] : undefined;
   if (!def) throw new InternalEngineError(`No definition ${source.defId} for ${sourceId}`);
-  const ability = def.abilities?.find((candidate) => candidate.id === abilityId);
+  const ability =
+    def.abilities?.find((candidate) => candidate.id === abilityId) ??
+    dependentKeywordAbilities(keywordsOf(draft as GameState, defs, sourceId, providers)).find(
+      (candidate) => candidate.id === abilityId,
+    );
   if (ability?.kind !== "activated") {
     return reject("unknown_ability", `${def.name} has no activated ability ${abilityId}`);
   }
@@ -358,7 +364,14 @@ function activateWithAnswers(
 ): GameEvent[] {
   const { seat } = intent;
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
-  const act = findAbility(draft, intent.sourceId, intent.abilityId, defs, reject);
+  const act = findAbility(
+    draft,
+    intent.sourceId,
+    intent.abilityId,
+    defs,
+    reject,
+    rules.effectProviders,
+  );
   const { ability, def, source } = act;
 
   if (addsUnresolvedC(ability.effect, def.domains)) {
@@ -425,7 +438,11 @@ function activateWithAnswers(
         kind: "ability",
         controller: seat,
         sourceId: source.id,
-        payload: { type: PLAY_ABILITY, defId: def.id } satisfies PlayAbilityPayload,
+        payload: {
+          type: PLAY_ABILITY,
+          defId: def.id,
+          ...(ability.id.startsWith("kw:") ? { ability } : {}),
+        } satisfies PlayAbilityPayload,
         abilityId: ability.id,
         frame,
         ...(add ? { origin: "add" as const, addRestore: before } : {}),

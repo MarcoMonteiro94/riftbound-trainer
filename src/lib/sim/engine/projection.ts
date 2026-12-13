@@ -337,9 +337,11 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   // Everything but `cards` goes through the generic walk, so a new field is
   // hidden by default. Handles are not ids of the match, so the projected
   // zones pass through unchanged.
+  const { hiddenFinalizedCards, ...publicState } = state;
+  void hiddenFinalizedCards;
   const swept = mapCardIds(
     {
-      ...state,
+      ...publicState,
       cards: {},
       players,
       battlefields,
