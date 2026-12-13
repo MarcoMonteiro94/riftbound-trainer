@@ -19,8 +19,9 @@
  *
  * Not here: targets (355.6–355.14) and cost modifiers (356.1–356.5), which
  * plug into the pipeline's hooks; "when you play me" effects (383.4.a,
- * `dsl/triggers.ts`), tokens, Hide and playing to a battlefield by an effect's permission
- * (355.2.b).
+ * `dsl/triggers.ts`), tokens and Hide. The valid Locations of step 2, with
+ * Ambush, Deploy and the permissions of effects (355.2.b), are
+ * `locations.ts`'s.
  */
 
 import type { Draft } from "immer";
@@ -59,7 +60,7 @@ import {
 } from "./errors";
 import { finalizeOrAsk, totalCostOf, type ChooseHook, type FinalizationRequest } from "./finalize";
 import { playCardIntent, type IntentOf, type PlayLocation } from "./intents";
-import { timingOf, type KeywordTiming } from "./keywords";
+import { hasKeyword, timingOf, type KeywordTiming } from "./keywords";
 import type { Reducer } from "./reducers";
 import { activatePayWith } from "./rune-abilities";
 import {
@@ -76,6 +77,7 @@ import {
   type Location,
   type Seat,
 } from "./types";
+import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
 import { locateCard, moveCard } from "./zones";
 
 /* ---------------------------------------------------------------- */
@@ -145,14 +147,34 @@ const unitHandler: ChainItemHandler = {
   },
 };
 
-/** 359.2.d: a non-unit permanent (gear) enters its controller's Base, ready. */
+/** Payload of a gear being played: where it enters (359.2.d; 830.1.b with Deploy). */
+interface PlayGearPayload {
+  readonly type: typeof PLAY_GEAR;
+  readonly location: Location;
+}
+
+/**
+ * 359.2.d: a non-unit permanent (gear) enters its Location, ready: its
+ * controller's Base, or the battlefield chosen in step 2 (830.1.b). An item
+ * without a Location (an older payload) goes to the Base.
+ */
 const gearHandler: ChainItemHandler = {
   resolvesImmediately: () => true,
   resolve: (draft, item) => {
+    const { location } = item.payload as unknown as Partial<PlayGearPayload>;
+    const index =
+      location?.kind === "battlefield"
+        ? draft.battlefields.findIndex((bf) => bf.card === location.id)
+        : -1;
+    if (location?.kind === "battlefield" && index < 0) {
+      throw new InternalEngineError(`No battlefield ${location.id}`);
+    }
     moveCard(
       draft,
       item.sourceId!,
-      { zone: "base", seat: item.controller },
+      index >= 0
+        ? { zone: "battlefield", battlefield: index, slot: "gear" }
+        : { zone: "base", seat: item.controller },
       { controller: item.controller },
     );
     markCleanup(draft, "boardChange"); // 319.6
@@ -331,11 +353,20 @@ function checkTiming(
   defs: CardDefinitionMap,
   rules: EngineRules,
   checkPriority = true,
+  location?: PlayLocation,
 ): void {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
   const timing = playTiming(draft as GameState, seat);
   const keyword = timingOf(draft as GameState, defs, cardId, rules.effectProviders);
-  if (!timingAllows(keyword, timing)) {
+  // 822.1.b: Ambush gives [Reaction] while the unit is played to a battlefield
+  // where its player controls units.
+  const ambush =
+    location?.kind === "battlefield" &&
+    includesLocation(
+      ambushLocations(draft as GameState, seat, cardId, defs, rules.effectProviders),
+      location,
+    );
+  if (!ambush && !timingAllows(keyword, timing)) {
     reject(
       "invalid_timing",
       `${def.name} (${keyword === "normal" ? "no timing keyword" : keyword}) cannot be played now: ` +
@@ -351,49 +382,92 @@ function checkTiming(
 /* ---------------------------------------------------------------- */
 
 /**
- * 355, step 2: a unit's Location (355.2.a): its controller's Base (the
- * default) or a battlefield they control. Other cards take none.
+ * 355, step 2: the Location of a unit or gear (355.2): one of
+ * `validPlayLocations`. Without one, the Base. A spell takes none.
  */
 function chooseLocation(
   def: CardDefinition,
   seat: Seat,
   location: PlayLocation | undefined,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
 ): ChooseHook {
   return (draft, item, { reject }) => {
-    if (def.type !== "unit") {
+    if (def.type !== "unit" && def.type !== "gear") {
       if (location !== undefined) {
-        reject("invalid_location", `A ${def.type} is not played to a Location (359.2.d)`);
+        reject("invalid_location", `A ${def.type} is not played to a Location (359.3)`);
       }
       return;
     }
     const chosen: Location =
       location?.kind === "battlefield" ? location : { kind: "base", seat: location?.seat ?? seat };
-    assertUnitLocation(draft as GameState, seat, chosen, reject);
-    item.payload = { type: PLAY_UNIT, location: chosen } satisfies PlayUnitPayload;
+    assertPlayLocation(draft as GameState, seat, item.sourceId!, def, chosen, defs, rules, reject);
+    item.payload =
+      def.type === "unit"
+        ? ({ type: PLAY_UNIT, location: chosen } satisfies PlayUnitPayload)
+        : ({ type: PLAY_GEAR, location: chosen } satisfies PlayGearPayload);
   };
 }
 
-/** 355.2.a: `seat` may play a unit to their own Base or to a battlefield they control. */
-function assertUnitLocation(
+/** The battlefield's name for the player, or its id when it has no definition. */
+function battlefieldName(state: GameState, defs: CardDefinitionMap, id: CardInstanceId): string {
+  const defId = state.cards[id]?.defId;
+  return defId !== undefined && Object.hasOwn(defs, defId) ? defs[defId]!.name : String(id);
+}
+
+/**
+ * 355.2.a, 359.2.d: the default Location, valid with no effect to read (the
+ * common case, so a play does not scan every effect): a unit's own Base or a
+ * battlefield its player controls; a gear's own Base, unless it has Deploy.
+ */
+function isDefaultLocation(
   state: GameState,
   seat: Seat,
+  cardId: CardInstanceId,
+  def: CardDefinition,
   location: Location,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): boolean {
+  if (def.type === "unit") {
+    if (location.kind === "base") return location.seat === seat;
+    return state.battlefields.some((bf) => bf.card === location.id && bf.controller === seat);
+  }
+  return (
+    def.type === "gear" &&
+    location.kind === "base" &&
+    location.seat === seat &&
+    !hasKeyword(state, defs, cardId, "deploy", rules.effectProviders)
+  );
+}
+
+/** 355.2: `location` is one of the Locations `seat` may play `cardId` to now. */
+function assertPlayLocation(
+  state: GameState,
+  seat: Seat,
+  cardId: CardInstanceId,
+  def: CardDefinition,
+  location: Location,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
   reject: Reject,
 ): void {
+  if (isDefaultLocation(state, seat, cardId, def, location, defs, rules)) return;
+  const valid = validPlayLocations(state, seat, cardId, defs, rules.effectProviders);
+  if (includesLocation(valid, location)) return;
   if (location.kind === "base") {
     if (location.seat !== seat) {
-      reject("invalid_location", `${seat} cannot play a unit to ${location.seat}'s Base`);
+      return reject("invalid_location", `${def.name} cannot be played to an opponent's Base`);
     }
-    return;
+    return reject("invalid_location", `${def.name} can only be played to a battlefield`);
   }
-  const bf = state.battlefields.find((candidate) => candidate.card === location.id);
-  if (!bf) return reject("invalid_location", `No battlefield ${location.id}`);
-  if (bf.controller !== seat) {
-    reject(
-      "invalid_location",
-      `${seat} does not control battlefield ${location.id} (${bf.controller ?? "nobody"} does)`,
-    );
+  if (!state.battlefields.some((bf) => bf.card === location.id)) {
+    return reject("invalid_location", `No battlefield ${location.id}`);
   }
+  reject(
+    "invalid_location",
+    `${def.name} cannot be played to ${battlefieldName(state, defs, location.id)}`,
+  );
 }
 
 /**
@@ -504,7 +578,7 @@ function playWithAnswers(
   const base = { draft, seat, reject };
   const def = playableCard(base, intent.cardId, defs);
   const step: StepContext = { ...base, def };
-  checkTiming(step, intent.cardId, defs, rules, checkPriority);
+  checkTiming(step, intent.cardId, defs, rules, checkPriority, intent.location);
   // The state the `payWith` Adds are timed against (nothing moved yet).
   const timing = playTiming(draft as GameState, seat);
 
@@ -517,12 +591,22 @@ function playWithAnswers(
     // 357.1.a, 430.3: the `payWith` Add abilities need no Priority; their
     // timing is read before the card went on the chain.
     prepay: (d) => activatePayWith(d, seat, intent.payWith ?? [], timing, { defs, rules, reject }),
-    choose: chooseLocation(def, seat, intent.location),
-    // 358: the Location must still be valid after paying (355.2.a).
+    choose: chooseLocation(def, seat, intent.location, defs, rules),
+    // 358: the Location must still be valid after paying (355.2); an Ambush
+    // battlefield with no unit of the player left is not (822.3).
     checkLegal: (d, chained) => {
-      if (def.type !== "unit") return;
-      const { location } = chained.payload as unknown as PlayUnitPayload;
-      assertUnitLocation(d as GameState, seat, location, reject);
+      if (def.type !== "unit" && def.type !== "gear") return;
+      const { location } = chained.payload as unknown as PlayUnitPayload | PlayGearPayload;
+      assertPlayLocation(
+        d as GameState,
+        seat,
+        chained.sourceId!,
+        def,
+        location,
+        defs,
+        rules,
+        reject,
+      );
     },
   };
   const env = { defs, reject, rules };

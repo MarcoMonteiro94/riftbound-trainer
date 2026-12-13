@@ -36,9 +36,9 @@
  * stage of the turn walk) are read on the state at its end, not right after
  * each one.
  *
- * Keywords that trigger (Deathknell, Vision, Temporary) are abilities derived
- * from the object's keywords (`keyword-triggers.ts`): Vision and Temporary
- * are matched here like printed ones, Deathknell is queued by its death hook.
+ * Keywords that trigger (Deathknell, Vision, Temporary, Deploy) are abilities derived
+ * from the object's keywords (`keyword-triggers.ts`): Vision, Temporary
+ * and Deploy are matched here like printed ones, Deathknell is queued by its death hook.
  * Such a trigger carries its ability (`PendingTrigger.ability`, then the
  * item's payload), since a granted keyword may be gone when it resolves.
  *
@@ -275,6 +275,25 @@ function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[]
   );
 }
 
+/** The battlefield `event` names, or null. */
+function battlefieldOf(event: GameEvent): CardInstanceId | null {
+  return "battlefield" in event && typeof event.battlefield === "string"
+    ? (event.battlefield as CardInstanceId)
+    : null;
+}
+
+/** "… here": the event's battlefield is the source's Location or the source itself. */
+function happenedHere(event: GameEvent, source: Source): boolean {
+  const battlefield = battlefieldOf(event);
+  if (battlefield === null) return false;
+  if (source.id === battlefield) return true;
+  const where = locateCard(source.state, source.id);
+  return (
+    where?.zone === "battlefield" &&
+    source.state.battlefields[where.battlefield]?.card === battlefield
+  );
+}
+
 /**
  * Whether anything can trigger on events: a definition with a triggered
  * ability, or one that mentions Vision or Temporary anywhere (printed, or
@@ -409,6 +428,7 @@ function triggersOn(
   if (trigger.method !== undefined) {
     if (event.kind !== "scored" || event.method !== trigger.method) return false;
   }
+  if (trigger.here === true && !happenedHere(event, source)) return false;
   if (trigger.filter !== undefined || trigger.role !== undefined) {
     const concerned = subjectsOf(event, after).some((id) => {
       const state = stateOfSubject(id, after, before);

@@ -33,11 +33,14 @@ import type { IntentInput } from "./intents";
 import { timingOf } from "./keywords";
 import { prospectiveCost } from "./play";
 import { canonicalPayment, runesOf } from "./payment";
-import { locationOf, validUnitPlayLocations } from "./query";
+import { activeEffects } from "./dsl/passives";
+import { ambushLocations, validPlayLocations } from "./locations";
+import { locationOf } from "./query";
 import {
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
+  type ContinuousEffect,
   type GameState,
   type Location,
   type Seat,
@@ -130,19 +133,35 @@ function priorityCandidates(
   else if (state.turn.turnPlayer === seat) candidates.push({ type: "endTurn", seat });
 
   const zones = state.players[seat];
+  // The active effects, computed once for every card's Locations (355.2.b).
+  let effects: ContinuousEffect[] | undefined;
   for (const cardId of [...zones.hand, ...zones.championZone]) {
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
     const timing = timingOf(state, defs, cardId, rules.effectProviders);
-    if (closed && timing !== "reaction") continue; // 309.1.a, 159.2
-    if (showdown && timing === "normal") continue; // 308.1.a
+    // 822.1.b: Ambush gives [Reaction] toward its battlefields only.
+    const timed = !(closed && timing !== "reaction") && !(showdown && timing === "normal"); // 309.1.a, 159.2, 308.1.a
+    const ambush = timed ? [] : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
+    if (!timed && ambush.length === 0) continue;
     const cost = prospectiveCost(state, seat, cardId, def, defs, rules);
     if (cost === null) continue;
     const payWith = canonicalPayment(state, seat, cost, defs, def.domains);
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
-    if (def.type === "unit") {
-      for (const location of validUnitPlayLocations(state, seat)) {
+    const locations = timed
+      ? validPlayLocations(
+          state,
+          seat,
+          cardId,
+          defs,
+          rules.effectProviders,
+          (effects ??= activeEffects(state, defs, rules.effectProviders)),
+        )
+      : ambush;
+    const baseOnly = def.type === "gear" && locations.length === 1 && locations[0]!.kind === "base";
+    if (def.type === "unit" || (def.type === "gear" && !baseOnly)) {
+      // A gear that only goes to its Base keeps the intent without a Location.
+      for (const location of locations) {
         candidates.push({ type: "playCard", seat, cardId, location, ...pay });
       }
     } else {

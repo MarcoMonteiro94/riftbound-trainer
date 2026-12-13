@@ -78,6 +78,7 @@ export const triggerConditionSchema = z.strictObject({
   role: z.enum(["attacker", "defender"]).optional(),
   player: z.enum(["you", "opponent"]).optional(),
   method: z.enum(["conquer", "hold"]).optional(),
+  here: z.literal(true).optional(),
   phase: z.enum(GAME_PHASES).optional(),
   // No card names the Expiration Step (317.1.b: effects reference the Ending
   // Step); a trigger there would restart it on every resolution (317.2.f).
