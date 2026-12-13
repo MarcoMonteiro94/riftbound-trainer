@@ -35,7 +35,16 @@ export function printedReplacements(
   defs: PerformContext["defs"],
   event?: ReplaceableEvent,
 ): ReplacementEffect[] {
-  if (defs === undefined) return [];
+  if (
+    !defs ||
+    !Object.values(defs).some((def) =>
+      def.abilities?.some(
+        (ability) =>
+          ability.kind === "replacement" && (event === undefined || ability.event === event.kind),
+      ),
+    )
+  )
+    return [];
   const effects: ReplacementEffect[] = [];
   for (const card of Object.values(state.cards)) {
     const abilities = defs[card.defId]?.abilities;
