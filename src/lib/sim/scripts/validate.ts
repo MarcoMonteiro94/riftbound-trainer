@@ -253,6 +253,7 @@ function withoutBind(step: Step): Record<string, unknown> {
 export function validateScript(script: CardScript): ScriptIssue[] {
   const checker = new Checker();
   script.abilities.forEach((ability, i) => checker.ability(ability, `abilities.${i}`));
+  script.effectText?.forEach((ability, i) => checker.ability(ability, `effectText.${i}`));
   if (script.effect) checker.step(EMPTY, script.effect, "effect", { inEffect: true });
   script.keywords?.forEach((keyword, i) => {
     if (keyword.ability) checker.ability(keyword.ability, `keywords.${i}.ability`);

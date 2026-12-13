@@ -24,10 +24,9 @@
  * discounts with a minimum are ordered to give the lowest cost, as the player
  * would choose.
  *
- * The cost modifiers of `activeEffects` affect playing a card only: the card
- * itself (`target` is its id) or every card its controller plays (`target` is
- * the seat). Abilities only get Deflect: no script changes an ability's cost
- * yet.
+ * A modifier applies to its source card or controller by target. Unscoped
+ * modifiers change the cost to play a card. An Equip modifier applies when
+ * activating Equip or when calculating its cost for Weaponmaster.
  */
 
 import type { Draft } from "immer";
@@ -39,7 +38,7 @@ import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EngineRules } from "./chain";
 import type { CostHook } from "./finalize";
 import { keywordValue } from "./keywords";
-import type { EffectProvider } from "./layers";
+import { mightForReference, type EffectProvider } from "./layers";
 import type {
   CardDefinitionMap,
   CardInstanceId,
@@ -69,6 +68,8 @@ export interface CostContext {
   readonly defs: CardDefinitionMap;
   /** For the keywords of the targets (Deflect); default `EFFECT_PROVIDERS`. */
   readonly providers?: readonly EffectProvider[];
+  /** Weaponmaster calculates Equip as if it chose this Unit, without targeting it. */
+  readonly equipTarget?: CardInstanceId;
 }
 
 export type CostModifierKind =
@@ -344,17 +345,19 @@ function targetsLikeASpell(state: GameState, item: ChainItem, defs: CardDefiniti
 /**
  * The cost modifiers among `effects` that apply to `item`, in timestamp
  * order: a card item's own (`target` is the card) and its controller's
- * (`target` is the seat). None for an ability (see the module header).
+ * (`target` is the seat). Equip uses its own explicit modifiers.
  */
 export function costEffectsFor(
   item: ChainItem,
   effects: readonly ContinuousEffect[],
 ): CostEffect[] {
-  if (item.kind !== "card") return [];
+  const scope = item.abilityId?.startsWith("kw:equip:") ? "equip" : undefined;
+  if (item.kind !== "card" && scope === undefined) return [];
   return effects
     .filter(
       (effect): effect is CostEffect =>
         effect.op.kind === "modifyCost" &&
+        effect.op.appliesTo === scope &&
         (effect.target === item.sourceId || effect.target === item.controller),
     )
     .sort(byTimestamp);
@@ -372,7 +375,20 @@ export function totalCost(
   effects: readonly ContinuousEffect[],
   context: CostContext,
 ): TotalCost {
-  const mine = costEffectsFor(item, effects);
+  const equipTarget = context.equipTarget ?? item.frame?.targets.unit?.[0];
+  const mine = costEffectsFor(item, effects).flatMap((effect): CostEffect[] => {
+    if (!effect.op.discountByEquipTargetMight || !equipTarget) return [effect];
+    const amount = mightForReference(state, context.defs, equipTarget, context.providers);
+    if (amount === 0) return [effect];
+    return [
+      effect,
+      {
+        ...effect,
+        id: `${effect.id}:might`,
+        op: { kind: "modifyCost", discount: { component: "energy", amount } },
+      },
+    ];
+  });
   const work: Work = {
     cost: { energy: choices.baseCost.energy, power: [...choices.baseCost.power] },
     modifiers: [],

@@ -143,6 +143,7 @@ export const SCENARIO_IDS = [
   "main-three-runes",
   "legion-discount",
   "two-units",
+  "quick-draw",
   "occupied-battlefield",
   "assign-damage",
   "champion-ready",
@@ -198,6 +199,27 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
         unitIds: ["c84"],
         destination: { kind: "battlefield", id: "c28" },
       },
+    ],
+  },
+  "quick-draw": {
+    description: "Play a Quick-Draw Equipment to boost your unit’s Might.",
+    config: spellsConfig("p1", "quick-draw-gear"),
+    defs: {
+      ...DECK_DEFS,
+      "quick-draw-gear": {
+        ...DECK_DEFS["a-gear"]!,
+        id: "quick-draw-gear",
+        name: "Quick-Draw Gear",
+        energyCost: 0,
+        tags: ["Equipment"],
+        keywords: [{ id: "quickDraw" }, { id: "equip", value: { energy: 2 } }],
+        mightBonus: 2,
+      },
+    },
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
     ],
   },
   "two-units": {

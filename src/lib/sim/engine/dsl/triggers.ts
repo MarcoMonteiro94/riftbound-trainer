@@ -76,6 +76,7 @@ import {
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
 import type { TriggeredAbility } from "./ability";
+import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
@@ -301,9 +302,9 @@ function happenedHere(event: GameEvent, source: Source): boolean {
  * whatever this says.
  */
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
-  const markers = TRIGGERED_KEYWORDS.filter((id) => id !== "deathknell").map(
-    (id) => `"id":"${id}"`,
-  );
+  const markers = [...TRIGGERED_KEYWORDS, "quickDraw", "weaponmaster"]
+    .filter((id) => id !== "deathknell")
+    .map((id) => `"id":"${id}"`);
   const all = Object.values(defs);
   if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
   return all.some((def) => {
@@ -507,12 +508,19 @@ export function collectTriggers(
           )
         : [];
       const printed = triggeredAbilities(defs[instance.defId]);
+      const attached = attachedAbilities(source.state, defs, source.id).filter(
+        (ability) => ability.kind === "triggered",
+      );
+      const equipment =
+        event.kind === "cardPlayed" && source.playedAs !== undefined
+          ? equipmentPlayEffects(keywordsOf(source.state, defs, source.id, rules.effectProviders))
+          : [];
       const dependent = Object.hasOwn(defs, instance.defId)
         ? dependentKeywordAbilities(
             keywordsOf(source.state, defs, source.id, rules.effectProviders),
           ).filter((ability) => ability.kind === "triggered")
         : [];
-      for (const ability of [...printed, ...derived, ...dependent]) {
+      for (const ability of [...printed, ...derived, ...dependent, ...attached, ...equipment]) {
         if (source.playedAs !== undefined) {
           if (!isPlayEffect(ability)) continue;
         } else if (!worksAt(where, ability)) {

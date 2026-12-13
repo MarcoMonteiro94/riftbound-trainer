@@ -13,6 +13,8 @@ import { stepSchema } from "./step";
 export const cardScriptSchema = z.strictObject({
   name: nameSchema,
   abilities: z.array(abilitySchema),
+  effectText: z.array(abilitySchema).optional(),
+  mightBonus: z.number().int().optional(),
   effect: stepSchema.optional(),
   keywords: z.array(keywordInstanceSchema).min(1).optional(),
 });

@@ -112,6 +112,8 @@ export function toCardDefinition(
     ...(keywords.length > 0 ? { keywords } : {}),
     tags: card.tags,
     ...(script && script.abilities.length > 0 ? { abilities: script.abilities } : {}),
+    ...(script?.effectText !== undefined ? { effectText: script.effectText } : {}),
+    ...(script?.mightBonus !== undefined ? { mightBonus: script.mightBonus } : {}),
     ...(script?.effect !== undefined ? { effect: script.effect } : {}),
   };
 }

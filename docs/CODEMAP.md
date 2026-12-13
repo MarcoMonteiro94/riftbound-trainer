@@ -57,6 +57,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones).
 - `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
 - `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts`, `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
+- `equipment.ts`, `src/lib/sim/engine/dsl/steps/attachments.ts`: Equip, Quick-Draw, Weaponmaster e ações de Attachment. O transporte de anexos por `moveUnits` fica para a integração com a F2.
 - `evaluate.ts`: avalia amounts/condições/filtros.
 
 ## Scripts, cards, ai

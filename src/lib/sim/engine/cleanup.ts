@@ -343,8 +343,8 @@ function battlefieldControl(draft: Draft<GameState>, { events }: CleanupContext)
 }
 
 /**
- * 323.6, step 5: recall (459.1) the gear and runes at battlefields (none is
- * attached yet; a non-unit with Deploy stays, 830.1.b.3) and the permanents
+ * 323.6, step 5: recall (459.1) unattached gear and runes at battlefields (a
+ * non-unit with Deploy stays, 830.1.b.3) and the permanents
  * in a Base other than their controller's,
  * to their controller's Base. A recall is not a Move and keeps damage and
  * statuses (460), so the card stays the same object. Then 323.6.a (107.3.d):
@@ -359,14 +359,17 @@ function recallAndRemoveHidden(
   for (const bf of draft.battlefields) {
     recalls.push(
       ...bf.gear.filter(
-        (id) => !hasKeyword(draft as GameState, defs, id, "deploy", rules.effectProviders),
+        (id) =>
+          draft.cards[id]!.attachedTo === undefined &&
+          !hasKeyword(draft as GameState, defs, id, "deploy", rules.effectProviders),
       ),
     );
   }
   const seats = Object.keys(draft.players).sort() as Seat[];
   for (const seat of seats) {
     for (const id of draft.players[seat].base) {
-      if (draft.cards[id]!.controller !== seat) recalls.push(id);
+      if (draft.cards[id]!.attachedTo === undefined && draft.cards[id]!.controller !== seat)
+        recalls.push(id);
     }
   }
   for (const card of recalls) {
