@@ -52,6 +52,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 - `add`
 - `addCounter`
+- `attach`
 - `banish`
 - `buff`
 - `burn`
@@ -59,6 +60,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `choose`
 - `counter`
 - `createDelayed`
+- `detach`
 - `discard`
 - `disempower`
 - `doModes`
@@ -85,6 +87,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `spendXp`
 - `split`
 - `stun`
+- `weaponmaster`
 
 ## Cards
 
