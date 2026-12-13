@@ -137,6 +137,12 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     item: chainItemId("i2"),
     reason: "noLegalTargets",
   },
+  tokenCeasedToExist: {
+    kind: "tokenCeasedToExist",
+    card: id("c905"),
+    defId: "b-unit-1",
+    seat: "p2",
+  },
   cleanup: { kind: "cleanup", special: "combat", reasons: ["phaseTransition"] },
   unitKilled: {
     kind: "unitKilled",
@@ -261,6 +267,22 @@ describe("formatEvents: every GameEvent kind", () => {
   });
 });
 
+describe("formatEvents: tokens (#51)", () => {
+  const view = projectState(createGame(duelConfig(3), DEFS), "p1");
+
+  it("names a dead token by the event that says it ceased to exist", () => {
+    const ceased = SAMPLES.tokenCeasedToExist;
+    const killed: GameEvent = { ...SAMPLES.unitKilled, trashId: ceased.card, attributedTo: null };
+    const entries = formatEvents([killed, ceased], { view, defs: DEFS, viewer: "p1" });
+    const name = DEFS["b-unit-1"]!.name;
+    expect(entries.map((entry) => entry.text)).toEqual([
+      `Opponent's ${name} died to lethal damage`,
+      `${name} token ceased to exist`,
+    ]);
+    expect(entries[1]!.minor).toBe(true);
+  });
+});
+
 describe("formatEvents: zone steps (#49)", () => {
   const view = projectState(createGame(duelConfig(3), DEFS), "p1");
 
@@ -306,6 +328,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   targeted: "You chose a card and a card as targets",
   countered: "Opponent's spell was countered",
   chainItemRemoved: "Opponent's triggered ability left the chain: no legal targets",
+  tokenCeasedToExist: `${DEFS["b-unit-1"]!.name} token ceased to exist`,
   cleanup: "Combat Cleanup",
   unitKilled: "Opponent's unit died to lethal damage",
   battlefieldControlLost: "You lost control of a Battlefield",

@@ -60,6 +60,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `choose`
 - `counter`
 - `createDelayed`
+- `createToken`
 - `detach`
 - `discard`
 - `disempower`
@@ -78,6 +79,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `linkObjects`
 - `look`
 - `newChoices`
+- `playToken`
 - `predict`
 - `readLinked`
 - `ready`

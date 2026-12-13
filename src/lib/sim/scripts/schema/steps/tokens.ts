@@ -1,0 +1,23 @@
+import { z } from "zod";
+
+import { PLAYABLE_TOKEN_NAMES, cardInstanceId } from "@/lib/sim/engine";
+import { amountSchema } from "../amount";
+import { keywordInstanceSchema } from "../keyword";
+import { nameSchema } from "../primitives";
+
+const instruction = {
+  token: z.enum(PLAYABLE_TOKEN_NAMES),
+  count: amountSchema,
+  location: z.union([
+    z.enum(["base", "here"]),
+    z.strictObject({ kind: z.literal("base"), seat: z.enum(["p1", "p2"]) }),
+    z.strictObject({ kind: z.literal("battlefield"), id: nameSchema.transform(cardInstanceId) }),
+  ]),
+  exhausted: z.boolean().optional(),
+  keywords: z.array(keywordInstanceSchema).optional(),
+};
+
+export const TOKEN_STEP_SCHEMAS = [
+  z.strictObject({ ...instruction, kind: z.literal("playToken") }),
+  z.strictObject({ ...instruction, kind: z.literal("createToken"), bind: nameSchema.optional() }),
+] as const;

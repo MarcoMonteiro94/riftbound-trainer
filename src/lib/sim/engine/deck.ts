@@ -86,6 +86,7 @@ export function recycleInOrder(
   seat: Seat,
   cardIds: readonly CardInstanceId[],
   defs: CardDefinitionMap,
+  events?: GameEvent[],
 ): CardInstanceId[] {
   return cardIds.map((id) => {
     const instance = draft.cards[id];
@@ -96,6 +97,6 @@ export function recycleInOrder(
     const def = defs[instance.defId];
     if (!def) throw new ConservationError(`recycle: no definition for ${instance.defId}`);
     const zone = def.type === "rune" ? "runeDeck" : "mainDeck";
-    return moveCard(draft, id, { zone, seat, position: "bottom" });
+    return moveCard(draft, id, { zone, seat, position: "bottom" }, events ? { events } : {});
   });
 }

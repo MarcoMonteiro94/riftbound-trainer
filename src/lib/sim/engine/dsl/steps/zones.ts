@@ -229,6 +229,12 @@ const done = (cards: readonly CardInstanceId[]): StepOutcome => ({
   value: [...cards],
 });
 
+/** Like `done`, for cards that moved: a token that ceased to exist (186.1) is not bound. */
+const doneMoved = (draft: Draft<GameState>, cards: readonly CardInstanceId[]): StepOutcome => ({
+  did: cards.length > 0,
+  value: cards.filter((id) => Object.hasOwn(draft.cards, id)),
+});
+
 /**
  * A step that acts on selected objects: all of them, or, with `amount`, the
  * ones the controller chooses (`resume` gets the choice).
@@ -372,12 +378,12 @@ function recycleNext(
   for (const group of ordered) {
     if (group.length === 0) continue;
     const owner = draft.cards[group[0]!]!.owner;
-    const renewed = recycleInOrder(draft, owner, group, env.ctx.defs);
+    const renewed = recycleInOrder(draft, owner, group, env.ctx.defs, env.ctx.events);
     moved.push(...renewed);
     env.ctx.events.push({ kind: "recycled", seat: owner, count: renewed.length });
   }
   leftBoard(draft, fromBoard);
-  return done(moved);
+  return doneMoved(draft, moved);
 }
 
 const recycle: StepHandler<RecycleStep> = {
@@ -412,16 +418,24 @@ function moveEach(
     if (!Object.hasOwn(draft.cards, card)) continue;
     const owner = draft.cards[card]!.owner;
     fromBoard ||= isOnBoard(draft as GameState, card);
-    const id = moveCard(draft, card, { zone, seat: owner });
-    moved.push(id);
-    env.ctx.events.push(
-      zone === "banishment"
-        ? { kind: "banished", card, owner, banishedId: id }
-        : { kind: "returnedToHand", card, owner, handId: id },
+    const id = moveCard(
+      draft,
+      card,
+      { zone, seat: owner },
+      {
+        events: env.ctx.events,
+        onArrival: (id) =>
+          env.ctx.events.push(
+            zone === "banishment"
+              ? { kind: "banished", card, owner, banishedId: id }
+              : { kind: "returnedToHand", card, owner, handId: id },
+          ),
+      },
     );
+    moved.push(id);
   }
   leftBoard(draft, fromBoard);
-  return done(moved);
+  return doneMoved(draft, moved);
 }
 
 const banish: StepHandler<BanishStep> = {

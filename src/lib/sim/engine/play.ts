@@ -19,7 +19,8 @@
  *
  * Not here: targets (355.6–355.14) and cost modifiers (356.1–356.5), which
  * plug into the pipeline's hooks; "when you play me" effects (383.4.a,
- * `dsl/triggers.ts`), tokens and Hide. The valid Locations of step 2, with
+ * `dsl/triggers.ts`) and Hide; a token played by an effect
+ * (`dsl/steps/tokens.ts`) uses these handlers. The valid Locations of step 2, with
  * Ambush, Deploy and the permissions of effects (355.2.b), are
  * `locations.ts`'s.
  */
@@ -37,6 +38,7 @@ import {
 import type { DecisionContinuation } from "./decision-kinds";
 import type { ActivatedAbility, TriggeredAbility } from "./dsl/ability";
 import { runSteps } from "./dsl/interpreter";
+import type { KeywordInstance } from "./dsl/keyword";
 import { prepareTrigger } from "./dsl/triggers";
 import { finalizeModes, modeStepOf } from "./dsl/modes";
 import { finalizeReflexive, prepareReflexive } from "./dsl/reflexive";
@@ -49,6 +51,7 @@ import {
   type ReflexivePayload,
 } from "./dsl/targets";
 import type { Step } from "./dsl/step";
+import { grantTokenKeywords } from "./dsl/token";
 import {
   IllegalIntentError,
   InternalEngineError,
@@ -77,7 +80,7 @@ import {
 } from "./types";
 import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
 import { locateCard } from "./zones";
-import { perform } from "./replacement";
+import { perform, type ExecutedEvent } from "./replacement";
 
 /* ---------------------------------------------------------------- */
 /*  Timing (152–155, 159.2, 310.1.a)                                */
@@ -131,7 +134,12 @@ export const PLAY_GEAR = "playGear";
 export const PLAY_SPELL = "playSpell";
 
 /** Payload of a unit being played: where it enters (355.2.a, 359.2.c). */
-interface PlayUnitPayload {
+interface TokenPlayModifiers {
+  readonly exhausted?: boolean;
+  readonly keywords?: readonly KeywordInstance[];
+}
+
+interface PlayUnitPayload extends TokenPlayModifiers {
   readonly type: typeof PLAY_UNIT;
   readonly location: Location;
 }
@@ -140,23 +148,24 @@ interface PlayUnitPayload {
 const unitHandler: ChainItemHandler = {
   resolvesImmediately: () => true,
   resolve: (draft, item, ctx) => {
-    const { location } = item.payload as unknown as PlayUnitPayload;
-    perform(
+    const payload = item.payload as unknown as PlayUnitPayload;
+    const entered = perform(
       draft,
       {
         kind: "enterBoard",
         card: item.sourceId!,
-        location,
-        exhausted: true,
+        location: payload.location,
+        exhausted: payload.exhausted ?? true,
         controller: item.controller,
       },
       ctx,
     );
+    finishTokenPlay(draft, item, entered, payload, ctx);
   },
 };
 
 /** Payload of a gear being played: where it enters (359.2.d; 830.1.b with Deploy). */
-interface PlayGearPayload {
+interface PlayGearPayload extends TokenPlayModifiers {
   readonly type: typeof PLAY_GEAR;
   readonly location: Location;
 }
@@ -169,21 +178,44 @@ interface PlayGearPayload {
 const gearHandler: ChainItemHandler = {
   resolvesImmediately: () => true,
   resolve: (draft, item, ctx) => {
-    const { location } = item.payload as unknown as Partial<PlayGearPayload>;
-    perform(
+    const payload = item.payload as unknown as Partial<PlayGearPayload>;
+    const { location } = payload;
+    const entered = perform(
       draft,
       {
         kind: "enterBoard",
         card: item.sourceId!,
         location: location ?? { kind: "base", seat: item.controller },
-        exhausted: false,
+        exhausted: payload.exhausted ?? false,
         controller: item.controller,
         permanent: "gear",
       },
       ctx,
     );
+    finishTokenPlay(draft, item, entered, payload, ctx);
   },
 };
+
+/** 420.4.a: a played token qualifies for Play Effects once it enters. */
+function finishTokenPlay(
+  draft: Draft<GameState>,
+  item: ChainItem,
+  entered: readonly ExecutedEvent[],
+  payload: TokenPlayModifiers,
+  ctx: ChainContext,
+): void {
+  const placed = entered.find(({ event }) => event.kind === "enterBoard")?.cards[0];
+  const token = placed === undefined ? undefined : draft.cards[placed];
+  if (placed === undefined || !token?.token) return;
+  grantTokenKeywords(draft, placed, payload.keywords ?? [], ctx);
+  ctx.events.push({
+    kind: "cardPlayed",
+    seat: item.controller,
+    card: placed,
+    defId: token.defId,
+    item: item.id,
+  });
+}
 
 /**
  * 359.3: a spell waits Finalized on the chain; resolving runs its effect

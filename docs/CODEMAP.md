@@ -54,7 +54,7 @@ Turno, chain e combate
 DSL (`src/lib/sim/engine/dsl/`)
 
 - `interpreter.ts`: executor de steps (máquina de pilha, estado em dados puros).
-- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones).
+- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens); `token.ts`: nomes e ids dos tokens e keywords dados ao token.
 - `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
 - `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts`, `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
 - `equipment.ts`, `src/lib/sim/engine/dsl/steps/attachments.ts`: Equip, Quick-Draw, Weaponmaster e ações de Attachment. O transporte de anexos por `moveUnits` fica para a integração com a F2.
@@ -66,6 +66,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/scripts/validate.ts`: checagens semânticas que o Zod não expressa (bindings etc.).
 - `src/lib/sim/scripts/cards/`: um módulo por carta; `index.ts` monta `CARD_SCRIPTS`; guia em `src/lib/sim/scripts/cards/README.md`.
 - `src/lib/sim/cards/data/catalog.json`: snapshot da Riftcodex (não edite à mão; `pnpm cards:import`).
+- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; quem monta o mapa de definições de uma partida as inclui. Um teste cruza com o catálogo.
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
 - `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).

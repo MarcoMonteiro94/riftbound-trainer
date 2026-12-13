@@ -398,7 +398,7 @@ export function removeForeignHidden(
   if (hidden === null) return false;
   const { owner, controller } = draft.cards[hidden]!;
   if (bf.controller === controller) return false;
-  const trashId = moveCard(draft, hidden, { zone: "trash", seat: owner });
+  const trashId = moveCard(draft, hidden, { zone: "trash", seat: owner }, { events });
   events.push({ kind: "hiddenRemoved", battlefield: bf.card, owner, trashId });
   return true;
 }

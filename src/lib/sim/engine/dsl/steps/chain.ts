@@ -74,7 +74,12 @@ const counterHandler: StepHandler<CounterStep> = {
     for (const item of items) {
       if (item.kind === "card") {
         const card = draft.cards[item.sourceId!]!;
-        moveCard(draft, item.sourceId!, { zone: "trash", seat: card.owner });
+        moveCard(
+          draft,
+          item.sourceId!,
+          { zone: "trash", seat: card.owner },
+          { events: env.ctx.events },
+        );
       } else {
         removeFromChain(draft, item.id, env.ctx);
       }

@@ -337,8 +337,16 @@ export function executeKill(
     throw new InternalEngineError(`executeKill: a death hook moved ${death.unit}`);
   }
   const owner = draft.cards[death.unit]!.owner;
-  const trashId = moveCard(draft, death.unit, { zone: "trash", seat: owner });
-  events?.push({ kind: "unitKilled", owner, trashId, ...death });
+  // The event goes out on arrival, before a token ceases to exist there (186.1).
+  const trashId = moveCard(
+    draft,
+    death.unit,
+    { zone: "trash", seat: owner },
+    {
+      ...(events ? { events } : {}),
+      onArrival: (id) => events?.push({ kind: "unitKilled", owner, trashId: id, ...death }),
+    },
+  );
   return [trashId];
 }
 

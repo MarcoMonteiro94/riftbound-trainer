@@ -199,6 +199,8 @@ export interface NewChainItem {
   readonly controller: Seat;
   /** For a `card` item, the card to put on the chain (it gets a new id, 124). */
   readonly sourceId?: CardInstanceId;
+  /** The token is created directly on the Chain (440.2.c). */
+  readonly createdToken?: true;
   readonly payload: ChainItemPayload;
   /** A triggered or Add ability (346.1); omitted for a card played or an ability activated. */
   readonly origin?: ChainItemOrigin;
@@ -221,7 +223,7 @@ export interface NewChainItem {
 export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainItemId {
   const chain = draft.chain;
   const wasOpen = chain.items.length === 0;
-  if (item.kind === "card") {
+  if (item.kind === "card" && !item.createdToken) {
     if (item.sourceId === undefined) {
       throw new InternalEngineError("A card chain item needs the card as sourceId");
     }
@@ -234,7 +236,7 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
   } else {
     chain.items.push({
       id: mintChainItemId(draft),
-      kind: "ability",
+      kind: item.kind,
       controller: item.controller,
       status: "pending",
       ...(item.sourceId === undefined ? {} : { sourceId: item.sourceId }),
@@ -390,7 +392,7 @@ function finishResolution(
   if (item?.kind === "card" && locateCard(draft as GameState, item.sourceId!)?.zone === "chain") {
     const old = item.sourceId!;
     const card = draft.cards[old]!;
-    const moved = moveCard(draft, old, { zone: "trash", seat: card.owner });
+    const moved = moveCard(draft, old, { zone: "trash", seat: card.owner }, { events: ctx.events });
     followSource(draft, old, moved);
   }
   const restore = item?.addRestore === undefined ? undefined : snapshot(item).addRestore;

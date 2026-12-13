@@ -17,6 +17,7 @@ import type {
   ChainItemId,
   ChainItemPayload,
   GameState,
+  GameEvent,
   Seat,
 } from "./types";
 import { SEATS, cardInstanceId, chainItemId } from "./types";
@@ -174,6 +175,9 @@ export interface MoveOptions {
    * object (124). The player who plays or hides a card controls it (191).
    */
   readonly controller?: Seat;
+  readonly events?: GameEvent[];
+  /** Observe arrival before a token ceases to exist (186.1). */
+  readonly onArrival?: (id: CardInstanceId) => void;
 }
 
 /** 436: remove both references without changing either card's Location. */
@@ -339,6 +343,17 @@ export function moveCard(
       break;
     default:
       draft.players[to.seat][to.zone].push(movedId);
+  }
+  options.onArrival?.(movedId);
+  if (instance.token && !isBoardZone(to.zone) && to.zone !== "chain") {
+    if ("seat" in to) removeFrom(draft.players[to.seat][to.zone], movedId);
+    delete draft.cards[movedId];
+    options.events?.push({
+      kind: "tokenCeasedToExist",
+      card: movedId,
+      defId: instance.defId,
+      seat: instance.owner,
+    });
   }
   return movedId;
 }
