@@ -4,7 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { MatchTable } from "@/app/practice/match-table";
 import { MatchProvider } from "@/lib/sim/client/react";
-import { createScenarioController, type MatchController } from "@/lib/sim/client";
+import {
+  createMatchController,
+  createScenarioController,
+  SCENARIOS,
+  type MatchController,
+} from "@/lib/sim/client";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -97,4 +103,38 @@ it("disables the action for the seat without Priority", () => {
   });
   expect(button("Pass").disabled).toBe(true);
   expect(container.textContent).toContain("Priority: You");
+});
+
+it("offers Pass for a turn-walk trigger in the Beginning Phase (#163)", () => {
+  // a-unit-2 gains "At the start of your Beginning Phase, draw 1".
+  const defs = {
+    ...DECK_DEFS,
+    "a-unit-2": {
+      ...DECK_DEFS["a-unit-2"]!,
+      abilities: [
+        {
+          id: "atStart",
+          kind: "triggered",
+          trigger: { event: "stepStarted", step: "beginning", player: "you" },
+          effect: { kind: "draw", amount: 1 },
+        },
+      ],
+    },
+  } as typeof DECK_DEFS;
+  const showdown = SCENARIOS.showdown;
+  // The showdown prefix without its last intent: p1 played a-unit-2, both ended a turn.
+  const intents = showdown.intents.slice(0, -1);
+  const controller = createMatchController({
+    config: showdown.config,
+    defs,
+    viewer: "p1",
+    initialIntents: intents,
+  });
+  const state = controller.getState();
+  expect(state.turn.phase).toBe("beginning");
+  expect(state.chain.items).toHaveLength(1);
+  render(controller);
+  expect(container.textContent).toContain("Closed · Neutral");
+  expect(container.textContent).toContain("Triggered ability");
+  expect(button("Pass").disabled).toBe(false);
 });

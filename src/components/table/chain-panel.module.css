@@ -24,6 +24,7 @@
   font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 400;
+  line-height: var(--leading-title);
 }
 
 .count {
@@ -126,6 +127,10 @@
   background: var(--color-fill-2);
   color: var(--color-text-disabled);
   cursor: default;
+}
+
+.toggle:active {
+  background: var(--color-fill-2);
 }
 
 .action:enabled:active {

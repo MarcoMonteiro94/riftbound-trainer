@@ -10,7 +10,7 @@
  * quando a chain deixa de estar vazia; a partir de 900px fica sempre aberta.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { CardDefinitionMap, CardInstanceId, IntentInput, Seat } from "@/lib/sim/engine";
 import { useDispatch, useLegalIntents, useView } from "@/lib/sim/client/react";
 import styles from "./chain-panel.module.css";
@@ -44,16 +44,19 @@ export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps
 
   const items = view.chain.items;
   const count = items.length;
-  // A folha abre sozinha quando a chain passa de vazia a não vazia; depois
-  // o jogador recolhe ou abre à vontade (estado ajustado no render).
+  // A folha abre sozinha sempre que a chain cresce (um item novo, inclusive
+  // a resposta do oponente); fora isso o jogador recolhe ou abre à vontade
+  // (estado ajustado no render).
   const [open, setOpen] = useState(count > 0);
   const [seenCount, setSeenCount] = useState(count);
   if (seenCount !== count) {
     setSeenCount(count);
-    if (seenCount === 0 && count > 0) setOpen(true);
+    if (count > seenCount) setOpen(true);
   }
 
+  const sheetId = useId();
   const intent = intents.find(isMainAction);
+  const over = view.status.kind === "finished";
   // Sem intent legal o botão fica desabilitado com o rótulo que o estado pede.
   const kind: MainAction["type"] =
     intent?.type ?? (count > 0 ? "passPriority" : view.showdown ? "passFocus" : "endTurn");
@@ -75,7 +78,7 @@ export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps
           type="button"
           className={styles.toggle}
           aria-expanded={open}
-          aria-controls="chain-items"
+          aria-controls={sheetId}
           onClick={() => setOpen(!open)}
         >
           {open ? "Hide chain" : "Show chain"}
@@ -85,10 +88,10 @@ export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps
         {count > 0 ? "Closed" : "Open"} · {view.showdown ? "Showdown" : "Neutral"}
       </p>
       <p className={styles.state} aria-live="polite" data-testid="chain-priority">
-        Priority: {who(view.chain.priority)}
-        {view.showdown && <> · Focus: {who(view.showdown.focus)}</>}
+        Priority: {over ? "None" : who(view.chain.priority)}
+        {view.showdown && !over && <> · Focus: {who(view.showdown.focus)}</>}
       </p>
-      <div id="chain-items" className={styles.sheet}>
+      <div id={sheetId} className={styles.sheet}>
         {count > 0 ? (
           <ol aria-label="Chain items" className={styles.items}>
             {[...items].reverse().map((item, index) => {

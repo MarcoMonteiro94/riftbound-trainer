@@ -65,6 +65,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
         payWith: [
           { runeId: "c78", ability: "exhaust" },
           { runeId: "c79", ability: "exhaust" },
+          // Sobra (a-unit-2 custa 2), mas os ids abaixo (c84, c28) dependem dela.
           { runeId: "c78", ability: "recycle" },
         ],
       },
