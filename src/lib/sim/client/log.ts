@@ -431,6 +431,10 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.by;
         text = `${card(event.card, "a card")} was readied`;
         break;
+      case "becameEmpowered":
+        seat = event.by;
+        text = `${card(event.card, "a card")} became Empowered`;
+        break;
       case "stunned":
         seat = event.by;
         text = `${card(event.unit, "a unit")} was stunned`;

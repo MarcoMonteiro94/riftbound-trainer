@@ -435,9 +435,16 @@ export function evaluateCondition(
       return compare(state.players[seatOf(ctx, condition.whose)].hand.length, condition.compare);
     case "points":
       return compare(state.players[seatOf(ctx, condition.whose)].points, condition.compare);
+    case "sourceEmpowered":
+      return ctx.source !== null && state.cards[ctx.source]?.empowered === true;
+    case "xp":
+      return compare(state.players[seatOf(ctx, condition.whose)].xp ?? 0, condition.compare);
     case "youPlayedAnotherCardThisTurn":
       // 812.1.c: a card other than the source, Finalized by you this turn.
-      return state.finalizedThisTurn[ctx.controller].some((id) => id !== ctx.source);
+      return state.finalizedThisTurn[ctx.controller].some(
+        (id, index) =>
+          (id ?? state.hiddenFinalizedCards?.[ctx.controller][index] ?? null) !== ctx.source,
+      );
   }
 }
 

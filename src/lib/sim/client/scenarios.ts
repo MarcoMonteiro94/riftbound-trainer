@@ -4,6 +4,7 @@
  * The prefix is the controller's baseline: undo stops there.
  */
 
+import { findCatalogCard, toCardDefinition } from "@/lib/sim/cards";
 import type { CardDefinitionMap, GameConfigInput, IntentInput, Seat } from "@/lib/sim/engine";
 import { DECK_A, DECK_B, DECK_DEFS, duelConfig } from "./fixtures/decks";
 import { createMatchController, type MatchController } from "./match-controller";
@@ -31,6 +32,18 @@ const MAIN_THREE_RUNES: GameConfigInput = {
   players: {
     p1: DECK_B,
     p2: { ...DECK_A, mainDeck: DECK_A.mainDeck.map((id) => (id === "a-unit-1" ? "a-unit-6" : id)) },
+  },
+};
+
+const NOXUS_HOPEFUL = toCardDefinition(findCatalogCard("Noxus Hopeful")!);
+const LEGION_DISCOUNT: GameConfigInput = {
+  ...MAIN_THREE_RUNES,
+  players: {
+    p1: DECK_B,
+    p2: {
+      ...DECK_A,
+      mainDeck: DECK_A.mainDeck.map((id) => (id === "a-unit-2" ? NOXUS_HOPEFUL.id : id)),
+    },
   },
 };
 
@@ -95,6 +108,7 @@ export const SCENARIO_IDS = [
   "spell-on-chain",
   "showdown",
   "main-three-runes",
+  "legion-discount",
   "two-units",
   "occupied-battlefield",
   "assign-damage",
@@ -206,6 +220,13 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     config: duelConfig(SEED),
     defs: DECK_DEFS,
     viewer: "p1",
+    intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
+  },
+  "legion-discount": {
+    description: "Play a card to unlock the Legion discount on Noxus Hopeful.",
+    config: LEGION_DISCOUNT,
+    defs: { ...DECK_DEFS, [NOXUS_HOPEFUL.id]: NOXUS_HOPEFUL },
+    viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
   },
   "main-three-runes": {

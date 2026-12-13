@@ -50,6 +50,10 @@ const targeted = <K extends string>(kind: K) =>
 export const exhaustStepSchema = targeted("exhaust") satisfies z.ZodType<StepKinds["exhaust"]>;
 export const readyStepSchema = targeted("ready") satisfies z.ZodType<StepKinds["ready"]>;
 export const stunStepSchema = targeted("stun") satisfies z.ZodType<StepKinds["stun"]>;
+export const empowerStepSchema = targeted("empower") satisfies z.ZodType<StepKinds["empower"]>;
+export const disempowerStepSchema = targeted("disempower") satisfies z.ZodType<
+  StepKinds["disempower"]
+>;
 export const buffStepSchema = targeted("buff") satisfies z.ZodType<StepKinds["buff"]>;
 
 export const addCounterStepSchema = z.strictObject({
@@ -140,6 +144,8 @@ export const STATUS_STEP_SCHEMAS = [
   exhaustStepSchema,
   readyStepSchema,
   stunStepSchema,
+  empowerStepSchema,
+  disempowerStepSchema,
   buffStepSchema,
   addCounterStepSchema,
   removeCounterStepSchema,

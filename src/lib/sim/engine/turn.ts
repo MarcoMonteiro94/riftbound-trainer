@@ -244,6 +244,7 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     draft.scoredThisTurn = { p1: [], p2: [] };
     // 812.1.c: "this turn" starts over.
     draft.finalizedThisTurn = { p1: [], p2: [] };
+    delete draft.hiddenFinalizedCards;
     ctx.events.push({ kind: "turnStarted", number: turn.number, turnPlayer: seat });
     setPhase(draft, "awaken", ctx);
     walk.next = "beginningStep";

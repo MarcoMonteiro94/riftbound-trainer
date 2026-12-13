@@ -36,6 +36,7 @@
 
 import type { Draft } from "immer";
 import { InternalEngineError } from "../errors";
+import { keywordsOf } from "../keywords";
 import { allEffects, layerOf, type EffectProvider } from "../layers";
 import { HIDDEN_DEF_ID } from "../projection";
 import {
@@ -49,6 +50,7 @@ import {
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
 import type { AbilityZone, PassiveAbility } from "./ability";
+import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { EffectSpec } from "./effect";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
 import { buffProvider } from "./steps/status";
@@ -200,7 +202,16 @@ export const passiveEffects: EffectProvider = (state, defs) => {
     if (instance.defId === HIDDEN_DEF_ID) continue;
     const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
     if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
-    const passives = (def.abilities ?? [])
+    // Reading passive keyword grants here would recurse into this layer calculation (481.2).
+    const mightHaveKeyword =
+      def.keywords?.length ||
+      state.effects.some((effect) => effect.target === id && effect.op.kind === "grantKeyword");
+    const printed = def.abilities ?? [];
+    if (printed.length === 0 && !mightHaveKeyword) continue;
+    const abilities = mightHaveKeyword
+      ? [...printed, ...dependentKeywordAbilities(keywordsOf(state, defs, id))]
+      : printed;
+    const passives = abilities
       .map((ability, index) => ({ ability, index }))
       .filter(
         (entry): entry is { ability: PassiveAbility; index: number } =>
@@ -208,7 +219,7 @@ export const passiveEffects: EffectProvider = (state, defs) => {
       );
     if (passives.length === 0) continue;
     const where = locateCard(state, id);
-    if (where === null || isInactive(state, id)) continue;
+    if (where === null || where.zone === "facedown" || isInactive(state, id)) continue;
 
     // The stored effects only, and the Buffs: see the module header (481.2).
     // `buffProvider` reads counters only, never a passive, so it cannot loop.

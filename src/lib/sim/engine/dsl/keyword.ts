@@ -49,4 +49,6 @@ export interface KeywordInstance {
   readonly id: KeywordId;
   readonly value?: number | CostExpr;
   readonly ability?: Ability;
+  /** Other Base Costs for Empower (204.1.b). */
+  readonly alternativeCosts?: readonly CostExpr[];
 }

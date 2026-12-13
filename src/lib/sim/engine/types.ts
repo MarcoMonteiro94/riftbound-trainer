@@ -117,6 +117,8 @@ export interface CardInstance {
   readonly owner: Seat;
   readonly controller: Seat;
   readonly exhausted: boolean;
+  /** Tokens can be played but do not count as cards (185, 812.1.c). */
+  readonly token?: true;
   /** Damage marked on it (142.4); 0 off the board. */
   readonly damage: number;
   /** How much of `damage` each player marked (142.3.b: "your damage"). */
@@ -134,6 +136,8 @@ export interface CardInstance {
    * (124) is never stunned. When it ends and what it does in Combat are F2's.
    */
   readonly stunned?: boolean;
+  /** 442: Empowered is binary and does not persist on a new object (124). */
+  readonly empowered?: boolean;
   /**
    * The counters on it (741–749), by type: how many of each. Buffs are the
    * `buff` counters (701–705). Counters have no controller (749) and a new
@@ -710,6 +714,8 @@ export interface GameState {
    * turn starts. Public.
    */
   readonly finalizedThisTurn: Readonly<Record<Seat, readonly (CardInstanceId | null)[]>>;
+  /** Server-only: identities behind the null entries, by seat and index (Legion, 812.1.c). */
+  readonly hiddenFinalizedCards?: Readonly<Record<Seat, Readonly<Record<number, CardInstanceId>>>>;
   /**
    * The active replacement effects (367–371), applied by `perform`. The rule
    * interceptors (Burn Out) are not here: they are always active. Public.
@@ -1044,6 +1050,7 @@ export type GameEvent =
   /** 416: `by`'s effect readied `card` (it was exhausted). */
   | { readonly kind: "readied"; readonly card: CardInstanceId; readonly by: Seat }
   /** 424: `by`'s effect stunned `unit` (it was not stunned, 424.1.a.1). */
+  | { readonly kind: "becameEmpowered"; readonly card: CardInstanceId; readonly by: Seat }
   | { readonly kind: "stunned"; readonly unit: CardInstanceId; readonly by: Seat }
   /**
    * 741–749: counters of type `counter` were placed on `card` (`added` > 0) or

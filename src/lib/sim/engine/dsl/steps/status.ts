@@ -29,9 +29,11 @@ import {
   type CardInstance,
   type CardInstanceId,
   type ContinuousEffect,
+  type GameEvent,
   type GameState,
   type Seat,
 } from "../../types";
+import { locateCard } from "../../zones";
 import type { Amount, BoundRef } from "../amount";
 import type { Whose } from "../condition";
 import type { CostExpr } from "../cost";
@@ -40,6 +42,8 @@ import { evaluateAmount, objectsMatching } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { CostPayer, StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import type { KeywordId, KeywordInstance } from "../keyword";
+import { worksInZone } from "../passives";
+import { queueTriggers } from "../triggers";
 
 /* ---------------------------------------------------------------- */
 /*  The steps                                                       */
@@ -69,6 +73,14 @@ export interface ReadyStep extends TargetStep {
 /** 424: stun the units; a stunned one cannot be stunned again (424.1.a.1). */
 export interface StunStep extends TargetStep {
   readonly kind: "stun";
+}
+
+export interface EmpowerStep extends TargetStep {
+  readonly kind: "empower";
+}
+
+export interface DisempowerStep extends TargetStep {
+  readonly kind: "disempower";
 }
 
 /** 427: buff the units; one that has a Buff gets no other (427.1.b.1). */
@@ -171,6 +183,8 @@ declare module "../step" {
     exhaust: ExhaustStep;
     ready: ReadyStep;
     stun: StunStep;
+    empower: EmpowerStep;
+    disempower: DisempowerStep;
     buff: BuffStep;
     addCounter: AddCounterStep;
     removeCounter: RemoveCounterStep;
@@ -190,6 +204,10 @@ declare module "../step" {
 
 /** The objects `ref` names that are on the board now, once each, in order. */
 export function boardObjects(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanceId[] {
+  return referencedObjects(state, ref, env).filter((id) => onBoard(state, id));
+}
+
+function referencedObjects(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanceId[] {
   let ids: readonly CardInstanceId[];
   if (ref === "self") {
     ids = env.frame.source === null ? [] : [env.frame.source];
@@ -204,7 +222,7 @@ export function boardObjects(state: GameState, ref: ObjectRef, env: StepEnv): Ca
   } else {
     ids = objectsMatching(state, ref, env.evalCtx);
   }
-  return [...new Set(ids)].filter((id) => Object.hasOwn(state.cards, id) && onBoard(state, id));
+  return [...new Set(ids)].filter((id) => Object.hasOwn(state.cards, id));
 }
 
 function isUnit(state: GameState, id: CardInstanceId, env: StepEnv): boolean {
@@ -432,6 +450,36 @@ const stun: StepHandler<StunStep> = {
   },
 };
 
+const changeEmpowered: StepHandler<EmpowerStep | DisempowerStep> = {
+  run: (draft, step, env) => {
+    const empower = step.kind === "empower";
+    const state = draft as GameState;
+    const changed = referencedObjects(state, step.target, env).filter((id) => {
+      const where = locateCard(state, id);
+      return (
+        where !== null && worksInZone(where) && (draft.cards[id]!.empowered === true) !== empower
+      );
+    });
+    if (changed.length === 0) return done(changed);
+    for (const id of changed) {
+      if (empower) draft.cards[id]!.empowered = true;
+      else delete draft.cards[id]!.empowered;
+    }
+    markCleanup(draft, "statusChange");
+    if (empower) {
+      const events = changed.map((card): GameEvent => ({
+        kind: "becameEmpowered",
+        card,
+        by: env.frame.controller,
+      }));
+      env.ctx.events.push(...events);
+      // 828.1.d: capture triggers before the next instruction can Disempower or move the object.
+      queueTriggers(draft, events, undefined, env.ctx);
+    }
+    return done(changed);
+  },
+};
+
 const buff: StepHandler<BuffStep> = {
   run: (draft, step, env) => {
     const changed = boardObjects(draft as GameState, step.target, env).filter(
@@ -607,6 +655,8 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
   exhaust: exhaustOrReady(true) as StepHandler,
   ready: exhaustOrReady(false) as StepHandler,
   stun: stun as StepHandler,
+  empower: changeEmpowered as StepHandler,
+  disempower: changeEmpowered as StepHandler,
   buff: buff as StepHandler,
   addCounter: addCounter as StepHandler,
   removeCounter: removeCounter as StepHandler,

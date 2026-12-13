@@ -222,6 +222,7 @@ export function moveCard(
     }
   }
 
+  let playedAs: ChainItemId | undefined;
   // Take the card out of where it is.
   if (from.zone === "chain") {
     // The card leaving the chain takes its item with it, which marks the
@@ -229,10 +230,12 @@ export function moveCard(
     // effect takes it off outside its resolution (Counter, 426). Priority and
     // Focus (346) stay the chain's job (`chain.ts`).
     const items = draft.chain.items;
-    items.splice(
-      items.findIndex((item) => item.kind === "card" && item.sourceId === id),
-      1,
-    );
+    const index = items.findIndex((item) => item.kind === "card" && item.sourceId === id);
+    const [removed] = items.splice(index, 1);
+    if (removed?.status === "finalized") {
+      // A permanent's Play Effects follow it from the chain to the board (383.4.a).
+      playedAs = removed.id;
+    }
     markCleanup(draft, "chainItemRemoved");
     if (items.length === 0) markCleanup(draft, "openClosedTransition");
   } else if (from.zone === "battlefield") {
@@ -253,6 +256,7 @@ export function moveCard(
       owner: instance.owner,
       controller,
       exhausted: false,
+      ...(instance.token ? { token: true as const } : {}),
       damage: 0,
       damageBy: {},
       lastDamage: null,
@@ -262,6 +266,11 @@ export function moveCard(
     draft.nextTimestamp += 1;
     delete draft.cards[id];
     draft.cards[movedId] = castDraft(renewed);
+    if (playedAs !== undefined && (to.zone === "base" || to.zone === "battlefield")) {
+      for (const trigger of draft.pendingTriggers) {
+        if (trigger.afterItem === playedAs) trigger.sourceId = movedId;
+      }
+    }
     // The same card, as far as "played this turn" goes (812.1.c). Into a
     // hidden zone the record forgets which card it was, so it names no
     // hidden card (128.3–128.5); it still counts as a card played.
@@ -269,7 +278,15 @@ export function moveCard(
     for (const seat of SEATS) {
       const finalized = draft.finalizedThisTurn[seat];
       finalized.forEach((entry, i) => {
-        if (entry === id) finalized[i] = follow;
+        if (entry === id) {
+          finalized[i] = follow;
+          if (follow === null) {
+            draft.hiddenFinalizedCards ??= { p1: {}, p2: {} };
+            draft.hiddenFinalizedCards[seat][i] = movedId;
+          }
+        } else if (entry === null && draft.hiddenFinalizedCards?.[seat][i] === id) {
+          draft.hiddenFinalizedCards[seat][i] = movedId;
+        }
       });
     }
   } else {
