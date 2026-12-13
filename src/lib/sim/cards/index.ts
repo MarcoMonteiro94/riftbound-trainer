@@ -4,7 +4,7 @@ export * from "./to-card-definition";
 export * from "./deck-list";
 export * from "./decks/starters";
 
-export { TOKEN_DEFINITIONS } from "./tokens";
+export { TOKEN_DEFINITIONS, withTokenDefinitions } from "./tokens";
 export * from "./catalog-filter";
 export * from "./rules-text";
 export * from "./deck-editor";

@@ -11,6 +11,7 @@ import {
   toCardDefinition,
   type StarterDeck,
 } from "@/lib/sim/cards";
+import { TOKEN_DEFINITIONS } from "@/lib/sim/cards/tokens";
 import {
   DUEL_BATTLEFIELDS_PER_PLAYER,
   OPENING_HAND_SIZE,
@@ -135,8 +136,14 @@ describe("starterDefinitionMap", () => {
   it("has one definition per distinct card of both starters, keyed by id", () => {
     const defs = starterDefinitionMap();
     const names = new Set(STARTER_DECKS.flatMap(distinctNames));
-    expect(Object.keys(defs).sort()).toEqual([...names].map(cardIdOf).sort());
+    const cardIds = Object.keys(defs).filter((id) => !id.startsWith("token:"));
+    expect(cardIds.sort()).toEqual([...names].map(cardIdOf).sort());
     for (const [id, def] of Object.entries(defs)) expect(def.id).toBe(id);
+  });
+
+  it("also has the token definitions, which are not deck entries (#199)", () => {
+    const tokens = Object.keys(starterDefinitionMap()).filter((id) => id.startsWith("token:"));
+    expect(tokens.sort()).toEqual(Object.keys(TOKEN_DEFINITIONS).sort());
   });
 });
 

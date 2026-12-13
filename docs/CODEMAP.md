@@ -68,7 +68,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/scripts/validate.ts`: checagens semânticas que o Zod não expressa (bindings etc.).
 - `src/lib/sim/scripts/cards/`: um módulo por carta; `index.ts` monta `CARD_SCRIPTS`; guia em `src/lib/sim/scripts/cards/README.md`.
 - `src/lib/sim/cards/data/catalog.json`: snapshot da Riftcodex (não edite à mão; `pnpm cards:import`).
-- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; quem monta o mapa de definições de uma partida as inclui. Um teste cruza com o catálogo.
+- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para copiar os traços de uma unidade (446).
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
 - `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).
@@ -101,6 +101,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 ## Testes, fixtures, cenários
 
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
+- `tests/unit/engine/shadow-clone.test.ts`: o Shadow Clone atacando, com intents reais.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
 - `tests/unit/engine/smoke-scripted.test.ts`: smoke de 10 turnos com os decks scriptados (hash final fixado).
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.

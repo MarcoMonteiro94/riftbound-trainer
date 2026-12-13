@@ -1,4 +1,5 @@
 import type { Draft } from "immer";
+import { isOnBoard } from "../damage";
 import { addEffect } from "../layers";
 import type { CardInstanceId, GameState } from "../types";
 import type { StepEnv } from "./interpreter";
@@ -17,6 +18,7 @@ export const PLAYABLE_TOKEN_NAMES = [
   "Bird",
   "Tentacle",
   "Shadow Clone",
+  "Reflection",
 ] as const;
 
 export type PlayableTokenName = (typeof PLAYABLE_TOKEN_NAMES)[number];
@@ -24,6 +26,22 @@ export type PlayableTokenName = (typeof PLAYABLE_TOKEN_NAMES)[number];
 /** The definition id of the token called `name`. */
 export function tokenDefinitionId(name: string): string {
   return `token:${name}`;
+}
+
+/** 446: replace the token's printed traits with a snapshot of another unit's
+ * copyable traits. A unit that is already a copy supplies its current definition.
+ */
+export function copyUnitTraits(
+  draft: Draft<GameState>,
+  token: CardInstanceId,
+  model: CardInstanceId | undefined,
+  ctx: StepEnv["ctx"],
+): void {
+  if (model === undefined || !isOnBoard(draft, model) || !isOnBoard(draft, token)) return;
+  const defId = draft.cards[model]!.defId;
+  if (ctx.defs[defId]?.type === "unit" && ctx.defs[draft.cards[token]!.defId]?.type === "unit") {
+    draft.cards[token]!.defId = defId;
+  }
 }
 
 export function grantTokenKeywords(

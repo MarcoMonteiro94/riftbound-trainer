@@ -52,7 +52,7 @@ import {
   type ReflexivePayload,
 } from "./dsl/targets";
 import type { Step } from "./dsl/step";
-import { grantTokenKeywords } from "./dsl/token";
+import { copyUnitTraits, grantTokenKeywords } from "./dsl/token";
 import {
   IllegalIntentError,
   InternalEngineError,
@@ -145,6 +145,7 @@ export const PLAY_SPELL = "playSpell";
 
 /** Payload of a unit being played: where it enters (355.2.a, 359.2.c). */
 interface TokenPlayModifiers {
+  readonly copyFrom?: CardInstanceId;
   readonly exhausted?: boolean;
   readonly keywords?: readonly KeywordInstance[];
 }
@@ -239,10 +240,11 @@ function finishTokenPlay(
   payload: TokenPlayModifiers,
   ctx: ChainContext,
 ): void {
-  const placed = entered.find(({ event }) => event.kind === "enterBoard")?.cards[0];
+  const placed = entered.find(
+    ({ event }) => event.kind === "enterBoard" && event.card === item.sourceId,
+  )?.cards[0];
   const token = placed === undefined ? undefined : draft.cards[placed];
   if (placed === undefined || !token?.token) return;
-  grantTokenKeywords(draft, placed, payload.keywords ?? [], ctx);
   ctx.events.push({
     kind: "cardPlayed",
     seat: item.controller,
@@ -250,6 +252,8 @@ function finishTokenPlay(
     defId: token.defId,
     item: item.id,
   });
+  copyUnitTraits(draft, placed, payload.copyFrom, ctx);
+  grantTokenKeywords(draft, placed, payload.keywords ?? [], ctx);
 }
 
 /**

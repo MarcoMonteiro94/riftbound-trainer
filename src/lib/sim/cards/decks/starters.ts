@@ -22,6 +22,7 @@ import type {
 } from "@/lib/sim/engine";
 import { CardCatalogError, cardIdOf, toCardDefinition } from "../to-card-definition";
 import { findCatalogCard } from "../catalog";
+import { withTokenDefinitions } from "../tokens";
 import type { DeckList, DeckListEntry } from "../deck-list";
 
 export type StarterDeckEntry = DeckListEntry;
@@ -119,7 +120,11 @@ export function starterConfig(seed: number): GameConfigInput {
   };
 }
 
-/** The `CardDefinition` of every distinct card of both starters, by id. */
+/**
+ * The `CardDefinition` of every distinct card of both starters, by id, and the
+ * token definitions (`TOKEN_DEFINITIONS`): a token is no deck entry, but the
+ * match needs its definition when a script plays or creates one (#199).
+ */
 export function starterDefinitionMap(): CardDefinitionMap {
   const defs: Record<string, CardDefinition> = {};
   for (const deck of STARTER_DECKS) {
@@ -136,5 +141,5 @@ export function starterDefinitionMap(): CardDefinitionMap {
       defs[cardIdOf(name)] ??= toCardDefinition(card);
     }
   }
-  return defs;
+  return withTokenDefinitions(defs);
 }
