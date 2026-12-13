@@ -106,17 +106,22 @@ export function Card({ card, size = "board" }: CardProps) {
   );
 }
 
-/** A list of cards; `strip` scrolls horizontally inside its own band. */
+/**
+ * A list of cards; `strip` scrolls horizontally inside its own band.
+ * `playable` makes each card a play button (the viewer's hand and Champion Zone).
+ */
 export function CardList({
   cards,
   size,
   strip = false,
   label,
+  playable = size === "hand",
 }: {
   readonly cards: readonly CardView[];
   readonly size?: "board" | "hand";
   readonly strip?: boolean;
   readonly label?: string;
+  readonly playable?: boolean;
 }) {
   return (
     <ul
@@ -127,8 +132,8 @@ export function CardList({
     >
       {cards.map((card) => (
         <li key={card.id} className={styles.cardSlot}>
-          {size === "hand" ? (
-            <HandCard card={card}>
+          {playable ? (
+            <HandCard card={card} size={size}>
               <Card card={card} size={size} />
             </HandCard>
           ) : (

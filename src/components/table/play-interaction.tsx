@@ -17,31 +17,47 @@ export interface PlayInteraction {
   play(location?: PlayLocation): void;
 }
 /**
- * One line over the hand naming why cards can't be played: hand cards are too
+ * One line over the hand (or the Champion Zone) naming why cards can't be played: hand cards are too
  * narrow on phones for a reason under each one (it stays in each card's
  * tooltip and accessible description).
  */
-export function UnplayableSummary({ cards }: { cards: readonly CardView[] }) {
+export function UnplayableSummary({
+  cards,
+  counts = true,
+}: {
+  cards: readonly CardView[];
+  /** Off for a zone of one card (the Champion Zone): "Insufficient runes", not "(1)". */
+  counts?: boolean;
+}) {
   const play = useContext(PlayContext);
   if (!play) return null;
-  const counts = new Map<string, number>();
+  const reasons = new Map<string, number>();
   for (const card of cards) {
     const reason = card.hidden ? null : play.reason(card.id);
-    if (reason) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
   }
-  if (counts.size === 0) return null;
-  const parts = [...counts].map(([reason, n]) => `${reason} (${n})`);
+  if (reasons.size === 0) return null;
+  const parts = [...reasons].map(([reason, n]) => (counts ? `${reason} (${n})` : reason));
   return <p className={styles.summary}>Can&apos;t play: {parts.join(" · ")}</p>;
 }
 
 export const PlayContext = createContext<PlayInteraction | null>(null);
 
-export function HandCard({ card, children }: { card: CardView; children: ReactNode }) {
+/** A card the viewer may play: from the hand or the Champion Zone (108.3.d). */
+export function HandCard({
+  card,
+  size = "hand",
+  children,
+}: {
+  card: CardView;
+  size?: "board" | "hand";
+  children: ReactNode;
+}) {
   const play = useContext(PlayContext);
   if (!play || card.hidden) return children;
   const reason = play.reason(card.id);
   return (
-    <div className={styles.handCard}>
+    <div className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""}`}>
       <button
         type="button"
         aria-label={`Select ${card.label}`}

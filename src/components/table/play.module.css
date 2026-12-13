@@ -5,6 +5,9 @@
   position: relative;
   width: var(--thand-w);
 }
+.boardCard {
+  width: var(--tcard-w);
+}
 .cardButton {
   display: block;
   padding: 0;

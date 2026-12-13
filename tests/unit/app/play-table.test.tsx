@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { createScenarioController, type MatchController } from "@/lib/sim/client";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
@@ -181,4 +181,80 @@ it("highlights a battlefield the engine offers and plays the unit there", () => 
     location: { kind: "battlefield", id: battlefield },
   });
   expect((sent[0] as { payWith?: unknown[] }).payWith).toHaveLength(2);
+});
+
+describe("Chosen Champion in the Champion Zone", () => {
+  const championZone = () => container.querySelector('[aria-label="Your Champion Zone"]')!;
+  const championButton = () => championZone().querySelector<HTMLButtonElement>("button")!;
+
+  it("is selectable when the engine offers it and plays to the Base with auto-pay", () => {
+    const c = render(createScenarioController("champion-ready"));
+    expect(championButton().getAttribute("aria-label")).toMatch(/^Select b-champion/);
+    expect(championButton().disabled).toBe(false);
+    act(() => championButton().click());
+    expect(championButton().getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "b-champion: choose a highlighted location to play.",
+    );
+    click("Play here: Your Base");
+    const state = c.getState();
+    expect(state.players.p2.championZone).toHaveLength(0);
+    expect(state.players.p2.base.some((id) => state.cards[id]?.defId === "b-champion")).toBe(true);
+    // b-champion costs 2 and [Mind]: auto-pay exhausts two runes and recycles a Mind rune.
+    const runes = state.players.p2.base.filter(
+      (id) => DECK_DEFS[state.cards[id]!.defId]?.type === "rune",
+    );
+    expect(runes).toHaveLength(2);
+    expect(runes.filter((id) => state.cards[id]?.exhausted).length).toBeGreaterThanOrEqual(1);
+    expect(championZone().textContent).toContain("Empty");
+  });
+
+  it("drags from the Champion Zone to the Base", () => {
+    const c = render(createScenarioController("champion-ready"));
+    const values = new Map<string, string>();
+    const dataTransfer = {
+      setData: (key: string, value: string) => values.set(key, value),
+      getData: (key: string) => values.get(key) ?? "",
+    };
+    const drag = (el: Element, type: string) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+      act(() => el.dispatchEvent(event));
+    };
+    drag(championButton(), "dragstart");
+    drag(button("Play here: Your Base"), "drop");
+    expect(c.getState().players.p2.championZone).toHaveLength(0);
+  });
+
+  it("is disabled with the cost reason when the runes can't pay it", () => {
+    const c = render(createScenarioController("main-phase"));
+    const before = c.getState();
+    expect(championButton().disabled).toBe(true);
+    expect(championButton().title).toBe("Insufficient runes");
+    expect(championZone().querySelector("p")?.textContent).toBe("Can't play: Insufficient runes");
+    act(() => championButton().click());
+    expect(c.getState()).toBe(before);
+  });
+
+  it("is disabled during a Showdown", () => {
+    render(createScenarioController("showdown"));
+    expect(championButton().disabled).toBe(true);
+    expect(championButton().title).toBe("Not during a Showdown");
+  });
+
+  it("is disabled while a spell is on the chain", () => {
+    render(createScenarioController("spell-on-chain"));
+    expect(championButton().title).toBe("Only Reactions now");
+  });
+
+  it("explains missing Priority on the opponent's turn", () => {
+    render(createScenarioController("opponent-turn"));
+    expect(championButton().title).toBe("No Priority");
+  });
+
+  it("never makes the opponent's Champion Zone interactive", () => {
+    render(createScenarioController("champion-ready"));
+    const theirs = container.querySelector('[aria-label="Opponent\'s Champion Zone"]')!;
+    expect(theirs.querySelector("button")).toBeNull();
+  });
 });

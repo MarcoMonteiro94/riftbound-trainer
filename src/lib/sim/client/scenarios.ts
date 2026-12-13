@@ -79,6 +79,15 @@ const OPPONENT_HOLDS_A_BATTLEFIELD: readonly IntentInput[] = [
   { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1, payWith: [...PAY_C78_C79] },
 ];
 
+/** Deck B for p2 with only Mind runes, so its Chosen Champion (2 and [Mind]) is affordable on turn 2. */
+const CHAMPION_READY: GameConfigInput = {
+  ...duelConfig(SEED),
+  players: {
+    p1: DECK_A,
+    p2: { ...DECK_B, runeDeck: DECK_B.runeDeck.map(() => "b-rune-mind") },
+  },
+};
+
 export const SCENARIO_IDS = [
   "opening",
   "main-phase",
@@ -89,6 +98,7 @@ export const SCENARIO_IDS = [
   "two-units",
   "occupied-battlefield",
   "assign-damage",
+  "champion-ready",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -201,6 +211,13 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   "main-three-runes": {
     description: "Your Main Phase of turn 2: 3 ready runes, units costing 2 and 5 in hand.",
     config: MAIN_THREE_RUNES,
+    defs: DECK_DEFS,
+    viewer: "p2",
+    intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
+  },
+  "champion-ready": {
+    description: "Your Main Phase of turn 2: 3 ready Mind runes pay for your Chosen Champion.",
+    config: CHAMPION_READY,
     defs: DECK_DEFS,
     viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],

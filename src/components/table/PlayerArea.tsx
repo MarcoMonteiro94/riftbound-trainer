@@ -92,7 +92,8 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
           empty={player.champion.length === 0}
           className={styles.areaChampion}
         >
-          <CardList cards={player.champion} />
+          {player.isViewer ? <UnplayableSummary cards={player.champion} counts={false} /> : null}
+          <CardList cards={player.champion} playable={player.isViewer} />
         </Zone>
         <RuneArea player={player} />
         <Piles player={player} />

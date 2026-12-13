@@ -51,6 +51,18 @@ describe("scenarios", () => {
     expect(controller.legalIntents("p2").some((i) => i.type === "passFocus")).toBe(false);
   });
 
+  it("champion-ready lets p2 play the Chosen Champion from the Champion Zone", () => {
+    const controller = createScenarioController("champion-ready");
+    const state = controller.getState();
+    expect(state.turn.turnPlayer).toBe("p2");
+    expect(state.turn.phase).toBe("main");
+    const [champion] = state.players.p2.championZone;
+    expect(state.cards[champion!]?.defId).toBe("b-champion");
+    expect(
+      controller.legalIntents("p2").some((i) => i.type === "playCard" && i.cardId === champion),
+    ).toBe(true);
+  });
+
   it("isScenarioId narrows a query-string value", () => {
     expect(isScenarioId("main-phase")).toBe(true);
     expect(isScenarioId("nope")).toBe(false);
