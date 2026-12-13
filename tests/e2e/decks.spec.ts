@@ -103,7 +103,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
   const p2 = page.getByLabel("Player 2 deck", { exact: true });
   await expect(p1).toHaveValue(savedId);
-  await expect(page.getByText("44 cards without scripts play without rules text.")).toBeVisible();
+  await expect(page.getByText("43 cards without scripts play without rules text.")).toBeVisible();
   await expectAnnieOpeningHand(page);
   const practice = page.getByRole("region", { name: "Practice" });
   if (process.env.PRACTICE_SCREENSHOTS)
@@ -119,7 +119,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await expect(p1).toHaveValue("a");
   await p2.selectOption({ label: name });
   await expect(p2).toHaveValue(savedId);
-  await expect(page.getByText("44 cards without scripts play without rules text.")).toBeVisible();
+  await expect(page.getByText("43 cards without scripts play without rules text.")).toBeVisible();
   await page.reload();
   await expect(p2).toHaveValue(savedId);
   const mulligan = page.locator("[data-mulligan-seat]");
