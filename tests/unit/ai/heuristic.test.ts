@@ -18,6 +18,19 @@ it("makes the same non-concession choice from the same match and bot seeds", () 
   expect(choose()).toEqual(choose());
 });
 
+it("plays the same whole match twice from the same match and bot seeds", () => {
+  const play = () =>
+    playMatch(
+      duelConfigF2(3),
+      DECK_DEFS,
+      { p1: heuristicBot, p2: heuristicBot },
+      { maxSteps: 2_000, botSeed: 5 },
+    );
+  const first = play();
+  expect(first.finished).toBe(true);
+  expect(play().log).toEqual(first.log);
+}, 60_000);
+
 it("wins at least 80 of 100 synthetic matches without conceding or reaching maxSteps", () => {
   const maxSteps = 2_000;
   let wins = 0;

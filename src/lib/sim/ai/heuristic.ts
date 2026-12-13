@@ -194,7 +194,6 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
       return answer === true
         ? effectValue(step, input) - energy * weights.energy - power * weights.power - 0.01
         : 0;
-      return answer === true ? effectValue(step, input) - energy * weights.energy - 0.01 : 0;
     }
     case "chooseObjects": {
       if (!Array.isArray(answer)) return 0;
