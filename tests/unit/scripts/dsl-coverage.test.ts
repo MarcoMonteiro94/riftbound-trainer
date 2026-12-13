@@ -1,0 +1,36 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { getCardCatalog } from "@/lib/sim/cards/catalog";
+import { KEYWORD_IDS, KEYWORDS } from "@/lib/sim/engine";
+import { PRINTED_KEYWORDS } from "@/lib/sim/cards/catalog-schema";
+import { writeDslCoverage } from "../../../tools/dsl-coverage";
+
+it("registers every printed keyword in the catalog", () => {
+  const missing = getCardCatalog().flatMap((card) =>
+    card.printedKeywords.flatMap(({ name }) => {
+      const id = PRINTED_KEYWORDS[name];
+      return id && KEYWORD_IDS.includes(id) && Object.hasOwn(KEYWORDS, id)
+        ? []
+        : [`${card.name}: ${name}`];
+    }),
+  );
+  expect(missing).toEqual([]);
+});
+
+it("writes card, keyword, type and step coverage to Markdown", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "dsl-coverage-"));
+  try {
+    const file = join(dir, "dsl-coverage.md");
+    await writeDslCoverage(file);
+    const report = (await readFile(file, "utf8")).replace(/ +/g, " ");
+    expect(report).toMatch(/\| Stalwart Poro \| unit \| Shield \| — \| Yes \| Pass \|/);
+    expect(report).toMatch(/\| Unsung Hero \| unit \| Deathknell \| — \| No \| — \|/);
+    expect(report).toMatch(/\| Shield \| shield \| Yes \| [1-9]\d* \|/);
+    expect(report).toMatch(/\| unit \| [1-9]\d* \| [1-9]\d* \| [1-9]\d* \|/);
+    expect(report).toContain("- `add`");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
