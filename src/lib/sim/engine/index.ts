@@ -31,6 +31,7 @@ export * from "./standard-move";
 export * from "./rune-abilities";
 export * from "./play";
 export * from "./finalize";
+export * from "./costs";
 export * from "./rules";
 export * from "./dsl";
 export * from "./decisions";

@@ -8,6 +8,44 @@ import { objectFilterSchema } from "./filter";
 import { keywordIdSchema, keywordInstanceSchema } from "./keyword";
 import { boundRefSchema } from "./primitives";
 
+/** An Energy and Power cost of a cost modifier (`PoolCostExpr`). */
+const poolCostSchema = z.strictObject({
+  energy: z.number().int().nonnegative().optional(),
+  power: z.array(powerSymbolSchema).min(1).optional(),
+});
+
+/** 356: the cost modifiers (`CostModifierFields`); at least one. */
+const modifyCostSchema = z
+  .strictObject({
+    kind: z.literal("modifyCost"),
+    energy: z.number().int().optional(),
+    power: z.array(powerSymbolSchema).min(1).optional(),
+    replaceBase: poolCostSchema.optional(),
+    ignore: z
+      .strictObject({
+        energy: z.literal(true).optional(),
+        power: z.literal(true).optional(),
+        all: z.literal(true).optional(),
+      })
+      .refine((ignore) => Object.keys(ignore).length > 0, {
+        message: "ignore names at least one cost",
+      })
+      .optional(),
+    additional: z.strictObject({ cost: poolCostSchema, optional: z.boolean() }).optional(),
+    increase: poolCostSchema.optional(),
+    discount: z
+      .strictObject({
+        component: z.enum(["energy", "power"]).optional(),
+        amount: z.number().int().positive(),
+        min: z.number().int().nonnegative().optional(),
+      })
+      .optional(),
+    setTotal: poolCostSchema.optional(),
+  })
+  .refine((op) => Object.keys(op).some((key) => key !== "kind"), {
+    message: "modifyCost needs at least one modifier",
+  });
+
 export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("setBaseMight"), value: z.number().int().nonnegative() }),
@@ -19,11 +57,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     }),
     z.strictObject({ kind: z.literal("grantKeyword"), keyword: keywordInstanceSchema }),
     z.strictObject({ kind: z.literal("removeKeyword"), keyword: keywordIdSchema }),
-    z.strictObject({
-      kind: z.literal("modifyCost"),
-      energy: z.number().int().optional(),
-      power: z.array(powerSymbolSchema).min(1).optional(),
-    }),
+    modifyCostSchema,
     z.strictObject({
       kind: z.literal("permission"),
       fromZone: z.enum(["hand", "trash", "mainDeck", "banishment"]).optional(),

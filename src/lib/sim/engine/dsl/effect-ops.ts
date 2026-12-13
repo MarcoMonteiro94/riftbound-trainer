@@ -26,10 +26,17 @@ export type EffectOp =
   | { readonly kind: "grantKeyword"; readonly keyword: KeywordInstance }
   | { readonly kind: "removeKeyword"; readonly keyword: KeywordInstance["id"] }
   /**
-   * A cost change applied to playing the object (204.4): `energy` raises
-   * (positive) or reduces (negative) it; `power` adds symbols to pay.
+   * A change to the total cost of playing the object (356, `costs.ts`). Each
+   * field is one modifier, applied in its step of 356:
+   * - `replaceBase` (356.1.a, "for [Cost]") and `ignore` (356.1.b, "ignoring
+   *   its cost / Energy cost / Power cost");
+   * - `additional` (356.2): a mandatory or, when `optional`, chosen additional cost;
+   * - `increase` (356.3) and `energy` > 0 / `power` (shorthand increases);
+   * - `discount` (356.4, "cost [N] less") and `energy` < 0 (a shorthand
+   *   discount of the total);
+   * - `setTotal` (356.5, "ignoring any and all costs": `{}`).
    */
-  | { readonly kind: "modifyCost"; readonly energy?: number; readonly power?: CostExpr["power"] }
+  | ({ readonly kind: "modifyCost" } & CostModifierFields)
   /** Play the object from another zone, to another location or at another timing. */
   | {
       readonly kind: "permission";
@@ -45,3 +52,40 @@ export type EffectOp =
    * Criteria ("all enemy units") still affect it (355.10.d).
    */
   | { readonly kind: "untargetable"; readonly by?: "enemy" };
+
+/** An Energy and Power cost of a cost modifier (the parts paid from the Rune Pool). */
+export interface PoolCostExpr {
+  readonly energy?: number;
+  readonly power?: CostExpr["power"];
+}
+
+/**
+ * 356.4: "cost [`amount`] less". `component` limits it to the Energy or the
+ * Power of the cost (356.4.c, applied before the discounts of the total,
+ * 356.4.d); without it, it reduces the total's Energy. `min`: the cost this
+ * discount alone cannot go below (356.4.e).
+ */
+export interface CostDiscount {
+  readonly component?: "energy" | "power";
+  readonly amount: number;
+  readonly min?: number;
+}
+
+/** The modifiers of a `modifyCost` op (see `EffectOp`). */
+export interface CostModifierFields {
+  /** Shorthand: > 0 increases the Energy (356.3), < 0 discounts the total (356.4). */
+  readonly energy?: number;
+  /** Shorthand: Power symbols added to the cost (356.3). */
+  readonly power?: CostExpr["power"];
+  readonly replaceBase?: PoolCostExpr;
+  readonly ignore?: {
+    readonly energy?: true;
+    readonly power?: true;
+    /** "Ignoring its cost" (356.1.b.1): both. */
+    readonly all?: true;
+  };
+  readonly additional?: { readonly cost: PoolCostExpr; readonly optional: boolean };
+  readonly increase?: PoolCostExpr;
+  readonly discount?: CostDiscount;
+  readonly setTotal?: PoolCostExpr;
+}

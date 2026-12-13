@@ -24,11 +24,12 @@ import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } from "./dsl/targets";
 import { withPoolCosts } from "./dsl/steps/resources";
 import { withXpCosts } from "./dsl/steps/status";
+import { costModifiersHook, withKillSelfCosts } from "./costs";
 import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
-import type { ChooseHook, FinalizationHooks } from "./finalize";
+import type { ChooseHook, CostHook, FinalizationHooks } from "./finalize";
 import { PLAY_CHOICES_CONTINUATION, PLAY_ITEM_TYPES, resumePlayCard, runSpellScript } from "./play";
 import { REPLACEMENT_KINDS, type ReplacementKind } from "./replacement";
 import { DEFAULT_SCORING_RULES, type ScoringRules } from "./scoring";
@@ -82,17 +83,23 @@ export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuatio
 /** The built-in choices of step 2 (355, 402): targets (`dsl/targets.ts`). */
 export const BUILT_IN_CHOOSE_HOOKS: readonly ChooseHook[] = Object.freeze([chooseTargets]);
 
-/** The default hooks of the finalization pipeline: the built-in choices, no cost modifier. */
+/** The built-in cost hooks of step 3 (356, 403): the cost modifiers and Deflect (`costs.ts`). */
+export const BUILT_IN_COST_HOOKS: readonly CostHook[] = Object.freeze([costModifiersHook]);
+
+/** The default hooks of the finalization pipeline: the built-in choices and cost hooks. */
 export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
   chooseHooks: BUILT_IN_CHOOSE_HOOKS,
-  costHooks: Object.freeze([]),
+  costHooks: BUILT_IN_COST_HOOKS,
 });
 
 /**
- * Pays the free part of a cost, its XP (203.3) and its Energy and Power from
- * the Rune Pool (131), "any amount of Energy" included (204.3).
+ * Pays the free part of a cost, "kill this" (203.1), its XP (203.3) and its
+ * Energy and Power from the Rune Pool (131), "any amount of Energy" included
+ * (204.3).
  */
-export const DEFAULT_COST_PAYER: CostPayer = withXpCosts(withPoolCosts(FREE_COSTS_ONLY));
+export const DEFAULT_COST_PAYER: CostPayer = withKillSelfCosts(
+  withXpCosts(withPoolCosts(FREE_COSTS_ONLY)),
+);
 
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
@@ -116,7 +123,7 @@ export interface EngineRulesInput {
   readonly resolveSpell?: SpellResolver;
   /**
    * Extra hooks of the finalization pipeline (choices, cost modifiers), run in
-   * order; the choices run after the built-in ones (targets).
+   * order, after the built-in ones (targets; the cost modifiers of `costs.ts`).
    */
   readonly finalization?: Partial<FinalizationHooks>;
   /** Extra Chain Item types; a built-in one cannot be replaced. */
@@ -169,7 +176,13 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
           (hook) => !BUILT_IN_CHOOSE_HOOKS.includes(hook),
         ),
       ]),
-      costHooks: Object.freeze([...(input.finalization?.costHooks ?? [])]),
+      // The built-in cost hooks first, then the extra ones (once, even if listed again).
+      costHooks: Object.freeze([
+        ...BUILT_IN_COST_HOOKS,
+        ...(input.finalization?.costHooks ?? []).filter(
+          (hook) => !BUILT_IN_COST_HOOKS.includes(hook),
+        ),
+      ]),
     }),
     itemTypes: extend("Chain item type", PLAY_ITEM_TYPES, input.itemTypes),
     // The built-in providers once, even if `input` lists them again.

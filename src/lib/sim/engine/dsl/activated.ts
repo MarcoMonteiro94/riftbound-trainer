@@ -5,7 +5,8 @@
  * (`finalize.ts`), like a card: the ability goes on the chain as a Pending
  * item (402), the choices are made (403, the rules' `chooseHooks`), the total
  * cost is the chosen Base Cost through the `costHooks` (404, 204.1.b) and is
- * paid (405), [E] (:rb_exhaust:, 135.2.e.2) included. FEPR then finalizes it
+ * paid (405), [E] (:rb_exhaust:, 135.2.e.2), "kill this" and the discards
+ * (chosen in step 2) included. FEPR then finalizes it
  * (407) and it waits on the chain until every player passes (377.3); its
  * handler (`PLAY_ABILITY`, `play.ts`) resolves the effect and reports
  * `abilityActivated` (377.2.a).
@@ -38,7 +39,7 @@ import { assertPriority, finalizeOldest, type ChainContext, type EngineRules } f
 import type { DecisionContinuation } from "../decision-kinds";
 import { markCleanup } from "../cleanup";
 import { InternalEngineError, rejecter, type Reject } from "../errors";
-import { finalizeOrAsk } from "../finalize";
+import { finalizeOrAsk, type ChooseHook } from "../finalize";
 import { activateAbilityIntent, type IntentOf } from "../intents";
 import { timingOf } from "../keywords";
 import { PLAY_ABILITY, playTiming, timingAllows, type PlayAbilityPayload } from "../play";
@@ -49,6 +50,7 @@ import type {
   CardDefinition,
   CardDefinitionMap,
   CardInstance,
+  ChainItem,
   CardInstanceId,
   Cost,
   DecisionValue,
@@ -56,10 +58,10 @@ import type {
   GameState,
   Seat,
 } from "../types";
-import { locateCard, type CardLocation } from "../zones";
+import { locateCard, moveCard, type CardLocation } from "../zones";
 import type { ActivatedAbility } from "./ability";
 import type { CostExpr } from "./cost";
-import { evaluateCondition, type EvalContext } from "./evaluate";
+import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
 import type { ExecutorFrame, StepEnv } from "./interpreter";
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
@@ -102,7 +104,10 @@ export function poolCost(cost: CostExpr): Cost {
   return { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
 }
 
-/** The part of a cost paid otherwise: everything but energy, power, [E] and "Recycle this". */
+/**
+ * The part of a cost paid by the cost payer: everything but energy, power,
+ * [E], "Recycle this" and the discards (chosen in step 2, `chooseCostDiscards`).
+ */
 export function otherCost(cost: CostExpr): CostExpr {
   return Object.fromEntries(
     Object.entries(cost).filter(
@@ -111,9 +116,58 @@ export function otherCost(cost: CostExpr): CostExpr {
         key !== "energy" &&
         key !== "power" &&
         key !== "exhaustSelf" &&
-        key !== "recycleSelf",
+        key !== "recycleSelf" &&
+        key !== "discard",
     ),
   ) as CostExpr;
+}
+
+/** The key of the choice of the cards a cost discards (`AwaitedChoice.key`). */
+export const COST_DISCARD_KEY = "cost:discard";
+
+/**
+ * Step 2 (402, 357.2): the cards a "discard N" cost discards, chosen by the
+ * player (423.1.a) among the cards of their hand that match its filter, kept
+ * in the item's payload (`costDiscards`) for step 4. Fewer such cards than N:
+ * the cost cannot be paid (203.3).
+ */
+function chooseCostDiscards(
+  discard: NonNullable<CostExpr["discard"]>,
+  seat: Seat,
+  evalCtx: EvalContext,
+): ChooseHook {
+  return (draft, item, env) => {
+    const hand = draft.players[seat].hand;
+    const options =
+      discard.filter === undefined
+        ? [...hand]
+        : objectsMatching(draft as GameState, { ...discard.filter, zone: "hand" }, evalCtx).filter(
+            (id) => hand.includes(id),
+          );
+    if (options.length < discard.count) {
+      env.reject("cannot_pay_cost", `Not enough cards in hand to discard ${discard.count} (203.3)`);
+    }
+    const chosen = env.choose!(COST_DISCARD_KEY, seat, {
+      kind: "chooseObjects",
+      options,
+      min: discard.count,
+      max: discard.count,
+    });
+    if (chosen !== undefined) item.payload = { ...item.payload, costDiscards: chosen };
+  };
+}
+
+/** Step 4 (357.2): discards the cards chosen in step 2 (`chooseCostDiscards`). */
+function payCostDiscards(draft: Draft<GameState>, item: Draft<ChainItem>, seat: Seat): GameEvent[] {
+  const chosen = item.payload.costDiscards;
+  if (!Array.isArray(chosen) || chosen.length === 0) return [];
+  const cards = (chosen as CardInstanceId[]).map((id) => {
+    if (!draft.players[seat].hand.includes(id)) {
+      throw new InternalEngineError(`Cost discard ${id} is not in ${seat}'s hand`);
+    }
+    return moveCard(draft, id, { zone: "trash", seat });
+  });
+  return [{ kind: "discarded", seat, cards, random: false }];
 }
 
 /* ---------------------------------------------------------------- */
@@ -397,6 +451,7 @@ function activateWithAnswers(
           rules,
           reject,
         });
+        if (baseCost.discard) added.push(...payCostDiscards(d, item(), seat));
         const others = otherCost(baseCost);
         if (Object.keys(others).length > 0) {
           const paidOthers: GameEvent[] = [];
@@ -405,11 +460,12 @@ function activateWithAnswers(
         }
         return added;
       },
+      ...(baseCost.discard ? { choose: chooseCostDiscards(baseCost.discard, seat, evalCtx) } : {}),
       answers,
     },
     rules.finalization,
     { defs, reject, rules },
-    targetSpecsOf(ability.effect).length > 0,
+    targetSpecsOf(ability.effect).length > 0 || baseCost.discard !== undefined,
     {
       continuation: ACTIVATE_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,
