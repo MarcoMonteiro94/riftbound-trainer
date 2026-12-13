@@ -3,6 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const action = (page: Page) => page.getByTestId("chain-action");
 const items = (page: Page) => chain(page).getByRole("list", { name: "Chain items" });
+/** Turn off the hot-seat auto-switch (#123) and play as `seat`. */
+async function stayAs(page: Page, seat: "Player 1" | "Player 2") {
+  const controls = page.getByRole("region", { name: "Practice" });
+  await controls.getByLabel("Switch to the player who acts").uncheck();
+  await controls.getByRole("button", { name: seat }).click();
+}
 
 test("a spell on the chain resolves after both seats pass Priority", async ({ page }) => {
   await page.goto("/practice?scenario=spell-on-chain");
@@ -13,10 +19,10 @@ test("a spell on the chain resolves after both seats pass Priority", async ({ pa
   await expect(action(page)).toBeEnabled();
 
   await action(page).click();
-  await expect(action(page)).toBeDisabled();
-  await expect(page.getByTestId("chain-priority")).toHaveText("Priority: Opponent");
-
-  await chain(page).getByLabel("Playing as").selectOption({ label: "Opponent" });
+  // Hot-seat: Priority went to p2 and the screen followed it.
+  await expect(page.getByTestId("active-seat")).toHaveText("Player 2");
+  await expect(page.getByTestId("chain-priority")).toHaveText("Priority: You");
+  await expect(items(page)).toContainText("Controller: Opponent");
   await expect(action(page)).toBeEnabled();
   await action(page).click();
 
@@ -27,6 +33,7 @@ test("a spell on the chain resolves after both seats pass Priority", async ({ pa
 
 test("with no chain in the Main Phase the button ends the turn", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
+  await stayAs(page, "Player 1");
   const status = page.locator("header").getByText(/^Turn \d/);
   await expect(status).toContainText("Your turn");
   await expect(action(page)).toHaveText("End Turn");
@@ -37,6 +44,7 @@ test("with no chain in the Main Phase the button ends the turn", async ({ page }
 
 test("in a Showdown the button passes Focus", async ({ page }) => {
   await page.goto("/practice?scenario=showdown");
+  await stayAs(page, "Player 1");
   await expect(page.getByTestId("chain-state")).toHaveText("Open · Showdown");
   await expect(page.getByTestId("chain-priority")).toContainText("Focus: You");
   await expect(action(page)).toHaveText("Pass Focus");
@@ -47,6 +55,7 @@ test("in a Showdown the button passes Focus", async ({ page }) => {
 
 test("without Priority the button is disabled", async ({ page }) => {
   await page.goto("/practice?scenario=opponent-turn");
+  await stayAs(page, "Player 1");
   await expect(action(page)).toHaveText("End Turn");
   await expect(action(page)).toBeDisabled();
 });

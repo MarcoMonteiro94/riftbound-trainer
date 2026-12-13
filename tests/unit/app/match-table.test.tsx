@@ -75,15 +75,98 @@ describe("MatchTable", () => {
     expect(header).toContain("Mulligan");
   });
 
-  it("names the turn once the game started", () => {
+  it("names the turn once the game started, from the seat that acts", () => {
     renderTable({ kind: "scenario", id: "opponent-turn" }, "Scenario opponent-turn");
     const header = container.querySelector("header")?.textContent ?? "";
     expect(header).toContain("Turn 2");
-    expect(header).toContain("Opponent");
+    // Hot-seat: the screen switched to p2, whose turn it is.
+    expect(header).toContain("Your turn");
+    expect(header).toContain("Player 2");
   });
 });
 
 it("connects the practice hand to the table's legal play controls", () => {
   renderTable({ kind: "scenario", id: "main-three-runes" }, "Scenario main-three-runes");
   expect(container.querySelector('button[aria-label^="Select a-unit-2"]')).not.toBeNull();
+});
+
+describe("hot-seat (#123)", () => {
+  const button = (name: string) =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === name);
+  const checkbox = (label: string) =>
+    [...container.querySelectorAll("label")]
+      .find((l) => l.textContent?.includes(label))
+      ?.querySelector("input") as HTMLInputElement;
+  const viewerOfTable = () =>
+    container.querySelector<HTMLElement>('[data-testid="table"]')?.dataset.viewer;
+  const opponentHand = () =>
+    [
+      ...container.querySelectorAll('[aria-label="Cards in the opponent\'s hand"] [role="img"]'),
+    ].map((card) => card.getAttribute("aria-label"));
+
+  it("with auto-switch, ending p1's turn moves the table to p2's view", () => {
+    const controller = renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    expect(viewerOfTable()).toBe("p1");
+    expect(table()?.dataset.seat).toBe("p1");
+    act(() => {
+      expect(controller.dispatch({ type: "endTurn", seat: "p1" }).ok).toBe(true);
+    });
+    expect(viewerOfTable()).toBe("p2");
+    expect(container.querySelector('[data-testid="active-seat"]')?.textContent).toBe("Player 2");
+    expect(container.querySelector("header")?.textContent).toContain("Your turn");
+  });
+
+  it("without auto-switch the screen keeps its seat", () => {
+    const controller = renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    act(() => checkbox("Switch to the player who acts").click());
+    act(() => {
+      controller.dispatch({ type: "endTurn", seat: "p1" });
+    });
+    expect(viewerOfTable()).toBe("p1");
+    expect(container.querySelector("header")?.textContent).toContain("Opponent's turn");
+    // Turning it back on goes to the seat that acts now.
+    act(() => checkbox("Switch to the player who acts").click());
+    expect(viewerOfTable()).toBe("p2");
+  });
+
+  it("the Playing as switch changes the seat by hand", () => {
+    renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    act(() => button("Player 2")!.click());
+    expect(viewerOfTable()).toBe("p2");
+    expect(button("Player 2")!.getAttribute("aria-pressed")).toBe("true");
+    expect(button("Player 1")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("reveal shows the opponent's hand by name and lists their Main Deck", () => {
+    const controller = renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    expect(opponentHand().every((label) => label === "Hidden card")).toBe(true);
+    act(() => checkbox("Reveal the opponent").click());
+    const names = controller
+      .getState()
+      .players.p2.hand.map((id) => controller.getState().cards[id]!.defId);
+    expect(opponentHand().map((label) => label!.split(",")[0])).toEqual(names);
+    expect(
+      container.querySelector('[aria-label="Opponent: Main Deck, top first"]')?.children.length,
+    ).toBe(controller.getState().players.p2.mainDeck.length);
+    act(() => checkbox("Reveal the opponent").click());
+    expect(opponentHand().every((label) => label === "Hidden card")).toBe(true);
+  });
+
+  it("the mulligan and Concede follow the active seat", () => {
+    const controller = renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    const deciding = controller.getState().turn.mulliganSeat!;
+    expect(table()?.dataset.seat).toBe(deciding);
+    expect(container.textContent).toContain("Your mulligan");
+    act(() => button("Concede")!.click());
+    act(() => button("Concede game")!.click());
+    const status = controller.getState().status;
+    expect(status.kind === "finished" && status.winner).toBe(deciding === "p1" ? "p2" : "p1");
+    expect(container.textContent).toContain("Opponent wins");
+  });
+
+  it("offers Restart and the seed only with the callbacks of a seeded match", () => {
+    renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    expect(button("New seed")).toBeUndefined();
+    expect(container.textContent).not.toContain("Copy link");
+  });
 });

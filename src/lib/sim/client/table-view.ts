@@ -81,6 +81,11 @@ export interface PlayerView {
   /** The hand; every card is `hidden` for the opponent's. */
   readonly hand: readonly CardView[];
   readonly mainDeckCount: number;
+  /**
+   * The Main Deck, top first, when the practice mode reveals it (#123); null
+   * otherwise. Only the opponent's is ever revealed.
+   */
+  readonly mainDeck: readonly CardView[] | null;
   readonly runeDeckCount: number;
   readonly trash: readonly CardView[];
   readonly banishmentCount: number;
@@ -252,7 +257,7 @@ function facedownView(card: CardView): CardView {
 
 const whose = (seat: Seat, viewer: Seat) => (seat === viewer ? "you" : "the opponent");
 
-function playerView(ctx: Ctx, seat: Seat, viewer: Seat): PlayerView {
+function playerView(ctx: Ctx, seat: Seat, viewer: Seat, revealDeck = false): PlayerView {
   const zones = ctx.state.players[seat];
   const view = (id: CardInstanceId) => cardView(ctx, id);
   const isRune = (id: CardInstanceId) => {
@@ -272,21 +277,32 @@ function playerView(ctx: Ctx, seat: Seat, viewer: Seat): PlayerView {
     pool: ctx.state.runePools[seat],
     hand: zones.hand.map(view),
     mainDeckCount: zones.mainDeck.length,
+    mainDeck: revealDeck ? zones.mainDeck.map(view) : null,
     runeDeckCount: zones.runeDeck.length,
     trash: zones.trash.map(view),
     banishmentCount: zones.banishment.length,
   };
 }
 
+export interface TableViewOptions {
+  /**
+   * List the opponent's Main Deck (`PlayerView.mainDeck`). Only meaningful
+   * with the full state: the practice mode's "reveal" (#123).
+   */
+  readonly revealOpponentDeck?: boolean;
+}
+
 /**
  * The table as `viewer` sees it. `state` should be `projectState(full, viewer)`;
- * hidden cards (placeholders) come out as `hidden` card views.
+ * hidden cards (placeholders) come out as `hidden` card views. The practice
+ * mode may pass the full state instead to reveal the opponent's hidden cards.
  */
 export function buildTableView(
   state: GameState,
   defs: CardDefinitionMap,
   viewer: Seat,
   providers: readonly EffectProvider[] = DEFAULT_RULES.effectProviders,
+  options: TableViewOptions = {},
 ): TableView {
   const ctx: Ctx = { state, defs, providers };
   const summary = showdownSummary(state, defs, viewer);
@@ -350,7 +366,7 @@ export function buildTableView(
         : `Turn ${turn.number} · ${turnWhose} · ${PHASE_NAMES[turn.phase]}`,
     victoryScore: state.victoryScore,
     you: playerView(ctx, viewer, viewer),
-    opponent: playerView(ctx, opponentOf(viewer), viewer),
+    opponent: playerView(ctx, opponentOf(viewer), viewer, options.revealOpponentDeck === true),
     battlefields,
   };
 }

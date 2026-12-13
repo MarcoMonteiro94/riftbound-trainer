@@ -7,10 +7,13 @@ import { expect, test, type Page } from "@playwright/test";
 const battlefield = (page: Page, name: string) =>
   page.getByRole("region", { name: `Battlefield ${name}` });
 const action = (page: Page) => page.getByTestId("chain-action");
-const playAs = (page: Page, who: "You" | "Opponent") =>
-  page.getByRole("region", { name: "Chain", exact: true }).getByLabel("Playing as").selectOption({
-    label: who,
-  });
+const controls = (page: Page) => page.getByRole("region", { name: "Practice" });
+/** Hot-seat by hand (#123): auto-switch off, then the screen plays `who`. */
+async function playAs(page: Page, who: "Player 1" | "Player 2") {
+  const auto = controls(page).getByLabel("Switch to the player who acts");
+  if (await auto.isChecked()) await auto.uncheck();
+  await controls(page).getByRole("button", { name: who }).click();
+}
 
 test("two units in the Base move together and Conquer the battlefield", async ({ page }) => {
   await page.goto("/practice?scenario=two-units");
@@ -28,10 +31,11 @@ test("two units in the Base move together and Conquer the battlefield", async ({
   await expect(bf.getByTestId("showdown-detail")).toHaveText("Focus: You");
 
   // Nobody answers the Showdown: both pass Focus and the battlefield is Conquered.
+  await playAs(page, "Player 1");
   await action(page).click();
-  await playAs(page, "Opponent");
+  await playAs(page, "Player 2");
   await action(page).click();
-  await playAs(page, "You");
+  await playAs(page, "Player 1");
   await action(page).click(); // End Turn
   await expect(bf.getByTestId("battlefield-status")).toHaveText("Controlled by you");
   await expect(page.getByRole("group", { name: /^You: 1 of \d+ points$/ })).toBeVisible();

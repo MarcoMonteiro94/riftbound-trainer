@@ -2,30 +2,56 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { DEFAULT_PRACTICE_DECKS } from "@/lib/sim/client";
+import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { PracticeSession } from "./practice-session";
-import { parsePracticeParams, randomSeed, type PracticeSetup } from "./practice-params";
+import {
+  parsePracticeParams,
+  practiceHref,
+  randomSeed,
+  type PracticeSetup,
+} from "./practice-params";
 import styles from "./practice.module.css";
 
 /** Reads the query string and mounts the match it names. */
 export function PracticeMatch() {
   const searchParams = useSearchParams();
   const params = useMemo(() => parsePracticeParams(searchParams), [searchParams]);
+  // Above the keyed table: the hot-seat preferences survive a new seed or deck.
+  const [prefs, setPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
 
   if (params.kind === "missing-seed") return <PickSeed />;
   if (params.kind === "invalid") return <InvalidSetup reason={params.reason} />;
   // One match per setup: a new seed or scenario remounts the table with a new
   // controller; anything else (a hash change, a re-render) keeps the match.
-  const key = params.kind === "seed" ? `seed:${params.seed}` : `scenario:${params.id}`;
-  return <PracticeTable key={key} setup={params} />;
+  const key =
+    params.kind === "seed"
+      ? `seed:${params.seed}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p2}`
+      : `scenario:${params.id}`;
+  return <PracticeTable key={key} setup={params} prefs={prefs} onPrefsChange={setPrefs} />;
 }
 
-function PracticeTable({ setup }: { setup: PracticeSetup }) {
+function PracticeTable({
+  setup,
+  prefs,
+  onPrefsChange,
+}: {
+  setup: PracticeSetup;
+  prefs: HotSeatPrefs;
+  onPrefsChange: (prefs: HotSeatPrefs) => void;
+}) {
   const router = useRouter();
+  const decks = (setup.kind === "seed" ? setup.decks : undefined) ?? DEFAULT_PRACTICE_DECKS;
   return (
     <PracticeSession
       setup={setup}
-      onNewGame={() => router.push(`/practice?seed=${randomSeed()}`)}
+      onNewGame={() => router.push(practiceHref(randomSeed(), decks))}
+      onDecksChange={
+        setup.kind === "seed" ? (next) => router.push(practiceHref(setup.seed, next)) : undefined
+      }
+      prefs={prefs}
+      onPrefsChange={onPrefsChange}
     />
   );
 }

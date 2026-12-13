@@ -1,0 +1,159 @@
+/* Controles de treino do modo prática (#123). Tokens only; secondary buttons
+   only: the gold primary stays with the chain's action. */
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: var(--leading-title);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--color-text-muted);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+}
+
+.segment {
+  min-height: calc(var(--touch-min) - 6px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.segment[aria-pressed="true"] {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-2);
+}
+
+.select {
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.seedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.seed {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.mono {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.link {
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+.button:active,
+.segment:active {
+  background: var(--color-tint-pressed);
+}
+
+.button:focus-visible,
+.segment:focus-visible,
+.select:focus-visible,
+.check input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .button:hover,
+  .select:hover {
+    border-color: var(--color-border-hover);
+  }
+
+  .segment[aria-pressed="false"]:hover {
+    background: var(--color-tint-hover);
+  }
+}

@@ -31,20 +31,34 @@ function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
 const opponentOf = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
 
 export interface MatchLifecycleProps {
+  /**
+   * O assento que a tela joga agora (hot-seat, #123): "You" nos textos. Por
+   * padrão o viewer do controller.
+   */
+  readonly seat?: Seat;
   /** Same seed, same opening hands. */
   readonly onRematch?: () => void;
   /** A fresh seed. */
   readonly onNewGame?: () => void;
 }
 
-export function MatchLifecycle({ onRematch, onNewGame }: MatchLifecycleProps) {
-  const view = useView();
+/** O assento da tela: o pedido ou o viewer do controller. */
+function useActiveSeat(seat: Seat | undefined): Seat {
+  const { viewer } = useMatchController();
+  return seat ?? viewer;
+}
+
+export function MatchLifecycle({ seat, onRematch, onNewGame }: MatchLifecycleProps) {
+  const viewer = useActiveSeat(seat);
+  const view = useView(viewer);
   if (view.status.kind === "finished") {
-    return <GameResult onRematch={onRematch} onNewGame={onNewGame} />;
+    return <GameResult seat={viewer} onRematch={onRematch} onNewGame={onNewGame} />;
   }
-  const seat = view.turn.mulliganSeat;
-  if (seat !== null) return <Mulligan key={`${view.seq}:${seat}`} seat={seat} />;
-  if (view.turn.phase === "ready") return <ReadyToStart />;
+  const deciding = view.turn.mulliganSeat;
+  if (deciding !== null) {
+    return <Mulligan key={`${view.seq}:${deciding}`} seat={deciding} viewer={viewer} />;
+  }
+  if (view.turn.phase === "ready") return <ReadyToStart viewer={viewer} />;
   return null;
 }
 
@@ -56,9 +70,8 @@ function FirstPlayer({ view, viewer }: { view: GameState; viewer: Seat }) {
   );
 }
 
-function Mulligan({ seat }: { seat: Seat }) {
+function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
   const view = useView(seat);
-  const { viewer } = useMatchController();
   const dispatch = useDispatch();
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -134,10 +147,9 @@ function Mulligan({ seat }: { seat: Seat }) {
   );
 }
 
-function ReadyToStart() {
+function ReadyToStart({ viewer }: { viewer: Seat }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
-  const view = useView();
-  const { viewer } = useMatchController();
+  const view = useView(viewer);
   const dispatch = useDispatch();
   const [error, setError] = useState<string | null>(null);
   const start = () => {
@@ -198,11 +210,14 @@ export function endReason(view: GameState, log: readonly LogEntry[]): string {
   return "Victory Score reached";
 }
 
-function GameResult({ onRematch, onNewGame }: MatchLifecycleProps) {
+function GameResult({
+  seat: viewer,
+  onRematch,
+  onNewGame,
+}: MatchLifecycleProps & { readonly seat: Seat }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
-  const view = useView();
+  const view = useView(viewer);
   const log = useLog();
-  const { viewer } = useMatchController();
   if (view.status.kind !== "finished") return null;
   const won = view.status.winner === viewer;
   const opponent = opponentOf(viewer);
@@ -252,9 +267,9 @@ function GameResult({ onRematch, onNewGame }: MatchLifecycleProps) {
  * Concede, com confirmação inline (DESIGN.md: nada de modais no caminho).
  * Some quando a partida acaba.
  */
-export function ConcedeControl() {
-  const view = useView();
-  const { viewer } = useMatchController();
+export function ConcedeControl({ seat }: { readonly seat?: Seat } = {}) {
+  const viewer = useActiveSeat(seat);
+  const view = useView(viewer);
   const dispatch = useDispatch();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);

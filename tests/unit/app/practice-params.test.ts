@@ -5,6 +5,7 @@ import {
   MAX_SEED,
   createPracticeController,
   parsePracticeParams,
+  practiceHref,
   randomSeed,
 } from "@/app/practice/practice-params";
 
@@ -38,6 +39,52 @@ describe("parsePracticeParams", () => {
     const setup = params("scenario=nope");
     expect(setup).toMatchObject({ kind: "invalid" });
     if (setup.kind === "invalid") expect(setup.reason).toContain("nope");
+  });
+});
+
+describe("decks in the query string", () => {
+  it("reads ?p1= and ?p2= as each side's deck, the other keeping its default", () => {
+    expect(params("seed=4&p1=b&p2=a-plus")).toEqual({
+      kind: "seed",
+      seed: 4,
+      decks: { p1: "b", p2: "a-plus" },
+    });
+    expect(params("seed=4&p2=a")).toEqual({ kind: "seed", seed: 4, decks: { p1: "a", p2: "a" } });
+  });
+
+  it("rejects an unknown deck, naming the side", () => {
+    const setup = params("seed=4&p2=nope");
+    expect(setup).toMatchObject({ kind: "invalid" });
+    if (setup.kind === "invalid") {
+      expect(setup.reason).toContain("nope");
+      expect(setup.reason).toContain("Player 2");
+    }
+  });
+
+  it("practiceHref links back to the same setup, defaults left out", () => {
+    expect(practiceHref(12)).toBe("/practice?seed=12");
+    expect(practiceHref(12, { p1: "a", p2: "b" })).toBe("/practice?seed=12");
+    const href = practiceHref(12, { p1: "b", p2: "a" });
+    expect(href).toBe("/practice?seed=12&p1=b&p2=a");
+    expect(params(href.split("?")[1]!)).toEqual({
+      kind: "seed",
+      seed: 12,
+      decks: { p1: "b", p2: "a" },
+    });
+  });
+
+  it("the chosen decks reach the match", () => {
+    const controller = createPracticeController({
+      kind: "seed",
+      seed: 4,
+      decks: { p1: "b", p2: "b" },
+    });
+    const state = controller.getState();
+    for (const seat of ["p1", "p2"] as const) {
+      for (const id of state.players[seat].hand) {
+        expect(state.cards[id]!.defId.startsWith("b-")).toBe(true);
+      }
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 /**
  * What `/practice` plays, read from its query string: `?seed=<n>` starts a
- * fresh match over the synthetic decks, `?scenario=<id>` loads a named
+ * fresh match over the synthetic decks (`&p1=<deck>&p2=<deck>` pick each
+ * side's deck, #123), `?scenario=<id>` loads a named
  * scenario (it carries its own seed, so it wins over `?seed=`). Both are
  * deterministic, so E2E runs and shared links reproduce the same table.
  */
@@ -8,18 +9,29 @@
 import {
   createMatchController,
   createScenarioController,
+  DEFAULT_PRACTICE_DECKS,
+  isPracticeDeckId,
   isScenarioId,
+  practiceConfig,
+  PRACTICE_DECKS,
   SCENARIO_IDS,
   type MatchController,
+  type PracticeDecks,
   type ScenarioId,
 } from "@/lib/sim/client";
-import { DECK_DEFS, duelConfig } from "@/lib/sim/client/fixtures/decks";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
+import type { Seat } from "@/lib/sim/engine";
 
 /** The engine reads the seed as an unsigned 32-bit integer (`seedRng`). */
 export const MAX_SEED = 0xffff_ffff;
 
 export type PracticeSetup =
-  | { readonly kind: "seed"; readonly seed: number }
+  | {
+      readonly kind: "seed";
+      readonly seed: number;
+      /** Each side's deck; `DEFAULT_PRACTICE_DECKS` when absent. */
+      readonly decks?: PracticeDecks;
+    }
   | { readonly kind: "scenario"; readonly id: ScenarioId };
 
 export type PracticeParams =
@@ -45,13 +57,43 @@ export function parsePracticeParams(params: { get(name: string): string | null }
       reason: `Seed "${seed}" is not a whole number from 0 to ${MAX_SEED}.`,
     };
   }
-  return { kind: "seed", seed: value };
+  const decks = { ...DEFAULT_PRACTICE_DECKS };
+  let picked = false;
+  for (const seat of ["p1", "p2"] as const satisfies readonly Seat[]) {
+    const deck = params.get(seat);
+    if (deck === null || deck === "") continue;
+    if (!isPracticeDeckId(deck)) {
+      return {
+        kind: "invalid",
+        reason: `Unknown deck "${deck}" for ${seat === "p1" ? "Player 1" : "Player 2"}. Known decks: ${PRACTICE_DECKS.map((d) => d.id).join(", ")}.`,
+      };
+    }
+    decks[seat] = deck;
+    picked = true;
+  }
+  return picked ? { kind: "seed", seed: value, decks } : { kind: "seed", seed: value };
+}
+
+/**
+ * The link that replays a seeded match: `/practice?seed=<n>`, plus each deck
+ * that differs from the default, so the plain link stays short.
+ */
+export function practiceHref(seed: number, decks: PracticeDecks = DEFAULT_PRACTICE_DECKS): string {
+  const query = new URLSearchParams({ seed: String(seed) });
+  for (const seat of ["p1", "p2"] as const) {
+    if (decks[seat] !== DEFAULT_PRACTICE_DECKS[seat]) query.set(seat, decks[seat]);
+  }
+  return `/practice?${query.toString()}`;
 }
 
 /** The controller for a setup; p1 is the seat at this screen. */
 export function createPracticeController(setup: PracticeSetup): MatchController {
   if (setup.kind === "scenario") return createScenarioController(setup.id);
-  return createMatchController({ config: duelConfig(setup.seed), defs: DECK_DEFS, viewer: "p1" });
+  return createMatchController({
+    config: practiceConfig(setup.seed, setup.decks ?? DEFAULT_PRACTICE_DECKS),
+    defs: DECK_DEFS,
+    viewer: "p1",
+  });
 }
 
 /** A seed for a match started without one; `random` returns [0, 1). */

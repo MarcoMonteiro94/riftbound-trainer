@@ -8,6 +8,7 @@
  * Também fora do Main Phase (triggers do turn walk, #163) o botão segue o
  * intent legal. No celular a lista é uma folha recolhível que abre sozinha
  * quando a chain deixa de estar vazia; a partir de 900px fica sempre aberta.
+ * Qual assento a tela joga vem de fora (o hot-seat da #123); "You" é ele.
  */
 
 import { useId, useState } from "react";
@@ -16,11 +17,8 @@ import { useDispatch, useLegalIntents, useView } from "@/lib/sim/client/react";
 import styles from "./chain-panel.module.css";
 
 export interface ChainPanelProps {
-  /** O assento que a tela joga agora (hot-seat provisório até a #123). */
+  /** O assento que a tela joga agora: "You" nos textos. */
   readonly seat: Seat;
-  /** O assento do jogador da tela: "You" nos textos. */
-  readonly viewer: Seat;
-  readonly onSeatChange: (seat: Seat) => void;
   readonly defs: CardDefinitionMap;
 }
 
@@ -36,7 +34,7 @@ function isMainAction(intent: IntentInput): intent is MainAction {
   return intent.type === "passPriority" || intent.type === "passFocus" || intent.type === "endTurn";
 }
 
-export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps) {
+export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const view = useView(seat);
   const intents = useLegalIntents(seat);
   const dispatch = useDispatch();
@@ -60,9 +58,8 @@ export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps
   // Sem intent legal o botão fica desabilitado com o rótulo que o estado pede.
   const kind: MainAction["type"] =
     intent?.type ?? (count > 0 ? "passPriority" : view.showdown ? "passFocus" : "endTurn");
-  const opponent: Seat = viewer === "p1" ? "p2" : "p1";
   const who = (player: Seat | null) =>
-    player === null ? "None" : player === viewer ? "You" : "Opponent";
+    player === null ? "None" : player === seat ? "You" : "Opponent";
   const name = (id: CardInstanceId | null | undefined) => {
     const card = id ? view.cards[id] : undefined;
     return card ? (defs[card.defId]?.name ?? "Unknown card") : "Unknown card";
@@ -116,20 +113,6 @@ export function ChainPanel({ seat, viewer, onSeatChange, defs }: ChainPanelProps
           <p className={styles.muted}>Nothing on the chain.</p>
         )}
       </div>
-      {/* Provisório até o fluxo hot-seat da #123: qual assento a tela joga. */}
-      <label className={styles.seat}>
-        Playing as
-        <select
-          value={seat}
-          onChange={(event) => {
-            onSeatChange(event.target.value as Seat);
-            setError(null);
-          }}
-        >
-          <option value={viewer}>You</option>
-          <option value={opponent}>Opponent</option>
-        </select>
-      </label>
       <button
         type="button"
         className={styles.action}

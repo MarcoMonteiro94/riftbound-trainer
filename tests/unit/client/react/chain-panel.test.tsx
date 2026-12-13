@@ -38,9 +38,17 @@ function button(label: string) {
   expect(result, label).toBeDefined();
   return result!;
 }
+/** Pin the screen to its seat: turn off the hot-seat auto-switch (#123). */
+function stayOnSeat() {
+  const input = [...container.querySelectorAll("label")]
+    .find((l) => l.textContent?.includes("Switch to the player who acts"))!
+    .querySelector("input")!;
+  act(() => input.click());
+}
 it("ends the turn with the legal intent, then disables the action for the former turn player", () => {
   const controller = createScenarioController("main-phase");
   render(controller);
+  stayOnSeat();
   act(() => button("End Turn").click());
   expect(controller.getState().turn.turnPlayer).toBe("p2");
   expect(container.textContent).toContain("Opponent's turn");
@@ -53,12 +61,9 @@ it("shows the spell and passes Priority through both seats before resolving", ()
   expect(container.textContent).toContain("Controller: You");
   expect(container.querySelector('[aria-label="Chain items"]')?.textContent).toContain("a-spell");
   act(() => button("Pass").click());
-  expect(button("Pass").disabled).toBe(true);
-  const select = container.querySelector("select")!;
-  act(() => {
-    select.value = "p2";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  // Hot-seat: Priority went to p2 and the screen followed it.
+  expect(container.textContent).toContain("Priority: You");
+  expect(container.textContent).toContain("Controller: Opponent");
   act(() => button("Pass").click());
   expect(controller.getState().chain.items).toHaveLength(0);
   expect(container.textContent).toContain("Nothing on the chain.");
@@ -66,6 +71,7 @@ it("shows the spell and passes Priority through both seats before resolving", ()
 it("passes Focus during a Showdown", () => {
   const controller = createScenarioController("showdown");
   render(controller);
+  stayOnSeat();
   expect(container.textContent).toContain("Open · Showdown");
   expect(container.textContent).toContain("Focus: You");
   act(() => button("Pass Focus").click());
@@ -96,13 +102,9 @@ it("starts the sheet open when the chain already has items", () => {
 it("disables the action for the seat without Priority", () => {
   const controller = createScenarioController("spell-on-chain");
   render(controller);
-  const select = container.querySelector("select")!;
-  act(() => {
-    select.value = "p2";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  act(() => button("Player 2").click());
   expect(button("Pass").disabled).toBe(true);
-  expect(container.textContent).toContain("Priority: You");
+  expect(container.textContent).toContain("Priority: Opponent");
 });
 
 it("offers Pass for a turn-walk trigger in the Beginning Phase (#163)", () => {
