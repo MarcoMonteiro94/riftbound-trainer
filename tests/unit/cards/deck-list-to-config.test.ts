@@ -31,7 +31,8 @@ describe("deckListToConfig", () => {
 
   it("counts copies without scripts across the setup and leaves them without rules text", () => {
     const { defs, unscriptedCount } = deckListToConfig(annie, catalog);
-    expect(unscriptedCount).toBe(44);
+    // Annie - Fiery (1 copy) tem script desde o lote #103.
+    expect(unscriptedCount).toBe(43);
     expect(defs["gust"]).toMatchObject({ name: "Gust", type: "spell" });
     expect(defs["gust"]?.keywords).toBeUndefined();
     expect(defs["gust"]?.effect).toBeUndefined();
