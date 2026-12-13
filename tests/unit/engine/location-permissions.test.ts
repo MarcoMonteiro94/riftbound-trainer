@@ -195,6 +195,49 @@ describe("validPlayLocations (355.2)", () => {
     const { state: next } = play(granted, ids[0]!, bfLoc(bfs[1]!));
     expect(next.battlefields[1]!.units).toHaveLength(1);
   });
+
+  it("`openOnly` grants only the battlefields no one occupies or controls (170.11.c)", () => {
+    const permission = (state: GameState, source: CardInstanceId): GameState => ({
+      ...state,
+      effects: [
+        {
+          id: "effect:open",
+          timestamp: 1,
+          sourceId: source,
+          target: "p1",
+          layer: null,
+          op: { kind: "permission", toLocation: "battlefield", openOnly: true },
+          duration: "permanent",
+        },
+      ],
+    });
+    // Both battlefields open: both are granted.
+    const open = board([{ defId: "plain", seat: "p1", at: "hand" }]);
+    expect(
+      validPlayLocations(permission(open.state, open.bfs[0]!), "p1", open.ids[0]!, DEFS),
+    ).toEqual([P1_BASE, bfLoc(open.bfs[0]!), bfLoc(open.bfs[1]!)]);
+    // 0 is occupied by p2's unit and 1 is controlled by p2: neither is open (p1 controls none).
+    const shut = board(
+      [
+        { defId: "plain", seat: "p1", at: "hand" },
+        { defId: "plain", seat: "p2", at: 0 },
+      ],
+      ["p2", "p2"],
+    );
+    expect(
+      validPlayLocations(permission(shut.state, shut.bfs[0]!), "p1", shut.ids[0]!, DEFS),
+    ).toEqual([P1_BASE]);
+    // Controlled but empty is not open either, and neither is occupied without control.
+    const controlled = board([{ defId: "plain", seat: "p1", at: "hand" }], [null, "p2"]);
+    expect(
+      validPlayLocations(
+        permission(controlled.state, controlled.bfs[0]!),
+        "p1",
+        controlled.ids[0]!,
+        DEFS,
+      ),
+    ).toEqual([P1_BASE, bfLoc(controlled.bfs[0]!)]);
+  });
 });
 
 describe("Ambush (822)", () => {

@@ -13,8 +13,8 @@ test.describe("/dev/table full board", () => {
     const held = battlefield(page, "Windswept Hillock");
     for (const name of [
       "Annie - Fiery, 4 Might, exhausted",
-      "Sai Scout, 5 Might, 2 damage",
-      "Pouty Poro, 3 Might, buffed",
+      "Sai Scout, 5 Might, 2 damage, Vision",
+      "Pouty Poro, 3 Might, buffed, Deflect 1",
       "Mystic Poro, 4 Might, Vision, Assault 2",
     ]) {
       await expect(held.getByRole("img", { name, exact: true })).toBeVisible();

@@ -42,6 +42,8 @@ export type EffectOp =
       readonly kind: "permission";
       readonly fromZone?: "hand" | "trash" | "mainDeck" | "banishment";
       readonly toLocation?: FilterLocation;
+      /** "…to an open battlefield" (170.11.c): only the battlefields no one occupies or controls. */
+      readonly openOnly?: true;
       readonly timing?: "action" | "reaction";
       readonly types?: readonly CardType[];
     }

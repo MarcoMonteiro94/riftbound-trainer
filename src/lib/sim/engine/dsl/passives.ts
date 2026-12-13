@@ -126,15 +126,21 @@ export function worksInZone(where: CardLocation, zone: AbilityZone = "board"): b
   return where.zone !== "facedown" && inZone(where, zone);
 }
 
-/** 366.2: the passive only changes the cost of its own card ("I cost [2] less"). */
-function changesOwnCost(ability: PassiveAbility): boolean {
+/**
+ * 366.2: the passive only changes how its own card is played: its cost ("I cost [2] less") or
+ * its Location ("You may play me to an open battlefield", 355.2.b).
+ */
+function changesOwnPlay(ability: PassiveAbility): boolean {
   return (
     ability.effects.length > 0 &&
     ability.effects.every(
       (effect) =>
         effect.affects === "self" &&
-        effect.op.kind === "modifyCost" &&
-        effect.op.appliesTo === undefined,
+        ((effect.op.kind === "modifyCost" && effect.op.appliesTo === undefined) ||
+          (effect.op.kind === "permission" &&
+            effect.op.toLocation !== undefined &&
+            effect.op.fromZone === undefined &&
+            effect.op.timing === undefined)),
     )
   );
 }
@@ -147,7 +153,7 @@ function worksHere(
   ability: PassiveAbility,
 ): boolean {
   if (where.zone === "facedown") return false;
-  if (changesOwnCost(ability)) {
+  if (changesOwnPlay(ability)) {
     // 366.2.a: every zone the card can be played from, and the one it names.
     if (where.zone === "hand" || where.zone === "championZone") return true;
     if (where.zone === "chain") return beingPlayed(state, id);

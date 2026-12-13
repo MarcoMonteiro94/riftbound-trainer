@@ -1,5 +1,7 @@
 /** Create a token directly at a Location (440), or queue a token to be played (420). */
+import type { Draft } from "immer";
 import { pushPending } from "../../chain";
+import type { DecisionValue } from "../../types";
 import { InternalEngineError } from "../../errors";
 import { PLAY_GEAR, PLAY_UNIT } from "../../play";
 import { perform, type ExecutedEvent } from "../../replacement";
@@ -7,7 +9,7 @@ import type { CardInstanceId, ChainItemPayload, GameState, Location } from "../.
 import { locateCard, mintInstanceId } from "../../zones";
 import type { Amount } from "../amount";
 import { evaluateAmount } from "../evaluate";
-import type { StepEnv, StepHandler } from "../interpreter";
+import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import { boardObjects, type ObjectRef } from "./status";
 import { copyUnitTraits, grantTokenKeywords, tokenDefinitionId } from "../token";
 import type { KeywordInstance } from "../keyword";
@@ -15,7 +17,12 @@ import type { KeywordInstance } from "../keyword";
 interface TokenInstruction {
   readonly token: string;
   readonly count: Amount;
-  readonly location: Location | "base" | "here";
+  /**
+   * `"chosen"`: "play N tokens (to your base or to battlefields you control)": the controller
+   * picks the Location of each token in turn (420.2), among the Base and the battlefields
+   * they control.
+   */
+  readonly location: Location | "base" | "here" | "chosen";
   readonly exhausted?: boolean;
   readonly copyFrom?: ObjectRef;
   readonly keywords?: readonly KeywordInstance[];
@@ -39,7 +46,9 @@ declare module "../step" {
 
 function destination(state: GameState, step: TokenInstruction, env: StepEnv): Location | null {
   const { controller, source } = env.frame;
-  if (step.location === "base") return { kind: "base", seat: controller };
+  if (step.location === "base" || step.location === "chosen") {
+    return { kind: "base", seat: controller };
+  }
   if (step.location !== "here") return step.location;
   const from = source === null ? null : locateCard(state, source);
   if (from?.zone === "base") return { kind: "base", seat: controller };
@@ -49,18 +58,154 @@ function destination(state: GameState, step: TokenInstruction, env: StepEnv): Lo
   return null;
 }
 
+interface Plan {
+  readonly defId: string;
+  readonly type: "unit" | "gear";
+  readonly count: number;
+  readonly exhausted: boolean;
+  readonly model: ReturnType<typeof boardObjects>[number] | undefined;
+}
+
+function plan(draft: Draft<GameState>, step: TokenInstruction, env: StepEnv): Plan {
+  const defId = tokenDefinitionId(step.token);
+  const def = Object.hasOwn(env.ctx.defs, defId) ? env.ctx.defs[defId] : undefined;
+  if (def?.type !== "unit" && def?.type !== "gear") {
+    throw new InternalEngineError(`No unit or gear token definition for ${step.token}`);
+  }
+  const count = evaluateAmount(draft as GameState, step.count, env.evalCtx);
+  if (!Number.isSafeInteger(count) || count < 0 || count > 1000) {
+    throw new InternalEngineError("Token count must be a whole number from 0 to 1000");
+  }
+  const models =
+    step.copyFrom === undefined ? [] : boardObjects(draft as GameState, step.copyFrom, env);
+  return {
+    defId,
+    type: def.type,
+    count,
+    exhausted: step.exhausted ?? def.type === "unit",
+    model: models.length === 1 ? models[0] : undefined,
+  };
+}
+
+/** Creates (or queues to be played) `n` tokens at `location`; the ids created straight on the board. */
+function place(
+  draft: Draft<GameState>,
+  step: TokenInstruction & { readonly kind: "playToken" | "createToken" },
+  env: StepEnv,
+  { defId, type, exhausted, model }: Plan,
+  location: Location,
+  n: number,
+): CardInstanceId[] {
+  const { controller } = env.frame;
+  const created: CardInstanceId[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const id = mintInstanceId(draft);
+    draft.cards[id] = {
+      id,
+      defId,
+      owner: controller,
+      controller,
+      token: true,
+      exhausted,
+      damage: 0,
+      damageBy: {},
+      lastDamage: null,
+      timestamp: draft.nextTimestamp++,
+    };
+    if (step.kind === "playToken") {
+      pushPending(draft, {
+        kind: "card",
+        controller,
+        sourceId: id,
+        createdToken: true,
+        payload: {
+          type: type === "unit" ? PLAY_UNIT : PLAY_GEAR,
+          location,
+          exhausted,
+          keywords: step.keywords ?? [],
+          ...(model === undefined ? {} : { copyFrom: model }),
+        } as unknown as ChainItemPayload,
+      });
+    } else {
+      // 440.2: created straight at its Location, through the same `enterBoard`
+      // (replacements apply, 367) with no zone to leave.
+      const entered: ExecutedEvent | undefined = perform(
+        draft,
+        {
+          kind: "enterBoard",
+          card: id,
+          created: true,
+          location,
+          exhausted,
+          controller,
+          permanent: type === "unit" ? "unit" : "gear",
+        },
+        env.ctx,
+      ).find(({ event }) => event.kind === "enterBoard" && event.card === id);
+      if (entered === undefined) {
+        // Replaced by something that stops it: it was never on the board, so it is gone.
+        delete draft.cards[id];
+        continue;
+      }
+      const placed = entered.cards[0];
+      if (placed === undefined || !draft.cards[placed]) continue;
+      copyUnitTraits(draft, placed, model, env.ctx);
+      grantTokenKeywords(draft, placed, step.keywords ?? [], env.ctx);
+      created.push(placed);
+    }
+  }
+  return created;
+}
+
+function done(
+  step: TokenInstruction & { readonly kind: string },
+  total: number,
+  created: readonly CardInstanceId[],
+) {
+  return { did: step.kind === "createToken" ? created.length > 0 : total > 0, value: [...created] };
+}
+
+/** The progress of a `chosen` instruction between its questions (plain data, kept in the decision). */
+interface Progress {
+  readonly total: number;
+  readonly left: number;
+  readonly created: readonly string[];
+}
+
+/**
+ * "Play N tokens to your base or to battlefields you control": one question per token, among the
+ * battlefields the controller controls (none chosen: the Base). With none to choose, no question.
+ */
+function chooseNext(
+  draft: Draft<GameState>,
+  step: PlayTokenStep | CreateTokenStep,
+  env: StepEnv,
+  p: Plan,
+  progress: Progress,
+): StepOutcome {
+  const { controller } = env.frame;
+  const options = draft.battlefields
+    .filter((bf) => bf.controller === controller)
+    .map((bf) => bf.card);
+  if (progress.left <= 0) return done(step, progress.total, progress.created as CardInstanceId[]);
+  if (options.length === 0) {
+    const base: Location = { kind: "base", seat: controller };
+    const created = [...progress.created, ...place(draft, step, env, p, base, progress.left)];
+    return done(step, progress.total, created as CardInstanceId[]);
+  }
+  return {
+    ask: { kind: "chooseObjects", options, min: 0, max: 1 },
+    memo: progress as unknown as DecisionValue,
+  };
+}
+
 const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
   run(draft, step, env) {
     const state = draft as GameState;
     const { controller } = env.frame;
-    const defId = tokenDefinitionId(step.token);
-    const def = Object.hasOwn(env.ctx.defs, defId) ? env.ctx.defs[defId] : undefined;
-    if (def?.type !== "unit" && def?.type !== "gear") {
-      throw new InternalEngineError(`No unit or gear token definition for ${step.token}`);
-    }
-    const count = evaluateAmount(state, step.count, env.evalCtx);
-    if (!Number.isSafeInteger(count) || count < 0 || count > 1000) {
-      throw new InternalEngineError("Token count must be a whole number from 0 to 1000");
+    const p = plan(draft, step, env);
+    if (step.location === "chosen") {
+      return chooseNext(draft, step, env, p, { total: p.count, left: p.count, created: [] });
     }
     const location = destination(state, step, env);
     if (location === null) return { did: false };
@@ -71,68 +216,25 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
     if (location.kind === "base" ? location.seat !== controller : index < 0) {
       return { did: false };
     }
-
-    const models = step.copyFrom === undefined ? [] : boardObjects(state, step.copyFrom, env);
-    const model = models.length === 1 ? models[0] : undefined;
-    const exhausted = step.exhausted ?? def.type === "unit";
-    const created: CardInstanceId[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const id = mintInstanceId(draft);
-      draft.cards[id] = {
-        id,
-        defId,
-        owner: controller,
-        controller,
-        token: true,
-        exhausted,
-        damage: 0,
-        damageBy: {},
-        lastDamage: null,
-        timestamp: draft.nextTimestamp++,
-      };
-      if (step.kind === "playToken") {
-        pushPending(draft, {
-          kind: "card",
-          controller,
-          sourceId: id,
-          createdToken: true,
-          payload: {
-            type: def.type === "unit" ? PLAY_UNIT : PLAY_GEAR,
-            location,
-            exhausted,
-            keywords: step.keywords ?? [],
-            ...(model === undefined ? {} : { copyFrom: model }),
-          } as unknown as ChainItemPayload,
-        });
-      } else {
-        // 440.2: created straight at its Location, through the same `enterBoard`
-        // (replacements apply, 367) with no zone to leave.
-        const entered: ExecutedEvent | undefined = perform(
-          draft,
-          {
-            kind: "enterBoard",
-            card: id,
-            created: true,
-            location,
-            exhausted,
-            controller,
-            permanent: def.type === "unit" ? "unit" : "gear",
-          },
-          env.ctx,
-        ).find(({ event }) => event.kind === "enterBoard" && event.card === id);
-        if (entered === undefined) {
-          // Replaced by something that stops it: it was never on the board, so it is gone.
-          delete draft.cards[id];
-          continue;
-        }
-        const placed = entered.cards[0];
-        if (placed === undefined || !draft.cards[placed]) continue;
-        copyUnitTraits(draft, placed, model, env.ctx);
-        grantTokenKeywords(draft, placed, step.keywords ?? [], env.ctx);
-        created.push(placed);
-      }
-    }
-    return { did: step.kind === "createToken" ? created.length > 0 : count > 0, value: created };
+    const created = place(draft, step, env, p, location, p.count);
+    return step.kind === "createToken"
+      ? done(step, p.count, created)
+      : { did: p.count > 0, value: created };
+  },
+  resume(draft, step, answer, env, memo) {
+    const progress = memo as unknown as Progress;
+    const chosen = Array.isArray(answer) ? answer[0] : undefined;
+    const location: Location =
+      typeof chosen === "string"
+        ? { kind: "battlefield", id: chosen as CardInstanceId }
+        : { kind: "base", seat: env.frame.controller };
+    const p = plan(draft, step, env);
+    const placed = place(draft, step, env, p, location, 1);
+    return chooseNext(draft, step, env, p, {
+      ...progress,
+      left: progress.left - 1,
+      created: [...progress.created, ...placed],
+    });
   },
 };
 

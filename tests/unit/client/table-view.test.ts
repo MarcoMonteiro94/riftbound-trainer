@@ -73,10 +73,12 @@ describe("full-board preview", () => {
     expect(byName(held!.yourUnits, "Annie - Fiery").label).toBe(
       "Annie - Fiery, 4 Might, exhausted",
     );
-    expect(byName(held!.yourUnits, "Sai Scout").label).toBe("Sai Scout, 5 Might, 2 damage");
+    expect(byName(held!.yourUnits, "Sai Scout").label).toBe("Sai Scout, 5 Might, 2 damage, Vision");
     // Buff (+1, layer 4) and a granted keyword plus +2 this turn (layers 3 and 4).
     expect(byName(held!.yourUnits, "Pouty Poro").might).toEqual({ printed: 2, effective: 3 });
-    expect(byName(held!.yourUnits, "Pouty Poro").label).toBe("Pouty Poro, 3 Might, buffed");
+    expect(byName(held!.yourUnits, "Pouty Poro").label).toBe(
+      "Pouty Poro, 3 Might, buffed, Deflect 1",
+    );
     expect(byName(held!.yourUnits, "Mystic Poro").label).toBe(
       "Mystic Poro, 4 Might, Vision, Assault 2",
     );
