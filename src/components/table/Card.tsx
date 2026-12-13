@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useHighlighted } from "./highlight";
+import { useLogHighlight } from "./highlight";
 import { HandCard } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
 import { PickCard } from "./pick-interaction";
@@ -38,12 +37,7 @@ export interface CardProps {
 
 /** One card, read-only. Its accessible name carries every state shown. */
 export function Card({ card, size = "board" }: CardProps) {
-  const highlighted = useHighlighted(card.id);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // A highlighted card may be off screen (a long hand strip): bring it into view.
-    if (highlighted) ref.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [highlighted]);
+  const highlight = useLogHighlight<HTMLDivElement>(card.id);
   const sizeClass = size === "hand" ? styles.cardHand : "";
   if (card.hidden) {
     return (
@@ -76,8 +70,7 @@ export function Card({ card, size = "board" }: CardProps) {
       style={style}
       data-exhausted={card.exhausted || undefined}
       data-damage={card.damage || undefined}
-      data-highlighted={highlighted || undefined}
-      ref={ref}
+      {...highlight}
     >
       <span className={styles.cardTop} aria-hidden="true">
         {showCost ? (

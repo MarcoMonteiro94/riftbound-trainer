@@ -52,6 +52,23 @@ it("groups the lines under a turn heading and names the played card as a button"
   expect(name!.closest("li")!.textContent).toContain("You played");
 });
 
+it("opens Turn 2 after the player ends Turn 1", () => {
+  const c = createScenarioController("main-phase");
+  act(() =>
+    root.render(
+      <MatchProvider controller={c}>
+        <TurnLog viewer="p1" bot={null} />
+      </MatchProvider>,
+    ),
+  );
+  expect(container.querySelector("h3")?.textContent).toBe("Setup");
+  expect(container.textContent).not.toContain("Turn 2");
+  act(() => {
+    c.dispatch({ type: "endTurn", seat: "p1" });
+  });
+  expect([...container.querySelectorAll("h3")].at(-1)?.textContent).toBe("Turn 2 · Opponent");
+});
+
 it("tapping a name reports the card and tapping again clears it", () => {
   const c = createScenarioController("main-three-runes");
   const seen: (LogCardRef | null)[] = [];

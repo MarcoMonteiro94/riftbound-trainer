@@ -513,7 +513,7 @@
 }
 
 /* A card the turn log points at (#121): dashed, so it never reads as the selected card. */
-.card[data-highlighted] {
+:is(.card, .rune, .battlefield)[data-highlighted] {
   scroll-margin-block-end: var(--log-sheet-space, 0px);
   outline: 2px dashed var(--color-primary);
   outline-offset: 2px;
