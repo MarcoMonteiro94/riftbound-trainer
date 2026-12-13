@@ -86,7 +86,7 @@ describe("full-board preview", () => {
       "Maddened Marauder, 4 Might, 1 damage",
     ]);
     expect(contested!.opponentUnits.map((u) => u.label)).toEqual([
-      "Garen - Rugged, 5 Might",
+      "Garen - Rugged, 5 Might, Assault 2, Shield 2",
       "Vanguard Sergeant, 4 Might, exhausted",
     ]);
   });
@@ -125,7 +125,7 @@ describe("full-board preview", () => {
     expect(view.you.mainDeckCount).toBeGreaterThan(0);
     expect(view.you.runeDeckCount).toBe(7);
     expect(byName(view.opponent.base, "Petty Officer").label).toBe(
-      "Petty Officer, 5 Might, stunned",
+      "Petty Officer, 5 Might, stunned, Assault 1",
     );
     expect(byName(view.opponent.base, "Dune Drake").might).toEqual({ printed: 5, effective: 3 });
     expect(view.turnText).toBe("Turn 6 · Your turn · Main Phase");

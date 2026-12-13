@@ -21,7 +21,7 @@ test.describe("/dev/table full board", () => {
     }
     const contested = battlefield(page, "Navori Fighting Pit");
     for (const name of [
-      "Garen - Rugged, 5 Might",
+      "Garen - Rugged, 5 Might, Assault 2, Shield 2",
       "Vanguard Sergeant, 4 Might, exhausted",
       "Maddened Marauder, 4 Might, 1 damage",
     ]) {
@@ -39,7 +39,10 @@ test.describe("/dev/table full board", () => {
     // Stunned and Might below printed.
     const opponentBase = page.getByRole("region", { name: "Opponent's Base" });
     await expect(
-      opponentBase.getByRole("img", { name: "Petty Officer, 5 Might, stunned", exact: true }),
+      opponentBase.getByRole("img", {
+        name: "Petty Officer, 5 Might, stunned, Assault 1",
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
       opponentBase.getByRole("img", { name: "Dune Drake, 3 Might", exact: true }),
