@@ -1,0 +1,128 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Decisions that point at things on the table (#119), seed 7, p1 at the screen:
+// "decision-choose-objects": a spell exhausts up to 2 of 4 units on the table;
+// "decision-order-items": two triggers to put in order; "decision-distribute":
+// a split of 3 among 2 units.
+const decision = (page: Page) => page.getByRole("region", { name: "Decision", exact: true });
+const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
+
+test("chooseObjects up to 2: tap two units on the table, a third won't select, confirm", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=decision-choose-objects");
+  const table = page.getByTestId("match-table");
+  const seq = Number(await table.getAttribute("data-seq"));
+  await expect(decision(page)).toContainText("Choose up to 2 objects.");
+  const counter = decision(page).getByTestId("objects-counter");
+  await expect(counter).toHaveText("0 of up to 2 chosen");
+  const confirm = decision(page).getByRole("button", { name: "Confirm" });
+
+  // The eligible units are buttons on the table itself.
+  const units = page.locator('[data-area="battlefield"], main').getByRole("button", {
+    name: /^Choose /,
+  });
+  await expect(units).toHaveCount(4);
+  await units.nth(0).scrollIntoViewIfNeeded();
+  await units.nth(0).click();
+  await units.nth(1).click();
+  await expect(counter).toHaveText("2 of up to 2 chosen");
+  await expect(units.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await expect(units.nth(1)).toHaveAttribute("aria-pressed", "true");
+  // A third does not select.
+  await expect(units.nth(2)).toBeDisabled();
+  await expect(units.nth(2)).toHaveAttribute("aria-pressed", "false");
+  await expect(counter).toHaveText("2 of up to 2 chosen");
+
+  await confirm.click();
+  await expect(decision(page)).toContainText("No decision pending.");
+  await expect(table).toHaveAttribute("data-seq", String(seq + 1));
+  // The spell is on the chain with the two targets.
+  await expect(chain(page).getByRole("list", { name: "Chain items" })).toContainText(
+    /Targets: [^,]+, [^,]+$/m,
+  );
+});
+
+test("chooseObjects: the panel list chooses too (keyboard and screen readers)", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=decision-choose-objects");
+  const list = decision(page).getByRole("list").getByRole("button");
+  await expect(list).toHaveCount(4);
+  await list.nth(2).click();
+  await expect(decision(page).getByTestId("objects-counter")).toHaveText("1 of up to 2 chosen");
+  // The same unit is pressed on the table.
+  await expect(page.locator('[data-pick="chosen"]')).toHaveCount(1);
+  await list.nth(2).click();
+  await expect(decision(page).getByTestId("objects-counter")).toHaveText("0 of up to 2 chosen");
+  await expect(page.locator('[data-pick="chosen"]')).toHaveCount(0);
+});
+
+test("orderItems: reordering and confirming resolves the triggers in the order chosen", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/practice?scenario=decision-order-items");
+  const rows = decision(page).getByRole("list", { name: "Items in order" }).getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("a-trigger-x");
+  await expect(rows.nth(1)).toContainText("a-trigger-y");
+  if (testInfo.project.name === "desktop") {
+    await rows.nth(1).dragTo(rows.nth(0));
+  } else {
+    await decision(page)
+      .getByRole("button", { name: /^Move a-trigger-y · Triggered ability up$/ })
+      .click();
+  }
+  await expect(rows.nth(0)).toContainText("a-trigger-y");
+  await decision(page).getByRole("button", { name: "Confirm order" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+
+  // The chain lists the top first; the one put on first (y) is at the bottom, x resolves first.
+  const items = chain(page).getByRole("list", { name: "Chain items" }).getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText("a-trigger-x");
+  await expect(items.nth(1)).toContainText("a-trigger-y");
+});
+
+test("orderItems: keeping the order resolves the other way", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-order-items");
+  await decision(page).getByRole("button", { name: "Confirm order" }).click();
+  const items = chain(page).getByRole("list", { name: "Chain items" }).getByRole("listitem");
+  await expect(items.nth(0)).toContainText("a-trigger-y");
+  await expect(items.nth(1)).toContainText("a-trigger-x");
+});
+
+test("distribute 3: Confirm only enables when the parts add up to 3", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-distribute");
+  const confirm = decision(page).getByRole("button", { name: "Confirm" });
+  const left = decision(page).getByTestId("distribute-left");
+  await expect(decision(page)).toContainText("Split 3 among the targets.");
+  await expect(left).toContainText("1 left to assign.");
+  await expect(confirm).toBeDisabled();
+  const more = decision(page).getByRole("button", { name: /^More: / });
+  await more.nth(0).click();
+  await expect(left).toHaveText("Ready to confirm.");
+  await expect(confirm).toBeEnabled();
+  await more.nth(1).click();
+  await expect(left).toContainText("1 too many.");
+  await expect(confirm).toBeDisabled();
+  await decision(page)
+    .getByRole("button", { name: /^Less: / })
+    .nth(1)
+    .click();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("phone: the object list stays inside the bottom sheet", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "the sheet is the phone layout");
+  await page.goto("/practice?scenario=decision-choose-objects");
+  const sheet = decision(page);
+  await expect(sheet).toBeInViewport();
+  const viewport = page.viewportSize()!;
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
+  expect(box.height).toBeLessThanOrEqual(viewport.height * 0.5);
+  await expect(sheet.getByRole("button", { name: "Confirm" })).toBeAttached();
+});

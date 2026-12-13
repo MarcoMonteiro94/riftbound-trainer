@@ -5,6 +5,15 @@ import {
   decideIntentFor,
   decisionOffers,
   describeAnswer,
+  describeItem,
+  describeItems,
+  distributeBounds,
+  distributionProblem,
+  moveItem,
+  objectBounds,
+  objectsCounter,
+  objectsInstruction,
+  objectsProblem,
   modeBounds,
   modeProblem,
   numberBounds,
@@ -21,6 +30,9 @@ describe("decision scenarios", () => {
     ["decision-choose-mode", "chooseMode", "p1"],
     ["decision-choose-number", "chooseNumber", "p1"],
     ["decision-fallback", "chooseObjects", "p1"],
+    ["decision-choose-objects", "chooseObjects", "p1"],
+    ["decision-order-items", "orderItems", "p1"],
+    ["decision-distribute", "distribute", "p1"],
     ["decision-opponent", "yesNo", "p2"],
   ] as const)("%s leaves a %s decision pending for %s", (id, kind, seat) => {
     const pending = createScenarioController(id).getState().pendingDecision;
@@ -141,5 +153,56 @@ describe("answering", () => {
     expect(c.check(intent(3)).ok).toBe(false);
     expect(c.getVersion()).toBe(version);
     expect(c.getState().pendingDecision?.id).toBe(pending.id);
+  });
+});
+
+describe("#119 helpers", () => {
+  it("objects: bounds are capped at the options and the texts say how many", () => {
+    const four = ["a", "b", "c", "d"] as never;
+    const upTo2 = objectBounds(decision("chooseObjects", { min: 0, max: 2 }, four));
+    expect(upTo2).toEqual({ min: 0, max: 2, options: 4 });
+    expect(objectsInstruction(upTo2)).toBe("Choose up to 2 objects.");
+    expect(objectsCounter(1, upTo2)).toBe("1 of up to 2 chosen");
+    expect(objectsProblem(3, upTo2)).toBe("Choose up to 2 objects.");
+    expect(objectsProblem(2, upTo2)).toBeNull();
+    const any = objectBounds(decision("chooseObjects", { min: 0, max: 9 }, four));
+    expect(any.max).toBe(4);
+    expect(objectsInstruction(any)).toBe("Choose any number of objects.");
+    const exact = objectBounds(decision("chooseObjects", { min: 1, max: 1 }, four));
+    expect(objectsInstruction(exact)).toBe("Choose 1 object.");
+    expect(objectsCounter(0, exact)).toBe("0 of 1 chosen");
+    expect(objectsInstruction({ min: 1, max: 3, options: 4 })).toBe("Choose 1 to 3 objects.");
+  });
+
+  it("moveItem moves one item and keeps the rest in order", () => {
+    expect(moveItem(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+    expect(moveItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+    expect(moveItem(["a", "b"], 0, 9)).toEqual(["b", "a"]);
+    expect(moveItem(["a", "b"], 5, 0)).toEqual(["a", "b"]);
+  });
+
+  it("distribute: the problem says what is missing", () => {
+    const bounds = distributeBounds(decision("distribute", { total: 3, minEach: 1 }));
+    expect(bounds).toEqual({ total: 3, minEach: 1 });
+    expect(distributionProblem(["a", "b"], { a: 1, b: 1 }, bounds)).toBe("1 left to assign.");
+    expect(distributionProblem(["a", "b"], { a: 2, b: 2 }, bounds)).toBe("1 too many.");
+    expect(distributionProblem(["a", "b"], { a: 3, b: 0 }, bounds)).toBe(
+      "Each target needs at least 1.",
+    );
+    expect(distributionProblem(["a", "b"], { a: 2, b: 1 }, bounds)).toBeNull();
+  });
+
+  it("items: cards by name, a pending trigger by its source, duplicates numbered", () => {
+    const c = createScenarioController("decision-order-items");
+    const view = c.getView("p1");
+    const [first, second] = c.getState().pendingDecision!.options as string[];
+    expect(describeItem(view, c.defs, first!)).toBe("a-trigger-x · Triggered ability");
+    expect(describeItem(view, c.defs, second!)).toBe("a-trigger-y · Triggered ability");
+    expect(describeItem(view, c.defs, "nope")).toBe("Unknown item");
+    const hand = view.players.p1.hand;
+    const names = describeItems(view, c.defs, [hand[0]!, hand[0]!]);
+    expect(Object.keys(names)).toHaveLength(1);
+    const twins = describeItems(view, c.defs, [first!, first!, second!]);
+    expect(twins[second!]).toBe("a-trigger-y · Triggered ability");
   });
 });

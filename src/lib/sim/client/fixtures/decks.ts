@@ -79,12 +79,56 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
     }),
     decisionSpell("a-discard", "fury", { kind: "discard", amount: 1 }),
     decisionSpell("b-may-draw", "mind", { kind: "may", step: DRAW_1 }),
+    // #119: decisions that point at things on the table.
+    decisionSpell("a-exhaust-two", "fury", {
+      kind: "sequence",
+      steps: [
+        { kind: "choose", filter: { type: "unit" }, count: { upTo: 2 }, bind: "t" },
+        { kind: "exhaust", target: { bound: "t" } },
+      ],
+    }),
+    decisionSpell("a-split-three", "fury", {
+      kind: "sequence",
+      steps: [{ kind: "split", filter: { type: "unit" }, total: 3, upTo: 2, bind: "t" }],
+    }),
     rune("b-rune-body", "body"),
     card("b-bf-1", "battlefield", []),
     card("b-bf-2", "battlefield", []),
     card("b-bf-3", "battlefield", []),
   ].map((def) => [def.id, def]),
 );
+
+/** Triggered abilities are only needed in the orderItems scenario. */
+export const ORDER_ITEMS_DEFS: CardDefinitionMap = {
+  ...DECK_DEFS,
+  ...Object.fromEntries(
+    [
+      // Two units that trigger on the same play: their triggers must be put in order.
+      card("a-trigger-x", "unit", ["fury"], 0, [], {
+        might: 1,
+        abilities: [
+          {
+            id: "x",
+            kind: "triggered",
+            trigger: { event: "cardPlayed" },
+            effect: DRAW_1,
+          },
+        ],
+      }),
+      card("a-trigger-y", "unit", ["fury"], 0, [], {
+        might: 1,
+        abilities: [
+          {
+            id: "y",
+            kind: "triggered",
+            trigger: { event: "cardPlayed" },
+            effect: DRAW_1,
+          },
+        ],
+      }),
+    ].map((def) => [def.id, def]),
+  ),
+};
 
 const twice = (ids: string[]) => [...ids, ...ids];
 

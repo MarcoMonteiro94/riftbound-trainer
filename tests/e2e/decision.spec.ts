@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Decision scenarios (seed 7, p1 at the screen): a spell of the fixtures asks
 // its decision. "decision-yes-no": you may draw 1; "decision-choose-number":
-// pay any amount from 0 to 2; "decision-fallback": discard 1 (chooseObjects,
-// still without its own panel); "decision-opponent": p2 decides a yesNo.
+// pay any amount from 0 to 2; "decision-opponent": p2 decides a yesNo. The
+// fallback of a kind without a panel is covered in tests/unit/app/decision-host.test.tsx
+// (every kind the engine can ask has a panel now).
 const decision = (page: Page) => page.getByRole("region", { name: "Decision", exact: true });
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const controls = (page: Page) => page.getByRole("region", { name: "Practice" });
@@ -88,15 +89,6 @@ test("the Opponent's decision: you wait and no other action is enabled", async (
   // At Player 2's seat it is answerable.
   await controls(page).getByRole("button", { name: "Player 2" }).click();
   await decision(page).getByRole("button", { name: "No" }).click();
-  await expect(decision(page)).toContainText("No decision pending.");
-});
-
-test("a kind without its own panel falls back to the legal answers", async ({ page }) => {
-  await page.goto("/practice?scenario=decision-fallback");
-  await expect(decision(page)).toContainText("Choose an option.");
-  const options = decision(page).getByRole("button");
-  await expect(options).toHaveCount(4);
-  await options.first().click();
   await expect(decision(page)).toContainText("No decision pending.");
 });
 

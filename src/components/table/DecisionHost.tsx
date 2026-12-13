@@ -21,6 +21,15 @@ import {
   decideIntentFor,
   decisionOffers,
   describeAnswer,
+  describeItems,
+  distributeBounds,
+  distributionLeft,
+  distributionProblem,
+  moveItem,
+  objectBounds,
+  objectsCounter,
+  objectsInstruction,
+  objectsProblem,
   modeBounds,
   modeInstruction,
   modeProblem,
@@ -36,6 +45,7 @@ import {
   useView,
 } from "@/lib/sim/client/react";
 import { CombatDamagePanel } from "./CombatDamagePanel";
+import { usePick } from "./pick-interaction";
 import styles from "./decision.module.css";
 
 export interface DecisionPanelProps {
@@ -233,6 +243,200 @@ export function ChooseNumberPanel({ seat, decision }: DecisionPanelProps) {
   );
 }
 
+/**
+ * `chooseObjects` (targets, "up to N", "any number"): the eligible objects are
+ * buttons on the table itself (`PickProvider`, `PickCard`) and in this list,
+ * which is the way in for the keyboard and for objects the table doesn't show.
+ */
+export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps) {
+  const { accepts, send, error } = useDecide(seat, decision);
+  const view = useView(seat);
+  const pick = usePick();
+  // Without a provider (a bare host) the selection is the panel's own.
+  const [local, setLocal] = useState<readonly string[]>([]);
+  const bounds = objectBounds(decision);
+  const selected = pick?.decisionId === decision.id ? pick.selected : local;
+  const toggle = (id: string) => {
+    if (pick?.decisionId === decision.id) return pick.toggle(id);
+    setLocal(
+      selected.includes(id)
+        ? selected.filter((other) => other !== id)
+        : selected.length < bounds.max
+          ? [...selected, id]
+          : selected,
+    );
+  };
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  const names = describeItems(view, defs, options);
+  const problem = objectsProblem(selected.length, bounds);
+  const ready = problem === null && accepts([...selected]);
+  return (
+    <form
+      className={styles.panel}
+      aria-label="Choose objects"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) send([...selected]);
+      }}
+    >
+      <p className={styles.lead}>{objectsInstruction(bounds)}</p>
+      <p className={styles.muted}>Tap them on the table or in the list.</p>
+      <ul className={styles.options}>
+        {options.map((id) => {
+          const chosen = selected.includes(id);
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                className={styles.toggle}
+                aria-pressed={chosen}
+                disabled={!chosen && selected.length >= bounds.max}
+                onClick={() => toggle(id)}
+              >
+                {names[id]}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className={styles.muted} role="status" data-testid="objects-counter">
+        {objectsCounter(selected.length, bounds)}
+      </p>
+      <button type="submit" className={styles.primary} disabled={!ready}>
+        Confirm
+      </button>
+      <ErrorLine error={error} />
+    </form>
+  );
+}
+
+/** `orderItems` (triggers, cards to the bottom of the deck): a list to rearrange. */
+export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
+  const { accepts, send, error } = useDecide(seat, decision);
+  const view = useView(seat);
+  const items = decision.options.filter((option): option is string => typeof option === "string");
+  const [order, setOrder] = useState<readonly string[]>(items);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const names = describeItems(view, defs, items);
+  const ready = accepts([...order]);
+  const move = (from: number, to: number) => setOrder(moveItem(order, from, to));
+  return (
+    <form
+      className={styles.panel}
+      aria-label="Order items"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) send([...order]);
+      }}
+    >
+      <p className={styles.lead}>Put the items in order.</p>
+      <p className={styles.muted}>The first in the list is placed first.</p>
+      <ol className={styles.options} aria-label="Items in order">
+        {order.map((id, index) => (
+          <li
+            key={id}
+            className={styles.row}
+            draggable
+            data-dragging={dragging === index || undefined}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", id);
+              setDragging(index);
+            }}
+            onDragOver={(event) => {
+              if (dragging !== null) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragging !== null) move(dragging, index);
+              setDragging(null);
+            }}
+            onDragEnd={() => setDragging(null)}
+          >
+            <span className={styles.name}>
+              <span className={styles.position}>{index + 1}</span> {names[id]}
+            </span>
+            <span className={styles.reorder}>
+              <button
+                type="button"
+                aria-label={`Move ${names[id]} up`}
+                disabled={index === 0}
+                onClick={() => move(index, index - 1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={`Move ${names[id]} down`}
+                disabled={index === order.length - 1}
+                onClick={() => move(index, index + 1)}
+              >
+                ↓
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <button type="submit" className={styles.primary} disabled={!ready}>
+        Confirm order
+      </button>
+      <ErrorLine error={error} />
+    </form>
+  );
+}
+
+/** `distribute` (split damage): a − / + per target and what is left to assign. */
+export function DistributePanel({ seat, decision, defs }: DecisionPanelProps) {
+  const { accepts, send, error } = useDecide(seat, decision);
+  const view = useView(seat);
+  const bounds = distributeBounds(decision);
+  const targets = decision.options.filter((option): option is string => typeof option === "string");
+  const names = describeItems(view, defs, targets);
+  const [amounts, setAmounts] = useState<Record<string, number>>(() =>
+    Object.fromEntries(targets.map((id) => [id, bounds.minEach])),
+  );
+  const left = distributionLeft(targets, amounts, bounds);
+  const problem = distributionProblem(targets, amounts, bounds);
+  const ready = problem === null && accepts(amounts);
+  return (
+    <form
+      className={styles.panel}
+      aria-label="Distribute"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) send(amounts);
+      }}
+    >
+      <p className={styles.lead}>Split {bounds.total} among the targets.</p>
+      <ul className={styles.options}>
+        {targets.map((id) => (
+          <li key={id} className={styles.row}>
+            <span className={styles.name}>{names[id]}</span>
+            <Stepper
+              name={names[id]!}
+              value={amounts[id] ?? bounds.minEach}
+              min={bounds.minEach}
+              max={bounds.total}
+              onChange={(value) => setAmounts({ ...amounts, [id]: value ?? bounds.minEach })}
+            />
+          </li>
+        ))}
+      </ul>
+      <p
+        className={problem === null ? styles.muted : styles.problem}
+        role="status"
+        data-testid="distribute-left"
+      >
+        {problem === null ? "Ready to confirm." : `${problem} (${left} left)`}
+      </p>
+      <button type="submit" className={styles.primary} disabled={!ready}>
+        Confirm
+      </button>
+      <ErrorLine error={error} />
+    </form>
+  );
+}
+
 /** − / number / + at 44px; typing may leave the range (the panel says so). */
 function Stepper({
   name,
@@ -328,5 +532,8 @@ export const decisionPanels: Readonly<Record<string, DecisionPanel>> = Object.fr
   yesNo: YesNoPanel,
   chooseMode: ChooseModePanel,
   chooseNumber: ChooseNumberPanel,
+  chooseObjects: ChooseObjectsPanel,
+  orderItems: OrderItemsPanel,
+  distribute: DistributePanel,
   [ASSIGN_COMBAT_DAMAGE]: CombatDamageDecision,
 });
