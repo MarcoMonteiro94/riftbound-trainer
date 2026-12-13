@@ -8,6 +8,14 @@ const noHorizontalScroll = async (page: Page) => {
   expect(overflow).toBeLessThanOrEqual(0);
 };
 
+/** On phones the filters start collapsed: open them (a no-op on desktop). */
+const openFilters = async (page: Page) => {
+  const toggle = page.getByRole("button", { name: /^Filters/ });
+  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "false") {
+    await toggle.click();
+  }
+};
+
 test("the home links to /cards", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Cards" }).click();
@@ -27,6 +35,7 @@ test("searching Incinerate shows the card with cost and text", async ({ page }) 
 
 test("Fury + spell only shows Fury spells", async ({ page }) => {
   await page.goto("/cards");
+  await openFilters(page);
   await page.getByRole("button", { name: "Fury" }).click();
   // Each filter commits against the URL it last saw: let the first one land.
   await expect(page).toHaveURL(/domain=fury/);
@@ -52,6 +61,7 @@ test("Fury + spell only shows Fury spells", async ({ page }) => {
 
 test("reloading with filters in the URL keeps them", async ({ page }) => {
   await page.goto("/cards?domain=fury&type=spell&cost=2&q=deal");
+  await openFilters(page);
   await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("deal");
   await expect(page.getByRole("button", { name: "Fury" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Cost 2", exact: true })).toHaveAttribute(
@@ -61,6 +71,7 @@ test("reloading with filters in the URL keeps them", async ({ page }) => {
   await expect(page.getByLabel("Type")).toHaveValue("spell");
   const before = await page.getByTestId("result-count").innerText();
   await page.reload();
+  await openFilters(page);
   await expect(page.getByLabel("Type")).toHaveValue("spell");
   await expect(page.getByRole("button", { name: "Fury" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("result-count")).toHaveText(before);
@@ -92,6 +103,7 @@ test("/cards has no horizontal scroll", async ({ page }) => {
 
 test("the Set menu spells out set names", async ({ page }) => {
   await page.goto("/cards");
+  await openFilters(page);
   const options = page.getByLabel("Set").locator("option");
   await expect(options.filter({ hasText: "Origins (OGN)" })).toHaveCount(1);
   await page.getByLabel("Set").selectOption({ label: "Origins (OGN)" });
@@ -101,6 +113,7 @@ test("the Set menu spells out set names", async ({ page }) => {
 
 test("rules symbols and domains are icons with a name", async ({ page }) => {
   await page.goto("/cards?q=Akali");
+  await openFilters(page);
   const tile = tiles(page).filter({ hasText: "Akali - Deadly Weapon" });
   await expect(tile).toHaveCount(1);
   await expect(tile.getByRole("img", { name: "Fury Rune" }).first().locator("svg")).toBeVisible();
@@ -108,4 +121,39 @@ test("rules symbols and domains are icons with a name", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Fury" }).locator("svg")).toBeVisible();
   if (process.env.PRACTICE_SCREENSHOTS)
     await tile.screenshot({ path: test.info().outputPath("tile.png"), scale: "css" });
+});
+
+test.describe("collapsible filters", () => {
+  test("phone: filters start collapsed, search stays, the toggle shows the count and keeps the URL", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "collapsing is phone-only");
+    await page.goto("/cards?domain=fury&cost=2");
+    const toggle = page.getByRole("button", { name: /^Filters/ });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toContainText("2");
+    await expect(page.getByRole("searchbox", { name: "Search" })).toBeVisible();
+    await expect(page.getByLabel("Type")).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Fury" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.getByLabel("Type").selectOption("spell");
+    await expect(page).toHaveURL(/domain=fury/);
+    await expect(page).toHaveURL(/type=spell/);
+    await expect(toggle).toContainText("3");
+    await toggle.click();
+    await expect(page.getByLabel("Type")).toBeHidden();
+    await expect(page).toHaveURL(/type=spell/);
+    await noHorizontalScroll(page);
+  });
+
+  test("desktop: no Filters button, the filters are always shown", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "desktop-only");
+    await page.goto("/cards");
+    await expect(page.getByRole("button", { name: /^Filters/ })).toBeHidden();
+    await expect(page.getByLabel("Type")).toBeVisible();
+  });
 });

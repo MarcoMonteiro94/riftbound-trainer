@@ -74,6 +74,17 @@ export function hasActiveFilters(filters: CatalogFilters): boolean {
   return catalogFiltersToParams(filters).size > 0;
 }
 
+/** Active filters other than the search text (the search box is always visible): the "Filters (N)" badge. */
+export function activeFilterCount(filters: CatalogFilters): number {
+  return (
+    filters.domains.length +
+    filters.costs.length +
+    (filters.type ? 1 : 0) +
+    (filters.keyword ? 1 : 0) +
+    (filters.set ? 1 : 0)
+  );
+}
+
 const haystacks = new WeakMap<CatalogCard, string>();
 function haystack(card: CatalogCard): string {
   let text = haystacks.get(card);

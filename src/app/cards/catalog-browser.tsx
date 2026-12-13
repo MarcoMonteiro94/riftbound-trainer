@@ -6,6 +6,7 @@ import { CardTile, DomainGlyph } from "@/components/cards";
 import {
   catalogFacets,
   catalogFiltersToParams,
+  activeFilterCount,
   filterCatalog,
   hasActiveFilters,
   MAX_COST_FILTER,
@@ -54,12 +55,19 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
     }
   }, [filters.q]);
 
+  // Latest committed filters: router.replace is async, so two quick taps must build on each other.
+  const latest = useRef(filters);
+  useEffect(() => {
+    latest.current = filters;
+  }, [filters]);
+
   function commit(next: CatalogFilters) {
+    latest.current = next;
     committedQuery.current = next.q;
     const qs = catalogFiltersToParams(next).toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
-  const commitSearch = useEffectEvent((q: string) => commit({ ...filters, q }));
+  const commitSearch = useEffectEvent((q: string) => commit({ ...latest.current, q }));
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -71,13 +79,24 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
   const active = useMemo<CatalogFilters>(() => ({ ...filters, q: query.trim() }), [filters, query]);
   const results = useMemo(() => filterCatalog(cards, active), [cards, active]);
   const key = catalogFiltersToParams(active).toString();
+  // Phones: everything but the search hides behind a "Filters" button (desktop always shows it).
+  const [panelOpen, setPanelOpen] = useState(false);
+  const filterCount = activeFilterCount(filters);
   const [shown, setShown] = useState({ key, count: PAGE_SIZE });
   const count = shown.key === key ? shown.count : PAGE_SIZE;
   const visible = results.slice(0, count);
 
   function clearAll() {
     setQuery("");
-    commit({ ...filters, q: "", domains: [], type: null, costs: [], keyword: null, set: null });
+    commit({
+      ...latest.current,
+      q: "",
+      domains: [],
+      type: null,
+      costs: [],
+      keyword: null,
+      set: null,
+    });
   }
 
   return (
@@ -99,91 +118,112 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
           />
         </label>
 
-        <fieldset className={styles.group}>
-          <legend className={styles.label}>Domain</legend>
-          <div className={styles.toggles}>
-            {DOMAINS.map((d: Domain) => (
-              <button
-                key={d}
-                type="button"
-                className={styles.toggle}
-                style={{ "--toggle-tone": `var(--color-domain-${d})` } as React.CSSProperties}
-                aria-pressed={filters.domains.includes(d)}
-                onClick={() => commit({ ...filters, domains: toggle(filters.domains, d) })}
-              >
-                <DomainGlyph domain={d} />
-                {capitalize(d)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <button
+          type="button"
+          className={styles.filtersToggle}
+          aria-expanded={panelOpen}
+          aria-controls="filter-panel"
+          onClick={() => setPanelOpen((o) => !o)}
+        >
+          <span>Filters</span>
+          {filterCount > 0 && (
+            <span className={styles.filtersCount} aria-label={`${filterCount} active`}>
+              {filterCount}
+            </span>
+          )}
+        </button>
 
-        <fieldset className={styles.group}>
-          <legend className={styles.label}>Energy cost</legend>
-          <div className={styles.toggles}>
-            {COSTS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`${styles.toggle} ${styles.toggleCost}`}
-                aria-pressed={filters.costs.includes(c)}
-                aria-label={c === MAX_COST_FILTER ? `Cost ${c} or more` : `Cost ${c}`}
-                onClick={() => commit({ ...filters, costs: toggle(filters.costs, c) })}
-              >
-                {c === MAX_COST_FILTER ? `${c}+` : c}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <div id="filter-panel" className={styles.panel} data-open={panelOpen}>
+          <fieldset className={styles.group}>
+            <legend className={styles.label}>Domain</legend>
+            <div className={styles.toggles}>
+              {DOMAINS.map((d: Domain) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={styles.toggle}
+                  style={{ "--toggle-tone": `var(--color-domain-${d})` } as React.CSSProperties}
+                  aria-pressed={filters.domains.includes(d)}
+                  onClick={() =>
+                    commit({ ...latest.current, domains: toggle(latest.current.domains, d) })
+                  }
+                >
+                  <DomainGlyph domain={d} />
+                  {capitalize(d)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
 
-        <div className={styles.selects}>
-          <label className={styles.field}>
-            <span className={styles.label}>Type</span>
-            <select
-              className={styles.input}
-              value={filters.type ?? ""}
-              onChange={(e) =>
-                commit({ ...filters, type: (e.target.value || null) as CardType | null })
-              }
-            >
-              <option value="">All types</option>
-              {CARD_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TYPE_LABELS[t]}
-                </option>
+          <fieldset className={styles.group}>
+            <legend className={styles.label}>Energy cost</legend>
+            <div className={styles.toggles}>
+              {COSTS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`${styles.toggle} ${styles.toggleCost}`}
+                  aria-pressed={filters.costs.includes(c)}
+                  aria-label={c === MAX_COST_FILTER ? `Cost ${c} or more` : `Cost ${c}`}
+                  onClick={() =>
+                    commit({ ...latest.current, costs: toggle(latest.current.costs, c) })
+                  }
+                >
+                  {c === MAX_COST_FILTER ? `${c}+` : c}
+                </button>
               ))}
-            </select>
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Keyword</span>
-            <select
-              className={styles.input}
-              value={filters.keyword ?? ""}
-              onChange={(e) => commit({ ...filters, keyword: e.target.value || null })}
-            >
-              <option value="">All keywords</option>
-              {facets.keywords.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Set</span>
-            <select
-              className={styles.input}
-              value={filters.set ?? ""}
-              onChange={(e) => commit({ ...filters, set: e.target.value || null })}
-            >
-              <option value="">All sets</option>
-              {facets.sets.map((s) => (
-                <option key={s} value={s}>
-                  {setLabel(s)}
-                </option>
-              ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
+
+          <div className={styles.selects}>
+            <label className={styles.field}>
+              <span className={styles.label}>Type</span>
+              <select
+                className={styles.input}
+                value={filters.type ?? ""}
+                onChange={(e) =>
+                  commit({ ...latest.current, type: (e.target.value || null) as CardType | null })
+                }
+              >
+                <option value="">All types</option>
+                {CARD_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.field}>
+              <span className={styles.label}>Keyword</span>
+              <select
+                className={styles.input}
+                value={filters.keyword ?? ""}
+                onChange={(e) => commit({ ...latest.current, keyword: e.target.value || null })}
+              >
+                <option value="">All keywords</option>
+                {facets.keywords.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.field}>
+              <span className={styles.label}>Set</span>
+              <select
+                className={styles.input}
+                value={filters.set ?? ""}
+                onChange={(e) => commit({ ...latest.current, set: e.target.value || null })}
+              >
+                <option value="">All sets</option>
+                {facets.sets.map((s) => (
+                  <option key={s} value={s}>
+                    {setLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       </form>
 
