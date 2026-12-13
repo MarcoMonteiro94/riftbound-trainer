@@ -1,0 +1,134 @@
+/**
+ * Modes (355.3): "Choose one —", a bulleted list of modes of a spell or
+ * ability (`chooseMode`). The modes are chosen in step 2 of playing it,
+ * before the targets (355.3 precedes 355.5), and kept in the item's frame
+ * (`ExecutorFrame.modes`) for the executor, which runs only them.
+ *
+ * - **Played** (a card, an activated ability): `chooseModes`, a `ChooseHook`
+ *   of the finalization pipeline, asks through the pipeline's `choose` (key
+ *   `MODES_CHOICE_KEY`), so the play is asked before anything happens and
+ *   redone with the answer, like a target.
+ * - **Triggered** (a triggered ability, a Reflexive Trigger): they choose as
+ *   they are finalized (402, like their targets, 403.2): `finalizeModes`
+ *   asks a `chooseMode` decision and the item waits Pending for the answer.
+ *
+ * One `chooseMode` per effect: the first one outside a Reflexive Trigger or a
+ * Delayed Ability (those are other items, with their own choices).
+ * "Do X of the following" (388.1.b) is not this: it is `doModes`
+ * (`reflexive.ts`), chosen as it is executed.
+ */
+
+import type { Draft } from "immer";
+import type { ChainContext } from "../chain";
+import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
+import { InternalEngineError } from "../errors";
+import type { ChooseHook, FinalizationEnv } from "../finalize";
+import type { ChainItem, ChainItemId, DecisionValue, GameState } from "../types";
+import type { ExecutorFrame } from "./interpreter";
+import type { ChooseModeStep, Step } from "./step";
+import { effectOfItem, frameOfItem, type FinalizeOutcome } from "./targets";
+
+/** The key of the mode choice among a play's choices (`FinalizationRequest.answers`). */
+export const MODES_CHOICE_KEY = "modes";
+
+/** The continuation of a triggered item's mode decision. */
+export const TRIGGER_MODES_CONTINUATION = "triggerModes";
+
+/**
+ * The `chooseMode` of `program` whose modes are chosen with it: the first one,
+ * not inside a `doThis`, `doModes` or `createDelayed` (they choose their own
+ * when they become items). Both branches of an `if` count, as for targets.
+ */
+export function modeStepOf(program: Step | undefined): ChooseModeStep | undefined {
+  const walk = (step: Step): ChooseModeStep | undefined => {
+    switch (step.kind) {
+      case "chooseMode":
+        return step;
+      case "sequence":
+        for (const child of step.steps) {
+          const found = walk(child);
+          if (found) return found;
+        }
+        return undefined;
+      case "if":
+      case "ifYouDid":
+        return walk(step.then) ?? (step.else ? walk(step.else) : undefined);
+      case "may":
+      case "payToDo":
+      case "repeat":
+        return walk(step.step);
+      default:
+        return undefined;
+    }
+  };
+  return program ? walk(program) : undefined;
+}
+
+/** The `chooseMode` decision of `step`: its modes by index, exactly `count` of them. */
+export function modeRequest(step: ChooseModeStep): DecisionRequest {
+  return { kind: "chooseMode", modes: step.modes.map((_, i) => String(i)), pick: step.count };
+}
+
+/** The chosen mode indices of an answer, as they are written (355.3). */
+function modeIndices(answer: DecisionValue): number[] {
+  if (!Array.isArray(answer)) throw new InternalEngineError("chooseMode answers a list");
+  return answer.map((mode) => Number(mode)).sort((a, b) => a - b);
+}
+
+/** Write the chosen `modes` into the item's frame, creating the frame if needed. */
+function recordModes(item: Draft<ChainItem>, modes: readonly number[]): void {
+  item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
+  (item.frame as { modes: number[] }).modes = [...modes];
+}
+
+/** Whether the item still has to choose the modes of `step`. */
+function unchosen(item: ChainItem, step: ChooseModeStep | undefined): step is ChooseModeStep {
+  return step !== undefined && (item.frame?.modes.length ?? 0) === 0;
+}
+
+/**
+ * 355.3, step 2 of playing a card or activating an ability: choose its modes.
+ * A triggered item chooses when it is finalized instead (`finalizeModes`).
+ */
+export const chooseModes: ChooseHook = (draft, item, env: FinalizationEnv) => {
+  if (item.origin === "triggered") return;
+  const step = modeStepOf(effectOfItem(draft as GameState, item as ChainItem, env.defs));
+  if (!unchosen(item as ChainItem, step)) return;
+  if (!env.choose) throw new InternalEngineError("chooseModes needs a chooser");
+  const answer = env.choose(MODES_CHOICE_KEY, item.controller, modeRequest(step));
+  // Awaited: the play is redone with the answer.
+  if (answer !== undefined) recordModes(item, modeIndices(answer));
+};
+
+/**
+ * 355.3, 402: a triggered item chooses its modes as it is finalized. "waiting"
+ * while the decision is pending; nothing to choose, or answered at once (all
+ * the modes), goes on to the targets.
+ */
+export function finalizeModes(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  ctx: ChainContext,
+): FinalizeOutcome {
+  const step = modeStepOf(effectOfItem(draft as GameState, item as ChainItem, ctx.defs));
+  if (!unchosen(item as ChainItem, step)) return;
+  const asked = askDecision(
+    draft,
+    item.controller,
+    modeRequest(step),
+    TRIGGER_MODES_CONTINUATION,
+    { item: item.id } as unknown as DecisionValue,
+    ctx,
+  );
+  if (asked !== null) return "waiting";
+}
+
+/** Records the answer to a triggered item's mode decision. */
+export const resumeTriggerModes: DecisionContinuation = (draft, answer, saved) => {
+  const id = (saved as { item?: ChainItemId }).item;
+  const item = draft.chain.items.find((candidate) => candidate.id === id);
+  if (!item || item.status !== "pending") {
+    throw new InternalEngineError(`No Pending item ${String(id)} to choose modes for`);
+  }
+  recordModes(item, modeIndices(answer));
+};

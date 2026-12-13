@@ -7,7 +7,8 @@
  * - `chooseObjects { options, min, max }`: choose between `min` and `max` of
  *   the options (cards, targets…). Must choose when a legal choice exists
  *   (355.16–355.17, 403.4.b).
- * - `chooseMode { modes, pick }`: choose exactly `pick` distinct modes (355.3).
+ * - `chooseMode { modes, pick, min?, repeat? }`: choose `pick` modes (or
+ *   `min` to `pick`), distinct unless `repeat` (355.3, 388.1.b).
  * - `orderItems { items }`: put the items in an order (383.3.d, 417.5.a,
  *   437.1.a). One item creates no decision.
  * - `chooseNumber { min, max }`: choose a whole number in the range (204.3,
@@ -235,24 +236,72 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
 /*  chooseMode (355.3)                                              */
 /* ---------------------------------------------------------------- */
 
-/** Choose exactly `pick` distinct modes; with as many modes as `pick` the engine chooses. */
+/** `min` (default `pick`) and `pick` of a `chooseMode`, and whether a mode may repeat. */
+function modeBounds(decision: PendingDecision): { min: number; max: number; repeat: boolean } {
+  const max = numberParam(decision, "pick");
+  const min = decision.params.min === undefined ? max : numberParam(decision, "min");
+  return { min, max, repeat: decision.params.repeat === true };
+}
+
+/** The multisets of `size` of `items` (combinations with repetition), at most `limit`. */
+function multisets<T>(items: readonly T[], size: number, limit: number): T[][] {
+  const out: T[][] = [];
+  const pick: T[] = [];
+  const walk = (start: number): void => {
+    if (out.length >= limit) return;
+    if (pick.length === size) {
+      out.push([...pick]);
+      return;
+    }
+    for (let i = start; i < items.length; i += 1) {
+      pick.push(items[i]!);
+      walk(i);
+      pick.pop();
+    }
+  };
+  walk(0);
+  return out;
+}
+
+/**
+ * Choose `pick` modes (355.3, 388.1.b), or between `min` and `pick` when the
+ * request has a `min` ("up to"). Distinct unless `repeat` (the script allows
+ * choosing a mode again). With as many modes as `pick`, no `min` and no
+ * repeat, the engine chooses them all.
+ */
 export const chooseMode: DecisionKind<string[]> = Object.freeze<DecisionKind<string[]>>({
   answerSchema: idsSchema,
   validate: (decision) => {
     stringOptions(decision);
-    const pick = numberParam(decision, "pick");
-    if (pick < 1 || pick > decision.options.length) {
+    const { min, max, repeat } = modeBounds(decision);
+    const most = repeat ? Number.POSITIVE_INFINITY : decision.options.length;
+    if (max < 1 || max > most || min < 0 || min > max) {
       throw new InternalEngineError(
-        `chooseMode needs 1 <= pick <= ${decision.options.length} modes`,
+        `chooseMode needs 0 <= min <= pick, 1 <= pick <= ${decision.options.length} modes`,
       );
     }
   },
-  isLegal: (_state, decision, answer) =>
-    answer.length === numberParam(decision, "pick") && distinctOptions(decision, answer),
-  soleAnswer: (_state, options, decision) =>
-    numberParam(decision, "pick") === options.length ? stringOptions(decision) : undefined,
-  candidates: (_state, decision) =>
-    combinations(stringOptions(decision), numberParam(decision, "pick"), MAX_DECISION_CANDIDATES),
+  isLegal: (_state, decision, answer) => {
+    const { min, max, repeat } = modeBounds(decision);
+    if (answer.length < min || answer.length > max) return false;
+    return repeat
+      ? answer.every((mode) => decision.options.includes(mode))
+      : distinctOptions(decision, answer);
+  },
+  soleAnswer: (_state, options, decision) => {
+    const { min, max, repeat } = modeBounds(decision);
+    return !repeat && min === max && max === options.length ? stringOptions(decision) : undefined;
+  },
+  candidates: (_state, decision) => {
+    const { min, max, repeat } = modeBounds(decision);
+    const modes = stringOptions(decision);
+    const out: string[][] = [];
+    for (let size = min; size <= max && out.length < MAX_DECISION_CANDIDATES; size += 1) {
+      const limit = MAX_DECISION_CANDIDATES - out.length;
+      out.push(...(repeat ? multisets(modes, size, limit) : combinations(modes, size, limit)));
+    }
+    return out;
+  },
   resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
 });
 
@@ -422,7 +471,16 @@ export type DecisionRequest =
       readonly min: number;
       readonly max: number;
     }
-  | { readonly kind: "chooseMode"; readonly modes: readonly string[]; readonly pick: number }
+  | {
+      readonly kind: "chooseMode";
+      readonly modes: readonly string[];
+      /** How many modes, or the most when `min` is set. */
+      readonly pick: number;
+      /** "Up to": the fewest modes (0 allowed). Absent: exactly `pick`. */
+      readonly min?: number;
+      /** A mode may be chosen more than once (when the script allows it). */
+      readonly repeat?: true;
+    }
   | { readonly kind: "orderItems"; readonly items: readonly string[] }
   | { readonly kind: "chooseNumber"; readonly min: number; readonly max: number }
   | {
@@ -451,7 +509,14 @@ function optionsAndParams(request: DecisionRequest): {
     case "chooseObjects":
       return { options: [...request.options], params: { min: request.min, max: request.max } };
     case "chooseMode":
-      return { options: [...request.modes], params: { pick: request.pick } };
+      return {
+        options: [...request.modes],
+        params: {
+          pick: request.pick,
+          ...(request.min === undefined ? {} : { min: request.min }),
+          ...(request.repeat ? { repeat: true } : {}),
+        },
+      };
     case "orderItems":
       return { options: [...request.items], params: {} };
     case "chooseNumber": {

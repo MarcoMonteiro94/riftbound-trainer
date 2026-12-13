@@ -1,7 +1,9 @@
 /**
  * Semantic checks a Zod schema cannot express:
  * - a binding is defined (`bind: name`) before a step reads it (`{ bound: name }`);
- * - `doThis` (a Reflexive Trigger, 388) only appears inside an effect;
+ * - `doThis` and `doModes` (Reflexive Triggers, 388) only appear inside an effect;
+ * - `chooseMode` and `doModes` choose no more modes than they have (unless
+ *   `doModes` may repeat one);
  * - `ifYouDid` follows a `may` or `payToDo` in the same sequence;
  * - ability ids are unique on the card (linked abilities refer to them, 395);
  * - an effect that affects a player (`{ player }`) has an op outside the
@@ -163,6 +165,15 @@ class Checker {
         if (!ctx.inEffect) this.report(path, "doThis is only allowed inside an effect");
         this.step(scope, step.step, `${path}.step`, ctx);
         return { next: scope };
+      case "doModes": {
+        if (!ctx.inEffect) this.report(path, "doModes is only allowed inside an effect");
+        const pick = typeof step.pick === "number" ? step.pick : step.pick.upTo;
+        if (!step.repeat && pick > step.modes.length) {
+          this.report(`${path}.pick`, `chooses ${pick} of only ${step.modes.length} modes`);
+        }
+        step.modes.forEach((mode, i) => this.sequence(scope, mode, `${path}.modes.${i}`, ctx));
+        return { next: scope };
+      }
       case "createDelayed":
         this.ability(step.delayed.ability, `${path}.delayed.ability`, scope);
         return { next: scope };

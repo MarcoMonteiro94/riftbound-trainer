@@ -22,6 +22,8 @@ import {
 import { ACTIVATE_CHOICES_CONTINUATION, resumeActivateAbility } from "./dsl/activated";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } from "./dsl/targets";
+import { chooseModes, resumeTriggerModes, TRIGGER_MODES_CONTINUATION } from "./dsl/modes";
+import { REFLEXIVE_CONTINUATIONS } from "./dsl/reflexive";
 import { withPoolCosts } from "./dsl/steps/resources";
 import { withXpCosts } from "./dsl/steps/status";
 import { costModifiersHook, withKillSelfCosts } from "./costs";
@@ -69,19 +71,30 @@ export const BATTLEFIELD_CHOICES: Readonly<Record<string, BattlefieldChoiceHandl
     [START_COMBAT]: beginCombat,
   });
 
-/** The built-in decision continuations: the executor's, the triggers' (383.3) and the target choices'. */
+/**
+ * The built-in decision continuations: the executor's, the triggers' (383.3),
+ * the Reflexive Triggers' (388.4) and the mode and target choices'.
+ */
 export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuation>> = Object.freeze(
   {
     ...DECISION_CONTINUATIONS,
     ...TRIGGER_CONTINUATIONS,
+    ...REFLEXIVE_CONTINUATIONS,
     [PLAY_CHOICES_CONTINUATION]: resumePlayCard,
     [TRIGGER_TARGETS_CONTINUATION]: resumeTriggerTargets,
+    [TRIGGER_MODES_CONTINUATION]: resumeTriggerModes,
     [ACTIVATE_CHOICES_CONTINUATION]: resumeActivateAbility,
   },
 );
 
-/** The built-in choices of step 2 (355, 402): targets (`dsl/targets.ts`). */
-export const BUILT_IN_CHOOSE_HOOKS: readonly ChooseHook[] = Object.freeze([chooseTargets]);
+/**
+ * The built-in choices of step 2 (355, 402), in order: modes (355.3,
+ * `dsl/modes.ts`), then targets (355.5–355.14, `dsl/targets.ts`).
+ */
+export const BUILT_IN_CHOOSE_HOOKS: readonly ChooseHook[] = Object.freeze([
+  chooseModes,
+  chooseTargets,
+]);
 
 /** The built-in cost hooks of step 3 (356, 403): the cost modifiers and Deflect (`costs.ts`). */
 export const BUILT_IN_COST_HOOKS: readonly CostHook[] = Object.freeze([costModifiersHook]);

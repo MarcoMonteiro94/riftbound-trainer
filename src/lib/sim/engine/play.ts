@@ -38,12 +38,17 @@ import { markCleanup } from "./cleanup";
 import type { DecisionContinuation } from "./decision-kinds";
 import { runSteps } from "./dsl/interpreter";
 import { prepareTrigger } from "./dsl/triggers";
+import { finalizeModes, modeStepOf } from "./dsl/modes";
+import { finalizeReflexive, prepareReflexive } from "./dsl/reflexive";
 import {
   finalizeTriggerTargets,
   frameOfItem,
+  REFLEXIVE_ITEM,
   revalidateTargets,
   targetSpecsOf,
+  type ReflexivePayload,
 } from "./dsl/targets";
+import type { Step } from "./dsl/step";
 import {
   IllegalIntentError,
   InternalEngineError,
@@ -196,8 +201,12 @@ export interface PlayAbilityPayload {
  * is finalized, and leaves the chain without them (403.2–403.4).
  */
 const abilityHandler: ChainItemHandler = {
-  finalize: (draft, item, ctx) =>
-    item.origin === "triggered" ? finalizeTriggerTargets(draft, item, ctx) : undefined,
+  // 402, 403.2: a triggered ability chooses its modes, then its targets.
+  finalize: (draft, item, ctx) => {
+    if (item.origin !== "triggered") return undefined;
+    if (finalizeModes(draft, item, ctx) === "waiting") return "waiting";
+    return finalizeTriggerTargets(draft, item, ctx);
+  },
   resolvesImmediately: (_state, item) => item.origin === "add",
   // 383.3.a–b: a trigger's "you may" and cost, when it is finalized.
   prepare: (draft, item, ctx) => prepareTrigger(draft, item, ctx),
@@ -227,6 +236,30 @@ const abilityHandler: ChainItemHandler = {
   },
 };
 
+/**
+ * 388–389: a Reflexive Trigger's item (`dsl/reflexive.ts`): its "you may"
+ * (388.4), modes and targets when it is finalized; resolving runs the steps
+ * it carries, its targets revalidated (359.3.e), like any ability (407.5).
+ */
+const reflexiveHandler: ChainItemHandler = {
+  prepare: prepareReflexive,
+  finalize: finalizeReflexive,
+  resolve: (draft, item, ctx) => {
+    const { step } = item.payload as unknown as ReflexivePayload;
+    const frame = revalidateTargets(draft as GameState, frameOfItem(item), step, ctx);
+    runSteps(draft, frame, [step], ctx);
+  },
+};
+
+/**
+ * Whether playing `effect` makes a choice in step 2 that may need the player
+ * (355.3 modes, 355.6–355.14 targets): then `finalizeOrAsk` tries it first.
+ */
+export function choosesWhilePlayed(effect: Step | undefined): boolean {
+  if (modeStepOf(effect) !== undefined) return true;
+  return targetSpecsOf(effect).length > 0;
+}
+
 function definitionOf(ctx: ChainContext, defId: string): CardDefinition {
   const def = Object.hasOwn(ctx.defs, defId) ? ctx.defs[defId] : undefined;
   if (!def) throw new InternalEngineError(`No definition ${defId}`);
@@ -239,6 +272,7 @@ export const PLAY_ITEM_TYPES: Readonly<Record<string, ChainItemHandler>> = Objec
   [PLAY_GEAR]: gearHandler,
   [PLAY_SPELL]: spellHandler,
   [PLAY_ABILITY]: abilityHandler,
+  [REFLEXIVE_ITEM]: reflexiveHandler,
 });
 
 /* ---------------------------------------------------------------- */
@@ -492,7 +526,7 @@ function playWithAnswers(
     request,
     rules.finalization,
     env,
-    targetSpecsOf(def.effect).length > 0,
+    choosesWhilePlayed(def.effect),
     {
       continuation: PLAY_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,
