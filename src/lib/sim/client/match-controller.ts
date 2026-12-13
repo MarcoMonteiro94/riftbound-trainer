@@ -66,6 +66,9 @@ export type MatchListener = () => void;
 
 export interface MatchController {
   readonly viewer: Seat;
+  /** The card definitions and rules the match runs with, for UI previews (cost, payment). */
+  readonly defs: CardDefinitionMap;
+  readonly rules: EngineRules;
   /** The full state, hidden cards included: for the local host only. */
   getState(): GameState;
   /** `projectState` of the current state for `seat`, cached until the state changes. */
@@ -141,6 +144,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
 
   return {
     viewer,
+    defs,
+    rules,
     getState: () => state,
     getView(seat) {
       let view = views.get(seat);

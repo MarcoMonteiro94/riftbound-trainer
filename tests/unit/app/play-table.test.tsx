@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { MatchProvider } from "@/lib/sim/client/react";
+import { createScenarioController, type MatchController } from "@/lib/sim/client";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
+import { PlayTable } from "@/components/table/PlayTable";
+import type { IntentInput } from "@/lib/sim/engine";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+function render(controller: MatchController = createScenarioController("main-three-runes")) {
+  act(() =>
+    root.render(
+      <MatchProvider controller={controller}>
+        <PlayTable />
+      </MatchProvider>,
+    ),
+  );
+  return controller;
+}
+function button(name: string) {
+  const found = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (el) => el.getAttribute("aria-label")?.startsWith(name) || el.textContent === name,
+  );
+  expect(found, name).toBeDefined();
+  return found!;
+}
+function click(name: string) {
+  act(() => button(name).click());
+}
+
+it("selects a cost 2 unit, confirms at the Base and exhausts exactly 2 of 3 runes", () => {
+  const c = render();
+  click("Select a-unit-2");
+  expect(
+    c.getState().players.p2.base.filter((id) => c.getState().cards[id]?.exhausted),
+  ).toHaveLength(0);
+  click("Play here: Your Base");
+  const state = c.getState();
+  expect(state.players.p2.base.some((id) => state.cards[id]?.defId === "a-unit-2")).toBe(true);
+  const runes = state.players.p2.base.filter(
+    (id) => DECK_DEFS[state.cards[id]!.defId]?.type === "rune",
+  );
+  expect(runes).toHaveLength(3);
+  expect(runes.filter((id) => state.cards[id]?.exhausted)).toHaveLength(2);
+});
+
+it("disables cost 5 units with 3 runes and ignores taps", () => {
+  const c = render();
+  const before = c.getState();
+  const expensive = button("Select a-unit-6");
+  expect(expensive.disabled).toBe(true);
+  expect(expensive.title).toBe("Insufficient runes");
+  act(() => expensive.click());
+  expect(c.getState()).toBe(before);
+  expect(container.querySelector('[aria-label^="Play here:"]')).toBeNull();
+});
+it("highlights only the Base for a Base-only unit", () => {
+  render();
+  click("Select a-unit-2");
+  expect(container.querySelectorAll('[aria-label^="Play here:"]')).toHaveLength(1);
+  expect(button("Play here: Your Base")).toBeDefined();
+  expect(container.querySelector('[aria-label="Battlefields"] button')).toBeNull();
+});
+it("dragging a unit to its Base uses the same payment", () => {
+  const c = render();
+  const values = new Map<string, string>();
+  const dataTransfer = {
+    setData: (key: string, value: string) => values.set(key, value),
+    getData: (key: string) => values.get(key) ?? "",
+  };
+  const drag = (el: Element, type: string) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+    act(() => el.dispatchEvent(event));
+  };
+  drag(button("Select a-unit-2"), "dragstart");
+  drag(button("Play here: Your Base"), "drop");
+  const state = c.getState();
+  expect(state.players.p2.base.filter((id) => state.cards[id]?.defId === "a-unit-2")).toHaveLength(
+    1,
+  );
+  expect(
+    state.players.p2.base.filter(
+      (id) => DECK_DEFS[state.cards[id]!.defId]?.type === "rune" && state.cards[id]?.exhausted,
+    ),
+  ).toHaveLength(2);
+});
+it("confirms a spell onto the chain", () => {
+  const c = render();
+  click("Select a-reaction");
+  expect(c.getState().chain.items).toHaveLength(0);
+  click("Confirm play");
+  expect(c.getState().chain.items).toHaveLength(1);
+});
+it("explains missing Priority and discards selection when the match changes", () => {
+  const c = render();
+  click("Select a-unit-2");
+  act(() => {
+    c.dispatch({ type: "endTurn", seat: "p2" });
+  });
+  expect(container.querySelector('[aria-label^="Play here:"]')).toBeNull();
+  expect(button("Select a-unit-2").title).toBe("No Priority");
+});
+it("shows a rejected engine play without mutating the state", () => {
+  const c = createScenarioController("main-three-runes");
+  const before = c.getState();
+  render({ ...c, dispatch: (intent) => c.dispatch({ ...intent, seat: "p1" }) });
+  click("Select a-unit-2");
+  click("Play here: Your Base");
+  expect(c.getState()).toBe(before);
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/\S/);
+  click("Dismiss");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("a drag that starts from an already selected card still drops at the Base", () => {
+  const c = render();
+  click("Select a-unit-2");
+  const values = new Map<string, string>();
+  const dataTransfer = {
+    setData: (key: string, value: string) => values.set(key, value),
+    getData: (key: string) => values.get(key) ?? "",
+  };
+  const drag = (el: Element, type: string) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+    act(() => el.dispatchEvent(event));
+  };
+  drag(button("Select a-unit-2"), "dragstart");
+  drag(button("Play here: Your Base"), "drop");
+  const state = c.getState();
+  expect(state.players.p2.base.filter((id) => state.cards[id]?.defId === "a-unit-2")).toHaveLength(
+    1,
+  );
+});
+
+it("highlights a battlefield the engine offers and plays the unit there", () => {
+  const c = createScenarioController("main-three-runes");
+  const unit = c
+    .getState()
+    .players.p2.hand.find((id) => c.getState().cards[id]?.defId === "a-unit-2")!;
+  const battlefield = c.getState().battlefields[0]!.card;
+  const sent: IntentInput[] = [];
+  render({
+    ...c,
+    legalIntents: (seat) => [
+      ...c.legalIntents(seat),
+      {
+        type: "playCard",
+        seat: "p2",
+        cardId: unit,
+        location: { kind: "battlefield", id: battlefield },
+      },
+    ],
+    dispatch: (intent) => {
+      sent.push(intent);
+      return { ok: true };
+    },
+  });
+  click("Select a-unit-2");
+  expect(container.querySelectorAll('[aria-label^="Play here:"]')).toHaveLength(2);
+  act(() =>
+    container.querySelector<HTMLButtonElement>('[aria-label="Battlefields"] button')!.click(),
+  );
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({
+    type: "playCard",
+    location: { kind: "battlefield", id: battlefield },
+  });
+  expect((sent[0] as { payWith?: unknown[] }).payWith).toHaveLength(2);
+});

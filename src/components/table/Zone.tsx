@@ -1,7 +1,13 @@
+import { PlayDestination } from "./play-interaction";
+import type { PlayLocation } from "@/lib/sim/engine";
 import type { ReactNode } from "react";
 import styles from "./table.module.css";
 
 export interface ZoneProps {
+  /** Where a card from the hand can be played into this zone, when it is a play target. */
+  readonly location?: PlayLocation;
+  /** `data-area` hook for layout tests (`hand`). */
+  readonly area?: string;
   readonly label: string;
   /** Accessible name when the visible label is not unique ("Your Legend"). */
   readonly name?: string;
@@ -16,6 +22,8 @@ export interface ZoneProps {
 
 /** A labelled zone of the table (Base, Legend, Champion, Hand…). */
 export function Zone({
+  location,
+  area,
   label,
   name,
   count,
@@ -26,9 +34,11 @@ export function Zone({
 }: ZoneProps) {
   return (
     <section
+      data-area={area}
       aria-label={name ?? label}
       className={[styles.zone, grow ? styles.grow : "", className ?? ""].join(" ")}
     >
+      {location ? <PlayDestination location={location} label={label} /> : null}
       <h3 className={styles.zoneLabel}>
         {label}
         {count !== undefined ? <span className={styles.zoneCount}> · {count}</span> : null}

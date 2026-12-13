@@ -1,3 +1,5 @@
+import { PlayDestination } from "./play-interaction";
+import { cardInstanceId } from "@/lib/sim/engine";
 import type { BattlefieldView } from "@/lib/sim/client";
 import { Card, CardList } from "./Card";
 import styles from "./table.module.css";
@@ -13,7 +15,12 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
       aria-label={`Battlefield ${name}`}
       className={`${styles.battlefield} ${status === "contested" ? styles.contested : ""}`}
       data-status={status}
+      data-area="battlefield"
     >
+      <PlayDestination
+        location={{ kind: "battlefield", id: cardInstanceId(battlefield.id) }}
+        label={name}
+      />
       <header className={styles.bfHead}>
         <h3 className={styles.bfName}>{name}</h3>
         <span
