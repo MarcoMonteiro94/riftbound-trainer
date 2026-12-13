@@ -8,6 +8,13 @@
       "when": 1797079578453,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797177699474,
+      "tag": "0001_woozy_longshot",
+      "breakpoints": true
     }
   ]
 }
