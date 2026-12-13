@@ -53,3 +53,30 @@ test("a long bad value wraps instead of widening the page", async ({ page }) => 
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("the header controls stay in reach at the hand on a phone", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "the sticky header is a phone layout");
+  await page.goto("/practice?seed=1&vs=hotseat");
+  await expect(table(page)).toBeVisible();
+  const hand = page.locator('[data-area="hand"]');
+  await hand.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const header = page.getByTestId("match-header");
+  for (const name of ["Undo", "Redo", "Log", "Concede"]) {
+    await expect(header.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  // The bar sits at the top of the viewport and never over the hand.
+  const bar = (await header.boundingBox())!;
+  expect(bar.y).toBeLessThanOrEqual(1);
+  const handBox = (await hand.boundingBox())!;
+  expect(handBox.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  await expect(hand).toBeInViewport({ ratio: 1 });
+  // Not a lot of the screen: a compact bar.
+  expect(bar.height).toBeLessThan(140);
+});
+
+test("Undo and Redo sit in the header on every viewport", async ({ page }) => {
+  await page.goto("/practice?seed=1&vs=hotseat");
+  const header = page.getByTestId("match-header");
+  await expect(header.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await expect(header.getByRole("button", { name: "Redo", exact: true })).toBeDisabled();
+});

@@ -23,6 +23,52 @@
   gap: var(--space-1) var(--space-3);
 }
 
+/* Phone: the header sticks to the top so Undo/Redo, Log and Concede stay in
+   reach while the hand is on screen. It sits under the sheets (z-index 2/3). */
+@media (max-width: 899.98px) {
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1) 0;
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-divider);
+    background-color: var(--color-bg);
+    gap: var(--space-1) var(--space-2);
+  }
+
+  /* Two compact rows: Home, Undo/Redo, Log; then status, seat, Concede. */
+  .header > * {
+    order: 4;
+  }
+
+  .header > .back {
+    order: 1;
+  }
+
+  .header > [data-testid="undo-redo"] {
+    order: 2;
+  }
+
+  .header > .logToggle {
+    order: 3;
+  }
+
+  /* The heading stays for screen readers; the seed is in the controls. */
+  .header > .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .header > .source {
+    display: none;
+  }
+}
+
 .back {
   display: inline-flex;
   align-items: center;
