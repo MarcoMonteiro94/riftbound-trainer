@@ -12,3 +12,5 @@ export * from "./combat";
 export * from "./hot-seat";
 export * from "./practice-decks";
 export * from "./decision";
+export * from "./bot-protocol";
+export * from "./bot-runner";
