@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 2               | 2             |
+| unit        | 468   | 6               | 6             |
 | gear        | 107   | 0               | 0             |
 | spell       | 233   | 1               | 1             |
 | rune        | 6     | 6               | 6             |
@@ -266,7 +266,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dancing Grenade                      | spell       | —                                       | —                    | No     | —          |
 | Danger Zone                          | spell       | Reaction, Repeat                        | —                    | No     | —          |
 | Dangerous Duo                        | unit        | Legion                                  | —                    | No     | —          |
-| Daring Poro                          | unit        | Assault                                 | —                    | No     | —          |
+| Daring Poro                          | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Darius - Executioner                 | unit        | Legion                                  | —                    | No     | —          |
 | Darius - Hand of Noxus               | legend      | —                                       | —                    | No     | —          |
 | Darius - Trifarian                   | unit        | —                                       | —                    | No     | —          |
@@ -407,7 +407,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Gardens of Becoming                  | battlefield | —                                       | —                    | No     | —          |
 | Garen - Commander                    | unit        | —                                       | —                    | No     | —          |
 | Garen - Might of Demacia             | legend      | —                                       | —                    | No     | —          |
-| Garen - Rugged                       | unit        | Assault 2, Shield 2                     | —                    | No     | —          |
+| Garen - Rugged                       | unit        | Assault 2, Shield 2                     | —                    | Yes    | Pass       |
 | Gearhead                             | unit        | Accelerate                              | —                    | No     | —          |
 | Gem Jammer                           | unit        | —                                       | —                    | No     | —          |
 | Gemcraft Seer                        | unit        | Vision                                  | —                    | No     | —          |
@@ -664,7 +664,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Perfect Execution                    | spell       | Flow                                    | —                    | No     | —          |
 | Petal Pixie                          | unit        | —                                       | —                    | No     | —          |
 | Petricite Monument                   | gear        | Temporary                               | —                    | No     | —          |
-| Petty Officer                        | unit        | Assault                                 | —                    | No     | —          |
+| Petty Officer                        | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Pickpocket                           | unit        | —                                       | —                    | No     | —          |
 | Piercing Light                       | spell       | Repeat                                  | —                    | No     | —          |
 | Piltovan Forge                       | battlefield | —                                       | —                    | No     | —          |
@@ -959,7 +959,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Upstage Comedy                       | spell       | Repeat                                  | —                    | No     | —          |
 | Valley of Idols                      | battlefield | —                                       | —                    | No     | —          |
 | Vanguard Armory                      | gear        | —                                       | —                    | No     | —          |
-| Vanguard Attendant                   | unit        | —                                       | —                    | No     | —          |
+| Vanguard Attendant                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Vanguard Captain                     | unit        | Legion                                  | —                    | No     | —          |
 | Vanguard Helm                        | gear        | —                                       | —                    | No     | —          |
 | Vanguard Sergeant                    | unit        | —                                       | —                    | No     | —          |
