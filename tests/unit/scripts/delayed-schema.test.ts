@@ -44,14 +44,16 @@ describe("createDelayed schema (390–393)", () => {
     }
   });
 
-  it("rejects what the engine does not create: replacements, costs, limits, a once passive", () => {
+  it("rejects what the accepts delayed replacements and rejects delayed trigger costs and limits and once passives", () => {
     const replacement = {
       id: "r",
       kind: "replacement",
-      replaces: { event: "unitKilled" },
-      instead: DRAW_1,
+      event: "kill",
+      filter: {},
+      mode: "instead",
+      replaceWith: [DRAW_1],
     };
-    expect(delayedOk({ window: { duration: "thisTurn" }, ability: replacement })).toBe(false);
+    expect(delayedOk({ window: { duration: "thisTurn" }, ability: replacement })).toBe(true);
     expect(
       delayedOk({ window: { duration: "thisTurn" }, ability: trigger({ cost: { energy: 1 } }) }),
     ).toBe(false);

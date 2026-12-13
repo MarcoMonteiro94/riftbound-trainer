@@ -19,6 +19,27 @@ test("yesNo: the panel asks and Yes sends decide and closes it", async ({ page }
   await expect(table).toHaveAttribute("data-seq", String(seq + 1));
 });
 
+for (const answer of ["Yes", "No"] as const) {
+  test(`replacement: ${answer} determines whether the unit enters ready`, async ({ page }) => {
+    await page.goto("/practice?scenario=replacement-enter-ready");
+    await page
+      .getByRole("button", { name: /^Select a-unit-2/ })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Play here: Your Base" }).click();
+    const unit = page
+      .getByRole("region", { name: "Your Base" })
+      .getByRole("img", { name: /^a-unit-2/ });
+    await expect(unit).toHaveCount(0);
+    await expect(decision(page)).toContainText("Apply the replacement effect?");
+    await decision(page).getByRole("button", { name: answer }).click();
+    await expect(decision(page)).toContainText("No decision pending.");
+    await expect(unit).toHaveCount(1);
+    if (answer === "Yes") await expect(unit).not.toHaveAttribute("data-exhausted");
+    else await expect(unit).toHaveAttribute("data-exhausted", "true");
+  });
+}
+
 test("chooseNumber: Confirm stays disabled outside the range", async ({ page }) => {
   await page.goto("/practice?scenario=decision-choose-number");
   const amount = decision(page).getByRole("spinbutton", { name: "Amount" });

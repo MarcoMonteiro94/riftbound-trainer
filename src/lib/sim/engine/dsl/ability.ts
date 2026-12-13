@@ -6,6 +6,9 @@
  * Trigger (387–389) is the `doThis` step.
  */
 
+import type { ScriptReplacementEvent } from "../replacement";
+import type { ObjectFilter } from "./filter";
+import type { BoundRef } from "./amount";
 import type { Condition } from "./condition";
 import type { CostExpr } from "./cost";
 import type { DelayedDuration } from "./duration";
@@ -42,13 +45,23 @@ export interface PassiveAbility extends AbilityBase {
   readonly effects: readonly EffectSpec[];
 }
 
-/** "Instead" / "would": replaces an event (367–375). */
+/** An edit to the entrance event itself. The destination binds a battlefield. */
+export interface ModifyEntry {
+  readonly kind: "modifyEntry";
+  readonly exhausted?: boolean;
+  readonly destination?: BoundRef | ObjectFilter;
+}
+
+/** "As" / "instead": replaces a game action before it happens (367–375). */
 export interface ReplacementAbility extends AbilityBase {
   readonly kind: "replacement";
-  readonly replaces: TriggerCondition;
-  /** The player may choose not to apply it (371.2). */
-  readonly optional?: boolean;
-  readonly instead: Step;
+  readonly event: ScriptReplacementEvent;
+  readonly filter: ObjectFilter & { readonly from?: "mainDeck" };
+  readonly condition?: Condition;
+  /** Replacement instructions can refer to the affected object as { bound: "event" }. */
+  readonly replaceWith: readonly (Step | ModifyEntry)[] | "skip";
+  readonly mode: "as" | "instead";
+  readonly may?: boolean;
 }
 
 /** "Cost: effect" (376–381). */
@@ -86,8 +99,7 @@ export type Ability = PassiveAbility | ReplacementAbility | ActivatedAbility | T
  * A Delayed Ability (390–393): any other structure (391.1), active only in its
  * window. `once`: it ends after it triggers once ("the next time a friendly
  * unit dies this turn"). The engine creates Delayed Triggers (391.2) and
- * Delayed Passives (391.4) (`dsl/delayed.ts`); Delayed Replacements (391.3)
- * are not modelled yet.
+ * Delayed Passives (391.4), and Delayed Replacements (391.3).
  */
 export interface DelayedAbility {
   readonly window: {

@@ -20,7 +20,8 @@
 
 import type { Draft } from "immer";
 import { markCleanup } from "../../cleanup";
-import { isOnBoard as onBoard } from "../../damage";
+import { perform } from "../../replacement";
+import { healUnits, killUnits, isOnBoard as onBoard } from "../../damage";
 import { InternalEngineError } from "../../errors";
 import {
   addEffect,
@@ -187,6 +188,9 @@ export interface DoubleStep extends TargetStep {
 declare module "../step" {
   interface StepKinds {
     exhaust: ExhaustStep;
+    kill: TargetStep & { readonly kind: "kill" };
+    heal: TargetStep & { readonly kind: "heal" };
+    recall: TargetStep & { readonly kind: "recall" };
     ready: ReadyStep;
     stun: StunStep;
     empower: EmpowerStep;
@@ -672,6 +676,44 @@ const double: StepHandler<DoubleStep> = {
 
 /** The handlers of this file, by step kind, for `STEP_HANDLERS`. */
 export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
+  kill: {
+    run: (draft, step: TargetStep & { readonly kind: string }, env) => {
+      const targets = boardObjects(draft as GameState, step.target, env).filter((id) =>
+        onBoard(draft as GameState, id),
+      );
+      return done(
+        killUnits(
+          draft,
+          targets,
+          { ...env.ctx, cause: "instruction", attributedTo: env.frame.source },
+          env.ctx.events,
+        )
+          .filter(({ event }) => event.kind === "kill")
+          .flatMap(({ cards }) => cards),
+      );
+    },
+  } as StepHandler,
+  heal: {
+    run: (draft, step: TargetStep & { readonly kind: string }, env) =>
+      done(
+        healUnits(
+          draft,
+          boardObjects(draft as GameState, step.target, env).filter(
+            (id) => onBoard(draft as GameState, id) && isUnit(draft as GameState, id, env),
+          ),
+          env.ctx.events,
+        ),
+      ),
+  } as StepHandler,
+  recall: {
+    run: (draft, step: TargetStep & { readonly kind: string }, env) =>
+      done(
+        boardObjects(draft as GameState, step.target, env)
+          .flatMap((card) => perform(draft, { kind: "recall", card }, env.ctx))
+          .filter(({ event }) => event.kind === "recall")
+          .flatMap(({ cards }) => cards),
+      ),
+  } as StepHandler,
   exhaust: exhaustOrReady(true) as StepHandler,
   ready: exhaustOrReady(false) as StepHandler,
   stun: stun as StepHandler,

@@ -42,6 +42,12 @@ const joinAnd = (parts: readonly string[]) =>
 
 /** The question of a `yesNo` ("you may"), naming the cost a "yes" pays when there is one. */
 export function yesNoQuestion(decision: PendingDecision): string {
+  if (decision.params.replacement === true) {
+    const source = decision.params.replacementSource;
+    return typeof source === "string"
+      ? `Apply the replacement effect from ${source}?`
+      : "Apply the replacement effect?";
+  }
   const paid = paidCostOf(decision);
   if (paid === null) return "Use this optional effect?";
   const parts: string[] = [];

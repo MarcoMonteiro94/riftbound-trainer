@@ -26,7 +26,6 @@
 
 import type { Draft } from "immer";
 import { z } from "zod";
-import { placeUnit } from "./battlefields";
 import {
   assertPriority,
   turnState,
@@ -35,7 +34,6 @@ import {
   type EngineRules,
   type SpellResolver,
 } from "./chain";
-import { markCleanup } from "./cleanup";
 import type { DecisionContinuation } from "./decision-kinds";
 import type { ActivatedAbility, TriggeredAbility } from "./dsl/ability";
 import { runSteps } from "./dsl/interpreter";
@@ -78,7 +76,8 @@ import {
   type Seat,
 } from "./types";
 import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
-import { locateCard, moveCard } from "./zones";
+import { locateCard } from "./zones";
+import { perform } from "./replacement";
 
 /* ---------------------------------------------------------------- */
 /*  Timing (152–155, 159.2, 310.1.a)                                */
@@ -140,10 +139,19 @@ interface PlayUnitPayload {
 /** 359.2.c: the unit leaves the chain and enters its Location exhausted (191: its player controls it). */
 const unitHandler: ChainItemHandler = {
   resolvesImmediately: () => true,
-  resolve: (draft, item) => {
+  resolve: (draft, item, ctx) => {
     const { location } = item.payload as unknown as PlayUnitPayload;
-    const placed = placeUnit(draft, item.sourceId!, location, { controller: item.controller });
-    draft.cards[placed]!.exhausted = true;
+    perform(
+      draft,
+      {
+        kind: "enterBoard",
+        card: item.sourceId!,
+        location,
+        exhausted: true,
+        controller: item.controller,
+      },
+      ctx,
+    );
   },
 };
 
@@ -160,24 +168,20 @@ interface PlayGearPayload {
  */
 const gearHandler: ChainItemHandler = {
   resolvesImmediately: () => true,
-  resolve: (draft, item) => {
+  resolve: (draft, item, ctx) => {
     const { location } = item.payload as unknown as Partial<PlayGearPayload>;
-    const index =
-      location?.kind === "battlefield"
-        ? draft.battlefields.findIndex((bf) => bf.card === location.id)
-        : -1;
-    if (location?.kind === "battlefield" && index < 0) {
-      throw new InternalEngineError(`No battlefield ${location.id}`);
-    }
-    moveCard(
+    perform(
       draft,
-      item.sourceId!,
-      index >= 0
-        ? { zone: "battlefield", battlefield: index, slot: "gear" }
-        : { zone: "base", seat: item.controller },
-      { controller: item.controller },
+      {
+        kind: "enterBoard",
+        card: item.sourceId!,
+        location: location ?? { kind: "base", seat: item.controller },
+        exhausted: false,
+        controller: item.controller,
+        permanent: "gear",
+      },
+      ctx,
     );
-    markCleanup(draft, "boardChange"); // 319.6
   },
 };
 

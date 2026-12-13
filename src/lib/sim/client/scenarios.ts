@@ -147,6 +147,7 @@ export const SCENARIO_IDS = [
   "assign-damage",
   "champion-ready",
   "decision-yes-no",
+  "replacement-enter-ready",
   "decision-choose-mode",
   "decision-choose-number",
   "decision-fallback",
@@ -238,6 +239,29 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passFocus", seat: "p1" },
       { type: "passFocus", seat: "p2" },
     ],
+  },
+  "replacement-enter-ready": {
+    description: "A unit may enter the board ready.",
+    config: duelConfig(SEED),
+    viewer: "p1",
+    defs: {
+      ...DECK_DEFS,
+      "a-unit-2": {
+        ...DECK_DEFS["a-unit-2"]!,
+        abilities: [
+          {
+            id: "enterReady",
+            kind: "replacement",
+            event: "enterBoard",
+            filter: { self: true },
+            mode: "as",
+            may: true,
+            replaceWith: [{ kind: "modifyEntry", exhausted: false }],
+          },
+        ],
+      },
+    },
+    intents: KEEP_BOTH_AND_START,
   },
   "decision-yes-no": decisionScenario(
     "p1's spell resolves and asks: you may draw 1 (yesNo).",
