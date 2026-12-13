@@ -31,6 +31,7 @@ import {
 } from "@/lib/sim/cards";
 import type { CardType } from "@/lib/sim/engine";
 import { createDeckAction, deleteDeckAction, updateDeckAction } from "./actions";
+import { DeckExport } from "./deck-export";
 import { DECK_NAME_MAX } from "./deck-handlers";
 import styles from "./deck-editor.module.css";
 
@@ -573,6 +574,9 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                 )}
               </div>
             )}
+          </div>
+          <div className={`${styles.panel} ${styles.fifth}`}>
+            <DeckExport name={name} list={list} />
           </div>
         </aside>
       </div>

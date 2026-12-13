@@ -113,6 +113,35 @@
   order: 2;
 }
 
+.fifth {
+  order: 3;
+}
+
+.export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.exportButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.exportButtons .secondary {
+  flex: 1;
+}
+
+.secondary[aria-disabled="true"] {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.secondary[aria-disabled="true"]:hover {
+  border-color: var(--color-border);
+}
+
 .catalog {
   display: flex;
   flex-direction: column;

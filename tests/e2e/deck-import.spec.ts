@@ -1,0 +1,146 @@
+import { expect, test, type Page } from "@playwright/test";
+import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
+
+const annie = STARTER_DECKS[0]!;
+const uniqueName = (label: string) => `${label} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+
+async function paste(page: Page, text: string) {
+  await page.getByTestId("import-text").fill(text);
+}
+
+async function saveAs(page: Page, name: string) {
+  await page.getByLabel("Deck name").fill(name);
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}/);
+}
+
+/** The cards of the open editor by name → count (Main Deck includes the Chosen Champion row). */
+async function editorCards(page: Page): Promise<[string, number][]> {
+  const rows = await page
+    .getByTestId("deck-entry")
+    .evaluateAll((els) =>
+      els.map(
+        (el) =>
+          [
+            el.getAttribute("data-card-name")!,
+            Number(el.querySelector('[data-testid="entry-count"]')!.textContent),
+          ] as [string, number],
+      ),
+    );
+  return rows.sort(([a], [b]) => a.localeCompare(b));
+}
+
+test("pasting a starter list imports a legal deck with the same cards", async ({ page }) => {
+  await page.goto("/decks");
+  await page.getByRole("link", { name: "Import list" }).click();
+  await expect(page).toHaveURL(/\/decks\/import$/);
+  await expect(page.getByTestId("import-empty")).toBeVisible();
+
+  await paste(page, formatDeckText(annie));
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+  await expect(page.getByTestId("import-legend")).toHaveText(annie.legend);
+  await expect(page.getByTestId("import-champion")).toHaveText(annie.champion);
+  await expect(page.getByTestId("import-counter-runes")).toHaveText("12/12");
+  await expect(page.getByTestId("import-counter-battlefields")).toHaveText("3/3");
+  await expect(page.getByTestId("import-warnings")).toHaveCount(0);
+
+  const name = uniqueName("Imported Annie");
+  await saveAs(page, name);
+  await expect(page.getByTestId("legality")).toHaveAttribute("data-legal", "true");
+  await expect(page.getByTestId("legality-status")).toHaveText("Legal deck");
+  await expect(page.getByTestId("save-status")).toHaveText("Saved as a legal deck.");
+
+  // The Chosen Champion's own row is not a deck entry; its copy in the Main Deck is.
+  const expected: [string, number][] = [
+    ...annie.mainDeck.map(({ name, count }): [string, number] => [name, count]),
+    ...annie.runes.map(({ name, count }): [string, number] => [name, count]),
+    ...annie.battlefields.map((bf): [string, number] => [bf, 1]),
+  ];
+  expect(await editorCards(page)).toEqual(expected.sort(([a], [b]) => a.localeCompare(b)));
+
+  await page.goto("/decks");
+  const row = page.getByTestId("deck-row").filter({ hasText: name });
+  await expect(row.getByTestId("deck-status")).toHaveText("Legal");
+});
+
+test("a misspelled card is a warning with its line number and the rest still imports", async ({
+  page,
+}) => {
+  const lines = formatDeckText(annie).split("\n");
+  const at = lines.indexOf("Main Deck:") + 1;
+  lines.splice(at, 0, "2 Incinerat0r");
+  await page.goto("/decks/import");
+  await paste(page, lines.join("\n"));
+
+  const warnings = page.getByTestId("import-warnings");
+  await expect(warnings).toBeVisible();
+  await expect(warnings.locator("li")).toHaveCount(1);
+  await expect(warnings.locator("li")).toContainText(`Line ${at + 1}:`);
+  await expect(warnings.locator("li")).toHaveAttribute("data-line", String(at + 1));
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+
+  await saveAs(page, uniqueName("Imported with a typo"));
+  await expect(page.getByTestId("legality-status")).toHaveText("Legal deck");
+  await expect(page.getByTestId("deck-entry").filter({ hasText: "Incinerat0r" })).toHaveCount(0);
+});
+
+test("an incomplete list lists its legality issues and saves as a draft", async ({ page }) => {
+  await page.goto("/decks/import");
+  await paste(page, `Legend:\n1 ${annie.legend}\n\nChampion:\n1 ${annie.champion}\n`);
+  await expect(page.getByTestId("import-status")).toContainText("Draft");
+  await expect(page.getByTestId("import-issues")).toContainText("minimum is 40");
+
+  const name = uniqueName("Imported draft");
+  await saveAs(page, name);
+  await expect(page.getByTestId("legality-status")).toContainText("Draft");
+  await page.goto("/decks");
+  await expect(
+    page.getByTestId("deck-row").filter({ hasText: name }).getByTestId("deck-status"),
+  ).toHaveText("Draft");
+});
+
+test("a list without a Legend cannot be saved", async ({ page }) => {
+  await page.goto("/decks/import");
+  await paste(page, "3 Incinerate\n");
+  await expect(page.getByTestId("import-status")).toContainText("needs a Legend");
+  await page.getByLabel("Deck name").fill("No legend");
+  await expect(page.getByRole("button", { name: "Save deck" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+});
+
+test("export copies the list, downloads a .txt, and re-importing gives the same cards", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "clipboard permissions are Chromium-only");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+
+  await page.goto("/decks/import");
+  await paste(page, formatDeckText(annie));
+  const name = uniqueName("Export me");
+  await saveAs(page, name);
+  const original = await editorCards(page);
+
+  await page.getByRole("button", { name: "Copy list" }).click();
+  await expect(page.getByTestId("export-status")).toHaveText("List copied.");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(`1 ${annie.legend}`);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download .txt" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^export-me-\d+-\d+\.txt$/);
+  await expect(page.getByTestId("export-status")).toHaveText("List downloaded.");
+
+  await page.goto("/decks/import");
+  await paste(page, copied);
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+  await expect(page.getByTestId("import-warnings")).toHaveCount(0);
+  await saveAs(page, uniqueName("Reimported"));
+  expect(await editorCards(page)).toEqual(original);
+  await expect(page.getByTestId("legality-status")).toHaveText("Legal deck");
+});
