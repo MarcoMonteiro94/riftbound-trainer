@@ -88,7 +88,20 @@
     border-color var(--dur-quick) var(--ease);
 }
 
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.toggle .glyph {
+  width: 1.1em;
+  height: 1.1em;
+  stroke: none;
+}
+
 .toggleCost {
+  justify-content: center;
   min-width: var(--touch-min);
   padding: 0;
   font-family: var(--font-mono);

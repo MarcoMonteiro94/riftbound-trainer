@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
 import { parseRulesLine, type RulesSymbol } from "@/lib/sim/cards";
+import { ArrowGlyph, DomainGlyph, ExhaustGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
 import styles from "./cards.module.css";
 
 const DOMAIN_NAMES: Record<string, string> = {
@@ -40,32 +40,26 @@ export function SymbolIcon({ symbol }: { symbol: RulesSymbol }) {
       );
     case "rune":
       return (
-        <span
-          {...common}
-          className={`${styles.sym} ${styles.symRune} ${symbol.domain === "rainbow" ? styles.symRainbow : ""}`}
-          style={
-            symbol.domain === "rainbow"
-              ? undefined
-              : ({ "--sym-tone": `var(--color-domain-${symbol.domain})` } as CSSProperties)
-          }
-        />
+        <span {...common} className={`${styles.sym} ${styles.symRune}`}>
+          {symbol.domain === "rainbow" ? <RainbowGlyph /> : <DomainGlyph domain={symbol.domain} />}
+        </span>
       );
     case "might":
       return (
         <span {...common} className={`${styles.sym} ${styles.symMight}`}>
-          ⚔
+          <MightGlyph />
         </span>
       );
     case "exhaust":
       return (
         <span {...common} className={`${styles.sym} ${styles.symExhaust}`}>
-          ↷
+          <ExhaustGlyph />
         </span>
       );
     case "arrow":
       return (
-        <span {...common} className={styles.symArrow}>
-          ▸
+        <span {...common} className={`${styles.sym} ${styles.symArrow}`}>
+          <ArrowGlyph />
         </span>
       );
   }

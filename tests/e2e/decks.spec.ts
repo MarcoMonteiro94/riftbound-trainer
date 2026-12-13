@@ -103,6 +103,9 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
   const p2 = page.getByLabel("Player 2 deck", { exact: true });
   await expect(p1).toHaveValue(savedId);
+  await expect(page.getByTestId("deck-summary").first()).toContainText(
+    `${annie.legend} · ${annie.champion} · 40 cards`,
+  );
   await expect(page.getByText("43 cards without scripts play without rules text.")).toBeVisible();
   await expectAnnieOpeningHand(page);
   const practice = page.getByRole("region", { name: "Practice" });

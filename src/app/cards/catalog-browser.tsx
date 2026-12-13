@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { CardTile } from "@/components/cards";
+import { CardTile, DomainGlyph } from "@/components/cards";
 import {
   catalogFacets,
   catalogFiltersToParams,
@@ -10,6 +10,7 @@ import {
   hasActiveFilters,
   MAX_COST_FILTER,
   parseCatalogFilters,
+  setLabel,
   type CatalogCard,
   type CatalogFilters,
 } from "@/lib/sim/cards";
@@ -110,6 +111,7 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
                 aria-pressed={filters.domains.includes(d)}
                 onClick={() => commit({ ...filters, domains: toggle(filters.domains, d) })}
               >
+                <DomainGlyph domain={d} />
                 {capitalize(d)}
               </button>
             ))}
@@ -177,7 +179,7 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
               <option value="">All sets</option>
               {facets.sets.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {setLabel(s)}
                 </option>
               ))}
             </select>
@@ -205,7 +207,7 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
         <ul className={styles.grid} data-testid="card-grid">
           {visible.map((card) => (
             <li key={card.name} className={styles.cell}>
-              <CardTile card={card} />
+              <CardTile card={card} showSets />
             </li>
           ))}
         </ul>

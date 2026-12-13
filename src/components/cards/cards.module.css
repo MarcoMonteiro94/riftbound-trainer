@@ -56,9 +56,13 @@
 }
 
 .power {
-  color: var(--color-primary);
-  font-size: var(--text-caption);
-  letter-spacing: -0.1em;
+  display: inline-flex;
+  gap: 1px;
+}
+
+.power .glyph {
+  width: 0.8em;
+  height: 0.8em;
 }
 
 .meta {
@@ -75,6 +79,47 @@
   color: var(--color-text);
 }
 
+.mightValue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mightValue .glyphLine {
+  width: 1em;
+  height: 1em;
+  color: var(--color-text-muted);
+}
+
+/* Glyphs: filled domain silhouettes and stroked line icons, both sized by the font. */
+.glyph {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: var(--glyph-tone, currentColor);
+  stroke: var(--color-bg);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.glyphLine {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sets {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -86,6 +131,9 @@
 
 .domain,
 .keyword {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   padding: 1px var(--space-2);
   border-radius: var(--radius-sm);
   font-size: var(--text-caption);
@@ -145,32 +193,28 @@
 }
 
 .symRune {
-  width: 0.9em;
-  height: 0.9em;
-  background-color: var(--sym-tone);
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 0;
 }
 
-.symRainbow {
-  background: conic-gradient(
-    var(--color-domain-fury),
-    var(--color-domain-body),
-    var(--color-domain-order),
-    var(--color-domain-calm),
-    var(--color-domain-mind),
-    var(--color-domain-chaos),
-    var(--color-domain-fury)
-  );
+.symRune .glyph {
+  width: 100%;
+  height: 100%;
 }
 
 .symMight,
-.symExhaust {
-  width: auto;
-  height: auto;
+.symExhaust,
+.symArrow {
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 0;
   color: var(--color-primary);
-  font-size: var(--text-small);
 }
 
-.symArrow {
-  color: var(--color-primary);
-  margin: 0 2px;
+.symMight .glyphLine,
+.symExhaust .glyphLine,
+.symArrow .glyphLine {
+  width: 100%;
+  height: 100%;
 }

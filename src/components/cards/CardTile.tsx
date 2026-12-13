@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { CatalogCard } from "@/lib/sim/cards";
+import { setName, type CatalogCard } from "@/lib/sim/cards";
+import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
 import { RulesText } from "./RulesText";
 import styles from "./cards.module.css";
 
@@ -18,10 +19,12 @@ export interface CardTileProps {
   readonly card: CatalogCard;
   /** Extra controls for the tile footer (the deck editor puts its add button here). */
   readonly actions?: ReactNode;
+  /** Show the full names of the sets the card was printed in. */
+  readonly showSets?: boolean;
 }
 
 /** One catalog card: name, type, domains, cost, Might, keywords and rules text. */
-export function CardTile({ card, actions }: CardTileProps) {
+export function CardTile({ card, actions, showSets = false }: CardTileProps) {
   const tone = card.domains[0] ? `var(--color-domain-${card.domains[0]})` : "var(--color-border)";
   const typeLine = [card.supertype && capitalize(card.supertype), TYPE_NAMES[card.type]]
     .filter(Boolean)
@@ -46,7 +49,13 @@ export function CardTile({ card, actions }: CardTileProps) {
             <span aria-hidden="true">{card.energyCost}</span>
             {card.powerCount > 0 && (
               <span className={styles.power} aria-hidden="true">
-                {"◆".repeat(card.powerCount)}
+                {Array.from({ length: card.powerCount }, (_, i) =>
+                  card.domains[0] ? (
+                    <DomainGlyph key={i} domain={card.domains[0]} />
+                  ) : (
+                    <RainbowGlyph key={i} />
+                  ),
+                )}
               </span>
             )}
           </span>
@@ -60,7 +69,10 @@ export function CardTile({ card, actions }: CardTileProps) {
             data-testid="card-might"
             aria-label={`Might ${card.might}`}
           >
-            <span aria-hidden="true">⚔ {card.might}</span>
+            <span className={styles.mightValue} aria-hidden="true">
+              <MightGlyph />
+              {card.might}
+            </span>
           </span>
         )}
       </p>
@@ -72,6 +84,7 @@ export function CardTile({ card, actions }: CardTileProps) {
               className={styles.domain}
               style={{ "--chip-tone": `var(--color-domain-${d})` } as CSSProperties}
             >
+              <DomainGlyph domain={d} />
               {capitalize(d)}
             </li>
           ))}
@@ -87,6 +100,11 @@ export function CardTile({ card, actions }: CardTileProps) {
         </ul>
       )}
       {card.rulesText.length > 0 && <RulesText lines={card.rulesText} />}
+      {showSets && (
+        <p className={styles.sets} data-testid="card-sets">
+          {[...new Set(card.prints.map((p) => setName(p.set)))].join(" · ")}
+        </p>
+      )}
       {actions && <footer className={styles.actions}>{actions}</footer>}
     </article>
   );
