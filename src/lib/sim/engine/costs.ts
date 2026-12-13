@@ -1,0 +1,494 @@
+/**
+ * Step 3 of playing a card or an ability: the Total Cost (356, 403), and the
+ * costs paid outside the chain (204.4).
+ *
+ * `totalCost` walks 356.1–356.6 in order, one function per step:
+ *
+ * 1. base cost modifications (356.1): "for [Cost]" replaces the base
+ *    (356.1.a), then "ignore" zeroes components (356.1.b);
+ * 2. additional costs (356.2): the mandatory ones, the optional ones the
+ *    player chose in step 2 (355.1.a) and Deflect (356.2.a.2, 809.1.c);
+ * 3. increases (356.3);
+ * 4. discounts (356.4): the ones of a component first (356.4.c), then the
+ *    ones of the total (356.4.d), each with its own minimum (356.4.e);
+ * 5. modifications of the total (356.5);
+ * 6. nothing below 0 (356.6).
+ *
+ * The printed cost is never changed (206, 356.1.c): `totalCost` returns a new
+ * cost, with the modifiers it applied and where they came from, so the UI can
+ * explain the price.
+ *
+ * "In any order" (356.1, 356.2, 356.4.c.1, 356.4.d.1, 356.5): the engine
+ * applies a step's modifiers in timestamp order (482), except where the order
+ * changes the result: a "for [Cost]" is applied before an "ignore", and the
+ * discounts with a minimum are ordered to give the lowest cost, as the player
+ * would choose.
+ *
+ * The cost modifiers of `activeEffects` affect playing a card only: the card
+ * itself (`target` is its id) or every card its controller plays (`target` is
+ * the seat). Abilities only get Deflect: no script changes an ability's cost
+ * yet.
+ */
+
+import type { Draft } from "immer";
+import { killUnits, isOnBoard } from "./damage";
+import type { CostDiscount, CostModifierFields, PoolCostExpr } from "./dsl/effect-ops";
+import type { CostExpr } from "./dsl/cost";
+import type { CostPayer, ExecutorFrame, StepEnv } from "./dsl/interpreter";
+import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
+import type { EngineRules } from "./chain";
+import type { CostHook } from "./finalize";
+import { keywordValue } from "./keywords";
+import type { EffectProvider } from "./layers";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ChainItem,
+  ContinuousEffect,
+  Cost,
+  GameEvent,
+  GameState,
+  PowerSymbol,
+  Seat,
+} from "./types";
+
+/* ---------------------------------------------------------------- */
+/*  Types                                                           */
+/* ---------------------------------------------------------------- */
+
+/** What the player chose in step 2 that step 3 reads (355.1.a). */
+export interface CostChoices {
+  /** The cost before modifiers: the printed one (356.1), or the chosen Base Cost (204.1.b). */
+  readonly baseCost: Cost;
+  /** The effects (`ContinuousEffect.id`) whose optional additional cost the player pays (356.2.b). */
+  readonly optionalPaid?: readonly string[];
+}
+
+/** What `totalCost` reads besides the state. */
+export interface CostContext {
+  readonly defs: CardDefinitionMap;
+  /** For the keywords of the targets (Deflect); default `EFFECT_PROVIDERS`. */
+  readonly providers?: readonly EffectProvider[];
+}
+
+export type CostModifierKind =
+  "replaceBase" | "ignore" | "additional" | "deflect" | "increase" | "discount" | "setTotal";
+
+/** One modifier `totalCost` applied, in order. */
+export interface CostModifier {
+  readonly kind: CostModifierKind;
+  /** The rule of 356 (or 809) it was applied under. */
+  readonly rule: string;
+  /** The object whose effect or keyword (Deflect: the target) it comes from. */
+  readonly source: CardInstanceId | null;
+  /** The continuous effect, when it comes from one. */
+  readonly effectId?: string;
+  readonly before: Cost;
+  readonly after: Cost;
+}
+
+/** The total cost, with the modifiers that made it (a modifier that changed nothing is left out). */
+export interface TotalCost extends Cost {
+  readonly modifiers: readonly CostModifier[];
+}
+
+type CostEffect = ContinuousEffect & {
+  readonly op: { readonly kind: "modifyCost" } & CostModifierFields;
+};
+
+/** The cost being worked out, and the modifiers applied so far. */
+interface Work {
+  cost: Cost;
+  readonly modifiers: CostModifier[];
+}
+
+/* ---------------------------------------------------------------- */
+/*  Helpers                                                         */
+/* ---------------------------------------------------------------- */
+
+function poolCostOf(expr: PoolCostExpr): Cost {
+  return { energy: expr.energy ?? 0, power: [...(expr.power ?? [])] };
+}
+
+function sameCost(a: Cost, b: Cost): boolean {
+  return a.energy === b.energy && a.power.join() === b.power.join();
+}
+
+function plus(a: Cost, b: Cost): Cost {
+  return { energy: a.energy + b.energy, power: [...a.power, ...b.power] };
+}
+
+/** Records `after` as the cost, with the modifier that made it (unless it changed nothing). */
+function apply(
+  work: Work,
+  after: Cost,
+  kind: CostModifierKind,
+  rule: string,
+  source: CardInstanceId | null,
+  effectId?: string,
+): void {
+  if (sameCost(work.cost, after)) return;
+  work.modifiers.push({
+    kind,
+    rule,
+    source,
+    ...(effectId === undefined ? {} : { effectId }),
+    before: work.cost,
+    after,
+  });
+  work.cost = after;
+}
+
+function byTimestamp(a: ContinuousEffect, b: ContinuousEffect): number {
+  return a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+/** How hard a symbol is to pay: a domain's first, then [C], then [A] (`removePower`). */
+function symbolRank(symbol: PowerSymbol): number {
+  return symbol === "A" ? 2 : symbol === "C" ? 1 : 0;
+}
+
+/**
+ * `power` with `count` symbols fewer: a discount of the Power takes the
+ * hardest to pay first (a domain's, then [C], then [A]), the later one
+ * first among equals: the reduction the player would choose.
+ */
+function removePower(power: readonly PowerSymbol[], count: number): PowerSymbol[] {
+  const order = power
+    .map((symbol, index) => ({ symbol, index }))
+    .sort((a, b) => symbolRank(a.symbol) - symbolRank(b.symbol) || b.index - a.index)
+    .slice(0, Math.max(0, count))
+    .map((entry) => entry.index);
+  const removed = new Set(order);
+  return power.filter((_, index) => !removed.has(index));
+}
+
+/** What a discount leaves of `value`: never below its minimum, never more than before (356.4.e). */
+function discounted(value: number, discount: CostDiscount): number {
+  return Math.min(value, Math.max(discount.min ?? 0, value - discount.amount));
+}
+
+function permutations<T>(items: readonly T[]): T[][] {
+  if (items.length <= 1) return [[...items]];
+  return items.flatMap((item, index) =>
+    permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [
+      item,
+      ...rest,
+    ]),
+  );
+}
+
+/**
+ * The order to apply `discounts` (of one quantity) to `value` in: the ones
+ * with a minimum first, in the order that leaves the least (356.4.e: the
+ * player chooses), then the others in timestamp order (they commute).
+ */
+function bestOrder(value: number, discounts: readonly CostEffect[]): CostEffect[] {
+  const limited = discounts.filter((effect) => effect.op.discount!.min !== undefined);
+  const free = discounts.filter((effect) => effect.op.discount!.min === undefined);
+  const run = (order: readonly CostEffect[]) =>
+    order.reduce((left, effect) => discounted(left, effect.op.discount!), value);
+  // Highest minimum first is a good order; with few discounts, every order is tried.
+  let best = [...limited].sort((a, b) => b.op.discount!.min! - a.op.discount!.min!);
+  if (limited.length <= 6) {
+    for (const order of permutations(limited)) {
+      if (run([...order, ...free]) < run([...best, ...free])) best = order;
+    }
+  }
+  return [...best, ...free];
+}
+
+/** The shorthand `energy` < 0 of `modifyCost`, as a discount of the total. */
+function discountOf(op: CostModifierFields): CostDiscount | undefined {
+  if (op.discount) return op.discount;
+  if (op.energy !== undefined && op.energy < 0) return { amount: -op.energy };
+  return undefined;
+}
+
+/* ---------------------------------------------------------------- */
+/*  The steps of 356                                                */
+/* ---------------------------------------------------------------- */
+
+/** 356.1: "for [Cost]" (356.1.a), then "ignore" (356.1.b). */
+export function applyBaseModifications(work: Work, effects: readonly CostEffect[]): void {
+  for (const effect of effects) {
+    const { replaceBase } = effect.op;
+    if (replaceBase === undefined) continue;
+    apply(work, poolCostOf(replaceBase), "replaceBase", "356.1.a", effect.sourceId, effect.id);
+  }
+  for (const effect of effects) {
+    const { ignore } = effect.op;
+    if (ignore === undefined) continue;
+    const energy = ignore.all || ignore.energy;
+    const power = ignore.all || ignore.power;
+    const after = { energy: energy ? 0 : work.cost.energy, power: power ? [] : work.cost.power };
+    const rule = ignore.all || (energy && power) ? "356.1.b.1" : "356.1.b.2";
+    apply(work, after, "ignore", rule, effect.sourceId, effect.id);
+  }
+}
+
+/** 356.2: the mandatory additional costs, the optional ones chosen (356.2.b) and Deflect (809.1.c). */
+export function applyAdditionalCosts(
+  work: Work,
+  effects: readonly CostEffect[],
+  optionalPaid: readonly string[],
+  deflect: readonly { readonly target: CardInstanceId; readonly value: number }[],
+): void {
+  for (const effect of effects) {
+    const { additional } = effect.op;
+    if (additional === undefined) continue;
+    if (additional.optional && !optionalPaid.includes(effect.id)) continue;
+    const rule = additional.optional ? "356.2.b" : "356.2.a.1";
+    apply(
+      work,
+      plus(work.cost, poolCostOf(additional.cost)),
+      "additional",
+      rule,
+      effect.sourceId,
+      effect.id,
+    );
+  }
+  for (const { target, value } of deflect) {
+    // 809.1.c.1: Power of any domain.
+    const extra: Cost = { energy: 0, power: Array<PowerSymbol>(value).fill("A") };
+    apply(work, plus(work.cost, extra), "deflect", "809.1.c", target);
+  }
+}
+
+/** 356.3: the increases (`increase`, and the shorthand `energy` > 0 and `power`). */
+export function applyIncreases(work: Work, effects: readonly CostEffect[]): void {
+  for (const effect of effects) {
+    const { increase, energy, power } = effect.op;
+    const extra = plus(increase ? poolCostOf(increase) : { energy: 0, power: [] }, {
+      energy: energy !== undefined && energy > 0 ? energy : 0,
+      power: [...(power ?? [])],
+    });
+    apply(work, plus(work.cost, extra), "increase", "356.3", effect.sourceId, effect.id);
+  }
+}
+
+/** 356.4: the discounts of a component (356.4.c), then the ones of the total (356.4.d). */
+export function applyDiscounts(work: Work, effects: readonly CostEffect[]): void {
+  const discounts = effects.filter((effect) => discountOf(effect.op) !== undefined);
+  // The shorthand becomes a plain discount, so `bestOrder` reads `op.discount`.
+  const normal = discounts.map((effect): CostEffect => ({
+    ...effect,
+    op: { ...effect.op, discount: discountOf(effect.op)! },
+  }));
+  const component = normal.filter((effect) => effect.op.discount!.component !== undefined);
+  const total = normal.filter((effect) => effect.op.discount!.component === undefined);
+  for (const [group, rule] of [
+    [component, "356.4.c"],
+    [total, "356.4.d"],
+  ] as const) {
+    const power = group.filter((effect) => effect.op.discount!.component === "power");
+    const energy = group.filter((effect) => effect.op.discount!.component !== "power");
+    for (const effect of bestOrder(work.cost.energy, energy)) {
+      const after = { ...work.cost, energy: discounted(work.cost.energy, effect.op.discount!) };
+      apply(work, after, "discount", rule, effect.sourceId, effect.id);
+    }
+    for (const effect of bestOrder(work.cost.power.length, power)) {
+      const left = discounted(work.cost.power.length, effect.op.discount!);
+      const after = {
+        ...work.cost,
+        power: removePower(work.cost.power, work.cost.power.length - left),
+      };
+      apply(work, after, "discount", rule, effect.sourceId, effect.id);
+    }
+  }
+}
+
+/** 356.5: the modifications of the total ("ignoring any and all costs": `setTotal: {}`). */
+export function applyTotalModifications(work: Work, effects: readonly CostEffect[]): void {
+  for (const effect of effects) {
+    const { setTotal } = effect.op;
+    if (setTotal === undefined) continue;
+    apply(work, poolCostOf(setTotal), "setTotal", "356.5", effect.sourceId, effect.id);
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Total cost                                                      */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 809.1.c: for each time a spell or ability chooses a target with Deflect
+ * that an opponent of its controller controls, its Deflect value (809.2:
+ * summed). A target chosen twice counts twice.
+ */
+export function deflectCosts(
+  state: GameState,
+  item: ChainItem,
+  { defs, providers = EFFECT_PROVIDERS }: CostContext,
+): { target: CardInstanceId; value: number }[] {
+  if (!targetsLikeASpell(state, item, defs)) return [];
+  const result: { target: CardInstanceId; value: number }[] = [];
+  for (const chosen of Object.values(item.frame?.targets ?? {})) {
+    for (const target of chosen) {
+      const card = Object.hasOwn(state.cards, target) ? state.cards[target] : undefined;
+      if (card === undefined || card.controller === item.controller) continue;
+      const value = keywordValue(state, defs, target, "deflect", providers);
+      if (value > 0) result.push({ target, value });
+    }
+  }
+  return result;
+}
+
+/** 809.1.c: Deflect taxes spells and abilities, not units or gear. */
+function targetsLikeASpell(state: GameState, item: ChainItem, defs: CardDefinitionMap): boolean {
+  if (item.kind === "ability") return true;
+  const defId = item.sourceId === undefined ? undefined : state.cards[item.sourceId]?.defId;
+  return defId !== undefined && Object.hasOwn(defs, defId) && defs[defId]!.type === "spell";
+}
+
+/**
+ * The cost modifiers among `effects` that apply to `item`, in timestamp
+ * order: a card item's own (`target` is the card) and its controller's
+ * (`target` is the seat). None for an ability (see the module header).
+ */
+export function costEffectsFor(
+  item: ChainItem,
+  effects: readonly ContinuousEffect[],
+): CostEffect[] {
+  if (item.kind !== "card") return [];
+  return effects
+    .filter(
+      (effect): effect is CostEffect =>
+        effect.op.kind === "modifyCost" &&
+        (effect.target === item.sourceId || effect.target === item.controller),
+    )
+    .sort(byTimestamp);
+}
+
+/**
+ * 356: the total cost of `item` from `choices.baseCost`, through the cost
+ * modifiers of `effects` (those that apply to it: `costEffectsFor`) and the
+ * Deflect of its targets, step by step. Never below 0 (356.6).
+ */
+export function totalCost(
+  state: GameState,
+  item: ChainItem,
+  choices: CostChoices,
+  effects: readonly ContinuousEffect[],
+  context: CostContext,
+): TotalCost {
+  const mine = costEffectsFor(item, effects);
+  const work: Work = {
+    cost: { energy: choices.baseCost.energy, power: [...choices.baseCost.power] },
+    modifiers: [],
+  };
+  applyBaseModifications(work, mine);
+  applyAdditionalCosts(work, mine, choices.optionalPaid ?? [], deflectCosts(state, item, context));
+  applyIncreases(work, mine);
+  applyDiscounts(work, mine);
+  applyTotalModifications(work, mine);
+  // 356.6.
+  return {
+    energy: Math.max(0, work.cost.energy),
+    power: [...work.cost.power],
+    modifiers: work.modifiers,
+  };
+}
+
+/**
+ * The effects whose optional additional cost the player chose to pay in step
+ * 2 (356.2.b): `item.payload.optionalCosts`, when the play recorded them.
+ */
+function optionalPaidOf(item: ChainItem): string[] {
+  const chosen = item.payload.optionalCosts;
+  return Array.isArray(chosen) ? chosen.filter((id): id is string => typeof id === "string") : [];
+}
+
+/**
+ * The built-in cost hook (step 3 of the pipeline, `finalize.ts`): `totalCost`
+ * with the cost modifiers active now.
+ */
+export const costModifiersHook: CostHook = (state, item, cost, env) => {
+  const providers = env.rules?.effectProviders ?? EFFECT_PROVIDERS;
+  const total = totalCost(
+    state,
+    item,
+    { baseCost: cost, optionalPaid: optionalPaidOf(item) },
+    activeEffects(state, env.defs, providers),
+    { defs: env.defs, providers },
+  );
+  return { energy: total.energy, power: total.power };
+};
+
+/* ---------------------------------------------------------------- */
+/*  Non-standard costs (356.7, 357.2)                               */
+/* ---------------------------------------------------------------- */
+
+/** Whether a card may die now; a test or a future "can't die" effect says no. */
+export type CanDie = (state: GameState, id: CardInstanceId) => boolean;
+
+/** By default, anything on the board can die. */
+const ON_BOARD_CAN_DIE: CanDie = (state, id) => isOnBoard(state, id);
+
+/**
+ * `base` that also pays "kill this" (`killSelf`, 203.1): the source dies
+ * (429). When it cannot (it left the board, or `canDie` says no), the cost
+ * cannot be paid (203.3). The rest of the cost goes to `base`.
+ */
+export function withKillSelfCosts(base: CostPayer, canDie: CanDie = ON_BOARD_CAN_DIE): CostPayer {
+  const rest = (cost: CostExpr): CostExpr =>
+    Object.fromEntries(Object.entries(cost).filter(([key]) => key !== "killSelf")) as CostExpr;
+  const killable = (state: GameState, env: StepEnv) => {
+    const source = env.frame.source;
+    return source !== null && isOnBoard(state, source) && canDie(state, source);
+  };
+  return Object.freeze<CostPayer>({
+    canPay: (state, cost, payer, env) =>
+      (!cost.killSelf || killable(state, env)) && base.canPay(state, rest(cost), payer, env),
+    pay: (draft, cost, payer, env) => {
+      if (cost.killSelf) {
+        const source = env.frame.source!;
+        killUnits(
+          draft,
+          [source],
+          { cause: "instruction", attributedTo: source, rules: env.ctx.rules },
+          env.ctx.events,
+        );
+      }
+      return base.pay(draft, rest(cost), payer, env);
+    },
+    ...(base.maxAny ? { maxAny: base.maxAny.bind(base) } : {}),
+  });
+}
+
+/* ---------------------------------------------------------------- */
+/*  Applied costs (204.4)                                           */
+/* ---------------------------------------------------------------- */
+
+export interface AppliedCostContext {
+  readonly defs: CardDefinitionMap;
+  readonly rules: EngineRules;
+  /** Where the payment's events go. */
+  readonly events: GameEvent[];
+  /** The object whose ability applies the cost ("this" in the cost), if any. */
+  readonly source: CardInstanceId | null;
+}
+
+/**
+ * 204.4: `seat` pays `cost`, applied to a game action ("must pay …"), as the
+ * action is performed: through the rules' cost payer, with no chain and no
+ * Priority (204.4.b). Returns whether it was paid: when it cannot be, nothing
+ * changes and the caller does not perform the action (204.4.c). Whether the
+ * player wants to pay is the caller's question.
+ */
+export function payAppliedCost(
+  draft: Draft<GameState>,
+  seat: Seat,
+  cost: CostExpr,
+  { defs, rules, events, source }: AppliedCostContext,
+): boolean {
+  const frame: ExecutorFrame = { source, controller: seat, bindings: {}, targets: {}, modes: [] };
+  const env: StepEnv = {
+    frame,
+    evalCtx: { defs, rules, source, controller: seat, bindings: {} },
+    ctx: { defs, rules, events },
+  };
+  if (!rules.costPayer.canPay(draft as GameState, cost, seat, env)) return false;
+  rules.costPayer.pay(draft, cost, seat, env);
+  return true;
+}

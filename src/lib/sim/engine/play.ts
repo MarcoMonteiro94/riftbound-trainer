@@ -357,11 +357,11 @@ function assertUnitLocation(
 }
 
 /**
- * 356, step 3: the base cost of playing `def` (356.1), never below 0 (356.6).
- * The pipeline's cost hooks modify it. `legalIntents` prices its candidates
+ * 356, step 3: the base cost of playing `def`, its printed cost (356.1, 206),
+ * never below 0 (356.6). The pipeline's cost hooks modify it (`costs.ts`). `legalIntents` prices its candidates
  * with it too.
  */
-export function totalCost(def: CardDefinition): Cost {
+export function printedCost(def: CardDefinition): Cost {
   return { energy: Math.max(0, def.energyCost), power: [...def.powerCost] };
 }
 
@@ -389,8 +389,9 @@ export function prospectiveCost(
     payload: { type },
   };
   try {
-    return totalCostOf(state, item, totalCost(def), rules.finalization, {
+    return totalCostOf(state, item, printedCost(def), rules.finalization, {
       defs,
+      rules,
       reject: (code, message) => {
         throw new IllegalIntentError(code, message, null);
       },
@@ -470,7 +471,7 @@ function playWithAnswers(
   const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
   const request: FinalizationRequest = {
     item: { kind: "card", controller: seat, sourceId: intent.cardId, payload: { type } },
-    baseCost: totalCost(def),
+    baseCost: printedCost(def),
     domains: def.domains,
     answers,
     // 357.1.a, 430.3: the `payWith` Add abilities need no Priority; their

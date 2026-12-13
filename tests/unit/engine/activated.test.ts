@@ -140,10 +140,8 @@ const DEFS: CardDefinitionMap = {
       effect: { kind: "draw", amount: { bound: "paid" } } as Step,
     },
   ]),
-  // "Kill this: Draw 1." The default cost payer cannot pay a kill yet.
-  killGear: gear("killGear", [
-    { id: "draw", kind: "activated", cost: { killSelf: true }, effect: draw1 },
-  ]),
+  // "Spend 99 XP: Draw 1." Nobody has that much XP.
+  xpGear: gear("xpGear", [{ id: "draw", kind: "activated", cost: { spendXp: 99 }, effect: draw1 }]),
   plainSpell: {
     id: "plainSpell",
     name: "plainSpell",
@@ -602,7 +600,7 @@ describe("costs beyond the Rune Pool, and the pipeline's hooks", () => {
   });
 
   it("rejects a part the cost payer cannot pay (403.3)", () => {
-    const { state, ids } = setup([{ defId: "killGear", seat: "p1", zone: "base" }]);
+    const { state, ids } = setup([{ defId: "xpGear", seat: "p1", zone: "base" }]);
     expect(rejection(state, activate(state, "p1", ids[0]!))).toBe("cannot_pay_cost");
   });
 
