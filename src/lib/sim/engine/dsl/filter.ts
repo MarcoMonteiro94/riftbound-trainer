@@ -50,6 +50,8 @@ export interface ObjectFilter {
    * knows it (a legend has no "here"); anywhere else it matches nothing.
    */
   readonly atEventBattlefield?: true;
+  /** At one of the battlefields a previous step bound ("all enemy units at that battlefield"). */
+  readonly at?: BoundRef;
   readonly zone?: FilterZone;
   /** Every tag listed ("Poro", "Equipment"). */
   readonly tags?: readonly string[];

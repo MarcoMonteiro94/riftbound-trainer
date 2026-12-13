@@ -12,6 +12,7 @@ const filterFields = () => ({
   controller: z.enum(["friendly", "enemy"]).optional(),
   location: z.enum(["here", "battlefield", "base"]).optional(),
   atEventBattlefield: z.literal(true).optional(),
+  at: boundRefSchema.optional(),
   zone: z.enum(FILTER_ZONES).optional(),
   tags: z.array(nameSchema).min(1).optional(),
   keyword: z.enum(KEYWORD_IDS).optional(),

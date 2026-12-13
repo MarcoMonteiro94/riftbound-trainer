@@ -1,0 +1,19 @@
+import type { CardScript } from "../schema";
+
+/** "[Action]. Deal 2 to a unit at a battlefield." ([Action] comes from the printed card.) */
+export const INCINERATE: CardScript = {
+  name: "Incinerate",
+  abilities: [],
+  effect: {
+    kind: "sequence",
+    steps: [
+      {
+        kind: "choose",
+        filter: { type: "unit", location: "battlefield" },
+        count: { exact: 1 },
+        bind: "target",
+      },
+      { kind: "deal", target: { bound: "target" }, amount: 2 },
+    ],
+  },
+};

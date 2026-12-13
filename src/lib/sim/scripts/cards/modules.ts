@@ -31,6 +31,14 @@ import { TRIFARIAN_WAR_CAMP } from "./trifarian-war-camp";
 import { GROVE_OF_THE_GOD_WILLOW } from "./grove-of-the-god-willow";
 import { ALTAR_TO_UNITY } from "./altar-to-unity";
 import { NAVORI_FIGHTING_PIT } from "./navori-fighting-pit";
+import { INCINERATE } from "./incinerate";
+import { DISINTEGRATE } from "./disintegrate";
+import { FIRESTORM } from "./firestorm";
+import { GUST } from "./gust";
+import { FLASH } from "./flash";
+import { MORBID_RETURN } from "./morbid-return";
+import { BACK_TO_BACK } from "./back-to-back";
+import { DECISIVE_STRIKE } from "./decisive-strike";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -66,4 +74,12 @@ export const CARD_SCRIPT_MODULES = [
   GROVE_OF_THE_GOD_WILLOW,
   ALTAR_TO_UNITY,
   NAVORI_FIGHTING_PIT,
+  INCINERATE,
+  DISINTEGRATE,
+  FIRESTORM,
+  GUST,
+  FLASH,
+  MORBID_RETURN,
+  BACK_TO_BACK,
+  DECISIVE_STRIKE,
 ];
