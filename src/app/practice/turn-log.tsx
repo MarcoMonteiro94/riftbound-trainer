@@ -51,9 +51,14 @@ export function lastBotAction(
 
 /** What the bot itself did in `action`; the turn change it caused is not its action. */
 export function botActionText(action: LoggedAction | null, bot: Seat): string | undefined {
-  const shown = action?.lines.filter((l) => !l.minor) ?? [];
-  const own = shown.filter((l) => l.kind !== "turnStarted" && l.seat === bot);
-  return (own.length > 0 ? own : shown).at(-1)?.text;
+  if (!action) return undefined;
+  if (action.lines.some((line) => line.kind === "turnStarted" && line.seat !== bot)) {
+    return "Ended the turn";
+  }
+  return action.lines.findLast(
+    (line) =>
+      !line.minor && line.kind !== "turnStarted" && (line.seat === bot || line.seat === null),
+  )?.text;
 }
 
 /** A card the player is pointing at in the log. */

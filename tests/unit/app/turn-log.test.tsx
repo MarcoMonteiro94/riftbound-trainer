@@ -183,7 +183,7 @@ it("toasts the bot's new line, then hides it after a few seconds", () => {
     c.dispatch(intent!);
   });
   const toast = container.querySelector('[data-testid="log-toast"]');
-  expect(toast).not.toBeNull();
+  expect(toast?.textContent).toBe("Bot Ended the turn");
   act(() => {
     vi.advanceTimersByTime(TOAST_MS + 10);
   });
