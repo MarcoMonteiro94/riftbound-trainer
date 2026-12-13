@@ -2,8 +2,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { CardTile } from "@/components/cards";
-import { findCatalogCard } from "@/lib/sim/cards";
+import { CardTile, DomainGlyph } from "@/components/cards";
+import { DOMAINS } from "@/lib/sim/engine";
+import { findCatalogCard, setName } from "@/lib/sim/cards";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,5 +31,40 @@ describe("CardTile", () => {
     expect(el.querySelector('[aria-label="Might"]')).not.toBeNull();
     expect(el.textContent).not.toContain(":rb_");
     expect(el.querySelector('[data-testid="card-might"]')).not.toBeNull();
+  });
+
+  it("draws Rune symbols as icons with a name, one shape per domain", () => {
+    const card = findCatalogCard("Akali - Deadly Weapon")!;
+    const el = document.createElement("div");
+    act(() => createRoot(el).render(<CardTile card={card} />));
+    const rune = el.querySelector('[aria-label="Fury Rune"]');
+    expect(rune?.querySelector("svg")).not.toBeNull();
+    expect(el.querySelector('[aria-label="Might"] svg')).not.toBeNull();
+    // The tile no longer leans on text glyphs.
+    expect(el.textContent).not.toMatch(/[⚔◆↷▸]/);
+  });
+
+  it("gives every domain its own silhouette", () => {
+    const shapes = new Set<string>();
+    for (const domain of DOMAINS) {
+      const el = document.createElement("div");
+      act(() => createRoot(el).render(<DomainGlyph domain={domain} />));
+      shapes.add(el.querySelector("path")!.getAttribute("d")!);
+    }
+    expect(shapes.size).toBe(DOMAINS.length);
+  });
+
+  it("shows the full set names only when asked", () => {
+    const card = findCatalogCard("Incinerate")!;
+    const plain = document.createElement("div");
+    const withSets = document.createElement("div");
+    act(() => createRoot(plain).render(<CardTile card={card} />));
+    act(() => createRoot(withSets).render(<CardTile card={card} showSets />));
+    expect(plain.querySelector('[data-testid="card-sets"]')).toBeNull();
+    const text = withSets.querySelector('[data-testid="card-sets"]')?.textContent ?? "";
+    for (const print of card.prints) {
+      expect(text).toContain(setName(print.set));
+      expect(setName(print.set)).not.toBe(print.set);
+    }
   });
 });

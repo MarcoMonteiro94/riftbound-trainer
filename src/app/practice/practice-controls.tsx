@@ -61,6 +61,13 @@ type CopyState =
   | { readonly kind: "copied" }
   | { readonly kind: "failed"; readonly link: string };
 
+/** "Annie - Fiery · 40 cards": what a saved deck is, under its name in the selector. */
+function savedDeckSummary(deck: SavedPracticeDeck): string {
+  const { legend, champion, mainDeck } = deck.list;
+  const name = (id: string) => deck.defs[id]?.name ?? id;
+  return `${name(legend)} · ${name(champion)} · ${mainDeck.length + 1} cards`;
+}
+
 export function PracticeControls({
   seat,
   vs = "hotseat",
@@ -171,9 +178,11 @@ export function PracticeControls({
       {seeded && onDecksChange ? (
         <div className={styles.decks}>
           {(["p1", "p2"] as const).map((side) => {
+            const selectId = `practice-deck-${side}`;
             const selected = seeded.savedDecks?.find(({ id }) => id === seeded.decks[side]);
             const count = selected?.unscriptedCount ?? 0;
-            const selectId = `practice-deck-${side}`;
+            const summary = selected ? savedDeckSummary(selected) : null;
+            const summaryId = `${selectId}-summary`;
             const warningId = `${selectId}-warning`;
             return (
               <div key={side} className={styles.field}>
@@ -184,7 +193,11 @@ export function PracticeControls({
                   id={selectId}
                   className={styles.select}
                   value={seeded.decks[side]}
-                  aria-describedby={count > 0 ? warningId : undefined}
+                  aria-describedby={
+                    [summary ? summaryId : null, count > 0 ? warningId : null]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
                   onChange={(event) =>
                     onDecksChange({ ...seeded.decks, [side]: event.target.value })
                   }
@@ -206,6 +219,11 @@ export function PracticeControls({
                     </optgroup>
                   ) : null}
                 </select>
+                {summary && (
+                  <p className={styles.deckSummary} id={summaryId} data-testid="deck-summary">
+                    {summary}
+                  </p>
+                )}
                 {count > 0 && (
                   <p className={styles.warning} id={warningId}>
                     {count === 1

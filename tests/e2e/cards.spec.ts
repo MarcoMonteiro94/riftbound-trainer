@@ -28,21 +28,26 @@ test("searching Incinerate shows the card with cost and text", async ({ page }) 
 test("Fury + spell only shows Fury spells", async ({ page }) => {
   await page.goto("/cards");
   await page.getByRole("button", { name: "Fury" }).click();
+  // Each filter commits against the URL it last saw: let the first one land.
+  await expect(page).toHaveURL(/domain=fury/);
   await page.getByLabel("Type").selectOption("spell");
   await expect(page).toHaveURL(/domain=fury/);
   await expect(page).toHaveURL(/type=spell/);
   await expect(tiles(page).first()).toBeVisible();
-  const sample = await tiles(page).evaluateAll((els) =>
-    els.map((el) => ({
-      type: el.getAttribute("data-card-type"),
-      domains: el.getAttribute("data-card-domains"),
-    })),
-  );
-  expect(sample.length).toBeGreaterThan(5);
-  for (const card of sample) {
-    expect(card.type).toBe("spell");
-    expect(card.domains).toContain("fury");
-  }
+  // The URL changes before the grid re-renders: poll until every tile matches.
+  await expect
+    .poll(async () => {
+      const sample = await tiles(page).evaluateAll((els) =>
+        els.map((el) => ({
+          type: el.getAttribute("data-card-type"),
+          domains: el.getAttribute("data-card-domains") ?? "",
+        })),
+      );
+      return (
+        sample.length > 5 && sample.every((c) => c.type === "spell" && c.domains.includes("fury"))
+      );
+    })
+    .toBe(true);
 });
 
 test("reloading with filters in the URL keeps them", async ({ page }) => {
@@ -83,4 +88,24 @@ test("/cards has no horizontal scroll", async ({ page }) => {
   await page.goto("/cards?q=a&domain=fury,calm,mind,body,chaos,order&cost=0,1,2,3,4,5,6,7");
   await expect(page.getByTestId("result-count")).toBeVisible();
   await noHorizontalScroll(page);
+});
+
+test("the Set menu spells out set names", async ({ page }) => {
+  await page.goto("/cards");
+  const options = page.getByLabel("Set").locator("option");
+  await expect(options.filter({ hasText: "Origins (OGN)" })).toHaveCount(1);
+  await page.getByLabel("Set").selectOption({ label: "Origins (OGN)" });
+  await expect(page).toHaveURL(/set=OGN/);
+  await expect(tiles(page).first().getByTestId("card-sets")).toContainText("Origins");
+});
+
+test("rules symbols and domains are icons with a name", async ({ page }) => {
+  await page.goto("/cards?q=Akali");
+  const tile = tiles(page).filter({ hasText: "Akali - Deadly Weapon" });
+  await expect(tile).toHaveCount(1);
+  await expect(tile.getByRole("img", { name: "Fury Rune" }).first().locator("svg")).toBeVisible();
+  await expect(tile.getByRole("img", { name: "Might" }).first().locator("svg")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fury" }).locator("svg")).toBeVisible();
+  if (process.env.PRACTICE_SCREENSHOTS)
+    await tile.screenshot({ path: test.info().outputPath("tile.png"), scale: "css" });
 });
