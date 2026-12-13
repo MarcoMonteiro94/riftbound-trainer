@@ -224,7 +224,10 @@ export function moveCard(
 
   // Take the card out of where it is.
   if (from.zone === "chain") {
-    // 319.1/319.5 apply even when an effect removes the card before resolution.
+    // The card leaving the chain takes its item with it, which marks the
+    // Cleanups of 319.5 and, when the chain empties, 319.1, also when an
+    // effect takes it off outside its resolution (Counter, 426). Priority and
+    // Focus (346) stay the chain's job (`chain.ts`).
     const items = draft.chain.items;
     items.splice(
       items.findIndex((item) => item.kind === "card" && item.sourceId === id),
