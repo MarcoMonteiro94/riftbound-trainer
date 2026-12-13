@@ -87,7 +87,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/app/tokens.css`: design tokens (CSS variables); contrato testado em `tests/unit/design/design-tokens.test.ts`.
 - `src/app/practice/`: rota de prática: `practice-session.tsx` (sessão), `match-table.tsx`, `match-lifecycle.tsx`, `practice-controls.tsx`, `practice-params.ts` (query params).
 - `src/components/table/`: mesa (`Table.tsx`, `PlayTable.tsx`, `PlayerArea.tsx`, `Battlefield.tsx`, `Card.tsx`, `ChainPanel.tsx`, `CombatDamagePanel.tsx`, `DecisionHost.tsx` com os painéis de decisão por kind); `index.ts` reexporta.
-- `src/lib/db/`: `schema.ts` (Drizzle) e `index.ts`; migrations em `supabase/migrations/`.
+- `src/lib/db/`: `schema.ts` (Drizzle: `decks`, `deck_cards`) e `index.ts`; migrations em `supabase/migrations/`; testes de banco em `tests/db/` (`pnpm test:db`, precisa de `DATABASE_URL`).
 
 ## Testes, fixtures, cenários
 

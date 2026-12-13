@@ -68,6 +68,10 @@ as divergências sem override).
 - `tests/unit/` (Vitest, ambiente node; use `// @vitest-environment jsdom` onde precisar de DOM),
   `tests/e2e/` (Playwright contra o build de produção na porta 3100).
 
+## Banco
+
+`pnpm test:db` roda os testes de integração (`tests/db/`, `vitest.db.config.ts`) contra `DATABASE_URL`: cada execução cria um banco novo, aplica `supabase/migrations` do zero e o descarta. `pnpm test` não usa banco. O CI tem o job `test-db` com service `postgres`.
+
 ## Antes de entregar
 
 `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`. O CI
