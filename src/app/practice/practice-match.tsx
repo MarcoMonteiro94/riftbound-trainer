@@ -27,7 +27,7 @@ export function PracticeMatch() {
   // controller; anything else (a hash change, a re-render) keeps the match.
   const key =
     params.kind === "seed"
-      ? `seed:${params.seed}:${params.decks?.p1}:${params.decks?.p2}`
+      ? `seed:${params.seed}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p2}`
       : `scenario:${params.id}`;
   return <PracticeTable key={key} setup={params} prefs={prefs} onPrefsChange={setPrefs} />;
 }

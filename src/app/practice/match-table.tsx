@@ -152,7 +152,8 @@ function MatchHeader({
       <span className={styles.seat} data-testid="active-seat">
         {SEAT_NAMES[seat]}
       </span>
-      <ConcedeControl seat={seat} />
+      {/* Keyed by seat: a confirmation never carries over to the other player. */}
+      <ConcedeControl key={seat} seat={seat} />
     </header>
   );
 }
