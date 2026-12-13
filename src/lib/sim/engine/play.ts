@@ -82,6 +82,15 @@ import {
 import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
 import { locateCard, moveCard } from "./zones";
 import { perform, type ExecutedEvent } from "./replacement";
+import {
+  acceleratedEntry,
+  acceleratePaid,
+  chooseOptionalKeywords,
+  hasOptionalChoices,
+  paidWithKeywords,
+  REMAKE_CHOICES,
+  repeatsPaid,
+} from "./optional-keywords";
 
 /* ---------------------------------------------------------------- */
 /*  Timing (152–155, 159.2, 310.1.a)                                */
@@ -147,11 +156,16 @@ interface PlayUnitPayload extends TokenPlayModifiers {
   readonly location: Location;
 }
 
-/** 359.2.c: the unit leaves the chain and enters its Location exhausted (191: its player controls it). */
+/**
+ * 359.2.c: the unit leaves the chain and enters its Location exhausted (191:
+ * its player controls it). One that paid for [Accelerate] first creates the
+ * replacement that makes it enter ready (805.6).
+ */
 const unitHandler: ChainItemHandler = {
   resolvesImmediately: () => true,
   resolve: (draft, item, ctx) => {
     const payload = item.payload as unknown as PlayUnitPayload;
+    if (acceleratePaid(item)) acceleratedEntry(draft, item, ctx);
     const entered = perform(
       draft,
       {
@@ -245,7 +259,12 @@ export const runSpellScript: SpellResolver = (draft, item, ctx) => {
   const def = definitionOf(ctx, card.defId);
   if (def.effect === undefined) return;
   const frame = revalidateTargets(draft as GameState, frameOfItem(item), def.effect, ctx);
-  runSteps(draft, frame, [def.effect], ctx);
+  // 820.1.d: each [Repeat] paid executes the instructions again, its choices made again (820.2).
+  const again: Step[] = Array.from({ length: repeatsPaid(item) }, () => [
+    { kind: REMAKE_CHOICES } as Step,
+    def.effect!,
+  ]).flat();
+  runSteps(draft, frame, [def.effect, ...again], ctx);
 };
 
 export const PLAY_ABILITY = "playAbility";
@@ -669,9 +688,22 @@ function playWithAnswers(
     domains: def.domains,
     answers,
     // 357.1.a, 430.3: the `payWith` Add abilities need no Priority; their
-    // timing is read before the card went on the chain.
-    prepay: (d) => activatePayWith(d, seat, intent.payWith ?? [], timing, { defs, rules, reject }),
-    choose: chooseLocation(def, seat, intent.location, defs, rules),
+    // timing is read before the card went on the chain. With an optional
+    // additional cost taken, the `decide` that said "yes" already paid the
+    // total (`optional-keywords.ts`), so they are not used.
+    prepay: (d) => {
+      // The item just put on the chain (354) is the last one.
+      const pending = d.chain.items.at(-1);
+      const payWith = paidWithKeywords(pending as ChainItem | undefined)
+        ? []
+        : (intent.payWith ?? []);
+      return activatePayWith(d, seat, payWith, timing, { defs, rules, reject });
+    },
+    // 355.1.a: the optional keywords' yes/no, after the Location.
+    choose: (d, item, env) => {
+      chooseLocation(def, seat, intent.location, defs, rules)(d, item, env);
+      chooseOptionalKeywords(def, printedCost(def))(d, item, env);
+    },
     // 358: the Location must still be valid after paying (355.2); an Ambush
     // battlefield with no unit of the player left is not (822.3).
     checkLegal: (d, chained) => {
@@ -696,7 +728,8 @@ function playWithAnswers(
     request,
     rules.finalization,
     env,
-    choosesWhilePlayed(def.effect),
+    choosesWhilePlayed(def.effect) ||
+      hasOptionalChoices(draft as GameState, defs, intent.cardId, rules.effectProviders),
     {
       continuation: PLAY_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,

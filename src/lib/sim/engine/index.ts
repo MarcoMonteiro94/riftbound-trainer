@@ -34,6 +34,7 @@ export * from "./play";
 export { HIDE_COST } from "./hide";
 export * from "./finalize";
 export * from "./costs";
+export * from "./optional-keywords";
 export * from "./rules";
 export * from "./dsl";
 export * from "./decisions";

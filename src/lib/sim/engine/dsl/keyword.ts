@@ -4,6 +4,7 @@
 
 import type { Ability } from "./ability";
 import type { CostExpr } from "./cost";
+import type { ObjectFilter } from "./filter";
 
 /** The 28 keywords of the Core Rules, in rule order (805–832). */
 export const KEYWORD_IDS = [
@@ -40,6 +41,23 @@ export const KEYWORD_IDS = [
 export type KeywordId = (typeof KEYWORD_IDS)[number];
 
 /**
+ * What a [Show Off] asks for (832.1.c): "reveal [Object] from your hand and/or
+ * pick [Object] from among friendly game objects", as the card is played.
+ * `filter` says which objects (the engine adds the zones: the hand and the
+ * board, always friendly); `count` how many; `distinctNames`, "with different
+ * names". The objects chosen are bound as `showedOff` for the linked effect
+ * (832.1.c.1).
+ */
+export interface ShowOffSpec {
+  readonly filter: ObjectFilter;
+  readonly count: number;
+  readonly distinctNames?: true;
+}
+
+/** The binding of the objects a [Show Off] chose, for its linked effect (832.1.c.1). */
+export const SHOW_OFF_BINDING = "showedOff";
+
+/**
  * One keyword on a card or ability. `value` is its number ("[Assault 2]",
  * "[Level 6]") or its cost ("[Equip] [1]", "[Repeat] [2]", a Flow cost).
  * `ability` is the dependent ability of a Dependent Keyword (727.1: "[Legion][>]
@@ -51,4 +69,6 @@ export interface KeywordInstance {
   readonly ability?: Ability;
   /** Other Base Costs for Empower (204.1.b). */
   readonly alternativeCosts?: readonly CostExpr[];
+  /** What [Show Off] reveals or picks (832.1.c). */
+  readonly showOff?: ShowOffSpec;
 }

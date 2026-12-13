@@ -27,7 +27,13 @@ import type { CardInstanceId, ChainItem, ChainItemId, DecisionValue, GameState }
 import { moveCard } from "../../zones";
 import type { BoundRef } from "../amount";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
-import { recordNewTargets, remadeSpecs, remakeOptions, targetRequest } from "../targets";
+import {
+  recordNewTargets,
+  remadeSpecs,
+  remakeOptions,
+  targetedEvent,
+  targetRequest,
+} from "../targets";
 
 /** 426.3: "Counter [a spell or ability on the chain]", chosen as a target. */
 export interface CounterStep {
@@ -43,10 +49,20 @@ export interface NewChoicesStep {
   readonly bind?: string;
 }
 
+/**
+ * 820.2: the additional execution of a [Repeat] starts by making the spell's
+ * choices again. The engine puts it between two executions of the spell's
+ * effect (`runSpellScript`); no script writes it.
+ */
+export interface RemakeChoicesStep {
+  readonly kind: "remakeChoices";
+}
+
 declare module "../step" {
   interface StepKinds {
     counter: CounterStep;
     newChoices: NewChoicesStep;
+    remakeChoices: RemakeChoicesStep;
   }
 }
 
@@ -162,7 +178,73 @@ const newChoicesHandler: StepHandler<NewChoicesStep> = {
   },
 };
 
+/** What `remakeChoices` keeps between the questions it asks. */
+interface RemakeMemo {
+  readonly index: number;
+  readonly chosen: Readonly<Record<string, CardInstanceId[]>>;
+}
+
+/** The item resolving now: the spell whose [Repeat] runs again. */
+function resolvingItem(state: GameState): ChainItem | undefined {
+  return state.chain.items.find((candidate) => candidate.id === state.chain.resolvingItem);
+}
+
+/**
+ * Ask the choice `index` of the resolving item's targets, or give them all
+ * once every one is made again (820.2, 753.1). A choice that cannot be made
+ * leaves the execution without targets: its instructions act on nothing
+ * (359.3.e.6).
+ */
+function remakeOwn(
+  state: GameState,
+  item: ChainItem,
+  index: number,
+  chosen: Record<string, CardInstanceId[]>,
+  env: StepEnv,
+): StepOutcome {
+  const specs = remadeSpecs(state, item, env.ctx.defs);
+  for (let at = index; at < specs.length; at += 1) {
+    const spec = specs[at]!;
+    const options = remakeOptions(state, item, specs, at, chosen, env.ctx);
+    if (options === null) {
+      chosen[spec.bind] = [];
+      continue;
+    }
+    const request = targetRequest(spec, options);
+    if (request.max > 0) {
+      const memo: RemakeMemo = { index: at, chosen };
+      return { ask: request, seat: item.controller, memo: memo as unknown as DecisionValue };
+    }
+    chosen[spec.bind] = [];
+  }
+  for (const spec of specs) {
+    const targets = chosen[spec.bind] ?? [];
+    chosen[spec.bind] = targets;
+    if (targets.length > 0) env.ctx.events.push(targetedEvent(item, targets));
+  }
+  return { did: false, value: [], retarget: chosen };
+}
+
+const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
+  run(draft, _step, env): StepOutcome {
+    const state = draft as GameState;
+    const item = resolvingItem(state);
+    if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
+    return remakeOwn(state, item, 0, {}, env);
+  },
+  resume(draft, _step, answer, env, memo): StepOutcome {
+    const state = draft as GameState;
+    const item = resolvingItem(state);
+    if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
+    const saved = memo as unknown as RemakeMemo;
+    const specs = remadeSpecs(state, item, env.ctx.defs);
+    const chosen = { ...saved.chosen, [specs[saved.index]!.bind]: answer as CardInstanceId[] };
+    return remakeOwn(state, item, saved.index + 1, chosen, env);
+  },
+};
+
 export const CHAIN_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   counter: counterHandler as StepHandler,
   newChoices: newChoicesHandler as StepHandler,
+  remakeChoices: remakeChoicesHandler as StepHandler,
 });

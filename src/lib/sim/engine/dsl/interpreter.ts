@@ -109,6 +109,12 @@ export type StepOutcome =
       readonly value?: BoundValue;
       /** A division of an amount among objects (355.14.e), kept in `frame.splits[bind]`. */
       readonly split?: Readonly<Record<string, number>>;
+      /**
+       * New targets for the effect's `choose`/`split` steps (820.2: a [Repeat]
+       * makes its choices again): they replace `frame.targets`, and what was
+       * invalid is valid again.
+       */
+      readonly retarget?: Readonly<Record<string, readonly CardInstanceId[]>>;
     }
   | {
       readonly ask: DecisionRequest;
@@ -398,6 +404,12 @@ function settle(
     outcome = resumeAction(draft, run, step, [], memo, ctx);
   }
   run.did = outcome.did;
+  if (outcome.retarget !== undefined) {
+    run.frame.targets = Object.fromEntries(
+      Object.entries(outcome.retarget).map(([bind, ids]) => [bind, [...ids]]),
+    );
+    delete run.frame.invalid;
+  }
   if (step.bind !== undefined) {
     // An impossible or partial step still binds what it did (359.3.e.11).
     run.frame.bindings[step.bind] = copyValue(outcome.value ?? []);

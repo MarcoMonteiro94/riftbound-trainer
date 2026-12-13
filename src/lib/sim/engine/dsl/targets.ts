@@ -281,7 +281,7 @@ function tooFew(spec: TargetSpec, options: readonly CardInstanceId[]): boolean {
   );
 }
 
-function targetedEvent(item: ChainItem, targets: readonly CardInstanceId[]): GameEvent {
+export function targetedEvent(item: ChainItem, targets: readonly CardInstanceId[]): GameEvent {
   return {
     kind: "targeted",
     seat: item.controller,

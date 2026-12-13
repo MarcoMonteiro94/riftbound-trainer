@@ -40,6 +40,13 @@ function powerName(symbol: PowerSymbol, domains: readonly Domain[]): string {
 const joinAnd = (parts: readonly string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
+/** The keywords whose optional choice is a `yesNo` while playing a card (355.1.a). */
+const KEYWORD_NAMES: Readonly<Record<string, string | undefined>> = {
+  accelerate: "Accelerate",
+  repeat: "Repeat",
+  showOff: "Show Off",
+};
+
 /** The question of a `yesNo` ("you may"), naming the cost a "yes" pays when there is one. */
 export function yesNoQuestion(decision: PendingDecision): string {
   if (decision.params.replacement === true) {
@@ -48,8 +55,9 @@ export function yesNoQuestion(decision: PendingDecision): string {
       ? `Apply the replacement effect from ${source}?`
       : "Apply the replacement effect?";
   }
+  const keyword = KEYWORD_NAMES[String(decision.params.keyword)];
   const paid = paidCostOf(decision);
-  if (paid === null) return "Use this optional effect?";
+  if (paid === null) return keyword === undefined ? "Use this optional effect?" : `Use ${keyword}?`;
   const parts: string[] = [];
   if (paid.cost.energy > 0) parts.push(`${paid.cost.energy} Energy`);
   const counts = new Map<string, number>();
@@ -59,6 +67,8 @@ export function yesNoQuestion(decision: PendingDecision): string {
   }
   for (const [name, count] of counts) parts.push(`${count} ${name}`);
   if (parts.length === 0) return "Use this optional effect?";
+  // The cost of a keyword's choice is the total of the play, with its additional cost.
+  if (keyword !== undefined) return `Pay ${joinAnd(parts)} in total to use ${keyword}?`;
   return `Pay ${joinAnd(parts)} to use this optional effect?`;
 }
 

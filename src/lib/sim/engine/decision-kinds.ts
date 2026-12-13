@@ -40,9 +40,12 @@ import {
   type DecisionKind,
   type ResumeContext,
 } from "./decisions";
+import type { KeywordId } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
 import {
   DOMAINS,
+  type CardDefinitionMap,
+  type CardInstanceId,
   type Cost,
   type DecisionData,
   type DecisionOption,
@@ -113,14 +116,22 @@ function distinctOptions(decision: PendingDecision, answer: readonly string[]): 
   );
 }
 
-/** The `size`-combinations of `items`, in order, at most `limit` of them. */
-function combinations<T>(items: readonly T[], size: number, limit: number): T[][] {
+/**
+ * The `size`-combinations of `items`, in order, at most `limit` of them; only
+ * those `accept` takes (every one by default).
+ */
+function combinations<T>(
+  items: readonly T[],
+  size: number,
+  limit: number,
+  accept: (pick: readonly T[]) => boolean = () => true,
+): T[][] {
   const out: T[][] = [];
   const pick: T[] = [];
   const walk = (start: number): void => {
     if (out.length >= limit) return;
     if (pick.length === size) {
-      out.push([...pick]);
+      if (accept(pick)) out.push([...pick]);
       return;
     }
     for (let i = start; i <= items.length - (size - pick.length); i += 1) {
@@ -185,6 +196,27 @@ export const yesNo: DecisionKind<boolean> = Object.freeze<DecisionKind<boolean>>
 /*  chooseObjects (355.16–355.17, 403.4.b)                          */
 /* ---------------------------------------------------------------- */
 
+/**
+ * Whether the cards `ids` all have different names ([Show Off], 832). The
+ * names are read from the definitions, so the options never carry them (the
+ * params of a decision are public).
+ */
+export function haveDistinctNames(
+  state: GameState,
+  defs: CardDefinitionMap,
+  ids: readonly string[],
+): boolean {
+  const names = new Set<string>();
+  for (const id of ids) {
+    const card = Object.hasOwn(state.cards, id) ? state.cards[id as CardInstanceId] : undefined;
+    const def =
+      card !== undefined && Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
+    if (def === undefined || names.has(def.name)) return false;
+    names.add(def.name);
+  }
+  return true;
+}
+
 const idsSchema = z.array(z.string());
 
 /** `min` and `max` of a `chooseObjects`, with `max` capped at the number of options. */
@@ -219,12 +251,22 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
     if (max === 0) return [];
     return min === options.length ? (stringOptions(decision) as string[]) : undefined;
   },
-  candidates: (_state, decision) => {
+  candidates: (state, decision, defs) => {
     const { min, max } = objectBounds(decision);
+    // "With different names" (`distinctNames`): only the sets the play would accept.
+    const accept =
+      decision.params.distinctNames === true && defs !== undefined
+        ? (pick: readonly string[]) => haveDistinctNames(state, defs, pick)
+        : undefined;
     const out: string[][] = [];
     for (let size = min; size <= max && out.length < MAX_DECISION_CANDIDATES; size += 1) {
       out.push(
-        ...combinations(stringOptions(decision), size, MAX_DECISION_CANDIDATES - out.length),
+        ...combinations(
+          stringOptions(decision),
+          size,
+          MAX_DECISION_CANDIDATES - out.length,
+          accept,
+        ),
       );
     }
     return out;
@@ -465,12 +507,16 @@ export type DecisionRequest =
        */
       readonly pays?: PaidCost;
       readonly replacement?: { readonly source: string | null };
+      /** The keyword whose optional choice this is ([Accelerate], [Repeat], [Show Off]). */
+      readonly keyword?: KeywordId;
     }
   | {
       readonly kind: "chooseObjects";
       readonly options: readonly string[];
       readonly min: number;
       readonly max: number;
+      /** The objects chosen must all have different names ([Show Off]). */
+      readonly distinctNames?: true;
     }
   | {
       readonly kind: "chooseMode";
@@ -508,10 +554,18 @@ function optionsAndParams(request: DecisionRequest): {
             cost: { energy: request.pays.cost.energy, power: [...request.pays.cost.power] },
             domains: [...request.pays.domains],
           }),
+          ...(request.keyword && { keyword: request.keyword }),
         },
       };
     case "chooseObjects":
-      return { options: [...request.options], params: { min: request.min, max: request.max } };
+      return {
+        options: [...request.options],
+        params: {
+          min: request.min,
+          max: request.max,
+          ...(request.distinctNames ? { distinctNames: true } : {}),
+        },
+      };
     case "chooseMode":
       return {
         options: [...request.modes],

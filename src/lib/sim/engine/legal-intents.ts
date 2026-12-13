@@ -82,7 +82,7 @@ function decideCandidates(
   const decision = state.pendingDecision;
   if (decision === null || decision.seat !== seat) return [];
   const kind = decisionKind(decision.kind, rules);
-  const answers = kind.candidates ? kind.candidates(state, decision) : decision.options;
+  const answers = kind.candidates ? kind.candidates(state, decision, defs) : decision.options;
   const paid = paidCostOf(decision);
   return answers.flatMap((answer): IntentInput[] => {
     const intent = { type: "decide" as const, seat, decisionId: decision.id, answer };

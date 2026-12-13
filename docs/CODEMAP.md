@@ -45,6 +45,7 @@ Turno, chain e combate
 - `turn.ts`: máquina de estados do turno; `cleanup.ts`: Cleanups e Tasks.
 - `chain.ts`, `play.ts`, `costs.ts`, `payment.ts`, `finalize.ts`: Chain/Priority, jogar cartas, custos e pagamento.
 - `hide.ts`: Hide e Hidden (811): paga [A] e põe a carta na Facedown Zone; jogar dela (ignorando o custo base) é do `playCard`.
+- `optional-keywords.ts`: Accelerate, Repeat e Show Off (escolha yesNo no passo 2, custo adicional opcional, entrada pronta, nova execução, binding `showedOff`).
 - `runes.ts`, `rune-abilities.ts`: runas, Rune Pool, habilidades Add.
 - `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
 - `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.
@@ -97,6 +98,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 ## Testes, fixtures, cenários
 
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
+- `tests/unit/engine/optional-keywords.test.ts`: Accelerate, Repeat e Show Off com os intents reais (usa `tests/unit/scripts/harness.ts`).
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.
 - `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
