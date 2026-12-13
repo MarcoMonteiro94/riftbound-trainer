@@ -103,6 +103,10 @@ export interface CardDefinition {
   readonly effect?: Step;
   /** The card's abilities, from its script (360–362). */
   readonly abilities?: readonly Ability[];
+  /** 136: appended to the Top-Most Card's Rules Text while Attached. */
+  readonly effectText?: readonly Ability[];
+  /** 137: added to the Top-Most Card's Might while Attached. */
+  readonly mightBonus?: number;
   /** The card's own keywords (135.2, 805–832). */
   readonly keywords?: readonly KeywordInstance[];
 }
@@ -118,6 +122,8 @@ export interface CardInstance {
   readonly owner: Seat;
   readonly controller: Seat;
   readonly exhausted: boolean;
+  readonly attachedTo?: CardInstanceId;
+  readonly attachments?: readonly CardInstanceId[];
   /** Tokens can be played but do not count as cards (185, 812.1.c). */
   readonly token?: true;
   /** Damage marked on it (142.4); 0 off the board. */
@@ -227,7 +233,7 @@ export interface BattlefieldState {
   readonly units: readonly CardInstanceId[];
   /**
    * Non-unit permanents at this battlefield (gear, or runes if an effect puts
-   * one there). Nothing is attached yet, so Cleanup step 5 recalls them all
+   * one there). Cleanup step 5 recalls unattached gear without Deploy
    * (323.6, 459.1).
    */
   readonly gear: readonly CardInstanceId[];

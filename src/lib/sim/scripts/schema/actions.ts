@@ -1,4 +1,5 @@
-import type { z } from "zod";
+import { z } from "zod";
+import { boundRefSchema } from "./primitives";
 
 import { CHAIN_STEP_SCHEMAS } from "./steps/chain";
 import { DELAYED_STEP_SCHEMAS } from "./steps/delayed";
@@ -6,6 +7,8 @@ import { RESOURCE_STEP_SCHEMAS } from "./steps/resources";
 import { STATUS_STEP_SCHEMAS } from "./steps/status";
 import { ZONE_STEP_SCHEMAS } from "./steps/zones";
 import { TARGET_STEP_SCHEMAS } from "./steps/targets";
+
+const attachmentRef = z.union([z.literal("self"), boundRefSchema]);
 
 /**
  * Schemas of the action steps (draw, kill, buff…). Each issue that adds an
@@ -19,4 +22,7 @@ export const ACTION_STEP_SCHEMAS = [
   ...RESOURCE_STEP_SCHEMAS,
   ...CHAIN_STEP_SCHEMAS,
   ...DELAYED_STEP_SCHEMAS,
+  z.strictObject({ kind: z.literal("attach"), card: attachmentRef, to: attachmentRef }),
+  z.strictObject({ kind: z.literal("detach"), card: attachmentRef }),
+  z.strictObject({ kind: z.literal("weaponmaster"), card: boundRefSchema }),
 ] as const satisfies readonly z.ZodObject[];

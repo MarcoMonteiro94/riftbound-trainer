@@ -50,6 +50,7 @@ import {
   type Seat,
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
+import { attachedAbilities } from "./equipment";
 import type { AbilityZone, PassiveAbility } from "./ability";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { EffectSpec } from "./effect";
@@ -85,16 +86,14 @@ export function markAbilityUsed(
   draft.abilityUses[key] = abilityUses(draft as GameState, sourceId, abilityId) + 1;
 }
 
-/**
- * 720–725, 135.4: whether `objectId`'s rules text is Inactive, so it makes no
- * effect. The text of an attached card is Inactive (135.4); nothing can be
- * attached yet (the Equipment issue adds it), so no object is Inactive.
- */
-export function isInactive(state: GameState, objectId: CardInstanceId): boolean {
-  // Attachment (Equipment) is not modelled yet, so nothing is attached.
-  void state;
-  void objectId;
-  return false;
+/** 135.4, 724: Attached Rules Text and unattached Effect Text are Inactive. */
+export function isInactive(
+  state: GameState,
+  objectId: CardInstanceId,
+  text: "rules" | "effect" = "rules",
+): boolean {
+  const attached = state.cards[objectId]?.attachedTo !== undefined;
+  return text === "rules" ? attached : !attached;
 }
 
 /** A permanent at a Location, a legend in the Legend Zone, a battlefield in play (107). */
@@ -131,7 +130,12 @@ export function worksInZone(where: CardLocation, zone: AbilityZone = "board"): b
 function changesOwnCost(ability: PassiveAbility): boolean {
   return (
     ability.effects.length > 0 &&
-    ability.effects.every((effect) => effect.affects === "self" && effect.op.kind === "modifyCost")
+    ability.effects.every(
+      (effect) =>
+        effect.affects === "self" &&
+        effect.op.kind === "modifyCost" &&
+        effect.op.appliesTo === undefined,
+    )
   );
 }
 
@@ -190,14 +194,32 @@ const pad = (n: number) => String(n).padStart(3, "0");
  * by timestamp, then printed order, then target. Pure; the provider of
  * `EFFECT_PROVIDERS`.
  */
-export const passiveEffects: EffectProvider = (state, defs) => {
+export const passiveEffects: EffectProvider = (state, defs) => derivePassives(state, defs);
+
+/** 725, 821.1.c: evaluate only the chosen Equipment's cost text for this payment. */
+export function inactiveEquipCosts(
+  state: GameState,
+  defs: CardDefinitionMap,
+  equipment: CardInstanceId,
+): ContinuousEffect[] {
+  return isInactive(state, equipment) ? derivePassives(state, defs, equipment) : [];
+}
+
+function derivePassives(
+  state: GameState,
+  defs: CardDefinitionMap,
+  equipSource?: CardInstanceId,
+): ContinuousEffect[] {
   const timestampOf = (id: CardInstanceId) => state.cards[id]!.timestamp ?? SETUP_TIMESTAMP;
   const numberOf = (id: CardInstanceId) => Number(id.slice(1));
   const order = (a: CardInstanceId, b: CardInstanceId) =>
     timestampOf(a) - timestampOf(b) || numberOf(a) - numberOf(b) || (a < b ? -1 : a > b ? 1 : 0);
 
   const effects: ContinuousEffect[] = [];
-  const sources = (Object.keys(state.cards) as CardInstanceId[]).sort(order);
+  const sources =
+    equipSource === undefined
+      ? (Object.keys(state.cards) as CardInstanceId[]).sort(order)
+      : [equipSource];
   for (const id of sources) {
     const instance = state.cards[id]!;
     // A projected state's hidden card (`projectState`): its text is unknown.
@@ -208,7 +230,10 @@ export const passiveEffects: EffectProvider = (state, defs) => {
     const mightHaveKeyword =
       def.keywords?.length ||
       state.effects.some((effect) => effect.target === id && effect.op.kind === "grantKeyword");
-    const printed = def.abilities ?? [];
+    if (equipSource === undefined && isInactive(state, id)) continue;
+    const printed = instance.attachments?.length
+      ? [...(def.abilities ?? []), ...attachedAbilities(state, defs, id)]
+      : (def.abilities ?? []);
     if (printed.length === 0 && !mightHaveKeyword) continue;
     const abilities = mightHaveKeyword
       ? [...printed, ...dependentKeywordAbilities(keywordsOf(state, defs, id))]
@@ -221,7 +246,7 @@ export const passiveEffects: EffectProvider = (state, defs) => {
       );
     if (passives.length === 0) continue;
     const where = locateCard(state, id);
-    if (where === null || where.zone === "facedown" || isInactive(state, id)) continue;
+    if (where === null || where.zone === "facedown") continue;
 
     // The stored effects only, and the Buffs: see the module header (481.2).
     // `buffProvider` reads counters only, never a passive, so it cannot loop.
@@ -237,6 +262,11 @@ export const passiveEffects: EffectProvider = (state, defs) => {
       if (!withinLimit(state, instance, ability)) continue;
       if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
       ability.effects.forEach((spec, effectIndex) => {
+        if (
+          equipSource !== undefined &&
+          !(spec.op.kind === "modifyCost" && spec.op.appliesTo === "equip")
+        )
+          return;
         for (const target of targetsOf(state, spec, ctx, order)) {
           effects.push({
             id: `passive:${id}:${pad(index)}:${pad(effectIndex)}:${target}`,
@@ -252,7 +282,7 @@ export const passiveEffects: EffectProvider = (state, defs) => {
     }
   }
   return effects;
-};
+}
 
 /* ---------------------------------------------------------------- */
 /*  Delayed Passives (391.4)                                        */
@@ -320,6 +350,28 @@ export const delayedEffects: EffectProvider = (state, defs) => {
   return effects;
 };
 
+/** 137, 479.4.d: each Attached card contributes its printed Might Bonus. */
+const attachmentMight: EffectProvider = (state, defs) => {
+  const effects: ContinuousEffect[] = [];
+  for (const card of Object.values(state.cards)) {
+    const sourceId = card.id;
+    const target = card.attachedTo;
+    if (!target || !state.cards[target]?.attachments?.includes(sourceId)) continue;
+    const amount = Object.hasOwn(defs, card.defId) ? defs[card.defId]?.mightBonus : undefined;
+    if (amount === undefined || amount === 0) continue;
+    effects.push({
+      id: `attachment:${sourceId}`,
+      sourceId,
+      target,
+      timestamp: card.timestamp ?? SETUP_TIMESTAMP,
+      layer: 4,
+      op: { kind: "modifyMight", amount },
+      duration: "whileActive",
+    });
+  }
+  return effects.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+};
+
 /**
  * The built-in effect providers (#24): the passive abilities, then the +1
  * Might of each Buff (703, `buffProvider`), then the Delayed Passives (391.4,
@@ -329,6 +381,7 @@ export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([
   passiveEffects,
   buffProvider,
   delayedEffects,
+  attachmentMight,
 ]);
 
 /**

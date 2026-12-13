@@ -33,6 +33,10 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       message: "[Level] needs an XP threshold",
       path: ["value"],
     })
+    .refine((keyword) => keyword.id !== "equip" || typeof keyword.value === "object", {
+      message: "Equip needs a cost",
+      path: ["value"],
+    })
     .refine((keyword) => keyword.id !== "empower" || typeof keyword.value === "object", {
       message: "[Empower] needs a cost",
       path: ["value"],

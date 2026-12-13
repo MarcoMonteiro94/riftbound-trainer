@@ -44,6 +44,7 @@ import type {
   Step,
 } from "./step";
 import { KEYWORD_STEP_HANDLERS } from "./keyword-triggers";
+import { ATTACHMENT_STEP_HANDLERS } from "./steps/attachments";
 import { CHAIN_STEP_HANDLERS } from "./steps/chain";
 import { DELAYED_STEP_HANDLERS } from "./delayed";
 import { REFLEXIVE_STEP_HANDLERS } from "./reflexive";
@@ -186,6 +187,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...TARGET_STEP_HANDLERS,
   ...RESOURCE_STEP_HANDLERS,
   ...CHAIN_STEP_HANDLERS,
+  ...ATTACHMENT_STEP_HANDLERS,
   ...REFLEXIVE_STEP_HANDLERS,
   ...KEYWORD_STEP_HANDLERS,
   ...DELAYED_STEP_HANDLERS,

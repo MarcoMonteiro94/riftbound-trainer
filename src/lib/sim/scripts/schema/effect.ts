@@ -18,6 +18,8 @@ const poolCostSchema = z.strictObject({
 const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
+    appliesTo: z.literal("equip").optional(),
+    discountByEquipTargetMight: z.literal(true).optional(),
     energy: z.number().int().optional(),
     power: z.array(powerSymbolSchema).min(1).optional(),
     replaceBase: poolCostSchema.optional(),
@@ -42,8 +44,11 @@ const modifyCostSchema = z
       .optional(),
     setTotal: poolCostSchema.optional(),
   })
-  .refine((op) => Object.keys(op).some((key) => key !== "kind"), {
+  .refine((op) => Object.keys(op).some((key) => key !== "kind" && key !== "appliesTo"), {
     message: "modifyCost needs at least one modifier",
+  })
+  .refine((op) => !op.discountByEquipTargetMight || op.appliesTo === "equip", {
+    message: "The target's Might can discount only an Equip cost",
   });
 
 export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>

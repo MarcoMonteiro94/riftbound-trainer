@@ -176,6 +176,19 @@ export interface MoveOptions {
   readonly controller?: Seat;
 }
 
+/** 436: remove both references without changing either card's Location. */
+export function detachCard(draft: Draft<GameState>, id: CardInstanceId): boolean {
+  const card = draft.cards[id];
+  if (card?.attachedTo === undefined) return false;
+  const top = draft.cards[card.attachedTo];
+  if (top?.attachments) {
+    removeFrom(top.attachments, id);
+    if (top.attachments.length === 0) delete top.attachments;
+  }
+  delete card.attachedTo;
+  return true;
+}
+
 /**
  * Move a card to `to` inside a reducer's draft and return its id afterwards
  * (a new one when the move crosses a non-board zone, 124). Reducers validate
@@ -204,8 +217,11 @@ export function moveCard(
     throw new ConservationError(`moveCard: ${id} belongs to ${instance.owner}, not ${to.seat}`);
   }
   if (to.zone === "base" && to.seat !== controller) {
-    // 107.1.c: a player's Base holds what that player controls.
-    throw new ConservationError(`moveCard: ${id} is controlled by ${controller}, not ${to.seat}`);
+    // 718.5.e and 719.3: an attachment shares its Top-Most Card's Location, not its controller.
+    const top = instance.attachedTo;
+    if (top === undefined || !draft.players[to.seat].base.includes(top)) {
+      throw new ConservationError(`moveCard: ${id} is controlled by ${controller}, not ${to.seat}`);
+    }
   }
   if (to.zone === "battlefield" || to.zone === "facedown") {
     const bf = draft.battlefields[to.battlefield];
@@ -220,6 +236,11 @@ export function moveCard(
         `moveCard: ${controller} does not control battlefield ${to.battlefield} (107.3.c)`,
       );
     }
+  }
+
+  if (to.zone !== "base" && to.zone !== "battlefield") {
+    detachCard(draft, id);
+    for (const attachment of [...(instance.attachments ?? [])]) detachCard(draft, attachment);
   }
 
   let playedAs: ChainItemId | undefined;

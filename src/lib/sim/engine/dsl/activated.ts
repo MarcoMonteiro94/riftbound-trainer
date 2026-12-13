@@ -66,6 +66,7 @@ import type {
 } from "../types";
 import { locateCard, moveCard, type CardLocation } from "../zones";
 import type { ActivatedAbility } from "./ability";
+import { attachedAbilities, equipAbilities } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { CostExpr } from "./cost";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
@@ -200,11 +201,18 @@ export function findAbility(
   if (!source) return reject("card_not_found", `No card ${sourceId}`);
   const def = Object.hasOwn(defs, source.defId) ? defs[source.defId] : undefined;
   if (!def) throw new InternalEngineError(`No definition ${source.defId} for ${sourceId}`);
+  const derivedAbilities = () => {
+    const state = draft as GameState;
+    const keywords = keywordsOf(state, defs, sourceId, providers);
+    return [
+      ...attachedAbilities(state, defs, sourceId),
+      ...equipAbilities(keywords),
+      ...dependentKeywordAbilities(keywords),
+    ];
+  };
   const ability =
     def.abilities?.find((candidate) => candidate.id === abilityId) ??
-    dependentKeywordAbilities(keywordsOf(draft as GameState, defs, sourceId, providers)).find(
-      (candidate) => candidate.id === abilityId,
-    );
+    derivedAbilities().find((candidate) => candidate.id === abilityId);
   if (ability?.kind !== "activated") {
     return reject("unknown_ability", `${def.name} has no activated ability ${abilityId}`);
   }

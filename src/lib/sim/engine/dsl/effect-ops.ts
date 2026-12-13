@@ -73,6 +73,10 @@ export interface CostDiscount {
 
 /** The modifiers of a `modifyCost` op (see `EffectOp`). */
 export interface CostModifierFields {
+  /** By default a modifier applies to playing a card. Equip modifiers also apply through Weaponmaster. */
+  readonly appliesTo?: "equip";
+  /** An Equip Energy discount equal to the effective Might of the chosen Unit (206.1). */
+  readonly discountByEquipTargetMight?: true;
   /** Shorthand: > 0 increases the Energy (356.3), < 0 discounts the total (356.4). */
   readonly energy?: number;
   /** Shorthand: Power symbols added to the cost (356.3). */

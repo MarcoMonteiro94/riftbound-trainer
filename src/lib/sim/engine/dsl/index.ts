@@ -12,6 +12,7 @@ export * from "./effect";
 export * from "./effect-ops";
 export * from "./filter";
 export * from "./keyword";
+export { equipAbilities } from "./equipment";
 export * from "./step";
 export * from "./trigger";
 export * from "./evaluate";
