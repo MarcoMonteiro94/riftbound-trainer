@@ -36,8 +36,14 @@
  * stage of the turn walk) are read on the state at its end, not right after
  * each one.
  *
- * Not here: reflexive and delayed triggers, keywords that trigger (Deathknell,
- * Vision…), and "activate" a named trigger without its event (383.4.g).
+ * Keywords that trigger (Deathknell, Vision, Temporary) are abilities derived
+ * from the object's keywords (`keyword-triggers.ts`): Vision and Temporary
+ * are matched here like printed ones, Deathknell is queued by its death hook.
+ * Such a trigger carries its ability (`PendingTrigger.ability`, then the
+ * item's payload), since a granted keyword may be gone when it resolves.
+ *
+ * Not here: reflexive and delayed triggers, and "activate" a named trigger
+ * without its event (383.4.g).
  */
 
 import type { Draft } from "immer";
@@ -67,6 +73,7 @@ import type { TriggeredAbility } from "./ability";
 import type { CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
+import { KEYWORD_TRIGGER_EVENTS, keywordAbilitiesOf, TRIGGERED_KEYWORDS } from "./keyword-triggers";
 import { abilityUses, isInactive, markAbilityUsed } from "./passives";
 
 /** The `payload.type` of an ability item (`play.ts`'s `PLAY_ABILITY`). */
@@ -257,9 +264,24 @@ function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[]
   );
 }
 
-/** Whether any definition has a triggered ability (else nothing can trigger). */
+/** `"id":"vision"` and the like: a keyword instance of a keyword matched on events. */
+const EVENT_KEYWORD_MARKS = TRIGGERED_KEYWORDS.filter((id) => id !== "deathknell").map(
+  (id) => `"id":"${id}"`,
+);
+
+/**
+ * Whether anything can trigger on events: a definition with a triggered
+ * ability, or one that mentions Vision or Temporary anywhere (printed, or
+ * granted by a passive or a step). Deathknell is queued by its death hook,
+ * whatever this says.
+ */
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
-  return Object.values(defs).some((def) => triggeredAbilities(def).length > 0);
+  const all = Object.values(defs);
+  if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
+  return all.some((def) => {
+    const text = JSON.stringify(def);
+    return EVENT_KEYWORD_MARKS.some((mark) => text.includes(mark));
+  });
 }
 
 /** One object whose triggered abilities may trigger, with the state it is read on. */
@@ -270,6 +292,17 @@ interface Source {
   readonly playedAs?: ChainItemId;
 }
 
+/**
+ * Whether `id` may have a keyword that triggers on `event` (Vision on the
+ * card played, Temporary on a permanent on the board), so its keywords are
+ * worth reading.
+ */
+function keywordCandidate(event: GameEvent, state: GameState, id: CardInstanceId): boolean {
+  if (!KEYWORD_TRIGGER_EVENTS.has(event.kind)) return false;
+  if (event.kind === "cardPlayed") return id === event.card;
+  return onBoard(locateCard(state, id));
+}
+
 /** The objects with a triggered ability that may trigger on `event`. */
 function sourcesFor(
   event: GameEvent,
@@ -278,7 +311,8 @@ function sourcesFor(
   before?: GameState,
 ): Source[] {
   const withTriggers = (state: GameState, id: CardInstanceId) =>
-    triggeredAbilities(defs[state.cards[id]!.defId]).length > 0;
+    triggeredAbilities(defs[state.cards[id]!.defId]).length > 0 ||
+    keywordCandidate(event, state, id);
   const sources: Source[] = (Object.keys(after.cards) as CardInstanceId[])
     .filter((id) => withTriggers(after, id))
     .map((id) => ({ id, state: after }));
@@ -429,7 +463,14 @@ export function collectTriggers(
         controller,
         bindings: {},
       };
-      for (const ability of triggeredAbilities(defs[instance.defId])) {
+      // Vision and Temporary: the abilities of its keywords that name this event.
+      const derived = keywordCandidate(event, source.state, source.id)
+        ? keywordAbilitiesOf(source.state, defs, source.id, rules.effectProviders).filter(
+            (ability) => ability.trigger.event === event.kind,
+          )
+        : [];
+      const printed = triggeredAbilities(defs[instance.defId]);
+      for (const ability of [...printed, ...derived]) {
         if (source.playedAs !== undefined) {
           if (!isPlayEffect(ability)) continue;
         } else if (!worksAt(where, ability)) {
@@ -446,6 +487,7 @@ export function collectTriggers(
           sourceId: source.id,
           defId: instance.defId,
           abilityId: ability.id,
+          ...(printed.includes(ability) ? {} : { ability }),
           ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
         });
       }
@@ -473,7 +515,7 @@ export function queueTriggers(
     const id = `tr${draft.nextInstance}`;
     draft.nextInstance += 1;
     draft.pendingTriggers.push({ id, ...match } as Draft<PendingTrigger>);
-    const ability = abilityOf(ctx.defs, match.defId, match.abilityId);
+    const ability = match.ability ?? abilityOf(ctx.defs, match.defId, match.abilityId);
     if (ability.limit !== undefined) markAbilityUsed(draft, match.sourceId, match.abilityId);
   }
   return found.length;
@@ -488,6 +530,12 @@ function abilityOf(defs: CardDefinitionMap, defId: string, abilityId: string): T
   const ability = triggeredAbilities(def).find((candidate) => candidate.id === abilityId);
   if (!ability) throw new InternalEngineError(`No triggered ability ${abilityId} on ${defId}`);
   return ability;
+}
+
+/** The triggered ability of a trigger item: the one it carries (a keyword's), or its definition's. */
+function abilityOfItem(defs: CardDefinitionMap, item: ChainItem): TriggeredAbility {
+  const payload = item.payload as unknown as TriggerPayload;
+  return payload.ability ?? abilityOf(defs, payload.defId, item.abilityId ?? "");
 }
 
 /**
@@ -544,7 +592,11 @@ function putTriggerOnChain(
     kind: "ability",
     controller: trigger.controller,
     sourceId: trigger.sourceId,
-    payload: { type: PLAY_ABILITY, defId: trigger.defId },
+    payload: {
+      type: PLAY_ABILITY,
+      defId: trigger.defId,
+      ...(trigger.ability === undefined ? {} : { ability: trigger.ability }),
+    },
     origin: "triggered",
     abilityId: trigger.abilityId,
     frame,
@@ -615,6 +667,8 @@ function resumeOrder(
 interface TriggerPayload {
   readonly type: typeof PLAY_ABILITY;
   readonly defId: string;
+  /** The ability, when the definition does not hold it (a keyword's). */
+  readonly ability?: TriggeredAbility;
   readonly decided?: true;
 }
 
@@ -678,7 +732,7 @@ export function prepareTrigger(
   if (item.origin !== "triggered") return "ready";
   const payload = item.payload as unknown as TriggerPayload;
   if (payload.decided) return "ready";
-  const ability = abilityOf(ctx.defs, payload.defId, item.abilityId ?? "");
+  const ability = abilityOfItem(ctx.defs, item);
   const cost = ability.cost ?? {};
   if (!ability.optional && isFreeCost(cost)) return "ready";
   const def = ctx.defs[payload.defId]!;
@@ -715,7 +769,7 @@ function resumeCost(
     return;
   }
   const payload = item.payload as unknown as TriggerPayload;
-  const ability = abilityOf(ctx.defs, payload.defId, item.abilityId ?? "");
+  const ability = abilityOfItem(ctx.defs, item as ChainItem);
   const { pool, rest } = splitCost(ability.cost ?? {});
   const def = ctx.defs[payload.defId]!;
   const paid = payCost(draft.runePools[item.controller], pool, def.domains);

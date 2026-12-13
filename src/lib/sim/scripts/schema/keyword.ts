@@ -18,5 +18,10 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       // A summing keyword's value is a number (807.2, 809.2, 814.2, 823.2, 831.2).
       (keyword) => KEYWORDS[keyword.id].stacking !== "sum" || typeof keyword.value !== "object",
       { message: "a summing keyword takes a number, not a cost", path: ["value"] },
+    )
+    .refine(
+      // 808.1.c: "[Deathknell] — [Effect]": the effect is a triggered ability.
+      (keyword) => keyword.id !== "deathknell" || keyword.ability?.kind === "triggered",
+      { message: "[Deathknell] needs a triggered ability with its effect", path: ["ability"] },
     ),
 );

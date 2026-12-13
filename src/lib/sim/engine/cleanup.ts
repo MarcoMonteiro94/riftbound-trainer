@@ -295,6 +295,7 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
         cause: "lethal",
         attributedTo,
         rules,
+        defs,
         ...(plural ? { attributedToAll: [...last.sources!] } : {}),
       },
       events,

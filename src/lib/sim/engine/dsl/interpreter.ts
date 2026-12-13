@@ -43,6 +43,7 @@ import type {
   SequenceStep,
   Step,
 } from "./step";
+import { KEYWORD_STEP_HANDLERS } from "./keyword-triggers";
 import { CHAIN_STEP_HANDLERS } from "./steps/chain";
 import { REFLEXIVE_STEP_HANDLERS } from "./reflexive";
 import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
@@ -185,6 +186,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...RESOURCE_STEP_HANDLERS,
   ...CHAIN_STEP_HANDLERS,
   ...REFLEXIVE_STEP_HANDLERS,
+  ...KEYWORD_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */

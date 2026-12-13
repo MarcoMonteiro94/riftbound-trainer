@@ -21,6 +21,7 @@ export * from "./interpreter";
 export * from "./steps/status";
 export * from "./steps/zones";
 export * from "./triggers";
+export * from "./keyword-triggers";
 export * from "./targets";
 export * from "./modes";
 export * from "./reflexive";

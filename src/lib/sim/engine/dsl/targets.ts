@@ -45,6 +45,7 @@ import {
   type GameEvent,
   type GameState,
 } from "../types";
+import type { Ability } from "./ability";
 import { matchesFilter, objectsMatching, isUntargetable, type EvalContext } from "./evaluate";
 import type { ObjectFilter } from "./filter";
 import type { ExecutorFrame, StepEnv, StepHandler, StepOutcome } from "./interpreter";
@@ -178,10 +179,12 @@ export function effectOfItem(
     const card = item.sourceId === undefined ? undefined : state.cards[item.sourceId];
     return card ? defOf(card.defId)?.effect : undefined;
   }
-  // An ability item's payload names the definition its ability is read from.
-  const defId = (item.payload as { defId?: unknown }).defId;
+  // An ability item's payload names the definition its ability is read from,
+  // or carries the ability itself (one derived from a keyword).
+  const { defId, ability: carried } = item.payload as { defId?: unknown; ability?: Ability };
   if (typeof defId !== "string") return undefined;
-  const ability = defOf(defId)?.abilities?.find((candidate) => candidate.id === item.abilityId);
+  const ability =
+    carried ?? defOf(defId)?.abilities?.find((candidate) => candidate.id === item.abilityId);
   return ability?.kind === "activated" || ability?.kind === "triggered"
     ? ability.effect
     : undefined;

@@ -27,6 +27,7 @@ import { current, isDraft, type Draft } from "immer";
 import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
+import type { DeathHook } from "./damage";
 import type { CostPayer, ExecutorFrame, StepHandler } from "./dsl/interpreter";
 import type { FinalizationHooks } from "./finalize";
 import {
@@ -111,6 +112,12 @@ export interface EngineRules {
   readonly showdown: ShowdownRules;
   /** The Conquer and Hold abilities a Score triggers (473.2, Phase 3). */
   readonly scoring: ScoringRules;
+  /**
+   * The hooks a kill runs right before the unit leaves the board
+   * (429.1.a.1.b): Deathknell (808) by default. Optional so a hand-built
+   * `EngineRules` needs none; absent, a kill runs `ON_DEATH_HOOKS` (none).
+   */
+  readonly onDeath?: readonly DeathHook[];
 }
 
 export interface ChainContext {

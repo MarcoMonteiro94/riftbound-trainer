@@ -36,6 +36,7 @@ import {
 } from "./chain";
 import { markCleanup } from "./cleanup";
 import type { DecisionContinuation } from "./decision-kinds";
+import type { TriggeredAbility } from "./dsl/ability";
 import { runSteps } from "./dsl/interpreter";
 import { prepareTrigger } from "./dsl/triggers";
 import { finalizeModes, modeStepOf } from "./dsl/modes";
@@ -191,6 +192,11 @@ export interface PlayAbilityPayload {
   readonly type: typeof PLAY_ABILITY;
   /** The source's definition when the ability was played (it may leave the board). */
   readonly defId: string;
+  /**
+   * The ability itself, when the definition does not hold it: one derived
+   * from a keyword (`derivedAbilities`), which may be gone with its source.
+   */
+  readonly ability?: TriggeredAbility;
 }
 
 /**
@@ -211,10 +217,10 @@ const abilityHandler: ChainItemHandler = {
   // 383.3.a–b: a trigger's "you may" and cost, when it is finalized.
   prepare: (draft, item, ctx) => prepareTrigger(draft, item, ctx),
   resolve: (draft, item, ctx) => {
-    const { defId } = item.payload as unknown as PlayAbilityPayload;
-    const ability = definitionOf(ctx, defId).abilities?.find(
-      (candidate) => candidate.id === item.abilityId,
-    );
+    const { defId, ability: carried } = item.payload as unknown as PlayAbilityPayload;
+    const ability =
+      carried ??
+      definitionOf(ctx, defId).abilities?.find((candidate) => candidate.id === item.abilityId);
     if (ability?.kind !== "activated" && ability?.kind !== "triggered") {
       throw new InternalEngineError(
         `No activated or triggered ability ${String(item.abilityId)} on ${defId}`,
