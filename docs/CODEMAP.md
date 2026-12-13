@@ -98,6 +98,8 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E.
 - `tests/e2e/`: Playwright contra o build de produção (porta 3100); config em `playwright.config.ts`.
 - `tools/import-riftcodex.ts`: único código que acessa a rede (`pnpm cards:import`).
+- `tools/dsl-coverage.ts`: gera `docs/dsl-coverage.md` com `pnpm cards:coverage`.
+- `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
 
 ## Regras de arquitetura já decididas
