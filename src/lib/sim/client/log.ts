@@ -136,7 +136,7 @@ function knownNames(
     if (name !== undefined) names.set(cid, name);
   }
   for (const event of events) {
-    if (event.kind === "cardPlayed") {
+    if (event.kind === "cardPlayed" || event.kind === "tokenCeasedToExist") {
       const name = nameOfDef(event.defId);
       if (name !== undefined) names.set(event.card, name);
     }
@@ -313,6 +313,13 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
               ? "Ending Cleanup"
               : "Cleanup";
         break;
+      case "tokenCeasedToExist": {
+        seat = event.seat;
+        minor = true;
+        const name = card(event.card, "");
+        text = name === "" ? "A token ceased to exist" : `${name} token ceased to exist`;
+        break;
+      }
       case "unitKilled": {
         seat = event.owner;
         // Refer to the trash card: the unit's board id is retired (124).

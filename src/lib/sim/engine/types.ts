@@ -984,6 +984,12 @@ export type GameEvent =
       readonly reasons: readonly CleanupReason[];
     }
   | {
+      readonly kind: "tokenCeasedToExist";
+      readonly card: CardInstanceId;
+      readonly defId: string;
+      readonly seat: Seat;
+    }
+  | {
       /**
        * A unit was killed (429): by an instruction or by lethal damage in the
        * Cleanup (323.4), and put in its owner's Trash, where it is a new

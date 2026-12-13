@@ -17,6 +17,7 @@ import {
   DELAYED_STEP_HANDLERS,
   STATUS_STEP_HANDLERS,
   TARGET_STEP_HANDLERS,
+  TOKEN_STEP_HANDLERS,
   type CostPayer,
   type ExecutorFrame,
   type GameState,
@@ -140,6 +141,7 @@ describe("the executor's rules", () => {
       ...Object.keys(REFLEXIVE_STEP_HANDLERS),
       ...Object.keys(KEYWORD_STEP_HANDLERS),
       ...Object.keys(DELAYED_STEP_HANDLERS),
+      ...Object.keys(TOKEN_STEP_HANDLERS),
     ]);
     expect(Object.hasOwn(DEFAULT_RULES.stepHandlers, "testCounter")).toBe(false);
   });

@@ -8,7 +8,7 @@
 
 import { ConservationError } from "./errors";
 import { SEATS, type CardInstanceId, type GameState, type Seat } from "./types";
-import { locateCard } from "./zones";
+import { isBoardZone, locateCard } from "./zones";
 
 export function assertConservation(state: GameState): void {
   const seen = new Map<CardInstanceId, string>();
@@ -33,7 +33,12 @@ export function assertConservation(state: GameState): void {
       "championZone",
       "legendZone",
     ] as const) {
-      for (const id of zones[zone]) visit(id, `${seat}.${zone}`);
+      for (const id of zones[zone]) {
+        visit(id, `${seat}.${zone}`);
+        if (state.cards[id]!.token && !isBoardZone(zone)) {
+          throw new ConservationError(`Token ${id} is in ${seat}.${zone}`);
+        }
+      }
     }
   }
   state.battlefields.forEach((bf, index) => {

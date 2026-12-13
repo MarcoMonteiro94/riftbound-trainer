@@ -51,6 +51,7 @@ import { REFLEXIVE_STEP_HANDLERS } from "./reflexive";
 import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
+import { TOKEN_STEP_HANDLERS } from "./steps/tokens";
 import { TARGET_STEP_HANDLERS } from "./targets";
 
 /* ---------------------------------------------------------------- */
@@ -191,6 +192,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...REFLEXIVE_STEP_HANDLERS,
   ...KEYWORD_STEP_HANDLERS,
   ...DELAYED_STEP_HANDLERS,
+  ...TOKEN_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */

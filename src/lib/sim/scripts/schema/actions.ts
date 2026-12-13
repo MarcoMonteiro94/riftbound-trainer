@@ -7,6 +7,7 @@ import { RESOURCE_STEP_SCHEMAS } from "./steps/resources";
 import { STATUS_STEP_SCHEMAS } from "./steps/status";
 import { ZONE_STEP_SCHEMAS } from "./steps/zones";
 import { TARGET_STEP_SCHEMAS } from "./steps/targets";
+import { TOKEN_STEP_SCHEMAS } from "./steps/tokens";
 
 const attachmentRef = z.union([z.literal("self"), boundRefSchema]);
 
@@ -25,4 +26,5 @@ export const ACTION_STEP_SCHEMAS = [
   z.strictObject({ kind: z.literal("attach"), card: attachmentRef, to: attachmentRef }),
   z.strictObject({ kind: z.literal("detach"), card: attachmentRef }),
   z.strictObject({ kind: z.literal("weaponmaster"), card: boundRefSchema }),
+  ...TOKEN_STEP_SCHEMAS,
 ] as const satisfies readonly z.ZodObject[];

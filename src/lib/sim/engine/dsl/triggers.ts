@@ -361,7 +361,9 @@ function sourcesFor(
     }
   }
   return sources.map((source) =>
-    event.kind === "cardPlayed" && source.id === event.card
+    event.kind === "cardPlayed" &&
+    source.id === event.card &&
+    locateCard(source.state, source.id)?.zone === "chain"
       ? { ...source, playedAs: event.item }
       : source,
   );
