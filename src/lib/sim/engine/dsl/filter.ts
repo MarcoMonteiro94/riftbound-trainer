@@ -40,7 +40,7 @@ export type FilterZone = (typeof FILTER_ZONES)[number];
 export type BattlefieldStatus = "occupied" | "uncontrolled" | "open";
 
 export interface ObjectFilter {
-  readonly type?: CardType | readonly CardType[];
+  readonly type?: CardType | "ability" | readonly (CardType | "ability")[];
   /** Relative to the source's controller. */
   readonly controller?: "friendly" | "enemy";
   readonly location?: FilterLocation;

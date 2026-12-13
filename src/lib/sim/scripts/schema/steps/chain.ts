@@ -1,0 +1,25 @@
+import { z } from "zod";
+
+import type { StepKinds } from "@/lib/sim/engine";
+
+import { boundRefSchema, nameSchema } from "../primitives";
+
+/*
+ * Schemas of the steps on chain items (`engine/dsl/steps/chain.ts`): Counter
+ * (426) and making new choices (750–755). Both act on an item chosen as a
+ * target (`{ bound }` of a `choose`).
+ */
+
+export const counterStepSchema = z.strictObject({
+  kind: z.literal("counter"),
+  target: boundRefSchema,
+  bind: nameSchema.optional(),
+}) satisfies z.ZodType<StepKinds["counter"]>;
+
+export const newChoicesStepSchema = z.strictObject({
+  kind: z.literal("newChoices"),
+  target: boundRefSchema,
+  bind: nameSchema.optional(),
+}) satisfies z.ZodType<StepKinds["newChoices"]>;
+
+export const CHAIN_STEP_SCHEMAS = [counterStepSchema, newChoicesStepSchema] as const;

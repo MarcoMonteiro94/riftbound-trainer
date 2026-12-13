@@ -43,6 +43,7 @@ import type {
   SequenceStep,
   Step,
 } from "./step";
+import { CHAIN_STEP_HANDLERS } from "./steps/chain";
 import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
@@ -181,6 +182,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...ZONE_STEP_HANDLERS,
   ...TARGET_STEP_HANDLERS,
   ...RESOURCE_STEP_HANDLERS,
+  ...CHAIN_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */

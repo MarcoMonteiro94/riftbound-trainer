@@ -23,3 +23,4 @@ export * from "./steps/zones";
 export * from "./triggers";
 export * from "./targets";
 export * from "./steps/resources";
+export * from "./steps/chain";

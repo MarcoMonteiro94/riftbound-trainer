@@ -5,7 +5,7 @@ import { CARD_TYPES, FILTER_ZONES, KEYWORD_IDS, type ObjectFilter } from "@/lib/
 import { numberComparisonSchema } from "./amount";
 import { boundRefSchema, nameSchema } from "./primitives";
 
-const cardTypeSchema = z.enum(CARD_TYPES);
+const cardTypeSchema = z.enum([...CARD_TYPES, "ability"]);
 
 export const objectFilterSchema: z.ZodType<ObjectFilter> = z.lazy(() =>
   z.strictObject({

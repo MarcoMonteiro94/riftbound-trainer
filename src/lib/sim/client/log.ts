@@ -293,6 +293,13 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         if (event.targets.length === 1) text = text.replace(" as targets", " as the target");
         break;
       }
+      case "countered": {
+        seat = event.seat;
+        const noun = event.itemKind === "card" ? "spell" : "ability";
+        const name = event.itemKind === "card" ? card(event.source, "") : "";
+        text = `${whose(event.seat)} ${name === "" ? noun : name} was countered`;
+        break;
+      }
       case "chainItemRemoved":
         seat = event.seat;
         text = `${whose(event.seat)} triggered ability left the chain: no legal targets`;

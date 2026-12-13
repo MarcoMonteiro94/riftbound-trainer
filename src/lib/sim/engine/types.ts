@@ -860,6 +860,20 @@ export type GameEvent =
       readonly targets: readonly CardInstanceId[];
     }
   /**
+   * 426: chain item `item` of `seat` (a spell, `itemKind: "card"`, or an
+   * ability; `source` is its card or the ability's source) was Countered by
+   * an effect `by` controls. It did nothing and left the chain; a card went
+   * to its owner's Trash as a new object (426.1.a.1, 124). Public.
+   */
+  | {
+      readonly kind: "countered";
+      readonly seat: Seat;
+      readonly item: ChainItemId;
+      readonly itemKind: "card" | "ability";
+      readonly source: CardInstanceId | null;
+      readonly by: Seat;
+    }
+  /**
    * 403.4: a Pending triggered ability left the chain without being
    * Finalized, for want of legal targets. Not a counter (403.4.a).
    */

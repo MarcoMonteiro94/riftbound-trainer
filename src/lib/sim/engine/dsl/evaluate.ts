@@ -21,6 +21,8 @@ import { locationOf } from "../query";
 import type { EngineRules } from "../chain";
 import {
   opponentOf,
+  cardInstanceId,
+  type ChainItem,
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstance,
@@ -187,6 +189,74 @@ export interface MatchOptions {
   readonly anyZone?: boolean;
 }
 
+/**
+ * An ability on the chain is an object a filter can name (`type: "ability"`,
+ * 426.3: "Counter an ability"). Its id is its `ChainItemId`, read where
+ * objects are `CardInstanceId`s (ids never collide: both come from
+ * `nextInstance`, `c…` and `ch…`).
+ */
+function abilityItemOf(state: GameState, objectId: CardInstanceId): ChainItem | undefined {
+  return state.chain.items.find(
+    (item) => item.kind === "ability" && String(item.id) === String(objectId),
+  );
+}
+
+/**
+ * Whether the ability item matches `filter`: only a filter that names the
+ * type `ability` (directly or in every branch of `anyOf`) does, and only a
+ * Finalized item (355.9.a.2, like a spell). Inside `not`, a part naming no
+ * type reads the ability it narrows (`inherited`). An ability has no traits, cost,
+ * exhaustion or Location, so a filter on any of them never matches it.
+ */
+function abilityMatches(
+  state: GameState,
+  item: ChainItem,
+  filter: ObjectFilter,
+  ctx: EvalContext,
+  options: MatchOptions,
+  inherited = false,
+): boolean {
+  if (item.status !== "finalized") return false;
+  const id = cardInstanceId(item.id);
+  const types =
+    filter.type === undefined
+      ? null
+      : typeof filter.type === "string"
+        ? [filter.type]
+        : filter.type;
+  if (types === null ? !inherited && filter.anyOf === undefined : !types.includes("ability")) {
+    return false;
+  }
+  if (
+    filter.zone !== undefined ||
+    filter.location !== undefined ||
+    filter.tags !== undefined ||
+    filter.keyword !== undefined ||
+    filter.might !== undefined ||
+    filter.mighty !== undefined ||
+    filter.cost !== undefined ||
+    filter.exhausted !== undefined ||
+    filter.battlefieldStatus !== undefined ||
+    filter.self === true
+  ) {
+    return false;
+  }
+  if (
+    filter.controller !== undefined &&
+    (item.controller === ctx.controller) !== (filter.controller === "friendly")
+  ) {
+    return false;
+  }
+  if (filter.in !== undefined && !boundObjects(ctx, filter.in).includes(id)) return false;
+  if (filter.not !== undefined && abilityMatches(state, item, filter.not, ctx, options, true)) {
+    return false;
+  }
+  return (
+    filter.anyOf === undefined ||
+    filter.anyOf.some((part) => abilityMatches(state, item, part, ctx, options, inherited))
+  );
+}
+
 /** Whether `objectId` matches `filter` for `ctx` (355.9.a–b, 740). */
 export function matchesFilter(
   state: GameState,
@@ -195,6 +265,8 @@ export function matchesFilter(
   ctx: EvalContext,
   options: MatchOptions = {},
 ): boolean {
+  const ability = abilityItemOf(state, objectId);
+  if (ability !== undefined) return abilityMatches(state, ability, filter, ctx, options);
   const instance = instanceOf(state, objectId);
   if (!instance) return false;
   const def = defOf(ctx, instance);
@@ -316,7 +388,12 @@ export function objectsMatching(
   ctx: EvalContext,
   options: MatchOptions = {},
 ): CardInstanceId[] {
-  return (Object.keys(state.cards) as CardInstanceId[]).filter(
+  return [
+    ...Object.keys(state.cards).map(cardInstanceId),
+    ...state.chain.items
+      .filter((item) => item.kind === "ability")
+      .map((item) => cardInstanceId(item.id)),
+  ].filter(
     (id) =>
       matchesFilter(state, id, filter, ctx) &&
       !(options.targeting === true && isUntargetable(state, id, ctx)),

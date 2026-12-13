@@ -11,6 +11,7 @@ import {
   runSteps,
   STEP_HANDLERS,
   RESOURCE_STEP_HANDLERS,
+  CHAIN_STEP_HANDLERS,
   STATUS_STEP_HANDLERS,
   TARGET_STEP_HANDLERS,
   type CostPayer,
@@ -129,6 +130,7 @@ describe("the executor's rules", () => {
       ...Object.keys(ZONE_STEP_HANDLERS),
       ...Object.keys(TARGET_STEP_HANDLERS),
       ...Object.keys(RESOURCE_STEP_HANDLERS),
+      ...Object.keys(CHAIN_STEP_HANDLERS),
     ]);
     expect(Object.hasOwn(DEFAULT_RULES.stepHandlers, "testCounter")).toBe(false);
   });
