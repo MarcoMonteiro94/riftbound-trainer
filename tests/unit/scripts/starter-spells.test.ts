@@ -147,7 +147,7 @@ describe("starter spells lot #101", () => {
   });
 
   it("Firestorm reads the battlefield it chose: an `at` filter on a name never bound is rejected", () => {
-    const steps = (FIRESTORM.effect as { steps: unknown[] }).steps;
+    const steps = (FIRESTORM.effect as unknown as { steps: unknown[] }).steps;
     const broken = { ...FIRESTORM, effect: { kind: "sequence", steps: steps.slice(1) } };
     expect(validateScript(cardScriptSchema.parse(broken))).toEqual([
       { path: "effect.steps.0.target.at", message: '"field" is used before it is bound' },
@@ -471,8 +471,8 @@ describe("Flash: [Reaction]. Move up to 2 friendly units to base.", () => {
     cast(inShowdown, "Flash", [[attacker]]);
     expect(baseOf(inShowdown, "p1")).toContain(attacker);
     // The Showdown goes on without the unit that left: both players pass Focus and it closes.
-    inShowdown.apply({ type: "passFocus", seat: inShowdown.state.showdown!.focus });
-    inShowdown.apply({ type: "passFocus", seat: inShowdown.state.showdown!.focus });
+    inShowdown.apply({ type: "passFocus", seat: inShowdown.state.showdown!.focus! });
+    inShowdown.apply({ type: "passFocus", seat: inShowdown.state.showdown!.focus! });
     expect(inShowdown.state.showdown).toBeNull();
   });
 });
