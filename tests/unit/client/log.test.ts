@@ -143,6 +143,12 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     defId: "b-unit-1",
     seat: "p2",
   },
+  playedCardEntered: {
+    kind: "playedCardEntered",
+    source: cardInstanceId("ch-source"),
+    card: cardInstanceId("placed"),
+    seat: "p1",
+  },
   cleanup: { kind: "cleanup", special: "combat", reasons: ["phaseTransition"] },
   unitKilled: {
     kind: "unitKilled",
@@ -330,6 +336,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   countered: "Opponent's spell was countered",
   chainItemRemoved: "Opponent's triggered ability left the chain: no legal targets",
   tokenCeasedToExist: `${DEFS["b-unit-1"]!.name} token ceased to exist`,
+  playedCardEntered: "A card entered the Board",
   cleanup: "Combat Cleanup",
   unitKilled: "Opponent's unit died to lethal damage",
   battlefieldControlLost: "You lost control of a Battlefield",

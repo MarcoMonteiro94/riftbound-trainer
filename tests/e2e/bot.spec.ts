@@ -80,11 +80,18 @@ test("ending the turn makes the bot play its turn and hand it back in under 10 s
 
 test("the bot's actions are in the log under its seat label, the last one highlighted", async ({
   page,
+  isMobile,
 }) => {
   await openGame(page);
   const first = await firstTurn(page);
   await action(page).click();
   await waitForMyTurn(page, first);
+  if (isMobile) {
+    const toast = page.getByTestId("log-toast");
+    await expect(toast).toBeVisible();
+    await toast.tap();
+    await expect(page.getByTestId("turn-log")).toBeVisible();
+  }
   const lines = botLines(page);
   expect(await lines.count()).toBeGreaterThan(0);
   await expect(lines.first()).toContainText("Bot");

@@ -1,6 +1,9 @@
+"use client";
+
 import type { CSSProperties } from "react";
-import type { PlayerView } from "@/lib/sim/client";
+import type { PlayerView, RuneView } from "@/lib/sim/client";
 import { DOMAINS } from "@/lib/sim/engine";
+import { useLogHighlight } from "./highlight";
 import styles from "./table.module.css";
 
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -27,21 +30,7 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
       ) : (
         <ul className={styles.runes}>
           {runes.map((rune) => (
-            <li key={rune.id}>
-              <span
-                role="img"
-                aria-label={rune.label}
-                title={rune.label}
-                className={`${styles.rune} ${rune.exhausted ? styles.runeExhausted : ""}`}
-                style={
-                  {
-                    "--rune-tone": rune.domain
-                      ? `var(--color-domain-${rune.domain})`
-                      : "var(--color-fill-2)",
-                  } as CSSProperties
-                }
-              />
-            </li>
+            <Rune key={rune.id} rune={rune} />
           ))}
         </ul>
       )}
@@ -54,5 +43,27 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
         </span>
       </p>
     </section>
+  );
+}
+
+function Rune({ rune }: { readonly rune: RuneView }) {
+  const highlight = useLogHighlight<HTMLSpanElement>(rune.id);
+  return (
+    <li>
+      <span
+        role="img"
+        aria-label={rune.label}
+        title={rune.label}
+        className={`${styles.rune} ${rune.exhausted ? styles.runeExhausted : ""}`}
+        style={
+          {
+            "--rune-tone": rune.domain
+              ? `var(--color-domain-${rune.domain})`
+              : "var(--color-fill-2)",
+          } as CSSProperties
+        }
+        {...highlight}
+      />
+    </li>
   );
 }

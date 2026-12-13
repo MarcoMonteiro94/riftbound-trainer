@@ -177,6 +177,7 @@ const unitHandler: ChainItemHandler = {
       },
       ctx,
     );
+    recordBoardEntry(item, entered, ctx);
     finishTokenPlay(draft, item, entered, payload, ctx);
   },
 };
@@ -211,9 +212,24 @@ const gearHandler: ChainItemHandler = {
       },
       ctx,
     );
+    recordBoardEntry(item, entered, ctx);
     finishTokenPlay(draft, item, entered, payload, ctx);
   },
 };
+
+/** Links the public chain and Board objects created by one play (124). */
+function recordBoardEntry(
+  item: ChainItem,
+  entered: readonly ExecutedEvent[],
+  ctx: ChainContext,
+): void {
+  const source = item.sourceId;
+  const placed = entered.find(({ event }) => event.kind === "enterBoard" && event.card === source)
+    ?.cards[0];
+  if (source !== undefined && placed !== undefined) {
+    ctx.events.push({ kind: "playedCardEntered", source, card: placed, seat: item.controller });
+  }
+}
 
 /** 420.4.a: a played token qualifies for Play Effects once it enters. */
 function finishTokenPlay(

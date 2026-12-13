@@ -121,6 +121,7 @@ export interface CollectOptions {
  */
 export const UNTRIGGERABLE_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
   "cleanup",
+  "playedCardEntered",
   "decisionRequested",
   "decided",
 ]);

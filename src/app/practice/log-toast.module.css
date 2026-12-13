@@ -1,0 +1,41 @@
+/* The opponent's last line as a short toast, phone only (#121). Tokens only. */
+
+.toast {
+  position: fixed;
+  top: calc(var(--space-3) + env(safe-area-inset-top));
+  right: var(--space-4);
+  left: var(--space-4);
+  z-index: 4;
+  display: block;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.toast:active {
+  background-color: var(--color-tint-pressed);
+}
+
+.label {
+  margin-right: var(--space-1);
+  color: var(--color-primary);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 900px) {
+  .toast {
+    display: none;
+  }
+}

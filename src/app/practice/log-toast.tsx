@@ -1,0 +1,56 @@
+"use client";
+
+/**
+ * No celular o log fica numa folha fechada (#121): quando o bot age, a sua
+ * última linha aparece por alguns segundos como um toast; tocar nele abre o log.
+ * Na mesa larga o log já está sempre à vista e o toast some por CSS.
+ */
+
+import { useEffect, useState } from "react";
+import type { Seat } from "@/lib/sim/engine";
+import { botActionText, lastBotAction, useLoggedActions } from "./turn-log";
+import styles from "./log-toast.module.css";
+
+/** How long the toast stays up (ms). */
+export const TOAST_MS = 4000;
+
+export function LogToast({
+  viewer,
+  bot,
+  logOpen,
+  onOpen,
+}: {
+  readonly viewer: Seat;
+  readonly bot: Seat;
+  readonly logOpen: boolean;
+  readonly onOpen: () => void;
+}) {
+  const last = lastBotAction(useLoggedActions(viewer), bot);
+  const text = botActionText(last, bot);
+  const index = last?.index ?? null;
+  // The history that exists on arrival is not news: only a later action toasts.
+  const [seen, setSeen] = useState(index);
+  // With the log open the line is already in front of the player: it counts as seen.
+  if (logOpen && index !== seen) setSeen(index);
+  const fresh = index !== seen && text !== undefined && !logOpen;
+  useEffect(() => {
+    if (index === seen || logOpen) return;
+    const timer = setTimeout(() => setSeen(index), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [index, seen, logOpen]);
+  if (!fresh) return null;
+  return (
+    <button
+      type="button"
+      className={styles.toast}
+      aria-controls="practice-turn-log"
+      data-testid="log-toast"
+      onClick={() => {
+        setSeen(index);
+        onOpen();
+      }}
+    >
+      <span className={styles.label}>Bot</span> {text}
+    </button>
+  );
+}

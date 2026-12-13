@@ -1,14 +1,18 @@
+"use client";
+
 import { PlayDestination } from "./play-interaction";
 import { MoveDestination } from "./move-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
 import type { BattlefieldView } from "@/lib/sim/client";
 import { Card, CardList } from "./Card";
+import { useLogHighlight } from "./highlight";
 import styles from "./table.module.css";
 
 /** One battlefield: its name, control status, Facedown Zone and units by side. */
 export function Battlefield({ battlefield }: { readonly battlefield: BattlefieldView }) {
   const { name, status, statusText, showdown, yourUnits, opponentUnits, gear, facedown } =
     battlefield;
+  const highlight = useLogHighlight<HTMLElement>(battlefield.id);
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   return (
@@ -17,6 +21,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
       className={`${styles.battlefield} ${status === "contested" ? styles.contested : ""}`}
       data-status={status}
       data-area="battlefield"
+      {...highlight}
     >
       <PlayDestination
         location={{ kind: "battlefield", id: cardInstanceId(battlefield.id) }}

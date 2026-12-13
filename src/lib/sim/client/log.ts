@@ -49,6 +49,11 @@ export interface LogEntry {
   /** The cards the line names, for the UI to highlight; never a hidden card. */
   readonly cardRefs: readonly CardInstanceId[];
   /**
+   * The name each `cardRefs` item has in `text` (same order), so the UI can tell
+   * the name apart in the line.
+   */
+  readonly cardNames: readonly string[];
+  /**
    * Bookkeeping (phases, steps, Cleanups, decisions) a compact log may hide.
    * Turn headers are not minor.
    */
@@ -176,25 +181,33 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
   const { viewer } = context;
   const { who, whom, whose, has, own } = seatWords(viewer);
   const names = knownNames(events, context);
+  const boardRefs = new Map<CardInstanceId, CardInstanceId>();
+  for (const event of events) {
+    if (event.kind === "playedCardEntered") boardRefs.set(event.source, event.card);
+  }
   const started = events.filter((event) => event.kind === "turnStarted").length;
   let turn = Math.max(0, context.view.turn.number - started);
 
   /** Name a card and remember it was referred to, or fall back to `noun`. */
   const refsOf = () => {
     const refs: CardInstanceId[] = [];
+    const refNames: string[] = [];
     const card = (cardId: CardInstanceId | null | undefined, noun: string): string => {
       const name = cardId == null ? undefined : names.get(cardId);
       if (name === undefined) return noun;
-      if (!refs.includes(cardId!)) refs.push(cardId!);
+      if (!refs.includes(cardId!)) {
+        refs.push(cardId!);
+        refNames.push(name);
+      }
       return name;
     };
-    return { refs, card };
+    return { refs, refNames, card };
   };
 
   const entries: LogEntry[] = [];
   for (const event of events) {
     if (event.kind === "turnStarted") turn = event.number;
-    const { refs, card } = refsOf();
+    const { refs, refNames, card } = refsOf();
     const bf = (cardId: CardInstanceId) => card(cardId, "a Battlefield");
     const place = (location: Location) =>
       location.kind === "base" ? `${whose(location.seat)} Base` : bf(location.id);
@@ -245,6 +258,11 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       case "cardPlayed":
         seat = event.seat;
         text = `${who(event.seat)} played ${card(event.card, "a card")}`;
+        break;
+      case "playedCardEntered":
+        seat = event.seat;
+        minor = true;
+        text = `${card(event.card, "A card")} entered the Board`;
         break;
       case "abilityActivated":
         seat = event.seat;
@@ -530,7 +548,15 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
 
     // A line opening with a generic noun or "your" ("a unit …") starts capitalized.
     if (/^(?:a|your) /.test(text)) text = `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-    entries.push({ turn, seat, kind: event.kind, text, cardRefs: refs, minor });
+    entries.push({
+      turn,
+      seat,
+      kind: event.kind,
+      text,
+      cardRefs: refs.map((ref) => boardRefs.get(ref) ?? ref),
+      cardNames: refNames,
+      minor,
+    });
   }
   return entries;
 }
