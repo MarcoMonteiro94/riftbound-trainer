@@ -11,7 +11,8 @@ async function cardIds(page: Page): Promise<string[]> {
 }
 
 /** Which seat's mulligan is on screen. */
-const mulliganSeat = (page: Page) => page.locator("section[data-seat]").getAttribute("data-seat");
+const mulliganSeat = (page: Page) =>
+  page.locator("section[data-mulligan-seat]").getAttribute("data-mulligan-seat");
 
 test("a mulligan of 2 replaces exactly those 2 cards", async ({ page }) => {
   await page.goto("/practice?seed=1");
@@ -54,13 +55,13 @@ test("a third card can't be selected", async ({ page }) => {
 test("after both mulligans, Start game goes to the First Player's Main phase", async ({ page }) => {
   await page.goto("/practice?seed=1");
   const firstIsYou =
-    (await page.locator("section[data-seat] strong").first().textContent()) === "You";
+    (await page.locator("section[data-mulligan-seat] strong").first().textContent()) === "You";
   await page.getByRole("button", { name: "Keep hand" }).click();
   await page.getByRole("button", { name: "Keep hand" }).click();
   await expect(page.getByRole("heading", { name: "Ready to start" })).toBeVisible();
   await page.getByRole("button", { name: "Start game" }).click();
   const who = firstIsYou ? "Your turn" : "Opponent's turn";
-  await expect(page.getByText(`Turn 1 · ${who} · Main phase`)).toBeVisible();
+  await expect(page.getByText(`Turn 1 · ${who} · Main phase`, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ready to start" })).toHaveCount(0);
 });
 

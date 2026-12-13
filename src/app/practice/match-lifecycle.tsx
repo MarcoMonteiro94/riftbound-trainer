@@ -79,7 +79,11 @@ function Mulligan({ seat }: { seat: Seat }) {
   };
 
   return (
-    <section className={styles.lifecycle} aria-labelledby="mulligan-title" data-seat={seat}>
+    <section
+      className={styles.lifecycle}
+      aria-labelledby="mulligan-title"
+      data-mulligan-seat={seat}
+    >
       <div className={styles.heading}>
         <h2 id="mulligan-title" className={styles.title}>
           {seat === viewer ? "Your mulligan" : "Opponent's mulligan"}
