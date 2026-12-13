@@ -1,0 +1,24 @@
+# Annie - Dark Child (estilo do export do Piltover Archive: sem seções, "N Nome";
+# o Legend e o Chosen Champion são linhas comuns; o formato não foi confirmado
+# no site, esta fixture é uma reconstrução dele)
+1 Annie - Dark Child
+2 Annie - Fiery
+2 Annie - Stubborn
+3 Pouty Poro
+3 Mystic Poro
+3 Traveling Merchant
+3 Sneaky Deckhand
+3 Maddened Marauder
+3 Sai Scout
+2 Tibbers
+3 Gust
+3 Incinerate
+2 Flash
+3 Morbid Return
+3 Disintegrate
+3 Firestorm
+6 Fury Rune
+6 Chaos Rune
+1 Void Gate
+1 Windswept Hillock
+1 Grove of the God-Willow
