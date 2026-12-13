@@ -6,6 +6,8 @@ import { GAREN_RUGGED } from "./garen-rugged";
 import { DARING_PORO } from "./daring-poro";
 import { PETTY_OFFICER } from "./petty-officer";
 import { VANGUARD_ATTENDANT } from "./vanguard-attendant";
+import { ANNIE_FIERY } from "./annie-fiery";
+import { GAREN_COMMANDER } from "./garen-commander";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -16,4 +18,6 @@ export const CARD_SCRIPT_MODULES = [
   DARING_PORO,
   PETTY_OFFICER,
   VANGUARD_ATTENDANT,
+  ANNIE_FIERY,
+  GAREN_COMMANDER,
 ];
