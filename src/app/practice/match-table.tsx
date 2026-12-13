@@ -9,9 +9,12 @@
  */
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
+import { BotStatus } from "./bot-status";
+import { TurnLog } from "./turn-log";
+import type { PracticeOpponent } from "./practice-params";
 import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
@@ -49,6 +52,9 @@ export function matchStatus(view: GameState, viewer: Seat): string {
 export interface MatchTableProps {
   /** Where the match came from, e.g. "Seed 1" or "Scenario main-phase". */
   readonly sourceLabel: string;
+  /** Who plays Player 2 (the bot plays it unless this is `hotseat`). */
+  readonly vs?: PracticeOpponent;
+  readonly onVsChange?: (vs: PracticeOpponent) => void;
   /** Restart with the same setup (same opening hands). */
   readonly onRematch?: () => void;
   /** Start over with a new seed. */
@@ -84,6 +90,8 @@ function useHotSeat(autoSwitch: boolean) {
 
 export function MatchTable({
   sourceLabel,
+  vs = "hotseat",
+  onVsChange,
   onRematch,
   onNewGame,
   seeded,
@@ -94,7 +102,12 @@ export function MatchTable({
   const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
   const prefs = controlledPrefs ?? localPrefs;
   const setPrefs = onPrefsChange ?? setLocalPrefs;
-  const [seat, setSeat] = useHotSeat(prefs.autoSwitch);
+  const { viewer } = useMatchController();
+  const bot = vs === "bot";
+  const botSeat: Seat = viewer === "p1" ? "p2" : "p1";
+  const [handSeat, setSeat] = useHotSeat(prefs.autoSwitch && !bot);
+  // Against the bot the screen is always the human's seat.
+  const seat = bot ? viewer : handSeat;
   const view = useView(seat);
   const pending = usePendingDecision(seat) !== null;
   return (
@@ -106,7 +119,13 @@ export function MatchTable({
       data-decision={pending ? "pending" : undefined}
     >
       <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, seat)} seat={seat} />
-      <MatchLifecycle seat={seat} onRematch={onRematch} onNewGame={onNewGame} />
+      {bot && <BotStatus viewer={seat} bot={botSeat} />}
+      <MatchLifecycle
+        seat={seat}
+        botSeat={bot ? botSeat : undefined}
+        onRematch={onRematch}
+        onNewGame={onNewGame}
+      />
       <div className={styles.body}>
         <div className={styles.field}>
           <PlayTable seat={seat} reveal={prefs.reveal} />
@@ -114,6 +133,8 @@ export function MatchTable({
         <aside className={styles.panel} aria-label="Match panel" data-area="panel">
           <PracticeControls
             seat={seat}
+            vs={vs}
+            onVsChange={onVsChange}
             onSeatChange={setSeat}
             prefs={prefs}
             onPrefsChange={setPrefs}
@@ -124,9 +145,10 @@ export function MatchTable({
           />
           <ChainPanel key={seat} seat={seat} defs={DECK_DEFS} />
           <DecisionSection seat={seat} />
-          <PanelSection title="Turn log" grow>
-            No events yet.
-          </PanelSection>
+          <section className={`${styles.panelSection} ${styles.grow}`} aria-label="Turn log">
+            <h2 className={styles.panelTitle}>Turn log</h2>
+            <TurnLog viewer={seat} bot={bot ? botSeat : null} />
+          </section>
         </aside>
       </div>
     </main>
@@ -182,25 +204,4 @@ function DecisionSection({ seat }: { seat: Seat }) {
       <DecisionHost seat={seat} defs={DECK_DEFS} />
     </section>
   );
-}
-
-function PanelSection({
-  title,
-  grow,
-  children,
-}: {
-  title: string;
-  grow?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section className={grow ? `${styles.panelSection} ${styles.grow}` : styles.panelSection}>
-      <h2 className={styles.panelTitle}>{title}</h2>
-      <Empty>{children}</Empty>
-    </section>
-  );
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return <p className={styles.empty}>{children}</p>;
 }

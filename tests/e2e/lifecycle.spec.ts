@@ -22,7 +22,7 @@ async function stayAsPlayer1(page: Page) {
 }
 
 test("a mulligan of 2 replaces exactly those 2 cards", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&vs=hotseat");
   await stayAsPlayer1(page);
   await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
   // Keep the opponent's hand if it goes first; p1 is the seat at this screen.
@@ -51,7 +51,7 @@ test("a mulligan of 2 replaces exactly those 2 cards", async ({ page }) => {
 });
 
 test("a third card can't be selected", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&vs=hotseat");
   await mulliganCards(page).nth(0).click();
   await mulliganCards(page).nth(1).click();
   await expect(mulliganCards(page).nth(2)).toBeDisabled();
@@ -61,7 +61,7 @@ test("a third card can't be selected", async ({ page }) => {
 });
 
 test("after both mulligans, Start game goes to the First Player's Main phase", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&vs=hotseat");
   await stayAsPlayer1(page);
   const firstIsYou =
     (await page.locator("section[data-mulligan-seat] strong").first().textContent()) === "You";
@@ -77,7 +77,7 @@ test("after both mulligans, Start game goes to the First Player's Main phase", a
 test("conceding shows the opponent as winner; Rematch returns to the same opening hand", async ({
   page,
 }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&vs=hotseat");
   await expect(mulliganCards(page)).not.toHaveCount(0);
   const opening = await cardIds(page);
   await page.getByRole("button", { name: "Concede", exact: true }).click();
@@ -89,21 +89,21 @@ test("conceding shows the opponent as winner; Rematch returns to the same openin
   await page.getByRole("button", { name: "Rematch" }).click();
   await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
   expect(await cardIds(page)).toEqual(opening);
-  await expect(page).toHaveURL(/\/practice\?seed=1$/);
+  await expect(page).toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
 });
 
 test("Play again starts a match with a new seed", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&vs=hotseat");
   await page.getByRole("button", { name: "Concede", exact: true }).click();
   await page.getByRole("button", { name: "Concede game" }).click();
   await page.getByRole("button", { name: "Play again" }).click();
-  await expect(page).toHaveURL(/\/practice\?seed=\d+$/);
-  await expect(page).not.toHaveURL(/\/practice\?seed=1$/);
+  await expect(page).toHaveURL(/\/practice\?seed=\d+&vs=hotseat$/);
+  await expect(page).not.toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
   await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
 });
 
 test("the mulligan and the result screen fit without horizontal scroll", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&vs=hotseat");
   await expect(page.getByRole("list", { name: "Opening hand" })).toBeVisible();
   const overflow = () =>
     page.evaluate(

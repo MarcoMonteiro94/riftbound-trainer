@@ -1,0 +1,141 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Practice against the bot (#132): /practice?seed=1&vs=bot. Player 2 is the
+// heuristic bot; the screen is always Player 1. Desktop and mobile projects.
+
+const table = (page: Page) => page.getByTestId("match-table");
+const action = (page: Page) => page.getByTestId("chain-action");
+const header = (page: Page) => page.locator("header");
+const botLines = (page: Page) => page.locator('[data-testid="turn-log"] [data-seat="p2"]');
+
+/** Keeps the opening hand and starts the game if it is the human who goes first. */
+async function openGame(page: Page) {
+  await page.goto("/practice?seed=1&vs=bot");
+  await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  const start = page.getByRole("button", { name: "Start game" });
+  const turn = header(page).getByText(/^Turn \d/);
+  await expect(start.or(turn)).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await expect(turn).toBeVisible();
+}
+
+/** What the table showed right before the human's last move. */
+interface Before {
+  readonly seq: string;
+  readonly botLines: number;
+}
+
+async function snapshot(page: Page): Promise<Before> {
+  return {
+    seq: (await table(page).getAttribute("data-seq"))!,
+    botLines: await botLines(page).count(),
+  };
+}
+
+/**
+ * Plays for the human until it is their turn again: it passes Priority and
+ * Focus when the bot's turn asks (a Showdown), never anything else. Resolves
+ * with the table as it was before the last of those moves.
+ */
+async function waitForMyTurn(page: Page, last: Before): Promise<Before> {
+  const deadline = Date.now() + 30_000;
+  let before = last;
+  while (Date.now() < deadline) {
+    const mine = await header(page)
+      .getByText(/Your turn · Main phase/)
+      .isVisible();
+    const button = action(page);
+    if (mine && (await button.isEnabled()) && (await button.textContent()) === "End Turn") {
+      return before;
+    }
+    if (!mine && (await button.isEnabled())) {
+      const now = await snapshot(page);
+      await button.click({ timeout: 2_000 }).catch(() => {});
+      before = now;
+    } else await page.waitForTimeout(50);
+  }
+  throw new Error("The bot never handed the turn back.");
+}
+
+/** Your turn from the start: nothing to answer yet. */
+async function firstTurn(page: Page): Promise<Before> {
+  return waitForMyTurn(page, await snapshot(page));
+}
+
+test("ending the turn makes the bot play its turn and hand it back in under 10 s", async ({
+  page,
+}) => {
+  await openGame(page);
+  const first = await firstTurn(page);
+  const seq = Number(await table(page).getAttribute("data-seq"));
+  const started = Date.now();
+  await action(page).click();
+  await expect(header(page).getByText(/Opponent's turn/)).toBeVisible();
+  await waitForMyTurn(page, first);
+  expect(Date.now() - started).toBeLessThan(10_000);
+  expect(Number(await table(page).getAttribute("data-seq"))).toBeGreaterThan(seq);
+  await expect(page.getByTestId("bot-status")).toHaveAttribute("data-thinking", "false");
+});
+
+test("the bot's actions are in the log under its seat label, the last one highlighted", async ({
+  page,
+}) => {
+  await openGame(page);
+  const first = await firstTurn(page);
+  await action(page).click();
+  await waitForMyTurn(page, first);
+  const lines = botLines(page);
+  expect(await lines.count()).toBeGreaterThan(0);
+  await expect(lines.first()).toContainText("Bot");
+  await expect(page.locator('[data-last-bot-action="true"]')).toHaveCount(1);
+  await expect(page.getByTestId("bot-status")).toContainText("Bot's last action");
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("undo after the bot's turn goes back to before the human's last move", async ({ page }) => {
+  await openGame(page);
+  const first = await firstTurn(page);
+  await action(page).click();
+  const before = await waitForMyTurn(page, await snapshot(page));
+  expect(await botLines(page).count()).toBeGreaterThan(first.botLines);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(table(page)).toHaveAttribute("data-seq", before.seq);
+  await expect(botLines(page)).toHaveCount(before.botLines);
+});
+
+test("skip animation plays the bot without pauses", async ({ page }) => {
+  await openGame(page);
+  const first = await firstTurn(page);
+  await page.getByLabel("Skip animation").check();
+  const started = Date.now();
+  await action(page).click();
+  await waitForMyTurn(page, first);
+  expect(Date.now() - started).toBeLessThan(5_000);
+});
+
+test("a whole game against a human who only ends the turn ends with the bot winning", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await openGame(page);
+  await page.getByLabel("Skip animation").check();
+  const result = page.getByTestId("game-result");
+  const decision = page.getByRole("region", { name: "Decision", exact: true });
+  for (let i = 0; i < 400 && !(await result.isVisible()); i++) {
+    const next = action(page);
+    if (await next.isEnabled()) await next.click({ timeout: 2_000 }).catch(() => {});
+    else if ((await decision.getByRole("button").count()) > 0)
+      await decision
+        .getByRole("button")
+        .first()
+        .click({ timeout: 2_000 })
+        .catch(() => {});
+    else await page.waitForTimeout(100);
+  }
+  await expect(result).toBeVisible();
+  await expect(result).toContainText("Opponent wins");
+});

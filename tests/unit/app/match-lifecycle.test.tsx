@@ -106,7 +106,9 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
 
 it("rematch creates a fresh mulligan with the same opening hand", () => {
   act(() =>
-    root.render(<PracticeSession setup={{ kind: "seed", seed: 1 }} onNewGame={() => {}} />),
+    root.render(
+      <PracticeSession setup={{ kind: "seed", seed: 1, vs: "hotseat" }} onNewGame={() => {}} />,
+    ),
   );
   const original = cards().map((card) => card.dataset.cardId);
   act(() => cards()[0]!.click());

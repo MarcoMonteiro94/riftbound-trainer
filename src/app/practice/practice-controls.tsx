@@ -9,8 +9,9 @@
 
 import { useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
+import { useUndoRedo } from "@/lib/sim/client/react";
 import { PRACTICE_DECKS, type PracticeDeckId, type PracticeDecks } from "@/lib/sim/client";
-import { practiceHref } from "./practice-params";
+import { practiceHref, type PracticeOpponent } from "./practice-params";
 import styles from "./practice-controls.module.css";
 
 export const SEAT_NAMES: Readonly<Record<Seat, string>> = {
@@ -23,12 +24,22 @@ export interface HotSeatPrefs {
   readonly autoSwitch: boolean;
   /** Show the opponent's hand and Main Deck. */
   readonly reveal: boolean;
+  /** Against the bot: play its moves without the pause between actions. */
+  readonly skipBotDelay: boolean;
 }
 
-export const DEFAULT_HOT_SEAT_PREFS: HotSeatPrefs = { autoSwitch: true, reveal: false };
+export const DEFAULT_HOT_SEAT_PREFS: HotSeatPrefs = {
+  autoSwitch: true,
+  reveal: false,
+  skipBotDelay: false,
+};
 
 export interface PracticeControlsProps {
   readonly seat: Seat;
+  /** Who plays Player 2; the hot-seat controls only show for `hotseat`. */
+  readonly vs?: PracticeOpponent;
+  /** Switch the opponent: a new match with the same seed. */
+  readonly onVsChange?: (vs: PracticeOpponent) => void;
   readonly onSeatChange: (seat: Seat) => void;
   readonly prefs: HotSeatPrefs;
   readonly onPrefsChange: (prefs: HotSeatPrefs) => void;
@@ -48,6 +59,8 @@ type CopyState =
 
 export function PracticeControls({
   seat,
+  vs = "hotseat",
+  onVsChange,
   onSeatChange,
   prefs,
   onPrefsChange,
@@ -57,10 +70,12 @@ export function PracticeControls({
   onNewSeed,
 }: PracticeControlsProps) {
   const [copy, setCopy] = useState<CopyState>({ kind: "idle" });
+  const { canUndo, canRedo, undo, redo } = useUndoRedo();
+  const bot = vs === "bot";
 
   const copyLink = async () => {
     if (!seeded) return;
-    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks)}`;
+    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks, vs)}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopy({ kind: "copied" });
@@ -75,41 +90,80 @@ export function PracticeControls({
         Practice
       </h2>
 
-      <div role="group" aria-label="Playing as" className={styles.field}>
-        <span className={styles.label} aria-hidden="true">
-          Playing as
-        </span>
-        <div className={styles.segmented}>
-          {(["p1", "p2"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={styles.segment}
-              aria-pressed={seat === option}
-              onClick={() => onSeatChange(option)}
-            >
-              {SEAT_NAMES[option]}
-            </button>
-          ))}
+      {onVsChange ? (
+        <div role="group" aria-label="Opponent" className={styles.field}>
+          <span className={styles.label} aria-hidden="true">
+            Opponent
+          </span>
+          <div className={styles.segmented}>
+            {(
+              [
+                ["bot", "Bot"],
+                ["hotseat", "Hot-seat"],
+              ] as const
+            ).map(([option, name]) => (
+              <button
+                key={option}
+                type="button"
+                className={styles.segment}
+                aria-pressed={vs === option}
+                onClick={() => vs !== option && onVsChange(option)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={prefs.autoSwitch}
-          onChange={(event) => onPrefsChange({ ...prefs, autoSwitch: event.target.checked })}
-        />
-        Switch to the player who acts
-      </label>
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={prefs.reveal}
-          onChange={(event) => onPrefsChange({ ...prefs, reveal: event.target.checked })}
-        />
-        Reveal the opponent&apos;s hand and deck
-      </label>
+      {bot ? (
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={prefs.skipBotDelay}
+            onChange={(event) => onPrefsChange({ ...prefs, skipBotDelay: event.target.checked })}
+          />
+          Skip animation
+        </label>
+      ) : (
+        <>
+          <div role="group" aria-label="Playing as" className={styles.field}>
+            <span className={styles.label} aria-hidden="true">
+              Playing as
+            </span>
+            <div className={styles.segmented}>
+              {(["p1", "p2"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={styles.segment}
+                  aria-pressed={seat === option}
+                  onClick={() => onSeatChange(option)}
+                >
+                  {SEAT_NAMES[option]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={prefs.autoSwitch}
+              onChange={(event) => onPrefsChange({ ...prefs, autoSwitch: event.target.checked })}
+            />
+            Switch to the player who acts
+          </label>
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={prefs.reveal}
+              onChange={(event) => onPrefsChange({ ...prefs, reveal: event.target.checked })}
+            />
+            Reveal the opponent&apos;s hand and deck
+          </label>
+        </>
+      )}
 
       {seeded && onDecksChange ? (
         <div className={styles.decks}>
@@ -161,6 +215,12 @@ export function PracticeControls({
       ) : null}
 
       <div className={styles.actions}>
+        <button type="button" className={styles.button} disabled={!canUndo} onClick={undo}>
+          Undo
+        </button>
+        <button type="button" className={styles.button} disabled={!canRedo} onClick={redo}>
+          Redo
+        </button>
         {onRestart ? (
           <button type="button" className={styles.button} onClick={onRestart}>
             {seeded ? "Restart (same seed)" : "Restart"}
