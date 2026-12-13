@@ -8,6 +8,7 @@ import {
   type GameState,
   type Location,
   type PlayLocation,
+  type Seat,
 } from "@/lib/sim/engine";
 import { autoPay, buildTableView } from "@/lib/sim/client";
 import {
@@ -26,12 +27,23 @@ import { MoveContext, type MoveInteraction } from "./move-interaction";
 import { Table } from "./Table";
 import styles from "./play.module.css";
 
+export interface PlayTableProps {
+  /** The seat playing at this screen (hot-seat, #123); the controller's viewer by default. */
+  readonly seat?: Seat;
+  /**
+   * Practice mode: draw the table from the full state, so the opponent's hand
+   * and Main Deck show. Plays still use `seat`'s projection.
+   */
+  readonly reveal?: boolean;
+}
+
 /** Interaction layer over the read-only table; only the driver commits a play. */
-export function PlayTable() {
+export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
   const controller = useMatchController();
   const { defs, rules } = controller;
-  const view = useView();
-  const intents = useLegalIntents();
+  const me = seat ?? controller.viewer;
+  const view = useView(me);
+  const intents = useLegalIntents(me);
   const dispatch = useDispatch();
   const [selection, setSelection] = useState<{ id: string; view: GameState } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +72,8 @@ export function PlayTable() {
     moveTo: (location) => {
       // Relê na confirmação, como no jogar carta.
       const intent = moveIntentFor(
-        controller.legalIntents(controller.viewer),
-        controller.viewer,
+        controller.legalIntents(me),
+        me,
         group.map(cardInstanceId),
         location,
       );
@@ -83,24 +95,20 @@ export function PlayTable() {
     const card = state.cards[cardId];
     const def = card && defs[card.defId];
     if (!def) return null;
-    const cost = prospectiveCost(state, controller.viewer, cardId, def, defs, rules);
+    const cost = prospectiveCost(state, me, cardId, def, defs, rules);
     return (
       cost &&
-      autoPay(state, controller.viewer, cost, defs, {
+      autoPay(state, me, cost, defs, {
         cardDomains: def.domains,
-        keepFor: state.players[controller.viewer].hand.filter((other) => other !== id),
+        keepFor: state.players[me].hand.filter((other) => other !== id),
       })
     );
   };
   const play = (location?: PlayLocation) => {
     if (!selected) return;
     // Re-read at confirmation: never send the intent/payment from an older render.
-    const current = controller.getView(controller.viewer);
-    const intent = playIntentFor(
-      controller.legalIntents(controller.viewer),
-      cardInstanceId(selected),
-      location,
-    );
+    const current = controller.getView(me);
+    const intent = playIntentFor(controller.legalIntents(me), cardInstanceId(selected), location);
     // The engine's own payment when auto-pay finds none (it should not happen).
     const payWith = intent ? (payment(current, selected) ?? intent.payWith ?? []) : null;
     if (!intent || !payWith) {
@@ -116,15 +124,14 @@ export function PlayTable() {
   const reason = (id: string): string | null => {
     if (playable.has(id)) return null;
     if (view.status.kind === "finished") return "Game over";
-    if (view.chain.priority !== controller.viewer) return "No Priority";
+    if (view.chain.priority !== me) return "No Priority";
     // Same order as the engine's legal intents: timing first, then the cost.
     const timing = timingOf(view, defs, cardInstanceId(id), rules.effectProviders);
     if (view.chain.items.length > 0 && timing !== "reaction") return "Only Reactions now";
     if (view.showdown !== null && timing === "normal") return "Not during a Showdown";
     const card = view.cards[cardInstanceId(id)];
     const def = card && defs[card.defId];
-    const cost =
-      def && prospectiveCost(view, controller.viewer, cardInstanceId(id), def, defs, rules);
+    const cost = def && prospectiveCost(view, me, cardInstanceId(id), def, defs, rules);
     if (cost && !payment(view, id)) return "Insufficient runes";
     return "Cannot play now";
   };
@@ -160,7 +167,15 @@ export function PlayTable() {
             }
           }}
         >
-          <Table table={buildTableView(view, defs, controller.viewer)} />
+          <Table
+            table={
+              reveal
+                ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
+                    revealOpponentDeck: true,
+                  })
+                : buildTableView(view, defs, me, rules.effectProviders)
+            }
+          />
           {selected ? (
             <div className={styles.prompt}>
               <p role="status">

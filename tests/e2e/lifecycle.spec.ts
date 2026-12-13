@@ -14,8 +14,16 @@ async function cardIds(page: Page): Promise<string[]> {
 const mulliganSeat = (page: Page) =>
   page.locator("section[data-mulligan-seat]").getAttribute("data-mulligan-seat");
 
+/** Turn off the hot-seat auto-switch (#123) so this screen stays Player 1. */
+async function stayAsPlayer1(page: Page) {
+  const controls = page.getByRole("region", { name: "Practice" });
+  await controls.getByLabel("Switch to the player who acts").uncheck();
+  await controls.getByRole("button", { name: "Player 1" }).click();
+}
+
 test("a mulligan of 2 replaces exactly those 2 cards", async ({ page }) => {
   await page.goto("/practice?seed=1");
+  await stayAsPlayer1(page);
   await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
   // Keep the opponent's hand if it goes first; p1 is the seat at this screen.
   if ((await mulliganSeat(page)) === "p2")
@@ -47,13 +55,14 @@ test("a third card can't be selected", async ({ page }) => {
   await mulliganCards(page).nth(0).click();
   await mulliganCards(page).nth(1).click();
   await expect(mulliganCards(page).nth(2)).toBeDisabled();
-  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(2);
+  await expect(mulliganCards(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(2);
   await mulliganCards(page).nth(0).click();
   await expect(mulliganCards(page).nth(2)).toBeEnabled();
 });
 
 test("after both mulligans, Start game goes to the First Player's Main phase", async ({ page }) => {
   await page.goto("/practice?seed=1");
+  await stayAsPlayer1(page);
   const firstIsYou =
     (await page.locator("section[data-mulligan-seat] strong").first().textContent()) === "You";
   await page.getByRole("button", { name: "Keep hand" }).click();

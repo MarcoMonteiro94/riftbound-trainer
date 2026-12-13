@@ -493,3 +493,21 @@
 .battlefield {
   position: relative;
 }
+/* The opponent's Main Deck revealed by the practice mode (#123). */
+.deckReveal {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.deckReveal summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.deckReveal ol {
+  max-height: 12rem;
+  margin: 0;
+  padding-left: var(--space-6);
+  overflow-y: auto;
+}

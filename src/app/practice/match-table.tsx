@@ -15,9 +15,17 @@ import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
 import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
 import { ASSIGN_COMBAT_DAMAGE } from "@/lib/sim/engine";
 import { CombatDamagePanel } from "@/components/table/CombatDamagePanel";
+import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { ChainPanel } from "@/components/table/ChainPanel";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
+import {
+  DEFAULT_HOT_SEAT_PREFS,
+  PracticeControls,
+  SEAT_NAMES,
+  type HotSeatPrefs,
+  type PracticeControlsProps,
+} from "./practice-controls";
 import styles from "./match-table.module.css";
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
@@ -46,22 +54,69 @@ export interface MatchTableProps {
   readonly onRematch?: () => void;
   /** Start over with a new seed. */
   readonly onNewGame?: () => void;
+  /** A seeded match: its seed and decks, for the practice controls. */
+  readonly seeded?: PracticeControlsProps["seeded"];
+  readonly onDecksChange?: (decks: PracticeDecks) => void;
+  /** The hot-seat preferences, kept by the caller across restarts; local state otherwise. */
+  readonly prefs?: HotSeatPrefs;
+  readonly onPrefsChange?: (prefs: HotSeatPrefs) => void;
 }
 
-export function MatchTable({ sourceLabel, onRematch, onNewGame }: MatchTableProps) {
+/**
+ * O hot-seat (#123): o assento que a tela joga. Com a troca automática ligada,
+ * ele segue `seatToAct` sempre que quem age muda; uma troca manual vale até a
+ * próxima mudança de quem age.
+ */
+function useHotSeat(autoSwitch: boolean) {
   const { viewer } = useMatchController();
-  const [seat, setSeat] = useState<Seat>(viewer);
+  const actor = seatToAct(useView(viewer));
+  const [seat, setSeat] = useState<Seat>(() => (autoSwitch ? (actor ?? viewer) : viewer));
+  const [followed, setFollowed] = useState<{ actor: Seat | null; auto: boolean }>({
+    actor,
+    auto: autoSwitch,
+  });
+  // Estado ajustado no render: a troca acontece no mesmo commit da jogada.
+  if (followed.actor !== actor || followed.auto !== autoSwitch) {
+    setFollowed({ actor, auto: autoSwitch });
+    if (autoSwitch && actor !== null && actor !== seat) setSeat(actor);
+  }
+  return [seat, setSeat] as const;
+}
+
+export function MatchTable({
+  sourceLabel,
+  onRematch,
+  onNewGame,
+  seeded,
+  onDecksChange,
+  prefs: controlledPrefs,
+  onPrefsChange,
+}: MatchTableProps) {
+  const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
+  const prefs = controlledPrefs ?? localPrefs;
+  const setPrefs = onPrefsChange ?? setLocalPrefs;
+  const [seat, setSeat] = useHotSeat(prefs.autoSwitch);
   const view = useView(seat);
   return (
-    <main className={styles.table} data-testid="match-table" data-seq={view.seq}>
-      <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, viewer)} />
-      <MatchLifecycle onRematch={onRematch} onNewGame={onNewGame} />
+    <main className={styles.table} data-testid="match-table" data-seq={view.seq} data-seat={seat}>
+      <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, seat)} seat={seat} />
+      <MatchLifecycle seat={seat} onRematch={onRematch} onNewGame={onNewGame} />
       <div className={styles.body}>
         <div className={styles.field}>
-          <PlayTable />
+          <PlayTable seat={seat} reveal={prefs.reveal} />
         </div>
         <aside className={styles.panel} aria-label="Match panel" data-area="panel">
-          <ChainPanel seat={seat} viewer={viewer} onSeatChange={setSeat} defs={DECK_DEFS} />
+          <PracticeControls
+            seat={seat}
+            onSeatChange={setSeat}
+            prefs={prefs}
+            onPrefsChange={setPrefs}
+            seeded={seeded}
+            onDecksChange={onDecksChange}
+            onRestart={onRematch}
+            onNewSeed={seeded ? onNewGame : undefined}
+          />
+          <ChainPanel key={seat} seat={seat} defs={DECK_DEFS} />
           <DecisionSection seat={seat} />
           <PanelSection title="Turn log" grow>
             No events yet.
@@ -72,7 +127,15 @@ export function MatchTable({ sourceLabel, onRematch, onNewGame }: MatchTableProp
   );
 }
 
-function MatchHeader({ sourceLabel, status }: { sourceLabel: string; status: string }) {
+function MatchHeader({
+  sourceLabel,
+  status,
+  seat,
+}: {
+  sourceLabel: string;
+  status: string;
+  seat: Seat;
+}) {
   return (
     <header className={styles.header}>
       <Link href="/" className={styles.back}>
@@ -86,7 +149,10 @@ function MatchHeader({ sourceLabel, status }: { sourceLabel: string; status: str
         {status}
       </p>
       <span className={styles.source}>{sourceLabel}</span>
-      <ConcedeControl />
+      <span className={styles.seat} data-testid="active-seat">
+        {SEAT_NAMES[seat]}
+      </span>
+      <ConcedeControl seat={seat} />
     </header>
   );
 }

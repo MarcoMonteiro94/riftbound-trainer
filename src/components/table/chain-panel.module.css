@@ -94,24 +94,6 @@
   color: var(--color-text-muted);
 }
 
-.seat {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.seat select {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--touch-min);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-}
-
 .action {
   min-height: var(--touch-min);
   border: 1px solid transparent;
@@ -147,8 +129,7 @@
     background: var(--color-primary-hover);
   }
 
-  .toggle:hover,
-  .seat select:hover {
+  .toggle:hover {
     border-color: var(--color-border-hover);
   }
 }

@@ -25,6 +25,16 @@ function Piles({ player }: { readonly player: PlayerView }) {
         ))}
       </dl>
       {top !== undefined ? <p className={styles.trashTop}>Trash top: {top.name}</p> : null}
+      {player.mainDeck !== null ? (
+        <details className={styles.deckReveal}>
+          <summary>Main Deck, top first</summary>
+          <ol aria-label={`${player.title}: Main Deck, top first`}>
+            {player.mainDeck.map((card) => (
+              <li key={card.id}>{card.name}</li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
     </section>
   );
 }

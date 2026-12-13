@@ -9,3 +9,5 @@ export * from "./auto-pay";
 export * from "./derive";
 export * from "./table-view";
 export * from "./combat";
+export * from "./hot-seat";
+export * from "./practice-decks";
