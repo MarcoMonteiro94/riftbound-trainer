@@ -6,7 +6,7 @@ import { MatchProvider } from "@/lib/sim/client/react";
 import { createScenarioController, type MatchController } from "@/lib/sim/client";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { PlayTable } from "@/components/table/PlayTable";
-import type { IntentInput } from "@/lib/sim/engine";
+import { cardInstanceId, type IntentInput } from "@/lib/sim/engine";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -45,7 +45,7 @@ it("selects a cost 2 unit, confirms at the Base and exhausts exactly 2 of 3 rune
   const c = render();
   click("Select a-unit-2");
   expect(
-    c.getState().players.p2.base.filter((id) => c.getState().cards[id]?.exhausted),
+    c.getState().players.p2.base.filter((id) => c.getState().cards[cardInstanceId(id)]?.exhausted),
   ).toHaveLength(0);
   click("Play here: Your Base");
   const state = c.getState();
@@ -257,4 +257,67 @@ describe("Chosen Champion in the Champion Zone", () => {
     const theirs = container.querySelector('[aria-label="Opponent\'s Champion Zone"]')!;
     expect(theirs.querySelector("button")).toBeNull();
   });
+});
+
+function paymentToggles() {
+  return [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label^="Exhaust "][aria-pressed]',
+    ),
+  ];
+}
+
+it("starts with auto-pay and exhausts the replacement rune from another domain", () => {
+  const c = render(createScenarioController("main-two-domains"));
+  click("Select a-unit-2");
+  click("Choose runes");
+  const toggles = paymentToggles();
+  const unused = toggles.find((el) => el.getAttribute("aria-pressed") === "false")!;
+  const replaced = toggles.find(
+    (el) => el.getAttribute("aria-pressed") === "true" && el.textContent !== unused.textContent,
+  )!;
+  expect(toggles.filter((el) => el.getAttribute("aria-pressed") === "true")).toHaveLength(2);
+  act(() => {
+    replaced.click();
+    unused.click();
+  });
+  const expected = paymentToggles()
+    .filter((el) => el.getAttribute("aria-pressed") === "true")
+    .map((el) => el.closest("li")!.getAttribute("data-rune-id"))
+    .sort();
+  click("Confirm play");
+  const state = c.getState();
+  expect(
+    state.players.p2.base
+      .filter(
+        (id) => DECK_DEFS[state.cards[id]!.defId]?.type === "rune" && state.cards[id]!.exhausted,
+      )
+      .sort(),
+  ).toEqual(expected);
+});
+
+it("keeps confirmation disabled until the selected runes cover the play", () => {
+  const c = render(createScenarioController("main-two-domains"));
+  const before = c.getState();
+  click("Select a-unit-2");
+  click("Choose runes");
+  const selected = paymentToggles().find((el) => el.getAttribute("aria-pressed") === "true")!;
+  act(() => selected.click());
+  expect(button("Confirm play").disabled).toBe(true);
+  click("Confirm play");
+  expect(c.getState()).toBe(before);
+  act(() => selected.click());
+  expect(button("Confirm play").disabled).toBe(false);
+});
+
+it("exhausts a ready rune for Energy outside a play", () => {
+  const c = render(createScenarioController("main-two-domains"));
+  const rune = button("Exhaust ");
+  const id = rune.closest("li")!.getAttribute("data-rune-id")!;
+  act(() => rune.click());
+  expect(c.getState().runePools.p2.energy).toBe(1);
+  expect(c.getState().cards[cardInstanceId(id)]?.exhausted).toBe(true);
+  expect(container.querySelector('[aria-label="You: Rune Pool"]')?.textContent).toContain(
+    "Energy 1",
+  );
 });

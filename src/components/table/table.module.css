@@ -519,3 +519,51 @@
   outline-offset: 2px;
   box-shadow: 0 0 0 4px var(--color-primary-soft);
 }
+
+.runeSlot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.runeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1);
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+.runeButton:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+  opacity: 0.5;
+}
+.runeButton[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.runeButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.runeButton:not(:disabled):active {
+  background: var(--color-tint-pressed);
+}
+@media (hover: hover) {
+  .runeButton:not(:disabled):hover {
+    border-color: var(--color-border-hover);
+  }
+}
+.poolNote {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
