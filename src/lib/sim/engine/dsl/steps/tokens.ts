@@ -2,7 +2,7 @@
 import { pushPending } from "../../chain";
 import { InternalEngineError } from "../../errors";
 import { PLAY_GEAR, PLAY_UNIT } from "../../play";
-import { perform } from "../../replacement";
+import { perform, type ExecutedEvent } from "../../replacement";
 import type { CardInstanceId, ChainItemPayload, GameState, Location } from "../../types";
 import { locateCard, mintInstanceId } from "../../zones";
 import type { Amount } from "../amount";
@@ -107,7 +107,7 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
       } else {
         // 440.2: created straight at its Location, through the same `enterBoard`
         // (replacements apply, 367) with no zone to leave.
-        const entered = perform(
+        const entered: ExecutedEvent | undefined = perform(
           draft,
           {
             kind: "enterBoard",
