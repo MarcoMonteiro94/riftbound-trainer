@@ -98,7 +98,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 ## Testes, fixtures, cenários
 
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
-- `tests/unit/engine/optional-keywords.test.ts`: Accelerate, Repeat e Show Off com os intents reais (usa `tests/unit/scripts/harness.ts`).
+- `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.
 - `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
