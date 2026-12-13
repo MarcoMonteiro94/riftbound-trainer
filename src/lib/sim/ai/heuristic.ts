@@ -1,0 +1,362 @@
+import {
+  cardInstanceId,
+  getMight,
+  ASSIGN_COMBAT_DAMAGE,
+  nextInt,
+  opponentOf,
+  type BattlefieldState,
+  type CardInstanceId,
+  type IntentInput,
+  type Step,
+} from "@/lib/sim/engine";
+import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
+import { effectOfItem } from "@/lib/sim/engine/dsl/targets";
+import { runesOf } from "@/lib/sim/engine/payment";
+import type { Bot, BotInput } from "./bot";
+
+export interface HeuristicWeights {
+  readonly point: number;
+  readonly conquer: number;
+  readonly hold: number;
+  readonly unit: number;
+  readonly energy: number;
+  readonly power: number;
+  readonly damageTrade: number;
+  readonly unusedEnergy: number;
+  readonly reaction: number;
+}
+
+export const DEFAULT_HEURISTIC_WEIGHTS: HeuristicWeights = Object.freeze({
+  point: 5,
+  conquer: 5,
+  hold: 5,
+  unit: 1,
+  energy: 0.35,
+  power: 0.8,
+  damageTrade: 1,
+  unusedEnergy: 0.1,
+  reaction: 2,
+});
+
+interface Unit {
+  readonly id: CardInstanceId;
+  readonly friendly: boolean;
+  readonly might: number;
+  readonly lethal: number;
+}
+
+function definition({ view, defs }: BotInput, id: string | undefined) {
+  const card = id === undefined ? undefined : view.cards[cardInstanceId(id)];
+  return card && defs[card.defId];
+}
+
+function readUnit(input: BotInput, id: CardInstanceId): Unit {
+  const card = input.view.cards[id]!;
+  const might = getMight(input.view, input.defs, id, input.rules.effectProviders);
+  return {
+    id,
+    friendly: card.controller === input.seat,
+    might: Math.max(0, might),
+    lethal: Math.max(1, might - card.damage),
+  };
+}
+
+function sumMight(units: readonly Unit[]): number {
+  return units.reduce((total, unit) => total + unit.might, 0);
+}
+
+/** Estimate casualties with lethal-first damage, prioritizing cheap kills. */
+function casualties(units: readonly Unit[], damage: number): Unit[] {
+  const killed: Unit[] = [];
+  for (const unit of [...units].sort((a, b) => a.lethal - b.lethal)) {
+    if (damage < unit.lethal) break;
+    killed.push(unit);
+    damage -= unit.lethal;
+  }
+  return killed;
+}
+
+function holdValue(units: readonly Unit[], weights: HeuristicWeights): number {
+  return units.length ? weights.hold + Math.min(sumMight(units), 10) * 0.2 : 0;
+}
+
+function captureValue(input: BotInput, field: BattlefieldState, weights: HeuristicWeights): number {
+  const { view, seat } = input;
+  const scored = view.scoredThisTurn[seat];
+  if (scored.includes(field.card)) return weights.conquer;
+  if (view.players[seat].points < view.victoryScore - 1) return weights.conquer + weights.point;
+  const winning = view.battlefields.every(
+    (other) => other === field || scored.includes(other.card),
+  );
+  return weights.conquer + (winning ? weights.point * 10 : 0);
+}
+
+function fieldDelta(
+  input: BotInput,
+  field: BattlefieldState,
+  before: readonly Unit[],
+  after: readonly Unit[],
+  weights: HeuristicWeights,
+): number {
+  const friends = after.filter((unit) => unit.friendly);
+  const enemies = after.filter((unit) => !unit.friendly);
+  if (field.controller === input.seat) {
+    return (
+      holdValue(friends, weights) -
+      holdValue(
+        before.filter((unit) => unit.friendly),
+        weights,
+      )
+    );
+  }
+  if (friends.length === 0) return 0;
+  if (enemies.length === 0) return captureValue(input, field, weights);
+
+  const losses = casualties(friends, sumMight(enemies));
+  const kills = casualties(enemies, sumMight(friends));
+  const trade =
+    (sumMight(kills) + kills.length - sumMight(losses) - losses.length) * weights.damageTrade;
+  const takesControl = kills.length === enemies.length && losses.length < friends.length;
+  return trade + (takesControl ? captureValue(input, field, weights) : -weights.hold);
+}
+
+/**
+ * Copy only the public unit layout for a placement or Standard Move. Estimates
+ * stop at combat and control: a projection cannot execute engine transitions,
+ * which can mint IDs, reveal cards or resume private continuations.
+ */
+function placement(
+  input: BotInput,
+  board: ReadonlyMap<CardInstanceId, readonly Unit[]>,
+  arriving: readonly Unit[],
+  destination: string | undefined,
+  weights: HeuristicWeights,
+): number {
+  const moved = new Set(arriving.map((unit) => unit.id));
+  let score = 0;
+  for (const field of input.view.battlefields) {
+    const before = board.get(field.card)!;
+    const after = before.filter((unit) => !moved.has(unit.id));
+    if (destination === field.card) after.push(...arriving);
+    if (after.length !== before.length || destination === field.card) {
+      score += fieldDelta(input, field, before, after, weights);
+    }
+  }
+  return score;
+}
+
+function topEffect(input: BotInput): Step | undefined {
+  const { chain } = input.view;
+  const item = chain.resolvingItem
+    ? chain.items.find((item) => item.id === chain.resolvingItem)
+    : chain.items.at(-1);
+  return item?.controller === input.seat ? effectOfItem(input.view, item, input.defs) : undefined;
+}
+
+/** Small intent-level estimates for effects that cannot be simulated from the view. */
+function effectValue(step: Step | undefined, input: BotInput): number {
+  switch (step?.kind) {
+    case "draw": {
+      const amount = typeof step.amount === "number" ? step.amount : 1;
+      const drawing = step.who === "opponent" ? opponentOf(input.seat) : input.seat;
+      const remaining = input.view.players[drawing].mainDeck.length;
+      const value = amount > remaining ? -1 : Math.min(amount, 3) * 2;
+      return drawing === input.seat ? value : -value;
+    }
+    case "buff":
+    case "giveMight":
+    case "exhaust":
+    case "stun":
+      return 2;
+    case "counter":
+      return input.view.chain.items.at(-1)?.controller === opponentOf(input.seat) ? 4 : -1;
+    case "may":
+      return Math.max(0, effectValue(step.step, input));
+    case "sequence":
+      return step.steps.reduce((total, part) => total + effectValue(part, input), 0);
+    case "discard":
+      return step.who === "opponent" ? 2 : -2;
+    default:
+      return 0;
+  }
+}
+
+function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeights): number {
+  const decision = input.view.pendingDecision;
+  switch (decision?.kind) {
+    case "yesNo": {
+      const effect = topEffect(input);
+      const step = effect?.kind === "may" || effect?.kind === "payToDo" ? effect.step : effect;
+      const cost = decision.params.cost;
+      const payment = cost && typeof cost === "object" && !Array.isArray(cost) ? cost : {};
+      const energy = "energy" in payment && typeof payment.energy === "number" ? payment.energy : 0;
+      const power = "power" in payment && Array.isArray(payment.power) ? payment.power.length : 0;
+      return answer === true
+        ? effectValue(step, input) - energy * weights.energy - power * weights.power - 0.01
+        : 0;
+    }
+    case "chooseObjects": {
+      if (!Array.isArray(answer)) return 0;
+      const effect = topEffect(input);
+      const support = effect?.kind === "buff" || effect?.kind === "giveMight";
+      return answer.reduce<number>((total, id) => {
+        if (typeof id !== "string") return total;
+        const card = input.view.cards[cardInstanceId(id)];
+        const def = definition(input, id);
+        if (!card || !def) return total;
+        const strength = def.type === "unit" ? readUnit(input, card.id).might + 1 : 0.5;
+        return total + ((card.controller === input.seat) === support ? strength : -strength);
+      }, 0);
+    }
+    case ASSIGN_COMBAT_DAMAGE: {
+      const option = decision.options[0];
+      if (
+        typeof answer !== "object" ||
+        answer === null ||
+        typeof option !== "object" ||
+        option === null ||
+        !("targets" in option) ||
+        !Array.isArray(option.targets)
+      )
+        return 0;
+      const damage = answer as Readonly<Record<string, number>>;
+      return option.targets.reduce<number>((total, target) => {
+        if (target.lethalRemaining === null || !input.view.cards[cardInstanceId(target.id)])
+          return total;
+        const amount = damage[target.id] ?? 0;
+        return (
+          total +
+          (amount >= target.lethalRemaining
+            ? 1 + readUnit(input, cardInstanceId(target.id)).might
+            : amount * 0.1)
+        );
+      }, 0);
+    }
+    case "chooseMode": {
+      const step = modeStepOf(topEffect(input));
+      if (!step || !Array.isArray(answer)) return 0;
+      return answer.reduce<number>(
+        (total, index) => total + effectValue(step.modes[Number(index)], input),
+        0,
+      );
+    }
+    case "chooseNumber":
+      return typeof answer === "number" ? -answer : 0;
+    default:
+      return 0;
+  }
+}
+
+export function createHeuristicBot(weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS): Bot {
+  const scoring = { ...weights };
+  return {
+    name: "heuristic",
+    choose(input) {
+      const choices = input.legal.filter((intent) => intent.type !== "concede");
+      if (!choices.length) throw new Error("No legal action for the heuristic bot.");
+      if (choices.length === 1) return choices[0]!;
+      const { view, seat } = input;
+      const knownUnits = new Map<string, Unit>();
+      const unitAt = (id: string): Unit => {
+        const known = knownUnits.get(id);
+        if (known) return known;
+        const unit = readUnit(input, cardInstanceId(id));
+        knownUnits.set(id, unit);
+        return unit;
+      };
+      const board = new Map(
+        view.battlefields.map((field) => [field.card, field.units.map(unitAt)]),
+      );
+      const readyEnergy = runesOf(view, seat, input.defs).filter((rune) => !rune.exhausted).length;
+      const spareEnergy = view.runePools[seat].energy + readyEnergy;
+      const passing = -Math.min(0.9, spareEnergy * scoring.unusedEnergy);
+      const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
+      function score(intent: IntentInput): number {
+        switch (intent.type) {
+          case "standardMove": {
+            const gain =
+              placement(
+                input,
+                board,
+                intent.unitIds.map(unitAt),
+                intent.destination.kind === "battlefield" ? intent.destination.id : undefined,
+                scoring,
+              ) -
+              0.05 * intent.unitIds.length;
+            return gain > 0 ? gain : -1;
+          }
+          case "playCard": {
+            const def = definition(input, intent.cardId);
+            if (!def) return -1;
+            const spent = def.energyCost * scoring.energy - def.powerCost.length * scoring.power;
+            const value = effectValue(def.effect, input);
+            if (def.type === "unit") {
+              const might = def.might ?? 0;
+              const unit = {
+                id: cardInstanceId(intent.cardId),
+                friendly: true,
+                might,
+                lethal: Math.max(1, might),
+              };
+              const destination =
+                intent.location?.kind === "battlefield" ? intent.location.id : undefined;
+              return (
+                (1 + might) * scoring.unit +
+                spent +
+                value +
+                placement(input, board, [unit], destination, scoring)
+              );
+            }
+            return value > 0
+              ? value +
+                  spent +
+                  (facingOpponent && (view.showdown || def.effect?.kind === "counter")
+                    ? scoring.reaction
+                    : 0)
+              : -1;
+          }
+          case "activateAbility": {
+            const ability = definition(input, intent.sourceId)?.abilities?.find(
+              (ability) => ability.id === intent.abilityId,
+            );
+            if (ability?.kind !== "activated") return -1;
+            const cost = intent.costChoice
+              ? ability.alternativeCosts?.[intent.costChoice - 1]
+              : ability.cost;
+            if (!cost?.exhaustSelf && !cost?.killSelf && !cost?.recycleSelf) return -1;
+            return effectValue(ability.effect, input) - (cost.energy ?? 0) * scoring.energy - 0.1;
+          }
+          case "activateRune":
+            // Canonical payments already include the required Add abilities.
+            return -2;
+          case "endTurn":
+          case "passFocus":
+          case "passPriority":
+            return passing;
+          case "mulligan":
+            return intent.cardIds.reduce((total, id) => {
+              const def = definition(input, id);
+              return total + (def?.type === "unit" && def.energyCost <= 2 ? -1 : 1);
+            }, 0);
+          case "decide":
+            return decisionScore(input, intent.answer, scoring);
+          default:
+            return 0;
+        }
+      }
+      let best = Number.NEGATIVE_INFINITY;
+      const tied: IntentInput[] = [];
+      for (const choice of choices) {
+        const rating = score(choice);
+        if (rating > best) {
+          best = rating;
+          tied.length = 0;
+        }
+        if (rating === best) tied.push(choice);
+      }
+      return tied[nextInt(input.rng, tied.length).value]!;
+    },
+  };
+}
+
+export const heuristicBot = createHeuristicBot();
