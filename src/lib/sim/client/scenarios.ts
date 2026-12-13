@@ -5,7 +5,7 @@
  */
 
 import type { CardDefinitionMap, GameConfigInput, IntentInput, Seat } from "@/lib/sim/engine";
-import { DECK_A, DECK_B, DECK_DEFS, duelConfig } from "./fixtures/decks";
+import { DECK_A, DECK_B, DECK_DEFS, duelConfig, withSpells } from "./fixtures/decks";
 import { createMatchController, type MatchController } from "./match-controller";
 
 export interface Scenario {
@@ -88,6 +88,39 @@ const CHAMPION_READY: GameConfigInput = {
   },
 };
 
+/** Seed 7 with p1's (or p2's) spells swapped for a decision spell of the fixtures. */
+const spellsConfig = (seat: Seat, spell: string): GameConfigInput => {
+  const base = duelConfig(SEED);
+  const deck = seat === "p1" ? DECK_A : DECK_B;
+  return { ...base, players: { ...base.players, [seat]: withSpells(deck, spell) } };
+};
+
+/**
+ * p1 plays the spell c73 paying 2 Energy (c78, c79 exhausted; the Energy left
+ * in the pool is what a "pay any amount" can spend) and both pass, so it
+ * resolves and asks its decision.
+ */
+const P1_RESOLVES_C73: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c73", payWith: [...PAY_C78_C79] },
+  { type: "passPriority", seat: "p1" },
+  { type: "passPriority", seat: "p2" },
+];
+
+/** A decision scenario: p1's spells are `spell` and the viewer is p1. */
+const decisionScenario = (
+  description: string,
+  seat: Seat,
+  spell: string,
+  intents: readonly IntentInput[],
+): Scenario => ({
+  description,
+  config: spellsConfig(seat, spell),
+  defs: DECK_DEFS,
+  viewer: "p1",
+  intents,
+});
+
 export const SCENARIO_IDS = [
   "opening",
   "main-phase",
@@ -99,6 +132,11 @@ export const SCENARIO_IDS = [
   "occupied-battlefield",
   "assign-damage",
   "champion-ready",
+  "decision-yes-no",
+  "decision-choose-mode",
+  "decision-choose-number",
+  "decision-fallback",
+  "decision-opponent",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -187,6 +225,42 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passFocus", seat: "p2" },
     ],
   },
+  "decision-yes-no": decisionScenario(
+    "p1's spell resolves and asks: you may draw 1 (yesNo).",
+    "p1",
+    "a-may-draw",
+    P1_RESOLVES_C73,
+  ),
+  "decision-choose-mode": decisionScenario(
+    "p1 plays a spell and chooses one of its two modes (chooseMode).",
+    "p1",
+    "a-choose-mode",
+    [...KEEP_BOTH_AND_START, { type: "playCard", seat: "p1", cardId: "c73" }],
+  ),
+  "decision-choose-number": decisionScenario(
+    "p1's spell resolves: pay any amount of Energy, from 0 to 2 (chooseNumber).",
+    "p1",
+    "a-pay-any",
+    P1_RESOLVES_C73,
+  ),
+  "decision-fallback": decisionScenario(
+    "p1's spell resolves: discard 1 (chooseObjects, still without its own panel).",
+    "p1",
+    "a-discard",
+    P1_RESOLVES_C73,
+  ),
+  "decision-opponent": decisionScenario(
+    "p2's spell resolves and p2 decides whether to draw (yesNo) while p1 watches.",
+    "p2",
+    "b-may-draw",
+    [
+      ...KEEP_BOTH_AND_START,
+      { type: "endTurn", seat: "p1" },
+      { type: "playCard", seat: "p2", cardId: "c84" },
+      { type: "passPriority", seat: "p2" },
+      { type: "passPriority", seat: "p1" },
+    ],
+  ),
   opening: {
     description: "A fresh Duel: both players still have to mulligan.",
     config: duelConfig(SEED),

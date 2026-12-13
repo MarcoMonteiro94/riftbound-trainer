@@ -18,6 +18,7 @@
 
 import {
   applyIntent,
+  checkIntent,
   createGame,
   DEFAULT_RULES,
   isIllegalIntentError,
@@ -74,6 +75,8 @@ export interface MatchController {
   /** `projectState` of the current state for `seat`, cached until the state changes. */
   getView(seat: Seat): GameState;
   legalIntents(seat: Seat): IntentInput[];
+  /** Dry run of `dispatch`: would the engine accept the intent now? Changes nothing. */
+  check(intent: IntentInput): DispatchResult;
   /** Apply an intent from any seat. A new intent drops the redo branch. */
   dispatch(intent: IntentInput): DispatchResult;
   /** The applied intents and their events, oldest first. */
@@ -156,6 +159,12 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       return view;
     },
     legalIntents: (seat) => legalIntents(state, seat, defs, rules),
+    check(intent) {
+      const result = checkIntent(state, intent, defs, rules);
+      return result.ok
+        ? { ok: true }
+        : { ok: false, error: { code: result.error.code, message: result.error.message } };
+    },
     dispatch(intent) {
       let result: ReturnType<typeof applyIntent>;
       try {

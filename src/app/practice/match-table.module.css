@@ -4,6 +4,8 @@
    log always visible beside the board). Tokens only. */
 
 .table {
+  /* Phone decision sheet: at most this tall. */
+  --sheet-max: 45dvh;
   max-width: none;
   margin: 0;
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -177,6 +179,34 @@
   font-size: var(--text-title);
   font-weight: 400;
   line-height: var(--leading-title);
+}
+
+/* Phone: a pending decision is a bottom sheet, capped so the board stays in
+   view; the page gets the same room at its end, so nothing stays under it. */
+@media (max-width: 899.98px) {
+  .table[data-decision="pending"] {
+    padding-bottom: calc(var(--sheet-max) + var(--space-4));
+  }
+
+  .sheet {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    max-height: var(--sheet-max);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  .panelSection.sheet {
+    border-top: 1px solid var(--color-border);
+  }
 }
 
 @media (min-width: 900px) {

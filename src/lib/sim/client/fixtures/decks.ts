@@ -22,6 +22,12 @@ function card(
 const rune = (id: string, domain: Domain) =>
   card(id, "rune", [domain], 0, [], { abilities: BASIC_RUNE_ABILITIES });
 
+/** A 0-cost spell whose effect asks a decision when it resolves (or, for modes, when played). */
+const decisionSpell = (id: string, domain: Domain, effect: CardDefinition["effect"]) =>
+  card(id, "spell", [domain], 0, [], { effect });
+
+const DRAW_1 = { kind: "draw", amount: 1 } as const;
+
 const unit = (id: string, domain: Domain, energy: number, power: Domain[], might: number) =>
   card(id, "unit", [domain], energy, power, { might });
 
@@ -58,6 +64,21 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
     unit("b-unit-2", "mind", 2, [], 1),
     unit("b-unit-5", "body", 4, ["body"], 5),
     rune("b-rune-mind", "mind"),
+    // Decision scenarios (#118): spells that ask yesNo, chooseMode, chooseNumber and
+    // chooseObjects. Only the decks of those scenarios hold them.
+    decisionSpell("a-may-draw", "fury", { kind: "may", step: DRAW_1 }),
+    decisionSpell("a-choose-mode", "fury", {
+      kind: "chooseMode",
+      count: 1,
+      modes: [DRAW_1, { kind: "draw", amount: 2 }],
+    }),
+    decisionSpell("a-pay-any", "fury", {
+      kind: "payToDo",
+      cost: { payAny: { of: "energy", bind: "paid" } },
+      step: { kind: "draw", amount: { bound: "paid" } },
+    }),
+    decisionSpell("a-discard", "fury", { kind: "discard", amount: 1 }),
+    decisionSpell("b-may-draw", "mind", { kind: "may", step: DRAW_1 }),
     rune("b-rune-body", "body"),
     card("b-bf-1", "battlefield", []),
     card("b-bf-2", "battlefield", []),
@@ -104,6 +125,19 @@ export const DECK_B = {
   runeDeck: [...Array<string>(6).fill("b-rune-mind"), ...Array<string>(6).fill("b-rune-body")],
   battlefields: ["b-bf-1", "b-bf-2", "b-bf-3"],
 };
+
+/** `deck` with every spell swapped for `spell` (same size, so the other card ids stay put). */
+export function withSpells<D extends { mainDeck: string[] }>(deck: D, spell: string): D {
+  const spells = new Set([
+    "a-spell",
+    "a-reaction",
+    "a-action",
+    "b-spell",
+    "b-reaction",
+    "b-action",
+  ]);
+  return { ...deck, mainDeck: deck.mainDeck.map((id) => (spells.has(id) ? spell : id)) };
+}
 
 /** A Duel config with deck A for p1 and deck B for p2. */
 export function duelConfig(seed: number): GameConfigInput {
