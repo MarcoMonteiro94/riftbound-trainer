@@ -10,7 +10,7 @@ const instruction = {
   token: z.enum(PLAYABLE_TOKEN_NAMES),
   count: amountSchema,
   location: z.union([
-    z.enum(["base", "here"]),
+    z.enum(["base", "here", "chosen"]),
     z.strictObject({ kind: z.literal("base"), seat: z.enum(["p1", "p2"]) }),
     z.strictObject({ kind: z.literal("battlefield"), id: nameSchema.transform(cardInstanceId) }),
   ]),

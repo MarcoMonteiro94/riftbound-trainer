@@ -67,6 +67,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       kind: z.literal("permission"),
       fromZone: z.enum(["hand", "trash", "mainDeck", "banishment"]).optional(),
       toLocation: z.enum(["here", "battlefield", "base"]).optional(),
+      openOnly: z.literal(true).optional(),
       timing: z.enum(["action", "reaction"]).optional(),
       types: z.array(z.enum(CARD_TYPES)).min(1).optional(),
     }),

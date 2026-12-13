@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 16              | 16            |
+| unit        | 468   | 21              | 21            |
 | gear        | 107   | 0               | 0             |
-| spell       | 233   | 1               | 1             |
+| spell       | 233   | 3               | 3             |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 0               | 0             |
 | legend      | 49    | 2               | 2             |
@@ -240,7 +240,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Combat Experience                    | spell       | Reaction, Level 6                       | —                    | No     | —          |
 | Commander Ledros                     | unit        | Deflect, Ganking                        | —                    | No     | —          |
 | Concentrate                          | spell       | Level 6, Level 11                       | —                    | No     | —          |
-| Confront                             | spell       | Action                                  | —                    | No     | —          |
+| Confront                             | spell       | Action                                  | —                    | Yes    | Pass       |
 | Conscription                         | spell       | —                                       | —                    | No     | —          |
 | Consult the Past                     | spell       | Hidden, Reaction                        | —                    | No     | —          |
 | Consuming Curse                      | spell       | Action                                  | —                    | No     | —          |
@@ -357,7 +357,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Fading Memories                      | spell       | —                                       | —                    | No     | —          |
 | Fae Dragon                           | unit        | —                                       | —                    | No     | —          |
 | Fae Porter                           | unit        | —                                       | —                    | No     | —          |
-| Faithful Manufactor                  | unit        | —                                       | —                    | No     | —          |
+| Faithful Manufactor                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Fallen Feline                        | unit        | —                                       | —                    | No     | —          |
 | Falling Comet                        | spell       | Action                                  | —                    | No     | —          |
 | Falling Star                         | spell       | —                                       | —                    | No     | —          |
@@ -633,7 +633,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Nocturne - Horrifying                | unit        | Ganking                                 | —                    | No     | —          |
 | Not So Fast                          | spell       | Reaction                                | —                    | No     | —          |
 | Noxian Demolitionist                 | unit        | —                                       | —                    | No     | —          |
-| Noxian Drummer                       | unit        | —                                       | —                    | No     | —          |
+| Noxian Drummer                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Noxian Emissary                      | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Noxian Guillotine                    | spell       | Action, Legion                          | —                    | No     | —          |
 | Noxus Hopeful                        | unit        | Legion                                  | —                    | Yes    | Pass       |
@@ -682,7 +682,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Poro Snax                            | gear        | —                                       | —                    | No     | —          |
 | Portal Rescue                        | spell       | Action                                  | —                    | No     | —          |
 | Possession                           | spell       | Action                                  | —                    | No     | —          |
-| Pouty Poro                           | unit        | Deflect                                 | —                    | No     | —          |
+| Pouty Poro                           | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Power Nexus                          | battlefield | —                                       | —                    | No     | —          |
 | Premonition                          | spell       | Reaction                                | —                    | No     | —          |
 | Prepared Neophyte                    | unit        | —                                       | —                    | No     | —          |
@@ -716,7 +716,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rebuttal                             | spell       | Reaction                                | —                    | No     | —          |
 | Reckoner's Arena                     | battlefield | —                                       | —                    | No     | —          |
 | Recruit // Buff                      | unit        | —                                       | —                    | No     | —          |
-| Recruit the Vanguard                 | spell       | Action                                  | —                    | No     | —          |
+| Recruit the Vanguard                 | spell       | Action                                  | —                    | Yes    | Pass       |
 | Recurve Bow                          | gear        | Equip                                   | —                    | No     | —          |
 | Red Brambleback                      | unit        | Accelerate                              | —                    | No     | —          |
 | Reinforce                            | spell       | —                                       | —                    | No     | —          |
@@ -767,7 +767,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sacred Shears                        | gear        | Equip                                   | —                    | No     | —          |
 | Sacrifice                            | spell       | Reaction                                | —                    | No     | —          |
 | Safety Inspector                     | unit        | —                                       | —                    | No     | —          |
-| Sai Scout                            | unit        | Vision                                  | —                    | No     | —          |
+| Sai Scout                            | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Salvage                              | spell       | Action                                  | —                    | No     | —          |
 | Sanction                             | spell       | Reaction                                | —                    | No     | —          |
 | Sandshifter                          | unit        | —                                       | —                    | No     | —          |
@@ -834,7 +834,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Smite                                | spell       | Action                                  | —                    | No     | —          |
 | Smoke Screen                         | spell       | Reaction                                | —                    | No     | —          |
 | Smoke and Mirrors                    | spell       | Hidden, Action                          | —                    | No     | —          |
-| Sneaky Deckhand                      | unit        | —                                       | —                    | No     | —          |
+| Sneaky Deckhand                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Soaring Scout                        | unit        | Deathknell                              | —                    | No     | —          |
 | Solari Chief                         | unit        | —                                       | —                    | No     | —          |
 | Solari Shieldbearer                  | unit        | —                                       | —                    | No     | —          |

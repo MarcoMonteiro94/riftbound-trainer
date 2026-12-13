@@ -68,7 +68,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/scripts/validate.ts`: checagens semânticas que o Zod não expressa (bindings etc.).
 - `src/lib/sim/scripts/cards/`: um módulo por carta; `index.ts` monta `CARD_SCRIPTS`; guia em `src/lib/sim/scripts/cards/README.md`.
 - `src/lib/sim/cards/data/catalog.json`: snapshot da Riftcodex (não edite à mão; `pnpm cards:import`).
-- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para copiar os traços de uma unidade (446).
+- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para copiar os traços de uma unidade (446) e `location: "chosen"` (o jogador escolhe, token a token, a Base ou um battlefield que controla; `src/lib/sim/engine/dsl/steps/tokens.ts`).
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
 - `src/lib/sim/cards/deck-list-to-config.ts`: converte listas salvas legais em configuração e definições da partida, com contagem de cartas sem script.
@@ -118,6 +118,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/scripts/deal-lethal.test.ts`: "Deal 3 … If this kills it, draw 1" (Disintegrate) com intents reais: `bindLethal` + `dealtLethal`.
 - `tests/unit/scripts/starter-triggers.test.ts`: lote #102 (Annie - Dark Child, Annie - Stubborn, Mystic Poro, Traveling Merchant, Maddened Marauder, Tibbers, Garen - Might of Demacia, Crackshot Corsair, First Mate, Dune Drake): habilidades disparadas com intents reais.
 - `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
+- `tests/unit/scripts/starter-tokens.test.ts`: lote #104 (Recruit the Vanguard, Faithful Manufactor, Noxian Drummer, Confront, Pouty Poro, Sneaky Deckhand, Sai Scout): tokens com escolha de Location, Confront (replacement com janela do turno), Deflect e jogar num battlefield aberto (permissão `openOnly`, `src/lib/sim/engine/locations.ts`), com intents reais.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
 
 ## Regras de arquitetura já decididas

@@ -31,8 +31,9 @@ describe("deckListToConfig", () => {
 
   it("counts copies without scripts across the setup and leaves them without rules text", () => {
     const { defs, unscriptedCount } = deckListToConfig(annie, catalog);
-    // Annie - Fiery (#103) and the #102 lot (14 copies) have scripts.
-    expect(unscriptedCount).toBe(29);
+    // Annie - Fiery (#103), the #102 lot (14 copies) and Pouty Poro, Sneaky Deckhand and Sai Scout
+    // (#104, 9 copies) have scripts.
+    expect(unscriptedCount).toBe(20);
     expect(defs["gust"]).toMatchObject({ name: "Gust", type: "spell" });
     expect(defs["gust"]?.keywords).toBeUndefined();
     expect(defs["gust"]?.effect).toBeUndefined();

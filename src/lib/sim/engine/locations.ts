@@ -19,7 +19,7 @@
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
-import { locationOf } from "./query";
+import { isOpen, locationOf } from "./query";
 import type {
   CardDefinition,
   CardDefinitionMap,
@@ -93,11 +93,14 @@ function permittedLocations(
     // Jogar de outra zona é outra permissão (fora do escopo): só a mão.
     if (op.fromZone !== undefined && op.fromZone !== "hand") continue;
     if (op.types !== undefined && !op.types.includes(def.type)) continue;
+    // 170.11.c: "an open battlefield" is read now, when the Location is chosen and again at step 5.
+    const open = (id: CardInstanceId) => op.openOnly !== true || isOpen(state, id);
     if (op.toLocation === "base") result.push({ kind: "base", seat });
-    else if (op.toLocation === "battlefield") result.push(...battlefields(state, () => true));
-    else {
+    else if (op.toLocation === "battlefield") {
+      result.push(...battlefields(state, (index) => open(state.battlefields[index]!.card)));
+    } else {
       const here = locationOf(state, effect.sourceId);
-      if (here?.kind === "battlefield") result.push(here);
+      if (here?.kind === "battlefield" && open(here.id)) result.push(here);
       else if (here?.kind === "base" && here.seat === seat) result.push(here);
     }
   }
