@@ -203,7 +203,7 @@ class Checker {
       default:
         // An action: it reads its `{ bound }` refs before binding its own name.
         this.reads(scope, withoutBind(step), path);
-        return { next: with_(scope, bindOf(step)) };
+        return { next: bindsOf(step).reduce(with_, scope) };
     }
   }
 
@@ -245,14 +245,23 @@ class Checker {
   }
 }
 
-function bindOf(step: Step): string | undefined {
-  const bind = (step as { bind?: unknown }).bind;
-  return typeof bind === "string" ? bind : undefined;
+/** The names an action defines: `bind`, and the `bindLethal` of a `deal` (#148). */
+function bindsOf(step: Step): (string | undefined)[] {
+  const { bind, bindLethal } = step as { bind?: unknown; bindLethal?: unknown };
+  return [bind, bindLethal].map((name) => (typeof name === "string" ? name : undefined));
 }
 
 function withoutBind(step: Step): Record<string, unknown> {
-  const { bind: _bind, ...rest } = step as Step & { bind?: unknown };
+  const {
+    bind: _bind,
+    bindLethal: _lethal,
+    ...rest
+  } = step as Step & {
+    bind?: unknown;
+    bindLethal?: unknown;
+  };
   void _bind;
+  void _lethal;
   return rest;
 }
 

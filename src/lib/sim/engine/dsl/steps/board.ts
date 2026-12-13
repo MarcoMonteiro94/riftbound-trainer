@@ -10,6 +10,10 @@
  *   damage (715.2, 715.4) before `dealDamage` sees it, so that Prevent and the
  *   other replacements include it (715.4.a, 438.1.a.1): the `bonus` of the step
  *   plus the `bonusDamage` effects of the controller (summed once, 714).
+ *   `bindLethal` is the result "If this kills it" reads (#148): a lethal Deal
+ *   only kills in the next Cleanup (323.4), so the step records right after
+ *   marking which units its damage made lethal, and the `dealtLethal` condition
+ *   reads that.
  * - `prevent` (438): a Delayed Replacement of `dealDamage` on units
  *   (`PREVENT_KIND`, `replacement.ts`); it is not a card effect that stays: it
  *   ends when its Prevent Value is used up or its window closes.
@@ -24,7 +28,7 @@
  */
 
 import type { Draft } from "immer";
-import { markCleanup } from "../../cleanup";
+import { hasLethalDamage, markCleanup } from "../../cleanup";
 import { bonusDamageOf, dealDamage, isOnBoard, type DamageHit } from "../../damage";
 import { InternalEngineError } from "../../errors";
 import { turnWindowEnd, thisTurnEnded } from "../../layers";
@@ -57,7 +61,8 @@ import { boardObjects, type ObjectRef } from "./status";
  * divided its amount among the targets (355.14: "Deal 3 split among up to 3
  * units"). The `bonus` is Bonus Damage this Deal has of its own (713), on top of
  * the controller's effects; a split Deal takes none. `bind` records the units
- * that were dealt damage (1 or more after replacements).
+ * that were dealt damage (1 or more after replacements). `bindLethal` records
+ * the units this Deal dealt lethal damage to ("If this kills it", #148).
  */
 export interface DealStep {
   readonly kind: "deal";
@@ -66,6 +71,7 @@ export interface DealStep {
   readonly split?: BoundRef;
   readonly bonus?: number;
   readonly bind?: string;
+  readonly bindLethal?: string;
 }
 
 /**
@@ -153,15 +159,26 @@ function boardUnits(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanc
 /*  deal (418, 712–715)                                             */
 /* ---------------------------------------------------------------- */
 
+/** A Deal that dealt nothing: no units, and an empty `bindLethal` for the condition to read. */
+function noDeal(bindLethal: string | undefined): StepOutcome {
+  return {
+    did: false,
+    value: [],
+    ...(bindLethal === undefined ? {} : { binds: { [bindLethal]: [] } }),
+  };
+}
+
 /**
  * Deal `hits` as one action (418.1.b). A hit of less than 1 deals nothing and
  * gets no Bonus Damage (715.4); every other one gets the same Bonus Damage
- * (715.2). Returns the units that were dealt damage.
+ * (715.2). Returns the units that were dealt damage and, in `binds`, the ones
+ * whose damage became lethal because of this Deal (`bindLethal`).
  */
 function dealHits(
   draft: Draft<GameState>,
   hits: readonly DamageHit[],
   ownBonus: number | null,
+  bindLethal: string | undefined,
   env: StepEnv,
 ): StepOutcome {
   // `null`: a split Deal, whose amount the `split` step already raised by the Bonus Damage (715.3).
@@ -178,7 +195,11 @@ function dealHits(
   const real = hits
     .filter((hit) => hit.amount >= 1 && isOnBoard(draft as GameState, hit.unit))
     .map((hit) => ({ ...hit, amount: hit.amount + bonus }));
-  if (real.length === 0) return { did: false, value: [] };
+  if (real.length === 0) return noDeal(bindLethal);
+  // 142.4.b: what was already lethal before this Deal did not die because of it.
+  const already = new Set(
+    real.filter((hit) => hasLethalDamage(draft as GameState, env.ctx, hit.unit)).map((h) => h.unit),
+  );
   const marked = dealDamage(
     draft,
     real,
@@ -191,7 +212,14 @@ function dealHits(
   );
   // A lethal Deal kills in the next Cleanup (323.4, 142.4.b), not here.
   markCleanup(draft, "effectsChanged");
-  return done(marked.map((hit) => hit.unit));
+  const hit = marked.map((m) => m.unit);
+  if (bindLethal === undefined) return done(hit);
+  // The result is read now, with the damage marked and before the Cleanup kills (323.4): the
+  // unit has lethal damage (142.4.b) that this Deal brought it to, not one it already had.
+  const lethal = hit.filter(
+    (unit) => !already.has(unit) && hasLethalDamage(draft as GameState, env.ctx, unit),
+  );
+  return { ...done(hit), binds: { [bindLethal]: lethal } };
 }
 
 const deal: StepHandler<DealStep> = {
@@ -199,7 +227,8 @@ const deal: StepHandler<DealStep> = {
     const state = draft as GameState;
     if (step.split !== undefined) {
       const division = env.frame.splits?.[step.split.bound];
-      if (division === undefined) return { did: false, value: [] };
+      // Nothing was divided: the Deal does nothing and its results are empty (359.3.e.11).
+      if (division === undefined) return noDeal(step.bindLethal);
       // The order the split step chose them in (its targets), not the object key order.
       const chosen = env.frame.bindings[step.split.bound];
       const order = typeof chosen === "object" ? chosen : [];
@@ -207,14 +236,14 @@ const deal: StepHandler<DealStep> = {
         .filter((id) => Object.hasOwn(division, id) && Object.hasOwn(state.cards, id))
         .filter((id) => isUnit(state, id, env))
         .map((unit) => ({ unit, amount: division[unit]! }));
-      return dealHits(draft, hits, null, env);
+      return dealHits(draft, hits, null, step.bindLethal, env);
     }
     if (step.target === undefined || step.amount === undefined) {
       throw new InternalEngineError("A deal needs a target and an amount, or a split");
     }
     const amount = wholeAmount(state, step.amount, env, "deal");
     const hits = boardUnits(state, step.target, env).map((unit) => ({ unit, amount }));
-    return dealHits(draft, hits, step.bonus ?? 0, env);
+    return dealHits(draft, hits, step.bonus ?? 0, step.bindLethal, env);
   },
 };
 
