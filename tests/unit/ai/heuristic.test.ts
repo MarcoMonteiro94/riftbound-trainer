@@ -126,3 +126,24 @@ it("makes the same public choice when the opponent's hidden cards change", () =>
   expect(input(first)).toEqual(input(second));
   expect(heuristicBot.choose(input(second))).toEqual(heuristicBot.choose(input(first)));
 });
+
+it("passes with spare Energy rather than weakening a held Battlefield without a gain", () => {
+  const initial = buildState({
+    p1: { base: ["a-unit-1", "a-unit-2"], runes: Array<string>(5).fill("a-rune-fury") },
+    p2: { base: ["b-unit-5"] },
+  });
+  const state = {
+    ...initial,
+    players: {
+      p1: { ...initial.players.p1, base: initial.players.p1.base.slice(2) },
+      p2: { ...initial.players.p2, base: [] },
+    },
+    battlefields: [
+      { ...initial.battlefields[0]!, units: initial.players.p1.base.slice(0, 2), controller: "p1" },
+      { ...initial.battlefields[1]!, units: initial.players.p2.base, controller: "p2" },
+    ] as const,
+  };
+  const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+  expect(input.legal.some((intent) => intent.type === "standardMove")).toBe(true);
+  expect(heuristicBot.choose(input)).toMatchObject({ type: "endTurn" });
+});

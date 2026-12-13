@@ -186,20 +186,15 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
   switch (decision?.kind) {
     case "yesNo": {
       const effect = topEffect(input);
-      const optional = effect?.kind === "may" || effect?.kind === "payToDo";
+      const step = effect?.kind === "may" || effect?.kind === "payToDo" ? effect.step : effect;
       const cost = decision.params.cost;
       const payment = cost && typeof cost === "object" && !Array.isArray(cost) ? cost : {};
       const energy = "energy" in payment && typeof payment.energy === "number" ? payment.energy : 0;
       const power = "power" in payment && Array.isArray(payment.power) ? payment.power.length : 0;
       return answer === true
-        ? effectValue(optional ? effect.step : effect, input) -
-            energy * weights.energy -
-            power * weights.power -
-            0.01
+        ? effectValue(step, input) - energy * weights.energy - power * weights.power - 0.01
         : 0;
-      return answer === true
-        ? effectValue(optional ? effect.step : effect, input) - energy * weights.energy - 0.01
-        : 0;
+      return answer === true ? effectValue(step, input) - energy * weights.energy - 0.01 : 0;
     }
     case "chooseObjects": {
       if (!Array.isArray(answer)) return 0;
@@ -279,8 +274,8 @@ export function createHeuristicBot(weights: HeuristicWeights = DEFAULT_HEURISTIC
       const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
       function score(intent: IntentInput): number {
         switch (intent.type) {
-          case "standardMove":
-            return (
+          case "standardMove": {
+            const gain =
               placement(
                 input,
                 board,
@@ -288,8 +283,9 @@ export function createHeuristicBot(weights: HeuristicWeights = DEFAULT_HEURISTIC
                 intent.destination.kind === "battlefield" ? intent.destination.id : undefined,
                 scoring,
               ) -
-              0.05 * intent.unitIds.length
-            );
+              0.05 * intent.unitIds.length;
+            return gain > 0 ? gain : -1;
+          }
           case "playCard": {
             const def = definition(input, intent.cardId);
             if (!def) return -1;
