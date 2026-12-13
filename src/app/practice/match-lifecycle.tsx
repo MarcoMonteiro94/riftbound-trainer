@@ -1,0 +1,307 @@
+"use client";
+
+/**
+ * O começo e o fim de uma partida de prática (#117): o mulligan de cada assento
+ * (na prática local o jogador controla os dois, cada um com a sua projeção), o
+ * botão de começar pelo First Player, a tela de fim de jogo e o Concede com
+ * confirmação. Durante o jogo `MatchLifecycle` não renderiza nada.
+ */
+
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
+import { buildTableView, type LogEntry } from "@/lib/sim/client";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
+import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
+import { Card } from "@/components/table";
+import styles from "./match-lifecycle.module.css";
+
+/**
+ * Leva o foco (e a rolagem, no telefone) para um painel que acabou de
+ * aparecer, para teclado e leitor de tela não ficarem no `<body>`.
+ */
+function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+  return ref;
+}
+
+const opponentOf = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
+
+export interface MatchLifecycleProps {
+  /** Same seed, same opening hands. */
+  readonly onRematch?: () => void;
+  /** A fresh seed. */
+  readonly onNewGame?: () => void;
+}
+
+export function MatchLifecycle({ onRematch, onNewGame }: MatchLifecycleProps) {
+  const view = useView();
+  if (view.status.kind === "finished") {
+    return <GameResult onRematch={onRematch} onNewGame={onNewGame} />;
+  }
+  const seat = view.turn.mulliganSeat;
+  if (seat !== null) return <Mulligan key={`${view.seq}:${seat}`} seat={seat} />;
+  if (view.turn.phase === "ready") return <ReadyToStart />;
+  return null;
+}
+
+function FirstPlayer({ view, viewer }: { view: GameState; viewer: Seat }) {
+  return (
+    <p className={styles.firstPlayer}>
+      First Player: <strong>{view.turn.firstPlayer === viewer ? "You" : "Opponent"}</strong>
+    </p>
+  );
+}
+
+function Mulligan({ seat }: { seat: Seat }) {
+  const view = useView(seat);
+  const { viewer } = useMatchController();
+  const dispatch = useDispatch();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const hand = buildTableView(view, DECK_DEFS, seat).you.hand;
+  const full = selected.length >= MAX_MULLIGAN;
+
+  const toggle = (id: string) =>
+    setSelected((ids) =>
+      ids.includes(id)
+        ? ids.filter((other) => other !== id)
+        : ids.length < MAX_MULLIGAN
+          ? [...ids, id]
+          : ids,
+    );
+  const confirm = () => {
+    const result = dispatch({ type: "mulligan", seat, cardIds: selected });
+    if (!result.ok) setError(`Couldn't confirm the mulligan: ${result.error.message}`);
+  };
+
+  return (
+    <section className={styles.lifecycle} aria-labelledby="mulligan-title" data-seat={seat}>
+      <div className={styles.heading}>
+        <h2 id="mulligan-title" className={styles.title}>
+          {seat === viewer ? "Your mulligan" : "Opponent's mulligan"}
+        </h2>
+        <FirstPlayer view={view} viewer={viewer} />
+      </div>
+      <p className={styles.muted}>
+        Choose up to {MAX_MULLIGAN} cards to set aside and draw replacements, or keep the hand.
+      </p>
+      <ul className={styles.hand} aria-label="Opening hand">
+        {hand.map((card) => {
+          const isSelected = selected.includes(card.id);
+          return (
+            <li key={card.id}>
+              <button
+                type="button"
+                className={styles.card}
+                data-card-id={card.id}
+                aria-label={card.label}
+                aria-pressed={isSelected}
+                disabled={full && !isSelected}
+                onClick={() => toggle(card.id)}
+              >
+                <Card card={card} size="hand" />
+                {/* The card hides its name at phone size; the choice needs it. */}
+                <span className={styles.cardCaption} aria-hidden="true">
+                  {card.name}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className={styles.actions}>
+        <button type="button" className={styles.primary} onClick={confirm}>
+          {selected.length === 0 ? "Keep hand" : "Confirm mulligan"}
+        </button>
+        <p className={styles.muted} aria-live="polite">
+          {selected.length} of {MAX_MULLIGAN} selected
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ReadyToStart() {
+  const heading = useFocusOnMount<HTMLHeadingElement>();
+  const view = useView();
+  const { viewer } = useMatchController();
+  const dispatch = useDispatch();
+  const [error, setError] = useState<string | null>(null);
+  const start = () => {
+    const result = dispatch({ type: "startGame", seat: view.turn.firstPlayer });
+    if (!result.ok) setError(`Couldn't start the game: ${result.error.message}`);
+  };
+  return (
+    <section className={styles.lifecycle} aria-labelledby="ready-title">
+      <div className={styles.heading}>
+        <h2 id="ready-title" className={styles.title} ref={heading} tabIndex={-1}>
+          Ready to start
+        </h2>
+        <FirstPlayer view={view} viewer={viewer} />
+      </div>
+      <p className={styles.muted}>Both mulligans are done. Your hand:</p>
+      <ul className={styles.hand} aria-label="Your hand">
+        {buildTableView(view, DECK_DEFS, viewer).you.hand.map((card) => (
+          <li key={card.id} data-card-id={card.id}>
+            <Card card={card} size="hand" />
+          </li>
+        ))}
+      </ul>
+      <div className={styles.actions}>
+        <button type="button" className={styles.primary} onClick={start}>
+          Start game
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Why the game ended, in the game's words. */
+export function endReason(view: GameState, log: readonly LogEntry[]): string {
+  if (view.status.kind !== "finished") return "";
+  if (view.status.reason === "concede") {
+    return view.status.winner === "p1" ? "Player 2 conceded" : "Player 1 conceded";
+  }
+  // Burn Out dá o ponto ao oponente (432) e a vitória pode só sair num Cleanup
+  // posterior: o motivo vem do último ponto ganho pelo vencedor. Foi Burn Out
+  // se, no mesmo intent, um Burn Out com o ponto para ele veio antes.
+  const { winner } = view.status;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const events = log[i]!.events;
+    const gained = events.findLastIndex(
+      (event) => event.kind === "pointsGained" && event.seat === winner,
+    );
+    if (gained === -1) continue;
+    const burnedOut = events
+      .slice(0, gained)
+      .some((event) => event.kind === "burnOut" && event.pointTo === winner);
+    return burnedOut ? "Burn Out" : "Victory Score reached";
+  }
+  return "Victory Score reached";
+}
+
+function GameResult({ onRematch, onNewGame }: MatchLifecycleProps) {
+  const heading = useFocusOnMount<HTMLHeadingElement>();
+  const view = useView();
+  const log = useLog();
+  const { viewer } = useMatchController();
+  if (view.status.kind !== "finished") return null;
+  const won = view.status.winner === viewer;
+  const opponent = opponentOf(viewer);
+  const reason =
+    view.status.reason === "concede"
+      ? view.status.winner === viewer
+        ? "Your opponent conceded."
+        : "You conceded."
+      : `${endReason(view, log)}.`;
+  return (
+    <section
+      className={`${styles.lifecycle} ${styles.result}`}
+      aria-labelledby="result-title"
+      data-testid="game-result"
+    >
+      <h2 id="result-title" className={styles.title} ref={heading} tabIndex={-1}>
+        {won ? "You win" : "Opponent wins"}
+      </h2>
+      <p className={styles.muted}>{reason}</p>
+      <dl className={styles.score} aria-label="Final score">
+        <div>
+          <dt>You</dt>
+          <dd>{view.players[viewer].points}</dd>
+        </div>
+        <div>
+          <dt>Opponent</dt>
+          <dd>{view.players[opponent].points}</dd>
+        </div>
+      </dl>
+      <div className={styles.actions}>
+        {onRematch && (
+          <button type="button" className={styles.primary} onClick={onRematch}>
+            Rematch
+          </button>
+        )}
+        {onNewGame && (
+          <button type="button" className={styles.secondary} onClick={onNewGame}>
+            Play again
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Concede, com confirmação inline (DESIGN.md: nada de modais no caminho).
+ * Some quando a partida acaba.
+ */
+export function ConcedeControl() {
+  const view = useView();
+  const { viewer } = useMatchController();
+  const dispatch = useDispatch();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const keepPlaying = useRef<HTMLButtonElement>(null);
+  const concedeButton = useRef<HTMLButtonElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    // Abrir leva o foco para a saída segura; fechar devolve ao botão.
+    if (confirming) keepPlaying.current?.focus();
+    else if (opened.current) concedeButton.current?.focus();
+    opened.current = confirming;
+  }, [confirming]);
+  if (view.status.kind === "finished") return null;
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        ref={concedeButton}
+        className={styles.quiet}
+        onClick={() => setConfirming(true)}
+      >
+        Concede
+      </button>
+    );
+  }
+  const concede = () => {
+    const result = dispatch({ type: "concede", seat: viewer });
+    if (result.ok) setConfirming(false);
+    else setError(`Couldn't concede: ${result.error.message}`);
+  };
+  return (
+    <div role="group" aria-label="Confirm concede" className={styles.confirm}>
+      <p>Concede this game? Your opponent wins.</p>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          ref={keepPlaying}
+          className={styles.secondary}
+          onClick={() => setConfirming(false)}
+        >
+          Keep playing
+        </button>
+        <button type="button" className={styles.danger} onClick={concede}>
+          Concede game
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

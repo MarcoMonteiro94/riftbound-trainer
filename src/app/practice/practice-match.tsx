@@ -2,15 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { MatchProvider } from "@/lib/sim/client/react";
-import { MatchTable } from "./match-table";
-import {
-  createPracticeController,
-  parsePracticeParams,
-  randomSeed,
-  type PracticeSetup,
-} from "./practice-params";
+import { useEffect, useMemo } from "react";
+import { PracticeSession } from "./practice-session";
+import { parsePracticeParams, randomSeed, type PracticeSetup } from "./practice-params";
 import styles from "./practice.module.css";
 
 /** Reads the query string and mounts the match it names. */
@@ -27,13 +21,12 @@ export function PracticeMatch() {
 }
 
 function PracticeTable({ setup }: { setup: PracticeSetup }) {
-  // State, not a memo: the controller holds the match and must not be dropped.
-  const [controller] = useState(() => createPracticeController(setup));
-  const label = setup.kind === "seed" ? `Seed ${setup.seed}` : `Scenario ${setup.id}`;
+  const router = useRouter();
   return (
-    <MatchProvider controller={controller}>
-      <MatchTable sourceLabel={label} />
-    </MatchProvider>
+    <PracticeSession
+      setup={setup}
+      onNewGame={() => router.push(`/practice?seed=${randomSeed()}`)}
+    />
   );
 }
 

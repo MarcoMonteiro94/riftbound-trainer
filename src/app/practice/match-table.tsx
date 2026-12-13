@@ -15,6 +15,7 @@ import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
 import { useMatchController, useView } from "@/lib/sim/client/react";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { ChainPanel } from "@/components/table/ChainPanel";
+import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
 import styles from "./match-table.module.css";
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
@@ -39,15 +40,20 @@ export function matchStatus(view: GameState, viewer: Seat): string {
 export interface MatchTableProps {
   /** Where the match came from, e.g. "Seed 1" or "Scenario main-phase". */
   readonly sourceLabel: string;
+  /** Restart with the same setup (same opening hands). */
+  readonly onRematch?: () => void;
+  /** Start over with a new seed. */
+  readonly onNewGame?: () => void;
 }
 
-export function MatchTable({ sourceLabel }: MatchTableProps) {
+export function MatchTable({ sourceLabel, onRematch, onNewGame }: MatchTableProps) {
   const { viewer } = useMatchController();
   const [seat, setSeat] = useState<Seat>(viewer);
   const view = useView(seat);
   return (
     <main className={styles.table} data-testid="match-table" data-seq={view.seq}>
       <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, viewer)} />
+      <MatchLifecycle onRematch={onRematch} onNewGame={onNewGame} />
       <div className={styles.body}>
         <div className={styles.field}>
           <PlayTable />
@@ -78,6 +84,7 @@ function MatchHeader({ sourceLabel, status }: { sourceLabel: string; status: str
         {status}
       </p>
       <span className={styles.source}>{sourceLabel}</span>
+      <ConcedeControl />
     </header>
   );
 }
