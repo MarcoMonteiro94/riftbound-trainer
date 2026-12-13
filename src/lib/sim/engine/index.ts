@@ -31,6 +31,7 @@ export * from "./movement";
 export * from "./standard-move";
 export * from "./rune-abilities";
 export * from "./play";
+export { HIDE_COST } from "./hide";
 export * from "./finalize";
 export * from "./costs";
 export * from "./rules";

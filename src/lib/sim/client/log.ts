@@ -338,6 +338,10 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.seat;
         text = `${card(event.card, "a card")} returned to ${whose(event.seat)} Base`;
         break;
+      case "cardHidden":
+        seat = event.seat;
+        text = `${who(event.seat)} hid a card at ${bf(event.battlefield)}`;
+        break;
       case "hiddenRemoved":
         seat = event.owner;
         text = `${whose(event.owner)} hidden card at ${bf(event.battlefield)} went to the trash`;

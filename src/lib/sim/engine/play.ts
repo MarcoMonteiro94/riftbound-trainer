@@ -19,13 +19,14 @@
  *
  * Not here: targets (355.6–355.14) and cost modifiers (356.1–356.5), which
  * plug into the pipeline's hooks; "when you play me" effects (383.4.a,
- * `dsl/triggers.ts`) and Hide; a token played by an effect
+ * `dsl/triggers.ts`); Hide is `hide.ts`'s, which also puts the card in the
+ * Facedown Zone that `playCard` plays from (811.1.b); a token played by an effect
  * (`dsl/steps/tokens.ts`) uses these handlers. The valid Locations of step 2, with
  * Ambush, Deploy and the permissions of effects (355.2.b), are
  * `locations.ts`'s.
  */
 
-import type { Draft } from "immer";
+import { produce, type Draft } from "immer";
 import { z } from "zod";
 import {
   assertPriority,
@@ -79,7 +80,7 @@ import {
   type Seat,
 } from "./types";
 import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
-import { locateCard } from "./zones";
+import { locateCard, moveCard } from "./zones";
 import { perform, type ExecutedEvent } from "./replacement";
 
 /* ---------------------------------------------------------------- */
@@ -140,6 +141,8 @@ interface TokenPlayModifiers {
 }
 
 interface PlayUnitPayload extends TokenPlayModifiers {
+  /** 811.1.b: played from the Facedown Zone, ignoring its base cost (`totalCost`). */
+  readonly ignoreBase?: true;
   readonly type: typeof PLAY_UNIT;
   readonly location: Location;
 }
@@ -166,6 +169,8 @@ const unitHandler: ChainItemHandler = {
 
 /** Payload of a gear being played: where it enters (359.2.d; 830.1.b with Deploy). */
 interface PlayGearPayload extends TokenPlayModifiers {
+  /** 811.1.b: as `PlayUnitPayload.ignoreBase`. */
+  readonly ignoreBase?: true;
   readonly type: typeof PLAY_GEAR;
   readonly location: Location;
 }
@@ -352,21 +357,26 @@ interface StepContext {
 
 /**
  * Before step 1: the card is `seat`'s, in their hand or Champion Zone
- * (108.3.d), and is a unit, gear or spell. Returns its definition.
+ * (108.3.d) or, if Hidden, in the Facedown Zone of a battlefield (811.1.b),
+ * and is a unit, gear or spell. Returns its definition and whether it comes
+ * from the Facedown Zone (its base cost is ignored).
  */
 function playableCard(
   { draft, seat, reject }: Omit<StepContext, "def">,
   cardId: CardInstanceId,
   defs: CardDefinitionMap,
-): CardDefinition {
+  rules: EngineRules,
+): { def: CardDefinition; facedown: boolean } {
   const card = Object.hasOwn(draft.cards, cardId) ? draft.cards[cardId] : undefined;
   if (!card) return reject("card_not_found", `No card ${cardId}`);
   const where = locateCard(draft as GameState, cardId);
-  const fromHand = where?.zone === "hand" || where?.zone === "championZone";
-  if (!fromHand || where.seat !== seat) {
+  const facedown = where?.zone === "facedown" && card.controller === seat;
+  const fromHand =
+    (where?.zone === "hand" || where?.zone === "championZone") && where.seat === seat;
+  if (!fromHand && !facedown) {
     return reject(
       "invalid_target",
-      `${cardId} is not in ${seat}'s hand or Champion Zone (it is in ${where?.zone ?? "nowhere"})`,
+      `${cardId} is not in ${seat}'s hand, Champion Zone or Facedown Zone (it is in ${where?.zone ?? "nowhere"})`,
     );
   }
   const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
@@ -374,7 +384,22 @@ function playableCard(
   if (def.type !== "unit" && def.type !== "gear" && def.type !== "spell") {
     return reject("invalid_target", `A ${def.type} is not played (${cardId})`);
   }
-  return def;
+  if (facedown) {
+    // 811.1: only a Hidden card plays from there (its own text is hidden, but granted keywords count).
+    if (!hasKeyword(draft as GameState, defs, cardId, "hidden", rules.effectProviders)) {
+      return reject("invalid_target", `${def.name} is not a Hidden card`);
+    }
+    const hiddenOnTurn =
+      where.zone === "facedown" ? draft.battlefields[where.battlefield]!.hiddenOnTurn : undefined;
+    // 811.1.b: "beginning on the next turn", of either player.
+    if (hiddenOnTurn === undefined || hiddenOnTurn >= draft.turn.number) {
+      return reject(
+        "invalid_timing",
+        `${def.name} was hidden this turn: it can be played from the next turn on`,
+      );
+    }
+  }
+  return { def, facedown };
 }
 
 /**
@@ -438,10 +463,11 @@ function chooseLocation(
     const chosen: Location =
       location?.kind === "battlefield" ? location : { kind: "base", seat: location?.seat ?? seat };
     assertPlayLocation(draft as GameState, seat, item.sourceId!, def, chosen, defs, rules, reject);
+    // The rest of the payload (811.1.b: `ignoreBase`) stays.
     item.payload =
       def.type === "unit"
-        ? ({ type: PLAY_UNIT, location: chosen } satisfies PlayUnitPayload)
-        : ({ type: PLAY_GEAR, location: chosen } satisfies PlayGearPayload);
+        ? { ...item.payload, type: PLAY_UNIT, location: chosen }
+        : { ...item.payload, type: PLAY_GEAR, location: chosen };
   };
 }
 
@@ -530,16 +556,28 @@ export function prospectiveCost(
   rules: EngineRules,
 ): Cost | null {
   const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
+  // 811.1.b: a card in a Facedown Zone is played ignoring its base cost. Its
+  // text is hidden there, so what changes its own cost (366.2.a) only counts
+  // once it is on the chain: price it there, as the real play does.
+  const facedown = state.battlefields.some((bf) => bf.facedown === cardId);
+  const payload = facedown ? { type, ignoreBase: true } : { type };
+  let priced = state;
+  let sourceId = cardId;
+  if (facedown) {
+    priced = produce(state, (draft) => {
+      sourceId = moveCard(draft, cardId, { zone: "chain", payload }, { controller: seat });
+    });
+  }
   const item: ChainItem = {
     id: chainItemId("prospective"),
     kind: "card",
     controller: seat,
     status: "pending",
-    sourceId: cardId,
-    payload: { type },
+    sourceId,
+    payload,
   };
   try {
-    return totalCostOf(state, item, printedCost(def), rules.finalization, {
+    return totalCostOf(priced, item, printedCost(def), rules.finalization, {
       defs,
       rules,
       reject: (code, message) => {
@@ -612,7 +650,7 @@ function playWithAnswers(
 ): GameEvent[] {
   const { seat } = intent;
   const base = { draft, seat, reject };
-  const def = playableCard(base, intent.cardId, defs);
+  const { def, facedown } = playableCard(base, intent.cardId, defs, rules);
   const step: StepContext = { ...base, def };
   checkTiming(step, intent.cardId, defs, rules, checkPriority, intent.location);
   // The state the `payWith` Adds are timed against (nothing moved yet).
@@ -620,7 +658,13 @@ function playWithAnswers(
 
   const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
   const request: FinalizationRequest = {
-    item: { kind: "card", controller: seat, sourceId: intent.cardId, payload: { type } },
+    item: {
+      kind: "card",
+      controller: seat,
+      sourceId: intent.cardId,
+      // 811.1.b: from the Facedown Zone the base cost is ignored (356.1.b).
+      payload: facedown ? { type, ignoreBase: true } : { type },
+    },
     baseCost: printedCost(def),
     domains: def.domains,
     answers,

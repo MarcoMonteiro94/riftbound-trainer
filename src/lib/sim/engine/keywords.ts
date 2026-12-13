@@ -144,6 +144,22 @@ function stack(instances: readonly KeywordInstance[]): KeywordInstance[] {
 }
 
 /**
+ * 811.1.b: a Hidden card in a Facedown Zone gains [Reaction] beginning on the
+ * turn after the one it was hidden in ("the next turn", of either player).
+ * Same-turn, `playableCard` rejects the play, since its printed timing alone
+ * could allow it.
+ */
+export function isPlayableHidden(
+  state: GameState,
+  id: CardInstanceId,
+  keywords: readonly KeywordInstance[],
+): boolean {
+  if (!keywords.some((keyword) => keyword.id === "hidden")) return false;
+  const bf = state.battlefields.find((candidate) => candidate.facedown === id);
+  return bf !== undefined && bf.hiddenOnTurn !== undefined && bf.hiddenOnTurn < state.turn.number;
+}
+
+/**
  * The keywords `id` has now: printed, plus granted, minus removed (801.3),
  * in timestamp order (482), stacked (each `sum` keyword appears once with its
  * total, each `redundant` one once, every `separate` instance kept). Printed
@@ -174,6 +190,8 @@ export function keywordsOf(
       current = current.filter((keyword) => keyword.id !== removed);
     }
   }
+  // After the effects: a Hidden granted by an effect counts, one removed does not.
+  if (isPlayableHidden(state, id, current)) current.push({ id: "reaction" });
   return stack(current);
 }
 

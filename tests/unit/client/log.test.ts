@@ -154,6 +154,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
   },
   battlefieldControlLost: { kind: "battlefieldControlLost", battlefield: id("c906"), seat: "p1" },
   recalled: { kind: "recalled", card: id("c907"), seat: "p2" },
+  cardHidden: { kind: "cardHidden", battlefield: id("c906"), seat: "p1" },
   hiddenRemoved: {
     kind: "hiddenRemoved",
     battlefield: id("c906"),
@@ -333,6 +334,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   unitKilled: "Opponent's unit died to lethal damage",
   battlefieldControlLost: "You lost control of a Battlefield",
   recalled: "A card returned to Opponent's Base",
+  cardHidden: "You hid a card at a Battlefield",
   hiddenRemoved: "Opponent's hidden card at a Battlefield went to the trash",
   pointsGained: "You gained 2 points",
   pointsLost: "Opponent lost 1 point",

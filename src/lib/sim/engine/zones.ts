@@ -266,7 +266,9 @@ export function moveCard(
   } else if (from.zone === "battlefield") {
     removeFrom(draft.battlefields[from.battlefield]![from.slot], id);
   } else if (from.zone === "facedown") {
-    draft.battlefields[from.battlefield]!.facedown = null;
+    const bf = draft.battlefields[from.battlefield]!;
+    bf.facedown = null;
+    delete bf.hiddenOnTurn;
   } else {
     removeFrom(draft.players[from.seat][from.zone], id);
   }
@@ -335,6 +337,8 @@ export function moveCard(
       break;
     case "facedown":
       draft.battlefields[to.battlefield]!.facedown = movedId;
+      // 811.1.b: it can be played from the next turn on.
+      draft.battlefields[to.battlefield]!.hiddenOnTurn = draft.turn.number;
       break;
     case "mainDeck":
     case "runeDeck":

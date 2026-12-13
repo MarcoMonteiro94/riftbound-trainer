@@ -338,6 +338,9 @@ export function createHeuristicBot(weights: HeuristicWeights = DEFAULT_HEURISTIC
               const def = definition(input, id);
               return total + (def?.type === "unit" && def.energyCost <= 2 ? -1 : 1);
             }, 0);
+          case "hide":
+            // Hiding is not planned yet: the bot only plays cards the normal way.
+            return -1;
           case "decide":
             return decisionScore(input, intent.answer, scoring);
           default:

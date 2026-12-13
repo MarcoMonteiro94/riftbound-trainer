@@ -120,6 +120,20 @@ export const playCardIntent = z.object({
 });
 
 /**
+ * 811.1.a, 422: hide `cardId` (a Hidden card in the hand or Champion Zone)
+ * facedown at the battlefield `battlefieldId` (its card's instance id), paying
+ * [A]. `payWith` lists the Add abilities activated while paying, as in
+ * `playCard`.
+ */
+export const hideIntent = z.object({
+  ...base,
+  type: z.literal("hide"),
+  cardId: cardInstanceIdSchema,
+  battlefieldId: cardInstanceIdSchema,
+  payWith: z.array(payWithEntrySchema).optional(),
+});
+
+/**
  * 377–381, 399–407: activate the activated ability `abilityId` of `sourceId`.
  * `costChoice` picks the Base Cost when the ability lists several (204.1.b):
  * 0 is its `cost`, 1… its `alternativeCosts`. `payWith` lists the Add
@@ -182,6 +196,7 @@ export const intentSchema = z.discriminatedUnion("type", [
   passPriorityIntent,
   passFocusIntent,
   playCardIntent,
+  hideIntent,
   activateAbilityIntent,
   decideIntent,
   standardMoveIntent,

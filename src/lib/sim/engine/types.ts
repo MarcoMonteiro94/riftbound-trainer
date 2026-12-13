@@ -240,6 +240,13 @@ export interface BattlefieldState {
   /** The Facedown Zone: one card at most (107.3.b), controlled by the battlefield's controller (107.3.c). */
   readonly facedown: CardInstanceId | null;
   /**
+   * The turn number (`TurnState.number`) in which the card now in the Facedown
+   * Zone was put there; set and cleared with it by `moveCard`. A Hidden card
+   * may be played from the next turn on (811.1.b). Public: the opponent saw
+   * the Hide.
+   */
+  readonly hiddenOnTurn?: number;
+  /**
    * A Showdown or Combat is Staged here (323.7–323.9) and waits to start
    * (323.11–323.13). Only one is ongoing at a time (462), so the ongoing one
    * lives in `GameState.showdown`, not here.
@@ -1026,6 +1033,15 @@ export type GameEvent =
    * step 5 (323.6) or instead of a Move it could not make (449.2.c).
    */
   | { readonly kind: "recalled"; readonly card: CardInstanceId; readonly seat: Seat }
+  | {
+      /**
+       * 811.1, 422: `seat` hid a card from its hand or Champion Zone at
+       * `battlefield`. Neither the card nor its facedown id is given (107.3.f).
+       */
+      readonly kind: "cardHidden";
+      readonly seat: Seat;
+      readonly battlefield: CardInstanceId;
+    }
   | {
       /**
        * Cleanup step 5a (323.6.a): a Hidden card left `battlefield` for its
