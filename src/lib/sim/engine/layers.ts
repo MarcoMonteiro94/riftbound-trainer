@@ -208,6 +208,55 @@ export interface NewContinuousEffect {
   readonly op: ContinuousEffectOp;
   /** A stored effect ends by itself; `whileActive` is only for passives, which are never stored. */
   readonly duration: Exclude<ContinuousEffect["duration"], "whileActive">;
+  /** "You" for `untilYourNextTurn`; the source's controller by default. */
+  readonly controller?: Seat;
+}
+
+/**
+ * The turn in whose Ending Special Cleanup (317.2.c) a duration of turns
+ * ends: this one for "this turn", the next one (of any player) for "until
+ * the end of next turn", and `controller`'s next one for "until your next
+ * turn" (a Duel alternates turns; extra turns are not modelled). Undefined
+ * for a duration that does not end at a turn's end.
+ */
+export function turnWindowEnd(
+  state: GameState,
+  duration: ContinuousEffect["duration"],
+  controller: Seat,
+): number | undefined {
+  const { number, turnPlayer } = state.turn;
+  switch (duration) {
+    case "thisTurn":
+      return number;
+    case "untilEndOfNextTurn":
+      return number + 1;
+    case "untilYourNextTurn":
+      return controller === turnPlayer ? number + 2 : number + 1;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Whether the source of a "while on the board" effect is on the board: a
+ * permanent in a Base or at a battlefield, a legend in its Legend Zone or a
+ * battlefield in play (107).
+ */
+export function sourceOnBoard(state: GameState, id: CardInstanceId): boolean {
+  return (
+    Object.values(state.players).some(
+      (player) => player.base.includes(id) || player.legendZone.includes(id),
+    ) ||
+    state.battlefields.some((bf) => bf.card === id || bf.units.includes(id) || bf.gear.includes(id))
+  );
+}
+
+/**
+ * Whether this turn's Ending Special Cleanup already ran (317.2.c, step 3d):
+ * the turn is in its Expiration Step, so "this turn" is over (359.3.e.16).
+ */
+export function thisTurnEnded(state: GameState): boolean {
+  return state.turn.phase === "ending" && state.turn.step === "expiration";
 }
 
 /**
@@ -233,6 +282,10 @@ export function addEffect(
   const snapshot = limited
     ? limitedAmount(op, getMight(state, defs, input.target, providers))
     : undefined;
+  const controller =
+    input.controller ?? state.cards[input.sourceId]?.controller ?? state.turn.turnPlayer;
+  const endsAfterTurn =
+    input.duration === "thisTurn" ? undefined : turnWindowEnd(state, input.duration, controller);
   const effect: ContinuousEffect = {
     id: `effect:${timestamp}`,
     timestamp,
@@ -242,6 +295,7 @@ export function addEffect(
     op,
     duration: input.duration,
     ...(snapshot === undefined ? {} : { snapshot }),
+    ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
   };
   draft.effects.push(castDraft(effect));
   draft.nextTimestamp = timestamp + 1;
@@ -257,9 +311,20 @@ function expire(draft: Draft<GameState>, duration: ContinuousEffect["duration"])
   return true;
 }
 
-/** 317.2.c: every "this turn" effect expires (Ending Special Cleanup). */
+/**
+ * 317.2.c: every "this turn" effect expires (Ending Special Cleanup), and so
+ * does every effect whose span of turns ends with this one ("until the end of
+ * next turn", "until your next turn": `endsAfterTurn`).
+ */
 export function expireThisTurnEffects(draft: Draft<GameState>): boolean {
-  return expire(draft, "thisTurn");
+  const changed = expire(draft, "thisTurn");
+  const turn = draft.turn.number;
+  const kept = draft.effects.filter(
+    (effect) => effect.endsAfterTurn === undefined || effect.endsAfterTurn > turn,
+  );
+  if (kept.length === draft.effects.length) return changed;
+  draft.effects = kept;
+  return true;
 }
 
 /**
@@ -276,8 +341,9 @@ export function expireThisCombatEffects(draft: Draft<GameState>): boolean {
 
 /**
  * Remove the stored effects whose target is no longer on the board: it left
- * and became a new object (124), which the effect does not follow. Returns
- * whether any went.
+ * and became a new object (124), which the effect does not follow. A
+ * `whileSourceOnBoard` effect also goes when its source left the board.
+ * Returns whether any went.
  */
 export function removeEffectsOffBoard(
   draft: Draft<GameState>,
@@ -285,7 +351,10 @@ export function removeEffectsOffBoard(
 ): boolean {
   // A player never leaves, so an effect on a player stays.
   const kept = draft.effects.filter(
-    (effect) => isSeat(effect.target) || onBoard(effect.target as CardInstanceId),
+    (effect) =>
+      (isSeat(effect.target) || onBoard(effect.target as CardInstanceId)) &&
+      (effect.duration !== "whileSourceOnBoard" ||
+        sourceOnBoard(draft as GameState, effect.sourceId)),
   );
   if (kept.length === draft.effects.length) return false;
   draft.effects = kept;

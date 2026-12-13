@@ -22,7 +22,13 @@ import type { Draft } from "immer";
 import { markCleanup } from "../../cleanup";
 import { isOnBoard as onBoard } from "../../damage";
 import { InternalEngineError } from "../../errors";
-import { addEffect, getMight, mightForReference, type EffectProvider } from "../../layers";
+import {
+  addEffect,
+  getMight,
+  mightForReference,
+  sourceOnBoard,
+  type EffectProvider,
+} from "../../layers";
 import { channel } from "../../runes";
 import {
   opponentOf,
@@ -387,6 +393,17 @@ function sourceOf(env: StepEnv, kind: string): CardInstanceId {
 }
 
 /**
+ * Whether an effect "while the source is on the board" could start now: not
+ * when its source already left (it would end at once, like a window that
+ * ended before it was generated, 359.3.e.16).
+ */
+function canStart(state: GameState, env: StepEnv, duration: EffectDuration): boolean {
+  if (duration !== "whileSourceOnBoard") return true;
+  const source = env.frame.source;
+  return source !== null && sourceOnBoard(state, source);
+}
+
+/**
  * 703: each Buff on a unit on the board is +1 Might at layer 4. A rule of the
  * game, derived from the counters on every read, never stored; it carries the
  * unit's timestamp (482), like the unit's own passives.
@@ -582,6 +599,7 @@ const giveMight: StepHandler<GiveMightStep> = {
       isUnit(draft as GameState, id, env),
     );
     if (amount === 0 || units.length === 0) return { did: false, value: [] };
+    if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     const sourceId = sourceOf(env, "giveMight");
     for (const target of units) {
       addEffect(
@@ -600,6 +618,7 @@ const grantKeyword: StepHandler<GrantKeywordStep> = {
     const duration = checkedDuration(step.duration ?? "permanent");
     const targets = boardObjects(draft as GameState, step.target, env);
     if (targets.length === 0) return { did: false, value: [] };
+    if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     const sourceId = sourceOf(env, "grantKeyword");
     const keyword: KeywordInstance =
       step.value === undefined ? { id: step.keyword } : { id: step.keyword, value: step.value };
@@ -623,6 +642,7 @@ const double: StepHandler<DoubleStep> = {
       isUnit(draft as GameState, id, env),
     );
     const changed: CardInstanceId[] = [];
+    if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     for (const target of units) {
       // 433.1.a: by the current value, fixed now; a negative Might counts as 0 (143.2.c).
       const amount = mightForReference(draft as GameState, env.ctx.defs, target, providers);

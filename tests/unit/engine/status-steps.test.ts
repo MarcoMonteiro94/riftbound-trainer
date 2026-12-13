@@ -504,12 +504,12 @@ describe("giveMight and grantKeyword: effects with a duration (801.3.a.2)", () =
     expect(keywordValue(next, DEFS, UNIT, "assault")).toBe(1);
   });
 
-  it("a duration a stored effect cannot end yet is an engine bug", () => {
+  it("an unknown duration is an engine bug", () => {
     const step = {
       kind: "giveMight",
       target: mine,
       amount: 1,
-      duration: "untilEndOfNextTurn",
+      duration: "forever",
     } as unknown as Step;
     expect(() => run([step])).toThrow(InternalEngineError);
   });

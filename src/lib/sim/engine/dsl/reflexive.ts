@@ -25,7 +25,7 @@ import type { Draft } from "immer";
 import { pushPending, removeFromChain, type ChainContext } from "../chain";
 import { askDecision, type DecisionContinuation } from "../decision-kinds";
 import { InternalEngineError } from "../errors";
-import type { ChainItem, GameState } from "../types";
+import type { CardInstanceId, ChainItem, GameState, Seat } from "../types";
 import type { BoundValue } from "./evaluate";
 import type { ExecutorFrame, StepEnv, StepHandler } from "./interpreter";
 import { finalizeModes, modeStepOf } from "./modes";
@@ -46,43 +46,69 @@ export const REFLEXIVE_MAY_CONTINUATION = "reflexiveMay";
 /* ---------------------------------------------------------------- */
 
 /**
- * The frame a new reflexive item starts with: the effect's source and
- * controller, and what the effect had bound or targeted so far, except the
- * names the item chooses as its own targets.
+ * The frame a new item that carries its own steps starts with: its source and
+ * controller, and what was bound or targeted so far, except the names the
+ * item chooses as its own targets.
  */
-function reflexiveFrame(env: StepEnv, program: Step): ExecutorFrame {
+function carriedFrame(
+  source: CardInstanceId | null,
+  controller: Seat,
+  known: Readonly<Record<string, BoundValue>>,
+  program: Step,
+): ExecutorFrame {
   const modes = modeStepOf(program)?.modes.map((_, i) => i) ?? [];
   const own = new Set(targetSpecsOf(program, modes).map((spec) => spec.bind));
   const bindings: Record<string, BoundValue> = {};
-  for (const [name, value] of Object.entries(env.evalCtx.bindings)) {
-    if (!own.has(name)) bindings[name] = value;
+  for (const [name, value] of Object.entries(known)) {
+    if (!own.has(name)) bindings[name] = typeof value === "number" ? value : [...value];
   }
-  return {
-    source: env.frame.source,
-    controller: env.frame.controller,
-    bindings,
-    targets: {},
-    modes: [],
+  return { source, controller, bindings, targets: {}, modes: [] };
+}
+
+/** What a new item that carries its own steps (a reflexive or delayed trigger) needs. */
+export interface CarriedTrigger {
+  readonly controller: Seat;
+  readonly source: CardInstanceId | null;
+  /** The source's definition when the ability was created. */
+  readonly defId: string | null;
+  readonly step: Step;
+  readonly may: boolean;
+  /** What the creating effect had bound, readable by the steps (359.3.f.3.a). */
+  readonly bindings: Readonly<Record<string, BoundValue>>;
+}
+
+/**
+ * Add a Pending triggered item that carries its own steps: a Reflexive
+ * Trigger (389.1) or a Delayed Trigger (391.2), neither printed on a card.
+ * It is finalized like a triggered ability: "you may", modes, targets.
+ */
+export function pushCarriedTrigger(draft: Draft<GameState>, trigger: CarriedTrigger): void {
+  const payload: ReflexivePayload = {
+    type: REFLEXIVE_ITEM,
+    defId: trigger.defId,
+    step: trigger.step,
+    ...(trigger.may ? { may: true as const } : {}),
   };
+  pushPending(draft, {
+    kind: "ability",
+    controller: trigger.controller,
+    ...(trigger.source === null ? {} : { sourceId: trigger.source }),
+    payload: payload as unknown as ChainItem["payload"],
+    origin: "triggered",
+    frame: carriedFrame(trigger.source, trigger.controller, trigger.bindings, trigger.step),
+  });
 }
 
 /** 389.1: add one reflexive item to the chain, Pending. */
 function createReflexive(draft: Draft<GameState>, env: StepEnv, step: Step, may: boolean): void {
   const source = env.frame.source;
-  const defId = source === null ? null : (draft.cards[source]?.defId ?? null);
-  const payload: ReflexivePayload = {
-    type: REFLEXIVE_ITEM,
-    defId,
-    step,
-    ...(may ? { may: true as const } : {}),
-  };
-  pushPending(draft, {
-    kind: "ability",
+  pushCarriedTrigger(draft, {
     controller: env.frame.controller,
-    ...(source === null ? {} : { sourceId: source }),
-    payload: payload as unknown as ChainItem["payload"],
-    origin: "triggered",
-    frame: reflexiveFrame(env, step),
+    source,
+    defId: source === null ? null : (draft.cards[source]?.defId ?? null),
+    step,
+    may,
+    bindings: env.evalCtx.bindings,
   });
 }
 

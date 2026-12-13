@@ -45,6 +45,7 @@ import {
   type CardInstance,
   type CardInstanceId,
   type ContinuousEffect,
+  type DelayedInstance,
   type GameState,
   type Seat,
 } from "../types";
@@ -53,6 +54,7 @@ import type { AbilityZone, PassiveAbility } from "./ability";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { EffectSpec } from "./effect";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
+import { delayedEvalContext } from "./delayed";
 import { buffProvider } from "./steps/status";
 
 /** The timestamp of an object of the setup: older than any given one. */
@@ -252,13 +254,81 @@ export const passiveEffects: EffectProvider = (state, defs) => {
   return effects;
 };
 
+/* ---------------------------------------------------------------- */
+/*  Delayed Passives (391.4)                                        */
+/* ---------------------------------------------------------------- */
+
+/** What an effect spec of a Delayed Passive affects now. */
+function delayedTargetsOf(
+  state: GameState,
+  instance: DelayedInstance,
+  spec: PassiveAbility["effects"][number],
+  ctx: EvalContext,
+): (CardInstanceId | Seat)[] {
+  const { affects } = spec;
+  if (affects === "self") {
+    return Object.hasOwn(state.cards, instance.sourceId) ? [instance.sourceId] : [];
+  }
+  if ("player" in affects) {
+    if (layerOf(spec.op) !== null) {
+      throw new InternalEngineError(
+        `Delayed ${instance.id}: ${spec.op.kind} cannot affect a player`,
+      );
+    }
+    return [affects.player === "you" ? instance.controller : opponentOf(instance.controller)];
+  }
+  if ("bound" in affects) {
+    const value = instance.bindings[affects.bound];
+    if (value === undefined || typeof value === "number") {
+      throw new InternalEngineError(
+        `Delayed ${instance.id}: ${affects.bound} is not bound to objects`,
+      );
+    }
+    // A bound object that changed zones is a new one (124): the effect does not follow it.
+    return [...value].filter((id) => Object.hasOwn(state.cards, id)).sort();
+  }
+  return objectsMatching(state, affects, ctx).sort();
+}
+
+/**
+ * 391.4: the continuous effects of the Delayed Passives whose window is open
+ * and whose condition holds now. Pure; one of `EFFECT_PROVIDERS`. Conditions
+ * and filters are read with the stored effects and the Buffs only, as a
+ * printed passive's (`passives.ts`).
+ */
+export const delayedEffects: EffectProvider = (state, defs) => {
+  const effects: ContinuousEffect[] = [];
+  for (const instance of state.delayed) {
+    const { ability } = instance;
+    if (ability.kind !== "passive") continue;
+    const ctx = delayedEvalContext(instance, defs, { effectProviders: [buffProvider] });
+    if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
+    ability.effects.forEach((spec, index) => {
+      for (const target of delayedTargetsOf(state, instance, spec, ctx)) {
+        effects.push({
+          id: `delayed:${instance.id}:${pad(index)}:${target}`,
+          timestamp: instance.timestamp,
+          sourceId: instance.sourceId,
+          target,
+          layer: layerOf(spec.op),
+          op: spec.op,
+          duration: "whileActive",
+        });
+      }
+    });
+  }
+  return effects;
+};
+
 /**
  * The built-in effect providers (#24): the passive abilities, then the +1
- * Might of each Buff (703, `buffProvider`).
+ * Might of each Buff (703, `buffProvider`), then the Delayed Passives (391.4,
+ * `delayedEffects`).
  */
 export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([
   passiveEffects,
   buffProvider,
+  delayedEffects,
 ]);
 
 /**

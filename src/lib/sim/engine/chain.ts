@@ -29,6 +29,7 @@ import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
 import type { DeathHook } from "./damage";
 import type { CostPayer, ExecutorFrame, StepHandler } from "./dsl/interpreter";
+import { delayedTriggers } from "./dsl/delayed";
 import type { FinalizationHooks } from "./finalize";
 import {
   flushTriggers,
@@ -501,9 +502,12 @@ export function settleChain(
 ): GameEvent[] {
   const events: GameEvent[] = [];
   const ctx: ChainContext = { defs, rules, events };
-  const watch = hasTriggeredAbilities(defs);
-  if (watch && prior !== undefined)
+  // A Delayed Trigger may be created on the way, so this is asked again each step.
+  const printed = hasTriggeredAbilities(defs);
+  const watching = () => printed || delayedTriggers(draft as GameState).length > 0;
+  if (prior !== undefined && (watching() || delayedTriggers(prior.before).length > 0)) {
     queueTriggers(draft, unsettledEvents(prior.events), prior.before, ctx);
+  }
   for (let iterations = 1; ; iterations += 1) {
     if (iterations > MAX_SETTLE_ITERATIONS) {
       throw new InternalEngineError(
@@ -511,12 +515,14 @@ export function settleChain(
       );
     }
     // The state before this step, for the look-back of 383.2.c.3.
-    const before = watch ? (current(draft) as GameState) : undefined;
+    const watchedBefore = watching();
+    const before = watchedBefore ? (current(draft) as GameState) : undefined;
     const from = events.length;
     const progressed = settleStep(draft, ctx);
-    const triggered = watch
-      ? queueTriggers(draft, unsettledEvents(events.slice(from)), before, ctx)
-      : 0;
+    const triggered =
+      watchedBefore || watching()
+        ? queueTriggers(draft, unsettledEvents(events.slice(from)), before, ctx)
+        : 0;
     if (!progressed && triggered === 0) break;
   }
   // Nobody has Priority while an item resolves (321, 335).
