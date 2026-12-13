@@ -7,3 +7,9 @@
 export * from "./bot";
 export { randomBot } from "./random-bot";
 export { playMatch, type MatchResult, type PlayMatchOptions } from "./play-match";
+export {
+  createHeuristicBot,
+  DEFAULT_HEURISTIC_WEIGHTS,
+  heuristicBot,
+  type HeuristicWeights,
+} from "./heuristic";

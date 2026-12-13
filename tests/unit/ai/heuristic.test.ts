@@ -1,0 +1,128 @@
+import { expect, it } from "vitest";
+import { botInput, botRng, heuristicBot, playMatch, randomBot } from "@/lib/sim/ai";
+import { createGame, applyIntent, hashState, replay, type IntentInput } from "@/lib/sim/engine";
+import { DECK_DEFS, duelConfigF2 } from "@/lib/sim/client/fixtures/decks";
+import { SCENARIOS } from "@/lib/sim/client/scenarios";
+import { buildState } from "../engine/fixtures/build-state";
+
+it("makes the same non-concession choice from the same match and bot seeds", () => {
+  const choose = (): IntentInput => {
+    const state = createGame(duelConfigF2(1), DECK_DEFS);
+    const seat = state.turn.firstPlayer;
+    const input = botInput(state, seat, DECK_DEFS, { rng: botRng(12, seat, state.seq) });
+    const intent = heuristicBot.choose(input);
+    expect(input.legal).toContain(intent);
+    expect(intent.type).toBe("mulligan");
+    return intent;
+  };
+  expect(choose()).toEqual(choose());
+});
+
+it("wins at least 80 of 100 synthetic matches without conceding or reaching maxSteps", () => {
+  const maxSteps = 2_000;
+  let wins = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const seat = seed % 2 === 1 ? "p1" : "p2";
+    const bots =
+      seat === "p1" ? { p1: heuristicBot, p2: randomBot } : { p1: randomBot, p2: heuristicBot };
+    const config = duelConfigF2(seed);
+    const result = playMatch(config, DECK_DEFS, bots, { maxSteps, botSeed: 12 });
+    expect(result.finished, `seed ${seed}`).toBe(true);
+    expect(result.steps, `seed ${seed}`).toBeLessThan(maxSteps);
+    expect(result.log.some((intent) => intent.type === "concede")).toBe(false);
+    if (result.winner === seat) wins++;
+    if (seed === 1) {
+      expect(hashState(replay(config, result.log, DECK_DEFS).state)).toBe(hashState(result.state));
+    }
+  }
+  expect(wins).toBeGreaterThanOrEqual(80);
+}, 300_000);
+
+it("chooses in under 50 ms on average in Main with a full hand", () => {
+  const state = buildState({
+    p1: {
+      base: ["a-unit-1", "a-unit-2", "a-unit-3"],
+      hand: [...duelConfigF2(1).players.p1.mainDeck.slice(0, 10)],
+      runes: ["a-rune-fury", "a-rune-calm", "a-rune-fury", "a-rune-calm"],
+    },
+  });
+  const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", 0) });
+  expect(input.legal.length).toBeGreaterThan(20);
+  const samples = 100;
+  heuristicBot.choose(input);
+  const start = performance.now();
+  for (let i = 0; i < samples; i++) heuristicBot.choose(input);
+  expect((performance.now() - start) / samples).toBeLessThan(50);
+});
+
+it("accepts a free optional draw with cards left in the Main Deck", () => {
+  const { config, defs, intents } = SCENARIOS["decision-yes-no"];
+  const state = replay(config, intents, defs).state;
+  const input = botInput(state, "p1", defs, { rng: botRng(1, "p1", state.seq) });
+  const choice = heuristicBot.choose(input);
+  expect(choice).toMatchObject({ type: "decide", answer: true });
+  expect(applyIntent(state, choice, defs).state.players.p1.hand.length).toBe(
+    state.players.p1.hand.length + 1,
+  );
+});
+
+it("targets the enemy unit with the greater Might", () => {
+  const defs = {
+    ...DECK_DEFS,
+    targetingSpell: {
+      ...DECK_DEFS["a-spell"]!,
+      id: "targetingSpell",
+      energyCost: 0,
+      effect: {
+        kind: "sequence",
+        steps: [
+          {
+            kind: "choose",
+            filter: { type: "unit", controller: "enemy" },
+            count: { exact: 1 },
+            bind: "target",
+          },
+          { kind: "exhaust", target: { bound: "target" } },
+        ],
+      } as const,
+    },
+  };
+  const initial = buildState({
+    p1: { hand: ["targetingSpell"] },
+    p2: { base: ["b-unit-1", "b-unit-5"] },
+  });
+  const state = applyIntent(
+    initial,
+    { type: "playCard", seat: "p1", cardId: initial.players.p1.hand[0]! },
+    defs,
+  ).state;
+  const input = botInput(state, "p1", defs, { rng: botRng(1, "p1", state.seq) });
+  expect(heuristicBot.choose(input)).toMatchObject({
+    type: "decide",
+    answer: [initial.players.p2.base[1]],
+  });
+});
+
+it("declines an optional discard", () => {
+  const { config, defs, intents } = SCENARIOS["decision-yes-no"];
+  const changedDefs = {
+    ...defs,
+    "a-may-draw": {
+      ...defs["a-may-draw"]!,
+      effect: { kind: "may", step: { kind: "discard", amount: 1 } } as const,
+    },
+  };
+  const state = replay(config, intents, changedDefs).state;
+  const input = botInput(state, "p1", changedDefs, { rng: botRng(1, "p1", state.seq) });
+  expect(heuristicBot.choose(input)).toMatchObject({ type: "decide", answer: false });
+});
+
+it("makes the same public choice when the opponent's hidden cards change", () => {
+  const p1 = { base: ["a-unit-1"], hand: ["a-unit-2"], runes: ["a-rune-fury", "a-rune-calm"] };
+  const first = buildState({ p1, p2: { hand: ["b-unit-1"], mainDeck: ["b-reaction"] } });
+  const second = buildState({ p1, p2: { hand: ["b-reaction"], mainDeck: ["b-unit-5"] } });
+  const input = (state: typeof first) =>
+    botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+  expect(input(first)).toEqual(input(second));
+  expect(heuristicBot.choose(input(second))).toEqual(heuristicBot.choose(input(first)));
+});
