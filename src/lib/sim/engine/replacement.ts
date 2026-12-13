@@ -57,6 +57,7 @@ import { gainPoints, victoryWinner, winGame, type PointSource } from "./points";
 import { shuffle } from "./rng";
 import {
   opponentOf,
+  type CardDefinitionMap,
   type CardInstanceId,
   type GameEvent,
   type GameState,
@@ -204,6 +205,8 @@ export interface PerformContext {
   readonly events?: GameEvent[];
   /** The death hooks a performed `kill` runs (`killUnits` sets them). */
   readonly onDeath?: readonly DeathHook[];
+  /** The definitions the death hooks read (`KillOptions.defs`). */
+  readonly defs?: CardDefinitionMap;
 }
 
 /**
@@ -343,6 +346,7 @@ function execute(
           ...(event.attributedToAll ? { attributedToAll: event.attributedToAll } : {}),
         },
         ctx.events,
+        { rules: ctx.rules, ...(ctx.defs === undefined ? {} : { defs: ctx.defs }) },
         ctx.onDeath,
       );
     case "recall":

@@ -13,6 +13,7 @@ import type {
   ExecutorFrame,
   KeywordInstance,
   Step,
+  TriggeredAbility,
 } from "./dsl";
 import type { ReplacementEffect } from "./replacement";
 import type { RngState } from "./rng";
@@ -753,6 +754,13 @@ export interface PendingTrigger {
   /** The source's definition, which still names the ability if the source left. */
   readonly defId: string;
   readonly abilityId: string;
+  /**
+   * The ability itself, when the definition does not hold it: one derived
+   * from a keyword (Deathknell, Vision, Temporary; `derivedAbilities`), which
+   * may have been granted and gone with the source. It travels to the chain
+   * item's payload, and the item is read from it.
+   */
+  readonly ability?: TriggeredAbility;
   /**
    * 383.4.a: a Play Effect ("when you play me") waits until the item of the
    * card being played is Finalized, and then names the card where it went.

@@ -11,9 +11,9 @@
  * - `killUnits` kills units by instruction (429.1) or for lethal damage
  *   (429.2, from the Cleanup), each through `perform(kill)`. Right before the
  *   unit leaves the board the death hooks run, with the unit still there
- *   (429.1.a.1.b: Deathknell, Phase 3). They are data passed with the call
- *   (`KillOptions.onDeath`, default `ON_DEATH_HOOKS`, empty), never a module
- *   registry (#47); Phase 3 threads them from `EngineRules`. A kill moves the unit from the board
+ *   (429.1.a.1.b: Deathknell). They are data passed with the call
+ *   (`KillOptions.onDeath`, else `EngineRules.onDeath`, else `ON_DEATH_HOOKS`,
+ *   empty), never a module registry (#47). A kill moves the unit from the board
  *   to its owner's Trash; it is not a Move (429.3) and the unit becomes a new
  *   object (124).
  *
@@ -30,14 +30,23 @@
  * a later hit sees the earlier hits already marked; no Phase 2 interceptor
  * depends on that, and Phase 3 can check all hits before marking if one does.
  * Likewise the death hooks of a Cleanup's lethal kills run one unit at a
- * time; Deathknell (Phase 3) decides whether it needs them together.
+ * time: Deathknell (`dsl/keyword-triggers.ts`) reads only the dying unit, so
+ * it does not need them together.
  */
 
 import { castDraft, type Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
 import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
-import type { CardInstanceId, DamageInfo, GameEvent, GameState, KillCause, Seat } from "./types";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  DamageInfo,
+  GameEvent,
+  GameState,
+  KillCause,
+  Seat,
+} from "./types";
 import { moveCard } from "./zones";
 
 /* ---------------------------------------------------------------- */
@@ -225,15 +234,27 @@ export interface Death {
   readonly attributedToAll?: readonly CardInstanceId[];
 }
 
+/** What a death hook knows besides the unit: the rules and, when given, the definitions. */
+export interface DeathContext {
+  readonly rules: EngineRules;
+  /** Absent when the caller of `killUnits` passed none: a hook that needs them does nothing. */
+  readonly defs?: CardDefinitionMap;
+}
+
 /**
  * Runs right before a dying unit leaves the board, with the unit still there,
  * so a "when this dies" ability can read it (429.1.a.1.b). Must not move it.
  */
-export type DeathHook = (draft: Draft<GameState>, death: Death, events?: GameEvent[]) => void;
+export type DeathHook = (
+  draft: Draft<GameState>,
+  death: Death,
+  events: GameEvent[] | undefined,
+  ctx: DeathContext,
+) => void;
 
 /**
- * The default death hooks: none. Deathknell (Phase 3) comes in through
- * `EngineRules` and reaches `killUnits` as `KillOptions.onDeath`.
+ * The death hooks when neither the call nor the rules give any: none.
+ * Deathknell comes in through `EngineRules.onDeath` (`rules.ts`).
  */
 export const ON_DEATH_HOOKS: readonly DeathHook[] = Object.freeze([]);
 
@@ -243,10 +264,18 @@ export interface KillOptions {
   readonly attributedTo: CardInstanceId | null;
   /** All the objects the kill is attributed to, when more than one (429.5.c.2). */
   readonly attributedToAll?: readonly CardInstanceId[];
-  /** The hooks to run before each unit leaves the board. Default `ON_DEATH_HOOKS`. */
+  /**
+   * The hooks to run before each unit leaves the board. Default
+   * `rules.onDeath`, else `ON_DEATH_HOOKS`.
+   */
   readonly onDeath?: readonly DeathHook[];
   /** The rules of this call: the replacement kinds each kill goes through. */
   readonly rules: EngineRules;
+  /**
+   * The card definitions, for the hooks that read the dying unit (Deathknell
+   * reads its keywords). Without them those hooks do nothing.
+   */
+  readonly defs?: CardDefinitionMap;
 }
 
 /**
@@ -267,7 +296,8 @@ export function killUnits(
   const ctx: PerformContext = {
     rules: options.rules,
     events,
-    onDeath: options.onDeath ?? ON_DEATH_HOOKS,
+    onDeath: options.onDeath ?? options.rules.onDeath ?? ON_DEATH_HOOKS,
+    ...(options.defs === undefined ? {} : { defs: options.defs }),
   };
   const executed: ExecutedEvent[] = [];
   for (const unit of new Set(ids)) {
@@ -297,11 +327,12 @@ export function killUnits(
 export function executeKill(
   draft: Draft<GameState>,
   death: Death,
-  events?: GameEvent[],
-  onDeath: readonly DeathHook[] = ON_DEATH_HOOKS,
+  events: GameEvent[] | undefined,
+  ctx: DeathContext,
+  onDeath: readonly DeathHook[] = ctx.rules.onDeath ?? ON_DEATH_HOOKS,
 ): CardInstanceId[] {
   if (!isOnBoard(draft, death.unit)) return [];
-  for (const hook of onDeath) hook(draft, death, events);
+  for (const hook of onDeath) hook(draft, death, events, ctx);
   if (!isOnBoard(draft, death.unit)) {
     throw new InternalEngineError(`executeKill: a death hook moved ${death.unit}`);
   }

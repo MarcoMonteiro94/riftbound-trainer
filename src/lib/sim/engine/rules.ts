@@ -20,6 +20,7 @@ import {
   type StepHandler,
 } from "./dsl/interpreter";
 import { ACTIVATE_CHOICES_CONTINUATION, resumeActivateAbility } from "./dsl/activated";
+import { DEATHKNELL_HOOK } from "./dsl/keyword-triggers";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } from "./dsl/targets";
 import { chooseModes, resumeTriggerModes, TRIGGER_MODES_CONTINUATION } from "./dsl/modes";
@@ -28,6 +29,7 @@ import { withPoolCosts } from "./dsl/steps/resources";
 import { withXpCosts } from "./dsl/steps/status";
 import { costModifiersHook, withKillSelfCosts } from "./costs";
 import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
+import type { DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import type { ChainItemHandler, EngineRules, SpellResolver } from "./chain";
 import type { EffectProvider } from "./layers";
@@ -114,6 +116,9 @@ export const DEFAULT_COST_PAYER: CostPayer = withKillSelfCosts(
   withXpCosts(withPoolCosts(FREE_COSTS_ONLY)),
 );
 
+/** The built-in death hooks (429.1.a.1.b): Deathknell (808). */
+export const DEATH_HOOKS: readonly DeathHook[] = Object.freeze([DEATHKNELL_HOOK]);
+
 /** The rules every call uses unless it passes its own. */
 export const DEFAULT_RULES: EngineRules = Object.freeze({
   resolveSpell: runSpellScript,
@@ -130,6 +135,7 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   replacementKinds: REPLACEMENT_KINDS,
   showdown: DEFAULT_SHOWDOWN_RULES,
   scoring: DEFAULT_SCORING_RULES,
+  onDeath: DEATH_HOOKS,
 });
 
 export interface EngineRulesInput {
@@ -163,6 +169,8 @@ export interface EngineRulesInput {
   readonly showdown?: Partial<ShowdownRules>;
   /** Score hooks to replace; the others stay no-ops. */
   readonly scoring?: Partial<ScoringRules>;
+  /** Extra death hooks (429.1.a.1.b), after the built-in ones (Deathknell). */
+  readonly onDeath?: readonly DeathHook[];
 }
 
 /** `built` with `extra` on top, frozen. Replacing a built-in entry is an engine bug. */
@@ -230,5 +238,10 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
       conquer: input.scoring?.conquer ?? DEFAULT_SCORING_RULES.conquer,
       hold: input.scoring?.hold ?? DEFAULT_SCORING_RULES.hold,
     }),
+    // The built-in hooks once, even if `input` lists them again.
+    onDeath: Object.freeze([
+      ...DEATH_HOOKS,
+      ...(input.onDeath ?? []).filter((hook) => !DEATH_HOOKS.includes(hook)),
+    ]),
   });
 }
