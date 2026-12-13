@@ -332,13 +332,26 @@ describe("legalIntents: activateAbility (377–381)", () => {
     expect(abilityIntents(legalIntents(withChain, "p2", DEFS))).toEqual([]);
   });
 
-  it("offers one entry per Base Cost, naming it with costChoice (204.1.b)", () => {
+  it("offers only the first legal Base Cost for an ability (204.1.b)", () => {
     const { state, cardId } = withCard("choiceGear", "base");
     const intents = abilityIntents(offered(state, "p1"));
-    expect(intents.map((intent) => intent.type === "activateAbility" && intent.costChoice)).toEqual(
-      [0, 1],
-    );
-    expect(intents[0]).toMatchObject({ sourceId: cardId, payWith: [{ ability: "exhaust" }] });
+    expect(intents).toHaveLength(1);
+    expect(intents[0]).toMatchObject({
+      sourceId: cardId,
+      costChoice: 0,
+      payWith: [{ ability: "exhaust" }],
+    });
+
+    const exhaustedRune = produce(state, (draft) => {
+      draft.cards[id("c4")]!.exhausted = true;
+    });
+    const fallback = abilityIntents(offered(exhaustedRune, "p1"));
+    expect(fallback).toHaveLength(1);
+    expect(fallback[0]).toMatchObject({
+      sourceId: cardId,
+      costChoice: 1,
+      payWith: [{ ability: "recycle" }],
+    });
   });
 
   it("drops an ability whose per-turn limit was used", () => {
@@ -457,6 +470,27 @@ describe("legalIntents: hide and the Facedown Zone (811, 422)", () => {
     const intents = offered(later, "p1").filter(
       (intent) => intent.type === "playCard" && intent.cardId === facedown,
     );
-    expect(intents.length).toBeGreaterThan(0);
+    expect(intents).toContainEqual({
+      type: "playCard",
+      seat: "p1",
+      cardId: facedown,
+      location: { kind: "battlefield", id: state.battlefields[0]!.card },
+    });
+    expect(intents.every((intent) => intent.type === "playCard" && !intent.payWith)).toBe(true);
+  });
+
+  it("does not expose the other seat's Facedown card when it has Priority", () => {
+    const state = produce(hideState(), (draft) => {
+      const cardId = draft.players.p1.hand[0]!;
+      draft.cards[cardId]!.seenBy = ["p1"];
+      moveCard(draft, cardId, { zone: "facedown", battlefield: 0 });
+      draft.battlefields[0]!.hiddenOnTurn = 0;
+      draft.turn.turnPlayer = "p2";
+      draft.chain.priority = "p2";
+    });
+    expect(offered(state, "p2")).toEqual([
+      { type: "endTurn", seat: "p2" },
+      { type: "concede", seat: "p2" },
+    ]);
   });
 });

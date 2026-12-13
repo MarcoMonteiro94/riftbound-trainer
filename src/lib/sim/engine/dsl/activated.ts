@@ -58,6 +58,7 @@ import type {
   CardInstance,
   ChainItem,
   CardInstanceId,
+  ContinuousEffect,
   Cost,
   DecisionValue,
   GameEvent,
@@ -198,8 +199,9 @@ export function derivedActivatedAbilities(
   defs: CardDefinitionMap,
   sourceId: CardInstanceId,
   providers: EngineRules["effectProviders"] = [],
+  effects?: readonly ContinuousEffect[],
 ): Ability[] {
-  const keywords = keywordsOf(state, defs, sourceId, providers);
+  const keywords = keywordsOf(state, defs, sourceId, providers, effects);
   return [
     ...attachedAbilities(state, defs, sourceId),
     ...equipAbilities(keywords),
@@ -213,13 +215,14 @@ export function activatedAbilitiesOf(
   defs: CardDefinitionMap,
   sourceId: CardInstanceId,
   providers: EngineRules["effectProviders"] = [],
+  effects?: readonly ContinuousEffect[],
 ): ActivatedAbility[] {
   const defId = state.cards[sourceId]?.defId;
   const def = defId !== undefined && Object.hasOwn(defs, defId) ? defs[defId] : undefined;
   if (!def) return [];
   return [
     ...(def.abilities ?? []),
-    ...derivedActivatedAbilities(state, defs, sourceId, providers),
+    ...derivedActivatedAbilities(state, defs, sourceId, providers, effects),
   ].filter((ability): ability is ActivatedAbility => ability.kind === "activated");
 }
 

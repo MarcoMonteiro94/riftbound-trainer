@@ -32,6 +32,7 @@ import { paidCostOf } from "./decision-kinds";
 import type { IntentInput } from "./intents";
 import { hasKeyword, timingOf } from "./keywords";
 import { HIDE_COST } from "./hide";
+import { allEffects } from "./layers";
 import { prospectiveCost } from "./play";
 import { canonicalPayment, runesOf } from "./payment";
 import { activeEffects, worksInZone } from "./dsl/passives";
@@ -58,14 +59,25 @@ export function legalIntents(
   rules: EngineRules = DEFAULT_RULES,
 ): IntentInput[] {
   if (state.status.kind === "finished") return [];
+  const concede: IntentInput = { type: "concede", seat };
+  const check = (intent: IntentInput) => checkIntent(state, intent, defs, rules).ok;
+  if (state.pendingDecision !== null) {
+    return [...decideCandidates(state, seat, defs, rules), concede].filter(check);
+  }
   const candidates: IntentInput[] = [
-    ...decideCandidates(state, seat, defs, rules),
     ...mulliganCandidates(state, seat),
     ...startGameCandidates(state, seat),
     ...priorityCandidates(state, seat, defs, rules),
-    { type: "concede", seat },
+    concede,
   ];
-  return candidates.filter((intent) => checkIntent(state, intent, defs, rules).ok);
+  const offeredAbilities = new Set<string>();
+  return candidates.filter((intent) => {
+    if (intent.type !== "activateAbility") return check(intent);
+    const key = JSON.stringify([intent.sourceId, intent.abilityId]);
+    if (offeredAbilities.has(key) || !check(intent)) return false;
+    offeredAbilities.add(key);
+    return true;
+  });
 }
 
 /**
@@ -221,8 +233,8 @@ function hideCandidates(
 }
 
 /**
- * 377–381: one `activateAbility` per activated ability `seat` could activate
- * and per Base Cost it lists (`costChoice`, 204.1.b), with the canonical
+ * 377–381: try each Base Cost of an activated ability in printed order
+ * (`costChoice`, 204.1.b), keeping the first legal intent, with the canonical
  * payment of the part of the cost paid from the Rune Pool. Sources: the cards
  * `seat` controls on the board, plus the ones in its legend, champion, hand,
  * trash and banishment zones (an ability only works there when it says so,
@@ -252,13 +264,20 @@ function activateAbilityCandidates(
   }
 
   const candidates: IntentInput[] = [];
+  let effects: ContinuousEffect[] | undefined;
   for (const sourceId of [...sources].sort(compareIds)) {
     const card = state.cards[sourceId];
     const def = definitionOf(state, defs, sourceId);
     if (!card || !def || def.type === "rune") continue;
     const isBattlefield = state.battlefields.some((bf) => bf.card === sourceId);
     if (!isBattlefield && card.controller !== seat) continue;
-    const abilities = activatedAbilitiesOf(state, defs, sourceId, rules.effectProviders);
+    const abilities = activatedAbilitiesOf(
+      state,
+      defs,
+      sourceId,
+      rules.effectProviders,
+      (effects ??= allEffects(state, defs, rules.effectProviders)),
+    );
     if (abilities.length === 0) continue;
     const where = locateCard(state, sourceId);
     if (where === null) continue;
