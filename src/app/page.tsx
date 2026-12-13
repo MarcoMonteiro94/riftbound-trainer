@@ -9,6 +9,9 @@ export default function HomePage() {
       <Link href="/practice" className={styles.cta}>
         Practice match
       </Link>
+      <Link href="/cards" className={styles.secondary}>
+        Cards
+      </Link>
     </main>
   );
 }
