@@ -113,6 +113,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tools/import-riftcodex.ts`: único código que acessa a rede (`pnpm cards:import`).
 - `tools/dsl-coverage.ts`: gera `docs/dsl-coverage.md` com `pnpm cards:coverage`.
 - `tests/unit/scripts/starter-combat-keywords.test.ts`: lote #100 (Garen - Rugged, Daring Poro, Petty Officer, Vanguard Attendant, Vanguard Sergeant): Assault/Shield no Combat Damage Step e "I enter ready" com intents reais.
+- `tests/unit/scripts/starter-passives.test.ts`: lote #103 (Annie - Fiery, Garen - Commander): Might "here" em camada e Bonus Damage em spell/ability (não em Combat Damage), ligando e desligando com a carta no board.
 - `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
 

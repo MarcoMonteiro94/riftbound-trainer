@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 6               | 6             |
+| unit        | 468   | 8               | 8             |
 | gear        | 107   | 0               | 0             |
 | spell       | 233   | 1               | 1             |
 | rune        | 6     | 6               | 6             |
@@ -136,7 +136,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Angler Beast                         | unit        | —                                       | —                    | No     | —          |
 | Anivia - Primal                      | unit        | —                                       | —                    | No     | —          |
 | Annie - Dark Child                   | legend      | —                                       | —                    | No     | —          |
-| Annie - Fiery                        | unit        | —                                       | —                    | No     | —          |
+| Annie - Fiery                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Annie - Stubborn                     | unit        | —                                       | —                    | No     | —          |
 | Aphelios - Exalted                   | unit        | —                                       | —                    | No     | —          |
 | Applied Researchers                  | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -405,7 +405,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Gangplank - Naval                    | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Garbage Grabber                      | gear        | —                                       | —                    | No     | —          |
 | Gardens of Becoming                  | battlefield | —                                       | —                    | No     | —          |
-| Garen - Commander                    | unit        | —                                       | —                    | No     | —          |
+| Garen - Commander                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Garen - Might of Demacia             | legend      | —                                       | —                    | No     | —          |
 | Garen - Rugged                       | unit        | Assault 2, Shield 2                     | —                    | Yes    | Pass       |
 | Gearhead                             | unit        | Accelerate                              | —                    | No     | —          |
