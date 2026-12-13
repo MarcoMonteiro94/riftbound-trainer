@@ -31,6 +31,26 @@ describe("scenarios", () => {
     expect(state.turn.phase).toBe("main");
   });
 
+  it("spell-on-chain leaves p1's spell on the chain with p1 holding Priority", () => {
+    const controller = createScenarioController("spell-on-chain");
+    const state = controller.getState();
+    expect(state.turn.phase).toBe("main");
+    expect(state.chain.items).toHaveLength(1);
+    expect(state.chain.items[0]!.kind).toBe("card");
+    expect(state.chain.priority).toBe("p1");
+    expect(controller.legalIntents("p1").some((i) => i.type === "passPriority")).toBe(true);
+    expect(controller.legalIntents("p2").some((i) => i.type === "passPriority")).toBe(false);
+  });
+
+  it("showdown opens a Showdown with an empty chain and p1 holding Focus", () => {
+    const controller = createScenarioController("showdown");
+    const state = controller.getState();
+    expect(state.chain.items).toHaveLength(0);
+    expect(state.showdown?.focus).toBe("p1");
+    expect(controller.legalIntents("p1").some((i) => i.type === "passFocus")).toBe(true);
+    expect(controller.legalIntents("p2").some((i) => i.type === "passFocus")).toBe(false);
+  });
+
   it("isScenarioId narrows a query-string value", () => {
     expect(isScenarioId("main-phase")).toBe(true);
     expect(isScenarioId("nope")).toBe(false);

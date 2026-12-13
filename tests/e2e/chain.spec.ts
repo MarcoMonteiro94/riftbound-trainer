@@ -1,0 +1,70 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
+const action = (page: Page) => page.getByTestId("chain-action");
+const items = (page: Page) => chain(page).getByRole("list", { name: "Chain items" });
+
+test("a spell on the chain resolves after both seats pass Priority", async ({ page }) => {
+  await page.goto("/practice?scenario=spell-on-chain");
+  await expect(items(page).getByRole("listitem")).toHaveCount(1);
+  await expect(items(page)).toContainText("Controller: You");
+  await expect(page.getByTestId("chain-state")).toHaveText("Closed · Neutral");
+  await expect(action(page)).toHaveText("Pass");
+  await expect(action(page)).toBeEnabled();
+
+  await action(page).click();
+  await expect(action(page)).toBeDisabled();
+  await expect(page.getByTestId("chain-priority")).toHaveText("Priority: Opponent");
+
+  await chain(page).getByLabel("Playing as").selectOption({ label: "Opponent" });
+  await expect(action(page)).toBeEnabled();
+  await action(page).click();
+
+  await expect(items(page)).toHaveCount(0);
+  await expect(chain(page)).toContainText("Nothing on the chain.");
+  await expect(page.getByTestId("chain-state")).toHaveText("Open · Neutral");
+});
+
+test("with no chain in the Main Phase the button ends the turn", async ({ page }) => {
+  await page.goto("/practice?scenario=main-phase");
+  const status = page.locator("header").getByText(/^Turn \d/);
+  await expect(status).toContainText("Your turn");
+  await expect(action(page)).toHaveText("End Turn");
+  await action(page).click();
+  await expect(status).toContainText("Opponent's turn");
+  await expect(action(page)).toBeDisabled();
+});
+
+test("in a Showdown the button passes Focus", async ({ page }) => {
+  await page.goto("/practice?scenario=showdown");
+  await expect(page.getByTestId("chain-state")).toHaveText("Open · Showdown");
+  await expect(page.getByTestId("chain-priority")).toContainText("Focus: You");
+  await expect(action(page)).toHaveText("Pass Focus");
+  await action(page).click();
+  await expect(page.getByTestId("chain-priority")).toContainText("Focus: Opponent");
+  await expect(action(page)).toBeDisabled();
+});
+
+test("without Priority the button is disabled", async ({ page }) => {
+  await page.goto("/practice?scenario=opponent-turn");
+  await expect(action(page)).toHaveText("End Turn");
+  await expect(action(page)).toBeDisabled();
+});
+
+test("the chain sheet opens with items and collapses on a phone", async ({ page, isMobile }) => {
+  await page.goto("/practice?scenario=spell-on-chain");
+  await expect(items(page)).toBeVisible();
+  const toggle = chain(page).getByRole("button", { name: /chain$/ });
+  if (!isMobile) {
+    // Desktop: the list is always shown beside the board; no toggle.
+    await expect(toggle).toBeHidden();
+    return;
+  }
+  await expect(toggle).toHaveText("Hide chain");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(items(page)).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  // The action stays reachable with the sheet closed.
+  await expect(action(page)).toBeEnabled();
+});

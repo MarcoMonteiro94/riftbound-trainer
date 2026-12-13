@@ -25,10 +25,60 @@ const KEEP_BOTH_AND_START: readonly IntentInput[] = [
   { type: "startGame", seat: "p1" },
 ];
 
-export const SCENARIO_IDS = ["opening", "main-phase", "opponent-turn"] as const;
+export const SCENARIO_IDS = [
+  "opening",
+  "main-phase",
+  "opponent-turn",
+  "spell-on-chain",
+  "showdown",
+] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
+  "spell-on-chain": {
+    description: "A spell awaits both players passing Priority.",
+    config: duelConfig(SEED),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      {
+        type: "playCard",
+        seat: "p1",
+        cardId: "c73",
+        payWith: [{ runeId: "c78", ability: "exhaust" }],
+      },
+    ],
+  },
+  showdown: {
+    description: "A unit moves to a Battlefield and starts a Showdown.",
+    config: duelConfig(SEED),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      {
+        type: "playCard",
+        seat: "p1",
+        cardId: "c70",
+        location: { kind: "base", seat: "p1" },
+        payWith: [
+          { runeId: "c78", ability: "exhaust" },
+          { runeId: "c79", ability: "exhaust" },
+          // Sobra (a-unit-2 custa 2), mas os ids abaixo (c84, c28) dependem dela.
+          { runeId: "c78", ability: "recycle" },
+        ],
+      },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      {
+        type: "standardMove",
+        seat: "p1",
+        unitIds: ["c84"],
+        destination: { kind: "battlefield", id: "c28" },
+      },
+    ],
+  },
   opening: {
     description: "A fresh Duel: both players still have to mulligan.",
     config: duelConfig(SEED),

@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { MatchTable } from "@/app/practice/match-table";
+import { MatchProvider } from "@/lib/sim/client/react";
+import {
+  createMatchController,
+  createScenarioController,
+  SCENARIOS,
+  type MatchController,
+} from "@/lib/sim/client";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+function render(controller: MatchController) {
+  act(() =>
+    root.render(
+      <MatchProvider controller={controller}>
+        <MatchTable sourceLabel="Test" />
+      </MatchProvider>,
+    ),
+  );
+}
+function button(label: string) {
+  const result = [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+  expect(result, label).toBeDefined();
+  return result!;
+}
+it("ends the turn with the legal intent, then disables the action for the former turn player", () => {
+  const controller = createScenarioController("main-phase");
+  render(controller);
+  act(() => button("End Turn").click());
+  expect(controller.getState().turn.turnPlayer).toBe("p2");
+  expect(container.textContent).toContain("Opponent's turn");
+  expect(button("End Turn").disabled).toBe(true);
+});
+it("shows the spell and passes Priority through both seats before resolving", () => {
+  const controller = createScenarioController("spell-on-chain");
+  render(controller);
+  expect(container.textContent).toContain("Closed · Neutral");
+  expect(container.textContent).toContain("Controller: You");
+  expect(container.querySelector('[aria-label="Chain items"]')?.textContent).toContain("a-spell");
+  act(() => button("Pass").click());
+  expect(button("Pass").disabled).toBe(true);
+  const select = container.querySelector("select")!;
+  act(() => {
+    select.value = "p2";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  act(() => button("Pass").click());
+  expect(controller.getState().chain.items).toHaveLength(0);
+  expect(container.textContent).toContain("Nothing on the chain.");
+});
+it("passes Focus during a Showdown", () => {
+  const controller = createScenarioController("showdown");
+  render(controller);
+  expect(container.textContent).toContain("Open · Showdown");
+  expect(container.textContent).toContain("Focus: You");
+  act(() => button("Pass Focus").click());
+  expect(controller.getState().showdown?.focus).toBe("p2");
+  expect(button("Pass Focus").disabled).toBe(true);
+});
+it("opens the collapsible chain when a spell arrives, and can collapse it", () => {
+  const controller = createScenarioController("main-phase");
+  render(controller);
+  expect(button("Show chain").getAttribute("aria-expanded")).toBe("false");
+  act(() => {
+    controller.dispatch({
+      type: "playCard",
+      seat: "p1",
+      cardId: "c73",
+      payWith: [{ runeId: "c78", ability: "exhaust" }],
+    });
+  });
+  expect(button("Hide chain").getAttribute("aria-expanded")).toBe("true");
+  act(() => button("Hide chain").click());
+  expect(button("Show chain").getAttribute("aria-expanded")).toBe("false");
+});
+
+it("starts the sheet open when the chain already has items", () => {
+  render(createScenarioController("spell-on-chain"));
+  expect(button("Hide chain").getAttribute("aria-expanded")).toBe("true");
+});
+it("disables the action for the seat without Priority", () => {
+  const controller = createScenarioController("spell-on-chain");
+  render(controller);
+  const select = container.querySelector("select")!;
+  act(() => {
+    select.value = "p2";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(button("Pass").disabled).toBe(true);
+  expect(container.textContent).toContain("Priority: You");
+});
+
+it("offers Pass for a turn-walk trigger in the Beginning Phase (#163)", () => {
+  // a-unit-2 gains "At the start of your Beginning Phase, draw 1".
+  const defs = {
+    ...DECK_DEFS,
+    "a-unit-2": {
+      ...DECK_DEFS["a-unit-2"]!,
+      abilities: [
+        {
+          id: "atStart",
+          kind: "triggered",
+          trigger: { event: "stepStarted", step: "beginning", player: "you" },
+          effect: { kind: "draw", amount: 1 },
+        },
+      ],
+    },
+  } as typeof DECK_DEFS;
+  const showdown = SCENARIOS.showdown;
+  // The showdown prefix without its last intent: p1 played a-unit-2, both ended a turn.
+  const intents = showdown.intents.slice(0, -1);
+  const controller = createMatchController({
+    config: showdown.config,
+    defs,
+    viewer: "p1",
+    initialIntents: intents,
+  });
+  const state = controller.getState();
+  expect(state.turn.phase).toBe("beginning");
+  expect(state.chain.items).toHaveLength(1);
+  render(controller);
+  expect(container.textContent).toContain("Closed · Neutral");
+  expect(container.textContent).toContain("Triggered ability");
+  expect(button("Pass").disabled).toBe(false);
+});
