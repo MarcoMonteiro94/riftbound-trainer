@@ -58,6 +58,7 @@ import type { ResumeContext } from "../decisions";
 import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../errors";
 import type { FinalizationEnv } from "../finalize";
 import { keywordsOf } from "../keywords";
+import { allEffects } from "../layers";
 import { canonicalPayment } from "../payment";
 import { payCost } from "../runes";
 import {
@@ -67,6 +68,7 @@ import {
   type CardInstanceId,
   type ChainItem,
   type ChainItemId,
+  type ContinuousEffect,
   type Cost,
   type DecisionValue,
   type GameEvent,
@@ -76,6 +78,7 @@ import {
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
 import type { TriggeredAbility } from "./ability";
+import type { KeywordInstance } from "./keyword";
 import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { CostExpr } from "./cost";
@@ -511,6 +514,24 @@ export function collectTriggers(
   const rules = options.rules ?? { effectProviders: [] };
   const found: TriggerMatch[] = [];
   const counted = new Map<string, number>();
+  // The continuous effects of a state are derived once per state, and the keywords of an object
+  // once per state, not once per event and source: both are pure reads of a state that is not
+  // changed during the collection.
+  const memo = new Map<
+    GameState,
+    { effects?: ContinuousEffect[]; keywords: Map<CardInstanceId, readonly KeywordInstance[]> }
+  >();
+  const keywordsFor = (state: GameState, id: CardInstanceId): readonly KeywordInstance[] => {
+    let ofState = memo.get(state);
+    if (ofState === undefined) memo.set(state, (ofState = { keywords: new Map() }));
+    let keywords = ofState.keywords.get(id);
+    if (keywords === undefined) {
+      ofState.effects ??= allEffects(state, defs, rules.effectProviders);
+      keywords = keywordsOf(state, defs, id, rules.effectProviders, ofState.effects);
+      ofState.keywords.set(id, keywords);
+    }
+    return keywords;
+  };
   for (const event of events) {
     if (UNTRIGGERABLE_EVENTS.has(event.kind)) continue;
     for (const source of sourcesFor(event, state, defs, before)) {
@@ -537,12 +558,12 @@ export function collectTriggers(
       );
       const equipment =
         event.kind === "cardPlayed" && source.playedAs !== undefined
-          ? equipmentPlayEffects(keywordsOf(source.state, defs, source.id, rules.effectProviders))
+          ? equipmentPlayEffects(keywordsFor(source.state, source.id))
           : [];
       const dependent = Object.hasOwn(defs, instance.defId)
-        ? dependentKeywordAbilities(
-            keywordsOf(source.state, defs, source.id, rules.effectProviders),
-          ).filter((ability) => ability.kind === "triggered")
+        ? dependentKeywordAbilities(keywordsFor(source.state, source.id)).filter(
+            (ability) => ability.kind === "triggered",
+          )
         : [];
       for (const ability of [...printed, ...derived, ...dependent, ...attached, ...equipment]) {
         if (source.playedAs !== undefined) {

@@ -21,7 +21,7 @@
 import type { Ability } from "./dsl/ability";
 import { KEYWORD_IDS, type KeywordId, type KeywordInstance } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
-import { collectEffects, type EffectProvider } from "./layers";
+import { collectEffects, effectsOn, type EffectProvider } from "./layers";
 import type {
   CardDefinitionMap,
   CardInstanceId,
@@ -163,13 +163,15 @@ export function isPlayableHidden(
  * The keywords `id` has now: printed, plus granted, minus removed (801.3),
  * in timestamp order (482), stacked (each `sum` keyword appears once with its
  * total, each `redundant` one once, every `separate` instance kept). Printed
- * keywords come first. Pure.
+ * keywords come first. Pure. `effects` is `allEffects` of this very state and
+ * `providers`, when the caller already has it for many objects.
  */
 export function keywordsOf(
   state: GameState,
   defs: CardDefinitionMap,
   id: CardInstanceId,
   providers: readonly EffectProvider[] = [],
+  effects?: readonly ContinuousEffect[],
 ): readonly KeywordInstance[] {
   const instance = Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
   if (!instance) throw new InternalEngineError(`keywordsOf: unknown card ${id}`);
@@ -179,7 +181,9 @@ export function keywordsOf(
   // A legacy `timing` counts as a printed [Action] or [Reaction] (806, 813).
   const legacy: KeywordInstance[] = def.timing === undefined ? [] : [{ id: def.timing }];
   let current: KeywordInstance[] = [...(def.keywords ?? []), ...legacy];
-  const altering = collectEffects(state, defs, id, providers)
+  const altering = (
+    effects === undefined ? collectEffects(state, defs, id, providers) : effectsOn(effects, id)
+  )
     .filter((effect) => effect.layer === 3)
     .sort(byTimestamp);
   for (const effect of altering) {

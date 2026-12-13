@@ -15,8 +15,8 @@
  * and only Actions and Reactions may be played (308.1.a, 347).
  *
  * Pure and deterministic, with a fixed order: decide, mulligan, startGame,
- * passPriority or passFocus or endTurn, playCard, hide, activateRune, standardMove,
- * concede. A `playCard` carries one payment: the canonical one of
+ * passPriority or passFocus or endTurn, playCard, hide, activateAbility,
+ * activateRune, standardMove, concede. A `playCard` carries one payment: the canonical one of
  * `canonicalPayment`, not every combination of runes. A `standardMove` moves
  * one ready unit to one Destination, plus one canonical group per
  * battlefield: every ready unit in the Base together (144.3), not every
@@ -34,9 +34,11 @@ import { hasKeyword, timingOf } from "./keywords";
 import { HIDE_COST } from "./hide";
 import { prospectiveCost } from "./play";
 import { canonicalPayment, runesOf } from "./payment";
-import { activeEffects } from "./dsl/passives";
+import { activeEffects, worksInZone } from "./dsl/passives";
+import { activatedAbilitiesOf, baseCostOptions, poolCost } from "./dsl/activated";
 import { ambushLocations, validPlayLocations } from "./locations";
 import { locationOf } from "./query";
+import { locateCard } from "./zones";
 import {
   type CardDefinition,
   type CardDefinitionMap,
@@ -69,8 +71,9 @@ export function legalIntents(
 /**
  * 412: the deciding seat answers a pending decision with one of its options.
  * Kinds whose options describe the choice instead of listing the answers (a
- * damage split) offer their own `candidates`, a sample of the legal answers;
- * the UI or bot may build any other legal one. A "yes" that pays a cost
+ * damage split, every subset of a `chooseObjects`) offer their own `candidates`,
+ * a sample of the legal answers capped at `MAX_DECISION_CANDIDATES` (64), the
+ * smallest first; the UI or bot may build any other legal one. A "yes" that pays a cost
  * carries its canonical payment (430.3), like a `playCard`.
  */
 function decideCandidates(
@@ -175,6 +178,7 @@ function priorityCandidates(
   }
 
   candidates.push(...hideCandidates(state, seat, defs, rules));
+  candidates.push(...activateAbilityCandidates(state, seat, defs, rules));
 
   for (const rune of runesOf(state, seat, defs)) {
     if (!rune.exhausted)
@@ -214,6 +218,69 @@ function hideCandidates(
         ...pay,
       })),
     );
+}
+
+/**
+ * 377–381: one `activateAbility` per activated ability `seat` could activate
+ * and per Base Cost it lists (`costChoice`, 204.1.b), with the canonical
+ * payment of the part of the cost paid from the Rune Pool. Sources: the cards
+ * `seat` controls on the board, plus the ones in its legend, champion, hand,
+ * trash and banishment zones (an ability only works there when it says so,
+ * 366.1, `worksInZone`), in id order. Basic runes are left out: their Add
+ * abilities are the `activateRune` candidates. An [E] cost is skipped while
+ * the source is exhausted. Timing, Priority, conditions, limits and the other
+ * costs (XP, discards) are left to `checkIntent`.
+ */
+function activateAbilityCandidates(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): IntentInput[] {
+  const own = state.players[seat];
+  const sources = new Set<CardInstanceId>([
+    ...own.legendZone,
+    ...own.championZone,
+    ...own.hand,
+    ...own.trash,
+    ...own.banishment,
+  ]);
+  for (const owner of Object.values(state.players)) for (const id of owner.base) sources.add(id);
+  for (const bf of state.battlefields) {
+    for (const id of [...bf.units, ...bf.gear]) sources.add(id);
+    if (bf.controller === seat) sources.add(bf.card); // 378.1: a battlefield's ability.
+  }
+
+  const candidates: IntentInput[] = [];
+  for (const sourceId of [...sources].sort(compareIds)) {
+    const card = state.cards[sourceId];
+    const def = definitionOf(state, defs, sourceId);
+    if (!card || !def || def.type === "rune") continue;
+    const isBattlefield = state.battlefields.some((bf) => bf.card === sourceId);
+    if (!isBattlefield && card.controller !== seat) continue;
+    const abilities = activatedAbilitiesOf(state, defs, sourceId, rules.effectProviders);
+    if (abilities.length === 0) continue;
+    const where = locateCard(state, sourceId);
+    if (where === null) continue;
+    for (const ability of abilities) {
+      if (!worksInZone(where, ability.zone)) continue;
+      const options = baseCostOptions(ability);
+      options.forEach((cost, index) => {
+        if (cost.exhaustSelf && card.exhausted) return;
+        const payWith = canonicalPayment(state, seat, poolCost(cost), defs, def.domains);
+        if (payWith === null) return;
+        candidates.push({
+          type: "activateAbility",
+          seat,
+          sourceId,
+          abilityId: ability.id,
+          ...(options.length > 1 ? { costChoice: index } : {}),
+          ...(payWith.length > 0 ? { payWith } : {}),
+        });
+      });
+    }
+  }
+  return candidates;
 }
 
 /**

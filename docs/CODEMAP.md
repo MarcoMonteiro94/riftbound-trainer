@@ -33,7 +33,7 @@ Núcleo
 - `reducers.ts`: um reducer por intent; valida com `reject` antes de mutar.
 - `errors.ts`: falhas esperadas (intent ilegal) com mensagem em inglês para a UI.
 - `rules.ts`: `EngineRules`, as partes plugáveis das regras, passadas a cada chamada.
-- `legal-intents.ts`: intents que um assento pode enviar agora (UI e bots).
+- `legal-intents.ts`: intents que um assento pode enviar agora (UI e bots): decide, mulligan, jogar, hide, activateAbility (uma por habilidade e custo-base), runas e movimento.
 - `projection.ts`: visão por assento (`projectState`); esconde informação oculta.
 - `replay.ts`, `hash.ts`: replay determinista (config + log de intents) e hash canônico.
 - `rng.ts`: PRNG seedado como funções puras sobre `GameState.rng`.
@@ -86,7 +86,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `log.ts`: eventos do engine → linhas de log em inglês.
 - `hot-seat.ts`, `practice-decks.ts`: modo prática (dois assentos na mesma tela, decks por lado).
 - `scenarios.ts`: cenários nomeados (`?scenario=<id>`) para testes e E2E.
-- `src/lib/sim/client/fixtures/`: decks sintéticos e previews da mesa.
+- `src/lib/sim/client/fixtures/`: decks sintéticos e previews da mesa; `scripted-decks.ts`: os mesmos decks com cartas de script fake (draw, buff, trigger, ativada) para o smoke test.
 
 ## App e componentes
 
@@ -102,6 +102,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
+- `tests/unit/engine/smoke-scripted.test.ts`: smoke de 10 turnos com os decks scriptados (hash final fixado).
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.
 - `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
