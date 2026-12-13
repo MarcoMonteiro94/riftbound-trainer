@@ -51,7 +51,14 @@ export type EffectOp =
    * be chosen by enemy spells and abilities", 757.1); without it, by none.
    * Criteria ("all enemy units") still affect it (355.10.d).
    */
-  | { readonly kind: "untargetable"; readonly by?: "enemy" };
+  | { readonly kind: "untargetable"; readonly by?: "enemy" }
+  /**
+   * 712–715: "your spells and abilities deal N Bonus Damage". It affects a
+   * player (`affects: { player }`): every Deal of that player's spells and
+   * abilities gets `amount` more damage, once however many instances there are
+   * (714), and only when the Deal deals damage at all (715.4). Not a layer.
+   */
+  | { readonly kind: "bonusDamage"; readonly amount: number };
 
 /** An Energy and Power cost of a cost modifier (the parts paid from the Rune Pool). */
 export interface PoolCostExpr {

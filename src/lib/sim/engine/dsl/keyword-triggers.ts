@@ -21,7 +21,15 @@
  *   Hold of the battlefield the permanent is at. Redundant (830.2). Its other
  *   parts (where it is played, no recall) are `locations.ts` and the Cleanup.
  *
- * Vision, Temporary and Deploy join `collectTriggers` (`triggers.ts`) only for the
+ * - Hunt: "When I conquer or hold, my controller gains X XP" (823.1.c.1), a
+ *   Conquer and a Hold Effect (823.1.b) on the `scored` event of the units
+ *   there. The Hunt Value is the sum of the instances (823.2).
+ * - Disarm: "When I attack, give an enemy unit here -X Might this turn"
+ *   (831.1.d), an Attack Trigger (831.1.b) that chooses its target when it is
+ *   put on the chain. However many instances, it triggers once with the sum
+ *   (831.1.d.1, 831.2).
+ *
+ * Vision, Temporary, Deploy, Hunt and Disarm join `collectTriggers` (`triggers.ts`) only for the
  * events they name (`KEYWORD_TRIGGER_EVENTS`), so the keywords of every
  * object are not computed on every event.
  *
@@ -33,7 +41,7 @@
 import type { Draft } from "immer";
 import { isOnBoard, killUnits, type DeathHook } from "../damage";
 import { InternalEngineError } from "../errors";
-import { keywordsOf } from "../keywords";
+import { KEYWORDS, keywordsOf } from "../keywords";
 import type { EffectProvider } from "../layers";
 import type { CardDefinitionMap, CardInstanceId, GameEvent, GameState } from "../types";
 import type { TriggeredAbility } from "./ability";
@@ -91,6 +99,8 @@ export const TRIGGERED_KEYWORDS = [
   "vision",
   "temporary",
   "deploy",
+  "hunt",
+  "disarm",
 ] as const satisfies readonly KeywordId[];
 
 type TriggeredKeyword = (typeof TRIGGERED_KEYWORDS)[number];
@@ -100,6 +110,7 @@ export const KEYWORD_TRIGGER_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
   "cardPlayed",
   "stepStarted",
   "scored",
+  "combatStarted",
 ]);
 
 /** The id of the `index`-th derived ability of `keyword` (stable while the keywords are). */
@@ -111,8 +122,15 @@ function isTriggeredKeyword(id: KeywordId): id is TriggeredKeyword {
   return (TRIGGERED_KEYWORDS as readonly KeywordId[]).includes(id);
 }
 
+/** 823.2, 831.2: the value of a summing keyword's instance (its default when it has none). */
+function summedValue(instance: KeywordInstance): number {
+  if (typeof instance.value === "number") return instance.value;
+  if (instance.value === undefined) return KEYWORDS[instance.id].defaultValue ?? 1;
+  throw new InternalEngineError(`[${instance.id}] of a sum keyword has a cost, not a number`);
+}
+
 /** The synthetic ability of one instance of a keyword that triggers. */
-function deriveOne(instance: KeywordInstance, id: string): TriggeredAbility {
+function deriveOne(instance: KeywordInstance, id: string, total: number): TriggeredAbility {
   switch (instance.id) {
     case "deathknell": {
       // 808.1.c: "When I die, [Effect]". The script gives the effect as a
@@ -152,6 +170,38 @@ function deriveOne(instance: KeywordInstance, id: string): TriggeredAbility {
         trigger: { event: "scored", method: "hold", player: "opponent", here: true },
         effect: { kind: "killThis" },
       };
+    case "hunt":
+      // 823.1.c.1: both a Conquer and a Hold Effect, so no `method` (a Score is one or the other).
+      return {
+        id,
+        kind: "triggered",
+        trigger: { event: "scored", filter: { self: true } },
+        effect: { kind: "gainXp", amount: total },
+      };
+    case "disarm":
+      // 831.1.d: "When I attack, give an enemy unit here -X Might this turn".
+      return {
+        id,
+        kind: "triggered",
+        trigger: { event: "combatStarted", role: "attacker", filter: { self: true } },
+        effect: {
+          kind: "sequence",
+          steps: [
+            {
+              kind: "choose",
+              filter: { type: "unit", controller: "enemy", location: "here" },
+              count: { exact: 1 },
+              bind: "disarmed",
+            },
+            {
+              kind: "giveMight",
+              target: { bound: "disarmed" },
+              amount: -total,
+              duration: "thisTurn",
+            },
+          ],
+        },
+      };
     default:
       throw new InternalEngineError(`[${instance.id}] does not trigger`);
   }
@@ -160,20 +210,29 @@ function deriveOne(instance: KeywordInstance, id: string): TriggeredAbility {
 /**
  * The triggered abilities that `keywords` (already stacked, `keywordsOf`)
  * give: one per instance of Deathknell and Vision (808.2, 817.2), one for
- * Temporary however many times it is there (816.2). Ids are
+ * Temporary, Deploy, Hunt and Disarm however many times they are there (816.2,
+ * 830.2; 823.2 and 831.2 sum the values). Ids are
  * `kw:<keyword>:<n>`, numbered per keyword. Other keywords give none. Pure.
  */
 export function derivedAbilities(keywords: readonly KeywordInstance[]): TriggeredAbility[] {
   const seen = new Map<TriggeredKeyword, number>();
+  const totals = new Map<KeywordId, number>();
+  for (const instance of keywords) {
+    if (KEYWORDS[instance.id].stacking === "sum") {
+      totals.set(instance.id, (totals.get(instance.id) ?? 0) + summedValue(instance));
+    }
+  }
   const abilities: TriggeredAbility[] = [];
   for (const instance of keywords) {
     const keyword = instance.id;
     if (!isTriggeredKeyword(keyword)) continue;
     const index = seen.get(keyword) ?? 0;
-    // 816.2, 830.2: redundant even if a caller did not stack the keywords.
-    if ((keyword === "temporary" || keyword === "deploy") && index > 0) continue;
+    // 816.2, 830.2: redundant even if a caller did not stack the keywords. 823.2, 831.2:
+    // Hunt and Disarm sum into one ability.
+    const once = ["temporary", "deploy", "hunt", "disarm"].includes(keyword);
+    if (once && index > 0) continue;
     seen.set(keyword, index + 1);
-    abilities.push(deriveOne(instance, derivedId(keyword, index)));
+    abilities.push(deriveOne(instance, derivedId(keyword, index), totals.get(keyword) ?? 0));
   }
   return abilities;
 }

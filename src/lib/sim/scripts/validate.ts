@@ -7,7 +7,7 @@
  * - `ifYouDid` follows a `may` or `payToDo` in the same sequence;
  * - ability ids are unique on the card (linked abilities refer to them, 395);
  * - an effect that affects a player (`{ player }`) has an op outside the
- *   layers (`modifyCost`, `permission`, `untargetable`): a player has no
+ *   layers (`modifyCost`, `permission`, `untargetable`, `bonusDamage`): a player has no
  *   Might nor keywords.
  *
  * Action steps are checked generically: every `{ bound }` inside them is a
@@ -55,6 +55,13 @@ class Checker {
     const { affects } = effect;
     if (typeof affects === "object" && "player" in affects && layerOf(effect.op) !== null) {
       this.report(`${path}.op`, `${effect.op.kind} cannot affect a player`);
+    }
+    // 712: Bonus Damage belongs to a player's spells and abilities, not to an object.
+    if (
+      effect.op.kind === "bonusDamage" &&
+      (typeof affects !== "object" || !("player" in affects))
+    ) {
+      this.report(`${path}.op`, "bonusDamage must affect a player");
     }
   }
 

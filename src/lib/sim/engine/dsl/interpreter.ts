@@ -45,6 +45,7 @@ import type {
 } from "./step";
 import { KEYWORD_STEP_HANDLERS } from "./keyword-triggers";
 import { ATTACHMENT_STEP_HANDLERS } from "./steps/attachments";
+import { BOARD_STEP_HANDLERS } from "./steps/board";
 import { CHAIN_STEP_HANDLERS } from "./steps/chain";
 import { DELAYED_STEP_HANDLERS } from "./delayed";
 import { REFLEXIVE_STEP_HANDLERS } from "./reflexive";
@@ -199,6 +200,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...KEYWORD_STEP_HANDLERS,
   ...DELAYED_STEP_HANDLERS,
   ...TOKEN_STEP_HANDLERS,
+  ...BOARD_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */

@@ -72,6 +72,7 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "modifyCost":
     case "permission":
     case "untargetable":
+    case "bonusDamage":
       return null;
   }
 }

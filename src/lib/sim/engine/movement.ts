@@ -23,7 +23,7 @@ import type {
   Location,
   Seat,
 } from "./types";
-import { locateCard, moveCard } from "./zones";
+import { locateCard, moveAttachmentsWith, moveCard } from "./zones";
 
 /** Who asked for the Move: a player's Standard Move (448) or an effect. */
 export type MoveCause = "standard" | "effect";
@@ -155,6 +155,7 @@ function executeMovePlan(
       // 449.2.c: recalled instead; one already in its Base stays there.
       if (from.kind === "base" && from.seat === seat) continue;
       moveCard(draft, unit, { zone: "base", seat });
+      moveAttachmentsWith(draft, unit);
       events?.push({ kind: "recalled", card: unit, seat });
       continue;
     }
@@ -165,6 +166,8 @@ function executeMovePlan(
         ? { zone: "base", seat: destination.seat }
         : { zone: "battlefield", battlefield: bfIndex, slot: "units" },
     );
+    // 718.5.c: the Attached cards go with the unit.
+    moveAttachmentsWith(draft, unit);
     events?.push({ kind: "unitMoved", unit, from, to: destination });
     moved.push(unit);
   }

@@ -36,7 +36,7 @@
 
 import type { Draft } from "immer";
 import { InternalEngineError } from "../errors";
-import { keywordsOf } from "../keywords";
+import { keywordValue, keywordsOf } from "../keywords";
 import { allEffects, layerOf, type EffectProvider } from "../layers";
 import { HIDDEN_DEF_ID } from "../projection";
 import {
@@ -372,16 +372,54 @@ const attachmentMight: EffectProvider = (state, defs) => {
   return effects.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 };
 
-/**
- * The built-in effect providers (#24): the passive abilities, then the +1
- * Might of each Buff (703, `buffProvider`), then the Delayed Passives (391.4,
- * `delayedEffects`).
- */
-export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([
+/** The providers a keyword may be read through; `combatKeywordMight` reads them, not itself. */
+const KEYWORD_SOURCES: readonly EffectProvider[] = Object.freeze([
   passiveEffects,
   buffProvider,
   delayedEffects,
   attachmentMight,
+]);
+
+/**
+ * 807.1.c, 814.1.c: "while I am an attacker, I have +X Might" (Assault) and
+ * "while I am a defender, I have +X Might" (Shield). The designation lasts as
+ * long as the Combat does (807.1.d.1, 814.1.d.1). The value is the sum of every
+ * instance, printed or granted (807.2, 814.2), read through the other providers
+ * (a provider must not read keywords through itself, see `keywords.ts`).
+ */
+const combatKeywordMight: EffectProvider = (state, defs) => {
+  const designations = state.showdown?.combat?.designations;
+  if (designations === undefined) return [];
+  const effects: ContinuousEffect[] = [];
+  for (const id of Object.keys(designations).sort() as CardInstanceId[]) {
+    const designation = designations[id];
+    const card = Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
+    if (!card || !Object.hasOwn(defs, card.defId)) continue;
+    const keyword = designation === "attacker" ? "assault" : "shield";
+    const amount = keywordValue(state, defs, id, keyword, KEYWORD_SOURCES);
+    if (amount <= 0) continue;
+    effects.push({
+      id: `combat:${keyword}:${id}`,
+      sourceId: id,
+      target: id,
+      timestamp: card.timestamp ?? SETUP_TIMESTAMP,
+      layer: 4,
+      op: { kind: "modifyMight", amount },
+      duration: "whileActive",
+    });
+  }
+  return effects;
+};
+
+/**
+ * The built-in effect providers (#24): the passive abilities, then the +1
+ * Might of each Buff (703, `buffProvider`), then the Delayed Passives (391.4,
+ * `delayedEffects`), the Might Bonus of Attached cards (718.4) and the Might
+ * of Assault and Shield in Combat (`combatKeywordMight`).
+ */
+export const EFFECT_PROVIDERS: readonly EffectProvider[] = Object.freeze([
+  ...KEYWORD_SOURCES,
+  combatKeywordMight,
 ]);
 
 /**

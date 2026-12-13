@@ -1,0 +1,355 @@
+/**
+ * The bridge between the DSL and the F2 board primitives (#68): the steps that
+ * Deal damage, Prevent it, Move units, take control and gain points. They only
+ * call what F2 already does; no combat, damage or scoring rule lives here.
+ *
+ * - `deal` (418): `dealDamage` on units. One of two forms: `target` and
+ *   `amount` ("Deal 3 to a unit"), or `split`, the name of a `split` step that
+ *   already divided its amount among the targets (355.14: "Deal 3 split among
+ *   up to 3 units"). Bonus Damage (712–715) is added to each hit that deals
+ *   damage (715.2, 715.4) before `dealDamage` sees it, so that Prevent and the
+ *   other replacements include it (715.4.a, 438.1.a.1): the `bonus` of the step
+ *   plus the `bonusDamage` effects of the controller (summed once, 714).
+ * - `prevent` (438): a Delayed Replacement of `dealDamage` on units
+ *   (`PREVENT_KIND`, `replacement.ts`); it is not a card effect that stays: it
+ *   ends when its Prevent Value is used up or its window closes.
+ * - `move` (421, 447–455): `moveUnits` with cause `effect`; the Attached cards
+ *   go with the unit (718.5.c).
+ * - `gainControl` (191): `changeController`, for good (no "this turn" control).
+ * - `gainPoint` (194): the performed `gainPoints` of an effect, replaceable.
+ *
+ * `kill`, `heal` and `recall` are in `status.ts`. Like the other actions, these
+ * do what they can and skip the rest (359.3.e.6), report `did` when something
+ * changed and bind the objects (or the amount) they acted on.
+ */
+
+import type { Draft } from "immer";
+import { markCleanup } from "../../cleanup";
+import { bonusDamageOf, dealDamage, isOnBoard, type DamageHit } from "../../damage";
+import { InternalEngineError } from "../../errors";
+import { turnWindowEnd, thisTurnEnded } from "../../layers";
+import { changeController, moveUnits } from "../../movement";
+import { locationOf } from "../../query";
+import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
+import {
+  opponentOf,
+  type CardInstanceId,
+  type GameState,
+  type Location,
+  type Seat,
+} from "../../types";
+import { locateCard } from "../../zones";
+import type { Amount, BoundRef } from "../amount";
+import type { Whose } from "../condition";
+import type { DelayedDuration } from "../duration";
+import { evaluateAmount, objectsMatching } from "../evaluate";
+import type { ObjectFilter } from "../filter";
+import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
+import { boardObjects, type ObjectRef } from "./status";
+
+/* ---------------------------------------------------------------- */
+/*  The steps (AST)                                                 */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 418: deal damage to units. Two forms, checked by the schema: `target` and
+ * `amount` ("Deal 3 to a unit"), or `split`, the name of a `split` step that
+ * divided its amount among the targets (355.14: "Deal 3 split among up to 3
+ * units"). The `bonus` is Bonus Damage this Deal has of its own (713), on top of
+ * the controller's effects; a split Deal takes none. `bind` records the units
+ * that were dealt damage (1 or more after replacements).
+ */
+export interface DealStep {
+  readonly kind: "deal";
+  readonly target?: ObjectRef;
+  readonly amount?: Amount;
+  readonly split?: BoundRef;
+  readonly bonus?: number;
+  readonly bind?: string;
+}
+
+/**
+ * 438: "Prevent the next `amount` damage that would be dealt to `target` this
+ * turn". `amount: "all"` is an infinite Prevent Value (438.1.b.1.b). Without a
+ * `duration` it lasts this turn.
+ */
+export interface PreventStep {
+  readonly kind: "prevent";
+  readonly target: ObjectRef;
+  readonly amount: number | "all";
+  readonly duration?: DelayedDuration;
+  readonly bind?: string;
+}
+
+/**
+ * Where a `move` takes its units: `"base"` is the Base of the controller of
+ * the effect ("to your Base"); a bound object or a filter names the battlefield
+ * (exactly one) to Move to.
+ */
+export type MoveDestination = "base" | BoundRef | ObjectFilter;
+
+/** 421: Move the units `units` names to `to`, as an effect (not a Standard Move). */
+export interface MoveStep {
+  readonly kind: "move";
+  readonly units: ObjectRef;
+  readonly to: MoveDestination;
+  /** The units that Moved (not the ones recalled instead, 449.2.c). */
+  readonly bind?: string;
+}
+
+/** 191: the controller of the effect takes control of the units and gear `target` names. */
+export interface GainControlStep {
+  readonly kind: "gainControl";
+  readonly target: ObjectRef;
+  readonly bind?: string;
+}
+
+/** 194: a player (you, by default) gains `amount` points (1 by default). */
+export interface GainPointStep {
+  readonly kind: "gainPoint";
+  readonly amount?: number | BoundRef;
+  readonly player?: Whose;
+  readonly bind?: string;
+}
+
+declare module "../step" {
+  interface StepKinds {
+    deal: DealStep;
+    prevent: PreventStep;
+    move: MoveStep;
+    gainControl: GainControlStep;
+    gainPoint: GainPointStep;
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Helpers                                                         */
+/* ---------------------------------------------------------------- */
+
+const done = (changed: readonly CardInstanceId[]): StepOutcome => ({
+  did: changed.length > 0,
+  value: [...changed],
+});
+
+function isUnit(state: GameState, id: CardInstanceId, env: StepEnv): boolean {
+  return env.ctx.defs[state.cards[id]!.defId]?.type === "unit";
+}
+
+/** A whole, finite, non-negative amount; anything else in an action is an engine bug. */
+function wholeAmount(state: GameState, amount: Amount, env: StepEnv, what: string): number {
+  const value = evaluateAmount(state, amount, env.evalCtx);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new InternalEngineError(`${what} needs a whole number, not ${value}`);
+  }
+  return value;
+}
+
+/** The units `ref` names that are on the board now. */
+function boardUnits(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanceId[] {
+  return boardObjects(state, ref, env).filter((id) => isUnit(state, id, env));
+}
+
+/* ---------------------------------------------------------------- */
+/*  deal (418, 712–715)                                             */
+/* ---------------------------------------------------------------- */
+
+/**
+ * Deal `hits` as one action (418.1.b). A hit of less than 1 deals nothing and
+ * gets no Bonus Damage (715.4); every other one gets the same Bonus Damage
+ * (715.2). Returns the units that were dealt damage.
+ */
+function dealHits(
+  draft: Draft<GameState>,
+  hits: readonly DamageHit[],
+  ownBonus: number | null,
+  env: StepEnv,
+): StepOutcome {
+  // `null`: a split Deal, whose amount the `split` step already raised by the Bonus Damage (715.3).
+  const bonus =
+    ownBonus === null
+      ? 0
+      : ownBonus +
+        bonusDamageOf(
+          draft as GameState,
+          env.ctx.defs,
+          env.frame.controller,
+          env.ctx.rules.effectProviders,
+        );
+  const real = hits
+    .filter((hit) => hit.amount >= 1 && isOnBoard(draft as GameState, hit.unit))
+    .map((hit) => ({ ...hit, amount: hit.amount + bonus }));
+  if (real.length === 0) return { did: false, value: [] };
+  const marked = dealDamage(
+    draft,
+    real,
+    {
+      source: env.frame.source,
+      responsible: env.frame.controller,
+      rules: env.ctx.rules,
+    },
+    env.ctx.events,
+  );
+  // A lethal Deal kills in the next Cleanup (323.4, 142.4.b), not here.
+  markCleanup(draft, "effectsChanged");
+  return done(marked.map((hit) => hit.unit));
+}
+
+const deal: StepHandler<DealStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    if (step.split !== undefined) {
+      const division = env.frame.splits?.[step.split.bound];
+      if (division === undefined) return { did: false, value: [] };
+      // The order the split step chose them in (its targets), not the object key order.
+      const chosen = env.frame.bindings[step.split.bound];
+      const order = typeof chosen === "object" ? chosen : [];
+      const hits = order
+        .filter((id) => Object.hasOwn(division, id) && Object.hasOwn(state.cards, id))
+        .filter((id) => isUnit(state, id, env))
+        .map((unit) => ({ unit, amount: division[unit]! }));
+      return dealHits(draft, hits, null, env);
+    }
+    if (step.target === undefined || step.amount === undefined) {
+      throw new InternalEngineError("A deal needs a target and an amount, or a split");
+    }
+    const amount = wholeAmount(state, step.amount, env, "deal");
+    const hits = boardUnits(state, step.target, env).map((unit) => ({ unit, amount }));
+    return dealHits(draft, hits, step.bonus ?? 0, env);
+  },
+};
+
+/* ---------------------------------------------------------------- */
+/*  prevent (438)                                                   */
+/* ---------------------------------------------------------------- */
+
+const prevent: StepHandler<PreventStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const duration = step.duration ?? "thisTurn";
+    // 359.3.e.16: a window that ended before it was generated.
+    if (duration === "thisTurn" && thisTurnEnded(state)) return { did: false, value: [] };
+    const controller = env.frame.controller;
+    const endsAfterTurn = turnWindowEnd(state, duration, controller);
+    const units = boardUnits(state, step.target, env);
+    for (const unit of units) {
+      const effect: ReplacementEffect = {
+        id: `pv${state.nextInstance}`,
+        kind: PREVENT_KIND,
+        timestamp: state.nextTimestamp,
+        sourceId: env.frame.source,
+        controller,
+        prevent: {
+          target: unit,
+          remaining: step.amount,
+          ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
+        },
+      };
+      draft.nextInstance += 1;
+      draft.nextTimestamp += 1;
+      draft.replacements.push(JSON.parse(JSON.stringify(effect)));
+    }
+    return done(units);
+  },
+};
+
+/* ---------------------------------------------------------------- */
+/*  move (421, 447–455)                                             */
+/* ---------------------------------------------------------------- */
+
+/** The one Location `to` names, or null when it does not name exactly one. */
+function destinationOf(state: GameState, to: MoveDestination, env: StepEnv): Location | null {
+  if (to === "base") return { kind: "base", seat: env.frame.controller };
+  let candidates: readonly CardInstanceId[];
+  if ("bound" in to) {
+    const value = env.evalCtx.bindings[to.bound];
+    if (value === undefined) throw new InternalEngineError(`"${to.bound}" is not bound`);
+    candidates = typeof value === "number" ? [] : value;
+  } else {
+    candidates = objectsMatching(state, { ...to, type: "battlefield" }, env.evalCtx);
+  }
+  const battlefields = candidates.filter(
+    (id) => Object.hasOwn(state.cards, id) && locateCard(state, id)?.zone === "battlefieldCard",
+  );
+  return battlefields.length === 1 ? { kind: "battlefield", id: battlefields[0]! } : null;
+}
+
+function sameLocation(a: Location, b: Location): boolean {
+  return a.kind === "base"
+    ? b.kind === "base" && a.seat === b.seat
+    : b.kind === "battlefield" && a.id === b.id;
+}
+
+const move: StepHandler<MoveStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const destination = destinationOf(state, step.to, env);
+    if (destination === null) return { did: false, value: [] };
+    // Units on the board, at a Location other than the destination: a Move goes elsewhere (447).
+    const units = boardUnits(state, step.units, env).filter((id) => {
+      const where = locateCard(state, id);
+      const from = locationOf(state, id);
+      const onBoardUnit =
+        where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "units");
+      return onBoardUnit && from !== null && !sameLocation(from, destination);
+    });
+    if (units.length === 0) return { did: false, value: [] };
+    const result = moveUnits(
+      draft,
+      units,
+      destination,
+      { cause: "effect", rules: env.ctx.rules, defs: env.ctx.defs },
+      env.ctx.events,
+    );
+    return done(result.moved);
+  },
+};
+
+/* ---------------------------------------------------------------- */
+/*  gainControl (191)                                               */
+/* ---------------------------------------------------------------- */
+
+const gainControl: StepHandler<GainControlStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const seat: Seat = env.frame.controller;
+    const changed = boardObjects(state, step.target, env).filter((id) => {
+      const type = env.ctx.defs[state.cards[id]!.defId]?.type;
+      const where = locateCard(state, id);
+      return (
+        (type === "unit" || type === "gear") &&
+        (where?.zone === "base" || where?.zone === "battlefield") &&
+        changeController(draft, id, seat, env.ctx.events)
+      );
+    });
+    return done(changed);
+  },
+};
+
+/* ---------------------------------------------------------------- */
+/*  gainPoint (194)                                                 */
+/* ---------------------------------------------------------------- */
+
+const gainPoint: StepHandler<GainPointStep> = {
+  run: (draft, step, env) => {
+    const amount = wholeAmount(draft as GameState, step.amount ?? 1, env, "gainPoint");
+    if (amount === 0) return { did: false, value: 0 };
+    const seat =
+      step.player === "opponent" ? opponentOf(env.frame.controller) : env.frame.controller;
+    // 194.1: a performed event, so a replacement of gaining points can see it.
+    const executed = perform(
+      draft,
+      { kind: "gainPoints", seat, amount, source: "effect" },
+      { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
+    );
+    return { did: executed.length > 0, value: amount };
+  },
+};
+
+/** The handlers of this file, by step kind, for `STEP_HANDLERS`. */
+export const BOARD_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
+  deal: deal as StepHandler,
+  prevent: prevent as StepHandler,
+  move: move as StepHandler,
+  gainControl: gainControl as StepHandler,
+  gainPoint: gainPoint as StepHandler,
+});

@@ -31,6 +31,7 @@
 
 import type { Draft } from "immer";
 import { removeFromChain, type ChainContext } from "../chain";
+import { bonusDamageOf } from "../damage";
 import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
 import { InternalEngineError } from "../errors";
@@ -594,13 +595,23 @@ const chooseHandler: StepHandler<ChooseStep> = {
  * kept in `frame.splits[bind]` for the step that deals it.
  */
 const splitHandler: StepHandler<SplitStep> = {
-  run: (_draft, step, env): StepOutcome => {
+  run: (draft, step, env): StepOutcome => {
     const targets = chosenTargets(step, env);
     if (targets.length === 0) return { did: false, value: [] };
     if (targets.length > step.total) {
       throw new InternalEngineError(`split: ${targets.length} targets for ${step.total}`);
     }
-    return { ask: { kind: "distribute", total: step.total, targets, minEach: 1 } };
+    // 715.3: Bonus Damage raises the damage that is split. The targets were chosen
+    // against `total` when it was played (355.14.c): the cap on their number is not raised.
+    const total =
+      step.total +
+      bonusDamageOf(
+        draft as GameState,
+        env.ctx.defs,
+        env.frame.controller,
+        env.ctx.rules.effectProviders,
+      );
+    return { ask: { kind: "distribute", total, targets, minEach: 1 } };
   },
   resume: (_draft, step, answer, env): StepOutcome => ({
     did: true,

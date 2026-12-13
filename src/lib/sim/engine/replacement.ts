@@ -191,8 +191,22 @@ export interface ScriptReplacementData {
   readonly printed?: true;
 }
 
+/**
+ * 438: a Prevent tracked on a unit. `remaining` is the Prevent Value (438.1.b.1.a):
+ * it shrinks as damage is prevented (438.3) and the effect goes when it reaches 0
+ * (438.3.a); "all" never shrinks (438.3.c). `endsAfterTurn` is the turn whose Ending
+ * Special Cleanup ends it ("this turn"); absent: it lasts until used.
+ */
+export interface PreventData {
+  readonly target: CardInstanceId;
+  readonly remaining: number | "all";
+  readonly endsAfterTurn?: number;
+}
+
 export interface ReplacementEffect {
   readonly script?: ScriptReplacementData;
+  /** Set on a Delayed Replacement made by the `prevent` step (kind `"prevent"`). */
+  readonly prevent?: PreventData;
 
   /** Unique among the active effects and the rule interceptors. */
   readonly id: string;
@@ -225,6 +239,15 @@ export interface ReplacementKind {
     effect: ReplacementEffect,
     ctx: PerformContext,
   ) => readonly ReplaceableEvent[];
+  /**
+   * Runs once the effect has been applied to `event`, with the state in the
+   * draft, to spend what it tracks (a Prevent Value, 438.3). May change the state.
+   */
+  readonly used?: (
+    draft: Draft<GameState>,
+    event: ReplaceableEvent,
+    effect: ReplacementEffect,
+  ) => void;
 }
 
 /* ---------------------------------------------------------------- */
@@ -325,8 +348,10 @@ function performChain(
         `the limit is ${MAX_REPLACEMENT_DEPTH} (370.2 broken?)`,
     );
   }
-  const instead = kindOf(effect, ctx.rules).replace(event, draft, effect, ctx);
+  const kind = kindOf(effect, ctx.rules);
+  const instead = kind.replace(event, draft, effect, ctx);
   markUsed(draft, effect);
+  kind.used?.(draft, event, effect);
   const chain = new Set(applied).add(effect.id);
   const first = executed.length;
   for (const next of instead) performChain(draft, next, ctx, chain, passed, executed);
@@ -621,9 +646,63 @@ const burnOutKind: ReplacementKind = Object.freeze<ReplacementKind>({
   },
 });
 
+/** The kind of a Prevent (438.7): a Delayed Replacement of `dealDamage` on one unit. */
+export const PREVENT_KIND = "prevent";
+
+/**
+ * 438: "Prevent the next X damage that would be dealt to a unit". The damage is
+ * replaced by the same damage reduced by the Prevent Value, never below 0
+ * (438.2, 438.2.a); with nothing left it is not dealt at all (438.4). Bonus
+ * Damage is already in the amount (438.1.a.1, 715.4.a). `used` spends the
+ * prevented part from the Prevent Value (438.3) and ends the effect at 0.
+ */
+const preventKind: ReplacementKind = Object.freeze<ReplacementKind>({
+  applies: (event, state, effect) =>
+    event.kind === "dealDamage" &&
+    effect.prevent !== undefined &&
+    event.target === effect.prevent.target &&
+    event.amount >= 1 &&
+    Object.hasOwn(state.cards, effect.prevent.target),
+  replace: (event, _state, effect) => {
+    if (event.kind !== "dealDamage" || effect.prevent === undefined) return [event];
+    const { remaining } = effect.prevent;
+    if (remaining === "all") return [];
+    const left = event.amount - remaining;
+    return left >= 1 ? [{ ...event, amount: left }] : [];
+  },
+  used: (draft, event, effect) => {
+    const stored = draft.replacements.find((candidate) => candidate.id === effect.id);
+    if (event.kind !== "dealDamage" || stored?.prevent === undefined) return;
+    const { remaining } = stored.prevent;
+    if (remaining === "all") return;
+    const next = remaining - Math.min(remaining, event.amount);
+    if (next <= 0) {
+      draft.replacements = draft.replacements.filter((candidate) => candidate.id !== effect.id);
+    } else {
+      stored.prevent.remaining = next;
+    }
+  },
+});
+
+/**
+ * 438.5: how much damage the Prevents on `unit` still absorb (438.5.a), or
+ * "all" when one prevents everything (438.5.b). Combat assignment adds it to the
+ * lethal damage of the unit.
+ */
+export function preventValueOf(state: GameState, unit: CardInstanceId): number | "all" {
+  let total = 0;
+  for (const effect of state.replacements) {
+    if (effect.prevent?.target !== unit) continue;
+    if (effect.prevent.remaining === "all") return "all";
+    total += effect.prevent.remaining;
+  }
+  return total;
+}
+
 /** The built-in replacement kinds; `engineRules` adds others but cannot replace these. */
 export const REPLACEMENT_KINDS: Readonly<Record<string, ReplacementKind>> = Object.freeze({
   [BURN_OUT_KIND]: burnOutKind,
+  [PREVENT_KIND]: preventKind,
   script: scriptReplacementKind,
 });
 

@@ -50,16 +50,16 @@ Turno, chain e combate
 - `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
 - `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.
 - `zones.ts`, `query.ts`, `damage.ts`: zonas, consultas puras, Deal/Heal/Kill.
-- `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores.
+- `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores (inclui o kind `prevent`, 438). Assault/Shield entram no Might como provider em `src/lib/sim/engine/dsl/passives.ts`; Tank/Backline ordenam a atribuição em `combat-damage.ts`; Ganking é uma regra de `standard-move.ts`; Bonus Damage é o efeito `bonusDamage` lido por `bonusDamageOf` (`damage.ts`).
 - `decisions.ts`, `decision-kinds.ts`: decisões pendentes (o engine para e pergunta a um jogador).
 
 DSL (`src/lib/sim/engine/dsl/`)
 
 - `interpreter.ts`: executor de steps (máquina de pilha, estado em dados puros).
-- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens); `token.ts`: nomes e ids dos tokens e keywords dados ao token.
+- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens, board); `token.ts`: nomes e ids dos tokens e keywords dados ao token. `src/lib/sim/engine/dsl/steps/board.ts` é a ponte DSL ↔ F2: `deal`, `prevent`, `move`, `gainControl`, `gainPoint` (`kill`, `heal`, `recall` ficam em `src/lib/sim/engine/dsl/steps/status.ts`).
 - `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
-- `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts`, `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
-- `equipment.ts`, `src/lib/sim/engine/dsl/steps/attachments.ts`: Equip, Quick-Draw, Weaponmaster e ações de Attachment. O transporte de anexos por `moveUnits` fica para a integração com a F2.
+- `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts` (Deathknell, Vision, Temporary, Deploy, Hunt, Disarm), `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
+- `equipment.ts`, `src/lib/sim/engine/dsl/steps/attachments.ts`: Equip, Quick-Draw, Weaponmaster e ações de Attachment; os anexos acompanham a unidade em `moveUnits` e no recall (`moveAttachmentsWith`, `src/lib/sim/engine/zones.ts`).
 - `evaluate.ts`: avalia amounts/condições/filtros.
 
 ## Scripts, cards, ai
