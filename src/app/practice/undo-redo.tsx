@@ -99,7 +99,7 @@ export function UndoRedoControls({ enabled = true }: UndoRedoControlsProps) {
           />
         </svg>
       </button>
-      <span className={styles.notice} role="status">
+      <span className={styles.notice} aria-live="polite">
         {notice}
       </span>
     </div>
