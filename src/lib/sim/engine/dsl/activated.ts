@@ -58,6 +58,7 @@ import type {
   CardInstance,
   ChainItem,
   CardInstanceId,
+  ContinuousEffect,
   Cost,
   DecisionValue,
   GameEvent,
@@ -65,7 +66,7 @@ import type {
   Seat,
 } from "../types";
 import { locateCard, moveCard, type CardLocation } from "../zones";
-import type { ActivatedAbility } from "./ability";
+import type { Ability, ActivatedAbility } from "./ability";
 import { attachedAbilities, equipAbilities } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { CostExpr } from "./cost";
@@ -188,6 +189,43 @@ export interface Activation {
   readonly where: CardLocation;
 }
 
+/**
+ * The activated abilities a card gets from outside its script: Equip, the
+ * text of the cards attached to it (435.1.c) and the dependent keywords. They
+ * depend on the state, so `legalIntents` and `findAbility` ask for them here.
+ */
+export function derivedActivatedAbilities(
+  state: GameState,
+  defs: CardDefinitionMap,
+  sourceId: CardInstanceId,
+  providers: EngineRules["effectProviders"] = [],
+  effects?: readonly ContinuousEffect[],
+): Ability[] {
+  const keywords = keywordsOf(state, defs, sourceId, providers, effects);
+  return [
+    ...attachedAbilities(state, defs, sourceId),
+    ...equipAbilities(keywords),
+    ...dependentKeywordAbilities(keywords),
+  ];
+}
+
+/** Every activated ability of `sourceId`, printed first, then the derived ones (see `findAbility`). */
+export function activatedAbilitiesOf(
+  state: GameState,
+  defs: CardDefinitionMap,
+  sourceId: CardInstanceId,
+  providers: EngineRules["effectProviders"] = [],
+  effects?: readonly ContinuousEffect[],
+): ActivatedAbility[] {
+  const defId = state.cards[sourceId]?.defId;
+  const def = defId !== undefined && Object.hasOwn(defs, defId) ? defs[defId] : undefined;
+  if (!def) return [];
+  return [
+    ...(def.abilities ?? []),
+    ...derivedActivatedAbilities(state, defs, sourceId, providers, effects),
+  ].filter((ability): ability is ActivatedAbility => ability.kind === "activated");
+}
+
 /** The source and its activated ability `abilityId`, working where the source is (380). */
 export function findAbility(
   draft: Draft<GameState>,
@@ -201,15 +239,8 @@ export function findAbility(
   if (!source) return reject("card_not_found", `No card ${sourceId}`);
   const def = Object.hasOwn(defs, source.defId) ? defs[source.defId] : undefined;
   if (!def) throw new InternalEngineError(`No definition ${source.defId} for ${sourceId}`);
-  const derivedAbilities = () => {
-    const state = draft as GameState;
-    const keywords = keywordsOf(state, defs, sourceId, providers);
-    return [
-      ...attachedAbilities(state, defs, sourceId),
-      ...equipAbilities(keywords),
-      ...dependentKeywordAbilities(keywords),
-    ];
-  };
+  const derivedAbilities = () =>
+    derivedActivatedAbilities(draft as GameState, defs, sourceId, providers);
   const ability =
     def.abilities?.find((candidate) => candidate.id === abilityId) ??
     derivedAbilities().find((candidate) => candidate.id === abilityId);

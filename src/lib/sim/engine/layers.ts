@@ -136,7 +136,19 @@ export function collectEffects(
   id: CardInstanceId,
   providers: readonly EffectProvider[],
 ): ContinuousEffect[] {
-  const on = allEffects(state, defs, providers).filter((effect) => effect.target === id);
+  return effectsOn(allEffects(state, defs, providers), id);
+}
+
+/**
+ * The effects of `all` (`allEffects` of one state) on `id`, checked against
+ * their layer. A caller that reads many objects of one state computes `all`
+ * once instead of once per object.
+ */
+export function effectsOn(
+  all: readonly ContinuousEffect[],
+  id: CardInstanceId,
+): ContinuousEffect[] {
+  const on = all.filter((effect) => effect.target === id);
   for (const effect of on) {
     if (effect.layer !== layerOf(effect.op)) {
       throw new InternalEngineError(
