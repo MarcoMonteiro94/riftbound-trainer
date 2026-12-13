@@ -916,6 +916,13 @@ export type GameEvent =
       readonly item: ChainItemId;
     }
   | {
+      /** The public Board object made when a played permanent resolves (124). */
+      readonly kind: "playedCardEntered";
+      readonly source: CardInstanceId;
+      readonly card: CardInstanceId;
+      readonly seat: Seat;
+    }
+  | {
       /**
        * 377.2.a: `seat` used the activated ability `abilityId` of `source`
        * (its definition `defId`). Emitted when the ability resolves, which is

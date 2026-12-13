@@ -8,17 +8,14 @@
 
 import type { Seat } from "@/lib/sim/engine";
 import { useBotError, useBotThinking } from "@/lib/sim/client/react";
-import { lastBotAction, useLoggedActions } from "./turn-log";
+import { botActionText, lastBotAction, useLoggedActions } from "./turn-log";
 import styles from "./bot-status.module.css";
 
 export function BotStatus({ viewer, bot }: { readonly viewer: Seat; readonly bot: Seat }) {
   const thinking = useBotThinking();
   const error = useBotError();
   const last = lastBotAction(useLoggedActions(viewer), bot);
-  // What the bot itself did; the turn change it caused (the human's draw) is not its action.
-  const shown = last?.lines.filter((l) => !l.minor) ?? [];
-  const own = shown.filter((l) => l.kind !== "turnStarted" && l.seat === bot);
-  const text = (own.length > 0 ? own : shown).at(-1)?.text;
+  const text = botActionText(last, bot);
   return (
     <div className={styles.status} data-testid="bot-status" data-thinking={thinking}>
       {error ? (

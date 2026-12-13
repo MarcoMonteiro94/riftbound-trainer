@@ -264,3 +264,87 @@
   line-height: var(--leading-caption);
   white-space: nowrap;
 }
+
+/* The turn log (#121). From 900px it is a section of the panel, always visible;
+   on a phone it is a sheet over the page, opened by the "Log" button of the header. */
+.logToggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logToggle[aria-expanded="true"] {
+  border-color: var(--color-primary);
+}
+
+.logToggle:active {
+  background-color: var(--color-tint-pressed);
+}
+
+@media (hover: hover) {
+  .logToggle:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.logHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.logClose {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.logClose:active {
+  background-color: var(--color-tint-pressed);
+}
+
+@media (max-width: 899.98px) {
+  .table:has(.logSection[data-open]) {
+    --log-sheet-space: var(--sheet-max);
+  }
+
+  .logSection:not([data-open]) {
+    display: none;
+  }
+
+  .logSection[data-open] {
+    --log-max: calc(var(--sheet-max) - 6rem);
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
+    max-height: var(--sheet-max);
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+}
+
+@media (min-width: 900px) {
+  .logToggle,
+  .logClose {
+    display: none;
+  }
+}

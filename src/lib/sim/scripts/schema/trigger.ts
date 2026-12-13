@@ -23,6 +23,7 @@ const GAME_EVENT_KINDS = [
   "decisionRequested",
   "decided",
   "cleanup",
+  "playedCardEntered",
   "unitKilled",
   "battlefieldControlLost",
   "recalled",

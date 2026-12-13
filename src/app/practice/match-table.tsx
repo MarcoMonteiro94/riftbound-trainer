@@ -9,11 +9,13 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
-import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
+import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import { BotStatus } from "./bot-status";
-import { TurnLog } from "./turn-log";
+import { TurnLog, type LogCardRef } from "./turn-log";
+import { LogToast } from "./log-toast";
+import { HighlightContext } from "@/components/table/highlight";
 import type { PracticeOpponent } from "./practice-params";
 import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
@@ -110,50 +112,83 @@ export function MatchTable({
   const seat = bot ? viewer : handSeat;
   const view = useView(seat);
   const pending = usePendingDecision(seat) !== null;
+  const [pointed, setPointed] = useState<LogCardRef | null>(null);
+  const highlighted = useMemo(
+    () => new Set(pointed && visibleCards(view, seat).has(pointed.ref) ? [pointed.ref] : []),
+    [pointed, view, seat],
+  );
+  // Phone: the log is a sheet opened from the header.
+  const [logOpen, setLogOpen] = useState(false);
   return (
-    <main
-      className={styles.table}
-      data-testid="match-table"
-      data-seq={view.seq}
-      data-seat={seat}
-      data-decision={pending ? "pending" : undefined}
-    >
-      <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, seat)} seat={seat} />
-      {bot && <BotStatus viewer={seat} bot={botSeat} />}
-      <MatchLifecycle
-        seat={seat}
-        botSeat={bot ? botSeat : undefined}
-        onRematch={onRematch}
-        onNewGame={onNewGame}
-      />
-      <PickProvider seat={seat}>
-        <div className={styles.body}>
-          <div className={styles.field}>
-            <PlayTable seat={seat} reveal={prefs.reveal} />
+    <HighlightContext.Provider value={highlighted}>
+      <main
+        className={styles.table}
+        data-testid="match-table"
+        data-seq={view.seq}
+        data-seat={seat}
+        data-decision={pending ? "pending" : undefined}
+      >
+        <MatchHeader
+          sourceLabel={sourceLabel}
+          status={matchStatus(view, seat)}
+          seat={seat}
+          logOpen={logOpen}
+          onToggleLog={() => setLogOpen((open) => !open)}
+        />
+        {bot && <BotStatus viewer={seat} bot={botSeat} />}
+        <MatchLifecycle
+          seat={seat}
+          botSeat={bot ? botSeat : undefined}
+          onRematch={onRematch}
+          onNewGame={onNewGame}
+        />
+        <PickProvider seat={seat}>
+          <div className={styles.body}>
+            <div className={styles.field}>
+              <PlayTable seat={seat} reveal={prefs.reveal} />
+            </div>
+            <aside className={styles.panel} aria-label="Match panel" data-area="panel">
+              <PracticeControls
+                seat={seat}
+                vs={vs}
+                onVsChange={onVsChange}
+                onSeatChange={setSeat}
+                prefs={prefs}
+                onPrefsChange={setPrefs}
+                seeded={seeded}
+                onDecksChange={onDecksChange}
+                onRestart={onRematch}
+                onNewSeed={seeded ? onNewGame : undefined}
+              />
+              <ChainPanel key={seat} seat={seat} defs={defs} />
+              <DecisionSection seat={seat} />
+              <section
+                className={`${styles.panelSection} ${styles.grow} ${styles.logSection}`}
+                id="practice-turn-log"
+                aria-label="Turn log"
+                data-testid="log-section"
+                data-open={logOpen ? "true" : undefined}
+              >
+                <div className={styles.logHead}>
+                  <h2 className={styles.panelTitle}>Turn log</h2>
+                  <button
+                    type="button"
+                    className={styles.logClose}
+                    onClick={() => setLogOpen(false)}
+                  >
+                    Close log
+                  </button>
+                </div>
+                <TurnLog viewer={seat} bot={bot ? botSeat : null} onHighlight={setPointed} />
+              </section>
+            </aside>
           </div>
-          <aside className={styles.panel} aria-label="Match panel" data-area="panel">
-            <PracticeControls
-              seat={seat}
-              vs={vs}
-              onVsChange={onVsChange}
-              onSeatChange={setSeat}
-              prefs={prefs}
-              onPrefsChange={setPrefs}
-              seeded={seeded}
-              onDecksChange={onDecksChange}
-              onRestart={onRematch}
-              onNewSeed={seeded ? onNewGame : undefined}
-            />
-            <ChainPanel key={seat} seat={seat} defs={defs} />
-            <DecisionSection seat={seat} />
-            <section className={`${styles.panelSection} ${styles.grow}`} aria-label="Turn log">
-              <h2 className={styles.panelTitle}>Turn log</h2>
-              <TurnLog viewer={seat} bot={bot ? botSeat : null} />
-            </section>
-          </aside>
-        </div>
-      </PickProvider>
-    </main>
+        </PickProvider>
+        {bot && (
+          <LogToast viewer={seat} bot={botSeat} logOpen={logOpen} onOpen={() => setLogOpen(true)} />
+        )}
+      </main>
+    </HighlightContext.Provider>
   );
 }
 
@@ -161,10 +196,14 @@ function MatchHeader({
   sourceLabel,
   status,
   seat,
+  logOpen,
+  onToggleLog,
 }: {
   sourceLabel: string;
   status: string;
   seat: Seat;
+  logOpen: boolean;
+  onToggleLog: () => void;
 }) {
   return (
     <header className={styles.header}>
@@ -182,6 +221,15 @@ function MatchHeader({
       <span className={styles.seat} data-testid="active-seat">
         {SEAT_NAMES[seat]}
       </span>
+      <button
+        type="button"
+        className={styles.logToggle}
+        aria-expanded={logOpen}
+        aria-controls="practice-turn-log"
+        onClick={onToggleLog}
+      >
+        Log
+      </button>
       {/* Keyed by seat: a confirmation never carries over to the other player. */}
       <ConcedeControl key={seat} seat={seat} />
     </header>
