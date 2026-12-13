@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { DEFAULT_PRACTICE_DECKS } from "@/lib/sim/client";
+import { DEFAULT_PRACTICE_DECKS, type SavedPracticeDeck } from "@/lib/sim/client";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { PracticeSession } from "./practice-session";
 import {
@@ -16,14 +16,22 @@ import {
 } from "./practice-params";
 import styles from "./practice.module.css";
 
+interface SavedDeckProps {
+  readonly savedDecks: readonly SavedPracticeDeck[];
+  readonly savedDecksUnavailable: boolean;
+}
+
 /** Reads the query string and mounts the match it names. */
-export function PracticeMatch() {
+export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckProps) {
   const searchParams = useSearchParams();
-  const params = useMemo(() => parsePracticeParams(searchParams), [searchParams]);
+  const params = useMemo(
+    () => parsePracticeParams(searchParams, savedDecks),
+    [searchParams, savedDecks],
+  );
   // Above the keyed table: the hot-seat preferences survive a new seed or deck.
   const [prefs, setPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
 
-  if (params.kind === "missing-seed") return <PickSeed />;
+  if (params.kind === "missing-seed") return <PickSeed query={searchParams.toString()} />;
   if (params.kind === "invalid") return <InvalidSetup reason={params.reason} />;
   // One match per setup: a new seed or scenario remounts the table with a new
   // controller; anything else (a hash change, a re-render) keeps the match.
@@ -31,14 +39,25 @@ export function PracticeMatch() {
     params.kind === "seed"
       ? `seed:${params.seed}:${opponentOf(params)}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(params.decks ?? DEFAULT_PRACTICE_DECKS).p2}`
       : `scenario:${params.id}:${opponentOf(params)}`;
-  return <PracticeTable key={key} setup={params} prefs={prefs} onPrefsChange={setPrefs} />;
+  return (
+    <PracticeTable
+      key={key}
+      setup={params}
+      prefs={prefs}
+      onPrefsChange={setPrefs}
+      savedDecks={savedDecks}
+      savedDecksUnavailable={savedDecksUnavailable}
+    />
+  );
 }
 
 function PracticeTable({
   setup,
   prefs,
   onPrefsChange,
-}: {
+  savedDecks,
+  savedDecksUnavailable,
+}: SavedDeckProps & {
   setup: PracticeSetup;
   prefs: HotSeatPrefs;
   onPrefsChange: (prefs: HotSeatPrefs) => void;
@@ -48,6 +67,8 @@ function PracticeTable({
   return (
     <PracticeSession
       setup={setup}
+      savedDecks={savedDecks}
+      savedDecksUnavailable={savedDecksUnavailable}
       onNewGame={() => router.push(practiceHref(randomSeed(), decks, opponentOf(setup)))}
       onDecksChange={
         setup.kind === "seed"
@@ -65,11 +86,15 @@ function PracticeTable({
  * A match started without a seed gets a random one, written into the URL so
  * a reload or a shared link replays the same match.
  */
-function PickSeed() {
+function PickSeed({ query }: { query: string }) {
   const router = useRouter();
   useEffect(() => {
-    router.replace(`/practice?seed=${randomSeed()}`);
-  }, [router]);
+    const params = new URLSearchParams({ seed: String(randomSeed()) });
+    for (const [key, value] of new URLSearchParams(query)) {
+      if (key !== "seed") params.append(key, value);
+    }
+    router.replace(`/practice?${params}`);
+  }, [query, router]);
   return <PracticeLoading />;
 }
 

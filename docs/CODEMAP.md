@@ -71,6 +71,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para copiar os traços de uma unidade (446).
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
+- `src/lib/sim/cards/deck-list-to-config.ts`: converte listas salvas legais em configuração e definições da partida, com contagem de cartas sem script.
 - `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).
 - `src/lib/sim/ai/bot.ts`: contrato do bot (`BotInput`); `random-bot.ts`: bot aleatório; `play-match.ts`: bot × bot.
 - `src/lib/sim/ai/heuristic.ts`: bot guloso com pesos configuráveis; `tools/ai-arena.ts`: arena CLI com decks sintéticos.

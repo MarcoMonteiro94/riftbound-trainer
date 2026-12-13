@@ -108,6 +108,25 @@ export async function listDecks(db: DecksDb): Promise<DeckSummary[]> {
   return rows.map(toSummary);
 }
 
+/** Lê as listas e seus metadados no mesmo snapshot do banco. */
+export async function listSavedDecks(db: DecksDb): Promise<SavedDeck[]> {
+  const rows = await db
+    .select({ deck: decks, card: deckCards })
+    .from(decks)
+    .leftJoin(deckCards, eq(deckCards.deckId, decks.id))
+    .orderBy(desc(decks.updatedAt), asc(decks.id));
+  const grouped = new Map<string, { deck: typeof decks.$inferSelect; cards: CardRow[] }>();
+  for (const { deck, card } of rows) {
+    const group = grouped.get(deck.id) ?? { deck, cards: [] };
+    if (card) group.cards.push(card);
+    grouped.set(deck.id, group);
+  }
+  return [...grouped.values()].map(({ deck, cards }) => ({
+    ...toSummary(deck),
+    list: rowsToList(deck, cards),
+  }));
+}
+
 /** O deck com a sua `DeckList`, ou `null` se o id não existe. */
 export async function getDeck(db: DecksDb, id: string): Promise<SavedDeck | null> {
   const [deck] = await db.select().from(decks).where(eq(decks.id, id));

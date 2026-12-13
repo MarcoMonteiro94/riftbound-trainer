@@ -14,6 +14,7 @@ import {
   DEFAULT_PRACTICE_DECKS,
   type MatchController,
   type PracticeDecks,
+  type SavedPracticeDeck,
 } from "@/lib/sim/client";
 import { MatchTable } from "./match-table";
 import type { HotSeatPrefs } from "./practice-controls";
@@ -26,6 +27,8 @@ import {
 
 export interface PracticeSessionProps {
   readonly setup: PracticeSetup;
+  readonly savedDecks?: readonly SavedPracticeDeck[];
+  readonly savedDecksUnavailable?: boolean;
   readonly onNewGame: () => void;
   /** A seeded match: pick another deck for a side (a new match). */
   readonly onDecksChange?: (decks: PracticeDecks) => void;
@@ -37,6 +40,8 @@ export interface PracticeSessionProps {
 
 export function PracticeSession({
   setup,
+  savedDecks = [],
+  savedDecksUnavailable,
   onNewGame,
   onDecksChange,
   onVsChange,
@@ -47,11 +52,14 @@ export function PracticeSession({
   // State, not a memo: the controller holds the match and must not be dropped.
   const [match, setMatch] = useState(() => ({
     round: 0,
-    controller: createPracticeController(setup),
+    controller: createPracticeController(setup, savedDecks),
   }));
   const label = setup.kind === "seed" ? `Seed ${setup.seed}` : `Scenario ${setup.id}`;
   const rematch = () =>
-    setMatch(({ round }) => ({ round: round + 1, controller: createPracticeController(setup) }));
+    setMatch(({ round }) => ({
+      round: round + 1,
+      controller: createPracticeController(setup, savedDecks),
+    }));
   return (
     <MatchProvider key={match.round} controller={match.controller}>
       {vs === "bot" && (
@@ -69,7 +77,12 @@ export function PracticeSession({
         onNewGame={onNewGame}
         seeded={
           setup.kind === "seed"
-            ? { seed: setup.seed, decks: setup.decks ?? DEFAULT_PRACTICE_DECKS }
+            ? {
+                seed: setup.seed,
+                decks: setup.decks ?? DEFAULT_PRACTICE_DECKS,
+                savedDecks,
+                savedDecksUnavailable,
+              }
             : undefined
         }
         onDecksChange={onDecksChange}

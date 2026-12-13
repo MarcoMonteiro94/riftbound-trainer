@@ -1,18 +1,35 @@
-"use client";
-
-/**
- * `/practice`: a solo match on this device. `?seed=<n>` starts a match over
- * the synthetic decks, `?scenario=<id>` loads a named scenario (see
- * `practice-params.ts`).
- */
-
 import { Suspense } from "react";
+import { getDb } from "@/lib/db";
+import { listSavedDecks } from "@/lib/db/decks";
+import { DeckLegalityError, deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
+import type { SavedPracticeDeck } from "@/lib/sim/client";
 import { PracticeLoading, PracticeMatch } from "./practice-match";
+
+export const dynamic = "force-dynamic";
 
 export default function PracticePage() {
   return (
     <Suspense fallback={<PracticeLoading />}>
-      <PracticeMatch />
+      <SavedDeckPractice />
     </Suspense>
   );
+}
+
+async function SavedDeckPractice() {
+  const savedDecks: SavedPracticeDeck[] = [];
+  let unavailable = false;
+  try {
+    const catalog = getCardCatalog();
+    for (const { id, name, list } of await listSavedDecks(getDb())) {
+      try {
+        const { config, defs, unscriptedCount } = deckListToConfig(list, catalog);
+        savedDecks.push({ id, name, list: config, defs, unscriptedCount });
+      } catch (error) {
+        if (!(error instanceof DeckLegalityError)) throw error;
+      }
+    }
+  } catch {
+    unavailable = true;
+  }
+  return <PracticeMatch savedDecks={savedDecks} savedDecksUnavailable={unavailable} />;
 }

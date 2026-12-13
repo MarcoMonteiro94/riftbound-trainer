@@ -532,6 +532,11 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                     ? "Unsaved changes."
                     : ""}
             </p>
+            {id && legal && !dirty && !pending && !confirmDelete && (
+              <Link href={`/practice?p1=${encodeURIComponent(id)}`} className={styles.play}>
+                Play in practice
+              </Link>
+            )}
             {id && !confirmDelete && (
               <button
                 type="button"
