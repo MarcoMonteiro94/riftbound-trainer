@@ -10,6 +10,8 @@ const VALID: readonly Step[] = [
   { kind: "deal", target: { type: "unit" }, amount: 3 },
   { kind: "deal", target: { bound: "t" }, amount: { bound: "n" }, bonus: 1, bind: "hit" },
   { kind: "deal", split: { bound: "t" } },
+  { kind: "deal", target: { bound: "t" }, amount: 3, bind: "hit", bindLethal: "killed" },
+  { kind: "deal", split: { bound: "t" }, bindLethal: "killed" },
   { kind: "prevent", target: { bound: "t" }, amount: 2 },
   { kind: "prevent", target: "self", amount: "all", duration: "untilEndOfNextTurn" },
   { kind: "move", units: { bound: "u" }, to: { bound: "b" } },
@@ -103,6 +105,33 @@ describe("bridge steps in a script", () => {
     expect(
       validateScript(card([{ kind: "move", units: { bound: "t" }, to: { bound: "b" } }])),
     ).toHaveLength(2);
+  });
+
+  it('"If this kills it": dealtLethal reads what a deal bound in bindLethal (#148)', () => {
+    const lethal = { kind: "dealtLethal", bound: "killed" };
+    const deal = { kind: "deal", target: { bound: "t" }, amount: 3, bindLethal: "killed" };
+    const after = { kind: "if", condition: lethal, then: { kind: "draw", amount: 1 } };
+    expect(validateScript(card([choose, deal, after]))).toEqual([]);
+    // Before the deal that binds it, or with only `bind` (that is a different name), it is unbound.
+    expect(validateScript(card([choose, after, deal]))).toMatchObject([
+      { message: '"killed" is used before it is bound' },
+    ]);
+    const onlyHit = { ...deal, bindLethal: undefined, bind: "killed2" };
+    expect(validateScript(card([choose, onlyHit, after]))).toMatchObject([
+      { message: '"killed" is used before it is bound' },
+    ]);
+  });
+
+  it("bindLethal and bind take names, and dealtLethal needs one", () => {
+    expect(accepts({ kind: "deal", target: "self", amount: 1, bindLethal: "" })).toBe(false);
+    expect(accepts({ kind: "deal", target: "self", amount: 1, bindLethal: 2 })).toBe(false);
+    expect(
+      stepSchema.safeParse({
+        kind: "if",
+        condition: { kind: "dealtLethal" },
+        then: { kind: "draw", amount: 1 },
+      }).success,
+    ).toBe(false);
   });
 
   it("bonusDamage must affect a player (712)", () => {

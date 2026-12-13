@@ -224,9 +224,9 @@ function stepsFor(special: SpecialCleanup | undefined): CleanupStep[] {
  * references and Combat, not of this check; since lethal damage is non-zero
  * the result is the same as reading 0).
  */
-function hasLethalDamage(
+export function hasLethalDamage(
   state: GameState,
-  { defs, rules }: CleanupContext,
+  { defs, rules }: Pick<CleanupContext, "defs" | "rules">,
   id: CardInstanceId,
 ): boolean {
   const damage = state.cards[id]!.damage;

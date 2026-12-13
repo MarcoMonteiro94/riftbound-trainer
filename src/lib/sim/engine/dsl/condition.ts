@@ -30,4 +30,10 @@ export type Condition =
   | { readonly kind: "sourceEmpowered" }
   | { readonly kind: "xp"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A previous step bound `name` to something non-empty / non-zero. */
-  | { readonly kind: "bound"; readonly bound: string };
+  | { readonly kind: "bound"; readonly bound: string }
+  /**
+   * "If this kills it" (#148): the `deal` that wrote `bound` in its `bindLethal`
+   * dealt lethal damage (142.4.b) to some unit. Read at the moment of the
+   * Deal, not after the Cleanup that kills it (323.4).
+   */
+  | { readonly kind: "dealtLethal"; readonly bound: string };

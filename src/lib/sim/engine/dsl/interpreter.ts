@@ -95,6 +95,8 @@ export interface ExecutorFrame {
 export interface ActionStep {
   readonly kind: string;
   readonly bind?: string;
+  /** The second name some actions bind: the objects they dealt lethal damage to (`deal`, #148). */
+  readonly bindLethal?: string;
 }
 
 /**
@@ -108,6 +110,11 @@ export type StepOutcome =
   | {
       readonly did: boolean;
       readonly value?: BoundValue;
+      /**
+       * Other names the step binds, by name (the step's own `bindLethal`): they
+       * are written even when the step does less than it says (359.3.e.11).
+       */
+      readonly binds?: Readonly<Record<string, BoundValue>>;
       /** A division of an amount among objects (355.14.e), kept in `frame.splits[bind]`. */
       readonly split?: Readonly<Record<string, number>>;
       /**
@@ -412,6 +419,9 @@ function settle(
     );
     delete run.frame.invalid;
   }
+  for (const [name, value] of Object.entries(outcome.binds ?? {})) {
+    run.frame.bindings[name] = copyValue(value);
+  }
   if (step.bind !== undefined) {
     // An impossible or partial step still binds what it did (359.3.e.11).
     run.frame.bindings[step.bind] = copyValue(outcome.value ?? []);
@@ -441,11 +451,13 @@ function skipsInvalid(run: ExecutorRun, step: ActionStep): boolean {
   if (invalid.length === 0) return false;
   // A target step binds what revalidation left of its targets (359.3.e.8).
   if (step.kind === "choose" || step.kind === "split") return false;
-  const { bind: _bind, ...reads } = step;
+  const { bind: _bind, bindLethal: _lethal, ...reads } = step;
   void _bind;
+  void _lethal;
   if (!readsAny(reads, new Set(invalid))) return false;
   run.did = false;
   if (step.bind !== undefined) run.frame.bindings[step.bind] = [];
+  if (step.bindLethal !== undefined) run.frame.bindings[step.bindLethal] = [];
   return true;
 }
 

@@ -427,7 +427,9 @@ export function evaluateCondition(
       return ctx.source !== null && matchesFilter(state, ctx.source, condition.filter, ctx);
     case "turn":
       return (state.turn.turnPlayer === ctx.controller) === (condition.whose === "yours");
-    case "bound": {
+    case "bound":
+    case "dealtLethal": {
+      // `dealtLethal` is a binding of the units a Deal dealt lethal damage to (#148).
       const value = bound(ctx, condition);
       return typeof value === "number" ? value !== 0 : value.length > 0;
     }

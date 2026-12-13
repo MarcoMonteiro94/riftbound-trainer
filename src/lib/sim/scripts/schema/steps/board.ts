@@ -39,6 +39,7 @@ export const dealStepSchema = z
     split: boundRefSchema.optional(),
     bonus: z.number().int().positive().optional(),
     bind,
+    bindLethal: bind,
   })
   // Cannot `satisfies z.ZodType<DealStep>` (every field optional here): `DealStep` is the same shape.
   .check((ctx) => {

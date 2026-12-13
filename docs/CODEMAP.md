@@ -56,7 +56,7 @@ Turno, chain e combate
 DSL (`src/lib/sim/engine/dsl/`)
 
 - `interpreter.ts`: executor de steps (máquina de pilha, estado em dados puros).
-- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens, board); `token.ts`: nomes e ids dos tokens e keywords dados ao token. `src/lib/sim/engine/dsl/steps/board.ts` é a ponte DSL ↔ F2: `deal`, `prevent`, `move`, `gainControl`, `gainPoint` (`kill`, `heal`, `recall` ficam em `src/lib/sim/engine/dsl/steps/status.ts`).
+- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens, board); `token.ts`: nomes e ids dos tokens e keywords dados ao token. `src/lib/sim/engine/dsl/steps/board.ts` é a ponte DSL ↔ F2: `deal` (com `bindLethal`: as unidades cujo dano deste Deal ficou letal, lido pela condição `dealtLethal`, "If this kills it"), `prevent`, `move`, `gainControl`, `gainPoint` (`kill`, `heal`, `recall` ficam em `src/lib/sim/engine/dsl/steps/status.ts`).
 - `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
 - `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts` (Deathknell, Vision, Temporary, Deploy, Hunt, Disarm), `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
 - `equipment.ts`, `src/lib/sim/engine/dsl/steps/attachments.ts`: Equip, Quick-Draw, Weaponmaster e ações de Attachment; os anexos acompanham a unidade em `moveUnits` e no recall (`moveAttachmentsWith`, `src/lib/sim/engine/zones.ts`).
@@ -114,6 +114,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tools/dsl-coverage.ts`: gera `docs/dsl-coverage.md` com `pnpm cards:coverage`.
 - `tests/unit/scripts/starter-combat-keywords.test.ts`: lote #100 (Garen - Rugged, Daring Poro, Petty Officer, Vanguard Attendant, Vanguard Sergeant): Assault/Shield no Combat Damage Step e "I enter ready" com intents reais.
 - `tests/unit/scripts/starter-passives.test.ts`: lote #103 (Annie - Fiery, Garen - Commander): Might "here" em camada e Bonus Damage em spell/ability (não em Combat Damage), ligando e desligando com a carta no board.
+- `tests/unit/scripts/deal-lethal.test.ts`: "Deal 3 … If this kills it, draw 1" (Disintegrate) com intents reais: `bindLethal` + `dealtLethal`.
 - `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
 

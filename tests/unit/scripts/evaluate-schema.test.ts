@@ -33,6 +33,7 @@ describe("DSL schemas read by the evaluator", () => {
       { kind: "youPlayedAnotherCardThisTurn" },
       { kind: "handSize", whose: "you", compare },
       { kind: "points", whose: "opponent", compare },
+      { kind: "dealtLethal", bound: "killed" },
     ]) {
       expect(conditionSchema.parse(condition)).toEqual(condition);
     }

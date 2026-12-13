@@ -430,6 +430,12 @@ describe("evaluateCondition (364.3)", () => {
     expect(() => evaluateCondition(state, { kind: "bound", bound: "nope" }, c)).toThrow(
       InternalEngineError,
     );
+    // #148: "if this kills it" reads the units a Deal brought to lethal damage.
+    expect(evaluateCondition(state, { kind: "dealtLethal", bound: "none" }, c)).toBe(false);
+    expect(evaluateCondition(state, { kind: "dealtLethal", bound: "some" }, c)).toBe(true);
+    expect(() => evaluateCondition(state, { kind: "dealtLethal", bound: "nope" }, c)).toThrow(
+      InternalEngineError,
+    );
     expect(
       evaluateCondition(
         state,
