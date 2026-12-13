@@ -71,6 +71,8 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       types: z.array(z.enum(CARD_TYPES)).min(1).optional(),
     }),
     z.strictObject({ kind: z.literal("untargetable"), by: z.literal("enemy").optional() }),
+    // 714.1: Bonus Damage is a positive value.
+    z.strictObject({ kind: z.literal("bonusDamage"), amount: z.number().int().positive() }),
   ]),
 );
 

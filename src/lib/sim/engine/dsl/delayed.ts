@@ -251,9 +251,10 @@ export function expireDelayed(draft: Draft<GameState>): boolean {
   const kept = draft.delayed.filter(
     (instance) => instance.endsAfterTurn === undefined || instance.endsAfterTurn > turn,
   );
-  const keptReplacements = draft.replacements.filter(
-    (effect) => effect.script?.endsAfterTurn === undefined || effect.script.endsAfterTurn > turn,
-  );
+  const keptReplacements = draft.replacements.filter((effect) => {
+    const ends = effect.script?.endsAfterTurn ?? effect.prevent?.endsAfterTurn;
+    return ends === undefined || ends > turn;
+  });
   const changed =
     kept.length !== draft.delayed.length || keptReplacements.length !== draft.replacements.length;
   if (kept.length !== draft.delayed.length) draft.delayed = kept;

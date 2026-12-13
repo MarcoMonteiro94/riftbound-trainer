@@ -1,7 +1,9 @@
+import { produce, type Draft } from "immer";
 import { expect } from "vitest";
 import {
   applyIntent,
   type CardDefinitionMap,
+  type GameState,
   type IntentInput,
   type PlayerZones,
   type Seat,
@@ -78,6 +80,10 @@ export function scenario(
       const cardId = [...hand, ...championZone].find((id) => state.cards[id]?.defId === defId);
       if (!cardId) throw new Error(`${seat} cannot find ${defId} in hand or the Champion Zone`);
       return apply({ ...options, type: "playCard", seat, cardId });
+    },
+    /** Changes the state directly, to stage a board a test starts from. */
+    edit(change: (draft: Draft<GameState>) => void) {
+      state = produce(state, change);
     },
     /** Completes the current sequence of Priority passes, if a Chain Item is waiting. */
     passBoth() {

@@ -35,7 +35,9 @@ import {
 import { dealDamage, type DamageHit } from "./damage";
 import { requestDecision, type DecisionKind } from "./decisions";
 import { InternalEngineError } from "./errors";
+import { hasKeyword } from "./keywords";
 import { getMight } from "./layers";
+import { preventValueOf } from "./replacement";
 import type {
   CardInstanceId,
   CombatDesignation,
@@ -128,6 +130,19 @@ export const combatDamageStep: CombatHook = (draft, battlefield, ctx) => {
 };
 
 /**
+ * 815.1.b, 826.3: Tank is assigned lethal damage before the units without it,
+ * Backline after the units without it (467.2.c.6). A unit with both is neither
+ * first nor last (the two rules would contradict each other), like one with
+ * neither. Lower first.
+ */
+function assignmentPriority(state: GameState, ctx: CombatContext, id: CardInstanceId): number {
+  const providers = ctx.rules.effectProviders;
+  const tank = hasKeyword(state, ctx.defs, id, "tank", providers);
+  const backline = hasKeyword(state, ctx.defs, id, "backline", providers);
+  return (tank ? -1 : 0) + (backline ? 1 : 0);
+}
+
+/**
  * 467.2.c: `role`'s player assigns the summed Might of their units among the
  * other side's units, each with the damage it still needs for lethal (its
  * Might minus the damage marked on it, at least 1, 142.4.b). With a single
@@ -148,12 +163,17 @@ function askAssignment(
   const might = (id: CardInstanceId) => getMight(state, ctx.defs, id, providers);
   const option: CombatDamageOption = {
     total: sumCombatMight(units[role].map(might)),
-    targets: units[opposite(role)].map((id) => ({
-      id,
-      lethalRemaining: Math.max(1, might(id) - state.cards[id]!.damage),
-      // Tank, Backline and other assignment orders come with Phase 3.
-      priority: 0,
-    })),
+    targets: units[opposite(role)].map((id) => {
+      // 438.5.a–b: lethal counts what a Prevent will absorb; "all" is never lethal (a unit
+      // that cannot be dealt damage, 467.2.c.10).
+      const prevented = preventValueOf(state, id);
+      return {
+        id,
+        lethalRemaining:
+          prevented === "all" ? null : Math.max(1, might(id) - state.cards[id]!.damage) + prevented,
+        priority: assignmentPriority(state, ctx, id),
+      };
+    }),
   };
   requestDecision(draft, seat, ASSIGN_COMBAT_DAMAGE, [option as unknown as DecisionOption], ctx, {
     ...resume,

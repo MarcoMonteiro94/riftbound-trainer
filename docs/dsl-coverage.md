@@ -61,6 +61,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `counter`
 - `createDelayed`
 - `createToken`
+- `deal`
 - `detach`
 - `discard`
 - `disempower`
@@ -70,6 +71,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `draw`
 - `empower`
 - `exhaust`
+- `gainControl`
+- `gainPoint`
 - `gainXp`
 - `giveMight`
 - `grantKeyword`
@@ -78,9 +81,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `killThis`
 - `linkObjects`
 - `look`
+- `move`
 - `newChoices`
 - `playToken`
 - `predict`
+- `prevent`
 - `readLinked`
 - `ready`
 - `recall`

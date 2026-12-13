@@ -20,6 +20,7 @@ export * from "./passives";
 export * from "./activated";
 export * from "./interpreter";
 export * from "./steps/status";
+export * from "./steps/board";
 export * from "./steps/zones";
 export * from "./triggers";
 export * from "./keyword-triggers";

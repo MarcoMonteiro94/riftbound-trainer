@@ -194,6 +194,30 @@ export function detachCard(draft: Draft<GameState>, id: CardInstanceId): boolean
 }
 
 /**
+ * 718.5.c: the cards Attached to `top` cannot be moved on their own: they go
+ * wherever `top` is now, to its Base or to the gear of its battlefield, keeping
+ * their controller (718.5.f). Call it right after `top` changed Location on the
+ * board; those already there stay.
+ */
+export function moveAttachmentsWith(draft: Draft<GameState>, top: CardInstanceId): void {
+  const where = locateCard(draft as GameState, top);
+  if (where === null || (where.zone !== "base" && where.zone !== "battlefield")) return;
+  for (const id of [...(draft.cards[top]?.attachments ?? [])]) {
+    const at = locateCard(draft as GameState, id);
+    if (at === null) continue;
+    if (where.zone === "battlefield") {
+      if (at.zone === "battlefield" && at.battlefield === where.battlefield && at.slot === "gear") {
+        continue;
+      }
+      moveCard(draft, id, { zone: "battlefield", battlefield: where.battlefield, slot: "gear" });
+    } else {
+      if (at.zone === "base" && at.seat === where.seat) continue;
+      moveCard(draft, id, { zone: "base", seat: where.seat });
+    }
+  }
+}
+
+/**
  * Move a card to `to` inside a reducer's draft and return its id afterwards
  * (a new one when the move crosses a non-board zone, 124). Reducers validate
  * the move first; a bad call here is an engine bug and throws.

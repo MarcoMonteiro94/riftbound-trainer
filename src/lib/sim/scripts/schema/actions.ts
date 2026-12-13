@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { boundRefSchema } from "./primitives";
 
+import { BOARD_STEP_SCHEMAS } from "./steps/board";
 import { CHAIN_STEP_SCHEMAS } from "./steps/chain";
 import { DELAYED_STEP_SCHEMAS } from "./steps/delayed";
 import { RESOURCE_STEP_SCHEMAS } from "./steps/resources";
@@ -23,6 +24,7 @@ export const ACTION_STEP_SCHEMAS = [
   ...RESOURCE_STEP_SCHEMAS,
   ...CHAIN_STEP_SCHEMAS,
   ...DELAYED_STEP_SCHEMAS,
+  ...BOARD_STEP_SCHEMAS,
   z.strictObject({ kind: z.literal("attach"), card: attachmentRef, to: attachmentRef }),
   z.strictObject({ kind: z.literal("detach"), card: attachmentRef }),
   z.strictObject({ kind: z.literal("weaponmaster"), card: boundRefSchema }),

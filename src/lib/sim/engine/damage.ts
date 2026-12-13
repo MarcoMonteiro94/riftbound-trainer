@@ -37,6 +37,7 @@
 import { castDraft, type Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
+import { allEffects, type EffectProvider } from "./layers";
 import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
 import type {
   CardDefinitionMap,
@@ -47,7 +48,7 @@ import type {
   KillCause,
   Seat,
 } from "./types";
-import { moveCard } from "./zones";
+import { moveAttachmentsWith, moveCard } from "./zones";
 
 /* ---------------------------------------------------------------- */
 /*  Deal                                                            */
@@ -185,6 +186,25 @@ export function markDamage(
   unit.lastDamage = castDraft({ ...info, ...(info.sources ? { sources: [...info.sources] } : {}) });
   events?.push({ kind: "damageDealt", target, amount, ...info });
   return [target];
+}
+
+/**
+ * 712–715: the Bonus Damage `seat`'s spells and abilities add to a Deal now. The
+ * instances are summed and applied once (714); a negative total gives none
+ * (714.2). The caller adds it to a Deal that deals damage (715.4), to each
+ * target on its own (715.2), before the damage reaches `dealDamage`, so that
+ * Prevent counts it (715.4.a).
+ */
+export function bonusDamageOf(
+  state: GameState,
+  defs: CardDefinitionMap,
+  seat: Seat,
+  providers: readonly EffectProvider[],
+): number {
+  const total = allEffects(state, defs, providers)
+    .filter((effect) => effect.target === seat && effect.op.kind === "bonusDamage")
+    .reduce((sum, effect) => sum + (effect.op.kind === "bonusDamage" ? effect.op.amount : 0), 0);
+  return Math.max(0, total);
 }
 
 /* ---------------------------------------------------------------- */
@@ -364,6 +384,8 @@ export function executeRecall(
   const seat = draft.cards[card]!.controller;
   if (draft.players[seat].base.includes(card)) return [];
   moveCard(draft, card, { zone: "base", seat });
+  // 718.5.c: the Attached cards go with their Top-Most Card.
+  moveAttachmentsWith(draft, card);
   events?.push({ kind: "recalled", card, seat });
   return [card];
 }

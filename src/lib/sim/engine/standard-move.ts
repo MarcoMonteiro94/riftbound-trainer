@@ -13,6 +13,8 @@
 import type { Draft } from "immer";
 import { assertPriority } from "./chain";
 import type { Reject } from "./errors";
+import { hasKeyword } from "./keywords";
+import type { EffectProvider } from "./layers";
 import { moveUnits } from "./movement";
 import { battlefieldIndex, locationOf } from "./query";
 import type { Reducer } from "./reducers";
@@ -29,6 +31,8 @@ export interface StandardMoveCandidate {
   readonly from: Location;
   /** The common Destination. */
   readonly to: Location;
+  /** The effect providers of the call, to read the unit's keywords (Ganking, 810). */
+  readonly providers?: readonly EffectProvider[];
 }
 
 /** Whether a Standard Move from `from` to `to` is allowed for the unit (144.4). */
@@ -43,13 +47,30 @@ export const battlefieldToBase: StandardMoveRule = ({ seat, from, to }) =>
   from.kind === "battlefield" && to.kind === "base" && to.seat === seat;
 
 /**
+ * 144.4.c, 810: a unit with Ganking, printed or granted, may Move from a
+ * battlefield to another one. It only adds permissions (810.1.c.1): the other
+ * rules stay as they are.
+ */
+export const gankingBattlefieldToBattlefield: StandardMoveRule = ({
+  state,
+  defs,
+  unit,
+  from,
+  to,
+  providers,
+}) =>
+  from.kind === "battlefield" &&
+  to.kind === "battlefield" &&
+  hasKeyword(state, defs, unit, "ganking", providers ?? []);
+
+/**
  * The Origin → Destination pairs a Standard Move allows; a unit may Move when
  * any rule allows it. The default `EngineRules.standardMoveDestinations`.
- * Ganking (144.4.c, battlefield to battlefield) is added here by Phase 3.
  */
 export const STANDARD_MOVE_DESTINATIONS: readonly StandardMoveRule[] = Object.freeze([
   baseToBattlefield,
   battlefieldToBase,
+  gankingBattlefieldToBattlefield,
 ]);
 
 /** 144.1: the Turn Player, in their Main Phase, Neutral Open, with Priority. */
@@ -117,7 +138,15 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
       (from.kind === "base"
         ? from.seat === (destination as typeof from).seat
         : from.id === (destination as typeof from).id);
-    const candidate = { state, defs, seat, unit, from, to: destination };
+    const candidate = {
+      state,
+      defs,
+      seat,
+      unit,
+      from,
+      to: destination,
+      providers: rules.effectProviders,
+    };
     if (stays || !rules.standardMoveDestinations.some((allows) => allows(candidate))) {
       reject(
         "invalid_location",
