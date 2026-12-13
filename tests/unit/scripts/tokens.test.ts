@@ -7,7 +7,6 @@ import {
   type CardDefinition,
   type CardInstanceId,
 } from "@/lib/sim/engine";
-import { MIRROR_IMAGE } from "@/lib/sim/scripts/cards/mirror-image";
 import { scenario } from "./harness";
 
 const spell = (id: string): CardDefinition => ({
@@ -474,7 +473,7 @@ it("plays a ready Reflection and copies the chosen unit's printed traits without
     { p1: { hand: ["spell"] }, p2: { base: ["model"] } },
     {
       ...TOKEN_DEFINITIONS,
-      spell: { ...spell("spell"), name: "Mirror Image" },
+      spell: spell("spell"),
       model: {
         ...spell("model"),
         type: "unit",
@@ -491,7 +490,27 @@ it("plays a ready Reflection and copies the chosen unit's printed traits without
         keywords: [{ id: "ganking" }],
       },
     },
-    [MIRROR_IMAGE],
+    [
+      {
+        name: "spell",
+        abilities: [],
+        effect: {
+          kind: "sequence",
+          steps: [
+            { kind: "choose", filter: { type: "unit" }, count: { exact: 1 }, bind: "model" },
+            {
+              kind: "playToken",
+              token: "Reflection",
+              count: 1,
+              location: "base",
+              exhausted: false,
+              copyFrom: { bound: "model" },
+              keywords: [{ id: "temporary" }],
+            },
+          ],
+        },
+      },
+    ],
   );
   const model = game.state.players.p2.base[0]!;
   game.edit((draft) => {
