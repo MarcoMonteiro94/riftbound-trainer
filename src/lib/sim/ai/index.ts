@@ -13,3 +13,10 @@ export {
   heuristicBot,
   type HeuristicWeights,
 } from "./heuristic";
+export {
+  determinize,
+  DeterminizeError,
+  poolFromConfig,
+  type DeterminizePool,
+  type SeatPool,
+} from "./determinize";
