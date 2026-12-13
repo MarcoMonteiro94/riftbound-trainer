@@ -4,6 +4,9 @@ Simulador e treinador do card game Riftbound. Next.js 16 (App Router, Turbopack)
 TypeScript strict, Immer, Zod, Supabase + Drizzle, Vitest, Playwright, pnpm. Tudo roda local;
 não há deploy.
 
+Mapa do repo (camadas, módulos, onde ficam testes e fixtures): [docs/CODEMAP.md](./docs/CODEMAP.md).
+Leia antes de explorar o código e mantenha-o atualizado quando mover ou criar módulos.
+
 ## Arquitetura do simulador: 3 camadas
 
 ```
