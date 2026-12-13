@@ -11,3 +11,4 @@ export * from "./table-view";
 export * from "./combat";
 export * from "./hot-seat";
 export * from "./practice-decks";
+export * from "./decision";

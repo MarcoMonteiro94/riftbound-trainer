@@ -74,7 +74,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 
 - `match-controller.ts`: única porta da UI/bot/prática para o engine; guarda config + log de intents.
 - `src/lib/sim/client/react/match-context.tsx`: provider e hooks (`useSyncExternalStore`) sobre o controller.
-- `table-view.ts`, `combat.ts`, `derive.ts`: modelos de leitura planos a partir da projeção e dos intents legais.
+- `table-view.ts`, `combat.ts`, `derive.ts`, `decision.ts`: modelos de leitura planos a partir da projeção e dos intents legais (`decision.ts`: textos e resposta das decisões pendentes).
 - `auto-pay.ts`: escolhe como pagar um custo sem perguntar ao jogador.
 - `log.ts`: eventos do engine → linhas de log em inglês.
 - `hot-seat.ts`, `practice-decks.ts`: modo prática (dois assentos na mesma tela, decks por lado).
@@ -86,7 +86,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`: home e layout raiz.
 - `src/app/tokens.css`: design tokens (CSS variables); contrato testado em `tests/unit/design/design-tokens.test.ts`.
 - `src/app/practice/`: rota de prática: `practice-session.tsx` (sessão), `match-table.tsx`, `match-lifecycle.tsx`, `practice-controls.tsx`, `practice-params.ts` (query params).
-- `src/components/table/`: mesa (`Table.tsx`, `PlayTable.tsx`, `PlayerArea.tsx`, `Battlefield.tsx`, `Card.tsx`, `ChainPanel.tsx`, `CombatDamagePanel.tsx`); `index.ts` reexporta.
+- `src/components/table/`: mesa (`Table.tsx`, `PlayTable.tsx`, `PlayerArea.tsx`, `Battlefield.tsx`, `Card.tsx`, `ChainPanel.tsx`, `CombatDamagePanel.tsx`, `DecisionHost.tsx` com os painéis de decisão por kind); `index.ts` reexporta.
 - `src/lib/db/`: `schema.ts` (Drizzle) e `index.ts`; migrations em `supabase/migrations/`.
 
 ## Testes, fixtures, cenários

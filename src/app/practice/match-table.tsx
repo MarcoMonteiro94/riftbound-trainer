@@ -13,8 +13,7 @@ import { useState, type ReactNode } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
 import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
-import { ASSIGN_COMBAT_DAMAGE } from "@/lib/sim/engine";
-import { CombatDamagePanel } from "@/components/table/CombatDamagePanel";
+import { DecisionHost } from "@/components/table/DecisionHost";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { ChainPanel } from "@/components/table/ChainPanel";
@@ -97,8 +96,15 @@ export function MatchTable({
   const setPrefs = onPrefsChange ?? setLocalPrefs;
   const [seat, setSeat] = useHotSeat(prefs.autoSwitch);
   const view = useView(seat);
+  const pending = usePendingDecision(seat) !== null;
   return (
-    <main className={styles.table} data-testid="match-table" data-seq={view.seq} data-seat={seat}>
+    <main
+      className={styles.table}
+      data-testid="match-table"
+      data-seq={view.seq}
+      data-seat={seat}
+      data-decision={pending ? "pending" : undefined}
+    >
       <MatchHeader sourceLabel={sourceLabel} status={matchStatus(view, seat)} seat={seat} />
       <MatchLifecycle seat={seat} onRematch={onRematch} onNewGame={onNewGame} />
       <div className={styles.body}>
@@ -158,16 +164,22 @@ function MatchHeader({
   );
 }
 
-/** The pending decision: the Combat Damage assignment (#120) has its own panel. */
+/**
+ * The pending decision, answered through the `DecisionHost` (#118). On a phone
+ * a pending decision turns the section into a bottom sheet over the page,
+ * whose bottom padding (`data-decision`) leaves room to scroll every card,
+ * the source on the chain included, above it.
+ */
 function DecisionSection({ seat }: { seat: Seat }) {
-  const decision = usePendingDecision(seat);
-  if (decision?.kind !== ASSIGN_COMBAT_DAMAGE) {
-    return <PanelSection title="Decision">No decision pending.</PanelSection>;
-  }
+  const pending = usePendingDecision(seat) !== null;
   return (
-    <section className={styles.panelSection} aria-label="Decision">
+    <section
+      className={pending ? `${styles.panelSection} ${styles.sheet}` : styles.panelSection}
+      aria-label="Decision"
+      data-testid="decision"
+    >
       <h2 className={styles.panelTitle}>Decision</h2>
-      <CombatDamagePanel seat={seat} defs={DECK_DEFS} />
+      <DecisionHost seat={seat} defs={DECK_DEFS} />
     </section>
   );
 }

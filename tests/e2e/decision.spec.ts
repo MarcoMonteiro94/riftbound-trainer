@@ -1,0 +1,102 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Decision scenarios (seed 7, p1 at the screen): a spell of the fixtures asks
+// its decision. "decision-yes-no": you may draw 1; "decision-choose-number":
+// pay any amount from 0 to 2; "decision-fallback": discard 1 (chooseObjects,
+// still without its own panel); "decision-opponent": p2 decides a yesNo.
+const decision = (page: Page) => page.getByRole("region", { name: "Decision", exact: true });
+const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
+const controls = (page: Page) => page.getByRole("region", { name: "Practice" });
+
+test("yesNo: the panel asks and Yes sends decide and closes it", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-yes-no");
+  const table = page.getByTestId("match-table");
+  const seq = Number(await table.getAttribute("data-seq"));
+  await expect(decision(page)).toContainText("Use this optional effect?");
+  await decision(page).getByRole("button", { name: "Yes" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+  await expect(decision(page).getByRole("button")).toHaveCount(0);
+  await expect(table).toHaveAttribute("data-seq", String(seq + 1));
+});
+
+test("chooseNumber: Confirm stays disabled outside the range", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-choose-number");
+  const amount = decision(page).getByRole("spinbutton", { name: "Amount" });
+  const confirm = decision(page).getByRole("button", { name: "Confirm" });
+  await expect(decision(page)).toContainText("Choose a number from 0 to 2.");
+  await amount.fill("5");
+  await expect(confirm).toBeDisabled();
+  await expect(decision(page).getByTestId("number-problem")).toHaveText(
+    "5 is not between 0 and 2.",
+  );
+  await amount.fill("-1");
+  await expect(confirm).toBeDisabled();
+  await amount.fill("2");
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("chooseMode: one mode must be chosen before Confirm", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-choose-mode");
+  const confirm = decision(page).getByRole("button", { name: "Confirm" });
+  await expect(decision(page)).toContainText("Choose 1 mode.");
+  await expect(confirm).toBeDisabled();
+  await decision(page).getByRole("button", { name: "Mode 1" }).click();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("the Opponent's decision: you wait and no other action is enabled", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-opponent");
+  // Auto-switch would hand the table to Player 2, who decides: p1 stays at the screen.
+  await controls(page).getByLabel("Switch to the player who acts").uncheck();
+  await controls(page).getByRole("button", { name: "Player 1" }).click();
+  await expect(page.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
+  await expect(decision(page)).toContainText("Waiting for the Opponent to decide.");
+  await expect(decision(page).getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("chain-action")).toBeDisabled();
+  const hand = page.getByRole("region", { name: "Your hand" });
+  const cards = hand.getByRole("button");
+  const count = await cards.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) await expect(cards.nth(i)).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(0);
+
+  // At Player 2's seat it is answerable.
+  await controls(page).getByRole("button", { name: "Player 2" }).click();
+  await decision(page).getByRole("button", { name: "No" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("a kind without its own panel falls back to the legal answers", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-fallback");
+  await expect(decision(page)).toContainText("Choose an option.");
+  const options = decision(page).getByRole("button");
+  await expect(options).toHaveCount(4);
+  await options.first().click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("phone: the decision is a bottom sheet that leaves the source card in view", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "the sheet is the phone layout");
+  await page.goto("/practice?scenario=decision-yes-no");
+  const sheet = decision(page);
+  await expect(sheet).toBeInViewport();
+  const viewport = page.viewportSize()!;
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
+  expect(box.height).toBeLessThanOrEqual(viewport.height * 0.5);
+
+  // The resolving spell is the source: at the end of the page it sits above the sheet.
+  const source = chain(page).getByRole("list", { name: "Chain items" }).getByRole("listitem");
+  await expect(source).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const sourceBox = (await source.boundingBox())!;
+  const sheetTop = (await sheet.boundingBox())!.y;
+  expect(sourceBox.y + sourceBox.height).toBeLessThanOrEqual(sheetTop + 1);
+  await expect(sheet.getByRole("button", { name: "Yes" })).toBeInViewport();
+});

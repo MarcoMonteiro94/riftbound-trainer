@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MatchProvider } from "@/lib/sim/client/react";
+import { createScenarioController, type MatchController } from "@/lib/sim/client";
+import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
+import { DecisionHost, decisionPanels } from "@/components/table/DecisionHost";
+import type { Seat } from "@/lib/sim/engine";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+function render(controller: MatchController, seat: Seat = "p1", panels = decisionPanels) {
+  act(() =>
+    root.render(
+      <MatchProvider controller={controller}>
+        <DecisionHost seat={seat} defs={DECK_DEFS} panels={panels} />
+      </MatchProvider>,
+    ),
+  );
+  return controller;
+}
+const button = (name: string) =>
+  [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (el) => el.textContent === name || el.getAttribute("aria-label") === name,
+  );
+const click = (el: HTMLElement | undefined) => {
+  expect(el).toBeDefined();
+  act(() => el!.click());
+};
+const type = (input: HTMLInputElement, value: string) => {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  act(() => {
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+const lastIntent = (c: MatchController) => c.getLog().at(-1)!.intent;
+
+describe("DecisionHost", () => {
+  it("with nothing pending says so", () => {
+    render(createScenarioController("main-phase"));
+    expect(container.textContent).toBe("No decision pending.");
+  });
+
+  it("yesNo shows the question and Yes sends decide and closes the panel", () => {
+    const c = render(createScenarioController("decision-yes-no"));
+    const id = c.getState().pendingDecision!.id;
+    expect(container.textContent).toContain("Use this optional effect?");
+    click(button("Yes"));
+    expect(lastIntent(c)).toMatchObject({
+      type: "decide",
+      seat: "p1",
+      decisionId: id,
+      answer: true,
+    });
+    expect(c.getState().pendingDecision).toBeNull();
+    expect(container.textContent).toBe("No decision pending.");
+  });
+
+  it("yesNo No declines", () => {
+    const c = render(createScenarioController("decision-yes-no"));
+    click(button("No"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: false });
+  });
+
+  it("chooseMode confirms only with one mode chosen", () => {
+    const c = render(createScenarioController("decision-choose-mode"));
+    expect(container.textContent).toContain("Choose 1 mode.");
+    const confirm = () => button("Confirm")!;
+    expect(confirm().disabled).toBe(true);
+    click(button("Mode 2"));
+    expect(button("Mode 2")!.getAttribute("aria-pressed")).toBe("true");
+    expect(confirm().disabled).toBe(false);
+    click(button("Mode 1"));
+    expect(confirm().disabled).toBe(true);
+    expect(container.textContent).toContain("2 chosen.");
+    click(button("Mode 1"));
+    click(confirm());
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: ["1"] });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
+  it("chooseNumber can't confirm outside the range", () => {
+    const c = render(createScenarioController("decision-choose-number"));
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Amount"]')!;
+    const confirm = () => button("Confirm")!;
+    expect(input.value).toBe("0");
+    expect(confirm().disabled).toBe(false);
+    type(input, "3");
+    expect(confirm().disabled).toBe(true);
+    expect(container.querySelector('[data-testid="number-problem"]')!.textContent).toBe(
+      "3 is not between 0 and 2.",
+    );
+    type(input, "");
+    expect(confirm().disabled).toBe(true);
+    click(button("More: Amount"));
+    click(button("More: Amount"));
+    expect(input.value).toBe("2");
+    expect(button("More: Amount")!.disabled).toBe(true);
+    click(confirm());
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: 2 });
+  });
+
+  it("the other seat sees that it is waiting, with no panel", () => {
+    render(createScenarioController("decision-opponent"), "p1");
+    expect(container.textContent).toBe("Waiting for the Opponent to decide.");
+    expect(container.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it("playing as the Opponent answers the Opponent's decision", () => {
+    const c = render(createScenarioController("decision-opponent"), "p2");
+    click(button("No"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", seat: "p2", answer: false });
+  });
+
+  it("a kind without a panel falls back to the legal answers and stays answerable", () => {
+    const c = render(createScenarioController("decision-fallback"));
+    expect(container.textContent).toContain("Choose an option.");
+    const options = [...container.querySelectorAll("button")].map((b) => b.textContent);
+    expect(options).toEqual(["a-unit-2", "a-unit-2", "a-discard", "a-discard"]);
+    click(container.querySelector("button")!);
+    expect(lastIntent(c)).toMatchObject({ type: "decide" });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
+  it("a known kind with its panel removed also falls back", () => {
+    const rest = Object.fromEntries(
+      Object.entries(decisionPanels).filter(([kind]) => kind !== "yesNo"),
+    );
+    const c = render(createScenarioController("decision-yes-no"), "p1", rest);
+    expect(container.textContent).toContain("Choose an option.");
+    click(button("Yes"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: true });
+  });
+
+  it("combat damage keeps its own panel", () => {
+    render(createScenarioController("assign-damage"));
+    expect(container.querySelector('form[aria-label="Assign combat damage"]')).not.toBeNull();
+  });
+});

@@ -1,0 +1,181 @@
+/* The decision panels (#118): same pieces as the combat damage panel (44px
+   steppers, one gold confirm). Tokens only. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.lead,
+.muted,
+.problem {
+  margin: 0;
+}
+
+.lead {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.problem {
+  color: var(--color-danger-text);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.name {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.primary,
+.secondary,
+.toggle {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+.primary {
+  border: 1px solid transparent;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.secondary,
+.toggle {
+  border: 1px solid var(--color-border);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  text-align: start;
+}
+
+.secondary {
+  text-align: center;
+}
+
+.toggle[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-tint-selected);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.primary:disabled,
+.secondary:disabled {
+  border-color: transparent;
+  background: var(--color-fill-2);
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.primary:enabled:active {
+  background: var(--color-primary-pressed);
+}
+
+.secondary:enabled:active,
+.toggle:active {
+  background: var(--color-tint-pressed);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.stepper button,
+.stepper input {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.stepper input {
+  width: calc(var(--touch-min) * 1.5);
+  padding: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button,
+.stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.stepper button {
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.stepper button:enabled:active {
+  background: var(--color-tint-pressed);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.toggle:focus-visible,
+.stepper button:focus-visible,
+.stepper input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .primary:enabled:hover {
+    background: var(--color-primary-hover);
+  }
+
+  .secondary:enabled:hover,
+  .toggle:hover,
+  .stepper button:enabled:hover,
+  .stepper input:hover {
+    border-color: var(--color-border-hover);
+  }
+}
