@@ -9,6 +9,7 @@ import {
   createDeckHandler,
   deleteDeckHandler,
   getDeckHandler,
+  listDecksHandler,
   updateDeckHandler,
 } from "@/app/decks/deck-handlers";
 import { createDeck, deleteDeck, getDeck, listDecks, updateDeck } from "@/lib/db/decks";
@@ -148,10 +149,19 @@ describe("deck repository", () => {
 });
 
 describe("deck action handlers", () => {
-  it("saves is_legal = true for a legal 40-card deck", async () => {
-    const result = await createDeckHandler(getDb, { name: "Legal", list: legalList() });
-    expect(result.ok && result.value.deck.isLegal).toBe(true);
-    expect(result.ok && result.value.issues).toEqual([]);
+  it("saves and reloads a legal 40-card deck, then removes it from the list", async () => {
+    const list = legalList();
+    const result = await createDeckHandler(getDb, { name: "Legal", list });
+    if (!result.ok) throw new Error(result.error);
+    const { id } = result.value.deck;
+    expect(result.value.issues).toEqual([]);
+    expect(await getDeckHandler(getDb, id)).toMatchObject({
+      ok: true,
+      value: { name: "Legal", list, isLegal: true },
+    });
+    expect(await listDecksHandler(getDb)).toContainEqual(expect.objectContaining({ id }));
+    expect(await deleteDeckHandler(getDb, id)).toEqual({ ok: true, value: null });
+    expect(await listDecksHandler(getDb)).not.toContainEqual(expect.objectContaining({ id }));
   });
 
   it("saves a 39-card deck as a draft with is_legal = false", async () => {

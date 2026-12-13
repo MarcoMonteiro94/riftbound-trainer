@@ -56,14 +56,13 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await page.goto("/decks/new");
   await page.getByLabel("Deck name").fill(name);
   await chooseLegendAndChampion(page);
-  for (const { name: card, count } of annie.mainDeck) {
-    const copies = card === annie.champion ? count : count;
-    await addCopies(page, "Main Deck", card, copies);
-  }
+  for (const { name: card, count } of annie.mainDeck.filter(({ name }) => name !== annie.champion))
+    await addCopies(page, "Main Deck", card, count);
   for (const { name: rune, count } of annie.runes) await addCopies(page, "Runes", rune, count);
   for (const bf of annie.battlefields) await addCopies(page, "Battlefields", bf, 1);
 
   const legality = page.getByTestId("legality");
+  await expect(page.getByTestId("counter-main")).toHaveText("40/40");
   await expect(page.getByTestId("counter-runes")).toHaveText("12/12");
   await expect(page.getByTestId("counter-battlefields")).toHaveText("3/3");
   await expect(legality).toHaveAttribute("data-legal", "true");
@@ -77,6 +76,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await expect(page.getByLabel("Deck name")).toHaveValue(name);
   await expect(page.getByTestId("legend-select")).toHaveValue(annie.legend);
   await expect(page.getByTestId("legality")).toHaveAttribute("data-legal", "true");
+  await expect(page.getByTestId("counter-main")).toHaveText("40/40");
   await expect(page.getByTestId("counter-runes")).toHaveText("12/12");
 
   await page.goto("/decks");
@@ -84,10 +84,18 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await expect(row.getByTestId("deck-status")).toHaveText("Legal");
 
   await row.click();
+  const renamed = `${name} renamed`;
+  await page.getByLabel("Deck name").fill(renamed);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByTestId("save-status")).toHaveText("Saved as a legal deck.");
+  await page.getByRole("link", { name: "Decks" }).click();
+  const renamedRow = page.getByTestId("deck-row").filter({ hasText: renamed });
+  await expect(renamedRow).toBeVisible();
+  await renamedRow.click();
   await page.getByRole("button", { name: "Delete deck" }).click();
   await page.getByRole("button", { name: "Confirm delete" }).click();
   await expect(page).toHaveURL(/\/decks$/);
-  await expect(page.getByTestId("deck-row").filter({ hasText: name })).toHaveCount(0);
+  await expect(renamedRow).toHaveCount(0);
 });
 
 test("an incomplete deck saves as a draft", async ({ page }) => {

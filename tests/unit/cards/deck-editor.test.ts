@@ -149,17 +149,13 @@ describe("counters, curve and legality", () => {
 
   it("builds a legal deck from empty with the editor operations", () => {
     let list = withAnnie();
-    const missing = annie.mainDeck.filter((e) => e.name !== annie.champion);
     for (const { name, count } of annie.mainDeck)
       for (let i = 0; i < count - (name === annie.champion ? 1 : 0); i++)
         list = addCard(list, card(name), "main", catalog);
     for (const { name, count } of annie.runes)
       for (let i = 0; i < count; i++) list = addCard(list, card(name), "rune", catalog);
     for (const name of annie.battlefields) list = addCard(list, card(name), "battlefield", catalog);
-    expect(missing.length).toBeGreaterThan(0);
-    expect(deckCounts(list).runes).toBe(12);
-    expect(deckCounts(list).battlefields).toBe(3);
-    expect(deckCounts(list).main).toBeGreaterThanOrEqual(40);
+    expect(deckCounts(list)).toEqual({ main: 40, runes: 12, battlefields: 3 });
     expect(validateDeck(list)).toEqual([]);
   });
 

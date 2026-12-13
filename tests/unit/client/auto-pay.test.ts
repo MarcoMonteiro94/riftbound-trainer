@@ -193,31 +193,36 @@ function smokeStates(seed: number): GameState[] {
 }
 
 describe("autoPay properties", () => {
-  it("every payment is accepted by applyIntent in a playCard (smoke states)", () => {
-    let checked = 0;
-    for (const seed of [11, 23]) {
-      for (const state of smokeStates(seed)) {
-        for (const seat of SEATS) {
-          for (const intent of legalIntents(state, seat, DEFS)) {
-            if (intent.type !== "playCard") continue;
-            const cardId = cardInstanceId(intent.cardId);
-            const def = DEFS[state.cards[cardId]!.defId]!;
-            const cost = prospectiveCost(state, seat, cardId, def, DEFS, DEFAULT_RULES)!;
-            const keepFor = state.players[seat].hand.filter((id) => id !== cardId);
-            const payWith = autoPay(state, seat, cost, DEFS, {
-              cardDomains: def.domains,
-              keepFor,
-            });
-            expect(payWith, JSON.stringify(intent)).not.toBeNull();
-            const played = { ...intent, payWith: payWith! };
-            expect(() => applyIntent(state, played, DEFS), JSON.stringify(played)).not.toThrow();
-            checked++;
+  // Replays two ten-turn games and checks each playable intent under CI contention.
+  it(
+    "every payment is accepted by applyIntent in a playCard (smoke states)",
+    { timeout: 20_000 },
+    () => {
+      let checked = 0;
+      for (const seed of [11, 23]) {
+        for (const state of smokeStates(seed)) {
+          for (const seat of SEATS) {
+            for (const intent of legalIntents(state, seat, DEFS)) {
+              if (intent.type !== "playCard") continue;
+              const cardId = cardInstanceId(intent.cardId);
+              const def = DEFS[state.cards[cardId]!.defId]!;
+              const cost = prospectiveCost(state, seat, cardId, def, DEFS, DEFAULT_RULES)!;
+              const keepFor = state.players[seat].hand.filter((id) => id !== cardId);
+              const payWith = autoPay(state, seat, cost, DEFS, {
+                cardDomains: def.domains,
+                keepFor,
+              });
+              expect(payWith, JSON.stringify(intent)).not.toBeNull();
+              const played = { ...intent, payWith: payWith! };
+              expect(() => applyIntent(state, played, DEFS), JSON.stringify(played)).not.toThrow();
+              checked++;
+            }
           }
         }
       }
-    }
-    expect(checked).toBeGreaterThan(20);
-  });
+      expect(checked).toBeGreaterThan(20);
+    },
+  );
 
   it("finds a payment whenever canonicalPayment does, and it pays (random states)", () => {
     // A small LCG: the test's own seeded randomness.

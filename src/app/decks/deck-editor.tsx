@@ -112,6 +112,12 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     edit(addCard(list, card, target, catalog));
   }
 
+  function addByName(cardName: string, target: DeckSlotKind) {
+    const card = catalog.find((entry) => entry.name === cardName);
+    if (card) add(card, target);
+    else setNotice(`${cardName} is missing from the catalog. Remove it from the deck.`);
+  }
+
   function resetFilters(next: DeckSlotKind) {
     setSlot(next);
     setQ("");
@@ -150,7 +156,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   }
 
   function onDelete() {
-    if (!id) return;
+    if (!id || pending) return;
     setDeleteError(null);
     startTransition(async () => {
       try {
@@ -192,6 +198,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
             value={name}
             maxLength={DECK_NAME_MAX}
             placeholder="Name your deck"
+            readOnly={pending}
             onChange={(e) => {
               setName(e.target.value);
               setSave({ kind: "idle" });
@@ -459,7 +466,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                     key={e.name}
                     name={e.name}
                     count={e.count}
-                    onAdd={() => add(byName(catalog, e.name), "main")}
+                    onAdd={() => addByName(e.name, "main")}
                     onRemove={() => edit(removeCard(list, e.name, "main"))}
                   />
                 ))}
@@ -475,7 +482,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                     key={e.name}
                     name={e.name}
                     count={e.count}
-                    onAdd={() => add(byName(catalog, e.name), "rune")}
+                    onAdd={() => addByName(e.name, "rune")}
                     onRemove={() => edit(removeCard(list, e.name, "rune"))}
                   />
                 ))}
@@ -567,9 +574,6 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     </div>
   );
 }
-
-const byName = (catalog: readonly CatalogCard[], name: string): CatalogCard =>
-  catalog.find((c) => c.name === name)!;
 
 function slotCount(list: DeckList, name: string, slot: DeckSlotKind): number {
   if (slot === "main") return list.mainDeck.find((e) => e.name === name)?.count ?? 0;
