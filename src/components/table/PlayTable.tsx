@@ -6,10 +6,14 @@ import {
   prospectiveCost,
   timingOf,
   type GameState,
+  type Location,
   type PlayLocation,
 } from "@/lib/sim/engine";
 import { autoPay, buildTableView } from "@/lib/sim/client";
 import {
+  groupMoveDestinations,
+  moveIntentFor,
+  movableUnits,
   playIntentFor,
   playableCards,
   useDispatch,
@@ -18,6 +22,7 @@ import {
   useView,
 } from "@/lib/sim/client/react";
 import { PlayContext } from "./play-interaction";
+import { MoveContext, type MoveInteraction } from "./move-interaction";
 import { Table } from "./Table";
 import styles from "./play.module.css";
 
@@ -32,6 +37,44 @@ export function PlayTable() {
   const [error, setError] = useState<string | null>(null);
   const selected = selection?.view === view ? selection.id : null;
   const playable = new Set<string>(playableCards(intents));
+  // Unidades selecionadas para mover; como a carta da mão, valem só para o
+  // estado em que foram escolhidas.
+  const [moving, setMoving] = useState<{ ids: readonly string[]; view: GameState } | null>(null);
+  const group = moving?.view === view ? moving.ids : [];
+  const movable = new Set<string>(movableUnits(intents));
+  const destinations = groupMoveDestinations(intents, group.map(cardInstanceId));
+  const sameLocation = (a: Location, b: Location) =>
+    a.kind === "base"
+      ? b.kind === "base" && a.seat === b.seat
+      : b.kind === "battlefield" && a.id === b.id;
+  const moveInteraction: MoveInteraction = {
+    selected: group,
+    canMove: (id) => movable.has(id),
+    toggle: (id) => {
+      setError(null);
+      setSelection(null);
+      const ids = group.includes(id) ? group.filter((other) => other !== id) : [...group, id];
+      setMoving(ids.length > 0 ? { ids, view } : null);
+    },
+    canMoveTo: (location) => destinations.some((legal) => sameLocation(legal, location)),
+    moveTo: (location) => {
+      // Relê na confirmação, como no jogar carta.
+      const intent = moveIntentFor(
+        controller.legalIntents(controller.viewer),
+        controller.viewer,
+        group.map(cardInstanceId),
+        location,
+      );
+      setMoving(null);
+      if (!intent) {
+        setError("These units can no longer move there.");
+        return;
+      }
+      const result = dispatch(intent);
+      setError(result.ok ? null : `Couldn't move: ${result.error.message}`);
+    },
+  };
+  const cancelMove = () => setMoving(null);
   const cancel = () => setSelection(null);
   const canPlayAt = (location: PlayLocation) =>
     selected !== null && playIntentFor(intents, cardInstanceId(selected), location) !== undefined;
@@ -95,10 +138,12 @@ export function PlayTable() {
         reason,
         select: (id) => {
           setError(null);
+          cancelMove();
           setSelection(selected === id ? null : { id, view });
         },
         choose: (id) => {
           setError(null);
+          cancelMove();
           setSelection({ id, view });
         },
         cancel,
@@ -106,38 +151,55 @@ export function PlayTable() {
         play,
       }}
     >
-      <div
-        onKeyDown={(event) => {
-          if (event.key === "Escape") cancel();
-        }}
-      >
-        <Table table={buildTableView(view, defs, controller.viewer)} />
-        {selected ? (
-          <div className={styles.prompt}>
-            <p role="status">
-              {noLocation
-                ? `Play ${cardName}?`
-                : `${cardName}: choose a highlighted location to play.`}
-            </p>
-            {noLocation ? (
-              <button type="button" className={styles.confirm} onClick={() => play()}>
-                Confirm play
+      <MoveContext.Provider value={moveInteraction}>
+        <div
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              cancel();
+              cancelMove();
+            }
+          }}
+        >
+          <Table table={buildTableView(view, defs, controller.viewer)} />
+          {selected ? (
+            <div className={styles.prompt}>
+              <p role="status">
+                {noLocation
+                  ? `Play ${cardName}?`
+                  : `${cardName}: choose a highlighted location to play.`}
+              </p>
+              {noLocation ? (
+                <button type="button" className={styles.confirm} onClick={() => play()}>
+                  Confirm play
+                </button>
+              ) : null}
+              <button type="button" onClick={cancel}>
+                Cancel
               </button>
-            ) : null}
-            <button type="button" onClick={cancel}>
-              Cancel
-            </button>
-          </div>
-        ) : null}
-        {error ? (
-          <div className={styles.notice} role="alert">
-            <p>{error}</p>
-            <button type="button" onClick={() => setError(null)}>
-              Dismiss
-            </button>
-          </div>
-        ) : null}
-      </div>
+            </div>
+          ) : null}
+          {group.length > 0 ? (
+            <div className={styles.prompt}>
+              <p role="status">
+                {destinations.length === 0
+                  ? "These units can't move to the same place. Deselect one."
+                  : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a highlighted destination or another ready unit.`}
+              </p>
+              <button type="button" onClick={cancelMove}>
+                Cancel
+              </button>
+            </div>
+          ) : null}
+          {error ? (
+            <div className={styles.notice} role="alert">
+              <p>{error}</p>
+              <button type="button" onClick={() => setError(null)}>
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </MoveContext.Provider>
     </PlayContext.Provider>
   );
 }

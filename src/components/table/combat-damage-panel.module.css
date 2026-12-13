@@ -1,0 +1,144 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.lead,
+.total,
+.ok,
+.problem,
+.muted {
+  margin: 0;
+}
+
+.muted,
+.total,
+.ok {
+  color: var(--color-text-muted);
+}
+
+.total {
+  font-variant-numeric: tabular-nums;
+}
+
+.problem {
+  color: var(--color-danger-text);
+}
+
+.targets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.lethal {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.stepper button,
+.stepper input {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.stepper input {
+  width: var(--touch-min);
+  padding: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button,
+.stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.stepper button {
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.stepper button:enabled:active {
+  background: var(--color-tint-pressed);
+}
+
+.confirm {
+  min-height: var(--touch-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.confirm:disabled {
+  background: var(--color-fill-2);
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.confirm:enabled:active {
+  background: var(--color-primary-pressed);
+}
+
+.stepper button:focus-visible,
+.stepper input:focus-visible,
+.confirm:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .stepper button:enabled:hover,
+  .stepper input:hover {
+    border-color: var(--color-border-hover);
+  }
+
+  .confirm:enabled:hover {
+    background: var(--color-primary-hover);
+  }
+}

@@ -43,7 +43,8 @@ export function showdownSummary(
   if (showdown === null) return null;
   const who = (seat: Seat | null): Who | null =>
     seat === null ? null : seat === viewer ? "You" : "Opponent";
-  const battlefieldName = defs[view.cards[showdown.battlefield]?.defId ?? ""]?.name ?? "Battlefield";
+  const battlefieldName =
+    defs[view.cards[showdown.battlefield]?.defId ?? ""]?.name ?? "Battlefield";
   const kind = showdown.kind === "combat" ? "Combat" : "Showdown";
   const attacker = who(showdown.combat?.attacker ?? null);
   const defender = who(showdown.combat?.defender ?? null);
@@ -102,9 +103,7 @@ export function combatAssignmentOf(decision: PendingDecision | null): CombatAssi
 const sumOf = (assignment: Assignment) =>
   Object.values(assignment).reduce((sum, amount) => sum + amount, 0);
 
-const MESSAGES: Readonly<
-  Record<Exclude<AssignmentViolation, "sum-mismatch">, string>
-> = {
+const MESSAGES: Readonly<Record<Exclude<AssignmentViolation, "sum-mismatch">, string>> = {
   "unknown-target": "Assign damage only to the units in this Combat.",
   "invalid-amount": "Damage must be a whole number of 0 or more.",
   "lethal-first": "Assign lethal damage to one unit before damaging another.",

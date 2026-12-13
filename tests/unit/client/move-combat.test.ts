@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { cardInstanceId, projectState, type IntentInput } from "@/lib/sim/engine";
+import { cardInstanceId, projectState, type IntentInput, type Location } from "@/lib/sim/engine";
 import {
   assignmentProblem,
+  buildTableView,
   combatAssignmentOf,
   createScenarioController,
   groupMoveDestinations,
@@ -13,7 +14,7 @@ import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 
 const bf1 = cardInstanceId("bf-1");
 const bf2 = cardInstanceId("bf-2");
-const move = (unitIds: string[], destination: IntentInput & { type: "standardMove" }["destination"]) =>
+const move = (unitIds: string[], destination: Location) =>
   ({ type: "standardMove", seat: "p1", unitIds, destination }) as const;
 
 const INTENTS: IntentInput[] = [
@@ -44,10 +45,16 @@ describe("group moves from the legal intents", () => {
 
   it("moveIntentFor builds the standardMove of the group, or null when it is not legal", () => {
     expect(
-      moveIntentFor(INTENTS, "p1", ["b", "a"].map(cardInstanceId), { kind: "battlefield", id: bf1 }),
+      moveIntentFor(INTENTS, "p1", ["b", "a"].map(cardInstanceId), {
+        kind: "battlefield",
+        id: bf1,
+      }),
     ).toEqual(move(["b", "a"], { kind: "battlefield", id: bf1 }));
     expect(
-      moveIntentFor(INTENTS, "p1", ["a", "b"].map(cardInstanceId), { kind: "battlefield", id: bf2 }),
+      moveIntentFor(INTENTS, "p1", ["a", "b"].map(cardInstanceId), {
+        kind: "battlefield",
+        id: bf2,
+      }),
     ).toBeNull();
     expect(moveIntentFor(INTENTS, "p1", [], { kind: "battlefield", id: bf1 })).toBeNull();
   });
@@ -62,7 +69,9 @@ describe("group moves from the legal intents", () => {
     const intent = moveIntentFor(intents, "p1", units, target!)!;
     expect(controller.dispatch(intent)).toEqual({ ok: true });
     const state = controller.getState();
-    const bf = state.battlefields.find((b) => target!.kind === "battlefield" && b.card === target!.id)!;
+    const bf = state.battlefields.find(
+      (b) => target!.kind === "battlefield" && b.card === target!.id,
+    )!;
     expect([...bf.units].sort()).toEqual([...units].sort());
   });
 
@@ -90,7 +99,10 @@ describe("showdownSummary", () => {
     const intents = controller.legalIntents("p1");
     const [unit] = movableUnits(intents);
     const occupied = controller.getState().battlefields.find((bf) => bf.units.length > 0)!;
-    const intent = moveIntentFor(intents, "p1", [unit!], { kind: "battlefield", id: occupied.card })!;
+    const intent = moveIntentFor(intents, "p1", [unit!], {
+      kind: "battlefield",
+      id: occupied.card,
+    })!;
     expect(controller.dispatch(intent).ok).toBe(true);
 
     expect(showdownSummary(controller.getView("p1"), DECK_DEFS, "p1")).toEqual({
@@ -129,7 +141,9 @@ describe("combat damage assignment", () => {
     expect(pending!.targets.map((t) => t.lethalRemaining)).toEqual([2, 2]);
     // The other seat does not see the options: nothing to assign there.
     expect(combatAssignmentOf(controller.getView("p2").pendingDecision)).toBeNull();
-    expect(combatAssignmentOf(projectState(controller.getState(), "p2").pendingDecision)).toBeNull();
+    expect(
+      combatAssignmentOf(projectState(controller.getState(), "p2").pendingDecision),
+    ).toBeNull();
   });
 
   it("assignmentProblem explains an illegal assignment with the validator's reason", () => {
@@ -146,9 +160,9 @@ describe("combat damage assignment", () => {
     expect(assignmentProblem(5, targets, { x: 1, y: 4 })).toBe(
       "Every unit needs lethal damage before any unit takes more.",
     );
-    expect(assignmentProblem(1, [{ id: "z", lethalRemaining: null, priority: 0 }, ...targets], { z: 1 })).toBe(
-      "A unit that can't be dealt damage only takes damage left over after lethal.",
-    );
+    expect(
+      assignmentProblem(1, [{ id: "z", lethalRemaining: null, priority: 0 }, ...targets], { z: 1 }),
+    ).toBe("A unit that can't be dealt damage only takes damage left over after lethal.");
     expect(
       assignmentProblem(
         2,
@@ -187,5 +201,19 @@ describe("combat damage assignment", () => {
     expect(state.showdown).toBeNull();
     expect(state.pendingDecision).toBeNull();
     expect(state.cards[first!.id as never]).toBeUndefined();
+  });
+});
+
+describe("table view of a Showdown", () => {
+  it("the contested battlefield says who attacks, who defends and who holds Focus", () => {
+    const controller = createScenarioController("assign-damage");
+    const table = buildTableView(controller.getView("p1"), DECK_DEFS, "p1");
+    const [contested] = table.battlefields.filter((bf) => bf.showdown !== null);
+    expect(contested).toMatchObject({
+      status: "contested",
+      showdown: "Combat",
+      showdownDetail: "Attacker: You · Defender: Opponent · Focus: None",
+    });
+    expect(table.battlefields.filter((bf) => bf.showdownDetail !== null)).toHaveLength(1);
   });
 });

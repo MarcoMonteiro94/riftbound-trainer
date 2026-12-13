@@ -12,7 +12,9 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import type { GamePhase, GameState, Seat } from "@/lib/sim/engine";
-import { useMatchController, useView } from "@/lib/sim/client/react";
+import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
+import { ASSIGN_COMBAT_DAMAGE } from "@/lib/sim/engine";
+import { CombatDamagePanel } from "@/components/table/CombatDamagePanel";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import { ChainPanel } from "@/components/table/ChainPanel";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
@@ -60,7 +62,7 @@ export function MatchTable({ sourceLabel, onRematch, onNewGame }: MatchTableProp
         </div>
         <aside className={styles.panel} aria-label="Match panel" data-area="panel">
           <ChainPanel seat={seat} viewer={viewer} onSeatChange={setSeat} defs={DECK_DEFS} />
-          <PanelSection title="Decision">No decision pending.</PanelSection>
+          <DecisionSection seat={seat} />
           <PanelSection title="Turn log" grow>
             No events yet.
           </PanelSection>
@@ -86,6 +88,20 @@ function MatchHeader({ sourceLabel, status }: { sourceLabel: string; status: str
       <span className={styles.source}>{sourceLabel}</span>
       <ConcedeControl />
     </header>
+  );
+}
+
+/** The pending decision: the Combat Damage assignment (#120) has its own panel. */
+function DecisionSection({ seat }: { seat: Seat }) {
+  const decision = usePendingDecision(seat);
+  if (decision?.kind !== ASSIGN_COMBAT_DAMAGE) {
+    return <PanelSection title="Decision">No decision pending.</PanelSection>;
+  }
+  return (
+    <section className={styles.panelSection} aria-label="Decision">
+      <h2 className={styles.panelTitle}>Decision</h2>
+      <CombatDamagePanel seat={seat} defs={DECK_DEFS} />
+    </section>
   );
 }
 
