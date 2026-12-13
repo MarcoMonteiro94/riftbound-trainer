@@ -68,7 +68,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/scripts/validate.ts`: checagens semânticas que o Zod não expressa (bindings etc.).
 - `src/lib/sim/scripts/cards/`: um módulo por carta; `index.ts` monta `CARD_SCRIPTS`; guia em `src/lib/sim/scripts/cards/README.md`.
 - `src/lib/sim/cards/data/catalog.json`: snapshot da Riftcodex (não edite à mão; `pnpm cards:import`).
-- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque, a cópia do Reflection (446) ainda não existe.
+- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para copiar os traços de uma unidade (446).
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
 - `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).

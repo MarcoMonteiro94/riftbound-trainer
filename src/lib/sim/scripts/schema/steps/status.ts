@@ -20,7 +20,7 @@ import { boundRefSchema, nameSchema } from "../primitives";
  * step ↔ ability ↔ keyword cycle of the schemas is still being evaluated.
  */
 
-const objectRefSchema = z.union([
+export const objectRefSchema = z.union([
   z.literal("self"),
   boundRefSchema,
   z.lazy(() => objectFilterSchema),

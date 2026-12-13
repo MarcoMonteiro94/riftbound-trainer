@@ -556,6 +556,7 @@ function placeCreated(
       applyContested(draft, index, controller);
     }
   }
+  draft.cards[card]!.controller = controller;
   markCleanup(draft, "boardChange");
   return card;
 }

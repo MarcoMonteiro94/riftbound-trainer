@@ -7,6 +7,7 @@ import {
   type CardDefinition,
   type CardInstanceId,
 } from "@/lib/sim/engine";
+import { MIRROR_IMAGE } from "@/lib/sim/scripts/cards/mirror-image";
 import { scenario } from "./harness";
 
 const spell = (id: string): CardDefinition => ({
@@ -466,4 +467,88 @@ describe("'when a unit dies' for a token created and killed in the same resoluti
       hashState(createAndKill({ event: "unitKilled", filter: { type: "unit" } }).state);
     expect(run()).toBe(run());
   });
+});
+
+it("plays a ready Reflection and copies the chosen unit's printed traits without copying its status", () => {
+  const game = scenario(
+    { p1: { hand: ["spell"] }, p2: { base: ["model"] } },
+    {
+      ...TOKEN_DEFINITIONS,
+      spell: { ...spell("spell"), name: "Mirror Image" },
+      model: {
+        ...spell("model"),
+        type: "unit",
+        might: 4,
+        tags: ["Shurima"],
+        abilities: [
+          {
+            kind: "triggered",
+            id: "play",
+            trigger: { event: "cardPlayed", filter: { self: true } },
+            effect: { kind: "gainXp", amount: 1 },
+          },
+        ],
+        keywords: [{ id: "ganking" }],
+      },
+    },
+    [MIRROR_IMAGE],
+  );
+  const model = game.state.players.p2.base[0]!;
+  game.edit((draft) => {
+    draft.cards[model]!.exhausted = true;
+    draft.cards[model]!.damage = 2;
+  });
+  const { events } = resolveSpell(game);
+  const copy = game.state.players.p1.base[0]!;
+  expect(game.state.cards[copy]).toMatchObject({
+    defId: "model",
+    owner: "p1",
+    controller: "p1",
+    exhausted: false,
+    damage: 0,
+    token: true,
+  });
+  expect(keywordsOf(game.state, game.defs, copy)).toEqual(
+    expect.arrayContaining([{ id: "ganking" }, { id: "temporary" }]),
+  );
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      kind: "cardPlayed",
+      card: copy,
+      defId: "token:Reflection",
+    }),
+  );
+  expect(game.state.chain.items).toHaveLength(0);
+  assertConservation(game.state);
+});
+
+it("copies a Reflection's copied definition while leaving behind its granted keywords", () => {
+  const game = withSpell({
+    kind: "sequence",
+    steps: [
+      { kind: "createToken", token: "Mech", count: 1, location: "base", bind: "original" },
+      {
+        kind: "createToken",
+        token: "Reflection",
+        count: 1,
+        location: "base",
+        copyFrom: { bound: "original" },
+        bind: "firstCopy",
+        keywords: [{ id: "temporary" }],
+      },
+      {
+        kind: "createToken",
+        token: "Reflection",
+        count: 1,
+        location: "base",
+        copyFrom: { bound: "firstCopy" },
+      },
+    ],
+  });
+  resolveSpell(game);
+  const [, first, second] = game.state.players.p1.base;
+  game.expectZone("p1", "base", ["token:Mech", "token:Mech", "token:Mech"]);
+  expect(keywordsOf(game.state, game.defs, first!)).toContainEqual({ id: "temporary" });
+  expect(keywordsOf(game.state, game.defs, second!)).not.toContainEqual({ id: "temporary" });
+  assertConservation(game.state);
 });

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PLAYABLE_TOKEN_NAMES, cardInstanceId } from "@/lib/sim/engine";
 import { amountSchema } from "../amount";
 import { keywordInstanceSchema } from "../keyword";
+import { objectRefSchema } from "./status";
 import { nameSchema } from "../primitives";
 
 const instruction = {
@@ -14,6 +15,7 @@ const instruction = {
     z.strictObject({ kind: z.literal("battlefield"), id: nameSchema.transform(cardInstanceId) }),
   ]),
   exhausted: z.boolean().optional(),
+  copyFrom: objectRefSchema.optional(),
   keywords: z.array(keywordInstanceSchema).optional(),
 };
 

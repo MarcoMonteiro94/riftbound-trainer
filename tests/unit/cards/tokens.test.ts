@@ -18,7 +18,7 @@ import {
 import { PLAYABLE_TOKEN_NAMES, tokenDefinitionId } from "@/lib/sim/engine/dsl/token";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 
-it("defines every named token referenced in the catalog except Reflection, which requires copying", () => {
+it("defines every named token referenced in the catalog", () => {
   const references = new Map<string, string>();
   for (const { rulesText } of getCardCatalog()) {
     for (const line of rulesText) {
@@ -43,7 +43,6 @@ it("defines every named token referenced in the catalog except Reflection, which
   ]);
   const byName = new Map(Object.values(TOKEN_DEFINITIONS).map((def) => [def.name, def]));
   for (const [name, type] of references) {
-    if (name === "Reflection") continue;
     expect(byName.get(name), `Missing or incorrect definition for ${name}`).toMatchObject({ type });
   }
 });
@@ -113,7 +112,6 @@ describe("the hand-written tags of the tokens (#199)", () => {
   // The catalog has no print for these tokens (the Riftcodex lists only Recruit, Sprite and
   // Gold), so their tags come from the texts that name them as a tag.
   it.each([
-    ["Sand Soldier", /Your Sand Soldiers have \[Weaponmaster\]/],
     ["Mech", /Your Mechs have \[Shield\]/],
     ["Bird", /among your units — Bird, Cat, Dog, and Poro/],
   ])("%s has the tag the catalog texts address it by", (name, evidence) => {
@@ -129,10 +127,8 @@ describe("the hand-written tags of the tokens (#199)", () => {
     expect(byName("Sprite").tags).toEqual(["Fae"]);
   });
 
-  // "Tentacle unit tokens from Bilgewater": no card addresses the Tentacle by a tag, and the
-  // print is unavailable, so the one tag it surely has is its own name. "Bilgewater" is the
-  // region of the card that plays it, which a Recruit-style token does not take (Recruit: ["Recruit"]).
-  it("Tentacle has its own name as its only tag", () => {
-    expect(byName("Tentacle").tags).toEqual(["Tentacle"]);
+  it("uses the regional tags specified by Core Rules 187.3 and 187.10", () => {
+    expect(byName("Sand Soldier").tags).toEqual(["Shurima"]);
+    expect(byName("Tentacle").tags).toEqual(["Bilgewater"]);
   });
 });

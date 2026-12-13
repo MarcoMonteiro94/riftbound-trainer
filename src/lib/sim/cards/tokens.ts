@@ -4,7 +4,7 @@
  * from the texts that play them (the catalog has no print). The keywords an effect
  * names ("with [Deflect]", "with [Temporary]" on a Sprite aside) are not part of the
  * definition: the `keywords` of `playToken` grants them (184.3). Shadow Clone carries
- * the attack ability its text spells out. The Reflection copy (446) waits for its own issue.
+ * the attack ability its text spells out. Reflection gains its copied traits through the token step.
  */
 import type { CardDefinition, CardDefinitionMap } from "../engine";
 import { tokenDefinitionId, type PlayableTokenName } from "../engine/dsl/token";
@@ -14,7 +14,7 @@ type Characteristics = Pick<CardDefinition, "type" | "tags" | "might" | "keyword
 const characteristics = {
   Recruit: { type: "unit", might: 1, tags: ["Recruit"] },
   Sprite: { type: "unit", might: 3, tags: ["Fae"], keywords: [{ id: "temporary" }] },
-  "Sand Soldier": { type: "unit", might: 2, tags: ["Sand Soldier"] },
+  "Sand Soldier": { type: "unit", might: 2, tags: ["Shurima"] },
   Mech: { type: "unit", might: 3, tags: ["Mech"] },
   Gold: {
     type: "gear",
@@ -30,7 +30,8 @@ const characteristics = {
     ],
   },
   Bird: { type: "unit", might: 1, tags: ["Bird"] },
-  Tentacle: { type: "unit", might: 1, tags: ["Tentacle"] },
+  Tentacle: { type: "unit", might: 1, tags: ["Bilgewater"] },
+  Reflection: { type: "unit", might: 0, tags: [] },
   "Shadow Clone": {
     type: "unit",
     might: 0,

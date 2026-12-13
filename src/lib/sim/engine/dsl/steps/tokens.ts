@@ -8,7 +8,8 @@ import { locateCard, mintInstanceId } from "../../zones";
 import type { Amount } from "../amount";
 import { evaluateAmount } from "../evaluate";
 import type { StepEnv, StepHandler } from "../interpreter";
-import { grantTokenKeywords, tokenDefinitionId } from "../token";
+import { boardObjects, type ObjectRef } from "./status";
+import { copyUnitTraits, grantTokenKeywords, tokenDefinitionId } from "../token";
 import type { KeywordInstance } from "../keyword";
 
 interface TokenInstruction {
@@ -16,6 +17,7 @@ interface TokenInstruction {
   readonly count: Amount;
   readonly location: Location | "base" | "here";
   readonly exhausted?: boolean;
+  readonly copyFrom?: ObjectRef;
   readonly keywords?: readonly KeywordInstance[];
 }
 
@@ -70,6 +72,8 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
       return { did: false };
     }
 
+    const models = step.copyFrom === undefined ? [] : boardObjects(state, step.copyFrom, env);
+    const model = models.length === 1 ? models[0] : undefined;
     const exhausted = step.exhausted ?? def.type === "unit";
     const created: CardInstanceId[] = [];
     for (let i = 0; i < count; i += 1) {
@@ -97,6 +101,7 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
             location,
             exhausted,
             keywords: step.keywords ?? [],
+            ...(model === undefined ? {} : { copyFrom: model }),
           } as unknown as ChainItemPayload,
         });
       } else {
@@ -120,8 +125,11 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
           delete draft.cards[id];
           continue;
         }
-        grantTokenKeywords(draft, id, step.keywords ?? [], env.ctx);
-        created.push(id);
+        const placed = entered.cards[0];
+        if (placed === undefined || !draft.cards[placed]) continue;
+        copyUnitTraits(draft, placed, model, env.ctx);
+        grantTokenKeywords(draft, placed, step.keywords ?? [], env.ctx);
+        created.push(placed);
       }
     }
     return { did: step.kind === "createToken" ? created.length > 0 : count > 0, value: created };

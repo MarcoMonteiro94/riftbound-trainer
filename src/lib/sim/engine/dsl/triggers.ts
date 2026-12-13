@@ -525,7 +525,7 @@ function withinLimit(
  * records the uses of limited abilities (`markAbilityUsed`).
  */
 export function collectTriggers(
-  state: GameState,
+  after: GameState,
   events: readonly GameEvent[],
   defs: CardDefinitionMap,
   options: CollectOptions = {},
@@ -554,6 +554,13 @@ export function collectTriggers(
   };
   for (const event of events) {
     if (UNTRIGGERABLE_EVENTS.has(event.kind)) continue;
+    // A token can become a copy after it was played. Play Effects see the
+    // definition it had at play time, including when matching other sources.
+    const played = event.kind === "cardPlayed" ? after.cards[event.card] : undefined;
+    const state =
+      event.kind === "cardPlayed" && played?.token && played.defId !== event.defId
+        ? { ...after, cards: { ...after.cards, [event.card]: { ...played, defId: event.defId } } }
+        : after;
     const lookBack = lookBackOf(event, before);
     for (const source of sourcesFor(event, state, defs, lookBack)) {
       const instance = source.state.cards[source.id]!;
