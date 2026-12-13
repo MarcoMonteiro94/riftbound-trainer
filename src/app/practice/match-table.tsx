@@ -22,6 +22,7 @@ import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider } from "@/components/table/pick-interaction";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { ChainPanel } from "@/components/table/ChainPanel";
+import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
 import {
   DEFAULT_HOT_SEAT_PREFS,
@@ -67,6 +68,8 @@ export interface MatchTableProps {
   /** The hot-seat preferences, kept by the caller across restarts; local state otherwise. */
   readonly prefs?: HotSeatPrefs;
   readonly onPrefsChange?: (prefs: HotSeatPrefs) => void;
+  /** Undo/redo buttons and shortcuts; false outside practice mode (F7 online). Default true. */
+  readonly undoEnabled?: boolean;
 }
 
 /**
@@ -100,6 +103,7 @@ export function MatchTable({
   onDecksChange,
   prefs: controlledPrefs,
   onPrefsChange,
+  undoEnabled = true,
 }: MatchTableProps) {
   const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
   const prefs = controlledPrefs ?? localPrefs;
@@ -133,6 +137,7 @@ export function MatchTable({
           status={matchStatus(view, seat)}
           seat={seat}
           logOpen={logOpen}
+          undoEnabled={undoEnabled}
           onToggleLog={() => setLogOpen((open) => !open)}
         />
         {bot && <BotStatus viewer={seat} bot={botSeat} />}
@@ -197,12 +202,14 @@ function MatchHeader({
   status,
   seat,
   logOpen,
+  undoEnabled,
   onToggleLog,
 }: {
   sourceLabel: string;
   status: string;
   seat: Seat;
   logOpen: boolean;
+  undoEnabled: boolean;
   onToggleLog: () => void;
 }) {
   return (
@@ -221,6 +228,7 @@ function MatchHeader({
       <span className={styles.seat} data-testid="active-seat">
         {SEAT_NAMES[seat]}
       </span>
+      <UndoRedoControls enabled={undoEnabled} />
       <button
         type="button"
         className={styles.logToggle}
