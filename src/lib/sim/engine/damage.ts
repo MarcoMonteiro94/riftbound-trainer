@@ -34,12 +34,13 @@
  * it does not need them together.
  */
 
-import { castDraft, type Draft } from "immer";
+import { castDraft, current, isDraft, type Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
 import { allEffects, type EffectProvider } from "./layers";
 import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
 import type {
+  BoardPlace,
   CardDefinitionMap,
   CardInstanceId,
   DamageInfo,
@@ -48,7 +49,7 @@ import type {
   KillCause,
   Seat,
 } from "./types";
-import { moveAttachmentsWith, moveCard } from "./zones";
+import { locateCard, moveAttachmentsWith, moveCard } from "./zones";
 
 /* ---------------------------------------------------------------- */
 /*  Deal                                                            */
@@ -357,6 +358,7 @@ export function executeKill(
     throw new InternalEngineError(`executeKill: a death hook moved ${death.unit}`);
   }
   const owner = draft.cards[death.unit]!.owner;
+  const lookBack = tokenLookBack(draft, death.unit);
   // The event goes out on arrival, before a token ceases to exist there (186.1).
   const trashId = moveCard(
     draft,
@@ -364,10 +366,33 @@ export function executeKill(
     { zone: "trash", seat: owner },
     {
       ...(events ? { events } : {}),
-      onArrival: (id) => events?.push({ kind: "unitKilled", owner, trashId: id, ...death }),
+      onArrival: (id) =>
+        events?.push({ kind: "unitKilled", owner, trashId: id, ...death, ...lookBack }),
     },
   );
   return [trashId];
+}
+
+/**
+ * What a dying token was on the board (`unitKilled.lookBack`): it does not
+ * outlive its death, so a state from before the resolution may not hold it
+ * at all. Nothing for a card, which keeps existing in the Trash.
+ */
+function tokenLookBack(
+  draft: Draft<GameState>,
+  unit: CardInstanceId,
+): {
+  readonly lookBack: NonNullable<Extract<GameEvent, { kind: "unitKilled" }>["lookBack"]>;
+} | null {
+  const instance = draft.cards[unit]!;
+  const where = locateCard(draft as GameState, unit);
+  if (!instance.token || where === null) return null;
+  let place: BoardPlace;
+  if (where.zone === "base") place = { zone: "base", seat: where.seat };
+  else if (where.zone === "battlefield") {
+    place = { zone: "battlefield", battlefield: where.battlefield, slot: where.slot };
+  } else return null;
+  return { lookBack: { card: isDraft(instance) ? current(instance) : instance, where: place } };
 }
 
 /**

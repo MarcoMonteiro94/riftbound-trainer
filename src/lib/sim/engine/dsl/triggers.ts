@@ -51,7 +51,7 @@
  * trigger without its event (383.4.g).
  */
 
-import type { Draft } from "immer";
+import { castDraft, produce, type Draft } from "immer";
 import { pushPending, removeFromChain, type ChainContext, type EngineRules } from "../chain";
 import { askDecision } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
@@ -140,6 +140,25 @@ const LEAVES_BOARD: ReadonlySet<GameEvent["kind"]> = new Set([
 function atBattlefield(state: GameState, battlefield: CardInstanceId): CardInstanceId[] {
   const bf = state.battlefields.find((candidate) => candidate.card === battlefield);
   return bf ? [...bf.units, bf.card] : [battlefield];
+}
+
+/**
+ * The state a look-back (383.2.c.3) of `event` reads: `before`, plus a token
+ * that was created and died within the same resolution, which `before` never
+ * held and no later state keeps (186.1). Its `lookBack` puts it back where it
+ * was. `before` itself when the event has nothing to add.
+ */
+function lookBackOf(event: GameEvent, before: GameState | undefined): GameState | undefined {
+  if (before === undefined || event.kind !== "unitKilled" || event.lookBack === undefined) {
+    return before;
+  }
+  const { card, where } = event.lookBack;
+  if (Object.hasOwn(before.cards, card.id)) return before;
+  return produce(before, (draft) => {
+    draft.cards[card.id] = castDraft(card);
+    if (where.zone === "base") draft.players[where.seat].base.push(card.id);
+    else draft.battlefields[where.battlefield]![where.slot].push(card.id);
+  });
 }
 
 /** The objects `event` concerns, which a trigger's `filter` and `role` look at. */
@@ -535,7 +554,8 @@ export function collectTriggers(
   };
   for (const event of events) {
     if (UNTRIGGERABLE_EVENTS.has(event.kind)) continue;
-    for (const source of sourcesFor(event, state, defs, before)) {
+    const lookBack = lookBackOf(event, before);
+    for (const source of sourcesFor(event, state, defs, lookBack)) {
       const instance = source.state.cards[source.id]!;
       const where = locateCard(source.state, source.id);
       if (where?.zone === "facedown" || isInactive(source.state, source.id)) continue;
@@ -573,7 +593,7 @@ export function collectTriggers(
           continue;
         }
         if (!withinLimit(ability, source, controller, state, counted)) continue;
-        if (!triggersOn(ability, source, controller, event, state, evalCtx, before)) continue;
+        if (!triggersOn(ability, source, controller, event, state, evalCtx, lookBack)) continue;
         if (ability.limit !== undefined) {
           const key = `${source.id}:${ability.id}`;
           counted.set(key, (counted.get(key) ?? 0) + 1);
@@ -595,7 +615,8 @@ export function collectTriggers(
       const evalCtx = delayedEvalContext(delayed, defs, rules);
       const source: Source = { id: delayed.sourceId, state };
       const { ability } = delayed;
-      if (!triggersOn(ability, source, delayed.controller, event, state, evalCtx, before)) continue;
+      if (!triggersOn(ability, source, delayed.controller, event, state, evalCtx, lookBack))
+        continue;
       counted.set(delayed.id, 1);
       found.push({
         controller: delayed.controller,

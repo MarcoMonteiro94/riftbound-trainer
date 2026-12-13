@@ -1,9 +1,8 @@
 /** Create a token directly at a Location (440), or queue a token to be played (420). */
-import { applyContested } from "../../battlefields";
 import { pushPending } from "../../chain";
-import { markCleanup } from "../../cleanup";
 import { InternalEngineError } from "../../errors";
 import { PLAY_GEAR, PLAY_UNIT } from "../../play";
+import { perform } from "../../replacement";
 import type { CardInstanceId, ChainItemPayload, GameState, Location } from "../../types";
 import { locateCard, mintInstanceId } from "../../zones";
 import type { Amount } from "../amount";
@@ -101,20 +100,31 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
           } as unknown as ChainItemPayload,
         });
       } else {
-        if (index < 0) {
-          draft.players[controller].base.push(id);
-        } else if (def.type === "unit") {
-          draft.battlefields[index]!.units.push(id);
-          applyContested(draft, index, controller);
-        } else {
-          draft.battlefields[index]!.gear.push(id);
+        // 440.2: created straight at its Location, through the same `enterBoard`
+        // (replacements apply, 367) with no zone to leave.
+        const entered = perform(
+          draft,
+          {
+            kind: "enterBoard",
+            card: id,
+            created: true,
+            location,
+            exhausted,
+            controller,
+            permanent: def.type === "unit" ? "unit" : "gear",
+          },
+          env.ctx,
+        ).find(({ event }) => event.kind === "enterBoard" && event.card === id);
+        if (entered === undefined) {
+          // Replaced by something that stops it: it was never on the board, so it is gone.
+          delete draft.cards[id];
+          continue;
         }
         grantTokenKeywords(draft, id, step.keywords ?? [], env.ctx);
-        markCleanup(draft, "boardChange");
         created.push(id);
       }
     }
-    return { did: count > 0, value: created };
+    return { did: step.kind === "createToken" ? created.length > 0 : count > 0, value: created };
   },
 };
 

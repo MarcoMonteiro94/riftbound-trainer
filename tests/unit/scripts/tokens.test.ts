@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { TOKEN_DEFINITIONS } from "@/lib/sim/cards/tokens";
 import {
   assertConservation,
@@ -219,4 +219,251 @@ it("'when a unit dies' still sees a dead token: its trigger goes on the chain (1
   const [triggered] = game.state.chain.items;
   expect(triggered).toMatchObject({ kind: "ability", origin: "triggered" });
   expect(game.state.cards[triggered!.sourceId!]).toMatchObject({ defId: "watcher" });
+});
+
+/** A gear in p1's Base with a replacement ability for `enterBoard`, and a spell that runs `effect`. */
+function withEntryReplacement(
+  ability: Record<string, unknown>,
+  effect: Record<string, unknown>,
+  scripts: Record<string, unknown> = {},
+) {
+  const watcher: CardDefinition = { ...spell("watcher"), type: "gear" };
+  return scenario(
+    {
+      p1: { hand: ["spell"], mainDeck: ["spell"], base: ["watcher"] },
+      p2: { mainDeck: ["spell"] },
+    },
+    { ...TOKEN_DEFINITIONS, spell: spell("spell"), watcher },
+    [
+      { name: "spell", abilities: [], effect },
+      {
+        name: "watcher",
+        abilities: [{ id: "entry", kind: "replacement", ...ability }],
+        ...scripts,
+      },
+    ],
+  );
+}
+
+const tokensOf = (game: ReturnType<typeof withSpell>) =>
+  Object.values(game.state.cards).filter(({ token }) => token);
+
+describe("a replacement of enterBoard applies to createToken (#199, 440.2, 367)", () => {
+  const ENTER_EXHAUSTED = {
+    event: "enterBoard",
+    filter: { type: "unit", controller: "friendly" },
+    mode: "as",
+    replaceWith: [{ kind: "modifyEntry", exhausted: true }],
+  };
+  const createRecruit = (extra = {}) => ({
+    kind: "createToken",
+    token: "Recruit",
+    count: 1,
+    location: "base",
+    ...extra,
+  });
+
+  it("changes how the created token enters: 'friendly units enter exhausted'", () => {
+    const game = withEntryReplacement(ENTER_EXHAUSTED, createRecruit({ exhausted: false }));
+    resolveSpell(game);
+    const [recruit] = tokensOf(game);
+    expect(recruit).toMatchObject({ defId: "token:Recruit", exhausted: true, controller: "p1" });
+    expect(game.state.players.p1.base).toContain(recruit!.id);
+    assertConservation(game.state);
+  });
+
+  it("does not touch a token its filter does not match", () => {
+    const game = withEntryReplacement(
+      { ...ENTER_EXHAUSTED, filter: { type: "unit", controller: "enemy" } },
+      createRecruit({ exhausted: false }),
+    );
+    resolveSpell(game);
+    expect(tokensOf(game)).toEqual([expect.objectContaining({ exhausted: false })]);
+  });
+
+  it("applies to each token of a count, one at a time", () => {
+    const game = withEntryReplacement(
+      ENTER_EXHAUSTED,
+      createRecruit({ count: 3, exhausted: false }),
+    );
+    resolveSpell(game);
+    expect(tokensOf(game)).toHaveLength(3);
+    expect(tokensOf(game).every(({ exhausted }) => exhausted)).toBe(true);
+  });
+
+  it("applies to a gear token too, with its own filter", () => {
+    const game = withEntryReplacement(
+      { ...ENTER_EXHAUSTED, filter: { type: "gear" } },
+      { kind: "createToken", token: "Gold", count: 1, location: "base" },
+    );
+    resolveSpell(game);
+    expect(tokensOf(game)).toEqual([
+      expect.objectContaining({ defId: "token:Gold", exhausted: true }),
+    ]);
+  });
+
+  it("an 'instead' replacement stops the token from being created: nothing is left behind", () => {
+    const game = withEntryReplacement(
+      { event: "enterBoard", filter: { type: "unit" }, mode: "instead", replaceWith: "skip" },
+      createRecruit({ count: 2 }),
+    );
+    const before = game.state.nextInstance;
+    resolveSpell(game);
+    expect(tokensOf(game)).toHaveLength(0);
+    expect(
+      Object.keys(game.state.cards).every((id) => game.state.cards[id as CardInstanceId]),
+    ).toBe(true);
+    expect(game.state.nextInstance).toBeGreaterThanOrEqual(before);
+    assertConservation(game.state);
+  });
+
+  it("the steps of an 'as' replacement run once the token has entered", () => {
+    const game = withEntryReplacement(
+      {
+        ...ENTER_EXHAUSTED,
+        replaceWith: [
+          { kind: "modifyEntry", exhausted: true },
+          { kind: "draw", amount: 1 },
+        ],
+      },
+      createRecruit(),
+    );
+    const hand = game.state.players.p1.hand.length;
+    resolveSpell(game);
+    // The spell left the hand (-1) and the replacement drew a card (+1).
+    expect(game.state.players.p1.hand).toHaveLength(hand);
+    expect(tokensOf(game)).toHaveLength(1);
+  });
+
+  it("is deterministic: the same game gives the same state", () => {
+    const run = () => {
+      const game = withEntryReplacement(
+        ENTER_EXHAUSTED,
+        createRecruit({ count: 2, exhausted: false }),
+      );
+      resolveSpell(game);
+      return hashState(game.state);
+    };
+    expect(run()).toBe(run());
+  });
+});
+
+describe("'when a unit dies' for a token created and killed in the same resolution (#199, 383.2.c.3)", () => {
+  /** p1's spell creates a Sprite in the Base and kills it at once; a watcher gear listens. */
+  function createAndKill(trigger: Record<string, unknown>) {
+    const watcher: CardDefinition = { ...spell("watcher"), type: "gear" };
+    const game = scenario(
+      {
+        p1: { hand: ["spell"], mainDeck: ["spell"], base: ["watcher"] },
+        p2: { mainDeck: ["spell"] },
+      },
+      { ...TOKEN_DEFINITIONS, spell: spell("spell"), watcher },
+      [
+        {
+          name: "spell",
+          abilities: [],
+          effect: {
+            kind: "sequence",
+            steps: [
+              { kind: "createToken", token: "Sprite", count: 1, location: "base", bind: "made" },
+              { kind: "kill", target: { bound: "made" } },
+            ],
+          },
+        },
+        {
+          name: "watcher",
+          abilities: [
+            { id: "dies", kind: "triggered", trigger, effect: { kind: "draw", amount: 1 } },
+          ],
+        },
+      ],
+    );
+    resolveSpell(game);
+    return game;
+  }
+  const triggered = (game: ReturnType<typeof createAndKill>) =>
+    game.state.chain.items.filter(({ origin }) => origin === "triggered");
+
+  it("the token is gone and ceased to exist", () => {
+    const game = createAndKill({ event: "unitKilled" });
+    expect(Object.values(game.state.cards).some(({ token }) => token)).toBe(false);
+    assertConservation(game.state);
+  });
+
+  it("triggers a watcher with no filter", () => {
+    expect(triggered(createAndKill({ event: "unitKilled" }))).toHaveLength(1);
+  });
+
+  it("triggers a watcher whose filter reads the dead token: 'a friendly unit' and 'a Fae'", () => {
+    expect(
+      triggered(
+        createAndKill({ event: "unitKilled", filter: { type: "unit", controller: "friendly" } }),
+      ),
+    ).toHaveLength(1);
+    expect(
+      triggered(createAndKill({ event: "unitKilled", filter: { type: "unit", tags: ["Fae"] } })),
+    ).toHaveLength(1);
+  });
+
+  it("does not trigger a watcher whose filter the dead token does not match", () => {
+    expect(
+      triggered(
+        createAndKill({ event: "unitKilled", filter: { type: "unit", controller: "enemy" } }),
+      ),
+    ).toHaveLength(0);
+    expect(
+      triggered(createAndKill({ event: "unitKilled", filter: { type: "unit", tags: ["Mech"] } })),
+    ).toHaveLength(0);
+    expect(triggered(createAndKill({ event: "unitKilled", player: "opponent" }))).toHaveLength(0);
+  });
+
+  it("triggers the token's own 'when I die' too", () => {
+    const watcher: CardDefinition = { ...spell("watcher"), type: "gear" };
+    const game = scenario(
+      {
+        p1: { hand: ["spell"], mainDeck: ["spell"] },
+        p2: { mainDeck: ["spell"] },
+      },
+      {
+        ...TOKEN_DEFINITIONS,
+        spell: spell("spell"),
+        watcher,
+        "token:Sprite": {
+          ...TOKEN_DEFINITIONS["token:Sprite"]!,
+          abilities: [
+            {
+              id: "dies",
+              kind: "triggered",
+              trigger: { event: "unitKilled", filter: { self: true } },
+              effect: { kind: "draw", amount: 1 },
+            },
+          ],
+        },
+      },
+      [
+        {
+          name: "spell",
+          abilities: [],
+          effect: {
+            kind: "sequence",
+            steps: [
+              { kind: "createToken", token: "Sprite", count: 1, location: "base", bind: "made" },
+              { kind: "kill", target: { bound: "made" } },
+            ],
+          },
+        },
+      ],
+    );
+    resolveSpell(game);
+    const [item, ...rest] = triggered(game);
+    expect(rest).toHaveLength(0);
+    // Its source is the token that no longer exists: the item still resolves.
+    expect(game.state.cards[item!.sourceId!]).toBeUndefined();
+  });
+
+  it("is deterministic", () => {
+    const run = () =>
+      hashState(createAndKill({ event: "unitKilled", filter: { type: "unit" } }).state);
+    expect(run()).toBe(run());
+  });
 });

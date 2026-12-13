@@ -3,8 +3,8 @@
  * Recruit, Sprite and Gold copy the Riftcodex prints; the others are written by hand
  * from the texts that play them (the catalog has no print). The keywords an effect
  * names ("with [Deflect]", "with [Temporary]" on a Sprite aside) are not part of the
- * definition: the `keywords` of `playToken` grants them (184.3). Shadow Clone's attack
- * ability and the Reflection copy (446) wait for their own issues.
+ * definition: the `keywords` of `playToken` grants them (184.3). Shadow Clone carries
+ * the attack ability its text spells out. The Reflection copy (446) waits for its own issue.
  */
 import type { CardDefinition, CardDefinitionMap } from "../engine";
 import { tokenDefinitionId, type PlayableTokenName } from "../engine/dsl/token";
@@ -31,7 +31,42 @@ const characteristics = {
   },
   Bird: { type: "unit", might: 1, tags: ["Bird"] },
   Tentacle: { type: "unit", might: 1, tags: ["Tentacle"] },
-  "Shadow Clone": { type: "unit", might: 0, tags: [] },
+  "Shadow Clone": {
+    type: "unit",
+    might: 0,
+    tags: [],
+    // "When I attack, you may banish a unit from your trash. If you do, give me [Assault 4] this turn."
+    abilities: [
+      {
+        id: "attack",
+        kind: "triggered",
+        trigger: { event: "combatStarted", role: "attacker", filter: { self: true } },
+        effect: {
+          kind: "sequence",
+          steps: [
+            {
+              kind: "may",
+              step: {
+                kind: "banish",
+                target: { type: "unit", zone: "trash", controller: "friendly" },
+                amount: 1,
+              },
+            },
+            {
+              kind: "ifYouDid",
+              then: {
+                kind: "grantKeyword",
+                target: "self",
+                keyword: "assault",
+                value: 4,
+                duration: "thisTurn",
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
   Brush: { type: "battlefield", tags: [] },
   "Baron Pit": { type: "battlefield", tags: [] },
 } as const satisfies Record<PlayableTokenName | "Brush" | "Baron Pit", Characteristics>;
@@ -44,3 +79,12 @@ export const TOKEN_DEFINITIONS: CardDefinitionMap = Object.freeze(
     }),
   ),
 );
+
+/**
+ * `defs` plus the token definitions: the map a real match runs with (the
+ * engine looks a token up like any card, and a token is no deck entry). An
+ * entry of `defs` is never replaced.
+ */
+export function withTokenDefinitions(defs: CardDefinitionMap): CardDefinitionMap {
+  return { ...TOKEN_DEFINITIONS, ...defs };
+}

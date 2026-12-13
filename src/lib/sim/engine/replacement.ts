@@ -45,7 +45,7 @@
  */
 
 import type { Draft } from "immer";
-import { placeUnit } from "./battlefields";
+import { applyContested, placeUnit } from "./battlefields";
 import { markCleanup } from "./cleanup";
 import {
   printedReplacements,
@@ -72,7 +72,7 @@ import {
   type Seat,
   type DelayedInstanceDuration,
 } from "./types";
-import { moveCard } from "./zones";
+import { locateCard, moveCard } from "./zones";
 
 /* ---------------------------------------------------------------- */
 /*  Events and effects                                              */
@@ -149,10 +149,15 @@ export type ReplaceableEvent =
       readonly cause: MoveCause;
     }
   | { readonly kind: "reveal"; readonly card: CardInstanceId; readonly seat: Seat }
-  /** `card` enters the board at `location`, exhausted or ready. */
+  /**
+   * `card` enters the board at `location`, exhausted or ready. `created`: a
+   * token an effect just created (440.2): it has no zone yet, so it is placed
+   * rather than moved.
+   */
   | {
       readonly kind: "enterBoard";
       readonly card: CardInstanceId;
+      readonly created?: true;
       readonly exhausted: boolean;
       readonly controller?: Seat;
       readonly permanent?: "unit" | "gear";
@@ -496,7 +501,9 @@ function execute(
       const controller = event.controller ?? draft.cards[event.card]!.controller;
       const location = event.location;
       let placed: CardInstanceId;
-      if (event.permanent === "gear") {
+      if (event.created) {
+        placed = placeCreated(draft, event.card, location, controller, event.permanent === "gear");
+      } else if (event.permanent === "gear") {
         const index =
           location.kind === "battlefield"
             ? draft.battlefields.findIndex((bf) => bf.card === location.id)
@@ -520,6 +527,37 @@ function execute(
       return { event, cards: [placed] };
     }
   }
+}
+
+/**
+ * 440.2: a token an effect created enters its Location straight from nowhere.
+ * Same placement as `moveCard` into the Base or a battlefield, with no zone to
+ * leave; a unit makes the battlefield Contested (`placeUnit`).
+ */
+function placeCreated(
+  draft: Draft<GameState>,
+  card: CardInstanceId,
+  location: Location,
+  controller: Seat,
+  gear: boolean,
+): CardInstanceId {
+  if (locateCard(draft as GameState, card) !== null) {
+    throw new InternalEngineError(`Token ${card} is already somewhere: it was not just created`);
+  }
+  if (location.kind === "base") {
+    draft.players[controller].base.push(card);
+  } else {
+    const index = draft.battlefields.findIndex((bf) => bf.card === location.id);
+    if (index < 0) throw new InternalEngineError(`No battlefield ${location.id}`);
+    if (gear) {
+      draft.battlefields[index]!.gear.push(card);
+    } else {
+      draft.battlefields[index]!.units.push(card);
+      applyContested(draft, index, controller);
+    }
+  }
+  markCleanup(draft, "boardChange");
+  return card;
 }
 
 /** Move up to `count` cards from the top of the Main Deck; fewer when it runs out. */

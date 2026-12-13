@@ -210,6 +210,15 @@ export type Location =
   | { readonly kind: "base"; readonly seat: Seat }
   | { readonly kind: "battlefield"; readonly id: CardInstanceId };
 
+/** Where a permanent sat on the board: a Base, or a unit or gear slot of a battlefield (by index). */
+export type BoardPlace =
+  | { readonly zone: "base"; readonly seat: Seat }
+  | {
+      readonly zone: "battlefield";
+      readonly battlefield: number;
+      readonly slot: "units" | "gear";
+    };
+
 /**
  * One battlefield of the Battlefield Zone (107.2, 170) with its Facedown Zone
  * (107.3) and its control (190).
@@ -1033,6 +1042,13 @@ export type GameEvent =
        * `attributedTo` is the first. Absent otherwise.
        */
       readonly attributedToAll?: readonly CardInstanceId[];
+      /**
+       * Only for a token, which ceases to exist as it arrives in the Trash
+       * (186.1): what it was on the board right before it died, so a trigger
+       * that looks back (383.2.c.3) can read it even when it was created in
+       * the same resolution and no earlier state ever held it.
+       */
+      readonly lookBack?: { readonly card: CardInstance; readonly where: BoardPlace };
     }
   /** Cleanup step 4 (323.5): `seat` lost control of `battlefield`. */
   | {
