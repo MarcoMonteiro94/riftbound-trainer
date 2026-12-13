@@ -44,6 +44,7 @@ Turno, chain e combate
 
 - `turn.ts`: máquina de estados do turno; `cleanup.ts`: Cleanups e Tasks.
 - `chain.ts`, `play.ts`, `costs.ts`, `payment.ts`, `finalize.ts`: Chain/Priority, jogar cartas, custos e pagamento.
+- `hide.ts`: Hide e Hidden (811): paga [A] e põe a carta na Facedown Zone; jogar dela (ignorando o custo base) é do `playCard`.
 - `runes.ts`, `rune-abilities.ts`: runas, Rune Pool, habilidades Add.
 - `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
 - `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.

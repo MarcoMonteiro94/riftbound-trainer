@@ -10,6 +10,7 @@ import { decisionKind } from "./decisions";
 import { paidCostOf } from "./decision-kinds";
 import { drawCards, recycle } from "./deck";
 import { activateAbility } from "./dsl/activated";
+import { hide } from "./hide";
 import { playCard, playTiming } from "./play";
 import { winGame } from "./points";
 import { activateRuneAbility } from "./rune-abilities";
@@ -234,6 +235,7 @@ export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   passPriority,
   passFocus,
   playCard,
+  hide,
   activateAbility,
   decide,
   standardMove,

@@ -15,7 +15,7 @@
  * and only Actions and Reactions may be played (308.1.a, 347).
  *
  * Pure and deterministic, with a fixed order: decide, mulligan, startGame,
- * passPriority or passFocus or endTurn, playCard, activateRune, standardMove,
+ * passPriority or passFocus or endTurn, playCard, hide, activateRune, standardMove,
  * concede. A `playCard` carries one payment: the canonical one of
  * `canonicalPayment`, not every combination of runes. A `standardMove` moves
  * one ready unit to one Destination, plus one canonical group per
@@ -30,7 +30,8 @@ import { MAX_MULLIGAN } from "./config";
 import { decisionKind } from "./decisions";
 import { paidCostOf } from "./decision-kinds";
 import type { IntentInput } from "./intents";
-import { timingOf } from "./keywords";
+import { hasKeyword, timingOf } from "./keywords";
+import { HIDE_COST } from "./hide";
 import { prospectiveCost } from "./play";
 import { canonicalPayment, runesOf } from "./payment";
 import { activeEffects } from "./dsl/passives";
@@ -135,7 +136,11 @@ function priorityCandidates(
   const zones = state.players[seat];
   // The active effects, computed once for every card's Locations (355.2.b).
   let effects: ContinuousEffect[] | undefined;
-  for (const cardId of [...zones.hand, ...zones.championZone]) {
+  // 811.1.b: a Hidden card in a Facedown Zone of a battlefield the seat controls is played from there.
+  const facedown = state.battlefields.flatMap((bf) =>
+    bf.facedown !== null && state.cards[bf.facedown]?.controller === seat ? [bf.facedown] : [],
+  );
+  for (const cardId of [...zones.hand, ...zones.championZone, ...facedown]) {
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
     const timing = timingOf(state, defs, cardId, rules.effectProviders);
@@ -169,6 +174,8 @@ function priorityCandidates(
     }
   }
 
+  candidates.push(...hideCandidates(state, seat, defs, rules));
+
   for (const rune of runesOf(state, seat, defs)) {
     if (!rune.exhausted)
       candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "exhaust" });
@@ -176,6 +183,37 @@ function priorityCandidates(
   }
   candidates.push(...standardMoveCandidates(state, seat, defs));
   return candidates;
+}
+
+/**
+ * 811.1.a: each Hidden card of the hand and Champion Zone at each battlefield
+ * the Turn Player controls with an empty Facedown Zone, with the canonical
+ * payment of [A]. Only the Turn Player in an Open State may hide.
+ */
+function hideCandidates(
+  state: GameState,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): IntentInput[] {
+  if (state.turn.turnPlayer !== seat || state.chain.items.length > 0) return [];
+  const targets = state.battlefields.filter((bf) => bf.controller === seat && bf.facedown === null);
+  if (targets.length === 0) return [];
+  const payWith = canonicalPayment(state, seat, HIDE_COST, defs);
+  if (payWith === null) return [];
+  const pay = payWith.length > 0 ? { payWith } : {};
+  const zones = state.players[seat];
+  return [...zones.hand, ...zones.championZone]
+    .filter((cardId) => hasKeyword(state, defs, cardId, "hidden", rules.effectProviders))
+    .flatMap((cardId) =>
+      targets.map((bf): IntentInput => ({
+        type: "hide",
+        seat,
+        cardId,
+        battlefieldId: bf.card,
+        ...pay,
+      })),
+    );
 }
 
 /**

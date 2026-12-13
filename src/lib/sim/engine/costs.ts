@@ -394,6 +394,10 @@ export function totalCost(
     modifiers: [],
   };
   applyBaseModifications(work, mine);
+  if (item.payload.ignoreBase === true) {
+    // 811.1.b: "ignoring its base cost" (356.1.b.1): the base cost goes, the additional costs stay (356.1.b.3).
+    apply(work, { energy: 0, power: [] }, "ignore", "356.1.b.1", item.sourceId ?? null);
+  }
   applyAdditionalCosts(work, mine, choices.optionalPaid ?? [], deflectCosts(state, item, context));
   applyIncreases(work, mine);
   applyDiscounts(work, mine);

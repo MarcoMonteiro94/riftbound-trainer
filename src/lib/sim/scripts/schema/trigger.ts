@@ -26,6 +26,7 @@ const GAME_EVENT_KINDS = [
   "unitKilled",
   "battlefieldControlLost",
   "recalled",
+  "cardHidden",
   "hiddenRemoved",
   "pointsGained",
   "pointsLost",

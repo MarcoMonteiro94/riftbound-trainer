@@ -190,6 +190,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "combatDamageAssigned":
     case "combatEnded":
     case "finalPointDenied":
+    case "cardHidden":
     case "hiddenRemoved":
       return [event.battlefield];
     default:
@@ -225,6 +226,8 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
     case "countersChanged":
     case "becameEmpowered":
       return event.by;
+    case "cardHidden":
+      return event.seat;
     case "hiddenRemoved":
       return event.owner;
     case "showdownStarted":
