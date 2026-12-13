@@ -10,10 +10,11 @@ import {
   type IntentInput,
   type Location,
   type PlayLocation,
+  type Seat,
 } from "@/lib/sim/engine";
 
 export type PlayCardInput = Extract<IntentInput, { type: "playCard" }>;
-type StandardMoveInput = Extract<IntentInput, { type: "standardMove" }>;
+export type StandardMoveInput = Extract<IntentInput, { type: "standardMove" }>;
 
 const isPlay = (intent: IntentInput): intent is PlayCardInput => intent.type === "playCard";
 const isMove = (intent: IntentInput): intent is StandardMoveInput => intent.type === "standardMove";
@@ -101,4 +102,43 @@ export function moveDestinationsFor(
           : [],
       ),
   );
+}
+
+const locationOf = (location: Location) => locationKey(location);
+
+/**
+ * The destinations every unit of `unitIds` may Standard Move to, in the order
+ * of the first unit's: a group goes to one Destination, each unit from its own
+ * Origin (144.3), so a destination is legal for the group when it is legal for
+ * each unit. Empty for an empty group.
+ */
+export function groupMoveDestinations(
+  intents: readonly IntentInput[],
+  unitIds: readonly CardInstanceId[],
+): Location[] {
+  const [first, ...rest] = unitIds;
+  if (first === undefined) return [];
+  const others = rest.map(
+    (unit) => new Set(moveDestinationsFor(intents, unit).map((location) => locationOf(location))),
+  );
+  return moveDestinationsFor(intents, first).filter((location) =>
+    others.every((keys) => keys.has(locationOf(location))),
+  );
+}
+
+/**
+ * The `standardMove` that moves `unitIds` to `destination`, or null when
+ * `groupMoveDestinations` does not offer it. The engine still checks it on
+ * dispatch.
+ */
+export function moveIntentFor(
+  intents: readonly IntentInput[],
+  seat: Seat,
+  unitIds: readonly CardInstanceId[],
+  destination: Location,
+): StandardMoveInput | null {
+  const legal = groupMoveDestinations(intents, unitIds).some(
+    (location) => locationOf(location) === locationOf(destination),
+  );
+  return legal ? { type: "standardMove", seat, unitIds: [...unitIds], destination } : null;
 }
