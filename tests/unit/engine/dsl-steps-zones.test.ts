@@ -8,7 +8,9 @@ import {
   DEFAULT_RULES,
   drawCards,
   locateCard,
+  moveCard,
   projectState,
+  resolveHandles,
   runSteps,
   STEP_HANDLERS,
   ZONE_STEP_HANDLERS,
@@ -53,7 +55,12 @@ function decide(state: GameState, answer: unknown): { state: GameState; events: 
   const decision = state.pendingDecision!;
   const applied = applyIntent(
     state,
-    { type: "decide", seat: decision.seat, decisionId: decision.id, answer },
+    resolveHandles(state, decision.seat, {
+      type: "decide",
+      seat: decision.seat,
+      decisionId: decision.id,
+      answer,
+    }),
     DEFS,
     DEFAULT_RULES,
   );
@@ -379,6 +386,49 @@ describe("reveal, look (425)", () => {
     });
   });
 
+  it("look exposes only the seen top card to its viewer and preserves the opponent view", () => {
+    const before = makeState();
+    const { state } = start([{ kind: "look", amount: 1 }]);
+    const own = projectState(state, "p1");
+    expect(own.cards[id("c1")]?.defId).toBe("unit");
+    expect(own.players.p1.mainDeck).toContain(id("c1"));
+    expect(own.cards[id("c2")]).toBeUndefined();
+    expect(projectState(state, "p2")).toEqual(projectState(before, "p2"));
+    expect(() => assertConservation(own)).not.toThrow();
+    const intent = { type: "decide", seat: "p1", decisionId: "test", answer: ["c1"] } as const;
+    expect(resolveHandles(state, "p1", intent)).toEqual(intent);
+    expect(() => resolveHandles(state, "p2", intent)).toThrow("Unknown card reference");
+  });
+
+  it("keeps observations per player and clears them when a hidden card gets a new id", () => {
+    const { state } = start([{ kind: "look", amount: 1 }]);
+    const both = produce(state, (draft) => {
+      runSteps(
+        draft,
+        { ...FRAME, controller: "p2" },
+        [{ kind: "look", who: "opponent", amount: 1 }],
+        { defs: DEFS, rules: DEFAULT_RULES, events: [] },
+      );
+    });
+    for (const seat of ["p1", "p2"] as const) {
+      expect(projectState(both, seat).cards[id("c1")]?.defId).toBe("unit");
+      expect(projectState(both, seat).cards[id("c2")]).toBeUndefined();
+    }
+    let renewed = id("");
+    const moved = produce(both, (draft) => {
+      renewed = moveCard(draft, id("c1"), { zone: "hand", seat: "p1" });
+    });
+    expect(renewed).not.toBe(id("c1"));
+    expect(moved.cards[renewed]?.seenBy).toBeUndefined();
+    expect(projectState(moved, "p2").cards[renewed]).toBeUndefined();
+    const recycled = produce(moved, (draft) => {
+      renewed = moveCard(draft, renewed, { zone: "mainDeck", seat: "p1", position: "top" });
+    });
+    for (const seat of ["p1", "p2"] as const) {
+      expect(projectState(recycled, seat).cards[renewed]).toBeUndefined();
+    }
+  });
+
   it("look binds the top cards for later steps; its event carries no ids", () => {
     const { state, result } = start([
       { kind: "look", amount: 2, bind: "seen" },
@@ -389,6 +439,10 @@ describe("reveal, look (425)", () => {
     expect(result.suspended!.options).toEqual(["c1", "c2"]);
     const opponent = JSON.stringify(projectState(state, "p2"));
     expect(opponent).not.toMatch(/"c1"|"c2"/);
+    const own = projectState(state, "p1");
+    const after = decide(state, [own.pendingDecision!.options[0]]).state;
+    expect(after.pendingDecision).toBeNull();
+    expect(after.players.p1.banishment).toHaveLength(1);
   });
 });
 
@@ -416,12 +470,17 @@ describe("predict (437)", () => {
 
   it("predict 2 recycling one: it goes to the bottom as a new object, the other stays on top", () => {
     const { state } = start([{ kind: "predict", amount: 2, bind: "gone" }], setup);
-    const { state: after, events } = decide(state, ["c1"]);
+    const own = projectState(state, "p1");
+    expect(own.pendingDecision!.options).toEqual(["c1", "c2"]);
+    const { state: after, events } = decide(state, [own.pendingDecision!.options[0]]);
+    expect(projectState(after, "p1").cards[id("c2")]?.defId).toBe("unit");
     expect(after.pendingDecision).toBeNull();
     const deck = after.players.p1.mainDeck;
     expect(deck.slice(0, 3)).toEqual([id("c2"), id("c20"), id("c21")]);
     expect(deck).toHaveLength(4);
     expect(deck[3]).not.toBe(id("c1"));
+    expect(after.cards[deck[3]!]!.seenBy).toBeUndefined();
+    expect(projectState(after, "p1").cards[deck[3]!]).toBeUndefined();
     expect(locateCard(after, deck[3]!)).toEqual({ zone: "mainDeck", seat: "p1" });
     expect(events).toContainEqual({ kind: "predicted", seat: "p1", count: 2, recycled: 1 });
   });

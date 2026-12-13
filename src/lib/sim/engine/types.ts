@@ -111,6 +111,8 @@ export type CardDefinitionMap = Readonly<Record<string, CardDefinition>>;
 export interface CardInstance {
   readonly id: CardInstanceId;
   readonly defId: string;
+  /** Players allowed to see this object in a hidden zone; reset with its id (124). */
+  readonly seenBy?: readonly Seat[];
   readonly owner: Seat;
   readonly controller: Seat;
   readonly exhausted: boolean;

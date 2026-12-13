@@ -11,16 +11,15 @@
  * from the Main Deck through `perform(takeFromMainDeck)`, so the Burn Out
  * rule (432) and future replacements see them on one path.
  *
- * Privacy: `look` and `predict` keep the cards in the Main Deck, which the
- * projection hides from both players (108.4.e). The choices they ask name the
- * cards only in the decision's options, which the opponent's projection
- * replaces with `null`s; their events carry counts, never ids. Showing the
- * cards to the deciding player in its own projection (and resolving its
- * answer, `resolveHandles`) needs a "seen by" set in the projection: not done
- * here (the projection's Phase 3 note on cards revealed by effects).
+ * Privacy: `look` records the viewer on the cards; `predict` grants the same
+ * access through its chooseObjects request. The projection exposes only those
+ * objects to that viewer and strips the grants themselves. Opponent options
+ * remain nulls; the events carry counts, never ids. A move renews the object
+ * and clears its observations (124).
  */
 
 import type { Draft } from "immer";
+import { markSeen } from "../../zones";
 import { isOnBoard } from "../../damage";
 import { drawCards, recycleInOrder } from "../../deck";
 import { InternalEngineError } from "../../errors";
@@ -474,6 +473,7 @@ const reveal: StepHandler<RevealStep> = {
 const look: StepHandler<LookStep> = {
   run: (draft, step, env) => {
     const { seat, cards } = topOf(draft, step, env);
+    markSeen(draft, cards, env.frame.controller);
     if (cards.length > 0) {
       env.ctx.events.push({
         kind: "looked",

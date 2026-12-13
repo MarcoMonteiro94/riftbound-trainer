@@ -1,3 +1,4 @@
+import { produce } from "immer";
 import { describe, expect, it } from "vitest";
 import {
   assertConservation,
@@ -412,5 +413,30 @@ describe("resolveHandles", () => {
     const state = richState();
     const intent = { type: "concede", seat: "p2", expectedSeq: 0 } as const;
     expect(resolveHandles(state, "p2", intent)).toEqual(intent);
+  });
+});
+
+describe("private observations in partially hidden zones", () => {
+  it("hides the observation metadata and positions while preserving counts and valid references", () => {
+    const before = richState();
+    const seen = before.players.p1.mainDeck[1]!;
+    const hidden = before.players.p1.mainDeck[0]!;
+    const state = produce(before, (draft) => {
+      draft.cards[seen]!.seenBy = ["p1"];
+      draft.cards[draft.battlefields[0]!.units[0]!]!.seenBy = ["p2"];
+    });
+    const own = projectState(state, "p1");
+    expect(own.players.p1.mainDeck[0]).toBe(seen);
+    expect(own.players.p1.mainDeck).toHaveLength(before.players.p1.mainDeck.length);
+    expect(own.cards[seen]?.defId).toBe(before.cards[seen]!.defId);
+    expect(JSON.stringify(own)).not.toContain("seenBy");
+    expect(projectState(state, "p2")).toEqual(projectState(before, "p2"));
+    const permuted = produce(state, (draft) => {
+      draft.players.p1.mainDeck.reverse();
+    });
+    expect(projectState(permuted, "p1")).toEqual(own);
+    expect(() => assertConservation(own)).not.toThrow();
+    const intent = { type: "decide", seat: "p1", decisionId: "test", answer: [hidden] } as const;
+    expect(() => resolveHandles(state, "p1", intent)).toThrow("Unknown card reference");
   });
 });

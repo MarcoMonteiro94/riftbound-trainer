@@ -23,6 +23,7 @@
 
 import type { Draft } from "immer";
 import { z } from "zod";
+import { locateCard, markSeen } from "./zones";
 import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
 import { cardInstanceIdSchema } from "./intents";
@@ -129,6 +130,25 @@ export function requestDecision(
   draft.nextInstance += 1;
   const decision: PendingDecision = { id, seat, kind, options: [...options], params, resume };
   handler.validate?.(decision);
+  // Choosing among the top of one's own deck grants sight of those cards (look,
+  // predict). Only the decider's own decks: an option in an opponent's hand or
+  // Facedown Zone, or an opponent's deck not looked at, is never revealed by
+  // being offered. Recorded before auto-answering so either path keeps it.
+  if (kind === "chooseObjects") {
+    markSeen(
+      draft,
+      options.filter((option): option is CardInstanceId => {
+        if (typeof option !== "string" || !Object.hasOwn(draft.cards, option)) return false;
+        const location = locateCard(draft as GameState, option as CardInstanceId);
+        return (
+          location !== null &&
+          (location.zone === "mainDeck" || location.zone === "runeDeck") &&
+          location.seat === seat
+        );
+      }),
+      seat,
+    );
+  }
 
   // No useless click: with one legal answer the engine answers on its own.
   const sole = handler.soleAnswer

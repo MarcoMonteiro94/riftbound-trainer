@@ -12,6 +12,7 @@ import {
   legalIntents,
   MAX_DECISION_CANDIDATES,
   projectState,
+  resolveHandles,
   type CleanupStep,
   type DecisionContinuation,
   type DecisionRequest,
@@ -349,6 +350,36 @@ describe("chooseNumber", () => {
 /* ---------------------------------------------------------------- */
 /*  Privacy (128, 107.3.f)                                          */
 /* ---------------------------------------------------------------- */
+
+describe("projection of chooseObjects over the top of a deck", () => {
+  it("lets only the deciding player see and answer the offered cards after serialization", () => {
+    const state = ask({ kind: "chooseObjects", options: ["c1", "c2"], min: 1, max: 1 });
+    const copy = JSON.parse(JSON.stringify(state)) as GameState;
+    const own = projectState(copy, "p1");
+    expect(own.pendingDecision!.options).toEqual(["c1", "c2"]);
+    expect(own.cards[id("c1")]?.defId).toBe("unit");
+    const opponent = projectState(copy, "p2");
+    expect(opponent.pendingDecision!.options).toEqual([null, null]);
+    expect(opponent.players.p1.mainDeck).toEqual(["?p1:mainDeck:0", "?p1:mainDeck:1"]);
+    expect(JSON.stringify(opponent)).not.toMatch(/"c1"|"c2"|seenBy/);
+    const intent = decide(copy, [own.pendingDecision!.options[0]]);
+    expect(() => resolveHandles(copy, "p2", intent)).toThrow("Unknown card reference");
+    const after = applyIntent(copy, resolveHandles(copy, "p1", intent), DEFS, RULES).state;
+    expect(after.pendingDecision).toBeNull();
+    expect(after.players.p1.points).toBe(1);
+    expect(projectState(after, "p1").cards[id("c1")]?.defId).toBe("unit");
+  });
+  it("never reveals an opponent's hidden cards just by offering them", () => {
+    const state = ask(
+      { kind: "chooseObjects", options: ["c1", "c3", "c30"], min: 1, max: 1 },
+      "p2",
+    );
+    for (const card of ["c1", "c3", "c30"]) expect(state.cards[id(card)]?.seenBy).toBeUndefined();
+    const theirs = projectState(state, "p2");
+    expect(JSON.stringify(theirs)).not.toMatch(/"c1"|"c3"|"c30"/);
+    expect(projectState(state, "p1").pendingDecision!.options).toEqual([null, null, null]);
+  });
+});
 
 describe("projection of a chooseObjects over hand cards", () => {
   const request: DecisionRequest = {

@@ -119,6 +119,20 @@ export function locateCard(state: GameState, id: CardInstanceId): CardLocation |
   return null;
 }
 
+/** Remember a private observation until this object leaves its hidden zone (124). */
+export function markSeen(
+  draft: Draft<GameState>,
+  ids: readonly CardInstanceId[],
+  seat: Seat,
+): void {
+  for (const id of ids) {
+    const location = locateCard(draft as GameState, id);
+    if (!location || !HIDDEN_ZONES.has(location.zone)) continue;
+    const seen = (draft.cards[id]!.seenBy ??= []);
+    if (!seen.includes(seat)) seen.push(seat);
+  }
+}
+
 function removeFrom(list: CardInstanceId[], id: CardInstanceId): void {
   const index = list.indexOf(id);
   if (index >= 0) list.splice(index, 1);
