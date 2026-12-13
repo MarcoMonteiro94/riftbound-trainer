@@ -23,6 +23,12 @@ export interface TriggerCondition {
   /** Conquer and Hold Triggers (383.4.c–d): how a `scored` event Scored. */
   readonly method?: "conquer" | "hold";
   /**
+   * "… here": the battlefield the event names (a Score, a Showdown, a Combat)
+   * is the source's Location, or the source itself when it is a battlefield.
+   * An event that names no battlefield never matches.
+   */
+  readonly here?: true;
+  /**
    * The moment of the turn a `phaseStarted` or `stepStarted` names: "at the
    * end of turn" is the Ending Step (317.1.a, `step: "ending"`), "at the start
    * of the Beginning Phase" its Beginning Step (315.2.a.1).

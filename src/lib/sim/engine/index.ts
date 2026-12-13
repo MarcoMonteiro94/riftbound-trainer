@@ -25,6 +25,7 @@ export * from "./scoring";
 export * from "./chain";
 export * from "./turn";
 export * from "./query";
+export * from "./locations";
 export * from "./battlefields";
 export * from "./movement";
 export * from "./standard-move";

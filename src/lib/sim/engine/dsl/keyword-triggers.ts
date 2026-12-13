@@ -1,6 +1,6 @@
 /**
- * The keywords that trigger outside Combat: Deathknell (808), Vision (817)
- * and Temporary (816). Each instance becomes a synthetic `TriggeredAbility`
+ * The keywords that trigger outside Combat: Deathknell (808), Vision (817),
+ * Temporary (816) and Deploy's Hold trigger (830). Each instance becomes a synthetic `TriggeredAbility`
  * (`derivedAbilities`), with no script of its own on the card:
  *
  * - Deathknell: "When I die, [Effect]" (808.1.c); the [Effect] is the
@@ -17,8 +17,11 @@
  *   Phase, before scoring, kill this" (816.1.b). It triggers on the
  *   `stepStarted` of its controller's Beginning Step, before the Scoring Step
  *   (315.2); it is redundant (816.2), so granted twice it triggers once.
+ * - Deploy: "When an opponent holds here, kill this" (830.1.b), on a `scored`
+ *   Hold of the battlefield the permanent is at. Redundant (830.2). Its other
+ *   parts (where it is played, no recall) are `locations.ts` and the Cleanup.
  *
- * Vision and Temporary join `collectTriggers` (`triggers.ts`) only for the
+ * Vision, Temporary and Deploy join `collectTriggers` (`triggers.ts`) only for the
  * events they name (`KEYWORD_TRIGGER_EVENTS`), so the keywords of every
  * object are not computed on every event.
  *
@@ -87,14 +90,16 @@ export const TRIGGERED_KEYWORDS = [
   "deathknell",
   "vision",
   "temporary",
+  "deploy",
 ] as const satisfies readonly KeywordId[];
 
 type TriggeredKeyword = (typeof TRIGGERED_KEYWORDS)[number];
 
-/** The events whose triggers `collectTriggers` reads from keywords (Vision, Temporary). */
+/** The events whose triggers `collectTriggers` reads from keywords (Vision, Temporary, Deploy). */
 export const KEYWORD_TRIGGER_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
   "cardPlayed",
   "stepStarted",
+  "scored",
 ]);
 
 /** The id of the `index`-th derived ability of `keyword` (stable while the keywords are). */
@@ -139,6 +144,14 @@ function deriveOne(instance: KeywordInstance, id: string): TriggeredAbility {
         trigger: { event: "stepStarted", phase: "beginning", step: "beginning", player: "you" },
         effect: { kind: "killThis" },
       };
+    case "deploy":
+      // 830.1.b: "When an opponent holds here, kill this".
+      return {
+        id,
+        kind: "triggered",
+        trigger: { event: "scored", method: "hold", player: "opponent", here: true },
+        effect: { kind: "killThis" },
+      };
     default:
       throw new InternalEngineError(`[${instance.id}] does not trigger`);
   }
@@ -157,8 +170,8 @@ export function derivedAbilities(keywords: readonly KeywordInstance[]): Triggere
     const keyword = instance.id;
     if (!isTriggeredKeyword(keyword)) continue;
     const index = seen.get(keyword) ?? 0;
-    // 816.2: Temporary is redundant even if a caller did not stack the keywords.
-    if (keyword === "temporary" && index > 0) continue;
+    // 816.2, 830.2: redundant even if a caller did not stack the keywords.
+    if ((keyword === "temporary" || keyword === "deploy") && index > 0) continue;
     seen.set(keyword, index + 1);
     abilities.push(deriveOne(instance, derivedId(keyword, index)));
   }
