@@ -26,6 +26,7 @@ const view = (over: Partial<CardView> = {}): CardView => ({
   owner: "p1",
   controller: "p1",
   imageUrl: ART,
+  rulesText: [],
   label: "Incinerate",
   ...over,
 });
