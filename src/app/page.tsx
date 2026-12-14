@@ -5,15 +5,9 @@ export default function HomePage() {
   return (
     <main>
       <h1>Riftbound Trainer</h1>
-      <p>Simulador e treinador do card game Riftbound.</p>
+      <p>A fan-made simulator and trainer for the Riftbound card game.</p>
       <Link href="/practice" className={styles.cta}>
         Practice match
-      </Link>
-      <Link href="/cards" className={styles.secondary}>
-        Cards
-      </Link>
-      <Link href="/decks" className={styles.secondary}>
-        Decks
       </Link>
     </main>
   );

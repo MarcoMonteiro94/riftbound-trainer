@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { hidesSiteShell, isActivePath, NAV_ITEMS } from "@/components/shell/nav";
+import { normalizeTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/components/shell/theme";
+
+describe("shell navigation", () => {
+  it("offers Play, Cards and Decks in that order", () => {
+    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Play", "Cards", "Decks"]);
+    expect(NAV_ITEMS.map((item) => item.href)).toEqual(["/play", "/cards", "/decks"]);
+  });
+
+  it("marks a route and its sub-routes as active", () => {
+    expect(isActivePath("/cards", "/cards")).toBe(true);
+    expect(isActivePath("/decks/123", "/decks")).toBe(true);
+    expect(isActivePath("/decks-import", "/decks")).toBe(false);
+    expect(isActivePath("/play", "/cards")).toBe(false);
+  });
+
+  it("keeps the global shell off the match table and dev previews", () => {
+    expect(hidesSiteShell("/practice")).toBe(true);
+    expect(hidesSiteShell("/practice/anything")).toBe(true);
+    expect(hidesSiteShell("/dev/table")).toBe(true);
+    expect(hidesSiteShell("/")).toBe(false);
+    expect(hidesSiteShell("/play")).toBe(false);
+    expect(hidesSiteShell("/cards")).toBe(false);
+    expect(hidesSiteShell("/decks/abc")).toBe(false);
+  });
+});
+
+describe("theme preference", () => {
+  it("defaults to dark and accepts only light", () => {
+    expect(normalizeTheme(null)).toBe("dark");
+    expect(normalizeTheme("")).toBe("dark");
+    expect(normalizeTheme("sepia")).toBe("dark");
+    expect(normalizeTheme("light")).toBe("light");
+    expect(normalizeTheme("dark")).toBe("dark");
+  });
+
+  it("stores the preference under one key and restores it before paint", () => {
+    expect(THEME_STORAGE_KEY).toBe("riftbound.theme");
+    expect(THEME_INIT_SCRIPT).toContain(JSON.stringify(THEME_STORAGE_KEY));
+    expect(THEME_INIT_SCRIPT).toContain('setAttribute("data-theme"');
+  });
+});

@@ -38,7 +38,7 @@ export default async function DeckPage({
       <main>
         <div className={styles.empty} role="alert" data-testid="deck-load-error">
           <p className={styles.emptyTitle}>This deck link is not valid.</p>
-          <Link href="/decks">Back to Decks</Link>
+          <Link href="/decks">Deck list</Link>
         </div>
       </main>
     );

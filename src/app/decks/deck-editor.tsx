@@ -186,7 +186,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     <div className={styles.editor}>
       <div className={styles.head}>
         <Link href="/decks" className={styles.back}>
-          ← Decks
+          ← Deck list
         </Link>
         <h1 className={styles.title}>{id ? "Edit deck" : "New deck"}</h1>
       </div>

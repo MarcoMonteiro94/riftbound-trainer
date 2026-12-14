@@ -1,0 +1,62 @@
+/* /play: entry point for starting a match. Tokens only. */
+
+.lead {
+  max-width: 60ch;
+  color: var(--color-text-muted);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: border-color var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .option:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.option:active {
+  background-color: var(--color-tint-pressed);
+}
+
+.optionTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+}
+
+.optionText {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.note {
+  margin-top: var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.note a {
+  color: var(--color-text);
+}

@@ -61,7 +61,7 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
     <div className={styles.page}>
       <div className={styles.head}>
         <Link href="/decks" className={styles.back}>
-          ← Decks
+          ← Deck list
         </Link>
         <h1 className={styles.title}>Import list</h1>
       </div>
