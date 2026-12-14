@@ -12,7 +12,7 @@
  * ## Orçamento
  *
  * O orçamento é em iterações (o engine não lê o relógio). O tempo médio por
- * jogada medido na arena está em `docs/CODEMAP.md` e no PR da #130; ele muda
+ * jogada deve ser medido na arena e registrado no PR da #130; ele muda
  * com o caminho rápido de `legalIntents` (#126), então os orçamentos ficam
  * baixos: o "difícil" tem de responder em menos de 1 s por jogada nos decks
  * sintéticos.
@@ -63,7 +63,10 @@ export interface CreateBotOptions {
   readonly seed: number;
   /**
    * As cartas que podem estar nas zonas ocultas de cada assento
-   * (`poolFromConfig`). Obrigatório em `dificil` e `mestre`.
+   * (`poolFromConfig` somente quando as listas são públicas/conhecidas).
+   * Para o oponente, use apenas a lista conhecida ou um pool de hipóteses;
+   * nunca derive este pool de zonas ocultas do estado real.
+   * Obrigatório em `dificil` e `mestre`.
    */
   readonly pool?: DeterminizePool;
   /** Definições de toda carta do `pool`. Obrigatório em `dificil` e `mestre`. */
