@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+import { act, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatDeckText, getCardCatalog, STARTER_DECKS } from "@/lib/sim/cards";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const push = vi.fn();
+const createDeckAction = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
+vi.mock("@/app/decks/actions", () => ({
+  createDeckAction: (input: unknown) => createDeckAction(input),
+  updateDeckAction: vi.fn(),
+  deleteDeckAction: vi.fn(),
+}));
+
+const { ImportDeck } = await import("@/app/decks/import-deck");
+const { DeckExport } = await import("@/app/decks/deck-export");
+
+let root: Root | null = null;
+let host: HTMLElement;
+
+function render(ui: ReactElement) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root!.render(ui));
+}
+
+const byId = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLElement;
+const button = (name: string) =>
+  [...host.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLButtonElement;
+
+/** React tracks the value setter, so a plain `.value =` would not fire onChange. */
+function type(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!;
+  act(() => {
+    setter.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const paste = (text: string) => type(byId("import-text") as HTMLTextAreaElement, text);
+const nameDeck = (name: string) =>
+  type(host.querySelector('input[placeholder="Name your deck"]') as HTMLInputElement, name);
+const click = (el: HTMLElement) => act(async () => el.click());
+
+const annie = STARTER_DECKS[0]!;
+
+beforeEach(() => {
+  push.mockReset();
+  createDeckAction.mockReset();
+});
+afterEach(() => {
+  act(() => root?.unmount());
+  host.remove();
+  root = null;
+});
+
+describe("ImportDeck", () => {
+  it("starts empty and cannot save", () => {
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    expect(host.querySelector(`[data-testid="import-empty"]`)).not.toBeNull();
+    expect(button("Save deck").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("shows a legal preview for a starter list", () => {
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    paste(formatDeckText(annie));
+    expect(byId("import-status").textContent).toBe("Legal deck");
+    expect(byId("import-legend").textContent).toBe(annie.legend);
+    expect(byId("import-warnings")).toBeNull();
+  });
+
+  it("lists a bad line with its number and still saves the rest", async () => {
+    createDeckAction.mockResolvedValue({ ok: true, value: { deck: { id: "abc" }, issues: [] } });
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    const lines = formatDeckText(annie).split("\n");
+    const at = lines.indexOf("Main Deck:") + 1;
+    lines.splice(at, 0, "2 Definitely Not A Card");
+    paste(lines.join("\n"));
+    const warnings = byId("import-warnings");
+    expect(warnings.textContent).toContain(`Line ${at + 1}`);
+    expect(byId("import-status").textContent).toBe("Legal deck");
+
+    nameDeck("Mine");
+    await click(button("Save deck"));
+    expect(push).toHaveBeenCalledWith("/decks/abc?saved=1");
+    const sent = createDeckAction.mock.calls[0]![0] as { name: string; list: { legend: string } };
+    expect(sent.name).toBe("Mine");
+    expect(sent.list.legend).toBe(annie.legend);
+  });
+
+  it("shows the legality issues of an incomplete list and saves it as a draft", () => {
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    paste(`Legend:\n1 ${annie.legend}\n\nChampion:\n1 ${annie.champion}\n`);
+    expect(byId("import-status").textContent).toMatch(/^Draft · \d+ issues?$/);
+    expect(byId("import-issues").children.length).toBeGreaterThan(0);
+  });
+
+  it("reports a save error and stays on the page", async () => {
+    createDeckAction.mockResolvedValue({ ok: false, error: "Invalid deck data." });
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    paste(formatDeckText(annie));
+    nameDeck("Mine");
+    await click(button("Save deck"));
+    expect(byId("import-error").textContent).toContain("Invalid deck data.");
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("DeckExport", () => {
+  it("copies the list text to the clipboard", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<DeckExport name="Annie" list={annie} />);
+    await click(button("Copy list"));
+    expect(byId("export-status").textContent).toBe("List copied.");
+    expect(writeText).toHaveBeenCalledWith(formatDeckText(annie));
+  });
+
+  it("says so when the clipboard is blocked", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+      configurable: true,
+    });
+    render(<DeckExport name="Annie" list={annie} />);
+    await click(button("Copy list"));
+    expect(byId("export-status").textContent).toContain("Couldn't copy");
+  });
+
+  it("is disabled until the deck has a Legend", () => {
+    render(<DeckExport name="" list={{ ...annie, legend: "", champion: "" }} />);
+    expect(button("Download .txt").getAttribute("aria-disabled")).toBe("true");
+  });
+});

@@ -1,0 +1,230 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import {
+  BATTLEFIELD_COUNT,
+  MIN_MAIN_DECK_SIZE,
+  previewDeckImport,
+  RUNE_COUNT,
+  type CatalogCard,
+} from "@/lib/sim/cards";
+import { createDeckAction } from "./actions";
+import { DECK_NAME_MAX } from "./deck-handlers";
+import styles from "./import-deck.module.css";
+
+export interface ImportDeckProps {
+  readonly catalog: readonly CatalogCard[];
+}
+
+/** Paste a list, see what was read (warnings by line, legality), then save it as a deck. */
+export function ImportDeck({ catalog }: ImportDeckProps) {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const preview = useMemo(() => previewDeckImport(text, catalog), [text, catalog]);
+  const { list, warnings, issues, counts } = preview;
+  const legal = preview.ready && issues.length === 0;
+
+  const saveBlocked = !preview.ready || name.trim() === "" || pending;
+  const saveHint = preview.empty
+    ? "Paste a list to import it."
+    : !preview.ready
+      ? "The list needs a Legend and a Chosen Champion."
+      : name.trim() === ""
+        ? "Name the deck to save."
+        : legal
+          ? null
+          : "It saves as a draft; fix it in the editor.";
+
+  function onSave() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await createDeckAction({ name, list });
+        if (!result.ok) {
+          setError([result.error, ...(result.fieldErrors ?? [])].join(" "));
+          return;
+        }
+        router.push(`/decks/${result.value.deck.id}?saved=1`);
+      } catch {
+        setError("Couldn't save the deck. Try again.");
+      }
+    });
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.head}>
+        <Link href="/decks" className={styles.back}>
+          ← Decks
+        </Link>
+        <h1 className={styles.title}>Import list</h1>
+      </div>
+
+      <div className={styles.layout}>
+        <section className={styles.input} aria-label="Deck list">
+          <label className={styles.field}>
+            <span className={styles.label}>Deck list</span>
+            <textarea
+              className={styles.textarea}
+              data-testid="import-text"
+              value={text}
+              rows={14}
+              spellCheck={false}
+              autoCapitalize="off"
+              placeholder={"Legend:\n1 Annie - Dark Child\n\nMain Deck:\n3 Incinerate\n..."}
+              onChange={(e) => {
+                setText(e.target.value);
+                setError(null);
+              }}
+            />
+          </label>
+          <p className={styles.muted}>
+            One card per line, like “3 Incinerate” or “Incinerate x3”. Sections (Legend, Champion,
+            Main Deck, Runes, Battlefields) are optional.
+          </p>
+        </section>
+
+        <section className={styles.preview} aria-label="Preview" data-testid="import-preview">
+          {preview.empty ? (
+            <div className={styles.empty} data-testid="import-empty">
+              <p className={styles.emptyTitle}>Nothing to preview yet.</p>
+              <p className={styles.muted}>Paste a list and the deck it makes shows up here.</p>
+            </div>
+          ) : (
+            <>
+              <dl className={styles.summary}>
+                <div>
+                  <dt className={styles.label}>Legend</dt>
+                  <dd data-testid="import-legend">{list.legend || "Not found"}</dd>
+                </div>
+                <div>
+                  <dt className={styles.label}>Chosen Champion</dt>
+                  <dd data-testid="import-champion">{list.champion || "Not found"}</dd>
+                </div>
+              </dl>
+              <div className={styles.counters}>
+                <Counter
+                  id="main"
+                  label="Main Deck"
+                  value={counts.main}
+                  target={MIN_MAIN_DECK_SIZE}
+                  met={counts.main >= MIN_MAIN_DECK_SIZE}
+                />
+                <Counter
+                  id="runes"
+                  label="Runes"
+                  value={counts.runes}
+                  target={RUNE_COUNT}
+                  met={counts.runes === RUNE_COUNT}
+                />
+                <Counter
+                  id="battlefields"
+                  label="Battlefields"
+                  value={counts.battlefields}
+                  target={BATTLEFIELD_COUNT}
+                  met={counts.battlefields === BATTLEFIELD_COUNT}
+                />
+              </div>
+              <p
+                className={legal ? styles.statusLegal : styles.statusDraft}
+                data-testid="import-status"
+              >
+                {legal
+                  ? "Legal deck"
+                  : !preview.ready
+                    ? "Draft · needs a Legend and a Chosen Champion"
+                    : `Draft · ${issues.length === 1 ? "1 issue" : `${issues.length} issues`}`}
+              </p>
+
+              {warnings.length > 0 && (
+                <div className={styles.group}>
+                  <h2 className={styles.sectionTitle}>
+                    {warnings.length === 1 ? "1 line skipped" : `${warnings.length} lines skipped`}
+                  </h2>
+                  <ul className={styles.warnings} data-testid="import-warnings">
+                    {warnings.map((w, i) => (
+                      <li key={i} data-line={w.line ?? undefined}>
+                        {w.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {issues.length > 0 && (
+                <div className={styles.group}>
+                  <h2 className={styles.sectionTitle}>Legality</h2>
+                  <ul className={styles.issues} data-testid="import-issues">
+                    {issues.map((issue) => (
+                      <li key={issue.code} data-issue={issue.code}>
+                        {issue.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+
+          <div className={styles.save}>
+            <label className={styles.field}>
+              <span className={styles.label}>Deck name</span>
+              <input
+                className={styles.nameInput}
+                value={name}
+                maxLength={DECK_NAME_MAX}
+                placeholder="Name your deck"
+                readOnly={pending}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(null);
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className={styles.primary}
+              aria-disabled={saveBlocked}
+              onClick={() => {
+                if (!saveBlocked) onSave();
+              }}
+            >
+              {pending ? "Saving…" : "Save deck"}
+            </button>
+            {saveHint && <p className={styles.muted}>{saveHint}</p>}
+            <p
+              role={error ? "alert" : "status"}
+              className={error ? styles.error : styles.muted}
+              data-testid="import-error"
+            >
+              {error}
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Counter(props: {
+  id: string;
+  label: string;
+  value: number;
+  target: number;
+  met: boolean;
+}) {
+  return (
+    <div className={styles.counter} data-met={props.met}>
+      <span className={styles.label}>{props.label}</span>
+      <span className={styles.counterValue} data-testid={`import-counter-${props.id}`}>
+        {props.value}/{props.target}
+      </span>
+    </div>
+  );
+}

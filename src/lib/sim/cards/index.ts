@@ -11,3 +11,4 @@ export * from "./rules-text";
 export * from "./deck-editor";
 export * from "./set-names";
 export * from "./deck-text";
+export * from "./deck-import";

@@ -22,9 +22,14 @@ export default async function DecksPage() {
     <main>
       <div className={styles.head}>
         <h1>Decks</h1>
-        <Link href="/decks/new" className={styles.primary}>
-          New deck
-        </Link>
+        <div className={styles.actions}>
+          <Link href="/decks/import" className={styles.secondary}>
+            Import list
+          </Link>
+          <Link href="/decks/new" className={styles.primary}>
+            New deck
+          </Link>
+        </div>
       </div>
       {decks === null ? (
         <div className={styles.empty} role="alert" data-testid="decks-error">
