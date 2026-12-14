@@ -13,6 +13,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import { DEFS, makeState } from "./fixtures";
+import { buildState } from "./fixtures/build-state";
 
 // Rule 372: when more than one replacement effect applies to the same event,
 // the controller of the object acted on chooses the order. Each pick is a
@@ -104,6 +105,32 @@ describe("order of replacement effects chosen by the affected player (372)", () 
     expect(entered(state, after).exhausted).toBe(false);
   });
 
+  it("asks again among the remaining effects and replays every choice after JSON restore", () => {
+    const { state, defs, play } = twoReplacements();
+    const three: CardDefinitionMap = {
+      ...defs,
+      unit: {
+        ...defs.unit!,
+        abilities: [
+          exhaustOnEntry("first", false),
+          exhaustOnEntry("second", true),
+          exhaustOnEntry("third", false),
+        ],
+      },
+    };
+    const asked = applyIntent(state, play, three).state;
+    expect(asked.pendingDecision?.options).toEqual(["0", "1", "2"]);
+    const next = decide(asked, three, "p1", ["2"]).state;
+    expect(next.pendingDecision?.options).toEqual(["0", "1"]);
+    expect(next.pendingDecision?.id).not.toBe(asked.pendingDecision?.id);
+    const restored = JSON.parse(JSON.stringify(next)) as GameState;
+    const final = decide(next, three, "p1", ["0"]);
+    expect(final.state.pendingDecision).toBeNull();
+    expect(entered(state, final.state).exhausted).toBe(true);
+    expect(decide(restored, three, "p1", ["0"])).toEqual(final);
+    expect(entered(state, decide(next, three, "p1", ["1"]).state).exhausted).toBe(false);
+  });
+
   it("rejects an answer that is not one of the candidates", () => {
     const { state, defs, play } = twoReplacements();
     const asked = applyIntent(state, play, defs).state;
@@ -162,6 +189,20 @@ describe("order of replacement effects chosen by the affected player (372)", () 
 });
 
 describe("who decides the order (372, 372.1, 372.2)", () => {
+  it("uses battlefield control, falling back to the Turn Player when uncontrolled", () => {
+    const state = buildState();
+    const battlefield = state.battlefields.find((field) => field.owner === "p2")!;
+    const event = { kind: "reveal", card: battlefield.card, seat: "p2" } as const;
+    const uncontrolled = produce(state, (draft) => {
+      draft.battlefields.find((field) => field.card === battlefield.card)!.controller = null;
+    });
+    expect(affectedSeat(uncontrolled, event)).toBe("p1");
+    const controlled = produce(uncontrolled, (draft) => {
+      draft.battlefields.find((field) => field.card === battlefield.card)!.controller = "p2";
+    });
+    expect(affectedSeat(controlled, event)).toBe("p2");
+  });
+
   const killOfEnemy = (id: string) =>
     ({
       id,

@@ -395,21 +395,28 @@ function performChain(
  * that is gone) leaves it to the Turn Player.
  */
 export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
+  const controller = (id: CardInstanceId): Seat => {
+    const battlefield = state.battlefields.find((field) => field.card === id);
+    return (
+      (battlefield === undefined ? state.cards[id]?.controller : battlefield.controller) ??
+      state.turn.turnPlayer
+    );
+  };
   switch (event.kind) {
     case "takeFromMainDeck":
     case "burnOut":
     case "gainPoints":
       return event.seat;
     case "enterBoard":
-      return event.controller ?? state.cards[event.card]?.controller ?? state.turn.turnPlayer;
+      return event.controller ?? controller(event.card);
     case "recall":
     case "reveal":
-      return state.cards[event.card]?.controller ?? state.turn.turnPlayer;
+      return controller(event.card);
     case "dealDamage":
-      return state.cards[event.target]?.controller ?? state.turn.turnPlayer;
+      return controller(event.target);
     case "kill":
     case "move":
-      return state.cards[event.unit]?.controller ?? state.turn.turnPlayer;
+      return controller(event.unit);
   }
 }
 
