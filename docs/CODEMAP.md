@@ -75,6 +75,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/cards/deck-text.ts`: lista de deck em texto (`formatDeckText`, `parseDeckText` tolerante, avisos com número de linha; sem legalidade); fixtures em `tests/unit/cards/fixtures/deck-text/` e `tests/unit/cards/fixtures/viktor-deck.json`.
 - `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).
 - `src/lib/sim/ai/bot.ts`: contrato do bot (`BotInput`); `random-bot.ts`: bot aleatório; `play-match.ts`: bot × bot.
+- `src/lib/sim/ai/determinize.ts`: `determinize(view, seat, defs, pool, rng)` sorteia um `GameState` completo coerente com a projeção (handles → cartas do pool; deck próprio embaralhado; Facedown do oponente com Hidden); `poolFromConfig` monta o pool exato. Testes em `tests/unit/ai/determinize.test.ts`.
 - `src/lib/sim/ai/heuristic.ts`: bot guloso com pesos configuráveis; `tools/ai-arena.ts`: arena CLI com decks sintéticos.
 
 ## Client (`src/lib/sim/client/`)
