@@ -56,7 +56,13 @@ export {
   type ShowdownRules,
 } from "./showdown";
 export { REDUCERS, type Reducer, type ReducerContext } from "./reducers";
-export { applyIntent, checkIntent, type ApplyResult, type CheckResult } from "./apply-intent";
+export {
+  applyIntent,
+  checkIntent,
+  type ApplyOptions,
+  type ApplyResult,
+  type CheckResult,
+} from "./apply-intent";
 export * from "./hash";
 export { legalIntents, canonicalPayment } from "./legal-intents";
 export { replay, type ReplayResult } from "./replay";

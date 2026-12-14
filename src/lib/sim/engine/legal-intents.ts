@@ -21,9 +21,16 @@
  * one ready unit to one Destination, plus one canonical group per
  * battlefield: every ready unit in the Base together (144.3), not every
  * subset. Intents never carry `expectedSeq`.
+ *
+ * `options.trusted` (#126) is the fast path for bot searches: each candidate is
+ * confirmed without the Zod parse, the per-candidate conservation check, the
+ * freeze of the dry-run state or the settle after the reducer (see
+ * `ApplyOptions`). The result is exactly the same list in the same order; a
+ * test replays whole matches to check it. The default stays the strict path.
  */
 
-import { checkIntent } from "./apply-intent";
+import { checkIntent, type ApplyOptions } from "./apply-intent";
+import { assertConservation } from "./conservation";
 import type { EngineRules } from "./chain";
 import { DEFAULT_RULES } from "./rules";
 import { MAX_MULLIGAN } from "./config";
@@ -58,10 +65,17 @@ export function legalIntents(
   seat: Seat,
   defs: CardDefinitionMap,
   rules: EngineRules = DEFAULT_RULES,
+  options: ApplyOptions = {},
 ): IntentInput[] {
   if (state.status.kind === "finished") return [];
+  // #126: the candidates are built right here, so the fast path skips the Zod parse, the
+  // conservation check and the freeze of each dry run; the same list, in the same order. The
+  // invariant is checked once, on the state the candidates start from (dev only).
+  if (options.trusted === true && process.env.NODE_ENV !== "production") {
+    assertConservation(state);
+  }
   const concede: IntentInput = { type: "concede", seat };
-  const check = (intent: IntentInput) => checkIntent(state, intent, defs, rules).ok;
+  const check = (intent: IntentInput) => checkIntent(state, intent, defs, rules, options).ok;
   if (state.pendingDecision !== null) {
     return [...decideCandidates(state, seat, defs, rules), concede].filter(check);
   }

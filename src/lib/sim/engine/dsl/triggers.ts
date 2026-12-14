@@ -76,7 +76,8 @@ import {
   type PendingTrigger,
   type Seat,
 } from "../types";
-import { locateCard, type CardLocation } from "../zones";
+import { readable } from "../readable";
+import { locateCard, locatorOf, type CardLocation } from "../zones";
 import type { TriggeredAbility } from "./ability";
 import type { TriggerCondition } from "./trigger";
 import type { KeywordInstance } from "./keyword";
@@ -86,7 +87,7 @@ import type { CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
 import { SHOW_OFF_BINDING } from "./keyword";
-import { KEYWORD_TRIGGER_EVENTS, keywordAbilitiesOf, TRIGGERED_KEYWORDS } from "./keyword-triggers";
+import { derivedAbilities, KEYWORD_TRIGGER_EVENTS, TRIGGERED_KEYWORDS } from "./keyword-triggers";
 import { delayedEvalContext, delayedTriggers, removeDelayed, settleFreshDelayed } from "./delayed";
 import { abilityUses, isInactive, markAbilityUsed } from "./passives";
 import { pushCarriedTrigger } from "./reflexive";
@@ -356,22 +357,31 @@ interface Source {
  * card played, Temporary on a permanent on the board), so its keywords are
  * worth reading.
  */
-function keywordCandidate(event: GameEvent, state: GameState, id: CardInstanceId): boolean {
+function keywordCandidate(
+  event: GameEvent,
+  state: GameState,
+  id: CardInstanceId,
+  locate: Locate,
+): boolean {
   if (!KEYWORD_TRIGGER_EVENTS.has(event.kind)) return false;
   if (event.kind === "cardPlayed") return id === event.card;
-  return onBoard(locateCard(state, id));
+  return onBoard(locate(state, id));
 }
+
+/** `locateCard` of a state that is only read (see `locatorOf`). */
+type Locate = (state: GameState, id: CardInstanceId) => CardLocation | null;
 
 /** The objects with a triggered ability that may trigger on `event`. */
 function sourcesFor(
   event: GameEvent,
   after: GameState,
   defs: CardDefinitionMap,
+  locate: Locate,
   before?: GameState,
 ): Source[] {
   const withTriggers = (state: GameState, id: CardInstanceId) => {
     if (!Object.hasOwn(defs, state.cards[id]!.defId)) return false;
-    const where = locateCard(state, id);
+    const where = locate(state, id);
     return (
       onBoard(where) ||
       where?.zone === "trash" ||
@@ -387,13 +397,13 @@ function sourcesFor(
     // 383.2.c.3: what left the board in the event sees it from the board.
     for (const id of Object.keys(before.cards) as CardInstanceId[]) {
       if (Object.hasOwn(after.cards, id) || !withTriggers(before, id)) continue;
-      if (onBoard(locateCard(before, id))) sources.push({ id, state: before });
+      if (onBoard(locate(before, id))) sources.push({ id, state: before });
     }
   }
   return sources.map((source) =>
     event.kind === "cardPlayed" &&
     source.id === event.card &&
-    locateCard(source.state, source.id)?.zone === "chain"
+    locate(source.state, source.id)?.zone === "chain"
       ? { ...source, playedAs: event.item }
       : source,
   );
@@ -548,6 +558,13 @@ export function collectTriggers(
     GameState,
     { effects?: ContinuousEffect[]; keywords: Map<CardInstanceId, readonly KeywordInstance[]> }
   >();
+  // The Locations of a state, walked once per state (the state is not changed during the collection).
+  const locators = new Map<GameState, ReturnType<typeof locatorOf>>();
+  const locate: Locate = (state, id) => {
+    let of = locators.get(state);
+    if (of === undefined) locators.set(state, (of = locatorOf(state)));
+    return of(id);
+  };
   const keywordsFor = (state: GameState, id: CardInstanceId): readonly KeywordInstance[] => {
     let ofState = memo.get(state);
     if (ofState === undefined) memo.set(state, (ofState = { keywords: new Map() }));
@@ -571,9 +588,9 @@ export function collectTriggers(
     const lookBack = lookBackOf(event, before);
     const named = battlefieldOf(event);
     const eventBattlefield = named === null ? {} : { eventBattlefield: named };
-    for (const source of sourcesFor(event, state, defs, lookBack)) {
+    for (const source of sourcesFor(event, state, defs, locate, lookBack)) {
       const instance = source.state.cards[source.id]!;
-      const where = locateCard(source.state, source.id);
+      const where = locate(source.state, source.id);
       if (where?.zone === "facedown" || isInactive(source.state, source.id)) continue;
       const controller = instance.controller;
       const evalCtx: EvalContext = {
@@ -585,11 +602,13 @@ export function collectTriggers(
         ...eventBattlefield,
       };
       // Vision and Temporary: the abilities of its keywords that name this event.
-      const derived = keywordCandidate(event, source.state, source.id)
-        ? keywordAbilitiesOf(source.state, defs, source.id, rules.effectProviders).filter(
-            (ability) => namesEvent(ability.trigger, event.kind),
-          )
-        : [];
+      const derived =
+        keywordCandidate(event, source.state, source.id, locate) &&
+        Object.hasOwn(defs, instance.defId)
+          ? derivedAbilities(keywordsFor(source.state, source.id)).filter((ability) =>
+              namesEvent(ability.trigger, event.kind),
+            )
+          : [];
       const printed = triggeredAbilities(defs[instance.defId]);
       const attached = attachedAbilities(source.state, defs, source.id).filter(
         (ability) => ability.kind === "triggered",
@@ -668,7 +687,9 @@ export function queueTriggers(
     settleFreshDelayed(draft);
     return 0;
   }
-  const found = collectTriggers(draft as GameState, events, ctx.defs, {
+
+  // The collection only reads the state: a plain snapshot spares a proxy trap per field (#126).
+  const found = collectTriggers(readable(draft) as GameState, events, ctx.defs, {
     ...(before === undefined ? {} : { before }),
     rules: ctx.rules,
   });

@@ -249,7 +249,14 @@ function derivePassives(
   defs: CardDefinitionMap,
   equipSource?: CardInstanceId,
 ): ContinuousEffect[] {
-  const timestampOf = (id: CardInstanceId) => state.cards[id]!.timestamp ?? SETUP_TIMESTAMP;
+  // Read once per card in this call: the sorts below compare the same ids many times (#126).
+  const stamps = new Map<CardInstanceId, number>();
+  const timestampOf = (id: CardInstanceId) => {
+    let stamp = stamps.get(id);
+    if (stamp === undefined)
+      stamps.set(id, (stamp = state.cards[id]!.timestamp ?? SETUP_TIMESTAMP));
+    return stamp;
+  };
   const numberOf = (id: CardInstanceId) => Number(id.slice(1));
   const order = (a: CardInstanceId, b: CardInstanceId) =>
     timestampOf(a) - timestampOf(b) || numberOf(a) - numberOf(b) || (a < b ? -1 : a > b ? 1 : 0);

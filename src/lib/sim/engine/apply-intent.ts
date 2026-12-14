@@ -10,7 +10,7 @@
  * they were.
  */
 
-import { produce, type Draft } from "immer";
+import { Immer, produce, type Draft } from "immer";
 import { settleChain, type EngineRules } from "./chain";
 import { assertConservation } from "./conservation";
 import { syncPrintedReplacements } from "./dsl/replacements";
@@ -47,6 +47,35 @@ export interface ApplyResult {
 export type CheckResult = { ok: true } | { ok: false; error: IllegalIntentError };
 
 /**
+ * Options of `applyIntent`, `checkIntent` and `legalIntents` (#126). The
+ * default is the strict path: what comes from outside the engine (UI, network,
+ * a JSON log) must take it.
+ */
+export interface ApplyOptions {
+  /**
+   * Fast path for intents the engine built itself (the ones `legalIntents`
+   * returns, bot rollouts): the intent is not parsed with Zod (it is taken as
+   * canonical, and returned as is), `assertConservation` does not run on the
+   * result, and the result is not frozen deeply. Every rule check still runs: a
+   * trusted illegal intent is rejected like any other. In `checkIntent` (the
+   * dry run of `legalIntents`) the state is not settled either: nothing after
+   * the reducer rejects an intent, so the verdict is the same. Never set it
+   * for an intent that came from outside.
+   */
+  readonly trusted?: boolean;
+}
+
+/** `produce` without auto-freezing, for the trusted path: its states are not frozen deeply. */
+const produceUnfrozen = new Immer({ autoFreeze: false }).produce;
+
+/**
+ * How `runIntent` goes: `strict` is the default (Zod parse, frozen result,
+ * settled); `trusted` skips the parse and the freeze; `dry` is `trusted` for
+ * a verdict only (see `ApplyOptions`).
+ */
+type Mode = "strict" | "trusted" | "dry";
+
+/**
  * Apply one intent. Returns a new deeply frozen state (the input is never
  * mutated) with `seq` advanced by one, plus its events. Throws
  * `IllegalIntentError` on rejection. `rules` defaults to `DEFAULT_RULES`.
@@ -56,9 +85,11 @@ export function applyIntent(
   input: IntentInput,
   defs: CardDefinitionMap,
   rules: EngineRules = DEFAULT_RULES,
+  options: ApplyOptions = {},
 ): ApplyResult {
-  const result = runIntent(state, input, defs, rules);
-  if (process.env.NODE_ENV !== "production") assertConservation(result.state);
+  const trusted = options.trusted === true;
+  const result = runIntent(state, input, defs, rules, trusted ? "trusted" : "strict");
+  if (!trusted && process.env.NODE_ENV !== "production") assertConservation(result.state);
   return result;
 }
 
@@ -71,16 +102,19 @@ export function checkIntent(
   input: IntentInput,
   defs: CardDefinitionMap,
   rules: EngineRules = DEFAULT_RULES,
+  options: ApplyOptions = {},
 ): CheckResult {
+  const trusted = options.trusted === true;
   let result: ApplyResult;
   try {
-    result = runIntent(state, input, defs, rules);
+    result = runIntent(state, input, defs, rules, trusted ? "dry" : "strict");
   } catch (error) {
     if (isIllegalIntentError(error)) return { ok: false, error };
     throw error;
   }
   // Same dev-only invariant check as applyIntent: an engine bug must not pass as legal.
-  if (process.env.NODE_ENV !== "production") assertConservation(result.state);
+  // The trusted path leaves it to its caller (`legalIntents` runs it once, on the state).
+  if (!trusted && process.env.NODE_ENV !== "production") assertConservation(result.state);
   return { ok: true };
 }
 
@@ -103,8 +137,16 @@ function runIntent(
   input: IntentInput,
   defs: CardDefinitionMap,
   rules: EngineRules,
+  mode: Mode,
 ): ApplyResult {
   const reject = rejecter(input);
+  if (mode !== "strict") {
+    const intent = input as Intent;
+    checkPreconditions(state, intent, reject);
+    // A `decide` may resume a suspended effect: it settles even in a dry run.
+    const settle = mode === "trusted" || intent.type === "decide";
+    return performIntent(state, intent, defs, rules, reject, produceUnfrozen, settle);
+  }
   const parsed = intentSchema.safeParse(input);
   if (!parsed.success) {
     const detail = parsed.error.issues
@@ -115,7 +157,7 @@ function runIntent(
   const intent = parsed.data;
   checkPreconditions(state, intent, reject);
 
-  return performIntent(state, intent, defs, rules, reject);
+  return performIntent(state, intent, defs, rules, reject, produce, true);
 }
 
 const REPLACEMENT_CHOICE = "replacementChoice";
@@ -142,6 +184,8 @@ function performIntent(
   defs: CardDefinitionMap,
   rules: EngineRules,
   reject: Reject,
+  produce: typeof produceUnfrozen,
+  settle: boolean,
 ): ApplyResult {
   let initial = state;
   let original = intent;
@@ -201,10 +245,12 @@ function performIntent(
       const reducer = REDUCERS[original.type] as Reducer<IntentType>;
       // Any rejection belongs to the intent being replayed.
       events = reducer(draft, original, { defs, rules: runtimeRules, reject: rejecter(original) });
-      events.push(
-        ...settleChain(draft, { defs, rules: runtimeRules, prior: { events, before: initial } }),
-      );
-      syncPrintedReplacements(draft, defs);
+      if (settle) {
+        events.push(
+          ...settleChain(draft, { defs, rules: runtimeRules, prior: { events, before: initial } }),
+        );
+        syncPrintedReplacements(draft, defs);
+      }
       draft.seq = state.seq + 1;
     });
     return { intent, state: next, events: [...decided, ...events] };

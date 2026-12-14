@@ -1,0 +1,11 @@
+{
+  "commit": "a87136c",
+  "note": "Médias (ms) do caminho normal antes do #126, medidas com este benchmark em Node 22 (WSL2, máquina com carga). Refaça no commit anterior para comparar em outra máquina.",
+  "legalIntentsMs": {
+    "turn start": 82.3,
+    "main, full hand": 249.3,
+    "showdown": 15.4,
+    "pending decision": 68.6
+  },
+  "applyIntentMs": 60.3
+}
