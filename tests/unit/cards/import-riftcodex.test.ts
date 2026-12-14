@@ -245,4 +245,36 @@ describe("card types", () => {
       catalogCardSchema.safeParse({ ...card("Jinx - Rebel"), type: "equipment" }).success,
     ).toBe(false);
   });
+
+  it("takes the image URL of the printing the entry follows", () => {
+    const jinx = page.items.filter((item) => item.name.startsWith("Jinx - Rebel"));
+    const standard = jinx.find((item) => item.name === "Jinx - Rebel");
+    expect(standard?.media?.image_url).toMatch(/^https:/);
+    expect(card("Jinx - Rebel").imageUrl).toBe(standard?.media?.image_url);
+  });
+
+  it("falls back to another printing's image, and to null when none has one", () => {
+    const items = page.items.map((item) => ({ ...item, media: { image_url: null } }));
+    const [first] = items;
+    const withArt = items.map((item) =>
+      item === first
+        ? { ...item, media: { image_url: "https://cmsassets.rgpub.io/sanity/images/a.png" } }
+        : item,
+    );
+    const name = canonicalName(first!.name, first!.classification.supertype);
+    const none = buildCatalog(items, { textSource: AZIR }).cards.find((c) => c.name === name);
+    const some = buildCatalog(withArt, { textSource: AZIR }).cards.find((c) => c.name === name);
+    expect(none?.imageUrl).toBeNull();
+    expect(some?.imageUrl).toBe("https://cmsassets.rgpub.io/sanity/images/a.png");
+  });
+
+  it("ignores a non-https image URL", () => {
+    const items = page.items.map((item) => ({
+      ...item,
+      media: { image_url: "http://x.test/a.png" },
+    }));
+    expect(buildCatalog(items, { textSource: AZIR }).cards.every((c) => c.imageUrl === null)).toBe(
+      true,
+    );
+  });
 });

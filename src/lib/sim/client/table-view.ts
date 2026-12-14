@@ -25,6 +25,7 @@ import {
   type Seat,
   type TurnPhase,
 } from "@/lib/sim/engine";
+import { findCatalogCard } from "@/lib/sim/cards";
 import { showdownSummary } from "./combat";
 
 export interface MightView {
@@ -55,6 +56,11 @@ export interface CardView {
   readonly controller: Seat;
   /** In a Facedown Zone and visible to the viewer only (their own facedown card). */
   readonly facedown?: boolean;
+  /**
+   * Official art (catalog). Null for a hidden card, a facedown one (the art
+   * would reveal it) and a card without art: the UI then draws the text tile.
+   */
+  readonly imageUrl: string | null;
   /** Accessible name: "Annie - Fiery, 4 Might, exhausted". */
   readonly label: string;
 }
@@ -209,6 +215,7 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
       keywords: [],
       owner: instance.owner,
       controller: instance.controller,
+      imageUrl: null,
       label: HIDDEN_CARD_LABEL,
     };
   }
@@ -238,6 +245,7 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     powerCost: def.powerCost,
     owner: instance.owner,
     controller: instance.controller,
+    imageUrl: findCatalogCard(def.name)?.imageUrl ?? null,
     label: cardLabel(base),
   };
 }
@@ -254,7 +262,9 @@ function runeView(ctx: Ctx, id: CardInstanceId): RuneView {
 
 /** A card in a Facedown Zone: the viewer sees it only because they control it (107.3.f). */
 function facedownView(card: CardView): CardView {
-  return card.hidden ? card : { ...card, facedown: true, label: `${card.label}, facedown` };
+  return card.hidden
+    ? card
+    : { ...card, facedown: true, imageUrl: null, label: `${card.label}, facedown` };
 }
 
 const whose = (seat: Seat, viewer: Seat) => (seat === viewer ? "you" : "the opponent");

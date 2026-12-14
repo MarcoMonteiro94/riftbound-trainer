@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { setName, type CatalogCard } from "@/lib/sim/cards";
+import { CardImage } from "./CardImage";
 import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
 import { RulesText } from "./RulesText";
 import styles from "./cards.module.css";
@@ -38,74 +39,81 @@ export function CardTile({ card, actions, showSets = false }: CardTileProps) {
       data-card-type={card.type}
       data-card-domains={card.domains.join(" ")}
     >
-      <header className={styles.tileHead}>
-        <h3 className={styles.tileName}>{card.name}</h3>
-        {card.energyCost !== null && (
-          <span
-            className={styles.cost}
-            data-testid="card-cost"
-            aria-label={`Cost: ${card.energyCost} Energy${card.powerCount ? `, ${card.powerCount} Power` : ""}`}
-          >
-            <span aria-hidden="true">{card.energyCost}</span>
-            {card.powerCount > 0 && (
-              <span className={styles.power} aria-hidden="true">
-                {Array.from({ length: card.powerCount }, (_, i) =>
-                  card.domains[0] ? (
-                    <DomainGlyph key={i} domain={card.domains[0]} />
-                  ) : (
-                    <RainbowGlyph key={i} />
-                  ),
-                )}
-              </span>
-            )}
-          </span>
-        )}
-      </header>
-      <p className={styles.meta}>
-        <span data-testid="card-type">{typeLine}</span>
-        {card.might !== null && (
-          <span
-            className={styles.might}
-            data-testid="card-might"
-            aria-label={`Might ${card.might}`}
-          >
-            <span className={styles.mightValue} aria-hidden="true">
-              <MightGlyph />
-              {card.might}
-            </span>
-          </span>
-        )}
-      </p>
-      {card.domains.length > 0 && (
-        <ul className={styles.chips} aria-label="Domains">
-          {card.domains.map((d) => (
-            <li
-              key={d}
-              className={styles.domain}
-              style={{ "--chip-tone": `var(--color-domain-${d})` } as CSSProperties}
+      <CardImage
+        src={card.imageUrl}
+        sizes={card.type === "battlefield" ? "128px" : "96px"}
+        frameClassName={card.type === "battlefield" ? styles.tileArtWide : styles.tileArt}
+      />
+      <div className={styles.tileBody}>
+        <header className={styles.tileHead}>
+          <h3 className={styles.tileName}>{card.name}</h3>
+          {card.energyCost !== null && (
+            <span
+              className={styles.cost}
+              data-testid="card-cost"
+              aria-label={`Cost: ${card.energyCost} Energy${card.powerCount ? `, ${card.powerCount} Power` : ""}`}
             >
-              <DomainGlyph domain={d} />
-              {capitalize(d)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {card.printedKeywords.length > 0 && (
-        <ul className={styles.chips} aria-label="Keywords">
-          {card.printedKeywords.map((k) => (
-            <li key={`${k.name}${k.value ?? ""}`} className={styles.keyword}>
-              {k.value === undefined ? k.name : `${k.name} ${k.value}`}
-            </li>
-          ))}
-        </ul>
-      )}
-      {card.rulesText.length > 0 && <RulesText lines={card.rulesText} />}
-      {showSets && (
-        <p className={styles.sets} data-testid="card-sets">
-          {[...new Set(card.prints.map((p) => setName(p.set)))].join(" · ")}
+              <span aria-hidden="true">{card.energyCost}</span>
+              {card.powerCount > 0 && (
+                <span className={styles.power} aria-hidden="true">
+                  {Array.from({ length: card.powerCount }, (_, i) =>
+                    card.domains[0] ? (
+                      <DomainGlyph key={i} domain={card.domains[0]} />
+                    ) : (
+                      <RainbowGlyph key={i} />
+                    ),
+                  )}
+                </span>
+              )}
+            </span>
+          )}
+        </header>
+        <p className={styles.meta}>
+          <span data-testid="card-type">{typeLine}</span>
+          {card.might !== null && (
+            <span
+              className={styles.might}
+              data-testid="card-might"
+              aria-label={`Might ${card.might}`}
+            >
+              <span className={styles.mightValue} aria-hidden="true">
+                <MightGlyph />
+                {card.might}
+              </span>
+            </span>
+          )}
         </p>
-      )}
-      {actions && <footer className={styles.actions}>{actions}</footer>}
+        {card.domains.length > 0 && (
+          <ul className={styles.chips} aria-label="Domains">
+            {card.domains.map((d) => (
+              <li
+                key={d}
+                className={styles.domain}
+                style={{ "--chip-tone": `var(--color-domain-${d})` } as CSSProperties}
+              >
+                <DomainGlyph domain={d} />
+                {capitalize(d)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {card.printedKeywords.length > 0 && (
+          <ul className={styles.chips} aria-label="Keywords">
+            {card.printedKeywords.map((k) => (
+              <li key={`${k.name}${k.value ?? ""}`} className={styles.keyword}>
+                {k.value === undefined ? k.name : `${k.name} ${k.value}`}
+              </li>
+            ))}
+          </ul>
+        )}
+        {card.rulesText.length > 0 && <RulesText lines={card.rulesText} />}
+        {showSets && (
+          <p className={styles.sets} data-testid="card-sets">
+            {[...new Set(card.prints.map((p) => setName(p.set)))].join(" · ")}
+          </p>
+        )}
+        {actions && <footer className={styles.actions}>{actions}</footer>}
+      </div>
     </article>
   );
 }
