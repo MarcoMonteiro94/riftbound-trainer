@@ -23,7 +23,7 @@ import { castDraft, type Draft } from "immer";
 import { markCleanup } from "./cleanup";
 import { changeController } from "./movement";
 import { InternalEngineError } from "./errors";
-import { upcomingTurnOwners } from "./extra-turns";
+import { untilYourNextTurnEnd } from "./extra-turns";
 import { readable } from "./readable";
 import type {
   CardDefinitionMap,
@@ -235,9 +235,9 @@ export interface NewContinuousEffect {
  * The turn in whose Ending Special Cleanup (317.2.c) a duration of turns
  * ends: this one for "this turn", the next one (of any player) for "until
  * the end of next turn", and `controller`'s next one for "until your next
- * turn" (the turn queue, Additional Turns included, 734–738; one queued after
- * the effect was created is not counted). Undefined
- * for a duration that does not end at a turn's end.
+ * turn" (the turn queue, Additional Turns included, 734–738; recalculated
+ * when an Additional Turn enters the queue). Undefined for a duration that
+ * does not end at a turn's end.
  */
 export function turnWindowEnd(
   state: GameState,
@@ -252,11 +252,7 @@ export function turnWindowEnd(
       return number + 1;
     case "untilYourNextTurn":
       // The controller's next turn in the queue: Additional Turns first (738).
-      return (
-        number +
-        1 +
-        upcomingTurnOwners(state.turn, (state.turn.extraTurns?.length ?? 0) + 2).indexOf(controller)
-      );
+      return untilYourNextTurnEnd(state.turn, controller);
     default:
       return undefined;
   }
@@ -321,6 +317,7 @@ export function addEffect(
     duration: input.duration,
     ...(snapshot === undefined ? {} : { snapshot }),
     ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
+    ...(input.duration === "untilYourNextTurn" ? { controller } : {}),
   };
   draft.effects.push(castDraft(effect));
   draft.nextTimestamp = timestamp + 1;
