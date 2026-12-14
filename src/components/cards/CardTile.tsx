@@ -3,6 +3,7 @@ import { setName, type CatalogCard } from "@/lib/sim/cards";
 import { CardImage } from "./CardImage";
 import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
 import { RulesText } from "./RulesText";
+import { useCardPreview } from "./CardPreview";
 import styles from "./cards.module.css";
 
 const TYPE_NAMES: Record<CatalogCard["type"], string> = {
@@ -30,6 +31,13 @@ export function CardTile({ card, actions, showSets = false }: CardTileProps) {
   const typeLine = [card.supertype && capitalize(card.supertype), TYPE_NAMES[card.type]]
     .filter(Boolean)
     .join(" ");
+  const { bind, portal } = useCardPreview({
+    name: card.name,
+    typeLine,
+    imageUrl: card.imageUrl,
+    rulesText: card.rulesText,
+    landscape: card.type === "battlefield",
+  });
   return (
     <article
       className={styles.tile}
@@ -43,7 +51,9 @@ export function CardTile({ card, actions, showSets = false }: CardTileProps) {
         src={card.imageUrl}
         sizes={card.type === "battlefield" ? "128px" : "96px"}
         frameClassName={card.type === "battlefield" ? styles.tileArtWide : styles.tileArt}
+        frameProps={bind}
       />
+      {portal}
       <div className={styles.tileBody}>
         <header className={styles.tileHead}>
           <h3 className={styles.tileName}>{card.name}</h3>

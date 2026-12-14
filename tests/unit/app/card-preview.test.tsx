@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Card } from "@/components/table/Card";
+import { CardTile } from "@/components/cards";
+import { findCatalogCard } from "@/lib/sim/cards";
+import type { CardView } from "@/lib/sim/client";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const ART = "https://cmsassets.rgpub.io/sanity/images/test/a.png";
+
+const view = (over: Partial<CardView> = {}): CardView => ({
+  id: "c1",
+  hidden: false,
+  name: "Incinerate",
+  type: "spell",
+  domains: ["fury"],
+  energyCost: 2,
+  powerCost: [],
+  might: null,
+  damage: 0,
+  exhausted: false,
+  stunned: false,
+  buffs: 0,
+  keywords: [],
+  owner: "p1",
+  controller: "p1",
+  imageUrl: ART,
+  rulesText: ["Deal 3 to a unit."],
+  label: "Incinerate",
+  ...over,
+});
+
+const mounted: HTMLElement[] = [];
+const render = (node: React.ReactNode) => {
+  const el = document.createElement("div");
+  document.body.append(el);
+  mounted.push(el);
+  const root = createRoot(el);
+  act(() => root.render(node));
+  return el;
+};
+
+/** jsdom has no PointerEvent: a MouseEvent of the same type with a pointerType. */
+const pointer = (target: Element, type: string, pointerType: string, init: object = {}) =>
+  act(() => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+    Object.defineProperty(event, "pointerType", { value: pointerType });
+    target.dispatchEvent(event);
+  });
+
+const preview = () => document.querySelector('[data-testid="card-preview"]');
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  for (const el of mounted.splice(0)) el.remove();
+  document.body.innerHTML = "";
+});
+
+const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+describe("card preview: desktop hover", () => {
+  it("shows the large art and the rules text after a short hover, hides on leave", () => {
+    const el = render(<Card card={view()} />);
+    const card = el.querySelector('[role="img"]')!;
+    expect(preview()).toBeNull();
+    pointer(card, "pointerover", "mouse");
+    advance(400);
+    const p = preview()!;
+    expect(p).not.toBeNull();
+    expect(p.textContent).toContain("Incinerate");
+    expect(p.textContent).toContain("Deal 3 to a unit.");
+    expect(p.querySelector('[data-testid="card-art"]')).not.toBeNull();
+    pointer(card, "pointerout", "mouse", { relatedTarget: document.body });
+    expect(preview()).toBeNull();
+  });
+
+  it("does not show if the pointer leaves before the delay", () => {
+    const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
+    pointer(card, "pointerover", "mouse");
+    advance(50);
+    pointer(card, "pointerout", "mouse", { relatedTarget: document.body });
+    advance(500);
+    expect(preview()).toBeNull();
+  });
+
+  it("never intercepts the pointer, so selecting and playing still work", () => {
+    const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
+    pointer(card, "pointerover", "mouse");
+    advance(400);
+    expect(preview()!.getAttribute("data-mode")).toBe("hover");
+    expect(preview()!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("closes when the card is pressed (a click is a play, not a read)", () => {
+    const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
+    pointer(card, "pointerover", "mouse");
+    advance(400);
+    pointer(card, "pointerdown", "mouse");
+    expect(preview()).toBeNull();
+  });
+
+  it("rules text of a card without art still previews (text only)", () => {
+    const card = render(<Card card={view({ imageUrl: null })} />).querySelector('[role="img"]')!;
+    pointer(card, "pointerover", "mouse");
+    advance(400);
+    expect(preview()!.textContent).toContain("Deal 3 to a unit.");
+    expect(preview()!.querySelector("img")).toBeNull();
+  });
+});
+
+describe("card preview: touch long-press", () => {
+  it("opens a dialog on a long press and closes on tap or Escape", () => {
+    const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(300);
+    expect(preview()).toBeNull();
+    advance(300);
+    const p = preview()!;
+    expect(p.getAttribute("data-mode")).toBe("touch");
+    expect(p.closest('[role="dialog"]')).not.toBeNull();
+    // The lift of the finger right after the press does not close it.
+    advance(10);
+    act(() =>
+      document.querySelector<HTMLElement>('[data-testid="card-preview-backdrop"]')!.click(),
+    );
+    expect(preview()).not.toBeNull();
+    advance(500);
+    act(() =>
+      document.querySelector<HTMLElement>('[data-testid="card-preview-backdrop"]')!.click(),
+    );
+    expect(preview()).toBeNull();
+
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(700);
+    expect(preview()).not.toBeNull();
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(preview()).toBeNull();
+  });
+
+  it("a quick tap or a drag does not open it", () => {
+    const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(100);
+    pointer(card, "pointerup", "touch");
+    advance(700);
+    expect(preview()).toBeNull();
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    pointer(card, "pointermove", "touch", { clientX: 10, clientY: 60 });
+    advance(700);
+    expect(preview()).toBeNull();
+  });
+
+  it("the click that ends a long press does not reach the card's action", () => {
+    const onClick = vi.fn();
+    const el = render(
+      <button type="button" onClick={onClick}>
+        <Card card={view()} />
+      </button>,
+    );
+    const card = el.querySelector('[role="img"]')!;
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(700);
+    pointer(card, "pointerup", "touch");
+    act(() => card.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(onClick).not.toHaveBeenCalled();
+    // A normal tap afterwards still plays.
+    advance(1000);
+    act(() =>
+      document.querySelector<HTMLElement>('[data-testid="card-preview-backdrop"]')!.click(),
+    );
+    act(() => card.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("card preview: hidden cards", () => {
+  it("never previews a hidden card or a Facedown one", () => {
+    const hidden = render(
+      <Card card={view({ hidden: true, imageUrl: null, rulesText: [], name: "Hidden card" })} />,
+    ).querySelector('[role="img"]')!;
+    pointer(hidden, "pointerover", "mouse");
+    advance(600);
+    pointer(hidden, "pointerdown", "touch", { clientX: 1, clientY: 1 });
+    advance(900);
+    expect(preview()).toBeNull();
+
+    const facedown = render(<Card card={view({ facedown: true, imageUrl: null })} />).querySelector(
+      '[role="img"]',
+    )!;
+    pointer(facedown, "pointerover", "mouse");
+    advance(600);
+    expect(preview()).toBeNull();
+  });
+});
+
+describe("card preview: catalog", () => {
+  it("previews from the tile art", () => {
+    const catalogCard = findCatalogCard("Incinerate")!;
+    const el = render(<CardTile card={catalogCard} />);
+    const trigger = el.querySelector('[data-testid="card-art-frame"]')!;
+    pointer(trigger, "pointerover", "mouse");
+    advance(400);
+    expect(preview()!.textContent).toContain(catalogCard.name);
+    expect(preview()!.querySelector('[data-testid="card-art"]')).not.toBeNull();
+  });
+});
+
+describe("card preview: portal events", () => {
+  it("a tap on the backdrop is not swallowed as the long press click", () => {
+    const el = render(<Card card={view()} />);
+    const card = el.querySelector('[role="img"]')!;
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(700);
+    advance(500);
+    act(() =>
+      document.querySelector<HTMLElement>('[data-testid="card-preview-backdrop"]')!.click(),
+    );
+    expect(preview()).toBeNull();
+  });
+});

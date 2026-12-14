@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { useState, type HTMLAttributes, type ReactNode } from "react";
 import styles from "./cards.module.css";
 
 export interface CardImageProps {
@@ -15,6 +15,8 @@ export interface CardImageProps {
   readonly fallback?: ReactNode;
   /** Class of the frame that holds the art: it sets the size (position and 5:7 are here). */
   readonly frameClassName?: string;
+  /** Handlers for the frame (the catalog tile opens the large preview from it). */
+  readonly frameProps?: HTMLAttributes<HTMLSpanElement>;
 }
 
 /**
@@ -28,12 +30,17 @@ export function CardImage({
   sizes,
   fallback = null,
   frameClassName,
+  frameProps,
 }: CardImageProps) {
   // The URL that failed, so a new `src` gets a fresh try.
   const [failed, setFailed] = useState<string | null>(null);
   if (!src || failed === src) return <>{fallback}</>;
   return (
-    <span className={`${styles.frame} ${frameClassName ?? ""}`} data-testid="card-art-frame">
+    <span
+      {...frameProps}
+      className={`${styles.frame} ${frameClassName ?? ""}`}
+      data-testid="card-art-frame"
+    >
       <Image
         src={src}
         alt={alt}

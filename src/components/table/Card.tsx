@@ -1,6 +1,6 @@
 "use client";
 
-import { CardImage } from "@/components/cards";
+import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { HandCard } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
@@ -36,9 +36,32 @@ export interface CardProps {
   readonly size?: "board" | "hand";
 }
 
+const TYPE_NAMES: Readonly<Record<string, string>> = {
+  unit: "Unit",
+  gear: "Gear",
+  spell: "Spell",
+  rune: "Rune",
+  battlefield: "Battlefield",
+  legend: "Legend",
+};
+
+/** A hidden or Facedown card has no preview: it would give away what the viewer must not see. */
+function previewOf(card: CardView): PreviewCard | null {
+  if (card.hidden || card.facedown) return null;
+  return {
+    name: card.name,
+    typeLine: card.type === null ? null : (TYPE_NAMES[card.type] ?? null),
+    imageUrl: card.imageUrl,
+    rulesText: card.rulesText,
+    landscape: card.type === "battlefield",
+  };
+}
+
 /** One card, read-only. Its accessible name carries every state shown. */
 export function Card({ card, size = "board" }: CardProps) {
   const highlight = useLogHighlight<HTMLDivElement>(card.id);
+  const preview = previewOf(card);
+  const { bind, portal } = useCardPreview(preview);
   const sizeClass = size === "hand" ? styles.cardHand : "";
   if (card.hidden) {
     return (
@@ -63,58 +86,64 @@ export function Card({ card, size = "board" }: CardProps) {
   ].join(" ");
   const showCost = card.energyCost !== null && (card.energyCost > 0 || card.powerCost.length > 0);
   return (
-    <div
-      role="img"
-      aria-label={card.label}
-      title={card.label}
-      className={classes}
-      style={style}
-      data-exhausted={card.exhausted || undefined}
-      data-damage={card.damage || undefined}
-      {...highlight}
-    >
-      <CardImage
-        src={card.imageUrl}
-        sizes={size === "hand" ? "80px" : "72px"}
-        frameClassName={styles.cardArt}
-      />
-      <span className={styles.cardTop} aria-hidden="true">
-        {showCost ? (
-          <span className={styles.cost}>
-            {card.energyCost}
-            {card.powerCost.map((symbol, index) => (
-              <i
-                key={index}
-                className={styles.powerPip}
-                title={POWER_NAMES[symbol]}
-                style={{
-                  background: domainColor(
-                    symbol === "A" ? undefined : symbol === "C" ? card.domains[0] : symbol,
-                  ),
-                }}
-              />
-            ))}
+    <>
+      <div
+        role="img"
+        aria-label={card.label}
+        title={preview === null ? card.label : undefined}
+        className={classes}
+        style={style}
+        data-exhausted={card.exhausted || undefined}
+        data-damage={card.damage || undefined}
+        {...highlight}
+        {...bind}
+      >
+        <CardImage
+          src={card.imageUrl}
+          sizes={size === "hand" ? "80px" : "72px"}
+          frameClassName={styles.cardArt}
+        />
+        <span className={styles.cardTop} aria-hidden="true">
+          {showCost ? (
+            <span className={styles.cost}>
+              {card.energyCost}
+              {card.powerCost.map((symbol, index) => (
+                <i
+                  key={index}
+                  className={styles.powerPip}
+                  title={POWER_NAMES[symbol]}
+                  style={{
+                    background: domainColor(
+                      symbol === "A" ? undefined : symbol === "C" ? card.domains[0] : symbol,
+                    ),
+                  }}
+                />
+              ))}
+            </span>
+          ) : (
+            <span />
+          )}
+          {card.damage > 0 ? <span className={styles.damage}>{card.damage}</span> : null}
+        </span>
+        <span className={styles.cardName} aria-hidden="true">
+          {card.name}
+        </span>
+        {card.keywords.length > 0 ? (
+          <span className={styles.cardKeywords} aria-hidden="true">
+            {card.keywords.join(" · ")}
           </span>
-        ) : (
-          <span />
-        )}
-        {card.damage > 0 ? <span className={styles.damage}>{card.damage}</span> : null}
-      </span>
-      <span className={styles.cardName} aria-hidden="true">
-        {card.name}
-      </span>
-      {card.keywords.length > 0 ? (
-        <span className={styles.cardKeywords} aria-hidden="true">
-          {card.keywords.join(" · ")}
-        </span>
-      ) : null}
-      {card.might !== null ? (
-        <span className={styles.cardBottom} aria-hidden="true">
-          {card.buffs > 0 ? <span className={styles.buff}>+{card.buffs}</span> : <span />}
-          <span className={`${styles.might} ${mightTone(card.might)}`}>{card.might.effective}</span>
-        </span>
-      ) : null}
-    </div>
+        ) : null}
+        {card.might !== null ? (
+          <span className={styles.cardBottom} aria-hidden="true">
+            {card.buffs > 0 ? <span className={styles.buff}>+{card.buffs}</span> : <span />}
+            <span className={`${styles.might} ${mightTone(card.might)}`}>
+              {card.might.effective}
+            </span>
+          </span>
+        ) : null}
+      </div>
+      {portal}
+    </>
   );
 }
 

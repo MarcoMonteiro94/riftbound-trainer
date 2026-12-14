@@ -61,6 +61,8 @@ export interface CardView {
    * would reveal it) and a card without art: the UI then draws the text tile.
    */
   readonly imageUrl: string | null;
+  /** Printed rules text of the card (catalog), for the large preview; empty when hidden. */
+  readonly rulesText: readonly string[];
   /** Accessible name: "Annie - Fiery, 4 Might, exhausted". */
   readonly label: string;
 }
@@ -216,6 +218,7 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
       owner: instance.owner,
       controller: instance.controller,
       imageUrl: null,
+      rulesText: [],
       label: HIDDEN_CARD_LABEL,
     };
   }
@@ -226,6 +229,7 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
         )
       : null;
   const keywords = keywordsOf(ctx.state, ctx.defs, id, ctx.providers).map(keywordLabel);
+  const printed = findCatalogCard(def.name);
   const base = {
     name: def.name,
     might,
@@ -245,7 +249,8 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     powerCost: def.powerCost,
     owner: instance.owner,
     controller: instance.controller,
-    imageUrl: findCatalogCard(def.name)?.imageUrl ?? null,
+    imageUrl: printed?.imageUrl ?? null,
+    rulesText: printed?.rulesText ?? [],
     label: cardLabel(base),
   };
 }
