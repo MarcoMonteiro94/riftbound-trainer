@@ -121,6 +121,44 @@ export function locateCard(state: GameState, id: CardInstanceId): CardLocation |
   return null;
 }
 
+/**
+ * The same answer as `locateCard`, for a state that does not change while the
+ * returned function is used (a read-only pass over the state, such as the
+ * collection of triggers): the zones are walked once, on the first call,
+ * instead of once per card. The index lives in the closure, so it dies with
+ * the caller (no cache outside a call). A card in two places gets the first,
+ * like `locateCard`.
+ */
+export function locatorOf(state: GameState): (id: CardInstanceId) => CardLocation | null {
+  let index: Map<CardInstanceId, CardLocation> | undefined;
+  const build = (): Map<CardInstanceId, CardLocation> => {
+    const found = new Map<CardInstanceId, CardLocation>();
+    const put = (id: CardInstanceId, where: CardLocation) => {
+      if (!found.has(id)) found.set(id, where);
+    };
+    for (const [seat, zones] of Object.entries(state.players) as [
+      Seat,
+      GameState["players"][Seat],
+    ][]) {
+      for (const zone of PLAYER_CARD_ZONES) {
+        for (const id of zones[zone]) put(id, { zone, seat });
+      }
+    }
+    for (const [battlefield, bf] of state.battlefields.entries()) {
+      put(bf.card, { zone: "battlefieldCard", battlefield });
+      for (const id of bf.units) put(id, { zone: "battlefield", battlefield, slot: "units" });
+      for (const id of bf.gear) put(id, { zone: "battlefield", battlefield, slot: "gear" });
+      if (bf.facedown !== null) put(bf.facedown, { zone: "facedown", battlefield });
+    }
+    for (const item of state.chain.items) {
+      if (item.kind === "card" && item.sourceId !== undefined)
+        put(item.sourceId, { zone: "chain" });
+    }
+    return found;
+  };
+  return (id) => (index ??= build()).get(id) ?? null;
+}
+
 /** Remember a private observation until this object leaves its hidden zone (124). */
 export function markSeen(
   draft: Draft<GameState>,

@@ -29,11 +29,11 @@ Núcleo
 
 - `types.ts`: modelo de dados (`GameState`, zonas, cartas, eventos); tudo serializável.
 - `intents.ts`: schemas Zod dos intents, única forma de mudar o estado.
-- `apply-intent.ts`: porta única: valida o intent e roda o reducer (Immer).
+- `apply-intent.ts`: porta única: valida o intent e roda o reducer (Immer). `{ trusted: true }` (#126) é o caminho rápido para intents do próprio engine (sem Zod, sem conservação por candidato, sem freeze; o dry run do `checkIntent` não faz o settle).
 - `reducers.ts`: um reducer por intent; valida com `reject` antes de mutar.
 - `errors.ts`: falhas esperadas (intent ilegal) com mensagem em inglês para a UI.
 - `rules.ts`: `EngineRules`, as partes plugáveis das regras, passadas a cada chamada.
-- `legal-intents.ts`: intents que um assento pode enviar agora (UI e bots): decide, mulligan, jogar, hide, activateAbility (uma por habilidade e custo-base), runas e movimento.
+- `legal-intents.ts`: intents que um assento pode enviar agora (UI e bots): decide, mulligan, jogar, hide, activateAbility (uma por habilidade e custo-base), runas e movimento. Aceita `{ trusted: true }` para os rollouts do bot: a mesma lista na mesma ordem, bem mais barata.
 - `projection.ts`: visão por assento (`projectState`); esconde informação oculta.
 - `replay.ts`, `hash.ts`: replay determinista (config + log de intents) e hash canônico.
 - `rng.ts`: PRNG seedado como funções puras sobre `GameState.rng`.
@@ -50,7 +50,7 @@ Turno, chain e combate
 - `runes.ts`, `rune-abilities.ts`: runas, Rune Pool, habilidades Add.
 - `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
 - `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.
-- `zones.ts`, `query.ts`, `damage.ts`: zonas, consultas puras, Deal/Heal/Kill.
+- `zones.ts`, `query.ts`, `damage.ts`: zonas, consultas puras, Deal/Heal/Kill. `locatorOf` (`zones.ts`) é o `locateCard` com uma passada só; `readable.ts` lê um draft sem proxies (#126).
 - `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores (inclui o kind `prevent`, 438). Assault/Shield entram no Might como provider em `src/lib/sim/engine/dsl/passives.ts`; Tank/Backline ordenam a atribuição em `combat-damage.ts`; Ganking é uma regra de `standard-move.ts`; Bonus Damage é o efeito `bonusDamage` lido por `bonusDamageOf` (do jogador) e `bonusDamageOnUnit` (concedido à unidade, Void Gate) em `damage.ts`.
 - `decisions.ts`, `decision-kinds.ts`: decisões pendentes (o engine para e pergunta a um jogador).
 
@@ -111,6 +111,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/engine/shadow-clone.test.ts`: o Shadow Clone atacando, com intents reais.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
 - `tests/unit/engine/play-from.test.ts`: Flow e permissão de jogar do Trash/Banishment (#67) com intents reais, legal intents e projeção.
+- `tests/bench/legal-intents.bench.ts`: `pnpm bench:legal`, benchmark do `legalIntents`/`applyIntent` (normal × trusted) contra `tests/bench/legal-intents.baseline.json`; os estados fixos vêm de `tests/unit/engine/fixtures/rollout.ts` (partidas `randomBot` × `randomBot` e `rolloutStates`). `tests/unit/engine/legal-intents-trusted.test.ts` confere que o caminho rápido dá a mesma lista e o mesmo `hashState`.
 - `tests/unit/engine/smoke-scripted.test.ts`: smoke de 10 turnos com os decks scriptados (hash final fixado).
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.

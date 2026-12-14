@@ -24,6 +24,7 @@ import { markCleanup } from "./cleanup";
 import { changeController } from "./movement";
 import { InternalEngineError } from "./errors";
 import { upcomingTurnOwners } from "./extra-turns";
+import { readable } from "./readable";
 import type {
   CardDefinitionMap,
   GameEvent,
@@ -127,7 +128,8 @@ export function allEffects(
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[],
 ): ContinuousEffect[] {
-  return [...state.effects, ...providers.flatMap((provide) => provide(state, defs))];
+  const plain = readable(state);
+  return [...plain.effects, ...providers.flatMap((provide) => provide(plain, defs))];
 }
 
 /**
