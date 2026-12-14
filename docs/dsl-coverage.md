@@ -43,7 +43,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 21              | 21            |
 | gear        | 107   | 0               | 0             |
-| spell       | 233   | 3               | 3             |
+| spell       | 233   | 11              | 11            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
 | legend      | 49    | 2               | 2             |
@@ -165,7 +165,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Baccai Sandspinner                   | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Baccai Witherclaw                    | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Back Off                             | spell       | Hidden, Action                          | —                    | No     | —          |
-| Back to Back                         | spell       | Reaction                                | —                    | No     | —          |
+| Back to Back                         | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Back-Alley Bar                       | battlefield | —                                       | —                    | No     | —          |
 | Baited Hook                          | gear        | —                                       | —                    | No     | —          |
 | Bandle Soldier                       | unit        | Level 3                                 | —                    | No     | —          |
@@ -278,7 +278,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Death Mark                           | spell       | Flow                                    | —                    | No     | —          |
 | Death from Below                     | spell       | —                                       | —                    | No     | —          |
 | Deathgrip                            | spell       | Reaction                                | —                    | No     | —          |
-| Decisive Strike                      | spell       | Action                                  | —                    | No     | —          |
+| Decisive Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Decree of Discord                    | spell       | —                                       | —                    | No     | —          |
 | Decree of Focus                      | spell       | Reaction                                | —                    | No     | —          |
 | Decree of Insight                    | spell       | Reaction                                | —                    | No     | —          |
@@ -298,7 +298,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Disarming Rake                       | unit        | —                                       | —                    | No     | —          |
 | Disciple of Shen                     | unit        | Hidden                                  | —                    | No     | —          |
 | Discipline                           | spell       | Reaction                                | —                    | No     | —          |
-| Disintegrate                         | spell       | Action                                  | —                    | No     | —          |
+| Disintegrate                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Disposal Order                       | spell       | Reaction                                | —                    | No     | —          |
 | Divine Judgment                      | spell       | —                                       | —                    | No     | —          |
 | Divining Shells                      | gear        | Vision                                  | —                    | No     | —          |
@@ -373,11 +373,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Fiora - Peerless                     | unit        | —                                       | —                    | No     | —          |
 | Fiora - Victorious                   | unit        | —                                       | —                    | No     | —          |
 | Fiora - Worthy                       | unit        | —                                       | —                    | No     | —          |
-| Firestorm                            | spell       | —                                       | —                    | No     | —          |
+| Firestorm                            | spell       | —                                       | —                    | Yes    | Pass       |
 | First Mate                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Fizz - Trickster                     | unit        | —                                       | —                    | No     | —          |
 | Flame Chompers                       | unit        | —                                       | —                    | No     | —          |
-| Flash                                | spell       | Reaction                                | —                    | No     | —          |
+| Flash                                | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Flurry of Blades                     | spell       | Reaction                                | —                    | No     | —          |
 | Flurry of Feathers                   | spell       | Reaction                                | —                    | No     | —          |
 | Forbidding Waste                     | battlefield | —                                       | —                    | No     | —          |
@@ -428,7 +428,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Guardian of the Passage              | unit        | —                                       | —                    | No     | —          |
 | Guards!                              | spell       | Hidden                                  | —                    | No     | —          |
 | Guerilla Warfare                     | spell       | —                                       | —                    | No     | —          |
-| Gust                                 | spell       | Reaction                                | —                    | No     | —          |
+| Gust                                 | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Gust Monk                            | unit        | —                                       | —                    | No     | —          |
 | Gustwalker                           | unit        | Hunt 2, Level 3                         | —                    | No     | —          |
 | Gutter Palace                        | gear        | —                                       | —                    | No     | —          |
@@ -470,7 +470,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Immortal Phoenix                     | unit        | Assault 2                               | —                    | No     | —          |
 | Imperial Decree                      | spell       | Action                                  | —                    | No     | —          |
 | Imposing Challenger                  | unit        | —                                       | —                    | No     | —          |
-| Incinerate                           | spell       | Action                                  | —                    | No     | —          |
+| Incinerate                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Inferna                              | unit        | Ambush, Assault 2                       | —                    | No     | —          |
 | Insightful Investigator              | unit        | —                                       | —                    | No     | —          |
 | Invert Timelines                     | spell       | —                                       | —                    | No     | —          |
@@ -612,7 +612,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Monster Harpoon                      | spell       | Action                                  | —                    | No     | —          |
 | Moonfall                             | spell       | Action                                  | —                    | No     | —          |
 | Moonlight Affliction                 | spell       | Reaction                                | —                    | No     | —          |
-| Morbid Return                        | spell       | Action                                  | —                    | No     | —          |
+| Morbid Return                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Morgana - Vindictive                 | unit        | Ambush                                  | —                    | No     | —          |
 | Mosstomper                           | unit        | Hunt 2, Level 3                         | —                    | No     | —          |
 | Mountain Drake                       | unit        | —                                       | —                    | No     | —          |
