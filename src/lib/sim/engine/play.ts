@@ -782,8 +782,9 @@ function playWithAnswers(
     // 355.1.a: the optional keywords' yes/no, after the Location.
     choose: (d, item, env) => {
       chooseLocation(def, seat, intent.location, defs, rules)(d, item, env);
-      chooseOptionalKeywords(def, baseCost)(d, item, env);
+      chooseOptionalKeywords(def, baseCost, "showOff")(d, item, env);
     },
+    confirmCosts: chooseOptionalKeywords(def, baseCost, "costs"),
     // 358: the Location must still be valid after paying (355.2); an Ambush
     // battlefield with no unit of the player left is not (822.3).
     checkLegal: (d, chained) => {

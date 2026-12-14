@@ -48,7 +48,9 @@ import { InternalEngineError } from "./errors";
 import { totalCostOf, type ChooseHook } from "./finalize";
 import { keywordsOf } from "./keywords";
 import type { EffectProvider } from "./layers";
-import { canonicalPayment } from "./payment";
+import { activeEffects } from "./dsl/passives";
+import { costEffectsFor } from "./costs";
+import { decisionPayment } from "./payment";
 import { perform } from "./replacement";
 import {
   type CardDefinition,
@@ -71,7 +73,9 @@ const ACCELERATE_COST: PoolCostExpr = { energy: 1, power: ["C"] };
 export interface OptionalChoice {
   /** `kw:accelerate`, `kw:repeat:<n>`, `kw:showOff:<n>` (n: among the instances of the keyword). */
   readonly id: string;
-  readonly keyword: OptionalKeywordId;
+  /** Stable across trial plays, whose new object ids may differ. */
+  readonly choiceKey?: string;
+  readonly keyword?: OptionalKeywordId;
   /** The additional cost it adds when taken (Accelerate, Repeat). */
   readonly cost?: PoolCostExpr;
   /** What it picks when taken (Show Off). */
@@ -100,7 +104,7 @@ function poolCostOf(cost: CostExpr, keyword: string): PoolCostExpr {
  * (spells; one per instance) and [Show Off] (one per instance, 832.2), in
  * the order of its keywords. Pure.
  */
-export function optionalChoicesOf(
+function keywordChoicesOf(
   state: GameState,
   defs: CardDefinitionMap,
   cardId: CardInstanceId,
@@ -136,6 +140,25 @@ export function optionalChoicesOf(
   return out;
 }
 
+/** Keyword choices plus the active script-declared optional additional costs. */
+export function optionalChoicesOf(
+  state: GameState,
+  defs: CardDefinitionMap,
+  cardId: CardInstanceId,
+  providers: readonly EffectProvider[] = [],
+): OptionalChoice[] {
+  const card = state.cards[cardId];
+  if (!card) return [];
+  const item = { kind: "card", sourceId: cardId, controller: card.controller } as ChainItem;
+  const scripted = costEffectsFor(item, activeEffects(state, defs, providers)).flatMap(
+    (effect, index): OptionalChoice[] =>
+      effect.op.additional?.optional === true
+        ? [{ id: effect.id, choiceKey: `script:${index}`, cost: effect.op.additional.cost }]
+        : [],
+  );
+  return [...keywordChoicesOf(state, defs, cardId, providers), ...scripted];
+}
+
 /* ---------------------------------------------------------------- */
 /*  The cost (356.2.b)                                              */
 /* ---------------------------------------------------------------- */
@@ -154,7 +177,7 @@ export function keywordCostEffects(
 ): ContinuousEffect[] {
   if (item.kind !== "card" || item.sourceId === undefined) return [];
   const source = item.sourceId;
-  return optionalChoicesOf(state, defs, source, providers)
+  return keywordChoicesOf(state, defs, source, providers)
     .filter((choice) => choice.cost !== undefined)
     .map((choice): ContinuousEffect => ({
       id: choice.id,
@@ -245,7 +268,11 @@ function satisfiable(
  * the pass (the play is made again with its answer); the ones after it are
  * asked in turn.
  */
-export function chooseOptionalKeywords(def: CardDefinition, baseCost: Cost): ChooseHook {
+export function chooseOptionalKeywords(
+  def: CardDefinition,
+  baseCost: Cost,
+  phase: "showOff" | "costs",
+): ChooseHook {
   return (draft, item, env) => {
     const { rules, choose } = env;
     if (item.kind !== "card" || item.sourceId === undefined) return;
@@ -253,7 +280,9 @@ export function chooseOptionalKeywords(def: CardDefinition, baseCost: Cost): Cho
       throw new InternalEngineError("chooseOptionalKeywords needs the rules and a chooser");
     }
     const state = draft as GameState;
-    const choices = optionalChoicesOf(state, env.defs, item.sourceId, rules.effectProviders);
+    const choices = optionalChoicesOf(state, env.defs, item.sourceId, rules.effectProviders).filter(
+      (choice) => (phase === "showOff" ? choice.showOff !== undefined : choice.cost !== undefined),
+    );
     if (choices.length === 0) return;
     const seat = item.controller;
     const evalCtx: EvalContext = {
@@ -279,11 +308,12 @@ export function chooseOptionalKeywords(def: CardDefinition, baseCost: Cost): Cho
             rules.finalization,
             env,
           );
-          if (canonicalPayment(state, seat, total, env.defs, def.domains) === null) return null;
+          if (decisionPayment(state, seat, total, env.defs, def.domains, rules) === null)
+            return null;
           return {
             kind: "yesNo" as const,
             yesViable: true,
-            keyword: choice.keyword,
+            ...(choice.keyword === undefined ? {} : { keyword: choice.keyword }),
             pays: { cost: total, domains: def.domains },
           };
         }
@@ -291,10 +321,14 @@ export function chooseOptionalKeywords(def: CardDefinition, baseCost: Cost): Cho
         // and "yes" is only viable with a set (the opponent sees two options either way, 128).
         const spec = choice.showOff!;
         const viable = satisfiable(state, env.defs, spec, showOffOptions(state, evalCtx, spec));
-        return { kind: "yesNo" as const, yesViable: viable, keyword: choice.keyword };
+        return {
+          kind: "yesNo" as const,
+          yesViable: viable,
+          ...(choice.keyword === undefined ? {} : { keyword: choice.keyword }),
+        };
       })();
       if (request === null) continue;
-      const yes = choose(optionalChoiceKey(choice.id), seat, request);
+      const yes = choose(optionalChoiceKey(choice.choiceKey ?? choice.id), seat, request);
       // Awaiting the answer: the questions after it are asked once it is known.
       if (yes === undefined) break;
       if (yes !== true) {

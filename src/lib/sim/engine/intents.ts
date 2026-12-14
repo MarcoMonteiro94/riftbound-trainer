@@ -162,7 +162,7 @@ export const decideIntent = z.object({
   type: z.literal("decide"),
   decisionId: z.string().min(1),
   answer: z.unknown(),
-  payWith: z.array(runeActivationSchema).optional(),
+  payWith: z.array(payWithEntrySchema).optional(),
 });
 
 /**
