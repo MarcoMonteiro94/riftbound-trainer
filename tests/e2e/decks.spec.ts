@@ -118,8 +118,8 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await expect(page.getByRole("button", { name: "Keep hand" })).toHaveCount(0);
   await practice.getByRole("button", { name: "Hot-seat" }).click();
   await expect(page).toHaveURL(/vs=hotseat/);
-  await p1.selectOption("a");
-  await expect(p1).toHaveValue("a");
+  await p1.selectOption("annie");
+  await expect(p1).toHaveValue("annie");
   await p2.selectOption({ label: name });
   await expect(p2).toHaveValue(savedId);
   await expect(page.getByText(/without scripts? plays? without rules text/)).toHaveCount(0);

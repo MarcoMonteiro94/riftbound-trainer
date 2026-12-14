@@ -15,14 +15,13 @@ import {
   DEFAULT_PRACTICE_DECKS,
   isPracticeDeckId,
   isScenarioId,
-  practiceConfig,
+  practiceMatchSetup,
   SCENARIO_IDS,
   type MatchController,
   type PracticeDecks,
   type SavedPracticeDeck,
   type ScenarioId,
 } from "@/lib/sim/client";
-import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 import type { Seat } from "@/lib/sim/engine";
 
 /** The engine reads the seed as an unsigned 32-bit integer (`seedRng`). */
@@ -136,13 +135,8 @@ export function createPracticeController(
 ): MatchController {
   if (setup.kind === "scenario") return createScenarioController(setup.id);
   const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
-  const p1 = savedDecks.find(({ id }) => id === decks.p1);
-  const p2 = savedDecks.find(({ id }) => id === decks.p2);
-  return createMatchController({
-    config: practiceConfig(setup.seed, decks, savedDecks),
-    defs: { ...DECK_DEFS, ...p1?.defs, ...p2?.defs },
-    viewer: "p1",
-  });
+  const { config, defs, rules } = practiceMatchSetup(setup.seed, decks, savedDecks);
+  return createMatchController({ config, defs, rules, viewer: "p1" });
 }
 
 /** A seed for a match started without one; `random` returns [0, 1). */

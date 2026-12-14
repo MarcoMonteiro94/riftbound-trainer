@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { STARTER_DECKS } from "../../src/lib/sim/cards";
 
 // Hot-seat practice (#123): the seat switch, the reveal toggle, restart with
 // the same seed or a new one, and a deck per side.
@@ -100,26 +101,32 @@ test("New seed starts another match and the link can be copied", async ({ page, 
 });
 
 test("a different deck per side shows in each side's hand", async ({ page }) => {
+  const deckNames = (id: string) => {
+    const deck = STARTER_DECKS.find((candidate) => candidate.id === id)!;
+    return new Set([deck.legend, deck.champion, ...deck.mainDeck.map((entry) => entry.name)]);
+  };
+  const annie = deckNames("annie");
+  const garen = deckNames("garen");
   await page.goto("/practice?seed=5&vs=hotseat");
-  await controls(page).getByLabel("Player 1 deck").selectOption({ label: "Mind / Body" });
-  await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=b$/);
-  await controls(page).getByLabel("Player 2 deck").selectOption({ label: "Fury / Calm" });
-  await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=b&p2=a$/);
+  await controls(page).getByLabel("Player 1 deck").selectOption("garen");
+  await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=garen$/);
+  await controls(page).getByLabel("Player 2 deck").selectOption("annie");
+  await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=garen&p2=annie$/);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 1" }).click();
   await expect(table(page)).toHaveAttribute("data-viewer", "p1");
   const p1 = await names(page, "Cards in your hand");
   expect(p1.length).toBeGreaterThan(0);
-  for (const name of p1) expect(name).toMatch(/^b-/);
+  for (const name of p1) expect(garen.has(name)).toBe(true);
   await controls(page).getByRole("button", { name: "Player 2" }).click();
   await expect(table(page)).toHaveAttribute("data-viewer", "p2");
   const p2 = await names(page, "Cards in your hand");
   expect(p2.length).toBeGreaterThan(0);
-  for (const name of p2) expect(name).toMatch(/^a-/);
+  for (const name of p2) expect(annie.has(name)).toBe(true);
 });
 
 test("the practice controls fit a phone without horizontal scroll", async ({ page }) => {
-  await page.goto("/practice?seed=5&vs=hotseat&p1=b-plus");
+  await page.goto("/practice?seed=5&vs=hotseat&p1=garen");
   await expect(controls(page)).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
