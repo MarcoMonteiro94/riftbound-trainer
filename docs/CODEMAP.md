@@ -78,6 +78,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/cards/deck-list.ts`: `validateDeck` (regras de construção); `src/lib/sim/cards/decks/starters.ts`: decks iniciais (Annie, Garen).
 - `src/lib/sim/ai/bot.ts`: contrato do bot (`BotInput`); `random-bot.ts`: bot aleatório; `play-match.ts`: bot × bot.
 - `src/lib/sim/ai/determinize.ts`: `determinize(view, seat, defs, pool, rng)` sorteia um `GameState` completo coerente com a projeção (handles → cartas do pool; deck próprio embaralhado; Facedown do oponente com Hidden); `poolFromConfig` monta o pool exato. Testes em `tests/unit/ai/determinize.test.ts`.
+- `src/lib/sim/ai/mcts.ts`: bot v2 `mctsBot({ iterations, pool, defs, rolloutBot, rolloutDepth, exploration })`: ISMCTS (nós = sequência de intents do bot; oponente amostrado pelo `rolloutBot` na determinização; UCB1 com disponibilidade; avaliação `evaluate` por pontos/battlefields/Might). Decisão pendente na raiz cai na heurística. Testes em `tests/unit/ai/mcts.test.ts`; força (500 iterações × 50 partidas ≥ 60%) em `tests/unit/ai/mcts-arena.test.ts` (só com `MCTS_ARENA=1`).
 - `src/lib/sim/ai/heuristic.ts`: bot guloso com pesos configuráveis; `tools/ai-arena.ts`: arena CLI com decks sintéticos.
 
 ## Client (`src/lib/sim/client/`)
