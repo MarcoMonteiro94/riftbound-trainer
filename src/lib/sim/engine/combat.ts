@@ -135,8 +135,11 @@ function designationOf(combat: CombatState, seat: Seat): CombatDesignation | und
  * controller's designation gains it (323.2.a, 466.2.c.3.a), replacing the
  * opposite one (323.2.b); a designated unit no longer there loses it
  * (323.2.c). A unit that died or left has a new id (124), so its key goes too.
+ * With `events`, a designation gained is reported as `unitDesignated` (for the
+ * Attack and Defend Triggers of a unit that arrives after the Combat opened,
+ * #209): the opening itself reports the units there as `combatStarted`.
  */
-export function combatDesignations(draft: Draft<GameState>): boolean {
+export function combatDesignations(draft: Draft<GameState>, events?: GameEvent[]): boolean {
   const ongoing = ongoingCombat(draft);
   if (ongoing === null) return false;
   const { combat, bf } = ongoing;
@@ -152,7 +155,16 @@ export function combatDesignations(draft: Draft<GameState>): boolean {
     const wanted = designationOf(combat as CombatState, draft.cards[unit]!.controller);
     if (designations[unit] === wanted) continue;
     if (wanted === undefined) delete designations[unit];
-    else designations[unit] = wanted;
+    else {
+      designations[unit] = wanted;
+      events?.push({
+        kind: "unitDesignated",
+        battlefield: draft.showdown!.battlefield,
+        unit,
+        role: wanted,
+        seat: draft.cards[unit]!.controller,
+      });
+    }
     changed = true;
   }
   return changed;

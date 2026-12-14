@@ -431,6 +431,17 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
             : `${source} dealt ${event.amount} damage to ${target}`;
         break;
       }
+      case "damagePrevented": {
+        seat = event.responsible;
+        text = `${event.amount} damage to ${card(event.target, "a unit")} was prevented`;
+        break;
+      }
+      case "unitDesignated":
+        seat = event.seat;
+        text =
+          `${card(event.unit, "a unit")} became ` +
+          `${event.role === "attacker" ? "an Attacker" : "a Defender"} at ${bf(event.battlefield)}`;
+        break;
       case "unitsHealed": {
         const healed = event.units.map((unit) => card(unit, "a unit"));
         text = healed.length === 1 ? `${healed[0]} was healed` : `${list(healed)} were healed`;

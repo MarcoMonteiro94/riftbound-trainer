@@ -19,7 +19,8 @@
  *   ends when its Prevent Value is used up or its window closes.
  * - `move` (421, 447–455): `moveUnits` with cause `effect`; the Attached cards
  *   go with the unit (718.5.c).
- * - `gainControl` (191): `changeController`, for good (no "this turn" control).
+ * - `gainControl` (191): `changeController`; with a `duration` ("until end of turn",
+ *   "this combat") it also stores a `control` effect that gives the card back when it ends.
  * - `gainPoint` (194): the performed `gainPoints` of an effect, replaceable.
  *
  * `kill`, `heal` and `recall` are in `status.ts`. Like the other actions, these
@@ -37,7 +38,7 @@ import {
   type DamageHit,
 } from "../../damage";
 import { InternalEngineError } from "../../errors";
-import { turnWindowEnd, thisTurnEnded } from "../../layers";
+import { addEffect, turnWindowEnd, thisTurnEnded } from "../../layers";
 import { changeController, moveUnits } from "../../movement";
 import { locationOf } from "../../query";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
@@ -51,7 +52,7 @@ import {
 import { locateCard } from "../../zones";
 import type { Amount, BoundRef } from "../amount";
 import type { Whose } from "../condition";
-import type { DelayedDuration } from "../duration";
+import type { DelayedDuration, EffectDuration } from "../duration";
 import { evaluateAmount, objectsMatching } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
@@ -109,10 +110,25 @@ export interface MoveStep {
   readonly bind?: string;
 }
 
-/** 191: the controller of the effect takes control of the units and gear `target` names. */
+/** How long a `gainControl` lasts: the effect durations that end by themselves. */
+export const CONTROL_DURATIONS = [
+  "thisTurn",
+  "thisCombat",
+  "untilEndOfNextTurn",
+  "untilYourNextTurn",
+  "permanent",
+] as const satisfies readonly EffectDuration[];
+
+export type ControlDuration = (typeof CONTROL_DURATIONS)[number];
+
+/**
+ * 191: the controller of the effect takes control of the units and gear `target` names,
+ * for good by default or for the `duration` ("gain control of it this turn").
+ */
 export interface GainControlStep {
   readonly kind: "gainControl";
   readonly target: ObjectRef;
+  readonly duration?: ControlDuration;
   readonly bind?: string;
 }
 
@@ -366,14 +382,35 @@ const gainControl: StepHandler<GainControlStep> = {
   run: (draft, step, env) => {
     const state = draft as GameState;
     const seat: Seat = env.frame.controller;
+    const duration = step.duration ?? "permanent";
+    // 359.3.e.16: "this turn" that ended before the effect was generated gives nothing.
+    if (duration === "thisTurn" && thisTurnEnded(state)) return { did: false, value: [] };
     const changed = boardObjects(state, step.target, env).filter((id) => {
       const type = env.ctx.defs[state.cards[id]!.defId]?.type;
       const where = locateCard(state, id);
-      return (
-        (type === "unit" || type === "gear") &&
-        (where?.zone === "base" || where?.zone === "battlefield") &&
-        changeController(draft, id, seat, env.ctx.events)
-      );
+      if (
+        (type !== "unit" && type !== "gear") ||
+        (where?.zone !== "base" && where?.zone !== "battlefield")
+      ) {
+        return false;
+      }
+      const from = state.cards[id]!.controller;
+      if (!changeController(draft, id, seat, env.ctx.events)) return false;
+      if (duration !== "permanent") {
+        addEffect(
+          draft,
+          env.ctx.defs,
+          {
+            sourceId: env.frame.source ?? id,
+            target: id,
+            op: { kind: "control", seat, restoreTo: from },
+            duration,
+            controller: seat,
+          },
+          env.ctx.rules.effectProviders,
+        );
+      }
+      return true;
     });
     return done(changed);
   },

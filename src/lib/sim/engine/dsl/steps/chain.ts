@@ -30,6 +30,7 @@ import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import {
   recordNewTargets,
   remadeSpecs,
+  splitBonusOf,
   remakeOptions,
   targetedEvent,
   targetRequest,
@@ -139,7 +140,11 @@ function remakeFrom(
     const spec = specs[at]!;
     const options = remakeOptions(state, item, specs, at, chosen, env.ctx);
     if (options === null) return { did: false, value: [] };
-    const request = targetRequest(spec, options);
+    const request = targetRequest(
+      spec,
+      options,
+      splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
+    );
     if (request.max > 0) {
       const memo: NewChoicesMemo = { item: item.id, index: at, chosen };
       return {
@@ -208,7 +213,11 @@ function remakeOwn(
       chosen[spec.bind] = [];
       continue;
     }
-    const request = targetRequest(spec, options);
+    const request = targetRequest(
+      spec,
+      options,
+      splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
+    );
     if (request.max > 0) {
       const memo: RemakeMemo = { index: at, chosen };
       return { ask: request, seat: item.controller, memo: memo as unknown as DecisionValue };

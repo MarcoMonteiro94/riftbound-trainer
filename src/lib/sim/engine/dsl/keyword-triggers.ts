@@ -111,6 +111,7 @@ export const KEYWORD_TRIGGER_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
   "stepStarted",
   "scored",
   "combatStarted",
+  "unitDesignated",
 ]);
 
 /** The id of the `index`-th derived ability of `keyword` (stable while the keywords are). */

@@ -21,10 +21,12 @@
 
 import { castDraft, type Draft } from "immer";
 import { markCleanup } from "./cleanup";
+import { changeController } from "./movement";
 import { InternalEngineError } from "./errors";
 import { upcomingTurnOwners } from "./extra-turns";
 import type {
   CardDefinitionMap,
+  GameEvent,
   CardInstanceId,
   ContinuousEffect,
   ContinuousEffectOp,
@@ -74,6 +76,7 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "permission":
     case "untargetable":
     case "bonusDamage":
+    case "control":
       return null;
   }
 }
@@ -323,12 +326,57 @@ export function addEffect(
   return effect;
 }
 
-/** Remove the stored effects with `duration`; returns whether any went. */
-function expire(draft: Draft<GameState>, duration: ContinuousEffect["duration"]): boolean {
-  const kept = draft.effects.filter((effect) => effect.duration !== duration);
-  if (kept.length === draft.effects.length) return false;
-  draft.effects = kept;
+/**
+ * 191: temporary control effects that ended give their cards back. An effect that
+ * is on top of its card (its card is still controlled by the one it gave it to)
+ * gives it to `restoreTo`. One that is not (a later change took the card, and that
+ * one is still going) hands its `restoreTo` to the next effect above it, so that
+ * one gives the card back to the right player when it ends. A card that left the
+ * board is not given back (a new object, 124).
+ */
+function restoreControl(
+  draft: Draft<GameState>,
+  ended: readonly ContinuousEffect[],
+  events?: GameEvent[],
+): void {
+  // The latest effect first, so a stack of them unwinds in the reverse order.
+  for (const effect of [...ended].sort((a, b) => b.timestamp - a.timestamp)) {
+    const op = effect.op;
+    if (op.kind !== "control" || isSeat(effect.target)) continue;
+    const id = effect.target;
+    if (!Object.hasOwn(draft.cards, id) || !sourceOnBoard(draft as GameState, id)) continue;
+    if (draft.cards[id]!.controller === op.seat) {
+      changeController(draft, id, op.restoreTo, events);
+      continue;
+    }
+    const above = draft.effects
+      .filter((other) => other.target === id && other.op.kind === "control")
+      .filter((other) => other.timestamp > effect.timestamp)
+      .sort((a, b) => a.timestamp - b.timestamp)[0];
+    if (above?.op.kind === "control") above.op = { ...above.op, restoreTo: op.restoreTo };
+  }
+}
+
+/** Remove the stored effects `ends` picks; returns whether any went. */
+function expireWhere(
+  draft: Draft<GameState>,
+  ends: (effect: ContinuousEffect) => boolean,
+  events?: GameEvent[],
+): boolean {
+  const gone = draft.effects.filter(ends) as ContinuousEffect[];
+  if (gone.length === 0) return false;
+  draft.effects = draft.effects.filter((effect) => !ends(effect));
+  restoreControl(draft, gone, events);
   return true;
+}
+
+/** Remove the stored effects with `duration`; returns whether any went. */
+function expire(
+  draft: Draft<GameState>,
+  duration: ContinuousEffect["duration"],
+  events?: GameEvent[],
+): boolean {
+  return expireWhere(draft, (effect) => effect.duration === duration, events);
 }
 
 /**
@@ -336,15 +384,15 @@ function expire(draft: Draft<GameState>, duration: ContinuousEffect["duration"])
  * does every effect whose span of turns ends with this one ("until the end of
  * next turn", "until your next turn": `endsAfterTurn`).
  */
-export function expireThisTurnEffects(draft: Draft<GameState>): boolean {
-  const changed = expire(draft, "thisTurn");
+export function expireThisTurnEffects(draft: Draft<GameState>, events?: GameEvent[]): boolean {
+  const changed = expire(draft, "thisTurn", events);
   const turn = draft.turn.number;
-  const kept = draft.effects.filter(
-    (effect) => effect.endsAfterTurn === undefined || effect.endsAfterTurn > turn,
+  const spans = expireWhere(
+    draft,
+    (effect) => effect.endsAfterTurn !== undefined && effect.endsAfterTurn <= turn,
+    events,
   );
-  if (kept.length === draft.effects.length) return changed;
-  draft.effects = kept;
-  return true;
+  return changed || spans;
 }
 
 /**
@@ -353,8 +401,8 @@ export function expireThisTurnEffects(draft: Draft<GameState>): boolean {
  * Cleanup is marked: damage stays after the Combat, so a lower Might may make
  * it lethal (142.4.b).
  */
-export function expireThisCombatEffects(draft: Draft<GameState>): boolean {
-  const changed = expire(draft, "thisCombat");
+export function expireThisCombatEffects(draft: Draft<GameState>, events?: GameEvent[]): boolean {
+  const changed = expire(draft, "thisCombat", events);
   if (changed) markCleanup(draft, "effectsChanged");
   return changed;
 }

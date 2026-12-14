@@ -10,6 +10,7 @@ import {
   establishControl,
   getMight,
   hashState,
+  isLegalAssignment,
   keywordsOf,
   legalIntents,
   moveCard,
@@ -454,6 +455,51 @@ describe("Tank (815) and Backline (826) in Combat damage assignment", () => {
     const { state, defend } = combat(["plain4", "plain3"], ["plain3", "tankBackline"]);
     const priority = priorities(closeShowdown(state));
     expect(priority[defend[0]!]).toBe(priority[defend[1]!]);
+  });
+
+  /**
+   * #209: Tank (815.1.b) says to assign a unit with it before the units without it, Backline
+   * (826) after the units without it. On a unit with both the two say the opposite of each
+   * other against a unit with neither, so against that one it is free; against the others
+   * each rule still holds: Tank-only before it, Backline-only after it.
+   */
+  describe("a unit with Tank and Backline (#209)", () => {
+    // Lethal: tank 1, tankBackline 1, plain3 3, backline 1. The Attacker has 3 Might.
+    const setup = () => {
+      const { state, defend } = combat(["plain3"], ["tank", "tankBackline", "plain3", "backline"]);
+      const [tank, both, plain, back] = defend as unknown as [string, string, string, string];
+      const decided = closeShowdown(state);
+      const { total, targets } = damageDecision(decided);
+      const legal = (assignment: Record<string, number>) =>
+        isLegalAssignment(total, targets, assignment).ok;
+      return { tank, both, plain, back, legal, targets };
+    };
+
+    it("is as free as a unit with neither against it, in either order", () => {
+      const { tank, both, plain, legal } = setup();
+      // Tank first (1), then the two free ones in the order the player likes.
+      expect(legal({ [tank]: 1, [both]: 1, [plain]: 1 })).toBe(true);
+      expect(legal({ [tank]: 1, [plain]: 2 })).toBe(true);
+    });
+
+    it("still comes after a unit with only Tank (Backline: units without it first)", () => {
+      const { both, plain, legal } = setup();
+      expect(legal({ [both]: 3 })).toBe(false);
+      expect(legal({ [both]: 1, [plain]: 2 })).toBe(false);
+    });
+
+    it("still comes before a unit with only Backline (Tank: before units without it)", () => {
+      const { tank, back, legal } = setup();
+      expect(legal({ [tank]: 1, [back]: 2 })).toBe(false);
+    });
+
+    it("is the same priority as a plain unit, so neither the order of the defenders nor of the rules changes it", () => {
+      const { both, plain, tank, back, targets } = setup();
+      const priority = Object.fromEntries(targets.map((t) => [t.id, t.priority]));
+      expect(priority[both]).toBe(priority[plain]);
+      expect(priority[tank]).toBeLessThan(priority[both]!);
+      expect(priority[both]).toBeLessThan(priority[back]!);
+    });
   });
 
   it("the lethal damage of a unit counts what a Prevent will absorb (438.5.a)", () => {

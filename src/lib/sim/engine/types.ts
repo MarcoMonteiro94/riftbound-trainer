@@ -671,7 +671,20 @@ export type EffectLayer = 1 | 2 | 3 | 4;
  * played or targeted, not its traits: they belong to no layer (`layer: null`)
  * and the rules that need them read them from `activeEffects`.
  */
-export type ContinuousEffectOp = EffectOp;
+export type ContinuousEffectOp = EffectOp | ControlOp;
+
+/**
+ * 191: temporary control. The `gainControl` step already wrote `seat` as the
+ * controller of the card and keeps this effect only to give it back: when it
+ * ends, a card still controlled by `seat` goes back to `restoreTo`. Not a
+ * script op (a script asks for it with `gainControl` and a `duration`); it
+ * belongs to no layer (`layer: null`), since the controller is read from the card.
+ */
+export interface ControlOp {
+  readonly kind: "control";
+  readonly seat: Seat;
+  readonly restoreTo: Seat;
+}
 
 /**
  * When a continuous effect ends by itself: never, in the Ending Special
@@ -1165,6 +1178,19 @@ export type GameEvent =
       readonly defender: Seat;
     }
   | {
+      /**
+       * 323.2.a, 466.2.c.3.a: a unit gained a designation after the Combat opened (it
+       * arrived at the battlefield or changed controller). The units there when it opens
+       * are covered by `combatStarted`. An Attack or Defend Trigger names both.
+       */
+      readonly kind: "unitDesignated";
+      readonly battlefield: CardInstanceId;
+      readonly unit: CardInstanceId;
+      readonly role: CombatDesignation;
+      /** The unit's controller. */
+      readonly seat: Seat;
+    }
+  | {
       /** 467.2.c: `seat` assigned its Combat Damage among the opposing units. */
       readonly kind: "combatDamageAssigned";
       readonly battlefield: CardInstanceId;
@@ -1173,6 +1199,15 @@ export type GameEvent =
         readonly unit: CardInstanceId;
         readonly amount: number;
       }[];
+    }
+  | {
+      /** 438.3: `amount` of the damage to `target` was prevented (a Prevent used its value). */
+      readonly kind: "damagePrevented";
+      readonly target: CardInstanceId;
+      readonly amount: number;
+      readonly source: CardInstanceId | null;
+      readonly responsible: Seat;
+      readonly combat: boolean;
     }
   | {
       /** Damage dealt to `target` (142.4, 418); `source` is null when none applies. */
