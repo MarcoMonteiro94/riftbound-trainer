@@ -567,3 +567,11 @@
   font-size: var(--text-caption);
   color: var(--color-text-muted);
 }
+
+/* Cards playable from the Trash or Banishment: a band above the hand. */
+.playFromZone {
+  align-self: flex-start;
+  max-width: 100%;
+  min-width: 12rem;
+  border-style: dashed;
+}

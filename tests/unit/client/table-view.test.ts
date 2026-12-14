@@ -126,6 +126,7 @@ describe("full-board preview", () => {
     expect(view.battlefields.every((b) => b.showdown === null)).toBe(true);
     expect(view.opponent.champion.map((c) => c.name)).toEqual(["Garen - Commander"]);
     expect(view.you.trash.map((c) => c.name)).toEqual(["Incinerate"]);
+    expect(view.you.banishment).toEqual([]);
     expect(view.you.points).toBe(5);
     expect(view.opponent.points).toBe(6);
     expect(view.victoryScore).toBe(8);

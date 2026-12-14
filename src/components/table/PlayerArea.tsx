@@ -1,6 +1,7 @@
 import type { PlayerView } from "@/lib/sim/client";
 import { Card, CardList } from "./Card";
 import { RuneArea } from "./RuneArea";
+import { PlayFromZones } from "./PlayFromZones";
 import { Zone } from "./Zone";
 import { UnplayableSummary } from "./play-interaction";
 import styles from "./table.module.css";
@@ -98,6 +99,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
         <RuneArea player={player} />
         <Piles player={player} />
       </div>
+      <PlayFromZones player={player} />
       {player.isViewer ? hand : null}
     </section>
   );

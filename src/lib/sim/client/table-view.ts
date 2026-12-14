@@ -89,6 +89,8 @@ export interface PlayerView {
   readonly runeDeckCount: number;
   readonly trash: readonly CardView[];
   readonly banishmentCount: number;
+  /** The Banishment is public: its cards, so a playable one can be offered (420.1.a). */
+  readonly banishment: readonly CardView[];
 }
 
 export type BattlefieldStatus = "controlled" | "contested" | "uncontrolled";
@@ -281,6 +283,7 @@ function playerView(ctx: Ctx, seat: Seat, viewer: Seat, revealDeck = false): Pla
     runeDeckCount: zones.runeDeck.length,
     trash: zones.trash.map(view),
     banishmentCount: zones.banishment.length,
+    banishment: zones.banishment.map(view),
   };
 }
 

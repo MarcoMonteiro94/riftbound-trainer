@@ -5,7 +5,13 @@
  */
 
 import { findCatalogCard, toCardDefinition } from "@/lib/sim/cards";
-import type { CardDefinitionMap, GameConfigInput, IntentInput, Seat } from "@/lib/sim/engine";
+import type {
+  CardDefinition,
+  CardDefinitionMap,
+  GameConfigInput,
+  IntentInput,
+  Seat,
+} from "@/lib/sim/engine";
 import {
   DECK_A,
   DECK_B,
@@ -77,6 +83,22 @@ const LEGION_DISCOUNT: GameConfigInput = {
       mainDeck: DECK_A.mainDeck.map((id) => (id === "a-unit-2" ? NOXUS_HOPEFUL.id : id)),
     },
   },
+};
+
+/** A spell of cost 2 that Flows for 1: played once from the hand, then again from the Trash (829). */
+const FLOW_SPELL: CardDefinition = {
+  id: "a-flow",
+  name: "a-flow",
+  type: "spell",
+  domains: ["fury"],
+  energyCost: 2,
+  powerCost: [],
+  tags: [],
+  keywords: [{ id: "flow", value: { energy: 1 } }],
+};
+const FLOW_FROM_TRASH: GameConfigInput = {
+  ...MAIN_THREE_RUNES,
+  players: { p1: DECK_B, p2: withSpells(DECK_A, FLOW_SPELL.id) },
 };
 
 const BASE_P1 = { kind: "base", seat: "p1" } as const;
@@ -180,6 +202,7 @@ export const SCENARIO_IDS = [
   "occupied-battlefield",
   "assign-damage",
   "champion-ready",
+  "flow-from-trash",
   "decision-yes-no",
   "replacement-enter-ready",
   "accelerate",
@@ -458,6 +481,28 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: DECK_DEFS,
     viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
+  },
+  "flow-from-trash": {
+    description:
+      "Your Main Phase of turn 2: a-flow (cost 2, Flow 1) was just played from your hand and is in your Trash, so it can be played again from there.",
+    config: FLOW_FROM_TRASH,
+    defs: { ...DECK_DEFS, [FLOW_SPELL.id]: FLOW_SPELL },
+    viewer: "p2",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "endTurn", seat: "p1" },
+      {
+        type: "playCard",
+        seat: "p2",
+        cardId: "c84",
+        payWith: [
+          { runeId: "c81", ability: "exhaust" },
+          { runeId: "c82", ability: "exhaust" },
+        ],
+      },
+      { type: "passPriority", seat: "p2" },
+      { type: "passPriority", seat: "p1" },
+    ],
   },
   "champion-ready": {
     description: "Your Main Phase of turn 2: 3 ready Mind runes pay for your Chosen Champion.",
