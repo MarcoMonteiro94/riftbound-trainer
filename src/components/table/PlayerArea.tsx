@@ -25,7 +25,12 @@ function Piles({ player }: { readonly player: PlayerView }) {
           </div>
         ))}
       </dl>
-      {top !== undefined ? <p className={styles.trashTop}>Trash top: {top.name}</p> : null}
+      {top !== undefined ? (
+        <details className={styles.deckReveal} data-area="trash">
+          <summary>Trash ({player.trash.length})</summary>
+          <CardList cards={player.trash} label={`${player.title}: Trash`} strip />
+        </details>
+      ) : null}
       {player.mainDeck !== null ? (
         <details className={styles.deckReveal}>
           <summary>Main Deck, top first</summary>

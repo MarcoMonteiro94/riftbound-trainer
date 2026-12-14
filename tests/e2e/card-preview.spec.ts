@@ -98,3 +98,34 @@ test("catalog: the tile art previews the card with its rules text", async ({ pag
   await expect(preview(page)).toBeVisible();
   await expect(preview(page).getByTestId("card-art")).toBeVisible();
 });
+
+test("Trash: every public card can be inspected without playing it", async ({ page, isMobile }) => {
+  await page.goto("/practice?scenario=flow-from-trash");
+  const trash = page.locator('[data-area="trash"]').first();
+  await trash.locator("summary").click();
+  const card = trash.getByRole("img").first();
+  if (isMobile) {
+    await longPress(page, '[data-area="trash"] [role="img"]');
+  } else {
+    await card.hover();
+  }
+  await expect(preview(page)).toBeVisible();
+  await expect(preview(page).locator("h3")).toHaveText("a-flow");
+  await expect(trash.getByRole("img")).toHaveCount(1);
+});
+
+test("catalog: the entire preview fits when its trigger is near the viewport bottom", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop positioning");
+  await page.goto("/cards?q=Incinerate");
+  const frame = page.getByTestId("card-tile").first().getByTestId("card-art-frame");
+  await frame.evaluate((el) => {
+    (el as HTMLElement).style.marginTop = "450px";
+  });
+  await frame.hover();
+  await expect(preview(page)).toBeVisible();
+  const bounds = await preview(page).boundingBox();
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(900);
+});

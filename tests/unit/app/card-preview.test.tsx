@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PlayerArea } from "@/components/table/PlayerArea";
 import { Card } from "@/components/table/Card";
 import { CardTile } from "@/components/cards";
 import { findCatalogCard } from "@/lib/sim/cards";
@@ -33,12 +34,12 @@ const view = (over: Partial<CardView> = {}): CardView => ({
   ...over,
 });
 
-const mounted: HTMLElement[] = [];
+const mounted: { el: HTMLElement; root: ReturnType<typeof createRoot> }[] = [];
 const render = (node: React.ReactNode) => {
   const el = document.createElement("div");
   document.body.append(el);
-  mounted.push(el);
   const root = createRoot(el);
+  mounted.push({ el, root });
   act(() => root.render(node));
   return el;
 };
@@ -56,7 +57,10 @@ const preview = () => document.querySelector('[data-testid="card-preview"]');
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.useRealTimers();
-  for (const el of mounted.splice(0)) el.remove();
+  for (const { el, root } of mounted.splice(0)) {
+    act(() => root.unmount());
+    el.remove();
+  }
   document.body.innerHTML = "";
 });
 
@@ -220,5 +224,42 @@ describe("card preview: portal events", () => {
       document.querySelector<HTMLElement>('[data-testid="card-preview-backdrop"]')!.click(),
     );
     expect(preview()).toBeNull();
+  });
+});
+
+describe("card preview: Trash", () => {
+  it("lets either player inspect every Trash card, including cards that cannot be played", () => {
+    const el = render(
+      <PlayerArea
+        player={{
+          seat: "p2",
+          isViewer: false,
+          title: "Opponent",
+          points: 0,
+          legend: null,
+          champion: [],
+          base: [],
+          runes: [],
+          pool: {
+            energy: 0,
+            universal: 0,
+            power: { fury: 0, calm: 0, mind: 0, body: 0, chaos: 0, order: 0 },
+          },
+          hand: [],
+          mainDeckCount: 0,
+          mainDeck: null,
+          runeDeckCount: 0,
+          trash: [view(), view({ id: "c2", name: "Second card" })],
+          banishmentCount: 0,
+          banishment: [],
+        }}
+      />,
+    );
+    const trash = el.querySelector('details[data-area="trash"]');
+    expect(trash).not.toBeNull();
+    expect(trash!.querySelectorAll('[role="img"]')).toHaveLength(2);
+    pointer(trash!.querySelector('[role="img"]')!, "pointerover", "mouse");
+    advance(400);
+    expect(preview()!.textContent).toContain("Deal 3 to a unit.");
   });
 });

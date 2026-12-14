@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -148,6 +149,27 @@ function PreviewLayer({
   readonly onClose: () => void;
 }) {
   const touch = open.mode === "touch";
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (touch || frame.current === null) return;
+    const element = frame.current;
+    const fit = () => {
+      const desiredTop = open.rect.top + open.rect.height / 2 - 160;
+      element.style.top = `${Math.max(
+        MARGIN,
+        Math.min(desiredTop, window.innerHeight - element.getBoundingClientRect().height - MARGIN),
+      )}px`;
+    };
+    fit();
+    // Art fallback and text wrapping can change the panel's height after it opens.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    observer?.observe(element);
+    window.addEventListener("resize", fit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [open, touch]);
   // The layer is a portal, but React bubbles its events to the card (and the
   // button around it): a tap on the backdrop must never play or select it.
   const contain = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -167,6 +189,7 @@ function PreviewLayer({
 
   const body = (
     <div
+      ref={frame}
       className={styles.preview}
       data-testid="card-preview"
       data-mode={open.mode}
