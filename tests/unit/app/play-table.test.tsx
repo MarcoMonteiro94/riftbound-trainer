@@ -321,3 +321,62 @@ it("exhausts a ready rune for Energy outside a play", () => {
     "Energy 1",
   );
 });
+
+describe("playing from the Trash (#233)", () => {
+  const trashZone = () =>
+    container.querySelector<HTMLElement>('section[aria-label="Playable from Trash"]');
+  const trashButton = () =>
+    trashZone()?.querySelector<HTMLButtonElement>('button[aria-label^="Select a-flow"]') ?? null;
+
+  it("offers a Flow card from the Trash, and only there", () => {
+    const c = render(createScenarioController("flow-from-trash"));
+    expect(c.getState().players.p2.trash.map((id) => c.getState().cards[id]!.defId)).toEqual([
+      "a-flow",
+    ]);
+    expect(trashButton()).not.toBeNull();
+    expect(trashButton()!.disabled).toBe(false);
+    // The hand holds no a-flow now, so every "Select a-flow" button lives in the Trash zone.
+    expect(container.querySelectorAll('button[aria-label^="Select a-flow"]')).toHaveLength(1);
+    expect(container.querySelector('section[aria-label="Playable from Banishment"]')).toBeNull();
+  });
+
+  it("plays it like a hand card: select, confirm at its Flow cost, then it is banished", () => {
+    const c = render(createScenarioController("flow-from-trash"));
+    act(() => trashButton()!.click());
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Play a-flow?");
+    act(() => button("Confirm play").click());
+    const state = c.getState();
+    expect(state.chain.items).toHaveLength(1);
+    expect(state.chain.items[0]).toMatchObject({ playedVia: "flow" });
+    // Flow cost [1]: the third rune, not another 2.
+    const runes = state.players.p2.base.filter(
+      (id) => DECK_DEFS[state.cards[id]!.defId]?.type === "rune",
+    );
+    expect(runes.filter((id) => state.cards[id]?.exhausted)).toHaveLength(3);
+    expect(trashZone()).toBeNull();
+    act(() => c.dispatch({ type: "passPriority", seat: "p2" }));
+    act(() => c.dispatch({ type: "passPriority", seat: "p1" }));
+    const after = c.getState();
+    expect(after.players.p2.trash).toHaveLength(0);
+    expect(after.players.p2.banishment.map((id) => after.cards[id]!.defId)).toEqual(["a-flow"]);
+  });
+
+  it("supports choosing the runes and cancelling", () => {
+    const c = render(createScenarioController("flow-from-trash"));
+    const before = c.getState();
+    act(() => trashButton()!.click());
+    click("Choose runes");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "the chosen runes cover the cost",
+    );
+    click("Cancel");
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    expect(c.getState()).toBe(before);
+  });
+
+  it("offers nothing when the viewer has no Priority", () => {
+    const c = render(createScenarioController("flow-from-trash"));
+    act(() => c.dispatch({ type: "endTurn", seat: "p2" }));
+    expect(trashZone()).toBeNull();
+  });
+});
