@@ -78,6 +78,7 @@ import {
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
 import type { TriggeredAbility } from "./ability";
+import type { TriggerCondition } from "./trigger";
 import type { KeywordInstance } from "./keyword";
 import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
@@ -188,6 +189,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "damageDealt":
       return [event.target];
     case "unitMoved":
+    case "unitDesignated":
       return [event.unit];
     case "controllerChanged":
     case "recalled":
@@ -212,6 +214,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "showdownEnded":
     case "combatStaged":
     case "combatDamageAssigned":
+    case "unitDesignated":
     case "combatEnded":
     case "finalPointDenied":
     case "cardHidden":
@@ -426,8 +429,12 @@ function designationOf(
  * draw (409): "when you draw" (`drew`) also triggers on the draws the turn
  * and the Scoring rules report as `cardsDrawn`.
  */
-function namesEvent(named: GameEvent["kind"], kind: GameEvent["kind"]): boolean {
-  return named === kind || (named === "drew" && kind === "cardsDrawn");
+function namesEvent(trigger: TriggerCondition, kind: GameEvent["kind"]): boolean {
+  const named = trigger.event;
+  if (named === kind || (named === "drew" && kind === "cardsDrawn")) return true;
+  // 383.4.e–f: an Attack or Defend Trigger also sees the unit that gains the designation
+  // after the Combat opened (`unitDesignated`), not only the ones there when it opens.
+  return kind === "unitDesignated" && named === "combatStarted" && trigger.role !== undefined;
 }
 
 /** Whether `ability` of `source` triggers on `event` (383.1–383.2). */
@@ -441,7 +448,7 @@ function triggersOn(
   before?: GameState,
 ): boolean {
   const { trigger } = ability;
-  if (!namesEvent(trigger.event, event.kind)) return false;
+  if (!namesEvent(trigger, event.kind)) return false;
   if (trigger.player !== undefined) {
     const player = playerOf(event, after, before);
     const wanted = trigger.player === "you" ? controller : opponentOf(controller);
@@ -580,7 +587,7 @@ export function collectTriggers(
       // Vision and Temporary: the abilities of its keywords that name this event.
       const derived = keywordCandidate(event, source.state, source.id)
         ? keywordAbilitiesOf(source.state, defs, source.id, rules.effectProviders).filter(
-            (ability) => ability.trigger.event === event.kind,
+            (ability) => namesEvent(ability.trigger, event.kind),
           )
         : [];
       const printed = triggeredAbilities(defs[instance.defId]);

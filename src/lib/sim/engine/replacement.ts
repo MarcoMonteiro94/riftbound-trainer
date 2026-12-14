@@ -252,6 +252,7 @@ export interface ReplacementKind {
     draft: Draft<GameState>,
     event: ReplaceableEvent,
     effect: ReplacementEffect,
+    ctx: PerformContext,
   ) => void;
 }
 
@@ -356,7 +357,7 @@ function performChain(
   const kind = kindOf(effect, ctx.rules);
   const instead = kind.replace(event, draft, effect, ctx);
   markUsed(draft, effect);
-  kind.used?.(draft, event, effect);
+  kind.used?.(draft, event, effect, ctx);
   const chain = new Set(applied).add(effect.id);
   const first = executed.length;
   for (const next of instead) performChain(draft, next, ctx, chain, passed, executed);
@@ -709,10 +710,19 @@ const preventKind: ReplacementKind = Object.freeze<ReplacementKind>({
     const left = event.amount - remaining;
     return left >= 1 ? [{ ...event, amount: left }] : [];
   },
-  used: (draft, event, effect) => {
+  used: (draft, event, effect, ctx) => {
     const stored = draft.replacements.find((candidate) => candidate.id === effect.id);
     if (event.kind !== "dealDamage" || stored?.prevent === undefined) return;
     const { remaining } = stored.prevent;
+    // 438.3: what the Prevent took out of this damage, for the log.
+    ctx.events?.push({
+      kind: "damagePrevented",
+      target: event.target,
+      amount: remaining === "all" ? event.amount : Math.min(remaining, event.amount),
+      source: event.source,
+      responsible: event.responsible,
+      combat: event.combat,
+    });
     if (remaining === "all") return;
     const next = remaining - Math.min(remaining, event.amount);
     if (next <= 0) {

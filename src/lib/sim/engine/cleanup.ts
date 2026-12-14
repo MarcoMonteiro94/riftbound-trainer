@@ -430,7 +430,8 @@ function removeContested(draft: Draft<GameState>): boolean {
 export const CLEANUP_STEPS = {
   victory,
   /** 323.2, step 2 (`combat.ts`). */
-  combatDesignations,
+  combatDesignations: (draft: Draft<GameState>, { events }: CleanupContext) =>
+    combatDesignations(draft, events),
   killLethalDamage,
   removeStaleEffects,
   battlefieldControl,
@@ -460,8 +461,8 @@ function healUnits(draft: Draft<GameState>, { defs, events }: CleanupContext): b
  * effects and Delayed Abilities whose span of turns ends with this one
  * (`dsl/delayed.ts`), and Stunned units lose the status (424.1.a.2).
  */
-function expireThisTurnEffects(draft: Draft<GameState>): boolean {
-  const effects = expireThisTurn(draft);
+function expireThisTurnEffects(draft: Draft<GameState>, { events }: CleanupContext): boolean {
+  const effects = expireThisTurn(draft, events);
   const delayed = expireDelayed(draft);
   let stun = false;
   for (const card of Object.values(draft.cards)) {

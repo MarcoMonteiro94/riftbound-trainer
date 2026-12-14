@@ -200,7 +200,7 @@ function endCombat(draft: Draft<GameState>, battlefield: CardInstanceId, ctx: Co
   combat.designations = {};
   combatRules(ctx).end(draft, battlefield, ctx);
   if (draft.status.kind === "finished") return;
-  expireThisCombatEffects(draft);
+  expireThisCombatEffects(draft, ctx.events);
   draft.showdown = null;
   ctx.events.push({ kind: "combatEnded", battlefield, result });
   markCleanup(draft, "openClosedTransition");

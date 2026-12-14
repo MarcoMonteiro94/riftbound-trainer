@@ -131,9 +131,11 @@ export const combatDamageStep: CombatHook = (draft, battlefield, ctx) => {
 
 /**
  * 815.1.b, 826.3: Tank is assigned lethal damage before the units without it,
- * Backline after the units without it (467.2.c.6). A unit with both is neither
- * first nor last (the two rules would contradict each other), like one with
- * neither. Lower first.
+ * Backline after the units without it (467.2.c.6). On a unit with both the two
+ * contradict each other against a unit with neither: that pair stays free (like
+ * a unit with neither), and the rest of each rule still holds (a unit with only
+ * Tank before it, one with only Backline after it). That is the exact set of
+ * orders the two rules agree on (#209). Lower first.
  */
 function assignmentPriority(state: GameState, ctx: CombatContext, id: CardInstanceId): number {
   const providers = ctx.rules.effectProviders;

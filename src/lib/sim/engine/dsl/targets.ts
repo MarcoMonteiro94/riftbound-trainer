@@ -30,7 +30,7 @@
  */
 
 import type { Draft } from "immer";
-import { removeFromChain, type ChainContext } from "../chain";
+import { removeFromChain, type ChainContext, type EngineRules } from "../chain";
 import { bonusDamageOf } from "../damage";
 import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
 import type { ResumeContext } from "../decisions";
@@ -45,6 +45,7 @@ import {
   type DecisionValue,
   type GameEvent,
   type GameState,
+  type Seat,
 } from "../types";
 import type { Ability } from "./ability";
 import { matchesFilter, objectsMatching, isUntargetable, type EvalContext } from "./evaluate";
@@ -250,15 +251,36 @@ export function isLegalTarget(
   return matchesFilter(state, id, spec.filter, ctx) && !isUntargetable(state, id, ctx);
 }
 
-/** The `chooseObjects` request for `spec` among `options`: its bounds (355.13, 355.14.c). */
+/**
+ * 715.3: the Bonus Damage that raises the amount `spec` splits, for the targets' cap
+ * (355.14.c): that of `controller`'s effects now; 0 for a spec that is not a split.
+ */
+export function splitBonusOf(
+  state: GameState,
+  spec: TargetSpec,
+  controller: Seat,
+  defs: CardDefinitionMap,
+  rules: Pick<EngineRules, "effectProviders">,
+): number {
+  return spec.kind === "split" ? bonusDamageOf(state, defs, controller, rules.effectProviders) : 0;
+}
+
+/**
+ * The `chooseObjects` request for `spec` among `options`: its bounds (355.13, 355.14.c).
+ * `bonus` is the Bonus Damage of a split (`splitBonusOf`, 715.3): it raises the amount, so
+ * the most targets a split may have ("among any number of units", at most one damage each)
+ * rises with it. An explicit "up to N" stays N.
+ */
 export function targetRequest(
   spec: TargetSpec,
   options: readonly CardInstanceId[],
+  bonus = 0,
 ): DecisionRequest & { readonly kind: "chooseObjects" } {
   let min: number;
   let max: number;
   if (spec.kind === "split") {
-    max = Math.min(spec.upTo ?? spec.total, spec.total);
+    const total = spec.total + bonus;
+    max = Math.min(spec.upTo ?? total, total);
     min = spec.upTo === undefined ? Math.min(1, max) : 0;
   } else if (spec.count === "anyNumber") {
     min = 0;
@@ -359,7 +381,7 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     const answer = env.choose(
       targetChoiceKey(spec.bind),
       item.controller,
-      targetRequest(spec, options),
+      targetRequest(spec, options, splitBonusOf(state, spec, item.controller, env.defs, env.rules)),
     );
     if (answer === undefined) {
       awaiting = true;
@@ -426,7 +448,11 @@ export function finalizeTriggerTargets(
       removePending(draft, item.id, ctx);
       return "removed";
     }
-    const request = targetRequest(spec, options);
+    const request = targetRequest(
+      spec,
+      options,
+      splitBonusOf(state, spec, item.controller, ctx.defs, ctx.rules),
+    );
     if (request.max === 0) {
       // "Up to" with nothing to choose: no target, and no decision (355.13).
       recordTargets(item, spec.bind, []);
@@ -598,11 +624,8 @@ const splitHandler: StepHandler<SplitStep> = {
   run: (draft, step, env): StepOutcome => {
     const targets = chosenTargets(step, env);
     if (targets.length === 0) return { did: false, value: [] };
-    if (targets.length > step.total) {
-      throw new InternalEngineError(`split: ${targets.length} targets for ${step.total}`);
-    }
-    // 715.3: Bonus Damage raises the damage that is split. The targets were chosen
-    // against `total` when it was played (355.14.c): the cap on their number is not raised.
+    // 715.3: Bonus Damage raises the damage that is split, and with it the most targets
+    // that could be chosen (355.14.c, `splitBonusOf`).
     const total =
       step.total +
       bonusDamageOf(
@@ -611,13 +634,20 @@ const splitHandler: StepHandler<SplitStep> = {
         env.frame.controller,
         env.ctx.rules.effectProviders,
       );
-    return { ask: { kind: "distribute", total, targets, minEach: 1 } };
+    // The Bonus Damage can be gone by now (its source left): each target needs at least 1
+    // (355.14.g), so the last ones chosen, which the damage no longer reaches, get none.
+    const reached = targets.slice(0, total);
+    return { ask: { kind: "distribute", total, targets: reached, minEach: 1 } };
   },
-  resume: (_draft, step, answer, env): StepOutcome => ({
-    did: true,
-    value: chosenTargets(step, env),
-    split: answer as Record<string, number>,
-  }),
+  resume: (_draft, step, answer, env): StepOutcome => {
+    const division = answer as Record<string, number>;
+    // Only the targets the damage reached (see `run`).
+    return {
+      did: true,
+      value: chosenTargets(step, env).filter((id) => Object.hasOwn(division, id)),
+      split: division,
+    };
+  },
 };
 
 /** The built-in handlers of the target steps. */

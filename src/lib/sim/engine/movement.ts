@@ -203,9 +203,9 @@ export function executeMove(
  * controls it. Throws for a card that is not in a Base or at a battlefield;
  * the caller checks that it is a permanent (runes in a Base are not, 161).
  *
- * Controller is a layer-2 trait (479.2.a); this writes it on the instance,
- * which fits a permanent "gain control". Temporary control (Phase 3) may
- * become a continuous effect instead.
+ * Controller is a layer-2 trait (479.2.a); this writes it on the instance.
+ * A temporary "gain control" also stores a `control` effect (`gainControl`,
+ * `dsl/steps/board.ts`) that calls this again when it ends (`layers.ts`).
  */
 export function changeController(
   draft: Draft<GameState>,
