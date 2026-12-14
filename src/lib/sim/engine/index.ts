@@ -24,6 +24,7 @@ export * from "./points";
 export * from "./scoring";
 export * from "./chain";
 export * from "./turn";
+export * from "./extra-turns";
 export * from "./query";
 export * from "./locations";
 export * from "./battlefields";

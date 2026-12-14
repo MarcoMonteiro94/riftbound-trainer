@@ -99,6 +99,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `spendXp`
 - `split`
 - `stun`
+- `takeExtraTurn`
 - `weaponmaster`
 
 ## Cards
