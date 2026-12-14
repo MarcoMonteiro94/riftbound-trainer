@@ -188,7 +188,7 @@ battlefields entram no Setup; runas são Channel, portanto zero é esperado para
 esses tipos e não significa script faltando. Vanguard Sergeant é uma unidade
 sem texto e propositalmente não tem script.
 
-Amostra registrada: 3232 passos aleatórios e 1983 passos heurísticos.
+Amostra registrada: 3232 passos aleatórios e 1984 passos heurísticos.
 
 | Carta                    | Aleatório (20) | Heurístico (20) | Observação quando não jogada no aleatório                                                |
 | ------------------------ | -------------: | --------------: | ---------------------------------------------------------------------------------------- |
