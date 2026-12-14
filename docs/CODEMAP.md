@@ -51,7 +51,7 @@ Turno, chain e combate
 - `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
 - `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.
 - `zones.ts`, `query.ts`, `damage.ts`: zonas, consultas puras, Deal/Heal/Kill. `locatorOf` (`zones.ts`) é o `locateCard` com uma passada só; `readable.ts` lê um draft sem proxies (#126).
-- `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores (inclui o kind `prevent`, 438). Assault/Shield entram no Might como provider em `src/lib/sim/engine/dsl/passives.ts`; Tank/Backline ordenam a atribuição em `combat-damage.ts`; Ganking é uma regra de `standard-move.ts`; Bonus Damage é o efeito `bonusDamage` lido por `bonusDamageOf` (do jogador) e `bonusDamageOnUnit` (concedido à unidade, Void Gate) em `damage.ts`.
+- `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores (inclui o kind `prevent`, 438). Com mais de uma replacement aplicável ao mesmo evento, o jogador afetado (`affectedSeat`) escolhe qual vai primeiro (372): `chooseOrder` no `replacementRuntime`, perguntado por `apply-intent.ts` como `chooseMode` com `replacementOrder` e reexecutado com a resposta, igual ao "may". Assault/Shield entram no Might como provider em `src/lib/sim/engine/dsl/passives.ts`; Tank/Backline ordenam a atribuição em `combat-damage.ts`; Ganking é uma regra de `standard-move.ts`; Bonus Damage é o efeito `bonusDamage` lido por `bonusDamageOf` (do jogador) e `bonusDamageOnUnit` (concedido à unidade, Void Gate) em `damage.ts`.
 - `decisions.ts`, `decision-kinds.ts`: decisões pendentes (o engine para e pergunta a um jogador).
 
 DSL (`src/lib/sim/engine/dsl/`)
@@ -108,6 +108,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
 - `tests/unit/engine/extra-turns.test.ts`: "take a turn after this" (fila, ordem, fases, 487.7) com intents reais.
+- `tests/unit/engine/replacement-order.test.ts`: ordem das replacements escolhida pelo jogador afetado (372), com intents reais, replay e projeção.
 - `tests/unit/engine/shadow-clone.test.ts`: o Shadow Clone atacando, com intents reais.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
 - `tests/unit/engine/play-from.test.ts`: Flow e permissão de jogar do Trash/Banishment (#67) com intents reais, legal intents e projeção.

@@ -41,6 +41,34 @@ for (const answer of ["Yes", "No"] as const) {
   });
 }
 
+for (const [pick, exhausted] of [
+  ["a-unit-2 #1", true],
+  ["a-unit-2 #2", false],
+] as const) {
+  test(`replacement order: applying ${pick} first decides how the unit enters`, async ({
+    page,
+  }) => {
+    await page.goto("/practice?scenario=replacement-order");
+    await page
+      .getByRole("button", { name: /^Select a-unit-2/ })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Play here: Your Base" }).click();
+    const unit = page
+      .getByRole("region", { name: "Your Base" })
+      .getByRole("img", { name: /^a-unit-2/ });
+    await expect(unit).toHaveCount(0);
+    await expect(decision(page)).toContainText("Choose which replacement effect applies first.");
+    await expect(decision(page).getByRole("button")).toHaveCount(2);
+    await decision(page).getByRole("button", { name: pick }).click();
+    await expect(decision(page)).toContainText("No decision pending.");
+    await expect(unit).toHaveCount(1);
+    // The effect applied last has the last word: #1 first leaves "exhausted".
+    if (exhausted) await expect(unit).toHaveAttribute("data-exhausted", "true");
+    else await expect(unit).not.toHaveAttribute("data-exhausted");
+  });
+}
+
 test("chooseNumber: Confirm stays disabled outside the range", async ({ page }) => {
   await page.goto("/practice?scenario=decision-choose-number");
   const amount = decision(page).getByRole("spinbutton", { name: "Amount" });

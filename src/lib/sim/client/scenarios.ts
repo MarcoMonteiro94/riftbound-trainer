@@ -205,6 +205,7 @@ export const SCENARIO_IDS = [
   "flow-from-trash",
   "decision-yes-no",
   "replacement-enter-ready",
+  "replacement-order",
   "accelerate",
   "decision-choose-mode",
   "decision-choose-number",
@@ -339,6 +340,37 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
             mode: "as",
             may: true,
             replaceWith: [{ kind: "modifyEntry", exhausted: false }],
+          },
+        ],
+      },
+    },
+    intents: KEEP_BOTH_AND_START,
+  },
+  "replacement-order": {
+    description:
+      "A unit has two entrance replacements, one ready and one exhausted: you order them.",
+    config: duelConfig(SEED),
+    viewer: "p1",
+    defs: {
+      ...DECK_DEFS,
+      "a-unit-2": {
+        ...DECK_DEFS["a-unit-2"]!,
+        abilities: [
+          {
+            id: "enterReady",
+            kind: "replacement",
+            event: "enterBoard",
+            filter: { self: true },
+            mode: "as",
+            replaceWith: [{ kind: "modifyEntry", exhausted: false }],
+          },
+          {
+            id: "enterExhausted",
+            kind: "replacement",
+            event: "enterBoard",
+            filter: { self: true },
+            mode: "as",
+            replaceWith: [{ kind: "modifyEntry", exhausted: true }],
           },
         ],
       },

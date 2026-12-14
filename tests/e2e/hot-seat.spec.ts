@@ -10,17 +10,19 @@ const reveal = (page: Page) => controls(page).getByLabel("Reveal the opponent's 
 
 /** Accessible names of the cards in a hand list. */
 async function names(page: Page, list: string): Promise<string[]> {
-  return page
-    .getByRole("list", { name: list, exact: true })
-    .locator('[role="img"]')
-    .evaluateAll((cards) => cards.map((card) => card.getAttribute("aria-label")!.split(",")[0]!));
+  const cards = page.getByRole("list", { name: list, exact: true }).locator('[role="img"]');
+  // evaluateAll does not wait for the client-rendered hand to mount.
+  await expect(cards.first()).toBeVisible();
+  return cards.evaluateAll((items) =>
+    items.map((card) => card.getAttribute("aria-label")!.split(",")[0]!),
+  );
 }
 
-const openingHand = (page: Page) =>
-  page
-    .getByRole("list", { name: "Opening hand" })
-    .getByRole("button")
-    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("data-card-id")!));
+const openingHand = async (page: Page) => {
+  const buttons = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  await expect(buttons.first()).toBeVisible();
+  return buttons.evaluateAll((items) => items.map((b) => b.getAttribute("data-card-id")!));
+};
 
 test("with auto-switch, ending p1's turn moves the table to p2's view", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
@@ -87,7 +89,9 @@ test("New seed starts another match and the link can be copied", async ({ page, 
   await page.goto("/practice?seed=5&vs=hotseat");
   await expect(controls(page)).toContainText("Seed 5");
   await controls(page).getByRole("button", { name: "Copy link" }).click();
-  await expect(controls(page).getByRole("status")).toHaveText("Link copied.");
+  await expect(
+    controls(page).getByRole("status").filter({ hasText: "Link copied." }),
+  ).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/\/practice\?seed=5&vs=hotseat$/);
   await controls(page).getByRole("button", { name: "New seed" }).click();

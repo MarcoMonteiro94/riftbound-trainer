@@ -35,6 +35,7 @@ import {
   modeProblem,
   numberBounds,
   numberProblem,
+  replacementOrderOptions,
   yesNoQuestion,
 } from "@/lib/sim/client";
 import {
@@ -140,8 +141,43 @@ export function YesNoPanel({ seat, decision }: DecisionPanelProps) {
   );
 }
 
+/**
+ * 372: several replacement effects apply to the same event and you decide the
+ * order. One button per effect: the one you pick applies first, and the others
+ * apply after it if they still apply.
+ */
+export function ReplacementOrderPanel({ seat, decision }: DecisionPanelProps) {
+  const { send, error } = useDecide(seat, decision);
+  const options = replacementOrderOptions(decision) ?? [];
+  return (
+    <div className={styles.panel} role="group" aria-label="Replacement order">
+      <p className={styles.lead}>Choose which replacement effect applies first.</p>
+      <p className={styles.muted}>The others apply after it, if they still apply.</p>
+      <ul className={styles.options}>
+        {options.map((option) => (
+          <li key={option.answer[0]}>
+            <button type="button" className={styles.secondary} onClick={() => send(option.answer)}>
+              {option.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
+
+/** A `chooseMode` is either the order of replacement effects (372) or a card's modes. */
+export function ChooseModePanel(props: DecisionPanelProps) {
+  return replacementOrderOptions(props.decision) === null ? (
+    <ModesPanel {...props} />
+  ) : (
+    <ReplacementOrderPanel {...props} />
+  );
+}
+
 /** "Choose one —" (or n, or up to n): the modes as toggles, or counters when a mode may repeat. */
-export function ChooseModePanel({ seat, decision }: DecisionPanelProps) {
+function ModesPanel({ seat, decision }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const bounds = modeBounds(decision);

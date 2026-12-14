@@ -527,6 +527,12 @@ export type DecisionRequest =
       readonly min?: number;
       /** A mode may be chosen more than once (when the script allows it). */
       readonly repeat?: true;
+      /**
+       * 372: the modes are the replacement effects that apply to one event, in
+       * order; `sources` names each one's card (null: not visible to the
+       * deciding seat, or no card).
+       */
+      readonly replacementOrder?: { readonly sources: readonly (string | null)[] };
     }
   | { readonly kind: "orderItems"; readonly items: readonly string[] }
   | { readonly kind: "chooseNumber"; readonly min: number; readonly max: number }
@@ -573,6 +579,11 @@ function optionsAndParams(request: DecisionRequest): {
           pick: request.pick,
           ...(request.min === undefined ? {} : { min: request.min }),
           ...(request.repeat ? { repeat: true } : {}),
+          ...(request.replacementOrder && {
+            replacement: true,
+            replacementOrder: true,
+            replacementSources: [...request.replacementOrder.sources],
+          }),
         },
       };
     case "orderItems":

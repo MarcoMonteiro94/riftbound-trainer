@@ -167,15 +167,31 @@ interface SavedReplacementChoice {
   readonly decision: PendingDecision | null;
   readonly originalSeq: number;
   readonly nextInstance: number;
-  readonly answers: readonly boolean[];
+  /** `true`/`false` for a "may" (371), the chosen index for an order (372). */
+  readonly answers: readonly ReplacementAnswer[];
 }
+
+type ReplacementAnswer = boolean | number;
 
 /** Stop the entire transaction before an optional replacement changes the event. */
 class AwaitReplacementChoice {
   constructor(
     readonly seat: Seat,
     readonly sourceId: CardInstanceId | null,
+    /** 372: the card name of each effect to put in order (null: not visible); absent for a "may". */
+    readonly order?: readonly (string | null)[],
   ) {}
+}
+
+/** The answer of a replacement decision: yes/no for a "may", an index for an order. */
+function replacementAnswer(
+  pending: PendingDecision,
+  answer: unknown,
+): ReplacementAnswer | undefined {
+  if (pending.kind !== "chooseMode") return typeof answer === "boolean" ? answer : undefined;
+  const chosen = Array.isArray(answer) && answer.length === 1 ? answer[0] : undefined;
+  const index = typeof chosen === "string" ? Number(chosen) : Number.NaN;
+  return Number.isInteger(index) ? index : undefined;
 }
 
 function performIntent(
@@ -189,20 +205,26 @@ function performIntent(
 ): ApplyResult {
   let initial = state;
   let original = intent;
-  let answers: readonly boolean[] = [];
+  let answers: readonly ReplacementAnswer[] = [];
   let decided: GameEvent[] = [];
   const pending = state.pendingDecision;
   if (intent.type === "decide" && pending?.resume.continuation === REPLACEMENT_CHOICE) {
     const saved = pending.resume.frame as unknown as SavedReplacementChoice;
-    if (!saved || typeof intent.answer !== "boolean") {
-      return reject("invalid_intent", "Choose Yes or No to apply the replacement effect");
+    const answer = saved ? replacementAnswer(pending, intent.answer) : undefined;
+    if (answer === undefined) {
+      return reject(
+        "invalid_intent",
+        pending.kind === "chooseMode"
+          ? "Choose which replacement effect applies first"
+          : "Choose Yes or No to apply the replacement effect",
+      );
     }
     // Validate with the normal decision reducer. The continuation itself is replayed below.
     produce(state, (draft) => {
       decided = decide(draft, intent, { defs, rules: replacementDecisionRules(rules), reject });
     });
     original = saved.intent;
-    answers = [...saved.answers, intent.answer];
+    answers = [...saved.answers, answer];
     initial = {
       ...state,
       pendingDecision: saved.decision,
@@ -221,6 +243,27 @@ function performIntent(
         if (answer === undefined) {
           if (previewing) return false;
           throw new AwaitReplacementChoice(seat, sourceId);
+        }
+        if (typeof answer !== "boolean") {
+          throw new InternalEngineError("A replacement choice was replayed with the wrong answer");
+        }
+        index += 1;
+        return answer;
+      },
+      chooseOrder(seat, sources, at) {
+        const answer = answers[index];
+        if (answer === undefined) {
+          if (previewing) return 0;
+          // Named now, from the state the event happens in: a card that is being
+          // played has a new id there that the state before the intent lacks.
+          const visible = visibleCards(at, seat);
+          const names = sources.map((id) =>
+            id !== null && visible.has(id) ? (defs[at.cards[id]!.defId]?.name ?? null) : null,
+          );
+          throw new AwaitReplacementChoice(seat, null, names);
+        }
+        if (typeof answer !== "number") {
+          throw new InternalEngineError("A replacement order was replayed with the wrong answer");
         }
         index += 1;
         return answer;
@@ -266,14 +309,20 @@ function performIntent(
     };
     const next = produce(state, (draft) => {
       draft.pendingDecision = null;
-      const source =
-        error.sourceId !== null && visibleCards(initial, error.seat).has(error.sourceId)
-          ? defs[initial.cards[error.sourceId]!.defId]?.name
-          : undefined;
+      const visible = visibleCards(initial, error.seat);
+      const nameOf = (id: CardInstanceId | null): string | null =>
+        id !== null && visible.has(id) ? (defs[initial.cards[id]!.defId]?.name ?? null) : null;
       askDecision(
         draft,
         error.seat,
-        { kind: "yesNo", yesViable: true, replacement: { source: source ?? null } },
+        error.order
+          ? {
+              kind: "chooseMode",
+              modes: error.order.map((_, i) => String(i)),
+              pick: 1,
+              replacementOrder: { sources: error.order },
+            }
+          : { kind: "yesNo", yesViable: true, replacement: { source: nameOf(error.sourceId) } },
         REPLACEMENT_CHOICE,
         saved as unknown as DecisionValue,
         { defs, rules: replacementDecisionRules(rules), events },

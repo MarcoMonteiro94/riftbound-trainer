@@ -28,10 +28,15 @@
  * resulting event in turn, executing one before looking at the next, since
  * executing changes the state the next is checked against.
  *
- * Effects apply in timestamp order (ties by id), then the rule interceptors.
- * Rule 372 gives the affected object's controller the choice of order. The
- * engine currently uses timestamp order. Rules go last so they see the event
- * the effects left: Burn Out checks the number of cards actually taken.
+ * Rule 372: when more than one effect applies to the same event, the
+ * controller of the object acted on (`affectedSeat`) chooses which applies
+ * first, one step at a time: after one has applied, the effects that still
+ * apply to the resulting event are the next to choose from. With a single
+ * applicable effect there is nothing to ask. The candidates are listed in
+ * timestamp order (ties by id), which is also the order used when no one can
+ * be asked (a call of `perform` outside `applyIntent`, a bot's preview). The
+ * rule interceptors come after every effect, with no choice: they see the
+ * event the effects left (Burn Out checks the number of cards actually taken).
  *
  * ## Depth
  *
@@ -282,6 +287,18 @@ export interface PerformContext {
 export interface ReplacementRuntime {
   readonly defs: CardDefinitionMap;
   readonly choose?: (seat: Seat, sourceId: CardInstanceId | null) => boolean;
+  /**
+   * 372: `seat` picks which of the effects applying to one event applies
+   * first; `sources` are their source cards in candidate order, and the answer
+   * is an index into them. `state` is the state the event happens in, for
+   * what only it knows (a card that has just moved). Absent: the first one
+   * (timestamp order).
+   */
+  readonly chooseOrder?: (
+    seat: Seat,
+    sources: readonly (CardInstanceId | null)[],
+    state: GameState,
+  ) => number;
   readonly preview?: <T>(run: () => T) => T;
   readonly chain?: ReadonlySet<string>;
   readonly declined?: ReadonlySet<string>;
@@ -372,8 +389,43 @@ function performChain(
 }
 
 /**
- * The next applicable replacement by timestamp. A controller can decline a
- * "may"; the declined interceptor is skipped for the rest of this event.
+ * The seat whose choices order the replacements of `event` (372): the
+ * controller of the object acted on, or the player acted on (372.1). An
+ * object with no controller (an Uncontrolled Battlefield, 372.2, or a card
+ * that is gone) leaves it to the Turn Player.
+ */
+export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
+  const controller = (id: CardInstanceId): Seat => {
+    const battlefield = state.battlefields.find((field) => field.card === id);
+    return (
+      (battlefield === undefined ? state.cards[id]?.controller : battlefield.controller) ??
+      state.turn.turnPlayer
+    );
+  };
+  switch (event.kind) {
+    case "takeFromMainDeck":
+    case "burnOut":
+    case "gainPoints":
+      return event.seat;
+    case "enterBoard":
+      return event.controller ?? controller(event.card);
+    case "recall":
+    case "reveal":
+      return controller(event.card);
+    case "dealDamage":
+      return controller(event.target);
+    case "kill":
+    case "move":
+      return controller(event.unit);
+  }
+}
+
+/**
+ * The next replacement to apply. Of the effects that apply now, the affected
+ * player picks the first when there are several (372); a controller can then
+ * decline a "may", and the declined interceptor is skipped for the rest of
+ * this event (the choice is made again among the others). The rule
+ * interceptors come last.
  */
 function chooseReplacement(
   state: GameState,
@@ -394,12 +446,30 @@ function chooseReplacement(
   const effects = [...stored, ...printedReplacements(state, ctx.defs, event)].sort(
     (a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
-  for (const effect of [...effects, ...RULE_REPLACEMENTS]) {
-    if (applied.has(effect.id) || declined.has(effect.id)) continue;
+  const available = (effect: ReplacementEffect): boolean => {
+    if (applied.has(effect.id) || declined.has(effect.id)) return false;
     const limit = effect.script?.ability.limit;
-    if (limit?.per === "yourTurn" && effect.controller !== state.turn.turnPlayer) continue;
-    if (effect.uses && effect.uses.usedThisTurn >= effect.uses.perTurn) continue;
-    if (!kindOf(effect, ctx.rules).applies(event, state, effect, ctx)) continue;
+    if (limit?.per === "yourTurn" && effect.controller !== state.turn.turnPlayer) return false;
+    if (effect.uses && effect.uses.usedThisTurn >= effect.uses.perTurn) return false;
+    return kindOf(effect, ctx.rules).applies(event, state, effect, ctx);
+  };
+  for (;;) {
+    const candidates = effects.filter(available);
+    if (candidates.length === 0) break;
+    let effect = candidates[0]!;
+    const order = ctx.rules.replacementRuntime?.chooseOrder;
+    if (candidates.length > 1 && order !== undefined) {
+      const index = order(
+        affectedSeat(state, event),
+        candidates.map((candidate) => candidate.sourceId),
+        state,
+      );
+      const picked = candidates[index];
+      if (picked === undefined) {
+        throw new InternalEngineError(`Replacement order ${index} is not one of the candidates`);
+      }
+      effect = picked;
+    }
     if (effect.script?.ability.may && effect.controller !== null) {
       const choose = ctx.rules.replacementRuntime?.choose;
       if (choose === undefined)
@@ -411,7 +481,7 @@ function chooseReplacement(
     }
     return effect;
   }
-  return undefined;
+  return RULE_REPLACEMENTS.find((effect) => available(effect));
 }
 
 function kindOf(effect: ReplacementEffect, rules: EngineRules): ReplacementKind {

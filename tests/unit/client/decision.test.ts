@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PendingDecision } from "@/lib/sim/engine";
+import { cardInstanceId, type PendingDecision } from "@/lib/sim/engine";
 import {
   createScenarioController,
   decideIntentFor,
@@ -18,6 +18,7 @@ import {
   modeProblem,
   numberBounds,
   numberProblem,
+  replacementOrderOptions,
   yesNoQuestion,
 } from "@/lib/sim/client";
 
@@ -204,5 +205,62 @@ describe("#119 helpers", () => {
     expect(Object.keys(names)).toHaveLength(1);
     const twins = describeItems(view, c.defs, [first!, first!, second!]);
     expect(twins[second!]).toBe("a-trigger-y · Triggered ability");
+  });
+});
+
+describe("replacement order (372)", () => {
+  const orderDecision = (sources: unknown, options: string[]) =>
+    decision(
+      "chooseMode",
+      { pick: 1, replacement: true, replacementOrder: true, replacementSources: sources } as never,
+      options as never,
+    );
+
+  it("labels each effect by its source card, numbering the ones that share a name", () => {
+    const options = replacementOrderOptions(
+      orderDecision(["Guard", "Guard", "Hourglass"], ["0", "1", "2"]),
+    );
+    expect(options).toEqual([
+      { answer: ["0"], label: "Guard #1" },
+      { answer: ["1"], label: "Guard #2" },
+      { answer: ["2"], label: "Hourglass" },
+    ]);
+  });
+
+  it("names an effect whose source is not visible generically", () => {
+    expect(replacementOrderOptions(orderDecision([null, "Guard"], ["0", "1"]))).toEqual([
+      { answer: ["0"], label: "Replacement effect" },
+      { answer: ["1"], label: "Guard" },
+    ]);
+  });
+
+  it("is null for a decision that is not a replacement order", () => {
+    expect(
+      replacementOrderOptions(decision("chooseMode", { pick: 1 }, ["0", "1"] as never)),
+    ).toBeNull();
+    expect(replacementOrderOptions(decision("yesNo", { replacement: true }))).toBeNull();
+  });
+
+  it("the replacement-order scenario asks the order once the unit is played", () => {
+    const c = createScenarioController("replacement-order");
+    const play = c
+      .legalIntents("p1")
+      .find(
+        (intent) =>
+          intent.type === "playCard" &&
+          c.getState().cards[cardInstanceId(intent.cardId)]?.defId === "a-unit-2",
+      );
+    expect(play).toBeDefined();
+    expect(c.dispatch(play!).ok).toBe(true);
+    const pending = c.getView("p1").pendingDecision!;
+    expect(pending.seat).toBe("p1");
+    expect(replacementOrderOptions(pending)?.map((o) => o.label)).toEqual([
+      "a-unit-2 #1",
+      "a-unit-2 #2",
+    ]);
+    // The opponent's view carries neither the names nor the options.
+    const seen = c.getView("p2").pendingDecision!;
+    expect(seen.params).toEqual({ replacement: true });
+    expect(replacementOrderOptions(seen)).toBeNull();
   });
 });
