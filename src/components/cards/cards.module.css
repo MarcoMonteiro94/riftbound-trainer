@@ -51,6 +51,14 @@
   width: 88px;
 }
 
+/* A Battlefield is printed landscape: do not crop it into a portrait frame. */
+.tileArtWide {
+  flex: none;
+  align-self: flex-start;
+  width: 112px;
+  aspect-ratio: 7 / 5;
+}
+
 .tileHead {
   display: flex;
   align-items: flex-start;

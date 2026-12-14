@@ -39,7 +39,11 @@ export function CardTile({ card, actions, showSets = false }: CardTileProps) {
       data-card-type={card.type}
       data-card-domains={card.domains.join(" ")}
     >
-      <CardImage src={card.imageUrl} sizes="96px" frameClassName={styles.tileArt} />
+      <CardImage
+        src={card.imageUrl}
+        sizes={card.type === "battlefield" ? "128px" : "96px"}
+        frameClassName={card.type === "battlefield" ? styles.tileArtWide : styles.tileArt}
+      />
       <div className={styles.tileBody}>
         <header className={styles.tileHead}>
           <h3 className={styles.tileName}>{card.name}</h3>
