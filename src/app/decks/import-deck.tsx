@@ -200,7 +200,7 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
             {saveHint && <p className={styles.muted}>{saveHint}</p>}
             <p
               role={error ? "alert" : "status"}
-              className={error ? styles.error : styles.muted}
+              className={`${error ? styles.error : styles.muted} ${styles.feedback}`}
               data-testid="import-error"
             >
               {error}

@@ -296,4 +296,26 @@ describe("deckListSchema", () => {
       expect(deckListSchema.safeParse(list).success).toBe(false);
     }
   });
+
+  describe("singular counts read in the singular", () => {
+    const messageOf = (list: DeckList, code: DeckIssueCode) =>
+      validateDeck(list, catalog).find((issue) => issue.code === code)?.message;
+
+    it("1 card, 1 rune and 1 Battlefield", () => {
+      const list = annieWith({
+        mainDeck: [],
+        runes: [annie.runes[0]!],
+        battlefields: ["Void Gate"],
+      });
+      expect(messageOf(list, "main-deck-size")).toBe(
+        "The Main Deck has 1 card with the Chosen Champion; the minimum is 40.",
+      );
+      expect(
+        messageOf({ ...list, runes: [{ name: annie.runes[0]!.name, count: 1 }] }, "rune-deck-size"),
+      ).toBe("The Rune Deck has 1 rune; it needs exactly 12.");
+      expect(messageOf(list, "battlefield-count")).toBe(
+        "The deck has 1 Battlefield; the mode asks for 3.",
+      );
+    });
+  });
 });

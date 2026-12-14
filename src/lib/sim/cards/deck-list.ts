@@ -211,7 +211,7 @@ export function validateDeck(
   if (mainDeckSize < MIN_MAIN_DECK_SIZE)
     report(
       "main-deck-size",
-      `The Main Deck has ${mainDeckSize} cards with the Chosen Champion; the minimum is ${MIN_MAIN_DECK_SIZE}.`,
+      `The Main Deck has ${mainDeckSize} ${mainDeckSize === 1 ? "card" : "cards"} with the Chosen Champion; the minimum is ${MIN_MAIN_DECK_SIZE}.`,
     );
 
   // copy-limit: up to 3 copies of a name, the Chosen Champion included (103.3.b, 103.3.b.1).
@@ -293,7 +293,7 @@ export function validateDeck(
   if (runeCount !== RUNE_DECK_SIZE)
     report(
       "rune-deck-size",
-      `The Rune Deck has ${runeCount} runes; it needs exactly ${RUNE_DECK_SIZE}.`,
+      `The Rune Deck has ${runeCount} ${runeCount === 1 ? "rune" : "runes"}; it needs exactly ${RUNE_DECK_SIZE}.`,
     );
   // rune-type: the Rune Deck holds Rune cards (103.4.a).
   for (const { name } of list.runes) {
@@ -307,7 +307,7 @@ export function validateDeck(
   if (list.battlefields.length !== battlefieldCount)
     report(
       "battlefield-count",
-      `The deck has ${list.battlefields.length} Battlefields; the mode asks for ${battlefieldCount}.`,
+      `The deck has ${list.battlefields.length} ${list.battlefields.length === 1 ? "Battlefield" : "Battlefields"}; the mode asks for ${battlefieldCount}.`,
     );
   // battlefield-type: battlefield slots hold Battlefield cards (103.5).
   for (const name of list.battlefields) {
