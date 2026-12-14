@@ -145,6 +145,33 @@ function changesOwnPlay(ability: PassiveAbility): boolean {
   );
 }
 
+/**
+ * 366.1: the zone a passive that only gives its own card "play me from there for
+ * [X]" (a self `permission` with `fromZone`, with or without the `modifyCost`
+ * of its cost) is about; undefined for any other passive.
+ */
+function playFromZoneOf(ability: PassiveAbility): "trash" | "banishment" | undefined {
+  let zone: "trash" | "banishment" | undefined;
+  for (const effect of ability.effects) {
+    const { op } = effect;
+    if (effect.affects !== "self") return undefined;
+    if (op.kind === "permission" && (op.fromZone === "trash" || op.fromZone === "banishment")) {
+      if (zone !== undefined && zone !== op.fromZone) return undefined;
+      zone = op.fromZone;
+    } else if (!(op.kind === "modifyCost" && op.appliesTo === undefined)) {
+      return undefined;
+    }
+  }
+  return zone;
+}
+
+/** The zone a card now on the chain, Pending, is being played from (`payload.from`, `play-from.ts`). */
+function playedFromZone(state: GameState, id: CardInstanceId): unknown {
+  return state.chain.items.find(
+    (item) => item.kind === "card" && item.sourceId === id && item.status === "pending",
+  )?.payload.from;
+}
+
 /** Whether `ability` works where its source is now (365.1, 366.1, 366.2.a). */
 function worksHere(
   state: GameState,
@@ -153,6 +180,12 @@ function worksHere(
   ability: PassiveAbility,
 ): boolean {
   if (where.zone === "facedown") return false;
+  // 366.1: "You may play me from your trash for [3][C]": in that zone, and while
+  // the card is played from it (356.1.a). Not in the hand: there it costs what it prints.
+  const from = playFromZoneOf(ability);
+  if (from !== undefined) {
+    return where.zone === from || (where.zone === "chain" && playedFromZone(state, id) === from);
+  }
   if (changesOwnPlay(ability)) {
     // 366.2.a: every zone the card can be played from, and the one it names.
     if (where.zone === "hand" || where.zone === "championZone") return true;

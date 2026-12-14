@@ -21,7 +21,7 @@
  */
 
 import type { Draft } from "immer";
-import { removeFromChain } from "../../chain";
+import { chainExitZone, removeFromChain } from "../../chain";
 import { InternalEngineError } from "../../errors";
 import type { CardInstanceId, ChainItem, ChainItemId, DecisionValue, GameState } from "../../types";
 import { moveCard } from "../../zones";
@@ -90,12 +90,10 @@ const counterHandler: StepHandler<CounterStep> = {
     for (const item of items) {
       if (item.kind === "card") {
         const card = draft.cards[item.sourceId!]!;
-        moveCard(
-          draft,
-          item.sourceId!,
-          { zone: "trash", seat: card.owner },
-          { events: env.ctx.events },
-        );
+        // 829.1.b.1: a Flow spell that leaves the chain is banished, not trashed.
+        moveCard(draft, item.sourceId!, chainExitZone(item, card.owner), {
+          events: env.ctx.events,
+        });
       } else {
         removeFromChain(draft, item.id, env.ctx);
       }

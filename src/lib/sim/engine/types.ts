@@ -379,7 +379,18 @@ export interface ChainItem {
    * finishes resolving, since an Add never changes them.
    */
   readonly addRestore?: { readonly priority: Seat | null; readonly passes: readonly Seat[] };
+  /**
+   * A card item played from a zone other than the hand or the Champion Zone
+   * (420.1.a, `play-from.ts`): "flow" (829.1.b: from the Trash for its Flow
+   * cost, then banished when it leaves the chain) or "permission" (366.1, 355.2.b: an
+   * effect lets it be played from there). Absent for a play from the hand,
+   * the Champion Zone or the Facedown Zone. Public, like the item.
+   */
+  readonly playedVia?: PlayedVia;
 }
+
+/** How a card was played from outside the hand (`ChainItem.playedVia`). */
+export type PlayedVia = "flow" | "permission";
 
 /** 346.1: the ways an item gets on the chain that do not pass Focus when it closes. */
 export type ChainItemOrigin = "triggered" | "add";
@@ -923,6 +934,8 @@ export type GameEvent =
       readonly card: CardInstanceId;
       readonly defId: string;
       readonly item: ChainItemId;
+      /** Set when it was played from the Trash or the Banishment (`ChainItem.playedVia`). */
+      readonly playedVia?: PlayedVia;
     }
   | {
       /** The public Board object made when a played permanent resolves (124). */
@@ -985,7 +998,8 @@ export type GameEvent =
    * 426: chain item `item` of `seat` (a spell, `itemKind: "card"`, or an
    * ability; `source` is its card or the ability's source) was Countered by
    * an effect `by` controls. It did nothing and left the chain; a card went
-   * to its owner's Trash as a new object (426.1.a.1, 124). Public.
+   * to its owner's Trash as a new object (426.1.a.1, 124), or to the Banishment
+   * if it was played through Flow (829.1.b.1). Public.
    */
   | {
       readonly kind: "countered";

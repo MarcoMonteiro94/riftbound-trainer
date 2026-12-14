@@ -257,7 +257,10 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       }
       case "cardPlayed":
         seat = event.seat;
-        text = `${who(event.seat)} played ${card(event.card, "a card")}`;
+        // 829: a spell played from the Trash through Flow.
+        text = `${who(event.seat)} played ${card(event.card, "a card")}${
+          event.playedVia === "flow" ? " with Flow" : ""
+        }`;
         break;
       case "playedCardEntered":
         seat = event.seat;

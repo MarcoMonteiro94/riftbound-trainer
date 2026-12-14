@@ -44,6 +44,7 @@ Turno, chain e combate
 
 - `turn.ts`: máquina de estados do turno; `cleanup.ts`: Cleanups e Tasks.
 - `chain.ts`, `play.ts`, `costs.ts`, `payment.ts`, `finalize.ts`: Chain/Priority, jogar cartas, custos e pagamento.
+- `play-from.ts`: jogar do Trash/Banishment (420.1.a): Flow (829: custo do Flow, `playedVia: "flow"`, o spell é banido ao sair da chain por `chainExitZone` em `chain.ts`, inclusive se Countered) e `permission.fromZone` (366.1: "play me from your trash for [X]", `playedVia: "permission"`); `playSourceOf` é lido por `play.ts` e `legal-intents.ts`.
 - `hide.ts`: Hide e Hidden (811): paga [A] e põe a carta na Facedown Zone; jogar dela (ignorando o custo base) é do `playCard`.
 - `optional-keywords.ts`: Accelerate, Repeat e Show Off (escolha yesNo no passo 2, custo adicional opcional, entrada pronta, nova execução, binding `showedOff`).
 - `runes.ts`, `rune-abilities.ts`: runas, Rune Pool, habilidades Add.
@@ -106,6 +107,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
 - `tests/unit/engine/shadow-clone.test.ts`: o Shadow Clone atacando, com intents reais.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
+- `tests/unit/engine/play-from.test.ts`: Flow e permissão de jogar do Trash/Banishment (#67) com intents reais, legal intents e projeção.
 - `tests/unit/engine/smoke-scripted.test.ts`: smoke de 10 turnos com os decks scriptados (hash final fixado).
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.

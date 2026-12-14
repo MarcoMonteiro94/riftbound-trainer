@@ -34,6 +34,7 @@ import { hasKeyword, timingOf } from "./keywords";
 import { HIDE_COST } from "./hide";
 import { allEffects } from "./layers";
 import { prospectiveCost } from "./play";
+import { playSourceOf, type PlaySource } from "./play-from";
 import { canonicalPayment, runesOf } from "./payment";
 import { activeEffects, worksInZone } from "./dsl/passives";
 import { activatedAbilitiesOf, baseCostOptions, poolCost } from "./dsl/activated";
@@ -155,15 +156,30 @@ function priorityCandidates(
   const facedown = state.battlefields.flatMap((bf) =>
     bf.facedown !== null && state.cards[bf.facedown]?.controller === seat ? [bf.facedown] : [],
   );
-  for (const cardId of [...zones.hand, ...zones.championZone, ...facedown]) {
+  // 420.1.a: the Trash and the Banishment too, for the cards Flow or a permission lets be played from there.
+  const outside = [...zones.trash, ...zones.banishment];
+  for (const cardId of [...zones.hand, ...zones.championZone, ...facedown, ...outside]) {
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
+    let source: PlaySource | null = null;
+    if (outside.includes(cardId)) {
+      source = playSourceOf(
+        state,
+        seat,
+        cardId,
+        def,
+        defs,
+        rules.effectProviders,
+        (effects ??= activeEffects(state, defs, rules.effectProviders)),
+      );
+      if (source === null) continue;
+    }
     const timing = timingOf(state, defs, cardId, rules.effectProviders);
     // 822.1.b: Ambush gives [Reaction] toward its battlefields only.
     const timed = !(closed && timing !== "reaction") && !(showdown && timing === "normal"); // 309.1.a, 159.2, 308.1.a
     const ambush = timed ? [] : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
     if (!timed && ambush.length === 0) continue;
-    const cost = prospectiveCost(state, seat, cardId, def, defs, rules);
+    const cost = prospectiveCost(state, seat, cardId, def, defs, rules, source);
     if (cost === null) continue;
     const payWith = canonicalPayment(state, seat, cost, defs, def.domains);
     if (payWith === null) continue;

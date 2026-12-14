@@ -57,9 +57,10 @@ import {
   type ChainItemPayload,
   type GameEvent,
   type GameState,
+  type PlayedVia,
   type Seat,
 } from "./types";
-import { locateCard, mintChainItemId, moveCard } from "./zones";
+import { locateCard, mintChainItemId, moveCard, type ZoneRef } from "./zones";
 
 /**
  * The effect of a spell when it resolves (359.3.d). The card goes to its
@@ -167,6 +168,18 @@ export interface ChainItemHandler {
   readonly resolve: (draft: Draft<GameState>, item: ChainItem, ctx: ChainContext) => void;
 }
 
+/**
+ * Where the card of `item` goes when it leaves the chain without becoming a
+ * permanent (a spell that resolves, 359.3.d, or is Countered, 426.1.a.1): its
+ * owner's Trash. A spell played through Flow goes to the Banishment instead
+ * (829.1.b: "Then banish it", a delayed replacement of leaving the chain,
+ * 829.1.b.1). It is a special case of the resolver, not of the replacement engine (F2):
+ * if another replacement can compete with it (372), this is where it must change.
+ */
+export function chainExitZone(item: Pick<ChainItem, "playedVia">, owner: Seat): ZoneRef {
+  return { zone: item.playedVia === "flow" ? "banishment" : "trash", seat: owner };
+}
+
 function handlerFor(item: ChainItem, { rules }: ChainContext): ChainItemHandler {
   const type = item.payload.type;
   const handler = Object.hasOwn(rules.itemTypes, type) ? rules.itemTypes[type] : undefined;
@@ -210,6 +223,8 @@ export interface NewChainItem {
   readonly frame?: ExecutorFrame;
   /** For an Add ability: Priority and the passes to give back when it ends (430.2). */
   readonly addRestore?: ChainItem["addRestore"];
+  /** For a card played from the Trash or the Banishment (`ChainItem.playedVia`). */
+  readonly playedVia?: PlayedVia;
 }
 
 /**
@@ -246,6 +261,7 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
     } as Draft<ChainItem>);
   }
   if (item.origin !== undefined) chain.items.at(-1)!.origin = item.origin;
+  if (item.playedVia !== undefined) chain.items.at(-1)!.playedVia = item.playedVia;
   if (item.addRestore !== undefined) {
     chain.items.at(-1)!.addRestore = {
       priority: item.addRestore.priority,
@@ -392,7 +408,7 @@ function finishResolution(
   if (item?.kind === "card" && locateCard(draft as GameState, item.sourceId!)?.zone === "chain") {
     const old = item.sourceId!;
     const card = draft.cards[old]!;
-    const moved = moveCard(draft, old, { zone: "trash", seat: card.owner }, { events: ctx.events });
+    const moved = moveCard(draft, old, chainExitZone(item, card.owner), { events: ctx.events });
     followSource(draft, old, moved);
   }
   const restore = item?.addRestore === undefined ? undefined : snapshot(item).addRestore;

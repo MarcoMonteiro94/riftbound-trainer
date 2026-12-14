@@ -265,6 +265,12 @@ describe("formatEvents: every GameEvent kind", () => {
     expect(entry!.cardRefs).toEqual([SAMPLES.cardPlayed.card]);
   });
 
+  it("says when a spell was played with Flow", () => {
+    const flow: GameEvent = { ...SAMPLES.cardPlayed, playedVia: "flow" };
+    const [entry] = formatEvents([flow], { view, defs: DEFS, viewer: "p1" });
+    expect(entry!.text).toBe(`Opponent played ${DEFS["b-unit-1"]!.name} with Flow`);
+  });
+
   it("names a killed unit through its public trash id", () => {
     const trash = view.battlefields[0]!.card;
     const killed: GameEvent = { ...SAMPLES.unitKilled, trashId: trash, attributedTo: null };
