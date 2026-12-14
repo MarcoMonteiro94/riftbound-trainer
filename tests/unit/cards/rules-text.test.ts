@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseRulesLine } from "@/lib/sim/cards/rules-text";
+import { findCatalogCard, STARTER_DECKS } from "@/lib/sim/cards";
 
 describe("parseRulesLine", () => {
   it("splits text, symbols and bracketed terms", () => {
@@ -30,5 +31,32 @@ describe("parseRulesLine", () => {
 
   it("keeps an unknown symbol as plain text", () => {
     expect(parseRulesLine(":rb_wat:")).toEqual([{ kind: "text", text: ":rb_wat:" }]);
+  });
+});
+
+describe("starter deck rules text", () => {
+  it("turns every :rb_ symbol of the starters into an icon, never raw text", () => {
+    let symbols = 0;
+    for (const deck of STARTER_DECKS) {
+      const names = [
+        deck.legend,
+        deck.champion,
+        ...deck.mainDeck.map((entry) => entry.name),
+        ...deck.runes.map((entry) => entry.name),
+        ...deck.battlefields,
+      ];
+      for (const name of names) {
+        const card = findCatalogCard(name);
+        expect(card, name).toBeDefined();
+        for (const line of card!.rulesText) {
+          for (const segment of parseRulesLine(line)) {
+            if (segment.kind === "text")
+              expect(segment.text, `${name}: ${line}`).not.toContain(":rb_");
+            if (segment.kind === "symbol") symbols++;
+          }
+        }
+      }
+    }
+    expect(symbols).toBeGreaterThan(0);
   });
 });

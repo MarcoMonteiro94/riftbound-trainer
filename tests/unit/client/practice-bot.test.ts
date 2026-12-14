@@ -4,11 +4,10 @@ import {
   createBotRunner,
   createMatchController,
   createPacedRunner,
-  practiceConfig,
+  practiceMatchSetup,
   DEFAULT_PRACTICE_DECKS,
   type MatchController,
 } from "@/lib/sim/client";
-import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
 
 /** O humano passivo do E2E: mantém a mão, inicia e só encerra o turno / passa. */
 function passiveMove(controller: MatchController): IntentInput | null {
@@ -27,12 +26,9 @@ function passiveMove(controller: MatchController): IntentInput | null {
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 function botMatch(seed: number) {
-  const controller = createMatchController({
-    config: practiceConfig(seed, DEFAULT_PRACTICE_DECKS),
-    defs: DECK_DEFS,
-    viewer: "p1",
-  });
-  const runner = createPacedRunner(createBotRunner("heuristic", { defs: DECK_DEFS }), {
+  const { config, defs, rules } = practiceMatchSetup(seed, DEFAULT_PRACTICE_DECKS);
+  const controller = createMatchController({ config, defs, rules, viewer: "p1" });
+  const runner = createPacedRunner(createBotRunner("heuristic", { defs }), {
     skip: () => true,
   });
   const detach = controller.attachBot("p2", runner, { botSeed: seed });

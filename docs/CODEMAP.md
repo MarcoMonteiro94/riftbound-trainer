@@ -90,7 +90,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `paced-runner.ts`: `createPacedRunner`, a pausa entre as ações do bot na prática ("Skip animation" a tira).
 - `auto-pay.ts`: escolhe como pagar um custo sem perguntar ao jogador.
 - `log.ts`: eventos do engine → linhas de log em inglês.
-- `hot-seat.ts`, `practice-decks.ts`: modo prática (dois assentos na mesma tela, decks por lado).
+- `hot-seat.ts`, `practice-decks.ts`: modo prática (dois assentos na mesma tela, decks por lado; os starters Annie × Garen são o padrão via `practiceMatchSetup`).
 - `scenarios.ts`: cenários nomeados (`?scenario=<id>`) para testes e E2E.
 - `src/lib/sim/client/fixtures/`: decks sintéticos e previews da mesa; `scripted-decks.ts`: os mesmos decks com cartas de script fake (draw, buff, trigger, ativada) para o smoke test.
 
@@ -117,7 +117,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.
 - `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
-- `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E.
+- `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E, incluindo `incinerate` com os starters reais.
 - `tests/e2e/`: Playwright contra o build de produção (porta 3100); config em `playwright.config.ts`.
 - `tools/import-riftcodex.ts`: único código que acessa a rede (`pnpm cards:import`).
 - `tools/dsl-coverage.ts`: gera `docs/dsl-coverage.md` com `pnpm cards:coverage`.

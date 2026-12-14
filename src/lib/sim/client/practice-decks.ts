@@ -1,12 +1,21 @@
 /**
- * Os decks que o modo prática oferece para cada lado (#123): sintéticos de
- * `fixtures/decks` e decks salvos carregados pelo servidor.
+ * Os decks que o modo prática oferece para cada lado (#123, #124): os starters
+ * reais da F4 (#106) e os decks salvos carregados pelo servidor. Os decks
+ * sintéticos ficam só nos cenários de teste (`scenarios.ts`).
  */
 
-import type { CardDefinitionMap, GameConfigInput } from "@/lib/sim/engine";
-import { DECK_A, DECK_A_F2, DECK_B, DECK_B_F2 } from "./fixtures/decks";
+import { DEFAULT_RULES } from "@/lib/sim/engine";
+import type { CardDefinitionMap, EngineRules, GameConfigInput } from "@/lib/sim/engine";
+import {
+  STARTER_DECKS,
+  starterDeckConfig,
+  starterDefinitions,
+  starterMatchSetup,
+} from "@/lib/sim/cards";
 
 type DeckList = GameConfigInput["players"]["p1"];
+
+const STARTER_DECK_IDS = ["annie", "garen"] as const;
 
 export interface PracticeDeck {
   readonly id: string;
@@ -20,22 +29,23 @@ export interface SavedPracticeDeck extends PracticeDeck {
   readonly unscriptedCount: number;
 }
 
-export const PRACTICE_DECKS = [
-  { id: "a", name: "Fury / Calm", list: DECK_A },
-  { id: "b", name: "Mind / Body", list: DECK_B },
-  { id: "a-plus", name: "Fury / Calm Plus", list: DECK_A_F2 },
-  { id: "b-plus", name: "Mind / Body Plus", list: DECK_B_F2 },
-] as const satisfies readonly PracticeDeck[];
+function starterDeck(id: (typeof STARTER_DECK_IDS)[number]) {
+  const deck = STARTER_DECKS.find((candidate) => candidate.id === id);
+  if (!deck) throw new Error(`Missing starter deck "${id}".`);
+  return { id: deck.id, name: deck.name, list: starterDeckConfig(deck) };
+}
 
-export type PracticeDeckId = (typeof PRACTICE_DECKS)[number]["id"];
+export const PRACTICE_DECKS = STARTER_DECK_IDS.map(starterDeck) as readonly PracticeDeck[];
+
+export type PracticeDeckId = (typeof STARTER_DECK_IDS)[number];
 
 export interface PracticeDecks {
   readonly p1: string;
   readonly p2: string;
 }
 
-/** Deck A para p1 e B para p2: a partida de sempre (`duelConfig`). */
-export const DEFAULT_PRACTICE_DECKS: PracticeDecks = { p1: "a", p2: "b" };
+/** Annie para p1 e Garen para p2: os starters da prática. */
+export const DEFAULT_PRACTICE_DECKS: PracticeDecks = { p1: "annie", p2: "garen" };
 
 export function isPracticeDeckId(id: string): id is PracticeDeckId {
   return PRACTICE_DECKS.some((deck) => deck.id === id);
@@ -64,5 +74,40 @@ export function practiceConfig(
       p1: practiceDeck(decks.p1, savedDecks).list,
       p2: practiceDeck(decks.p2, savedDecks).list,
     },
+  };
+}
+
+export interface PracticeMatchSetup {
+  readonly config: GameConfigInput;
+  readonly defs: CardDefinitionMap;
+  readonly rules: EngineRules;
+}
+
+/**
+ * O setup de uma partida de prática: Annie × Garen usa `starterMatchSetup`
+ * (#106) sem cópia; qualquer outra combinação junta as definições dos
+ * starters com as dos decks salvos escolhidos.
+ */
+export function practiceMatchSetup(
+  seed: number,
+  decks: PracticeDecks,
+  savedDecks: readonly SavedPracticeDeck[] = [],
+): PracticeMatchSetup {
+  if (
+    decks.p1 === DEFAULT_PRACTICE_DECKS.p1 &&
+    decks.p2 === DEFAULT_PRACTICE_DECKS.p2 &&
+    !savedDecks.some(({ id }) => id === decks.p1 || id === decks.p2)
+  ) {
+    return starterMatchSetup(seed);
+  }
+  const defs: Record<string, CardDefinitionMap[string]> = { ...starterDefinitions() };
+  for (const seat of ["p1", "p2"] as const) {
+    const saved = savedDecks.find(({ id }) => id === decks[seat]);
+    if (saved) Object.assign(defs, saved.defs);
+  }
+  return {
+    config: practiceConfig(seed, decks, savedDecks),
+    defs,
+    rules: DEFAULT_RULES,
   };
 }

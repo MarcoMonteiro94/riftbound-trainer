@@ -4,7 +4,7 @@
  * The prefix is the controller's baseline: undo stops there.
  */
 
-import { findCatalogCard, toCardDefinition } from "@/lib/sim/cards";
+import { findCatalogCard, starterMatchSetup, toCardDefinition } from "@/lib/sim/cards";
 import type {
   CardDefinition,
   CardDefinitionMap,
@@ -188,6 +188,76 @@ const decisionScenario = (
   intents,
 });
 
+/**
+ * Annie × Garen with the real starters (seed 31): p1 played Pouty Poro on turn
+ * 1 and moved it to Windswept Hillock on turn 3; p2 played First Mate on turn 2
+ * and moved it to Trifarian War Camp on turn 4. p1 is in turn 5's Main Phase
+ * with 6 ready runes and Incinerate in hand; both units sit at battlefields, so
+ * casting Incinerate asks which one to target and the enemy First Mate (3 Might)
+ * survives the 2 damage.
+ */
+const INCINERATE_SETUP = starterMatchSetup(31);
+const INCINERATE: GameConfigInput = INCINERATE_SETUP.config;
+const INCINERATE_DEFS: CardDefinitionMap = INCINERATE_SETUP.defs;
+const INCINERATE_INTENTS: readonly IntentInput[] = [
+  { type: "mulligan", seat: "p1", cardIds: [] },
+  { type: "mulligan", seat: "p2", cardIds: [] },
+  { type: "startGame", seat: "p1" },
+  // Turn 1: p1 plays Pouty Poro at the Base.
+  {
+    type: "playCard",
+    seat: "p1",
+    cardId: "c112",
+    location: { kind: "base", seat: "p1" },
+    payWith: [
+      { runeId: "c118", ability: "exhaust" },
+      { runeId: "c119", ability: "exhaust" },
+    ],
+  },
+  { type: "endTurn", seat: "p1" },
+  // Annie - Dark Child's end-of-turn trigger: choose no exhausted runes, both pass.
+  { type: "decide", seat: "p1", decisionId: "dc126", answer: [] },
+  { type: "passPriority", seat: "p1" },
+  { type: "passPriority", seat: "p2" },
+  // Turn 2: p2 plays First Mate at the Base (its play trigger goes on the chain).
+  {
+    type: "playCard",
+    seat: "p2",
+    cardId: "c115",
+    location: { kind: "base", seat: "p2" },
+    payWith: [
+      { runeId: "c127", ability: "exhaust" },
+      { runeId: "c128", ability: "exhaust" },
+      { runeId: "c129", ability: "exhaust" },
+    ],
+  },
+  { type: "passPriority", seat: "p2" },
+  { type: "passPriority", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+  // Turn 3: p1 moves Pouty Poro to Windswept Hillock and passes the Showdown.
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c123"],
+    destination: { kind: "battlefield", id: "c99" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
+  { type: "endTurn", seat: "p1" },
+  { type: "passPriority", seat: "p1" },
+  { type: "passPriority", seat: "p2" },
+  // Turn 4: p2 moves First Mate to Trifarian War Camp and passes the Showdown.
+  {
+    type: "standardMove",
+    seat: "p2",
+    unitIds: ["c134"],
+    destination: { kind: "battlefield", id: "c33" },
+  },
+  { type: "passFocus", seat: "p2" },
+  { type: "passFocus", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+];
+
 export const SCENARIO_IDS = [
   "opening",
   "main-phase",
@@ -215,6 +285,7 @@ export const SCENARIO_IDS = [
   "decision-choose-objects",
   "decision-order-items",
   "decision-distribute",
+  "incinerate",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -549,6 +620,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passPriority", seat: "p2" },
       { type: "passPriority", seat: "p1" },
     ],
+  },
+  incinerate: {
+    description:
+      "Annie × Garen starters (seed 31): p1's Main Phase of turn 5 with Incinerate in hand and a unit of each side at a battlefield.",
+    config: INCINERATE,
+    defs: INCINERATE_DEFS,
+    viewer: "p1",
+    intents: INCINERATE_INTENTS,
   },
   "champion-ready": {
     description: "Your Main Phase of turn 2: 3 ready Mind runes pay for your Chosen Champion.",

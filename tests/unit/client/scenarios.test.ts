@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashState, replay } from "@/lib/sim/engine";
+import { hashState, replay, type CardInstanceId } from "@/lib/sim/engine";
 import { createScenarioController, SCENARIO_IDS, SCENARIOS, isScenarioId } from "@/lib/sim/client";
 
 describe("scenarios", () => {
@@ -67,5 +67,50 @@ describe("scenarios", () => {
     expect(isScenarioId("main-phase")).toBe(true);
     expect(isScenarioId("nope")).toBe(false);
     expect(isScenarioId(null)).toBe(false);
+  });
+});
+
+describe("incinerate (starter scenario)", () => {
+  it("deals 2 to First Mate at a battlefield with real starter cards", () => {
+    const controller = createScenarioController("incinerate");
+    const before = controller.getState();
+    const cardName = (id: CardInstanceId) => controller.defs[before.cards[id]!.defId]?.name;
+    expect(before.turn).toMatchObject({ number: 5, turnPlayer: "p1", phase: "main" });
+    const incinerate = before.players.p1.hand.find((id) => cardName(id) === "Incinerate");
+    expect(incinerate).toBeDefined();
+    const battlefield = before.battlefields.find(
+      (field) => cardName(field.card) === "Trifarian War Camp",
+    );
+    expect(battlefield).toBeDefined();
+    const target = battlefield!.units.find((id) => cardName(id) === "First Mate");
+    expect(target).toBeDefined();
+    expect(
+      before.battlefields.some(
+        (field) => cardName(field.card) === "Windswept Hillock" && field.units.length > 0,
+      ),
+    ).toBe(true);
+
+    const play = controller
+      .legalIntents("p1")
+      .find((intent) => intent.type === "playCard" && intent.cardId === incinerate);
+    expect(play).toBeDefined();
+    expect(controller.dispatch(play!).ok).toBe(true);
+    const decision = controller.getState().pendingDecision!;
+    expect(decision.kind).toBe("chooseObjects");
+    expect(decision.options).toContain(target);
+    expect(decision.options).toHaveLength(2);
+    expect(
+      controller.dispatch({
+        type: "decide",
+        seat: "p1",
+        decisionId: decision.id,
+        answer: [target],
+      }).ok,
+    ).toBe(true);
+    for (let pass = 0; pass < 2; pass++) {
+      const priority = controller.getState().chain.priority!;
+      expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
+    }
+    expect(controller.getState().cards[target!]!.damage).toBe(2);
   });
 });

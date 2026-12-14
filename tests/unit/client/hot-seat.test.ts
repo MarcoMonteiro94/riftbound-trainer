@@ -6,10 +6,12 @@ import {
   DEFAULT_PRACTICE_DECKS,
   isPracticeDeckId,
   practiceConfig,
+  practiceMatchSetup,
   PRACTICE_DECKS,
   seatToAct,
 } from "@/lib/sim/client";
 import { DECK_DEFS, duelConfig } from "@/lib/sim/client/fixtures/decks";
+import { starterConfig, starterMatchSetup } from "@/lib/sim/cards";
 import type { GameState } from "@/lib/sim/engine";
 
 describe("seatToAct", () => {
@@ -66,30 +68,31 @@ describe("seatToAct", () => {
 });
 
 describe("practice decks", () => {
-  it("offers unique ids, each a known deck", () => {
-    const ids = PRACTICE_DECKS.map((deck) => deck.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(isPracticeDeckId(id)).toBe(true);
+  it("offers the two real starters, with unique known ids", () => {
+    expect(PRACTICE_DECKS.map((deck) => deck.id)).toEqual(["annie", "garen"]);
+    for (const id of PRACTICE_DECKS.map((deck) => deck.id)) expect(isPracticeDeckId(id)).toBe(true);
+    expect(isPracticeDeckId("a")).toBe(false);
     expect(isPracticeDeckId("nope")).toBe(false);
   });
 
-  it("the default pair is the classic duel config", () => {
-    expect(practiceConfig(3, DEFAULT_PRACTICE_DECKS)).toEqual(duelConfig(3));
+  it("the default pair is Annie × Garen through starterMatchSetup", () => {
+    expect(DEFAULT_PRACTICE_DECKS).toEqual({ p1: "annie", p2: "garen" });
+    expect(practiceConfig(3, DEFAULT_PRACTICE_DECKS)).toEqual(starterConfig(3));
+    expect(practiceMatchSetup(3, DEFAULT_PRACTICE_DECKS)).toEqual(starterMatchSetup(3));
   });
 
-  it("every pair of decks starts a match, each side with its own deck", () => {
+  it("every pair of starters starts a match, each side with its own deck", () => {
     for (const a of PRACTICE_DECKS) {
       for (const b of PRACTICE_DECKS) {
-        const controller = createMatchController({
-          config: practiceConfig(5, { p1: a.id, p2: b.id }),
-          defs: DECK_DEFS,
-          viewer: "p1",
-        });
+        const setup = practiceMatchSetup(5, { p1: a.id, p2: b.id });
+        const controller = createMatchController({ ...setup, viewer: "p1" });
         const state = controller.getState();
         const legend = (seat: "p1" | "p2") =>
           state.cards[state.players[seat].legendZone[0]!]!.defId;
         expect(legend("p1")).toBe(a.list.legend);
         expect(legend("p2")).toBe(b.list.legend);
+        for (const id of state.players.p1.hand)
+          expect(setup.defs[state.cards[id]!.defId]).toBeDefined();
       }
     }
   });

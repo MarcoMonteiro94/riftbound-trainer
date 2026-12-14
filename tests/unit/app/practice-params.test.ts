@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { cardIdOf, STARTER_DECKS, starterMatchSetup } from "@/lib/sim/cards";
 import { hashState } from "@/lib/sim/engine";
-import { createScenarioController } from "@/lib/sim/client";
+import { createMatchController, createScenarioController } from "@/lib/sim/client";
 import {
   MAX_SEED,
   createPracticeController,
@@ -72,12 +73,16 @@ describe("parsePracticeParams", () => {
 
 describe("decks in the query string", () => {
   it("reads ?p1= and ?p2= as each side's deck, the other keeping its default", () => {
-    expect(params("seed=4&p1=b&p2=a-plus")).toEqual({
+    expect(params("seed=4&p1=garen&p2=annie")).toEqual({
       kind: "seed",
       seed: 4,
-      decks: { p1: "b", p2: "a-plus" },
+      decks: { p1: "garen", p2: "annie" },
     });
-    expect(params("seed=4&p2=a")).toEqual({ kind: "seed", seed: 4, decks: { p1: "a", p2: "a" } });
+    expect(params("seed=4&p2=annie")).toEqual({
+      kind: "seed",
+      seed: 4,
+      decks: { p1: "annie", p2: "annie" },
+    });
   });
 
   it("rejects an unknown deck, naming the side", () => {
@@ -91,13 +96,13 @@ describe("decks in the query string", () => {
 
   it("practiceHref links back to the same setup, defaults left out", () => {
     expect(practiceHref(12)).toBe("/practice?seed=12");
-    expect(practiceHref(12, { p1: "a", p2: "b" })).toBe("/practice?seed=12");
-    const href = practiceHref(12, { p1: "b", p2: "a" });
-    expect(href).toBe("/practice?seed=12&p1=b&p2=a");
+    expect(practiceHref(12, { p1: "annie", p2: "garen" })).toBe("/practice?seed=12");
+    const href = practiceHref(12, { p1: "garen", p2: "annie" });
+    expect(href).toBe("/practice?seed=12&p1=garen&p2=annie");
     expect(params(href.split("?")[1]!)).toEqual({
       kind: "seed",
       seed: 12,
-      decks: { p1: "b", p2: "a" },
+      decks: { p1: "garen", p2: "annie" },
     });
   });
 
@@ -105,12 +110,16 @@ describe("decks in the query string", () => {
     const controller = createPracticeController({
       kind: "seed",
       seed: 4,
-      decks: { p1: "b", p2: "b" },
+      decks: { p1: "garen", p2: "garen" },
     });
     const state = controller.getState();
+    const garen = STARTER_DECKS.find((deck) => deck.id === "garen")!;
+    const names = new Set(
+      [garen.legend, garen.champion, ...garen.mainDeck.map((entry) => entry.name)].map(cardIdOf),
+    );
     for (const seat of ["p1", "p2"] as const) {
       for (const id of state.players[seat].hand) {
-        expect(state.cards[id]!.defId.startsWith("b-")).toBe(true);
+        expect(names.has(state.cards[id]!.defId)).toBe(true);
       }
     }
   });
@@ -123,6 +132,28 @@ describe("createPracticeController", () => {
     expect(hashState(a.getState())).toBe(hashState(b.getState()));
     expect(a.viewer).toBe("p1");
     expect(a.getState().battlefields.length).toBeGreaterThan(0);
+  });
+
+  it("a seeded match defaults to the real starters (Annie × Garen)", () => {
+    const controller = createPracticeController({ kind: "seed", seed: 1 });
+    const reference = createMatchController({
+      ...starterMatchSetup(1),
+      viewer: "p1",
+    });
+    expect(hashState(controller.getState())).toBe(hashState(reference.getState()));
+    const state = controller.getState();
+    const annie = STARTER_DECKS.find((deck) => deck.id === "annie")!;
+    const garen = STARTER_DECKS.find((deck) => deck.id === "garen")!;
+    const namesOf = (deck: typeof annie) =>
+      new Set(
+        [deck.legend, deck.champion, ...deck.mainDeck.map((entry) => entry.name)].map(cardIdOf),
+      );
+    for (const id of state.players.p1.hand) {
+      expect(namesOf(annie).has(state.cards[id]!.defId)).toBe(true);
+    }
+    for (const id of state.players.p2.hand) {
+      expect(namesOf(garen).has(state.cards[id]!.defId)).toBe(true);
+    }
   });
 
   it("different seeds give different matches", () => {
