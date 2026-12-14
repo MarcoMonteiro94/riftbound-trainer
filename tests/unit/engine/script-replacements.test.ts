@@ -74,7 +74,15 @@ it("changes the entrance destination without dropping a previous readiness edit"
       ],
     },
   };
-  const after = applyIntent(state, { type: "playCard", seat: "p1", cardId }, defs).state;
+  const asked = applyIntent(state, { type: "playCard", seat: "p1", cardId }, defs).state;
+  // Both entrance replacements apply: the player orders them (372), either way
+  // gives the same entrance since the edits touch different fields.
+  expect(asked.pendingDecision?.kind).toBe("chooseMode");
+  const after = applyIntent(
+    asked,
+    { type: "decide", seat: "p1", decisionId: asked.pendingDecision!.id, answer: ["0"] },
+    defs,
+  ).state;
   const entered = after.battlefields[0]!.units[0]!;
   expect(after.cards[entered]).toMatchObject({ exhausted: false, defId: "unit" });
 });

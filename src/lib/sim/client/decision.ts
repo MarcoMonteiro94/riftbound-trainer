@@ -75,6 +75,43 @@ export function yesNoQuestion(decision: PendingDecision): string {
   return `Pay ${joinAnd(parts)} to use this optional effect?`;
 }
 
+/** One way to answer a replacement-order decision: the effect to apply first. */
+export interface ReplacementOrderOption {
+  /** The `decide` answer that applies this effect first. */
+  readonly answer: string[];
+  /** The effect's source card, numbered when two share a name; no name when it is hidden. */
+  readonly label: string;
+}
+
+/**
+ * 372: the effects of a `chooseMode` that orders the replacements applying to
+ * one event, one option each (null when the decision is another one). The
+ * modes are their positions; `replacementSources` has the name of each one's
+ * card, for the deciding seat only.
+ */
+export function replacementOrderOptions(
+  decision: PendingDecision,
+): readonly ReplacementOrderOption[] | null {
+  if (decision.kind !== "chooseMode" || decision.params.replacementOrder !== true) return null;
+  const sources = Array.isArray(decision.params.replacementSources)
+    ? decision.params.replacementSources
+    : [];
+  const names = decision.options.map((_, index) => {
+    const source = sources[index];
+    return typeof source === "string" ? source : "Replacement effect";
+  });
+  const seen = new Map<string, number>();
+  const total = new Map<string, number>();
+  for (const name of names) total.set(name, (total.get(name) ?? 0) + 1);
+  return decision.options.flatMap((option, index) => {
+    if (typeof option !== "string") return [];
+    const name = names[index]!;
+    const nth = (seen.get(name) ?? 0) + 1;
+    seen.set(name, nth);
+    return [{ answer: [option], label: (total.get(name) ?? 0) > 1 ? `${name} #${nth}` : name }];
+  });
+}
+
 export interface ModeBounds {
   readonly min: number;
   readonly max: number;

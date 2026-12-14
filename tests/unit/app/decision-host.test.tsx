@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { createScenarioController, type MatchController } from "@/lib/sim/client";
 import { DecisionHost, decisionPanels } from "@/components/table/DecisionHost";
-import type { Seat } from "@/lib/sim/engine";
+import { cardInstanceId, type Seat } from "@/lib/sim/engine";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -89,6 +89,30 @@ describe("DecisionHost", () => {
     click(confirm());
     expect(lastIntent(c)).toMatchObject({ type: "decide", answer: ["1"] });
     expect(c.getState().pendingDecision).toBeNull();
+  });
+
+  it("replacement order: one button per effect, the pick is the one applied first", () => {
+    const controller = createScenarioController("replacement-order");
+    const play = controller
+      .legalIntents("p1")
+      .find(
+        (intent) =>
+          intent.type === "playCard" &&
+          controller.getState().cards[cardInstanceId(intent.cardId)]?.defId === "a-unit-2",
+      )!;
+    controller.dispatch(play);
+    const c = render(controller);
+    expect(container.textContent).toContain("Choose which replacement effect applies first.");
+    expect(container.querySelector('[aria-label="Choose modes"]')).toBeNull();
+    // Candidates in order: enterReady (#1), enterExhausted (#2). Picking #1 first leaves
+    // "exhausted" with the last word.
+    click(button("a-unit-2 #1"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", seat: "p1", answer: ["0"] });
+    expect(c.getState().pendingDecision).toBeNull();
+    const entered = c
+      .getState()
+      .players.p1.base.find((id) => c.getState().cards[id]!.defId === "a-unit-2")!;
+    expect(c.getState().cards[entered]!.exhausted).toBe(true);
   });
 
   it("chooseNumber can't confirm outside the range", () => {
