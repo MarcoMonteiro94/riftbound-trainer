@@ -25,9 +25,9 @@
  * mais do que o `BotInput`.
  */
 
-import type { CardDefinitionMap } from "@/lib/sim/engine";
+import type { CardDefinitionMap, IntentInput } from "@/lib/sim/engine";
 import { nextUint32 } from "@/lib/sim/engine";
-import { botRng, type Bot } from "./bot";
+import { botRng, type Bot, type BotInput } from "./bot";
 import type { DeterminizePool } from "./determinize";
 import { createHeuristicBot, DEFAULT_HEURISTIC_WEIGHTS, heuristicBot } from "./heuristic";
 import { mctsBot } from "./mcts";
@@ -40,12 +40,12 @@ export function isBotLevel(value: unknown): value is BotLevel {
 }
 
 /** Iterações de MCTS por decisão dos níveis que buscam. */
-export const LEVEL_BUDGETS = Object.freeze({ dificil: 40, mestre: 200 }) satisfies Partial<
+export const LEVEL_BUDGETS = Object.freeze({ dificil: 4, mestre: 16 }) satisfies Partial<
   Record<BotLevel, number>
 >;
 
 /** Horizonte (intents simulados por iteração) de cada nível que busca. */
-export const LEVEL_ROLLOUT_DEPTH = Object.freeze({ dificil: 8, mestre: 12 });
+export const LEVEL_ROLLOUT_DEPTH = Object.freeze({ dificil: 4, mestre: 6 });
 
 /** O "fácil": o heurístico com pesos piores e ruído na nota de cada intent. */
 export const EASY_WEIGHTS = Object.freeze({
@@ -57,6 +57,20 @@ export const EASY_WEIGHTS = Object.freeze({
   reaction: 0.5,
 }) satisfies typeof DEFAULT_HEURISTIC_WEIGHTS;
 export const EASY_NOISE = 4;
+
+/** Concentra o orçamento curto em quatro candidatos, incluindo o favorito do v1. */
+function searchCandidates(input: BotInput): readonly IntentInput[] {
+  if (input.view.pendingDecision) return input.legal;
+  let remaining = input.legal.filter((intent) => intent.type !== "concede");
+  if (remaining.length <= 4) return input.legal;
+  const candidates: IntentInput[] = [];
+  while (candidates.length < 4) {
+    const next = heuristicBot.choose({ ...input, legal: remaining });
+    candidates.push(next);
+    remaining = remaining.filter((intent) => intent !== next);
+  }
+  return candidates;
+}
 
 export interface CreateBotOptions {
   /** Seed do bot (não a da partida). */
@@ -85,13 +99,20 @@ function inner(level: BotLevel, options: CreateBotOptions): Bot {
       if (!pool || !defs) {
         throw new Error(`createBot: level "${level}" needs a card pool and the card definitions`);
       }
-      return mctsBot({
+      const search = mctsBot({
         iterations: LEVEL_BUDGETS[level],
         rolloutDepth: LEVEL_ROLLOUT_DEPTH[level],
         pool,
         defs,
         name: level,
+        rolloutBot: heuristicBot,
       });
+      return {
+        name: level,
+        choose(input) {
+          return search.choose({ ...input, legal: searchCandidates(input) });
+        },
+      };
     }
   }
 }
