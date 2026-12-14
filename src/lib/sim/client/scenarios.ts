@@ -208,6 +208,7 @@ export const SCENARIO_IDS = [
   "replacement-order",
   "accelerate",
   "decision-choose-mode",
+  "repeat-modes",
   "decision-choose-number",
   "decision-fallback",
   "decision-opponent",
@@ -399,6 +400,19 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     "a-choose-mode",
     [...KEEP_BOTH_AND_START, { type: "playCard", seat: "p1", cardId: "c73" }],
   ),
+  "repeat-modes": {
+    description: "Choose a spell's mode, pay for Repeat, then choose its mode again.",
+    config: spellsConfig("p1", "a-choose-mode"),
+    defs: {
+      ...DECK_DEFS,
+      "a-choose-mode": {
+        ...DECK_DEFS["a-choose-mode"]!,
+        keywords: [{ id: "repeat", value: { energy: 1 } }],
+      },
+    },
+    viewer: "p1",
+    intents: [...KEEP_BOTH_AND_START, { type: "playCard", seat: "p1", cardId: "c73" }],
+  },
   "decision-choose-number": decisionScenario(
     "p1's spell resolves: pay any amount of Energy, from 0 to 2 (chooseNumber).",
     "p1",

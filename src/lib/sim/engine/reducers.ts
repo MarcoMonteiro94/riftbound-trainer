@@ -13,7 +13,7 @@ import { activateAbility } from "./dsl/activated";
 import { hide } from "./hide";
 import { playCard, playTiming } from "./play";
 import { winGame } from "./points";
-import { activateRuneAbility } from "./rune-abilities";
+import { activatePayWith, activateRuneAbility } from "./rune-abilities";
 import { passFocus as passShowdownFocus } from "./showdown";
 import { standardMove } from "./standard-move";
 import type { Reject } from "./errors";
@@ -206,7 +206,10 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
   // 430.3: Add abilities activated while paying the cost a "yes" pays.
   const payWith = intent.payWith ?? [];
   if (payWith.length > 0 && (paidCostOf(decision) === null || parsed.data !== true)) {
-    reject("invalid_intent", "Runes are activated here only to pay the cost of a yes (430.3)");
+    reject(
+      "invalid_intent",
+      "Add abilities are activated here only to pay the cost of a yes (430.3)",
+    );
   }
   // 430.3: as on a card's cost, the timing is the one before the cost is paid.
   const timing = playTiming(draft as GameState, intent.seat);
@@ -217,11 +220,7 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
     { kind: "decided", id: answered.id, seat: answered.seat, decision: answered.kind },
   ];
   // Without Priority (430.3: Add Reactions while a cost is paid), before it is paid.
-  for (const { runeId, ability } of payWith) {
-    events.push(
-      ...activateRuneAbility(draft, intent.seat, runeId, ability, timing, { defs, rules, reject }),
-    );
-  }
+  events.push(...activatePayWith(draft, intent.seat, payWith, timing, { defs, rules, reject }));
   kind.resume(draft, parsed.data, { defs, events, rules, decision: answered });
   return events;
 };

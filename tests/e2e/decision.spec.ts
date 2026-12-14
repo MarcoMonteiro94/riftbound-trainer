@@ -141,3 +141,20 @@ test("phone: the decision is a bottom sheet that leaves the source card in view"
   expect(sourceBox.y + sourceBox.height).toBeLessThanOrEqual(sheetTop + 1);
   await expect(sheet.getByRole("button", { name: "Yes" })).toBeInViewport();
 });
+
+test("Repeat asks for a new mode after its optional cost is paid", async ({ page }) => {
+  await page.goto("/practice?scenario=repeat-modes");
+  await decision(page).getByRole("button", { name: "Mode 1" }).click();
+  await decision(page).getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(decision(page)).toContainText("Pay 1 Energy in total to use Repeat?");
+  await decision(page).getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByTestId("chain-action").click();
+  await page.getByTestId("chain-action").click();
+  await expect(decision(page)).toContainText("Choose 1 mode.");
+  await decision(page).getByRole("button", { name: "Mode 2" }).click();
+  await decision(page).getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+  await expect(page.getByRole("region", { name: "Chain", exact: true })).toContainText(
+    "Nothing on the chain.",
+  );
+});

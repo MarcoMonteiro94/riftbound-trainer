@@ -42,7 +42,7 @@ import { HIDE_COST } from "./hide";
 import { allEffects } from "./layers";
 import { prospectiveCost } from "./play";
 import { playSourceOf, type PlaySource } from "./play-from";
-import { canonicalPayment, runesOf } from "./payment";
+import { canonicalPayment, decisionPayment, runesOf } from "./payment";
 import { activeEffects, worksInZone } from "./dsl/passives";
 import { activatedAbilitiesOf, baseCostOptions, poolCost } from "./dsl/activated";
 import { ambushLocations, validPlayLocations } from "./locations";
@@ -117,7 +117,7 @@ function decideCandidates(
   return answers.flatMap((answer): IntentInput[] => {
     const intent = { type: "decide" as const, seat, decisionId: decision.id, answer };
     if (paid === null || answer !== true) return [intent];
-    const payWith = canonicalPayment(state, seat, paid.cost, defs, paid.domains);
+    const payWith = decisionPayment(state, seat, paid.cost, defs, paid.domains, rules);
     if (payWith === null) return [];
     return [payWith.length > 0 ? { ...intent, payWith } : intent];
   });

@@ -123,6 +123,7 @@ export type StepOutcome =
        * makes its choices again): they replace `frame.targets`, and what was
        * invalid is valid again.
        */
+      readonly remodes?: readonly number[];
       readonly retarget?: Readonly<Record<string, readonly CardInstanceId[]>>;
     }
   | {
@@ -415,6 +416,7 @@ function settle(
     outcome = resumeAction(draft, run, step, [], memo, ctx);
   }
   run.did = outcome.did;
+  if (outcome.remodes !== undefined) run.frame.modes = [...outcome.remodes];
   if (outcome.retarget !== undefined) {
     run.frame.targets = Object.fromEntries(
       Object.entries(outcome.retarget).map(([bind, ids]) => [bind, [...ids]]),

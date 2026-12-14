@@ -27,7 +27,9 @@ import type { CardInstanceId, ChainItem, ChainItemId, DecisionValue, GameState }
 import { moveCard } from "../../zones";
 import type { BoundRef } from "../amount";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
+import { modeRequest, modeStepOf } from "../modes";
 import {
+  effectOfItem,
   recordNewTargets,
   remadeSpecs,
   splitBonusOf,
@@ -183,6 +185,7 @@ const newChoicesHandler: StepHandler<NewChoicesStep> = {
 
 /** What `remakeChoices` keeps between the questions it asks. */
 interface RemakeMemo {
+  readonly modes: readonly number[];
   readonly index: number;
   readonly chosen: Readonly<Record<string, CardInstanceId[]>>;
 }
@@ -219,7 +222,7 @@ function remakeOwn(
       splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
     );
     if (request.max > 0) {
-      const memo: RemakeMemo = { index: at, chosen };
+      const memo: RemakeMemo = { index: at, chosen, modes: item.frame?.modes ?? [] };
       return { ask: request, seat: item.controller, memo: memo as unknown as DecisionValue };
     }
     chosen[spec.bind] = [];
@@ -229,7 +232,7 @@ function remakeOwn(
     chosen[spec.bind] = targets;
     if (targets.length > 0) env.ctx.events.push(targetedEvent(item, targets));
   }
-  return { did: false, value: [], retarget: chosen };
+  return { did: false, value: [], retarget: chosen, remodes: item.frame?.modes ?? [] };
 }
 
 const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
@@ -237,16 +240,23 @@ const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
     const state = draft as GameState;
     const item = resolvingItem(state);
     if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
-    return remakeOwn(state, item, 0, {}, env);
+    const mode = modeStepOf(effectOfItem(state, item, env.ctx.defs));
+    if (mode) return { ask: modeRequest(mode), seat: item.controller, memo: "modes" };
+    return remakeOwn(state, { ...item, frame: env.frame }, 0, {}, env);
   },
   resume(draft, _step, answer, env, memo): StepOutcome {
     const state = draft as GameState;
     const item = resolvingItem(state);
     if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
+    if (memo === "modes") {
+      const modes = (answer as string[]).map(Number).sort((a, b) => a - b);
+      return remakeOwn(state, { ...item, frame: { ...env.frame, modes } }, 0, {}, env);
+    }
     const saved = memo as unknown as RemakeMemo;
-    const specs = remadeSpecs(state, item, env.ctx.defs);
+    const remade = { ...item, frame: { ...env.frame, modes: saved.modes } };
+    const specs = remadeSpecs(state, remade, env.ctx.defs);
     const chosen = { ...saved.chosen, [specs[saved.index]!.bind]: answer as CardInstanceId[] };
-    return remakeOwn(state, item, saved.index + 1, chosen, env);
+    return remakeOwn(state, remade, saved.index + 1, chosen, env);
   },
 };
 

@@ -5,7 +5,13 @@
  * "yes" is viable only when the pool and the runes can pay.
  */
 
-import type { RuneActivation } from "./intents";
+import { produce } from "immer";
+import type { PayWithEntry, RuneActivation } from "./intents";
+import type { EngineRules } from "./chain";
+import { isIllegalIntentError, rejecter } from "./errors";
+import { activatePayWith } from "./rune-abilities";
+import { playTiming } from "./play";
+import { locateCard } from "./zones";
 import {
   domainsPaying,
   fullestDomain,
@@ -212,4 +218,64 @@ function definitionOf(
 /** Ids in numeric order (`c2` before `c10`): shorter first, then by code unit. */
 function compareIds(a: string, b: string): number {
   return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+/**
+ * A conservative automatic payment for a yes/no cost. Prefer runes; then try
+ * public, unconditional, fixed Add abilities with a simple exhaust/recycle
+ * cost, once each in stable order. More involved Adds remain explicit payWith
+ * entries; automatic discovery must not inspect hidden cards or choices.
+ */
+export function decisionPayment(
+  state: GameState,
+  seat: Seat,
+  cost: Cost,
+  defs: CardDefinitionMap,
+  cardDomains: readonly Domain[],
+  rules: EngineRules,
+): PayWithEntry[] | null {
+  const runes = canonicalPayment(state, seat, cost, defs, cardDomains);
+  if (runes !== null) return runes;
+  let preview = state;
+  const chosen: PayWithEntry[] = [];
+  const timing = playTiming(state, seat);
+  for (const source of Object.values(state.cards).sort((a, b) => compareIds(a.id, b.id))) {
+    const zone = locateCard(state, source.id)?.zone;
+    if (
+      source.controller !== seat ||
+      !["base", "battlefield", "legendZone", "battlefieldCard"].includes(zone ?? "")
+    )
+      continue;
+    const def = defs[source.defId];
+    if (def === undefined || def.type === "rune") continue;
+    for (const ability of def.abilities ?? []) {
+      if (
+        ability.kind !== "activated" ||
+        ability.condition ||
+        ability.alternativeCosts ||
+        ability.effect.kind !== "add"
+      )
+        continue;
+      if (ability.effect.energy !== undefined && typeof ability.effect.energy !== "number")
+        continue;
+      if (ability.effect.universal !== undefined && typeof ability.effect.universal !== "number")
+        continue;
+      if (Object.keys(ability.cost).some((key) => key !== "exhaustSelf" && key !== "recycleSelf"))
+        continue;
+      if (!ability.cost.exhaustSelf && !ability.cost.recycleSelf) continue;
+      const entry = { sourceId: source.id, abilityId: ability.id };
+      try {
+        preview = produce(preview, (draft) => {
+          activatePayWith(draft, seat, [entry], timing, { defs, rules, reject: rejecter(null) });
+        });
+      } catch (error) {
+        if (isIllegalIntentError(error)) continue;
+        throw error;
+      }
+      chosen.push(entry);
+      const rest = canonicalPayment(preview, seat, cost, defs, cardDomains);
+      if (rest !== null) return [...chosen, ...rest];
+    }
+  }
+  return null;
 }

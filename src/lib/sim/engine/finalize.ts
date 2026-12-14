@@ -121,6 +121,8 @@ export interface FinalizationRequest {
   readonly prepay?: (draft: Draft<GameState>) => GameEvent[];
   /** Step 2: the subject's own choices, before the hooks'. */
   readonly choose?: ChooseHook;
+  /** Payment confirmations after modes and targets establish the complete cost. */
+  readonly confirmCosts?: ChooseHook;
   /** Step 2: the answers already given to the play's choices, by key (`AwaitedChoice.key`). */
   readonly answers?: Readonly<Record<string, DecisionValue>>;
   /** Step 5: the subject's own legality check, after paying (358). */
@@ -167,6 +169,7 @@ export function makeChoices(
 ): void {
   request.choose?.(draft, itemOn(draft, id), env);
   for (const hook of hooks.chooseHooks) hook(draft, itemOn(draft, id), env);
+  request.confirmCosts?.(draft, itemOn(draft, id), env);
 }
 
 /** 356, 403: the base cost through every `costHook`, never below 0 (356.6). */

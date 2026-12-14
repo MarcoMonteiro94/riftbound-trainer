@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyIntent,
   hashState,
   legalIntents,
   projectState,
@@ -234,10 +235,10 @@ describe("Repeat (820)", () => {
     const game = setup(repeater(exhaustEnemy));
     const [first, second] = game.state.players.p2.base;
     game.play("repeater", { payWith: exhaust(game, 1) });
-    answer(game, true);
     // The first target is chosen as it is played.
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
     answer(game, [first!]);
+    answer(game, true);
     game.passBoth();
     // The first execution exhausted its target; the second asks again.
     expect(game.state.cards[first!]!.exhausted).toBe(true);
@@ -247,15 +248,74 @@ describe("Repeat (820)", () => {
     expect(game.state.cards[second!]!.exhausted).toBe(true);
   });
 
+  it("chooses modes again before the repeated execution", () => {
+    const game = setup(
+      repeater({ kind: "chooseMode", count: 1, modes: [draw1, { kind: "draw", amount: 2 }] }),
+    );
+    game.play("repeater", { payWith: exhaust(game, 1) });
+    answer(game, ["0"]);
+    answer(game, true);
+    game.passBoth();
+    expect(handSize(game)).toBe(1);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode" });
+    answer(game, ["1"]);
+    expect(handSize(game)).toBe(3);
+    expect(game.state.pendingDecision).toBeNull();
+  });
+
+  it("uses the repeated mode's targets and resumes identically after serialization", () => {
+    const game = setup(repeater({ kind: "chooseMode", count: 1, modes: [draw1, exhaustEnemy] }));
+    game.play("repeater", { payWith: exhaust(game, 1) });
+    answer(game, ["0"]);
+    answer(game, true);
+    game.passBoth();
+    answer(game, ["1"]);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    const [target] = game.state.players.p2.base;
+    const checkpoint = JSON.parse(JSON.stringify(game.state)) as GameState;
+    const result = answer(game, [target!]);
+    expect(hashState(applyIntent(checkpoint, result.intent, game.defs).state)).toBe(
+      hashState(game.state),
+    );
+    expect(game.state.cards[target!]!.exhausted).toBe(true);
+    expect(handSize(game)).toBe(1);
+  });
+
   it("without paying, no new target is asked", () => {
     const game = setup(repeater(exhaustEnemy));
     const [first] = game.state.players.p2.base;
     game.play("repeater", { payWith: exhaust(game, 1) });
-    answer(game, false);
     answer(game, [first!]);
+    answer(game, false);
     game.passBoth();
     expect(game.state.pendingDecision).toBeNull();
     expect(game.state.cards[first!]!.exhausted).toBe(true);
+  });
+
+  it("includes the selected target's Deflect in the optional total", () => {
+    const game = scenario(
+      { p1: { hand: ["repeater"], runes: FURY_RUNES(6) }, p2: { base: ["enemy"] } },
+      {
+        ...RUNES,
+        repeater: repeater(exhaustEnemy),
+        enemy: { ...enemy, keywords: [{ id: "deflect", value: 2 }] },
+      },
+      [],
+    );
+    game.play("repeater", {
+      payWith: [
+        ...exhaust(game, 1),
+        ...exhaust(game, 2).map((entry) => ({ ...entry, ability: "recycle" as const })),
+      ],
+    });
+    expect(game.state.pendingDecision).toMatchObject({
+      kind: "yesNo",
+      params: { cost: { energy: 3, power: ["A", "A"] } },
+    });
+    answer(game, true);
+    expect(readyRunes(game)).toBe(3);
+    game.passBoth();
+    expect(game.state.pendingDecision).toBeNull();
   });
 
   it("is not offered when it cannot be paid", () => {
@@ -427,6 +487,28 @@ describe("Show Off on a unit: its Play Effect reads the binding (832.1.c.1)", ()
     ],
   };
 
+  it("a token played by an effect binds Show Off to an empty set", () => {
+    const maker: CardDefinition = {
+      ...free,
+      id: "maker",
+      name: "Maker",
+      type: "spell",
+      effect: { kind: "playToken", token: "Recruit", count: 1, location: "base" },
+    };
+    const token = { ...showUnit, id: "token:Recruit", name: "Recruit" };
+    const game = scenario(
+      { p1: { hand: ["maker"], mainDeck: ["filler", "filler"] } },
+      { maker, "token:Recruit": token, filler },
+      [],
+    );
+    game.play("maker");
+    game.passBoth();
+    game.passBoth();
+    expect(game.state.pendingDecision).toBeNull();
+    expect(game.state.players.p1.hand).toHaveLength(0);
+    expect(game.state.players.p1.base).toHaveLength(1);
+  });
+
   it("draws one card for each object shown", () => {
     const game = scenario(
       {
@@ -491,5 +573,110 @@ describe("Accelerate competes with other replacements of the entry (805.6, 370â€
     game.play("accelerator", { payWith: exhaust(game, 5) });
     answer(game, false);
     expect(unitOf(game, "accelerator").exhausted).toBe(true);
+  });
+});
+
+describe("Scripted optional additional costs", () => {
+  it("offers and charges modifyCost without a keyword", () => {
+    const game = scenario(
+      { p1: { hand: ["filler"], runes: FURY_RUNES(3) } },
+      { ...RUNES, filler },
+      [
+        {
+          name: "Filler",
+          abilities: [
+            {
+              id: "optional",
+              kind: "passive",
+              effects: [
+                {
+                  affects: "self",
+                  duration: "permanent",
+                  op: { kind: "modifyCost", additional: { optional: true, cost: { energy: 2 } } },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    );
+    game.play("filler");
+    expect(game.state.pendingDecision).toMatchObject({
+      kind: "yesNo",
+      params: { cost: { energy: 2, power: [] } },
+    });
+    answer(game, true);
+    expect(readyRunes(game)).toBe(1);
+    expect(game.state.pendingDecision).toBeNull();
+  });
+});
+
+describe("Optional costs paid by non-rune Add abilities", () => {
+  const battery: CardDefinition = {
+    ...free,
+    id: "battery",
+    name: "Battery",
+    type: "gear",
+    abilities: [
+      {
+        id: "add",
+        kind: "activated",
+        keywords: [{ id: "reaction" }],
+        cost: { exhaustSelf: true },
+        effect: { kind: "add", energy: 3 },
+      },
+    ],
+  };
+  it("offers a yes paid by a public non-rune source when no runes can pay", () => {
+    const game = scenario(
+      { p1: { hand: ["repeater"], base: ["battery"], mainDeck: ["filler", "filler"] } },
+      { repeater: repeater(draw1, [2], 0), battery, filler },
+      [],
+    );
+    const source = game.state.players.p1.base[0]!;
+    game.play("repeater");
+    expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo" });
+    const yes = decideOffers(game.state, game.defs).find((intent) => intent.answer === true)!;
+    expect(yes.payWith).toEqual([{ sourceId: source, abilityId: "add" }]);
+    game.apply(yes);
+    expect(game.state.cards[source]!.exhausted).toBe(true);
+    expect(game.state.runePools.p1.energy).toBe(1);
+    game.passBoth();
+    expect(game.state.players.p1.hand).toHaveLength(2);
+  });
+
+  it("does not use a hidden non-rune Add source", () => {
+    const game = scenario(
+      { p1: { hand: ["repeater", "battery"], mainDeck: ["filler", "filler"] } },
+      { repeater: repeater(draw1, [2], 0), battery, filler },
+      [],
+    );
+    game.play("repeater");
+    expect(game.state.pendingDecision).toBeNull();
+  });
+
+  it("prefers runes over a non-rune Add source when both can pay", () => {
+    const game = scenario(
+      {
+        p1: {
+          hand: ["repeater"],
+          base: ["battery"],
+          mainDeck: ["filler", "filler"],
+          runes: FURY_RUNES(2),
+        },
+      },
+      { ...RUNES, repeater: repeater(draw1, [2], 0), battery, filler },
+      [],
+    );
+    const source = game.state.players.p1.base[0]!;
+    game.play("repeater");
+    expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo" });
+    const yes = decideOffers(game.state, game.defs).find((intent) => intent.answer === true)!;
+    expect(yes.payWith).toEqual([
+      { runeId: expect.any(String), ability: "exhaust" },
+      { runeId: expect.any(String), ability: "exhaust" },
+    ]);
+    game.apply(yes);
+    expect(game.state.cards[source]!.exhausted).toBe(false);
   });
 });

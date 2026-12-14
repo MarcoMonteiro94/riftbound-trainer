@@ -2,7 +2,7 @@
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import type { PendingDecision } from "@/lib/sim/engine";
+import type { PendingDecision, Seat } from "@/lib/sim/engine";
 import { createScenarioController, type MatchController } from "@/lib/sim/client";
 import {
   MatchProvider,
@@ -308,5 +308,21 @@ describe("MatchProvider and hooks", () => {
       expect(controller.redo()).toBe(true);
     });
     expect(last(probe)).toBeNull();
+  });
+
+  it("usePendingDecision reveals the options when the seat switches to the deciding seat", () => {
+    const controller = createScenarioController("decision-yes-no");
+    const probe = vi.fn<(decision: PendingDecision | null) => void>();
+    function SeatProbe() {
+      const [seat, setSeat] = useState<Seat>("p2");
+      probe(usePendingDecision(seat));
+      return <button onClick={() => setSeat("p1")}>switch</button>;
+    }
+    render(controller, <SeatProbe />);
+    expect(last(probe)?.options).toEqual([null, null]);
+    act(() => {
+      container.querySelector("button")!.click();
+    });
+    expect(last(probe)?.options).toEqual([true, false]);
   });
 });

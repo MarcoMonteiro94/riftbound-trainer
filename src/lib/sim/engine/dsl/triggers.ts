@@ -508,11 +508,15 @@ function isPlayEffect(ability: TriggeredAbility): boolean {
 function playBindings(
   state: GameState,
   playedAs: ChainItemId | undefined,
+  keywords: readonly KeywordInstance[],
 ): Pick<PendingTrigger, "bindings"> | Record<string, never> {
-  if (playedAs === undefined) return {};
   const bindings = state.chain.items.find((item) => item.id === playedAs)?.frame?.bindings;
-  if (bindings === undefined) return {};
-  const shown = Object.entries(bindings).filter(
+  const defaults = Object.fromEntries(
+    keywords
+      .filter((keyword) => keyword.id === "showOff")
+      .map((_, index) => [index === 0 ? SHOW_OFF_BINDING : `${SHOW_OFF_BINDING}${index + 1}`, []]),
+  );
+  const shown = Object.entries({ ...defaults, ...bindings }).filter(
     (entry): entry is [string, readonly CardInstanceId[]] =>
       entry[0].startsWith(SHOW_OFF_BINDING) && typeof entry[1] !== "number",
   );
@@ -641,7 +645,7 @@ export function collectTriggers(
           abilityId: ability.id,
           ...(printed.includes(ability) ? {} : { ability }),
           ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
-          ...playBindings(state, source.playedAs),
+          ...playBindings(state, source.playedAs, keywordsFor(source.state, source.id)),
         });
       }
     }
