@@ -20,6 +20,12 @@ const instruction = {
 };
 
 export const TOKEN_STEP_SCHEMAS = [
-  z.strictObject({ ...instruction, kind: z.literal("playToken") }),
+  z.strictObject({ ...instruction, kind: z.literal("playToken"), bind: nameSchema.optional() }),
   z.strictObject({ ...instruction, kind: z.literal("createToken"), bind: nameSchema.optional() }),
+  z.strictObject({
+    kind: z.literal("copyTraits"),
+    target: objectRefSchema,
+    from: objectRefSchema,
+    bind: nameSchema.optional(),
+  }),
 ] as const;

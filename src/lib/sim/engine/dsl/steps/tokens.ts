@@ -30,6 +30,8 @@ interface TokenInstruction {
 
 export interface PlayTokenStep extends TokenInstruction {
   readonly kind: "playToken";
+  /** Binds the ids of the tokens queued to be played, for a later step to read. */
+  readonly bind?: string;
 }
 
 export interface CreateTokenStep extends TokenInstruction {
@@ -37,10 +39,19 @@ export interface CreateTokenStep extends TokenInstruction {
   readonly bind?: string;
 }
 
+/** 446: make each target unit become a copy of another unit on the board. */
+export interface CopyTraitsStep {
+  readonly kind: "copyTraits";
+  readonly target: ObjectRef;
+  readonly from: ObjectRef;
+  readonly bind?: string;
+}
+
 declare module "../step" {
   interface StepKinds {
     playToken: PlayTokenStep;
     createToken: CreateTokenStep;
+    copyTraits: CopyTraitsStep;
   }
 }
 
@@ -126,6 +137,7 @@ function place(
           ...(model === undefined ? {} : { copyFrom: model }),
         } as unknown as ChainItemPayload,
       });
+      created.push(id);
     } else {
       // 440.2: created straight at its Location, through the same `enterBoard`
       // (replacements apply, 367) with no zone to leave.
@@ -238,7 +250,23 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
   },
 };
 
+const copyTraits: StepHandler<CopyTraitsStep> = {
+  run(draft, step, env) {
+    const state = draft as GameState;
+    const models = boardObjects(state, step.from, env);
+    const model = models.length === 1 ? models[0] : undefined;
+    if (model === undefined) return { did: false, value: [] };
+    const copied: CardInstanceId[] = [];
+    for (const target of boardObjects(state, step.target, env)) {
+      if (target === model) continue;
+      if (copyUnitTraits(draft, target, model, env.ctx)) copied.push(target);
+    }
+    return { did: copied.length > 0, value: copied };
+  },
+};
+
 export const TOKEN_STEP_HANDLERS = {
   playToken: tokens as StepHandler,
   createToken: tokens as StepHandler,
+  copyTraits: copyTraits as StepHandler,
 };

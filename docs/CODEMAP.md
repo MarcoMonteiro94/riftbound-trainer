@@ -69,7 +69,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/scripts/validate.ts`: checagens semânticas que o Zod não expressa (bindings etc.).
 - `src/lib/sim/scripts/cards/`: um módulo por carta; `index.ts` monta `CARD_SCRIPTS`; guia em `src/lib/sim/scripts/cards/README.md`.
 - `src/lib/sim/cards/data/catalog.json`: snapshot da Riftcodex (não edite à mão; `pnpm cards:import`); `imageUrl` é a URL da arte oficial (CDN `cmsassets.rgpub.io`, liberado em `next.config.ts`; nunca baixada para o repo).
-- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para copiar os traços de uma unidade (446) e `location: "chosen"` (o jogador escolhe, token a token, a Base ou um battlefield que controla; `src/lib/sim/engine/dsl/steps/tokens.ts`).
+- `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para jogar/criar o token já como cópia (446), `copyTraits` para transformar uma unidade já no board em cópia de outra (`playToken.bind` leva o id do token da Chain para o board numa Reflexive Trigger) e `location: "chosen"` (o jogador escolhe, token a token, a Base ou um battlefield que controla; `src/lib/sim/engine/dsl/steps/tokens.ts`).
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado; `to-card-definition.ts`: catálogo → `CardDefinition`.
 - `src/lib/sim/cards/deck-list-to-config.ts`: converte listas salvas legais em configuração e definições da partida, com contagem de cartas sem script.
@@ -131,6 +131,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/cards/starter-matches.test.ts`, `tests/unit/cards/support/starter-match.ts`: 20 partidas completas Annie × Garen com o bot aleatório (conservação, todo intent legal aceito, replay de 3 seeds com hash fixado, cobertura de cartas jogadas); `tests/unit/cards/starter-coverage.test.ts` roda mais 20 partidas com o bot heurístico; `tests/unit/cards/support/starter-coverage.ts` enumera as lacunas de cobertura e `docs/starter-decks.md` guarda o relatório.
 - `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
 - `tests/unit/scripts/starter-tokens.test.ts`: lote #104 (Recruit the Vanguard, Faithful Manufactor, Noxian Drummer, Confront, Pouty Poro, Sneaky Deckhand, Sai Scout): tokens com escolha de Location, Confront (replacement com janela do turno), Deflect e jogar num battlefield aberto (permissão `openOnly`, `src/lib/sim/engine/locations.ts`), com intents reais.
+- `tests/unit/scripts/copy.test.ts`: cópias 446 de Reflection (#211): `copyFrom` na criação, `copyTraits` numa unidade já no board (inclusive via Reflexive Trigger com `playToken.bind`), identidade de token, status e keywords concedidas preservados, determinismo.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
 
 ## Regras de arquitetura já decididas

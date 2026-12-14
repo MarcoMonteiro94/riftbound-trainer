@@ -241,6 +241,30 @@ function recordBoardEntry(
   }
 }
 
+/**
+ * A token created on the Chain enters the board as a new object (124), so the
+ * id `playToken` bound while waiting on the Chain is no longer the token on the
+ * board. Carry the binding in the items already waiting on the Chain (a
+ * Reflexive Trigger created by the same effect, 389.1) to the new id.
+ */
+function rebindPlayedToken(
+  draft: Draft<GameState>,
+  from: CardInstanceId,
+  to: CardInstanceId,
+): void {
+  for (const item of draft.chain.items) {
+    const frame = item.frame;
+    if (frame === undefined) continue;
+    const bindings = frame.bindings as Record<string, unknown>;
+    for (const [name, value] of Object.entries(bindings)) {
+      if (!Array.isArray(value)) continue;
+      if (value.some((id) => id === from)) {
+        bindings[name] = value.map((id) => (id === from ? to : id));
+      }
+    }
+  }
+}
+
 /** 420.4.a: a played token qualifies for Play Effects once it enters. */
 function finishTokenPlay(
   draft: Draft<GameState>,
@@ -254,6 +278,9 @@ function finishTokenPlay(
   )?.cards[0];
   const token = placed === undefined ? undefined : draft.cards[placed];
   if (placed === undefined || !token?.token) return;
+  if (item.sourceId !== undefined && item.sourceId !== placed) {
+    rebindPlayedToken(draft, item.sourceId, placed);
+  }
   ctx.events.push({
     kind: "cardPlayed",
     seat: item.controller,
