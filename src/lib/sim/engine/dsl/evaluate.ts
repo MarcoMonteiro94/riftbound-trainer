@@ -18,6 +18,7 @@ import { InternalEngineError } from "../errors";
 import { hasKeyword } from "../keywords";
 import { allEffects, mightForReference } from "../layers";
 import { locationOf } from "../query";
+import { HIDDEN_DEF_ID } from "../projection";
 import type { EngineRules } from "../chain";
 import {
   opponentOf,
@@ -272,6 +273,8 @@ export function matchesFilter(
   if (ability !== undefined) return abilityMatches(state, ability, filter, ctx, options);
   const instance = instanceOf(state, objectId);
   if (!instance) return false;
+  // A projected state's hidden card (`projectState`): nothing is known of it, so no filter matches.
+  if (instance.defId === HIDDEN_DEF_ID) return false;
   const def = defOf(ctx, instance);
   const where = locateCard(state, objectId);
 

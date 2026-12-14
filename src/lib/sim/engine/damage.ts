@@ -208,6 +208,22 @@ export function bonusDamageOf(
   return Math.max(0, total);
 }
 
+/**
+ * 712–715: the Bonus Damage granted to `unit` itself ("spells and abilities affecting units
+ * here each deal 1 Bonus Damage", Void Gate): the `bonusDamage` effects that target the unit,
+ * whoever the Deal belongs to. It is summed with the player's (714) by the caller.
+ */
+export function bonusDamageOnUnit(
+  state: GameState,
+  defs: CardDefinitionMap,
+  unit: CardInstanceId,
+  providers: readonly EffectProvider[],
+): number {
+  return allEffects(state, defs, providers)
+    .filter((effect) => effect.target === unit && effect.op.kind === "bonusDamage")
+    .reduce((sum, effect) => sum + (effect.op.kind === "bonusDamage" ? effect.op.amount : 0), 0);
+}
+
 /* ---------------------------------------------------------------- */
 /*  Heal                                                            */
 /* ---------------------------------------------------------------- */

@@ -29,7 +29,13 @@
 
 import type { Draft } from "immer";
 import { hasLethalDamage, markCleanup } from "../../cleanup";
-import { bonusDamageOf, dealDamage, isOnBoard, type DamageHit } from "../../damage";
+import {
+  bonusDamageOf,
+  bonusDamageOnUnit,
+  dealDamage,
+  isOnBoard,
+  type DamageHit,
+} from "../../damage";
 import { InternalEngineError } from "../../errors";
 import { turnWindowEnd, thisTurnEnded } from "../../layers";
 import { changeController, moveUnits } from "../../movement";
@@ -182,19 +188,38 @@ function dealHits(
   env: StepEnv,
 ): StepOutcome {
   // `null`: a split Deal, whose amount the `split` step already raised by the Bonus Damage (715.3).
-  const bonus =
-    ownBonus === null
-      ? 0
-      : ownBonus +
-        bonusDamageOf(
-          draft as GameState,
-          env.ctx.defs,
-          env.frame.controller,
-          env.ctx.rules.effectProviders,
-        );
+  const split = ownBonus === null;
+  const playerBonus = split
+    ? 0
+    : ownBonus +
+      bonusDamageOf(
+        draft as GameState,
+        env.ctx.defs,
+        env.frame.controller,
+        env.ctx.rules.effectProviders,
+      );
+  // 712–715: the Bonus Damage the target itself grants (Void Gate), summed with the player's
+  // (714) and applied to each target on its own (715.2). A negative total gives none (714.2).
+  // A split Deal takes none: its targets were chosen before the amount was known (715.3).
   const real = hits
     .filter((hit) => hit.amount >= 1 && isOnBoard(draft as GameState, hit.unit))
-    .map((hit) => ({ ...hit, amount: hit.amount + bonus }));
+    .map((hit) => ({
+      ...hit,
+      amount:
+        hit.amount +
+        (split
+          ? 0
+          : Math.max(
+              0,
+              playerBonus +
+                bonusDamageOnUnit(
+                  draft as GameState,
+                  env.ctx.defs,
+                  hit.unit,
+                  env.ctx.rules.effectProviders,
+                ),
+            )),
+    }));
   if (real.length === 0) return noDeal(bindLethal);
   // 142.4.b: what was already lethal before this Deal did not die because of it.
   const already = new Set(

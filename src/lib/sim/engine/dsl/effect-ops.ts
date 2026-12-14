@@ -59,6 +59,10 @@ export type EffectOp =
    * player (`affects: { player }`): every Deal of that player's spells and
    * abilities gets `amount` more damage, once however many instances there are
    * (714), and only when the Deal deals damage at all (715.4). Not a layer.
+   * It may also affect the units a filter matches ("spells and abilities
+   * affecting units here each deal 1 Bonus Damage", Void Gate): every Deal,
+   * of either player, gets `amount` more damage on each of those units; it is
+   * summed with the player's (714). A split Deal takes none of it (715.3).
    */
   | { readonly kind: "bonusDamage"; readonly amount: number };
 

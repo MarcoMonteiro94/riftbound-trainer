@@ -56,12 +56,10 @@ class Checker {
     if (typeof affects === "object" && "player" in affects && layerOf(effect.op) !== null) {
       this.report(`${path}.op`, `${effect.op.kind} cannot affect a player`);
     }
-    // 712: Bonus Damage belongs to a player's spells and abilities, not to an object.
-    if (
-      effect.op.kind === "bonusDamage" &&
-      (typeof affects !== "object" || !("player" in affects))
-    ) {
-      this.report(`${path}.op`, "bonusDamage must affect a player");
+    // 712: Bonus Damage belongs to a player's spells and abilities, or is granted to the units
+    // a filter matches (Void Gate); not to the source itself nor to a bound object.
+    if (effect.op.kind === "bonusDamage" && (typeof affects !== "object" || "bound" in affects)) {
+      this.report(`${path}.op`, "bonusDamage must affect a player or the units a filter matches");
     }
   }
 

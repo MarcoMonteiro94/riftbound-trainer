@@ -50,7 +50,7 @@ Turno, chain e combate
 - `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
 - `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.
 - `zones.ts`, `query.ts`, `damage.ts`: zonas, consultas puras, Deal/Heal/Kill.
-- `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores (inclui o kind `prevent`, 438). Assault/Shield entram no Might como provider em `src/lib/sim/engine/dsl/passives.ts`; Tank/Backline ordenam a atribuição em `combat-damage.ts`; Ganking é uma regra de `standard-move.ts`; Bonus Damage é o efeito `bonusDamage` lido por `bonusDamageOf` (`damage.ts`).
+- `layers.ts`, `keywords.ts`, `replacement.ts`: efeitos contínuos (Might), registro de keywords, interceptores (inclui o kind `prevent`, 438). Assault/Shield entram no Might como provider em `src/lib/sim/engine/dsl/passives.ts`; Tank/Backline ordenam a atribuição em `combat-damage.ts`; Ganking é uma regra de `standard-move.ts`; Bonus Damage é o efeito `bonusDamage` lido por `bonusDamageOf` (do jogador) e `bonusDamageOnUnit` (concedido à unidade, Void Gate) em `damage.ts`.
 - `decisions.ts`, `decision-kinds.ts`: decisões pendentes (o engine para e pergunta a um jogador).
 
 DSL (`src/lib/sim/engine/dsl/`)
@@ -118,6 +118,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/scripts/starter-passives.test.ts`: lote #103 (Annie - Fiery, Garen - Commander): Might "here" em camada e Bonus Damage em spell/ability (não em Combat Damage), ligando e desligando com a carta no board.
 - `tests/unit/scripts/deal-lethal.test.ts`: "Deal 3 … If this kills it, draw 1" (Disintegrate) com intents reais: `bindLethal` + `dealtLethal`.
 - `tests/unit/scripts/starter-triggers.test.ts`: lote #102 (Annie - Dark Child, Annie - Stubborn, Mystic Poro, Traveling Merchant, Maddened Marauder, Tibbers, Garen - Might of Demacia, Crackshot Corsair, First Mate, Dune Drake): habilidades disparadas com intents reais.
+- `tests/unit/scripts/starter-battlefields.test.ts`: lote #105 (os 6 battlefields dos starters): passivas de local (Trifarian War Camp, Windswept Hillock, Void Gate) e Hold Triggers (Grove, Altar to Unity, Navori Fighting Pit) com intents reais.
 - `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
 - `tests/unit/scripts/starter-tokens.test.ts`: lote #104 (Recruit the Vanguard, Faithful Manufactor, Noxian Drummer, Confront, Pouty Poro, Sneaky Deckhand, Sai Scout): tokens com escolha de Location, Confront (replacement com janela do turno), Deflect e jogar num battlefield aberto (permissão `openOnly`, `src/lib/sim/engine/locations.ts`), com intents reais.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
