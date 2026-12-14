@@ -1,5 +1,6 @@
 "use client";
 
+import { CardImage } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { HandCard } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
@@ -72,6 +73,11 @@ export function Card({ card, size = "board" }: CardProps) {
       data-damage={card.damage || undefined}
       {...highlight}
     >
+      <CardImage
+        src={card.imageUrl}
+        sizes={size === "hand" ? "80px" : "72px"}
+        frameClassName={styles.cardArt}
+      />
       <span className={styles.cardTop} aria-hidden="true">
         {showCost ? (
           <span className={styles.cost}>

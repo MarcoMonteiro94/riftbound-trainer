@@ -28,6 +28,7 @@ const multiDomain: CatalogCard = {
   powerCount: 2,
   powerCostVerified: false,
   might: 3,
+  imageUrl: null,
   tags: [],
   rulesText: [],
   printedKeywords: [],

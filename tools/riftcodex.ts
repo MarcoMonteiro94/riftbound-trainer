@@ -62,6 +62,7 @@ export const riftcodexCardSchema = z.object({
     domain: z.array(z.enum(keysOf(RIFTCODEX_DOMAINS))),
   }),
   text: z.object({ rich: z.string().nullable() }),
+  media: z.object({ image_url: z.string().nullable() }).nullable().optional(),
   tags: z.array(z.string()).nullable(),
   set: z.object({ set_id: z.string().min(1) }),
   metadata: z.object({
@@ -267,6 +268,24 @@ function describe(card: RiftcodexCard): string {
   return `${card.riftbound_id} (energy ${energy}, power ${power}, might ${might}): ${comparableText(card.text.rich)}`;
 }
 
+/** A printing's image URL (https only), if the API gives one. */
+function imageOf(card: RiftcodexCard): string | null {
+  const url = card.media?.image_url ?? null;
+  return url !== null && url.startsWith("https://") ? url : null;
+}
+
+/** The image of the primary printing; any other printing's when it has none. */
+function imageUrlOf(primary: RiftcodexCard, cards: readonly RiftcodexCard[]): string | null {
+  const own = imageOf(primary);
+  if (own !== null) return own;
+  const sorted = [...cards].sort((a, b) => a.riftbound_id.localeCompare(b.riftbound_id));
+  for (const card of sorted) {
+    const url = imageOf(card);
+    if (url !== null) return url;
+  }
+  return null;
+}
+
 function toCatalogCard(name: string, primary: RiftcodexCard, cards: RiftcodexCard[]): CatalogCard {
   const domains = domainsOf(primary);
   const powerCount = primary.attributes.power ?? 0;
@@ -292,6 +311,7 @@ function toCatalogCard(name: string, primary: RiftcodexCard, cards: RiftcodexCar
   const supertype = primary.classification.supertype;
   return catalogCardSchema.parse({
     name,
+    imageUrl: imageUrlOf(primary, cards),
     type: RIFTCODEX_TYPES[primary.classification.type],
     supertype: supertype === null ? null : RIFTCODEX_SUPERTYPES[supertype],
     domains,

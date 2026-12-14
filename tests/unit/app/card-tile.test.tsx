@@ -67,4 +67,37 @@ describe("CardTile", () => {
       expect(setName(print.set)).not.toBe(print.set);
     }
   });
+
+  it("shows the official art, lazy, and keeps the text beside it", () => {
+    const card = findCatalogCard("Incinerate")!;
+    const el = document.createElement("div");
+    act(() => createRoot(el).render(<CardTile card={card} />));
+    const art = el.querySelector<HTMLImageElement>('[data-testid="card-art"]');
+    expect(art).not.toBeNull();
+    expect(art?.getAttribute("loading")).toBe("lazy");
+    expect(art?.getAttribute("alt")).toBe("");
+    expect(art?.getAttribute("src")).toContain(encodeURIComponent(card.imageUrl!));
+    expect(el.querySelector("h3")?.textContent).toBe("Incinerate");
+  });
+
+  it("falls back to the text tile when the image fails to load", () => {
+    const card = findCatalogCard("Incinerate")!;
+    const el = document.createElement("div");
+    act(() => createRoot(el).render(<CardTile card={card} />));
+    const art = el.querySelector('[data-testid="card-art"]')!;
+    act(() => {
+      art.dispatchEvent(new Event("error"));
+    });
+    expect(el.querySelector('[data-testid="card-art"]')).toBeNull();
+    expect(el.querySelector('[data-testid="card-art-frame"]')).toBeNull();
+    expect(el.querySelector("h3")?.textContent).toBe("Incinerate");
+  });
+
+  it("draws the text tile alone when the card has no image", () => {
+    const card = { ...findCatalogCard("Incinerate")!, imageUrl: null };
+    const el = document.createElement("div");
+    act(() => createRoot(el).render(<CardTile card={card} />));
+    expect(el.querySelector('[data-testid="card-art-frame"]')).toBeNull();
+    expect(el.querySelector('[data-testid="card-cost"]')).not.toBeNull();
+  });
 });

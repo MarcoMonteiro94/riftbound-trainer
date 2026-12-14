@@ -88,6 +88,8 @@ export const catalogCardSchema = z.strictObject({
   powerCostVerified: z.boolean(),
   /** Printed Might (137, 143.2); null when not printed. */
   might: z.number().int().nonnegative().nullable(),
+  /** Official card art (https, Riftcodex CDN); null when the data has none. Never downloaded into the repo. */
+  imageUrl: z.url({ protocol: /^https$/ }).nullable(),
   tags: z.array(z.string().min(1)),
   /** Rules text (135), one entry per printed line; list items start with "• ". */
   rulesText: z.array(z.string().min(1)),

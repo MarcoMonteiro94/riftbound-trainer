@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { findCatalogCard } from "@/lib/sim/cards";
 import { assertConservation, projectState } from "@/lib/sim/engine";
 import { buildTableView, cardLabel, HIDDEN_CARD_LABEL, type CardView } from "@/lib/sim/client";
 import {
@@ -111,6 +112,22 @@ describe("full-board preview", () => {
     expect(own?.hidden).toBe(false);
     expect(own?.label).toBe("Gust, Reaction, facedown");
     expect(JSON.stringify(view.opponent.hand)).not.toContain("garen");
+  });
+
+  it("carries the catalog art of visible cards and never of hidden or Facedown ones", () => {
+    const view = full();
+    const art = (name: string) => findCatalogCard(name)?.imageUrl;
+    const visible = [...view.you.hand, ...view.you.base].filter((c) => art(c.name));
+    expect(visible.length).toBeGreaterThan(0);
+    for (const card of visible) expect(card.imageUrl).toBe(art(card.name));
+    // The opponent's hand is a placeholder: no art to leak.
+    expect(view.opponent.hand.every((c) => c.hidden && c.imageUrl === null)).toBe(true);
+    // Your own Facedown card is a real card, but its art stays off (it is face down).
+    const own = view.battlefields[0]!.facedown;
+    expect(own?.hidden).toBe(false);
+    expect(findCatalogCard(own!.name)?.imageUrl).toMatch(/^https:/);
+    expect(own?.imageUrl).toBeNull();
+    expect(view.battlefields[1]!.facedown?.imageUrl).toBeNull();
   });
 
   it("shows runes, pool, counters, legend, champion zone and points", () => {

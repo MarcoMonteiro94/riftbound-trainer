@@ -18,6 +18,12 @@ describe("catalog.json (versioned snapshot)", () => {
     expect(getCardCatalog().length).toBeGreaterThan(900);
   });
 
+  it("gives every card the https URL of its official image, hosted on the Riftcodex CDN", () => {
+    for (const card of getCardCatalog()) {
+      expect(card.imageUrl, card.name).toMatch(/^https:\/\/cmsassets\.rgpub\.io\/sanity\/images\//);
+    }
+  });
+
   it("has one entry per canonical name, sorted by name", () => {
     const names = getCardCatalog().map((card) => card.name);
     expect(new Set(names).size).toBe(names.length);
