@@ -37,6 +37,24 @@ const DEFS: CardDefinitionMap = {
   warp2: spell("warp2"),
   // "Your opponent takes a turn after this."
   gift: spell("gift"),
+  // "Gain control of an enemy unit until your next turn."
+  stealNext: spell("stealNext"),
+  // "Prevent the next 2 damage to a friendly unit until your next turn."
+  wardNext: spell("wardNext"),
+  // "At the start of your next turn, draw 1."
+  nextTurnDraw: spell("nextTurnDraw"),
+  // "Until your next turn, the next damage dealt to a unit is skipped."
+  skipNext: spell("skipNext"),
+  victim: {
+    id: "victim",
+    name: "victim",
+    type: "unit",
+    domains: [],
+    energyCost: 0,
+    powerCost: [],
+    might: 2,
+    tags: [],
+  },
   unit: {
     id: "unit",
     name: "unit",
@@ -63,6 +81,58 @@ const SCRIPTS = [
   { name: "warp", abilities: [], effect: { kind: "takeExtraTurn" } },
   { name: "warp2", abilities: [], effect: { kind: "takeExtraTurn" } },
   { name: "gift", abilities: [], effect: { kind: "takeExtraTurn", who: "opponent" } },
+  {
+    name: "stealNext",
+    abilities: [],
+    effect: {
+      kind: "sequence",
+      steps: [
+        {
+          kind: "choose",
+          filter: { type: "unit", controller: "enemy" },
+          count: { exact: 1 },
+          bind: "t",
+        },
+        { kind: "gainControl", target: { bound: "t" }, duration: "untilYourNextTurn" },
+      ],
+    },
+  },
+  {
+    name: "wardNext",
+    abilities: [],
+    effect: {
+      kind: "prevent",
+      target: { type: "unit", controller: "friendly" },
+      amount: 2,
+      duration: "untilYourNextTurn",
+    },
+  },
+  {
+    name: "nextTurnDraw",
+    abilities: [],
+    effect: {
+      kind: "createDelayed",
+      delayed: {
+        window: { duration: "untilYourNextTurn" },
+        ability: {
+          id: "nextTurn",
+          kind: "triggered",
+          trigger: { event: "phaseStarted", phase: "beginning", player: "you" },
+          effect: { kind: "draw", amount: 1 },
+        },
+      },
+    },
+  },
+  {
+    name: "skipNext",
+    abilities: [],
+    effect: {
+      kind: "skip",
+      event: "dealDamage",
+      filter: { type: "unit" },
+      window: { duration: "untilYourNextTurn", once: true },
+    },
+  },
   // "At the end of your turn, take a turn after this."
   {
     name: "looper",
@@ -240,24 +310,10 @@ describe("an effect that resolves in the Ending Phase", () => {
 });
 
 describe("several Additional Turns (738)", () => {
-  it("one of each player follow the order the effects resolved: p1 then p2", () => {
+  it("the most recently queued turn is played first (738 example, LIFO): warp then gift plays p2 then p1", () => {
     const { game, owners, endTurn } = makeGame({ p1: { hand: ["warp", "gift"] } });
     cast(game, "warp");
     cast(game, "gift");
-    expect(game.state.turn.extraTurns).toEqual(["p1", "p2"]);
-    endTurn();
-    endTurn();
-    endTurn();
-    endTurn();
-    // 3 p1 → 4 p1* → 5 p2* → 6 p2 (regular) → 7 p1.
-    expect(owners).toEqual(["p1", "p2", "p2", "p1"]);
-    expect(game.state.turn.number).toBe(7);
-  });
-
-  it("one of each player follow the order the effects resolved: p2 then p1", () => {
-    const { game, owners, endTurn } = makeGame({ p1: { hand: ["gift", "warp"] } });
-    cast(game, "gift");
-    cast(game, "warp");
     expect(game.state.turn.extraTurns).toEqual(["p2", "p1"]);
     endTurn();
     endTurn();
@@ -265,6 +321,20 @@ describe("several Additional Turns (738)", () => {
     endTurn();
     // 3 p1 → 4 p2* → 5 p1* → 6 p2 (regular) → 7 p1.
     expect(owners).toEqual(["p2", "p1", "p2", "p1"]);
+    expect(game.state.turn.number).toBe(7);
+  });
+
+  it("the most recently queued turn is played first (738 example, LIFO): gift then warp plays p1 then p2", () => {
+    const { game, owners, endTurn } = makeGame({ p1: { hand: ["gift", "warp"] } });
+    cast(game, "gift");
+    cast(game, "warp");
+    expect(game.state.turn.extraTurns).toEqual(["p1", "p2"]);
+    endTurn();
+    endTurn();
+    endTurn();
+    endTurn();
+    // 3 p1 → 4 p1* → 5 p2* → 6 p2 (regular) → 7 p1.
+    expect(owners).toEqual(["p1", "p2", "p2", "p1"]);
   });
 
   it("two for the same player are played one after the other", () => {
@@ -382,12 +452,113 @@ describe("turn durations with Additional Turns", () => {
     expect(turnWindowEnd(game.state, "untilEndOfNextTurn", "p1")).toBe(4);
   });
 
-  it("lists the upcoming turn owners", () => {
+  it("lists the upcoming turn owners in play order (738 example, LIFO)", () => {
     const { game } = makeGame({ p1: { hand: ["gift", "warp"] } });
     expect(upcomingTurnOwners(game.state.turn, 3)).toEqual(["p2", "p1", "p2"]);
     cast(game, "gift");
     cast(game, "warp");
-    expect(upcomingTurnOwners(game.state.turn, 4)).toEqual(["p2", "p1", "p2", "p1"]);
+    expect(upcomingTurnOwners(game.state.turn, 4)).toEqual(["p1", "p2", "p2", "p1"]);
+  });
+});
+
+describe("until your next turn recalculates when an Additional Turn is queued", () => {
+  it("a continuous effect created before the extra turn expires at the end of that extra turn", () => {
+    const { game, endTurn } = makeGame({
+      p1: { hand: ["stealNext", "warp"] },
+      p2: { base: ["victim"] },
+    });
+    const target = game.state.players.p2.base[0]!;
+    cast(game, "stealNext");
+    expect(game.state.cards[target]!.controller).toBe("p1");
+    expect(game.state.effects[0]).toMatchObject({
+      duration: "untilYourNextTurn",
+      controller: "p1",
+      endsAfterTurn: 5,
+    });
+    cast(game, "warp");
+    expect(game.state.effects[0]!.endsAfterTurn).toBe(4);
+    endTurn(); // Turn 4: p1's Additional Turn, their next turn.
+    expect(game.state.turn.turnPlayer).toBe("p1");
+    expect(game.state.cards[target]!.controller).toBe("p1");
+    endTurn(); // Ends turn 4: the window expires there.
+    expect(game.state.effects).toEqual([]);
+    expect(game.state.cards[target]!.controller).toBe("p2");
+  });
+
+  it("an opponent's Additional Turn queued before yours extends your next turn", () => {
+    const { game, endTurn } = makeGame({
+      p1: { hand: ["stealNext", "warp"] },
+      p2: { base: ["victim"] },
+    });
+    const target = game.state.players.p2.base[0]!;
+    cast(game, "stealNext");
+    expect(game.state.effects[0]!.endsAfterTurn).toBe(5);
+    cast(game, "warp");
+    expect(game.state.effects[0]!.endsAfterTurn).toBe(4);
+    // An opponent's extra turn enters ahead of p1's (LIFO): p1's next turn moves to 5.
+    game.edit((draft) => queueExtraTurn(draft, "p2"));
+    expect(game.state.turn.extraTurns).toEqual(["p2", "p1"]);
+    expect(game.state.effects[0]!.endsAfterTurn).toBe(5);
+    endTurn(); // Turn 4: p2's Additional Turn.
+    expect(game.state.turn.turnPlayer).toBe("p2");
+    expect(game.state.cards[target]!.controller).toBe("p1");
+    endTurn(); // Turn 5: p1's Additional Turn (p1's next turn).
+    expect(game.state.turn.turnPlayer).toBe("p1");
+    expect(game.state.effects[0]!.endsAfterTurn).toBe(5);
+    endTurn(); // Ends turn 5: the window expires.
+    expect(game.state.effects).toEqual([]);
+    expect(game.state.cards[target]!.controller).toBe("p2");
+  });
+
+  it("a Prevent replacement created before the extra turn expires with the extra turn", () => {
+    const { game, endTurn } = makeGame({
+      p1: { hand: ["wardNext", "warp"], base: ["victim"] },
+    });
+    cast(game, "wardNext");
+    expect(game.state.replacements[0]).toMatchObject({
+      controller: "p1",
+      prevent: { duration: "untilYourNextTurn", endsAfterTurn: 5 },
+    });
+    cast(game, "warp");
+    expect(game.state.replacements[0]!.prevent!.endsAfterTurn).toBe(4);
+    endTurn(); // Turn 4: p1's Additional Turn.
+    expect(game.state.replacements).toHaveLength(1);
+    endTurn(); // Ends turn 4: the window expires.
+    expect(game.state.replacements).toEqual([]);
+  });
+
+  it("a Delayed Trigger created before the extra turn fires in that extra turn and then ends", () => {
+    const { game, endTurn } = makeGame({ p1: { hand: ["nextTurnDraw", "warp"] } });
+    cast(game, "nextTurnDraw");
+    expect(game.state.delayed[0]).toMatchObject({
+      controller: "p1",
+      duration: "untilYourNextTurn",
+      endsAfterTurn: 5,
+    });
+    cast(game, "warp");
+    expect(game.state.delayed[0]!.endsAfterTurn).toBe(4);
+    const hand = game.state.players.p1.hand.length;
+    endTurn(); // Turn 4: p1's Additional Turn: Draw Phase + the delayed trigger.
+    expect(game.state.turn.turnPlayer).toBe("p1");
+    expect(game.state.players.p1.hand).toHaveLength(hand + 2);
+    expect(game.state.delayed).toHaveLength(1);
+    endTurn(); // Ends turn 4: the window expires there (recalculated from 5 to 4).
+    expect(game.state.delayed).toEqual([]);
+  });
+
+  it("a Delayed Replacement created before the extra turn expires with the extra turn", () => {
+    const { game, endTurn } = makeGame({ p1: { hand: ["skipNext", "warp"] } });
+    cast(game, "skipNext");
+    expect(game.state.replacements[0]).toMatchObject({
+      controller: "p1",
+      script: { duration: "untilYourNextTurn", endsAfterTurn: 5 },
+    });
+    cast(game, "warp");
+    expect(game.state.replacements[0]!.script!.endsAfterTurn).toBe(4);
+    endTurn(); // Turn 4: p1's Additional Turn.
+    expect(game.state.replacements).toHaveLength(1);
+    endTurn(); // Ends turn 4: the window expires.
+    expect(game.state.replacements).toEqual([]);
   });
 });
 
@@ -411,9 +582,9 @@ describe("determinism and the script schema", () => {
     endTurn();
     const copy = JSON.parse(JSON.stringify(game.state)) as GameState;
     expect(copy.turn.extraTurn).toEqual({ after: "p1" });
-    expect(copy.turn.extraTurns).toEqual(["p2"]);
-    const { state } = applyIntent(copy, { type: "endTurn", seat: "p1" }, game.defs);
-    expect(state.turn.turnPlayer).toBe("p2");
+    expect(copy.turn.extraTurns).toEqual(["p1"]);
+    const { state } = applyIntent(copy, { type: "endTurn", seat: "p2" }, game.defs);
+    expect(state.turn.turnPlayer).toBe("p1");
     expect(state.turn.extraTurn).toEqual({ after: "p1" });
   });
 

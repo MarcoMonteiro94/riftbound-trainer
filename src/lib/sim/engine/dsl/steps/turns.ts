@@ -2,9 +2,10 @@
  * The step of Additional Turns (734–738): "Take a turn after this."
  *
  * `takeExtraTurn` queues a temporary turn for `who` ("you" by default) right
- * after the current turn (735), behind the Additional Turns already queued
- * (738); the turn walk (`turn.ts`) plays it. It reports `did: true` and binds
- * nothing. No decision is involved: whose turn it is comes from the card.
+ * after the current turn (735), at the front of the Additional Turns already
+ * queued (738 example, LIFO); the turn walk (`turn.ts`) plays it. It reports
+ * `did: true` and binds nothing. No decision is involved: whose turn it is
+ * comes from the card.
  */
 
 import { queueExtraTurn } from "../../extra-turns";

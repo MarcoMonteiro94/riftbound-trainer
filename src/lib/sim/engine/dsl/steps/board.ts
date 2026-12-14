@@ -311,6 +311,7 @@ const prevent: StepHandler<PreventStep> = {
         prevent: {
           target: unit,
           remaining: step.amount,
+          duration,
           ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
         },
       };

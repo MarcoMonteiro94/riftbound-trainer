@@ -210,6 +210,7 @@ export interface ScriptReplacementData {
 export interface PreventData {
   readonly target: CardInstanceId;
   readonly remaining: number | "all";
+  readonly duration?: DelayedInstanceDuration;
   readonly endsAfterTurn?: number;
 }
 

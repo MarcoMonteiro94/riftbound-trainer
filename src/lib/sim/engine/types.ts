@@ -452,9 +452,9 @@ export interface TurnState {
   /** How many turns each player has started, for "first Channel Phase" (487.7). */
   readonly turnsStarted: Readonly<Record<Seat, number>>;
   /**
-   * The Additional Turns queued (734–738), by owner, in the order the effects
-   * resolved; the next one is played right after the current turn. Absent
-   * when none is queued.
+   * The Additional Turns queued (734–738), by owner, in the order they will be
+   * played: the most recently queued first (738 example), so the next one is
+   * played right after the current turn. Absent when none is queued.
    */
   readonly extraTurns?: readonly Seat[];
   /**
@@ -723,9 +723,12 @@ export interface ContinuousEffect {
   readonly snapshot?: number;
   /**
    * `untilEndOfNextTurn`, `untilYourNextTurn`: the number of the turn in whose
-   * Ending Special Cleanup it expires (317.2.c), fixed when it was added.
+   * Ending Special Cleanup it expires (317.2.c), fixed when it was added and
+   * recalculated when an Additional Turn enters the queue (`queueExtraTurn`).
    */
   readonly endsAfterTurn?: number;
+  /** For `untilYourNextTurn`: who "you" is, to recalculate the window. */
+  readonly controller?: Seat;
 }
 
 /**
