@@ -20,3 +20,10 @@ export {
   type DeterminizePool,
   type SeatPool,
 } from "./determinize";
+export {
+  DEFAULT_EXPLORATION,
+  DEFAULT_ROLLOUT_DEPTH,
+  evaluate,
+  mctsBot,
+  type MctsBotOptions,
+} from "./mcts";
