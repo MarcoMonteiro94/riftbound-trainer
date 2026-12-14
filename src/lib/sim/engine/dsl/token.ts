@@ -30,18 +30,22 @@ export function tokenDefinitionId(name: string): string {
 
 /** 446: replace the token's printed traits with a snapshot of another unit's
  * copyable traits. A unit that is already a copy supplies its current definition.
+ * Returns whether the target received the copy (false when either side is not a
+ * unit on the board anymore).
  */
 export function copyUnitTraits(
   draft: Draft<GameState>,
   token: CardInstanceId,
   model: CardInstanceId | undefined,
   ctx: StepEnv["ctx"],
-): void {
-  if (model === undefined || !isOnBoard(draft, model) || !isOnBoard(draft, token)) return;
+): boolean {
+  if (model === undefined || !isOnBoard(draft, model) || !isOnBoard(draft, token)) return false;
   const defId = draft.cards[model]!.defId;
   if (ctx.defs[defId]?.type === "unit" && ctx.defs[draft.cards[token]!.defId]?.type === "unit") {
     draft.cards[token]!.defId = defId;
+    return true;
   }
+  return false;
 }
 
 export function grantTokenKeywords(
