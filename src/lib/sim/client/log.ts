@@ -218,7 +218,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
     switch (event.kind) {
       case "turnStarted":
         seat = event.turnPlayer;
-        text = `Turn ${event.number} · ${who(event.turnPlayer)}`;
+        text = `Turn ${event.number} · ${who(event.turnPlayer)}${event.extra ? " · Additional Turn" : ""}`;
         break;
       case "phaseStarted":
         minor = true;

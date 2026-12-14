@@ -35,6 +35,7 @@ import type { EngineRules } from "./chain";
 import { markCleanup, runTasks } from "./cleanup";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
+import { queuePosition } from "./extra-turns";
 import { resetReplacementUses } from "./replacement";
 import { channel, emptyRunePools } from "./runes";
 import { holdControlledBattlefields } from "./scoring";
@@ -228,13 +229,15 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     delete walk.restarts;
     walk.next = "turnStart";
   },
-  // 317.3: the next player becomes the Turn Player (no extra turns in Phase 1).
+  // 317.3: the next player in the queue becomes the Turn Player: a queued
+  // Additional Turn first (735, 738), else the next regular turn (736–737).
   turnStart: (draft, walk, ctx) => {
     const turn = draft.turn;
-    const seat = walk.firstTurn === true ? turn.firstPlayer : opponentOf(turn.turnPlayer);
+    const { seat, extra } = nextTurn(turn, walk.firstTurn === true);
     delete walk.firstTurn;
     turn.number += 1;
     turn.turnPlayer = seat;
+    // 487.7: an Additional Turn is a turn the player started, like any other.
     turn.turnsStarted[seat] += 1;
     // 371: "N times each turn" replacements start over.
     resetReplacementUses(draft);
@@ -245,7 +248,12 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     // 812.1.c: "this turn" starts over.
     draft.finalizedThisTurn = { p1: [], p2: [] };
     delete draft.hiddenFinalizedCards;
-    ctx.events.push({ kind: "turnStarted", number: turn.number, turnPlayer: seat });
+    ctx.events.push({
+      kind: "turnStarted",
+      number: turn.number,
+      turnPlayer: seat,
+      ...(extra ? { extra: true as const } : {}),
+    });
     setPhase(draft, "awaken", ctx);
     walk.next = "beginningStep";
     awaken(draft, seat);
@@ -286,6 +294,34 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     TURN_HOOKS.startOfMainEffects(draft, ctx);
   },
 };
+
+/**
+ * Who plays the next turn, and whether it is an Additional Turn. Updates the
+ * queue: the extra turn taken leaves it (737); a regular turn clears the
+ * position of the previous extras.
+ */
+function nextTurn(
+  turn: Draft<GameState>["turn"],
+  firstTurn: boolean,
+): { seat: Seat; extra: boolean } {
+  if (firstTurn) {
+    delete turn.extraTurn;
+    delete turn.extraTurns;
+    return { seat: turn.firstPlayer, extra: false };
+  }
+  const queued = turn.extraTurns;
+  if (queued !== undefined && queued.length > 0) {
+    const [seat, ...rest] = queued as readonly Seat[];
+    // The regular turn they were inserted after stays the queue position (737).
+    turn.extraTurn = { after: queuePosition(turn) };
+    if (rest.length > 0) turn.extraTurns = rest;
+    else delete turn.extraTurns;
+    return { seat: seat!, extra: true };
+  }
+  const seat = opponentOf(queuePosition(turn));
+  delete turn.extraTurn;
+  return { seat, extra: false };
+}
 
 /** 319.2: a phase transition marks a Cleanup, run at once. */
 function transition(draft: Draft<GameState>, ctx: TurnContext): void {

@@ -460,6 +460,10 @@ describe("formatEvents in English (#150)", () => {
 
   it("names the seats from the viewer's side", () => {
     expect(one(SAMPLES.turnStarted, "p2").text).toBe("Turn 3 · Opponent");
+    // 735: an Additional Turn says so in its header.
+    expect(one({ ...SAMPLES.turnStarted, extra: true }).text).toBe(
+      "Turn 3 · You · Additional Turn",
+    );
     expect(one(SAMPLES.cardPlayed, "p2").text).toBe(`You played ${DEFS["b-unit-1"]!.name}`);
     expect(one(SAMPLES.showdownStarted, "p2").text).toBe(
       "Showdown at a Battlefield: Opponent has Focus",

@@ -42,7 +42,7 @@ Núcleo
 
 Turno, chain e combate
 
-- `turn.ts`: máquina de estados do turno; `cleanup.ts`: Cleanups e Tasks.
+- `turn.ts`: máquina de estados do turno; `cleanup.ts`: Cleanups e Tasks; `extra-turns.ts`: fila de Additional Turns (734–738), lida pelo `turnStart` e por `turnWindowEnd`.
 - `chain.ts`, `play.ts`, `costs.ts`, `payment.ts`, `finalize.ts`: Chain/Priority, jogar cartas, custos e pagamento.
 - `play-from.ts`: jogar do Trash/Banishment (420.1.a): Flow (829: custo do Flow, `playedVia: "flow"`, o spell é banido ao sair da chain por `chainExitZone` em `chain.ts`, inclusive se Countered) e `permission.fromZone` (366.1: "play me from your trash for [X]", `playedVia: "permission"`); `playSourceOf` é lido por `play.ts` e `legal-intents.ts`.
 - `hide.ts`: Hide e Hidden (811): paga [A] e põe a carta na Facedown Zone; jogar dela (ignorando o custo base) é do `playCard`.
@@ -57,7 +57,7 @@ Turno, chain e combate
 DSL (`src/lib/sim/engine/dsl/`)
 
 - `interpreter.ts`: executor de steps (máquina de pilha, estado em dados puros).
-- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens, board); `token.ts`: nomes e ids dos tokens e keywords dados ao token. `src/lib/sim/engine/dsl/steps/board.ts` é a ponte DSL ↔ F2: `deal` (com `bindLethal`: as unidades cujo dano deste Deal ficou letal, lido pela condição `dealtLethal`, "If this kills it"), `prevent`, `move`, `gainControl`, `gainPoint` (`kill`, `heal`, `recall` ficam em `src/lib/sim/engine/dsl/steps/status.ts`).
+- `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens, board); `token.ts`: nomes e ids dos tokens e keywords dados ao token. `src/lib/sim/engine/dsl/steps/turns.ts`: `takeExtraTurn`. `src/lib/sim/engine/dsl/steps/board.ts` é a ponte DSL ↔ F2: `deal` (com `bindLethal`: as unidades cujo dano deste Deal ficou letal, lido pela condição `dealtLethal`, "If this kills it"), `prevent`, `move`, `gainControl`, `gainPoint` (`kill`, `heal`, `recall` ficam em `src/lib/sim/engine/dsl/steps/status.ts`).
 - `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
 - `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts` (Deathknell, Vision, Temporary, Deploy, Hunt, Disarm), `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
 - `equipment.ts`, `src/lib/sim/engine/dsl/steps/attachments.ts`: Equip, Quick-Draw, Weaponmaster e ações de Attachment; os anexos acompanham a unidade em `moveUnits` e no recall (`moveAttachmentsWith`, `src/lib/sim/engine/zones.ts`).
@@ -106,6 +106,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 ## Testes, fixtures, cenários
 
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
+- `tests/unit/engine/extra-turns.test.ts`: "take a turn after this" (fila, ordem, fases, 487.7) com intents reais.
 - `tests/unit/engine/shadow-clone.test.ts`: o Shadow Clone atacando, com intents reais.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
 - `tests/unit/engine/play-from.test.ts`: Flow e permissão de jogar do Trash/Banishment (#67) com intents reais, legal intents e projeção.

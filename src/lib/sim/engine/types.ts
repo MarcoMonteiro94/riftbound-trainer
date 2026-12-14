@@ -452,6 +452,18 @@ export interface TurnState {
   /** How many turns each player has started, for "first Channel Phase" (487.7). */
   readonly turnsStarted: Readonly<Record<Seat, number>>;
   /**
+   * The Additional Turns queued (734–738), by owner, in the order the effects
+   * resolved; the next one is played right after the current turn. Absent
+   * when none is queued.
+   */
+  readonly extraTurns?: readonly Seat[];
+  /**
+   * Present while an Additional Turn is being played: `after` is the owner of
+   * the regular turn it was inserted after, where the turn order picks up
+   * once the queued extras are done (737).
+   */
+  readonly extraTurn?: { readonly after: Seat };
+  /**
    * Where the walk between two Main Phases stopped (`turn.ts`), while a
    * trigger of the walk is on the chain or a decision is pending; absent
    * when no walk is under way.
@@ -894,7 +906,13 @@ export type RuneAbility = "exhaust" | "recycle";
 
 export type GameEvent =
   /** 317.3, 302: a turn began; `startGame` begins turn 1. */
-  | { readonly kind: "turnStarted"; readonly number: number; readonly turnPlayer: Seat }
+  | {
+      readonly kind: "turnStarted";
+      readonly number: number;
+      readonly turnPlayer: Seat;
+      /** 735: the turn is an Additional Turn. Absent for a regular turn. */
+      readonly extra?: true;
+    }
   /** A phase of the turn began (314–317). */
   | { readonly kind: "phaseStarted"; readonly turn: number; readonly phase: GamePhase }
   /** A step of the Beginning or Ending Phase began (315.2, 317). */
