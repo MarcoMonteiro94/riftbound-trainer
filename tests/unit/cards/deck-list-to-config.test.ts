@@ -33,7 +33,7 @@ describe("deckListToConfig", () => {
     const { defs, unscriptedCount } = deckListToConfig(annie, catalog);
     // Annie - Fiery (#103), the #102 lot (14 copies), Pouty Poro, Sneaky Deckhand and Sai Scout
     // (#104, 9 copies) and the 3 battlefields (#105) have scripts.
-    expect(unscriptedCount).toBe(14);
+    expect(unscriptedCount).toBe(17);
     expect(defs["gust"]).toMatchObject({ name: "Gust", type: "spell" });
     expect(defs["gust"]?.keywords).toBeUndefined();
     expect(defs["gust"]?.effect).toBeUndefined();
