@@ -123,6 +123,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/scripts/deal-lethal.test.ts`: "Deal 3 … If this kills it, draw 1" (Disintegrate) com intents reais: `bindLethal` + `dealtLethal`.
 - `tests/unit/scripts/starter-triggers.test.ts`: lote #102 (Annie - Dark Child, Annie - Stubborn, Mystic Poro, Traveling Merchant, Maddened Marauder, Tibbers, Garen - Might of Demacia, Crackshot Corsair, First Mate, Dune Drake): habilidades disparadas com intents reais.
 - `tests/unit/scripts/starter-battlefields.test.ts`: lote #105 (os 6 battlefields dos starters): passivas de local (Trifarian War Camp, Windswept Hillock, Void Gate) e Hold Triggers (Grove, Altar to Unity, Navori Fighting Pit) com intents reais.
+- `tests/unit/scripts/starter-spells.test.ts`: lote #101 (Incinerate, Disintegrate, Firestorm, Gust, Flash, Morbid Return, Back to Back, Decisive Strike): alvos legais e ilegais, dano e morte no Cleanup, Might "this turn" e timing [Action]/[Reaction] com intents reais.
 - `tests/unit/scripts/harness.ts`: cenários da Main Phase por carta, com intents reais e scripts validados.
 - `tests/unit/scripts/starter-tokens.test.ts`: lote #104 (Recruit the Vanguard, Faithful Manufactor, Noxian Drummer, Confront, Pouty Poro, Sneaky Deckhand, Sai Scout): tokens com escolha de Location, Confront (replacement com janela do turno), Deflect e jogar num battlefield aberto (permissão `openOnly`, `src/lib/sim/engine/locations.ts`), com intents reais.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.

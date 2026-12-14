@@ -30,12 +30,18 @@ describe("deckListToConfig", () => {
   });
 
   it("counts copies without scripts across the setup and leaves them without rules text", () => {
-    const { defs, unscriptedCount } = deckListToConfig(annie, catalog);
-    // Annie - Fiery (#103), the #102 lot (14 copies), Pouty Poro, Sneaky Deckhand and Sai Scout
-    // (#104, 9 copies) and the 3 battlefields (#105) have scripts.
-    expect(unscriptedCount).toBe(17);
-    expect(defs["gust"]).toMatchObject({ name: "Gust", type: "spell" });
-    expect(defs["gust"]?.keywords).toBeUndefined();
-    expect(defs["gust"]?.effect).toBeUndefined();
+    // Annie's whole setup is scripted (#101 to #105).
+    expect(deckListToConfig(annie, catalog).unscriptedCount).toBe(0);
+    // Garen's only card without a script is Vanguard Sergeant (3 copies).
+    const garenDeck = STARTER_DECKS[1]!;
+    const garen = {
+      ...garenDeck,
+      mainDeck: garenDeck.mainDeck.filter(({ name }) => name !== garenDeck.champion),
+    };
+    const { defs, unscriptedCount } = deckListToConfig(garen, catalog);
+    expect(unscriptedCount).toBe(3);
+    expect(defs["vanguard-sergeant"]).toMatchObject({ name: "Vanguard Sergeant", type: "unit" });
+    expect(defs["vanguard-sergeant"]?.keywords).toBeUndefined();
+    expect(defs["vanguard-sergeant"]?.abilities).toBeUndefined();
   });
 });

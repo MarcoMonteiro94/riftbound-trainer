@@ -27,6 +27,14 @@ describe("DSL schemas read by the evaluator", () => {
     expect(objectFilterSchema.safeParse({ zone: "mainDeck" }).success).toBe(false);
   });
 
+  it("accepts `at` (the battlefields a step bound) and rejects a non-reference", () => {
+    expect(objectFilterSchema.parse({ type: "unit", at: { bound: "field" } })).toEqual({
+      type: "unit",
+      at: { bound: "field" },
+    });
+    expect(objectFilterSchema.safeParse({ at: "battlefield" }).success).toBe(false);
+  });
+
   it("accepts the new conditions and countOf", () => {
     const compare = { op: "gte", value: 2 };
     for (const condition of [
