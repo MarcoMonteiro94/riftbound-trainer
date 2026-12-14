@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getCardCatalog } from "@/lib/sim/cards";
 import {
+  activeFilterCount,
   catalogFacets,
   catalogFiltersToParams,
   filterCatalog,
@@ -101,5 +102,17 @@ describe("catalogFacets", () => {
     expect(facets.keywords).toContain("Action");
     expect(facets.sets).toContain("OGN");
     expect([...facets.keywords]).toEqual([...facets.keywords].sort());
+  });
+});
+
+describe("activeFilterCount", () => {
+  it("counts every active filter value but not the search", () => {
+    expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
+    expect(activeFilterCount(parse("q=deal"))).toBe(0);
+    expect(
+      activeFilterCount(
+        parse("q=deal&domain=fury,calm&type=spell&cost=2,3&keyword=Assault&set=OGN"),
+      ),
+    ).toBe(7);
   });
 });
