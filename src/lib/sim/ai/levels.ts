@@ -45,7 +45,7 @@ export const LEVEL_BUDGETS = Object.freeze({ dificil: 4, mestre: 16 }) satisfies
 >;
 
 /** Horizonte (intents simulados por iteração) de cada nível que busca. */
-export const LEVEL_ROLLOUT_DEPTH = Object.freeze({ dificil: 4, mestre: 6 });
+export const LEVEL_ROLLOUT_DEPTH = Object.freeze({ dificil: 8, mestre: 12 });
 
 /** O "fácil": o heurístico com pesos piores e ruído na nota de cada intent. */
 export const EASY_WEIGHTS = Object.freeze({
@@ -110,6 +110,11 @@ function inner(level: BotLevel, options: CreateBotOptions): Bot {
       return {
         name: level,
         choose(input) {
+          // Um horizonte curto não chega ao resultado de trocar a mão inicial.
+          // A heurística avalia essa escolha diretamente pelo custo das cartas.
+          if (input.legal.some((intent) => intent.type === "mulligan")) {
+            return heuristicBot.choose(input);
+          }
           return search.choose({ ...input, legal: searchCandidates(input) });
         },
       };
