@@ -36,6 +36,12 @@ main {
   padding: var(--space-8) var(--space-4);
 }
 
+@media (max-width: 719.98px) {
+  main {
+    padding: var(--space-6) var(--space-4);
+  }
+}
+
 /* Interaction rules: the gold ring only for keyboard focus. */
 :focus-visible {
   outline: 2px solid var(--color-focus);
