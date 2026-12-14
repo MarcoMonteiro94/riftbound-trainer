@@ -58,6 +58,7 @@ interface Tally {
   steps: number;
   intents: number;
   probes: number;
+  finished: boolean;
 }
 
 /**
@@ -72,9 +73,9 @@ function compareOverMatch(
   maxSteps: number,
   applyAll: boolean,
 ): Tally {
-  const tally: Tally = { steps: 0, intents: 0, probes: 0 };
+  const tally: Tally = { steps: 0, intents: 0, probes: 0, finished: false };
   // The driver runs on the fast lists (the acting seat's, `legal`), which are checked below.
-  playRandom(
+  const final = playRandom(
     config,
     defs,
     seed,
@@ -109,6 +110,7 @@ function compareOverMatch(
     },
     true,
   );
+  tally.finished = final.status.kind === "finished";
   return tally;
 }
 
@@ -116,7 +118,9 @@ describe("the fast path gives the same results as the normal one (#126)", () => 
   it("legalIntents: the same list in the same order, every step of 20 randomBot matches", () => {
     let steps = 0;
     for (const seed of SEEDS) {
-      steps += compareOverMatch(duelConfigF2(seed), DECK_DEFS, seed, 200, false).steps;
+      const tally = compareOverMatch(duelConfigF2(seed), DECK_DEFS, seed, 200, false);
+      expect(tally.finished, `seed ${seed} must cover a complete match`).toBe(true);
+      steps += tally.steps;
     }
     // The matches are long enough to cover mulligans, Showdowns, Combat and the end of the game.
     expect(steps).toBeGreaterThan(1200);

@@ -5,6 +5,7 @@ import {
   assertConservation,
   cardInstanceId,
   legalIntents,
+  hashState,
   projectState,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -494,6 +495,30 @@ describe("legal intents and projection", () => {
     legalIntents(state, seat, DEFS, DEFAULT_RULES)
       .filter((intent) => intent.type === "playCard")
       .map((intent) => (intent as { cardId: string }).cardId);
+
+  it("trusted preserves the ordered list and transitions for Trash and Banishment", () => {
+    const state = start(
+      [
+        [FLOW, "flowSpell", "p1", "trash"],
+        [LEGION, "legion", "p1", "trash"],
+        [EXILE, "exile", "p1", "banishment"],
+        [FOE_FLOW, "flowSpell", "p2", "trash"],
+      ],
+      6,
+      1,
+    );
+    for (const seat of ["p1", "p2"] as const) {
+      const normal = legalIntents(state, seat, DEFS);
+      const trusted = legalIntents(state, seat, DEFS, DEFAULT_RULES, { trusted: true });
+      expect(trusted).toEqual(normal);
+      for (const intent of trusted) {
+        const expected = applyIntent(state, intent, DEFS);
+        const actual = applyIntent(state, intent, DEFS, DEFAULT_RULES, { trusted: true });
+        expect(hashState(actual.state)).toBe(hashState(expected.state));
+        expect(actual.events).toEqual(expected.events);
+      }
+    }
+  });
 
   it("offers the plays from the trash the pool can pay, and no others", () => {
     const state = start(

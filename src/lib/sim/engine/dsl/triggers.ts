@@ -605,8 +605,8 @@ export function collectTriggers(
       const derived =
         keywordCandidate(event, source.state, source.id, locate) &&
         Object.hasOwn(defs, instance.defId)
-          ? derivedAbilities(keywordsFor(source.state, source.id)).filter(
-              (ability) => namesEvent(ability.trigger, event.kind),
+          ? derivedAbilities(keywordsFor(source.state, source.id)).filter((ability) =>
+              namesEvent(ability.trigger, event.kind),
             )
           : [];
       const printed = triggeredAbilities(defs[instance.defId]);
