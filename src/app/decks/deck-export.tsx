@@ -66,7 +66,7 @@ export function DeckExport({ name, list }: DeckExportProps) {
       </div>
       <p
         role="status"
-        className={status.kind === "error" ? styles.error : styles.muted}
+        className={`${status.kind === "error" ? styles.error : styles.muted} ${styles.exportStatus}`}
         data-testid="export-status"
       >
         {status.kind === "copied"

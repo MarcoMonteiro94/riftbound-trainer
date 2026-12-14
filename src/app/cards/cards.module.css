@@ -44,8 +44,31 @@
     cursor: pointer;
   }
 
+  .filtersToggle > span:first-child {
+    flex: 1;
+    text-align: left;
+  }
+
+  /* A chevron says the toggle opens and closes; it turns when open. */
+  .filtersToggle::after {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 var(--space-1) 0.2rem var(--space-1);
+    border-right: 2px solid var(--color-text-muted);
+    border-bottom: 2px solid var(--color-text-muted);
+    transform: rotate(45deg);
+    transition: transform var(--dur-quick) var(--ease);
+  }
+
   .filtersToggle[aria-expanded="true"] {
     border-color: var(--color-border-hover);
+  }
+
+  .filtersToggle[aria-expanded="true"]::after {
+    margin-bottom: 0;
+    margin-top: 0.2rem;
+    transform: rotate(-135deg);
   }
 
   .filtersToggle:active {

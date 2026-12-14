@@ -103,6 +103,14 @@
   padding: 0 var(--space-3);
 }
 
+/* On phones a shorter paste box keeps the preview (status, Save) in the first screens. */
+@media (max-width: 719px) {
+  .textarea {
+    height: 10rem;
+    min-height: 0;
+  }
+}
+
 @media (hover: hover) {
   .textarea:hover,
   .nameInput:hover {
@@ -243,6 +251,12 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+}
+
+/* Feedback line under the Save button: keeps one line of height so a message never shifts the page. */
+.feedback {
+  min-height: var(--leading-small);
+  line-height: var(--leading-small);
 }
 
 .empty {
