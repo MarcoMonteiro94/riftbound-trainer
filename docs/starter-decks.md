@@ -155,3 +155,98 @@ O "Depende de" de cada issue da F4 é a união da coluna "Issues F3" das cartas 
 | #103     | #46, #68, #70                                         |
 | #104     | #48, #49, #51, #52, #53, #56, #58, #59, #60, #64, #70 |
 | #105     | #46, #49, #50, #51, #52, #56, #68, #70                |
+
+## Validação ponta a ponta (#106)
+
+`starterMatchSetup(seed)` reúne config, definições com scripts e `DEFAULT_RULES`; está
+exportado por `src/lib/sim/cards/index.ts`, junto de `starterDefinitions()` e
+`starterScripts()`. O consumidor passa esses mesmos dados a `createGame`, `playMatch`
+e `replay`. Não há integração de UI nesta issue.
+
+`tests/unit/cards/starter-matches.test.ts` usa **20 seeds, 1–20**, Annie como p1 e
+Garen como p2, com o `randomBot` uniforme existente. A seed do bot é **0xb07**,
+independente da seed da partida. O teto é de 4000 intents por partida. O harness
+verifica a conservação antes/depois dos passos e aplica **todos** os intents
+oferecidos por `legalIntents` aos dois assentos (inclusive concede) no estado
+original, sem avançar a partida com essas sondagens. O bot recebe só `botInput`
+(projeção, definições visíveis e intents legais), nunca o estado completo.
+
+Os logs canônicos das seeds 1, 2 e 3 passam por serialização JSON e replay. Os
+hashes finais fixados são, respectivamente, `087ab90f0a83a305`, `acf2d19b1583d9c5`
+e `24419973d06ef3fe`. Mudanças de regras que alterem esses hashes exigem revisão;
+não são snapshots atualizados automaticamente.
+
+A rodada complementar de `starter-coverage.test.ts` usa o **heuristicBot existente**
+com as mesmas 20 seeds, conservação a cada passo e vitória obrigatória. Ela não
+substitui o teste de aceitação exaustiva dos intents do bot aleatório.
+
+### Contagem de cartas jogadas
+
+Conta o evento `cardPlayed` (entrada na Chain, inclusive se posteriormente
+Countered), não resolução bem-sucedida. Tokens também são contados. Legends e
+battlefields entram no Setup; runas são Channel, portanto zero é esperado para
+esses tipos e não significa script faltando. Vanguard Sergeant é uma unidade
+sem texto e propositalmente não tem script.
+
+Amostra registrada: 3232 passos aleatórios e 1983 passos heurísticos.
+
+| Carta                    | Aleatório (20) | Heurístico (20) | Observação quando não jogada no aleatório                                                |
+| ------------------------ | -------------: | --------------: | ---------------------------------------------------------------------------------------- |
+| Annie - Dark Child       |              0 |               0 | Setup, não Play.                                                                         |
+| Annie - Fiery            |              2 |              24 | —                                                                                        |
+| Annie - Stubborn         |              0 |              16 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Pouty Poro               |             18 |              24 | —                                                                                        |
+| Mystic Poro              |             17 |              25 | —                                                                                        |
+| Traveling Merchant       |             24 |              29 | —                                                                                        |
+| Sneaky Deckhand          |             10 |              15 | —                                                                                        |
+| Maddened Marauder        |              0 |              17 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Sai Scout                |              0 |              14 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Tibbers                  |              0 |              13 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Gust                     |             22 |               0 | —                                                                                        |
+| Incinerate               |             12 |               0 | —                                                                                        |
+| Flash                    |             13 |               0 | —                                                                                        |
+| Morbid Return            |             10 |               0 | —                                                                                        |
+| Disintegrate             |              1 |               0 | —                                                                                        |
+| Firestorm                |              0 |               0 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Fury Rune                |              0 |               0 | Channel, não Play.                                                                       |
+| Chaos Rune               |              0 |               0 | Channel, não Play.                                                                       |
+| Void Gate                |              0 |               0 | Setup, não Play.                                                                         |
+| Windswept Hillock        |              0 |               0 | Setup, não Play.                                                                         |
+| Grove of the God-Willow  |              0 |               0 | Setup, não Play.                                                                         |
+| Garen - Might of Demacia |              0 |               0 | Setup, não Play.                                                                         |
+| Garen - Rugged           |              0 |              15 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Garen - Commander        |              0 |              24 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Daring Poro              |             20 |              17 | —                                                                                        |
+| Crackshot Corsair        |              4 |              16 | —                                                                                        |
+| First Mate               |              6 |              21 | —                                                                                        |
+| Faithful Manufactor      |              1 |              16 | —                                                                                        |
+| Noxian Drummer           |              8 |              21 | —                                                                                        |
+| Vanguard Sergeant        |              1 |              17 | —                                                                                        |
+| Dune Drake               |              0 |              15 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Petty Officer            |              0 |              24 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Vanguard Attendant       |              0 |              17 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Confront                 |             18 |              19 | —                                                                                        |
+| Back to Back             |              0 |              17 | Exige dois alvos amigos e pagamento; a sequência aleatória não escolheu essa combinação. |
+| Decisive Strike          |              0 |               8 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Recruit the Vanguard     |              0 |               0 | Custo 4–8: o bot aleatório gasta/recicla runas cedo; não alcançou esta carta na amostra. |
+| Body Rune                |              0 |               0 | Channel, não Play.                                                                       |
+| Order Rune               |              0 |               0 | Channel, não Play.                                                                       |
+| Trifarian War Camp       |              0 |               0 | Setup, não Play.                                                                         |
+| Altar to Unity           |              0 |               0 | Setup, não Play.                                                                         |
+| Navori Fighting Pit      |              0 |               0 | Setup, não Play.                                                                         |
+| Recruit (token)          |             13 |              38 | —                                                                                        |
+
+As lacunas aleatórias estão enumeradas em `RANDOM_GAPS` no suporte do teste; uma
+nova carta nunca jogada falha até ter evidência ou justificativa revisada. A
+rodada heurística cobre as unidades caras, Back to Back e Decisive Strike, mas
+seu avaliador não valoriza Deal, Move, Return nem Play de tokens como efeitos de
+spells: por isso ignora Gust, Incinerate, Flash, Morbid Return, Disintegrate,
+Firestorm e Recruit the Vanguard. Firestorm e Recruit the Vanguard permanecem
+sem Play em ambas as rodadas; sua resolução é coberta pelos cenários com intents
+reais em `tests/unit/scripts/starter-spells.test.ts` e
+`tests/unit/scripts/starter-tokens.test.ts`, respectivamente. Isso é uma limitação
+de cobertura da amostra, não uma declaração de cobertura completa das regras.
+
+Os cenários dos lotes F4 também verificam os pontos revisados: Dark Child escolhe
+até duas runas; Back to Back exige exatamente duas unidades; Void Gate soma 1 a
+qualquer Deal sobre unidades ali, sem bônus em Combat Damage.
