@@ -246,7 +246,9 @@ export function decisionPayment(
       !["base", "battlefield", "legendZone", "battlefieldCard"].includes(zone ?? "")
     )
       continue;
-    for (const ability of defs[source.defId]?.abilities ?? []) {
+    const def = defs[source.defId];
+    if (def === undefined || def.type === "rune") continue;
+    for (const ability of def.abilities ?? []) {
       if (
         ability.kind !== "activated" ||
         ability.condition ||
@@ -255,6 +257,8 @@ export function decisionPayment(
       )
         continue;
       if (ability.effect.energy !== undefined && typeof ability.effect.energy !== "number")
+        continue;
+      if (ability.effect.universal !== undefined && typeof ability.effect.universal !== "number")
         continue;
       if (Object.keys(ability.cost).some((key) => key !== "exhaustSelf" && key !== "recycleSelf"))
         continue;

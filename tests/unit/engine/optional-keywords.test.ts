@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyIntent,
   hashState,
   legalIntents,
   projectState,
@@ -260,6 +261,24 @@ describe("Repeat (820)", () => {
     answer(game, ["1"]);
     expect(handSize(game)).toBe(3);
     expect(game.state.pendingDecision).toBeNull();
+  });
+
+  it("uses the repeated mode's targets and resumes identically after serialization", () => {
+    const game = setup(repeater({ kind: "chooseMode", count: 1, modes: [draw1, exhaustEnemy] }));
+    game.play("repeater", { payWith: exhaust(game, 1) });
+    answer(game, ["0"]);
+    answer(game, true);
+    game.passBoth();
+    answer(game, ["1"]);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    const [target] = game.state.players.p2.base;
+    const checkpoint = JSON.parse(JSON.stringify(game.state)) as GameState;
+    const result = answer(game, [target!]);
+    expect(hashState(applyIntent(checkpoint, result.intent, game.defs).state)).toBe(
+      hashState(game.state),
+    );
+    expect(game.state.cards[target!]!.exhausted).toBe(true);
+    expect(handSize(game)).toBe(1);
   });
 
   it("without paying, no new target is asked", () => {
@@ -624,5 +643,40 @@ describe("Optional costs paid by non-rune Add abilities", () => {
     expect(game.state.runePools.p1.energy).toBe(1);
     game.passBoth();
     expect(game.state.players.p1.hand).toHaveLength(2);
+  });
+
+  it("does not use a hidden non-rune Add source", () => {
+    const game = scenario(
+      { p1: { hand: ["repeater", "battery"], mainDeck: ["filler", "filler"] } },
+      { repeater: repeater(draw1, [2], 0), battery, filler },
+      [],
+    );
+    game.play("repeater");
+    expect(game.state.pendingDecision).toBeNull();
+  });
+
+  it("prefers runes over a non-rune Add source when both can pay", () => {
+    const game = scenario(
+      {
+        p1: {
+          hand: ["repeater"],
+          base: ["battery"],
+          mainDeck: ["filler", "filler"],
+          runes: FURY_RUNES(2),
+        },
+      },
+      { ...RUNES, repeater: repeater(draw1, [2], 0), battery, filler },
+      [],
+    );
+    const source = game.state.players.p1.base[0]!;
+    game.play("repeater");
+    expect(game.state.pendingDecision).toMatchObject({ kind: "yesNo" });
+    const yes = decideOffers(game.state, game.defs).find((intent) => intent.answer === true)!;
+    expect(yes.payWith).toEqual([
+      { runeId: expect.any(String), ability: "exhaust" },
+      { runeId: expect.any(String), ability: "exhaust" },
+    ]);
+    game.apply(yes);
+    expect(game.state.cards[source]!.exhausted).toBe(false);
   });
 });

@@ -147,7 +147,7 @@ export function optionalChoicesOf(
   cardId: CardInstanceId,
   providers: readonly EffectProvider[] = [],
 ): OptionalChoice[] {
-  const card = state.cards[cardId];
+  const card = Object.hasOwn(state.cards, cardId) ? state.cards[cardId] : undefined;
   if (!card) return [];
   const item = { kind: "card", sourceId: cardId, controller: card.controller } as ChainItem;
   const scripted = costEffectsFor(item, activeEffects(state, defs, providers)).flatMap(

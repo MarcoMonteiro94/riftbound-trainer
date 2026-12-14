@@ -174,10 +174,21 @@ export function usePendingDecision(seat?: Seat): PendingDecision | null {
 
 /**
  * Each projection copies the pending decision, but a decision never changes
- * under its id: the same id (for the same seat) is the same decision.
+ * under its id: the same id (for the same seat) is the same decision. Its
+ * options and hidden-source params still depend on the viewing seat, so a
+ * switch of seat must not keep the other seat's projection.
  */
 function sameDecision(a: PendingDecision | null, b: PendingDecision | null): boolean {
-  return a === b || (a !== null && b !== null && a.id === b.id && a.seat === b.seat);
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  return (
+    a.id === b.id &&
+    a.seat === b.seat &&
+    a.kind === b.kind &&
+    a.options.length === b.options.length &&
+    a.options.every((option, index) => Object.is(option, b.options[index])) &&
+    JSON.stringify(a.params) === JSON.stringify(b.params)
+  );
 }
 
 /** A bot is choosing (or about to play) its move: for the "thinking…" indicator. */
