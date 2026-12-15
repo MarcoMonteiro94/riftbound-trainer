@@ -142,6 +142,23 @@ import { THE_SYREN } from "./the-syren";
 import { UNDERCOVER_AGENT } from "./undercover-agent";
 import { ZAUNITE_BOUNCER } from "./zaunite-bouncer";
 
+import { ADAPTATRON } from "./adaptatron";
+import { AHRI_ALLURING } from "./ahri-alluring";
+import { BLOCK } from "./block";
+import { DISCIPLINE } from "./discipline";
+import { ECLIPSE_HERALD } from "./eclipse-herald";
+import { LEONA_RADIANT_DAWN } from "./leona-radiant-dawn";
+import { PORO_HERDER } from "./poro-herder";
+import { RUNE_PRISON } from "./rune-prison";
+import { SEAL_OF_FOCUS } from "./seal-of-focus";
+import { SOLARI_SHIELDBEARER } from "./solari-shieldbearer";
+import { SONA_HARMONIOUS } from "./sona-harmonious";
+import { SUNLIT_GUARDIAN } from "./sunlit-guardian";
+import { TARIC_PROTECTOR } from "./taric-protector";
+import { TASTY_FAEFOLK } from "./tasty-faefolk";
+import { VIKTOR_HERALD_OF_THE_ARCANE } from "./viktor-herald-of-the-arcane";
+import { WHITEFLAME_PROTECTOR } from "./whiteflame-protector";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -286,4 +303,20 @@ export const CARD_SCRIPT_MODULES = [
   THE_SYREN,
   UNDERCOVER_AGENT,
   ZAUNITE_BOUNCER,
+  ADAPTATRON,
+  AHRI_ALLURING,
+  BLOCK,
+  DISCIPLINE,
+  ECLIPSE_HERALD,
+  LEONA_RADIANT_DAWN,
+  PORO_HERDER,
+  RUNE_PRISON,
+  SEAL_OF_FOCUS,
+  SOLARI_SHIELDBEARER,
+  SONA_HARMONIOUS,
+  SUNLIT_GUARDIAN,
+  TARIC_PROTECTOR,
+  TASTY_FAEFOLK,
+  VIKTOR_HERALD_OF_THE_ARCANE,
+  WHITEFLAME_PROTECTOR,
 ];

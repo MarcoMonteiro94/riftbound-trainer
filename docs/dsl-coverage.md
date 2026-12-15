@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 73              | 73            |
-| gear        | 107   | 10              | 10            |
-| spell       | 233   | 45              | 45            |
+| unit        | 468   | 83              | 83            |
+| gear        | 107   | 11              | 11            |
+| spell       | 233   | 48              | 48            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
-| legend      | 49    | 8               | 8             |
+| legend      | 49    | 10              | 10            |
 
 ## Registered steps
 
@@ -111,10 +111,10 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Abandoned Hall                       | battlefield | —                                       | —                    | No     | —          |
 | Acceleration Gate                    | spell       | —                                       | —                    | No     | —          |
 | Acceptable Losses                    | spell       | Action                                  | —                    | No     | —          |
-| Adaptatron                           | unit        | —                                       | —                    | No     | —          |
+| Adaptatron                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Affectionate Poro                    | unit        | —                                       | —                    | No     | —          |
 | Against the Odds                     | spell       | Reaction                                | —                    | No     | —          |
-| Ahri - Alluring                      | unit        | —                                       | —                    | No     | —          |
+| Ahri - Alluring                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Ahri - Inquisitive                   | unit        | —                                       | —                    | No     | —          |
 | Ahri - Nine-Tailed Fox               | legend      | —                                       | —                    | No     | —          |
 | Akali - Deadly Weapon                | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -191,7 +191,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Blighted Battleaxe                   | gear        | Equip                                   | —                    | No     | —          |
 | Blind Fury                           | spell       | Action                                  | —                    | No     | —          |
 | Blitzcrank - Impassive               | unit        | Tank                                    | —                    | No     | —          |
-| Block                                | spell       | Hidden, Action                          | —                    | No     | —          |
+| Block                                | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Blood Money                          | spell       | Action                                  | —                    | No     | —          |
 | Blood Rose                           | gear        | —                                       | —                    | No     | —          |
 | Blood Rush                           | spell       | Action, Repeat                          | —                    | No     | —          |
@@ -298,7 +298,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Direwing                             | unit        | —                                       | —                    | No     | —          |
 | Disarming Rake                       | unit        | —                                       | —                    | No     | —          |
 | Disciple of Shen                     | unit        | Hidden                                  | —                    | No     | —          |
-| Discipline                           | spell       | Reaction                                | —                    | No     | —          |
+| Discipline                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Disintegrate                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Disposal Order                       | spell       | Reaction                                | —                    | No     | —          |
 | Divine Judgment                      | spell       | —                                       | —                    | No     | —          |
@@ -331,7 +331,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Eager Drakehound                     | unit        | —                                       | —                    | No     | —          |
 | Eclipse                              | spell       | Reaction                                | —                    | No     | —          |
 | Eclipse Dragon                       | unit        | Accelerate                              | —                    | No     | —          |
-| Eclipse Herald                       | unit        | —                                       | —                    | No     | —          |
+| Eclipse Herald                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Edge of Night                        | gear        | Hidden, Equip                           | —                    | No     | —          |
 | Ekko - Recurrent                     | unit        | Accelerate, Deathknell                  | —                    | No     | —          |
 | Elder Dragon                         | unit        | —                                       | —                    | No     | —          |
@@ -549,7 +549,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Legion Quartermaster                 | unit        | —                                       | —                    | No     | —          |
 | Legion Rearguard                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Leona - Determined                   | unit        | Shield                                  | —                    | Yes    | Pass       |
-| Leona - Radiant Dawn                 | legend      | —                                       | —                    | No     | —          |
+| Leona - Radiant Dawn                 | legend      | —                                       | —                    | Yes    | Pass       |
 | Leona - Zealot                       | unit        | —                                       | —                    | No     | —          |
 | Lightning Rush                       | spell       | Flow                                    | —                    | No     | —          |
 | Lillia - Bashful Bloom               | legend      | —                                       | —                    | No     | —          |
@@ -680,7 +680,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Poppy - Defender of the Meek         | unit        | Ambush, Tank                            | —                    | No     | —          |
 | Poppy - Keeper of the Hammer         | legend      | —                                       | —                    | No     | —          |
 | Poppy - Paragon                      | unit        | Deflect                                 | —                    | No     | —          |
-| Poro Herder                          | unit        | —                                       | —                    | No     | —          |
+| Poro Herder                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Poro Snax                            | gear        | —                                       | —                    | No     | —          |
 | Portal Rescue                        | spell       | Action                                  | —                    | No     | —          |
 | Possession                           | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -762,7 +762,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rumble - Hotheaded                   | unit        | —                                       | —                    | No     | —          |
 | Rumble - Mechanized Menace           | legend      | —                                       | —                    | No     | —          |
 | Rumble - Scrapper                    | unit        | —                                       | —                    | No     | —          |
-| Rune Prison                          | spell       | Action                                  | —                    | No     | —          |
+| Rune Prison                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Ruthless Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Sabotage                             | spell       | —                                       | —                    | No     | —          |
 | Sacred Protector                     | unit        | —                                       | —                    | No     | —          |
@@ -783,7 +783,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Scuttle Crab                         | unit        | Deathknell                              | —                    | No     | —          |
 | Sea Monkey                           | unit        | —                                       | —                    | No     | —          |
 | Seal of Discord                      | gear        | —                                       | —                    | Yes    | Pass       |
-| Seal of Focus                        | gear        | —                                       | —                    | No     | —          |
+| Seal of Focus                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Seal of Insight                      | gear        | —                                       | —                    | No     | —          |
 | Seal of Rage                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Seal of Strength                     | gear        | —                                       | —                    | Yes    | Pass       |
@@ -839,10 +839,10 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sneaky Deckhand                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Soaring Scout                        | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Solari Chief                         | unit        | —                                       | —                    | No     | —          |
-| Solari Shieldbearer                  | unit        | —                                       | —                    | No     | —          |
+| Solari Shieldbearer                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Solari Shrine                        | gear        | —                                       | —                    | No     | —          |
 | Solari Sunhawk                       | unit        | Empower, Empowered                      | —                    | No     | —          |
-| Sona - Harmonious                    | unit        | —                                       | —                    | No     | —          |
+| Sona - Harmonious                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Soraka - Wanderer                    | unit        | —                                       | —                    | No     | —          |
 | Soul Harvest                         | spell       | —                                       | —                    | No     | —          |
 | Soul Shepherd                        | unit        | —                                       | —                    | No     | —          |
@@ -885,7 +885,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sumpworks Map                        | gear        | Reaction, Temporary                     | —                    | No     | —          |
 | Sun Disc                             | gear        | —                                       | —                    | Yes    | Pass       |
 | Sunken Temple                        | battlefield | —                                       | —                    | No     | —          |
-| Sunlit Guardian                      | unit        | Shield, Tank                            | —                    | No     | —          |
+| Sunlit Guardian                      | unit        | Shield, Tank                            | —                    | Yes    | Pass       |
 | Super Mega Death Rocket!             | spell       | —                                       | —                    | Yes    | Pass       |
 | Svellsongur                          | gear        | Equip                                   | —                    | No     | —          |
 | Swain - Visionary                    | unit        | Vision                                  | —                    | No     | —          |
@@ -896,8 +896,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Tail-Cloaked Matriarch               | unit        | Empower                                 | —                    | No     | —          |
 | Targon's Peak                        | battlefield | —                                       | —                    | No     | —          |
 | Targonian Visionary                  | unit        | Level 11                                | —                    | No     | —          |
-| Taric - Protector                    | unit        | Shield, Tank                            | —                    | No     | —          |
-| Tasty Faefolk                        | unit        | Accelerate, Deathknell                  | —                    | No     | —          |
+| Taric - Protector                    | unit        | Shield, Tank                            | —                    | Yes    | Pass       |
+| Tasty Faefolk                        | unit        | Accelerate, Deathknell                  | —                    | Yes    | Pass       |
 | Teemo - Scout                        | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Teemo - Strategist                   | unit        | Hidden                                  | —                    | No     | —          |
 | Teemo - Swift Scout                  | legend      | —                                       | —                    | No     | —          |
@@ -980,7 +980,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vi - Peacekeeper                     | unit        | Ambush                                  | —                    | No     | —          |
 | Vi - Piltover Enforcer               | legend      | —                                       | —                    | No     | —          |
 | Vicious Snapjaws                     | unit        | —                                       | —                    | No     | —          |
-| Viktor - Herald of the Arcane        | legend      | —                                       | —                    | No     | —          |
+| Viktor - Herald of the Arcane        | legend      | —                                       | —                    | Yes    | Pass       |
 | Viktor - Innovator                   | unit        | —                                       | —                    | No     | —          |
 | Viktor - Leader                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Vilemaw                              | unit        | Ambush                                  | —                    | No     | —          |
@@ -1002,7 +1002,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Warwick - Hunter                     | unit        | —                                       | —                    | No     | —          |
 | Watchful Sentry                      | unit        | Deathknell                              | —                    | No     | —          |
 | Whirlwind                            | spell       | —                                       | —                    | No     | —          |
-| Whiteflame Protector                 | unit        | —                                       | —                    | No     | —          |
+| Whiteflame Protector                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Wielder of Water                     | unit        | —                                       | —                    | No     | —          |
 | Wild Claw                            | spell       | —                                       | —                    | No     | —          |
 | Wildclaw Shaman                      | unit        | —                                       | —                    | No     | —          |
