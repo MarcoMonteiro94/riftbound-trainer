@@ -73,6 +73,7 @@ export const preventStepSchema = z.strictObject({
 
 const moveDestinationSchema = z.union([
   z.literal("base"),
+  z.literal("here"),
   z.literal("chosen"),
   boundRefSchema,
   z.lazy(() => objectFilterSchema),

@@ -193,6 +193,20 @@ import { VOLIBEAR_IMPOSING } from "./volibear-imposing";
 import { WARWICK_HUNTER } from "./warwick-hunter";
 import { WILDCLAW_SHAMAN } from "./wildclaw-shaman";
 
+import { ZENITH_BLADE } from "./zenith-blade";
+import { BLITZCRANK_IMPASSIVE } from "./blitzcrank-impassive";
+import { CHARM } from "./charm";
+import { SIPHON_POWER } from "./siphon-power";
+import { LAST_STAND } from "./last-stand";
+import { LEE_SIN_ASCETIC } from "./lee-sin-ascetic";
+import { STAND_UNITED } from "./stand-united";
+import { BLASTCONE_FAE } from "./blastcone-fae";
+import { ORB_OF_REGRET } from "./orb-of-regret";
+import { SMOKE_SCREEN } from "./smoke-screen";
+import { STUPEFY } from "./stupefy";
+import { THOUSAND_TAILED_WATCHER } from "./thousand-tailed-watcher";
+import { AHRI_INQUISITIVE } from "./ahri-inquisitive";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -387,4 +401,17 @@ export const CARD_SCRIPT_MODULES = [
   VOLIBEAR_IMPOSING,
   WARWICK_HUNTER,
   WILDCLAW_SHAMAN,
+  ZENITH_BLADE,
+  BLITZCRANK_IMPASSIVE,
+  CHARM,
+  SIPHON_POWER,
+  LAST_STAND,
+  LEE_SIN_ASCETIC,
+  STAND_UNITED,
+  BLASTCONE_FAE,
+  ORB_OF_REGRET,
+  SMOKE_SCREEN,
+  STUPEFY,
+  THOUSAND_TAILED_WATCHER,
+  AHRI_INQUISITIVE,
 ];

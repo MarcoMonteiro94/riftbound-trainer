@@ -53,6 +53,7 @@ export function scenario(
           keywords: [...(definition.keywords ?? []), ...(script.keywords ?? [])],
           effect: script.effect ?? definition.effect,
           additionalCosts: script.additionalCosts ?? definition.additionalCosts,
+          ...(script.anyNumberOfBuffs ? { anyNumberOfBuffs: true as const } : {}),
         },
       ];
     }),

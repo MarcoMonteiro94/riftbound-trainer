@@ -161,6 +161,20 @@ export interface GiveMightStep extends TargetStep {
   /** May be negative ("give -2 :rb_might:"); a bound or counted amount adds. */
   readonly amount: Amount;
   readonly duration: EffectDuration;
+  /** "to a minimum of 1 :rb_might:" (479.4.b): the resulting Might never goes below it. */
+  readonly min?: number;
+  /** "to a maximum of N :rb_might:" (479.4.b). */
+  readonly max?: number;
+}
+
+/**
+ * "Buffs give an additional +N :rb_might: to friendly units this turn": a
+ * `buffBonus` effect on the controller's seat, read by `buffProvider` (703).
+ */
+export interface BuffBonusStep {
+  readonly kind: "buffBonus";
+  readonly amount: number;
+  readonly duration: EffectDuration;
 }
 
 /**
@@ -204,6 +218,7 @@ declare module "../step" {
     spendXp: SpendXpStep;
     channel: ChannelStep;
     giveMight: GiveMightStep;
+    buffBonus: BuffBonusStep;
     grantKeyword: GrantKeywordStep;
     double: DoubleStep;
   }
@@ -468,9 +483,23 @@ function canStart(state: GameState, env: StepEnv, duration: EffectDuration): boo
  */
 export const buffProvider: EffectProvider = (state) => {
   const effects: ContinuousEffect[] = [];
+  const bonusFor = new Map<string, number>();
+  for (const effect of state.effects) {
+    if (effect.op.kind !== "buffBonus") continue;
+    if (effect.target === "p1" || effect.target === "p2") {
+      for (const [id, card] of Object.entries(state.cards)) {
+        if (card.controller !== effect.target) continue;
+        bonusFor.set(id, (bonusFor.get(id) ?? 0) + effect.op.amount);
+      }
+    } else {
+      bonusFor.set(effect.target, (bonusFor.get(effect.target) ?? 0) + effect.op.amount);
+    }
+  }
   for (const id of Object.keys(state.cards).sort() as CardInstanceId[]) {
     const buffs = counterCount(state.cards[id]!, BUFF_COUNTER);
     if (buffs === 0 || !onBoard(state, id)) continue;
+    // 703: each Buff is +1, plus any "Buffs give an additional +N" effect.
+    const amount = 1 + (bonusFor.get(id) ?? 0);
     for (let i = 0; i < buffs; i += 1) {
       effects.push({
         id: `buff:${id}:${i}`,
@@ -478,7 +507,7 @@ export const buffProvider: EffectProvider = (state) => {
         sourceId: id,
         target: id,
         layer: 4,
-        op: { kind: "modifyMight", amount: 1 },
+        op: { kind: "modifyMight", amount },
         duration: "permanent",
       });
     }
@@ -573,9 +602,12 @@ const changeEmpowered: StepHandler<EmpowerStep | DisempowerStep> = {
 
 const buff: StepHandler<BuffStep> = {
   run: (draft, step, env) => {
-    const changed = boardObjects(draft as GameState, step.target, env).filter(
-      (id) => isUnit(draft as GameState, id, env) && !isBuffed(draft.cards[id]! as CardInstance),
-    );
+    const state = draft as GameState;
+    const changed = boardObjects(state, step.target, env).filter((id) => {
+      if (!isUnit(state, id, env)) return false;
+      const def = env.ctx.defs[state.cards[id]!.defId];
+      return def?.anyNumberOfBuffs === true || !isBuffed(draft.cards[id]! as CardInstance);
+    });
     for (const id of changed) changeCounters(draft, id, BUFF_COUNTER, 1, false, env);
     return done(changed);
   },
@@ -679,11 +711,42 @@ const giveMight: StepHandler<GiveMightStep> = {
       addEffect(
         draft,
         env.ctx.defs,
-        { sourceId, target, op: { kind: "modifyMight", amount }, duration },
+        {
+          sourceId,
+          target,
+          op: {
+            kind: "modifyMight",
+            amount,
+            ...(step.min === undefined ? {} : { min: step.min }),
+            ...(step.max === undefined ? {} : { max: step.max }),
+          },
+          duration,
+        },
         env.ctx.rules.effectProviders,
       );
     }
     return done(units);
+  },
+};
+
+const buffBonus: StepHandler<BuffBonusStep> = {
+  run: (draft, step, env) => {
+    const duration = checkedDuration(step.duration);
+    if (step.amount <= 0) return { did: false, value: [] };
+    if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
+    const seat = env.frame.controller;
+    addEffect(
+      draft,
+      env.ctx.defs,
+      {
+        sourceId: sourceOf(env, "buffBonus"),
+        target: seat,
+        op: { kind: "buffBonus", amount: step.amount },
+        duration,
+      },
+      env.ctx.rules.effectProviders,
+    );
+    return { did: true, value: [] };
   },
 };
 
@@ -798,6 +861,7 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
   spendXp: spendXpStep as StepHandler,
   channel: channelStep as StepHandler,
   giveMight: giveMight as StepHandler,
+  buffBonus: buffBonus as StepHandler,
   grantKeyword: grantKeyword as StepHandler,
   double: double as StepHandler,
 });

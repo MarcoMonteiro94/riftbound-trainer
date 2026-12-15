@@ -94,4 +94,5 @@ export const triggerConditionSchema = z.strictObject({
   // Step); a trigger there would restart it on every resolution (317.2.f).
   step: z.enum(["beginning", "scoring", "ending"]).optional(),
   condition: z.lazy(() => conditionSchema).optional(),
+  playedTo: z.enum(["base", "battlefield"]).optional(),
 }) satisfies z.ZodType<TriggerCondition>;

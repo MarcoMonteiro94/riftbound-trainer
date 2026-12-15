@@ -81,6 +81,7 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "assignedLast":
     case "anyDamageKills":
     case "bonusDamage":
+    case "buffBonus":
     case "control":
       return null;
   }

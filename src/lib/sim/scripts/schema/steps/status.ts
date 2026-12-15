@@ -107,8 +107,16 @@ export const giveMightStepSchema = z.strictObject({
   target: objectRefSchema,
   amount: signedAmountSchema,
   duration: effectDurationSchema,
+  min: z.number().int().optional(),
+  max: z.number().int().optional(),
   bind,
 }) satisfies z.ZodType<StepKinds["giveMight"]>;
+
+export const buffBonusStepSchema = z.strictObject({
+  kind: z.literal("buffBonus"),
+  amount: z.number().int().positive(),
+  duration: effectDurationSchema,
+}) satisfies z.ZodType<StepKinds["buffBonus"]>;
 
 export const grantKeywordStepSchema = z
   .strictObject({
@@ -157,6 +165,7 @@ export const STATUS_STEP_SCHEMAS = [
   spendXpStepSchema,
   channelStepSchema,
   giveMightStepSchema,
+  buffBonusStepSchema,
   grantKeywordStepSchema,
   doubleStepSchema,
 ] as const;

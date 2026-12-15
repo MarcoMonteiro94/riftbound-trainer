@@ -73,13 +73,13 @@ import {
   type DecisionValue,
   type GameEvent,
   type GameState,
+  type Location,
   type PendingTrigger,
   type Seat,
 } from "../types";
 import { readable } from "../readable";
 import { locateCard, locatorOf, type CardLocation } from "../zones";
 import { locationOf } from "../query";
-import type { Location } from "../types";
 import type { TriggeredAbility } from "./ability";
 import { TRIGGER_SUBJECT_BINDING, type TriggerCondition } from "./trigger";
 import type { KeywordInstance } from "./keyword";
@@ -317,6 +317,22 @@ function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[]
   );
 }
 
+/**
+ * 355.2: the Location of the play `event` names, read from its Pending/Chain Item
+ * while the played card is still on the Chain (#368). Null for a spell or when
+ * the item carries no Location.
+ */
+function playedLocation(state: GameState, event: GameEvent): Location | null {
+  if (event.kind !== "cardPlayed") return null;
+  const item = state.chain.items.find((candidate) => candidate.id === event.item);
+  if (!item) return null;
+  const location = (item.payload as { readonly location?: unknown }).location;
+  if (typeof location !== "object" || location === null || !("kind" in location)) return null;
+  const kind = (location as { kind?: unknown }).kind;
+  if (kind === "base" || kind === "battlefield") return location as Location;
+  return null;
+}
+
 /** The battlefield `event` names, or null. */
 function battlefieldOf(event: GameEvent): CardInstanceId | null {
   return "battlefield" in event && typeof event.battlefield === "string"
@@ -349,9 +365,11 @@ function happenedHere(event: GameEvent, source: Source): boolean {
  * whatever this says.
  */
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
+  // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
+  // `{"keyword":"temporary"}` (#368); both must count.
   const markers = [...TRIGGERED_KEYWORDS, "quickDraw", "weaponmaster"]
     .filter((id) => id !== "deathknell")
-    .map((id) => `"id":"${id}"`);
+    .flatMap((id) => [`"id":"${id}"`, `"keyword":"${id}"`]);
   const all = Object.values(defs);
   if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
   return all.some((def) => {
@@ -508,6 +526,10 @@ function triggersOn(
       ? locationOf(originState, source.id)
       : null;
     if (origin === null || !sameLocation(origin, event.from)) return null;
+  }
+  if (trigger.playedTo !== undefined) {
+    const location = playedLocation(after, event);
+    if (event.kind !== "cardPlayed" || location?.kind !== trigger.playedTo) return null;
   }
   if (trigger.destination !== undefined) {
     if (event.kind !== "unitMoved" || event.to.kind !== "battlefield") return null;

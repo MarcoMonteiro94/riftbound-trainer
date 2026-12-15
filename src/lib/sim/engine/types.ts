@@ -113,6 +113,11 @@ export interface CardDefinition {
   readonly keywords?: readonly KeywordInstance[];
   /** Printed additional costs of playing the card (204.2, 356.2): `costs.ts`. */
   readonly additionalCosts?: readonly AdditionalCostSpec[];
+  /**
+   * 427.1.b.1: "I can have any number of buffs." Without it a unit gets no second
+   * Buff; with it each `buff` step adds another `buff` counter.
+   */
+  readonly anyNumberOfBuffs?: true;
 }
 
 export type CardDefinitionMap = Readonly<Record<string, CardDefinition>>;
