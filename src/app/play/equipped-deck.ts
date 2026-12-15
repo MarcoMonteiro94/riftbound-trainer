@@ -3,6 +3,7 @@
  * selected id lives in localStorage and is carried in the practice links.
  */
 
+import type { BotLevel } from "@/lib/sim/ai";
 import { practiceHref } from "@/app/practice/practice-params";
 import type { PracticeOpponent } from "@/app/practice/practice-params";
 
@@ -67,6 +68,8 @@ export interface PlayPracticeHrefOptions {
   readonly equippedId: string;
   /** Override Player 1 (starter shortcuts start with that starter). */
   readonly p1?: string;
+  /** The bot difficulty; omitted when the practice default should apply. */
+  readonly level?: BotLevel;
 }
 
 /**
@@ -78,6 +81,7 @@ export function playPracticeHref({
   opponent,
   equippedId,
   p1 = equippedId,
+  level,
 }: PlayPracticeHrefOptions): string {
   const p2 = opponentDeckFor(p1);
   const url = new URL(
@@ -90,5 +94,8 @@ export function playPracticeHref({
   url.searchParams.set("p1", p1);
   url.searchParams.set("p2", p2);
   url.searchParams.set("vs", opponent);
+  if (opponent === "bot" && level !== undefined) {
+    url.searchParams.set("level", level);
+  }
   return `${url.pathname}?${url.searchParams.toString()}`;
 }

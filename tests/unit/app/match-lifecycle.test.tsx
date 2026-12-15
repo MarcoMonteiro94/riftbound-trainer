@@ -95,6 +95,7 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
     winner: "p2",
     reason: "concede",
   });
+  expect(window.localStorage.getItem("riftbound.play.firstMatchDone")).toBe("1");
   expect(container.textContent).toContain("Opponent wins");
   expect(document.activeElement?.textContent).toBe("Opponent wins");
   expect(container.textContent).toContain("You conceded.");
