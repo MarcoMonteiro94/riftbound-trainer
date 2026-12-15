@@ -61,10 +61,10 @@ test("moving onto the Opponent's battlefield opens a Combat and shows Focus", as
 test("an exhausted unit can't be selected to move", async ({ page }) => {
   await page.goto("/practice?scenario=occupied-battlefield");
   const base = page.getByRole("region", { name: "Your Base" });
-  const exhausted = base.getByRole("img", { name: /^a-unit-2, 2 Might, exhausted/ });
+  const exhausted = base.getByRole("img", { name: /^a-unit-2, unit, cost 2, 2 Might, exhausted/ });
   await expect(exhausted).toHaveCount(1);
   await expect(
-    page.getByRole("button", { name: /^Move a-unit-2, 2 Might, exhausted/ }),
+    page.getByRole("button", { name: /^Move a-unit-2, unit, cost 2, 2 Might, exhausted/ }),
   ).toHaveCount(0);
   const seq = await page.getByTestId("match-table").getAttribute("data-seq");
   await exhausted.click();

@@ -12,18 +12,18 @@ test.describe("/dev/table full board", () => {
   test("each unit is on its battlefield with its Might and state in its name", async ({ page }) => {
     const held = battlefield(page, "Windswept Hillock");
     for (const name of [
-      "Annie - Fiery, 4 Might, exhausted, Ganking",
-      "Sai Scout, 5 Might, 2 damage, Vision, Ganking",
-      "Pouty Poro, 3 Might, buffed, Deflect 1, Ganking",
-      "Mystic Poro, 4 Might, Vision, Ganking, Assault 2",
+      "Annie - Fiery, unit, cost 5, 4 Might, exhausted, Ganking",
+      "Sai Scout, unit, cost 6, 5 Might, ready, 2 damage, Vision, Ganking",
+      "Pouty Poro, unit, cost 2, 3 Might, ready, buffed, Deflect 1, Ganking",
+      "Mystic Poro, unit, cost 2, 4 Might, ready, Vision, Ganking, Assault 2",
     ]) {
       await expect(held.getByRole("img", { name, exact: true })).toBeVisible();
     }
     const contested = battlefield(page, "Navori Fighting Pit");
     for (const name of [
-      "Garen - Rugged, 5 Might, Assault 2, Shield 2",
-      "Vanguard Sergeant, 4 Might, exhausted",
-      "Maddened Marauder, 4 Might, 1 damage, Tank",
+      "Garen - Rugged, unit, cost 6, 5 Might, ready, Assault 2, Shield 2",
+      "Vanguard Sergeant, unit, cost 4, 4 Might, exhausted",
+      "Maddened Marauder, unit, cost 5, 4 Might, ready, 1 damage, Tank",
     ]) {
       await expect(contested.getByRole("img", { name, exact: true })).toBeVisible();
     }
@@ -34,18 +34,21 @@ test.describe("/dev/table full board", () => {
     await expect(
       held
         .getByRole("region", { name: /Facedown Zone/ })
-        .getByRole("img", { name: "Gust, Reaction, facedown", exact: true }),
+        .getByRole("img", { name: "Gust, spell, cost 1, ready, Reaction, facedown", exact: true }),
     ).toBeVisible();
     // Stunned and Might below printed.
     const opponentBase = page.getByRole("region", { name: "Opponent's Base" });
     await expect(
       opponentBase.getByRole("img", {
-        name: "Petty Officer, 5 Might, stunned, Assault 1",
+        name: "Petty Officer, unit, cost 5, 5 Might, ready, stunned, Assault 1",
         exact: true,
       }),
     ).toBeVisible();
     await expect(
-      opponentBase.getByRole("img", { name: "Dune Drake, 3 Might", exact: true }),
+      opponentBase.getByRole("img", {
+        name: "Dune Drake, unit, cost 5, 3 Might, ready",
+        exact: true,
+      }),
     ).toBeVisible();
     // The opponent's Facedown card stays hidden.
     await expect(

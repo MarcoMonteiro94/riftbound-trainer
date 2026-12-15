@@ -38,7 +38,11 @@ const MOVE_TOLERANCE = 10;
 interface Open {
   readonly mode: "hover" | "touch" | "dialog";
   readonly rect: DOMRect;
+  readonly trigger: HTMLElement | null;
 }
+
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export interface CardPreviewBind {
   readonly onPointerEnter: (e: PointerEvent<HTMLElement>) => void;
@@ -57,6 +61,10 @@ export interface CardPreviewOptions {
   readonly clickToOpen?: boolean;
   /** Dialog-only actions under the rules text (e.g. "Add to deck…"). */
   readonly actions?: ReactNode;
+  /** Shown beside the card, e.g. why an unplayable hand card cannot be played now. */
+  readonly notice?: string | null;
+  /** Hover opens the floating panel (default true; off for an explicit "View card" button). */
+  readonly hover?: boolean;
 }
 
 /**
@@ -93,17 +101,17 @@ export function useCardPreview(
     timer.current = setTimeout(() => {
       timer.current = null;
       if (mode === "touch") swallowClick.current = true;
-      setOpen({ mode, rect: target.getBoundingClientRect() });
+      setOpen({ mode, rect: target.getBoundingClientRect(), trigger: target });
     }, ms);
   };
   const openDialog = (target: HTMLElement) => {
     clear();
-    setOpen({ mode: "dialog", rect: target.getBoundingClientRect() });
+    setOpen({ mode: "dialog", rect: target.getBoundingClientRect(), trigger: target });
   };
 
   const bind: CardPreviewBind = {
     onPointerEnter: (e) => {
-      if (card === null || e.pointerType === "touch") return;
+      if (card === null || e.pointerType === "touch" || options.hover === false) return;
       arm("hover", e.currentTarget, HOVER_DELAY_MS);
     },
     onPointerLeave: (e) => {
@@ -150,7 +158,13 @@ export function useCardPreview(
     // A card that turns hidden while its preview is open (card null) shows nothing.
     card !== null && open !== null && typeof document !== "undefined"
       ? createPortal(
-          <PreviewLayer card={card} open={open} actions={options.actions} onClose={close} />,
+          <PreviewLayer
+            card={card}
+            open={open}
+            actions={options.actions}
+            notice={options.notice ?? null}
+            onClose={close}
+          />,
           document.body,
         )
       : null;
@@ -165,16 +179,20 @@ function PreviewLayer({
   card,
   open,
   actions,
+  notice,
   onClose,
 }: {
   readonly card: PreviewCard;
   readonly open: Open;
   readonly actions?: ReactNode;
+  readonly notice: string | null;
   readonly onClose: () => void;
 }) {
   const modal = open.mode !== "hover";
   const touch = open.mode === "touch";
   const frame = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (modal || frame.current === null) return;
     const element = frame.current;
@@ -203,15 +221,46 @@ function PreviewLayer({
     if (!modal) return;
     // A touch long press must ignore the finger lifting right after it; a click or key press is ready at once.
     const id = touch ? setTimeout(() => setReady(true), CLOSE_GUARD_MS) : null;
+    const trigger = open.trigger;
+    const withinDialog = dialogRef.current;
+    closeRef.current?.focus();
+    const focusable = () =>
+      withinDialog === null || typeof document === "undefined"
+        ? []
+        : [...withinDialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+            (element) => !element.hasAttribute("disabled") && element.tabIndex !== -1,
+          );
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || withinDialog === null) return;
+      const items = focusable();
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !withinDialog.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !withinDialog.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => {
       if (id !== null) clearTimeout(id);
       document.removeEventListener("keydown", onKey);
+      // The dialog was opened from a card/tile button: give focus back to it.
+      const target = trigger?.isConnected ? trigger : null;
+      if (target !== null) {
+        target.focus({ preventScroll: true });
+      }
     };
-  }, [modal, touch, onClose]);
+  }, [modal, touch, onClose, open.trigger]);
 
   const body = (
     <div
@@ -232,6 +281,11 @@ function PreviewLayer({
       <div className={styles.text}>
         <h3 className={styles.name}>{card.name}</h3>
         {card.typeLine ? <p className={styles.type}>{card.typeLine}</p> : null}
+        {notice ? (
+          <p className={styles.notice} data-testid="preview-notice">
+            {notice}
+          </p>
+        ) : null}
         {card.rulesText.length > 0 ? <RulesText lines={card.rulesText} /> : null}
       </div>
       {modal && actions ? (
@@ -250,6 +304,7 @@ function PreviewLayer({
   if (!modal) return body;
   return (
     <div
+      ref={dialogRef}
       className={styles.backdrop}
       role="dialog"
       aria-modal="true"
@@ -261,9 +316,29 @@ function PreviewLayer({
         contain(e);
         if (!touch || ready) onClose();
       }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
     >
+      <button
+        ref={closeRef}
+        type="button"
+        className={styles.close}
+        aria-label="Close preview"
+        onClick={(e) => {
+          contain(e);
+          onClose();
+        }}
+        onPointerDown={contain}
+        onPointerUp={contain}
+      >
+        <span aria-hidden="true">×</span>
+      </button>
       {body}
-      <p className={styles.hint}>Tap anywhere to close</p>
+      <p className={styles.hint}>Tap anywhere or press Esc to close</p>
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { MatchTable } from "@/app/practice/match-table";
 import { createPracticeController } from "@/app/practice/practice-params";
+import { cardInstanceId } from "@/lib/sim/engine";
+import { DEFAULT_HOT_SEAT_PREFS } from "@/app/practice/practice-controls";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,12 +24,16 @@ afterEach(() => {
   container.remove();
 });
 
-function renderTable(setup: Parameters<typeof createPracticeController>[0], label: string) {
+function renderTable(
+  setup: Parameters<typeof createPracticeController>[0],
+  label: string,
+  prefs?: typeof DEFAULT_HOT_SEAT_PREFS,
+) {
   const controller = createPracticeController(setup);
   act(() =>
     root.render(
       <MatchProvider controller={controller}>
-        <MatchTable sourceLabel={label} />
+        <MatchTable sourceLabel={label} prefs={prefs} />
       </MatchProvider>,
     ),
   );
@@ -222,5 +228,82 @@ describe("hot-seat (#123)", () => {
     renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
     expect(button("New seed")).toBeUndefined();
     expect(container.textContent).not.toContain("Copy link");
+  });
+});
+
+describe("mobile decision sheet (#275)", () => {
+  const original = window.matchMedia;
+  beforeEach(() => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query.includes("899.98px"),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+  });
+
+  it("is a labelled modal dialog that takes focus, hides the background and returns focus on resolve", () => {
+    const controller = renderTable(
+      { kind: "scenario", id: "replacement-enter-ready" },
+      "Scenario replacement-enter-ready",
+    );
+    const help = container.querySelector<HTMLButtonElement>('header button[aria-label="Help"]')!;
+    act(() => help.focus());
+    expect(document.activeElement).toBe(help);
+    const unit = controller
+      .getState()
+      .players.p1.hand.find((id) => controller.getState().cards[id]!.defId === "a-unit-2")!;
+    const play = controller
+      .legalIntents("p1")
+      .find(
+        (intent) =>
+          intent.type === "playCard" &&
+          cardInstanceId(intent.cardId) === unit &&
+          intent.location?.kind === "base",
+      )!;
+    expect(play).toBeDefined();
+    act(() => {
+      expect(controller.dispatch(play).ok).toBe(true);
+    });
+
+    const sheet = container.querySelector<HTMLElement>('[data-testid="decision"]')!;
+    expect(sheet.getAttribute("role")).toBe("dialog");
+    expect(sheet.getAttribute("aria-modal")).toBe("true");
+    expect(sheet.getAttribute("aria-labelledby")).toBeTruthy();
+    expect(sheet.dataset.modal).toBe("true");
+    expect(document.activeElement).toBe(sheet.querySelector("h2"));
+    expect(container.querySelector("header")!.hasAttribute("inert")).toBe(true);
+    const panel = container.querySelector('[data-area="panel"]')!;
+    expect(panel.parentElement!.firstElementChild!.hasAttribute("inert")).toBe(true);
+    expect(panel.querySelector('[aria-label="Chain"]')!.hasAttribute("inert")).toBe(true);
+
+    const yes = [...sheet.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Yes",
+    )!;
+    act(() => yes.click());
+    expect(controller.getState().pendingDecision).toBeNull();
+    expect(document.activeElement).toBe(help);
+    expect(container.querySelector("header")!.hasAttribute("inert")).toBe(false);
+  });
+
+  it("does not steal focus while the Opponent is the one deciding", () => {
+    renderTable({ kind: "scenario", id: "decision-opponent" }, "Scenario decision-opponent", {
+      ...DEFAULT_HOT_SEAT_PREFS,
+      autoSwitch: false,
+    });
+    const sheet = container.querySelector<HTMLElement>('[data-testid="decision"]')!;
+    expect(sheet.getAttribute("role")).toBeNull();
+    expect(sheet.dataset.modal).toBeUndefined();
+    expect(container.querySelector("header")!.hasAttribute("inert")).toBe(false);
   });
 });

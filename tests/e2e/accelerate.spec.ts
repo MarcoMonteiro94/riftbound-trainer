@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The "accelerate" scenario: p2 at the screen, turn 2, 3 ready Calm runes and
 // a-unit-2 (cost 2) with [Accelerate]. Total with it: 3 Energy and 1 Calm Power.
-const decision = (page: Page) => page.getByRole("region", { name: "Decision", exact: true });
+const decision = (page: Page) => page.getByTestId("decision");
 const runes = (page: Page) => page.getByRole("region", { name: /: Runes$/ }).last();
 const base = (page: Page) => page.getByRole("region", { name: "Your Base" });
 

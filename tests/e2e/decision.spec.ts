@@ -6,7 +6,7 @@ import { openSetup } from "./helpers";
 // pay any amount from 0 to 2; "decision-opponent": p2 decides a yesNo. The
 // fallback of a kind without a panel is covered in tests/unit/app/decision-host.test.tsx
 // (every kind the engine can ask has a panel now).
-const decision = (page: Page) => page.getByRole("region", { name: "Decision", exact: true });
+const decision = (page: Page) => page.getByTestId("decision");
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const controls = (page: Page) => page.getByRole("region", { name: "Practice" });
 

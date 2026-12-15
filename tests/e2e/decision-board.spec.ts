@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 // "decision-choose-objects": a spell exhausts up to 2 of 4 units on the table;
 // "decision-order-items": two triggers to put in order; "decision-distribute":
 // a split of 3 among 2 units.
-const decision = (page: Page) => page.getByRole("region", { name: "Decision", exact: true });
+const decision = (page: Page) => page.getByTestId("decision");
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 
 test("chooseObjects up to 2: tap two units on the table, a third won't select, confirm", async ({

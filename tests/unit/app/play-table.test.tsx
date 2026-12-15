@@ -57,6 +57,22 @@ it("selects a cost 2 unit, confirms at the Base and exhausts exactly 2 of 3 rune
   expect(runes.filter((id) => state.cards[id]?.exhausted)).toHaveLength(2);
 });
 
+it("names playable and unplayable hand cards with type, cost, state and a visible play badge", () => {
+  render();
+  const playable = button("Select a-unit-2");
+  expect(playable.getAttribute("aria-label")).toBe(
+    "Select a-unit-2, unit, cost 2, 2 Might, ready, playable",
+  );
+  expect(playable.parentElement?.querySelector('[data-testid="play-badge"]')?.textContent).toBe(
+    "Play",
+  );
+  const unplayable = button("Select a-unit-6");
+  expect(unplayable.getAttribute("aria-label")).toBe(
+    "Select a-unit-6, unit, cost 5, 6 Might, ready, unplayable",
+  );
+  expect(unplayable.parentElement?.querySelector('[data-testid="play-badge"]')).toBeNull();
+});
+
 it("marks cost 5 units unplayable with 3 runes and explains on tap without playing", () => {
   const c = render();
   const before = c.getState();

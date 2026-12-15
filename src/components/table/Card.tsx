@@ -1,9 +1,10 @@
 "use client";
 
+import { useContext } from "react";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
-import { HandCard } from "./play-interaction";
+import { HandCard, UnplayableReasonContext } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
 import { PickCard } from "./pick-interaction";
 import type { CSSProperties } from "react";
@@ -47,7 +48,7 @@ const TYPE_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** A hidden or Facedown card has no preview: it would give away what the viewer must not see. */
-function previewOf(card: CardView): PreviewCard | null {
+export function previewOf(card: CardView): PreviewCard | null {
   if (card.hidden || card.facedown) return null;
   return {
     name: card.name,
@@ -63,7 +64,10 @@ export function Card({ card, size = "board" }: CardProps) {
   const highlight = useLogHighlight<HTMLDivElement>(card.id);
   const feedback = useCardFeedback(card.id);
   const preview = previewOf(card);
-  const { bind, portal } = useCardPreview(preview);
+  const unplayableReason = useContext(UnplayableReasonContext);
+  const { bind, portal } = useCardPreview(preview, {
+    notice: unplayableReason ? `Can't play: ${unplayableReason}` : null,
+  });
   const sizeClass = size === "hand" ? styles.cardHand : "";
   if (card.hidden) {
     return (
@@ -93,6 +97,7 @@ export function Card({ card, size = "board" }: CardProps) {
         role="img"
         aria-label={card.label}
         title={preview === null ? card.label : undefined}
+        tabIndex={preview === null ? undefined : -1}
         className={classes}
         style={style}
         data-exhausted={card.exhausted || undefined}

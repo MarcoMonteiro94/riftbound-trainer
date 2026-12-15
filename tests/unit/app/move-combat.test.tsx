@@ -71,7 +71,9 @@ describe("moving units", () => {
     expect(buttons("Move a-unit-2")).toHaveLength(1);
     expect(buttons("Move a-unit-2")[0]!.getAttribute("aria-label")).not.toContain("exhausted");
     expect(
-      container.querySelectorAll('[role="img"][aria-label^="a-unit-2, 2 Might, exhausted"]'),
+      container.querySelectorAll(
+        '[role="img"][aria-label^="a-unit-2, unit, cost 2, 2 Might, exhausted"]',
+      ),
     ).toHaveLength(1);
   });
 

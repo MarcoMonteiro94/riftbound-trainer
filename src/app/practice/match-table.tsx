@@ -9,7 +9,15 @@
  */
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import type { BotLevel } from "@/lib/sim/ai";
@@ -47,6 +55,9 @@ import {
 import { OnboardingTip } from "@/components/table/help/OnboardingTip";
 import { HelpDrawer } from "@/components/table/help/HelpDrawer";
 import styles from "./match-table.module.css";
+
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
   awaken: "Awaken",
@@ -242,6 +253,7 @@ export function MatchTable({
         <main
           className={styles.table}
           data-testid="match-table"
+          tabIndex={-1}
           data-seq={view.seq}
           data-seat={seat}
           data-playing={playing ? "true" : undefined}
@@ -296,7 +308,7 @@ export function MatchTable({
           />
           <PickProvider seat={seat}>
             <div className={styles.body}>
-              <div className={styles.field}>
+              <div className={styles.field} data-area="field">
                 {finished ? null : <PlayTable seat={seat} reveal={prefs.reveal} />}
               </div>
               <aside className={styles.panel} aria-label="Match panel" data-area="panel">
@@ -546,22 +558,135 @@ function MatchHeader({
   );
 }
 
+/** Below 900px a pending decision is a modal bottom sheet over the board. */
+function useMobileSheet(): boolean {
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(max-width: 899.98px)");
+    const update = () => setMobile(query.matches);
+    update();
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", update);
+      return () => query.removeEventListener("change", update);
+    }
+    query.addListener(update);
+    return () => query.removeListener(update);
+  }, []);
+  return mobile;
+}
+
 /**
  * The pending decision, answered through the `DecisionHost` (#118). On a phone
- * a pending decision turns the section into a bottom sheet over the page,
+ * a pending decision turns the section into a modal bottom sheet over the page,
  * whose bottom padding (`data-decision`) leaves room to scroll every card,
  * the source on the chain included, above it.
  */
 function DecisionSection({ seat }: { seat: Seat }) {
   const { defs } = useMatchController();
-  const pending = usePendingDecision(seat) !== null;
+  const decision = usePendingDecision(seat);
+  const pending = decision !== null;
+  const mobile = useMobileSheet();
+  const modal = mobile && decision !== null && decision.seat === seat;
+  // Choosing objects happens on the table itself: keep those targets clickable
+  // even though keyboard focus stays trapped inside the sheet.
+  const tableStaysLive = decision?.kind === "chooseObjects";
+  const headingId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const decisionId = decision?.id;
+
+  // The modal sheet takes focus, keeps the rest of the table out of the tab
+  // order (`inert`) and, when it resolves, gives focus back to where it was.
+  useEffect(() => {
+    if (!modal) return;
+    const section = sectionRef.current;
+    const main = section?.closest<HTMLElement>('[data-testid="match-table"]') ?? null;
+    const active = document.activeElement;
+    previousFocus.current =
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      active !== document.documentElement &&
+      !(section?.contains(active) ?? false)
+        ? active
+        : null;
+    const inerted: HTMLElement[] = [];
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || section === null) return;
+      const items = [...section.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (element) => element.tabIndex !== -1 && !element.closest("[inert]"),
+      );
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      const index = items.indexOf(active as HTMLElement);
+      if (index === -1) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    let node: HTMLElement | null = section;
+    while (node !== null && node !== main) {
+      const parent = node.parentElement;
+      if (parent === null) break;
+      for (const child of Array.from(parent.children)) {
+        if (child === node || !(child instanceof HTMLElement)) continue;
+        if (tableStaysLive && child.getAttribute("data-area") === "field") continue;
+        // The Setup controls stay usable so the player can change seats/setup
+        // even while a modal decision is open; the focus trap still keeps
+        // keyboard focus inside the sheet.
+        if (child.getAttribute("data-testid") === "setup-section") continue;
+        if (child.hasAttribute("inert")) continue;
+        child.inert = true;
+        child.setAttribute("inert", "");
+        inerted.push(child);
+      }
+      node = parent;
+    }
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      for (const element of inerted) {
+        element.inert = false;
+        element.removeAttribute("inert");
+      }
+      const target = previousFocus.current;
+      previousFocus.current = null;
+      if (target !== null && target.isConnected && !target.hasAttribute("disabled")) {
+        target.focus({ preventScroll: true });
+      } else if (main !== null) {
+        main.focus({ preventScroll: true });
+      }
+    };
+  }, [modal, tableStaysLive]);
+
+  useEffect(() => {
+    if (!modal) return;
+    headingRef.current?.focus({ preventScroll: true });
+  }, [modal, decisionId]);
+
   return (
     <section
+      ref={sectionRef}
       className={pending ? `${styles.panelSection} ${styles.sheet}` : styles.panelSection}
-      aria-label="Decision"
+      role={modal ? "dialog" : undefined}
+      aria-modal={modal ? true : undefined}
+      aria-labelledby={modal ? headingId : undefined}
+      aria-label={modal ? undefined : "Decision"}
       data-testid="decision"
+      data-modal={modal ? "true" : undefined}
     >
-      <h2 className={styles.panelTitle}>Decision</h2>
+      <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles.panelTitle}>
+        Decision
+      </h2>
       <DecisionHost seat={seat} defs={defs} />
     </section>
   );

@@ -45,6 +45,25 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Playable state without relying on the gold outline alone (#275). */
+.playBadge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  padding: 1px 4px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
 .summary {
   margin: 0 0 var(--space-1);
   font-size: var(--text-caption);

@@ -111,16 +111,48 @@ describe("LibraryCard", () => {
     expect(preview()!.querySelector('[data-testid="card-art"]')).not.toBeNull();
   });
 
-  it("opens the preview dialog on click or keyboard activation and closes with Escape", () => {
+  it("opens the preview dialog on click or keyboard activation, focuses it and closes with Escape", () => {
     const card = findCatalogCard("Incinerate")!;
     const el = render(<LibraryCard card={card} />);
-    const trigger = el.querySelector('button[aria-label="Preview Incinerate"]')!;
+    const trigger = el.querySelector<HTMLButtonElement>('button[aria-label="Preview Incinerate"]')!;
+    act(() => trigger.focus());
     act(() => trigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     expect(preview()).not.toBeNull();
-    expect(preview()!.closest('[role="dialog"]')).not.toBeNull();
+    const dialog = preview()!.closest<HTMLElement>('[role="dialog"]')!;
+    expect(dialog).not.toBeNull();
+    const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')!;
+    expect(close).not.toBeNull();
+    expect(document.activeElement).toBe(close);
     expect(preview()!.textContent).toContain("Deal 2 to a unit at a battlefield.");
     act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
     expect(preview()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("traps Tab inside the preview actions and closes with the X button", () => {
+    const card = findCatalogCard("Incinerate")!;
+    const el = render(
+      <LibraryCard card={card} previewActions={<button type="button">Add to deck…</button>} />,
+    );
+    const trigger = el.querySelector<HTMLButtonElement>('button[aria-label="Preview Incinerate"]')!;
+    act(() => trigger.focus());
+    act(() => trigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    const dialog = preview()!.closest<HTMLElement>('[role="dialog"]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')!;
+    const action = dialog.querySelector<HTMLButtonElement>("button:not([aria-label])")!;
+    expect(action.textContent).toBe("Add to deck…");
+    expect(document.activeElement).toBe(close);
+    // Shift+Tab from the first wraps to the last action; Tab from the last wraps back.
+    act(
+      () =>
+        void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true })),
+    );
+    expect(document.activeElement).toBe(action);
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" })));
+    expect(document.activeElement).toBe(close);
+    act(() => close.click());
+    expect(preview()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("shows dialog-only preview actions and keeps the dialog open when an action is clicked", () => {
