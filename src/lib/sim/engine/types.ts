@@ -852,6 +852,11 @@ export interface GameState {
    * turn starts. Public.
    */
   readonly finalizedThisTurn: Readonly<Record<Seat, readonly (CardInstanceId | null)[]>>;
+  /**
+   * How many units each player controlled when they died this turn. Emptied
+   * when a turn starts. Public. Read by the "a unit has died this turn" condition.
+   */
+  readonly unitDeathsThisTurn: Readonly<Record<Seat, number>>;
   /** Server-only: identities behind the null entries, by seat and index (Legion, 812.1.c). */
   readonly hiddenFinalizedCards?: Readonly<Record<Seat, Readonly<Record<number, CardInstanceId>>>>;
   /**
@@ -1254,12 +1259,13 @@ export type GameEvent =
       readonly battlefield: CardInstanceId;
       readonly result: CombatResult;
     }
-  /** A unit Moved between Locations (197–200). */
+  /** A unit Moved between Locations (197–200); `by` is who caused the Move. */
   | {
       readonly kind: "unitMoved";
       readonly unit: CardInstanceId;
       readonly from: Location;
       readonly to: Location;
+      readonly by: Seat;
     }
   /** 191: control of a permanent changed. */
   | {

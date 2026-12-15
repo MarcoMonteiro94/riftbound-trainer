@@ -286,6 +286,7 @@ describe("Phase 2 events are part of GameEvent", () => {
         unit: P1_UNIT,
         from: { kind: "base", seat: "p1" },
         to: { kind: "battlefield", id: BF },
+        by: "p1",
       },
       { kind: "controllerChanged", card: P1_UNIT, from: "p1", to: "p2" },
       { kind: "gameEnded", winner: "p1", reason: "victory" },

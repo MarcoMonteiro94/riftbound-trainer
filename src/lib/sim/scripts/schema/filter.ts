@@ -29,6 +29,7 @@ const filterFields = () => ({
   cost: numberComparisonSchema.optional(),
   powerCost: numberComparisonSchema.optional(),
   exhausted: z.boolean().optional(),
+  damaged: z.boolean().optional(),
   // No Contested: effects cannot read it (190.3.d); the strict object rejects it.
   battlefieldStatus: z.enum(["occupied", "uncontrolled", "open"]).optional(),
   self: z.boolean().optional(),

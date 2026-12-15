@@ -165,7 +165,7 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
 
   for (const unit of unitIds) (draft as Draft<GameState>).cards[unit]!.exhausted = true;
   const events: ReturnType<Reducer<"standardMove">> = [];
-  moveUnits(draft, unitIds, destination, { cause: "standard", rules, defs }, events);
+  moveUnits(draft, unitIds, destination, { cause: "standard", by: seat, rules, defs }, events);
   return events;
 };
 

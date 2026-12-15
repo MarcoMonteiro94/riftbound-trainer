@@ -26,7 +26,7 @@ import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } fro
 import { chooseModes, resumeTriggerModes, TRIGGER_MODES_CONTINUATION } from "./dsl/modes";
 import { REFLEXIVE_CONTINUATIONS } from "./dsl/reflexive";
 import { withPoolCosts } from "./dsl/steps/resources";
-import { withXpCosts } from "./dsl/steps/status";
+import { withSpendBuffCosts, withXpCosts } from "./dsl/steps/status";
 import { costModifiersHook, withExhaustSelfCosts, withKillSelfCosts } from "./costs";
 import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
 import type { DeathHook } from "./damage";
@@ -112,8 +112,8 @@ export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
  * Energy and Power from the Rune Pool (131), "any amount of Energy" included
  * (204.3).
  */
-export const DEFAULT_COST_PAYER: CostPayer = withExhaustSelfCosts(
-  withKillSelfCosts(withXpCosts(withPoolCosts(FREE_COSTS_ONLY))),
+export const DEFAULT_COST_PAYER: CostPayer = withSpendBuffCosts(
+  withExhaustSelfCosts(withKillSelfCosts(withXpCosts(withPoolCosts(FREE_COSTS_ONLY)))),
 );
 
 /** The built-in death hooks (429.1.a.1.b): Deathknell (808). */

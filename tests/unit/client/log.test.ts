@@ -226,6 +226,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     unit: id("c905"),
     from: { kind: "base", seat: "p1" },
     to: { kind: "battlefield", id: id("c906") },
+    by: "p1",
   },
   controllerChanged: { kind: "controllerChanged", card: id("c905"), from: "p1", to: "p2" },
   exhausted: { kind: "exhausted", card: id("c905"), by: "p1" },
@@ -563,6 +564,7 @@ describe("formatEvents in English (#150)", () => {
         unit: a!,
         from: { kind: "base", seat: "p1" },
         to: { kind: "battlefield", id: bfCard },
+        by: "p1",
       }).text,
     ).toBe(`${nameOf(a!)} moved from your Base to ${nameOf(bfCard)}`);
   });

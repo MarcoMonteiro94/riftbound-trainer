@@ -69,7 +69,7 @@ import { locateCard, moveCard, type CardLocation } from "../zones";
 import type { Ability, ActivatedAbility } from "./ability";
 import { attachedAbilities, equipAbilities } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
-import type { CostExpr } from "./cost";
+import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "./cost";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
 import type { ExecutorFrame, StepEnv } from "./interpreter";
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
@@ -162,6 +162,42 @@ function chooseCostDiscards(
       max: discard.count,
     });
     if (chosen !== undefined) item.payload = { ...item.payload, costDiscards: chosen };
+  };
+}
+
+/** The key of the choice of the buffed objects a `spendBuff` cost spends. */
+export const COST_BUFF_KEY = "cost:spendBuff";
+
+/**
+ * Step 2 (402, 357.2): the objects a `spendBuff` cost takes its counters from,
+ * chosen by the player among the matching buffed ones and kept in the frame
+ * under `COST_SPEND_BUFF_BINDING` for step 4. Fewer than needed: the cost
+ * cannot be paid (203.3).
+ */
+function chooseCostBuff(
+  spendBuff: NonNullable<CostExpr["spendBuff"]>,
+  seat: Seat,
+  evalCtx: EvalContext,
+): ChooseHook {
+  return (draft, item, env) => {
+    const count = spendBuff.count ?? 1;
+    const options = spendBuffChoices(draft as GameState, { spendBuff }, seat, evalCtx);
+    if (options.length < count) {
+      env.reject("cannot_pay_cost", `Not enough buffs to spend ${count} (203.3)`);
+    }
+    const chosen = env.choose!(COST_BUFF_KEY, seat, {
+      kind: "chooseObjects",
+      options,
+      min: count,
+      max: count,
+    });
+    if (chosen !== undefined) {
+      if (item.frame === undefined) {
+        throw new InternalEngineError("A cost choice needs the item's frame");
+      }
+      (item.frame.bindings as Record<string, CardInstanceId[] | number>)[COST_SPEND_BUFF_BINDING] =
+        chosen as CardInstanceId[];
+    }
   };
 }
 
@@ -525,12 +561,25 @@ function activateWithAnswers(
         }
         return added;
       },
-      ...(baseCost.discard ? { choose: chooseCostDiscards(baseCost.discard, seat, evalCtx) } : {}),
+      ...(baseCost.discard !== undefined || baseCost.spendBuff !== undefined
+        ? {
+            choose: (d, i, e) => {
+              if (baseCost.discard !== undefined) {
+                chooseCostDiscards(baseCost.discard, seat, evalCtx)(d, i, e);
+              }
+              if (baseCost.spendBuff !== undefined) {
+                chooseCostBuff(baseCost.spendBuff, seat, evalCtx)(d, i, e);
+              }
+            },
+          }
+        : {}),
       answers,
     },
     rules.finalization,
     { defs, reject, rules },
-    choosesWhilePlayed(ability.effect) || baseCost.discard !== undefined,
+    choosesWhilePlayed(ability.effect) ||
+      baseCost.discard !== undefined ||
+      baseCost.spendBuff !== undefined,
     {
       continuation: ACTIVATE_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,

@@ -255,6 +255,7 @@ function abilityMatches(
     filter.cost !== undefined ||
     filter.powerCost !== undefined ||
     filter.exhausted !== undefined ||
+    filter.damaged !== undefined ||
     filter.battlefieldStatus !== undefined ||
     filter.domain !== undefined ||
     filter.inCombat !== undefined ||
@@ -387,6 +388,10 @@ export function matchesFilter(
     }
   }
   if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;
+  if (filter.damaged !== undefined) {
+    if (def.type !== "unit") return false;
+    if (instance.damage > 0 !== filter.damaged) return false;
+  }
 
   if (filter.battlefieldStatus !== undefined) {
     if (where?.zone !== "battlefieldCard") return false;
@@ -510,6 +515,10 @@ export function evaluateCondition(
     }
     case "sourceEmpowered":
       return ctx.source !== null && state.cards[ctx.source]?.empowered === true;
+    case "sourceBuffed":
+      return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;
+    case "unitDiedThisTurn":
+      return state.unitDeathsThisTurn[seatOf(ctx, condition.whose)] > 0;
     case "xp":
       return compare(state.players[seatOf(ctx, condition.whose)].xp ?? 0, condition.compare);
     case "youPlayedAnotherCardThisTurn":

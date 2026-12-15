@@ -111,8 +111,8 @@ describe("moveUnits (447–455)", () => {
 
     const moved = events.filter((e) => e.kind === "unitMoved");
     expect(moved).toEqual([
-      { kind: "unitMoved", unit: P1_UNIT, from: { kind: "base", seat: "p1" }, to: AT_B },
-      { kind: "unitMoved", unit: id("c20"), from: AT_A, to: AT_B },
+      { kind: "unitMoved", unit: P1_UNIT, from: { kind: "base", seat: "p1" }, to: AT_B, by: "p1" },
+      { kind: "unitMoved", unit: id("c20"), from: AT_A, to: AT_B, by: "p1" },
     ]);
     const firstCleanup = cleanups(events)[0];
     expect(firstCleanup).toEqual({ kind: "cleanup", special: null, reasons: ["moveCompleted"] });
@@ -220,6 +220,7 @@ describe("moveUnits (447–455)", () => {
       unit: id("c20"),
       from: AT_A,
       to: { kind: "base", seat: "p1" },
+      by: "p1",
     });
     assertConservation(state);
   });

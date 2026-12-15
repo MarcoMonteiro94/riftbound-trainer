@@ -20,14 +20,15 @@ import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
 import { isOpen, locationOf } from "./query";
-import type {
-  CardDefinition,
-  CardDefinitionMap,
-  CardInstanceId,
-  ContinuousEffect,
-  GameState,
-  Location,
-  Seat,
+import {
+  opponentOf,
+  type CardDefinition,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type ContinuousEffect,
+  type GameState,
+  type Location,
+  type Seat,
 } from "./types";
 
 function sameLocation(a: Location, b: Location): boolean {
@@ -94,7 +95,14 @@ function permittedLocations(
     if (op.fromZone !== undefined && op.fromZone !== "hand") continue;
     if (op.types !== undefined && !op.types.includes(def.type)) continue;
     // 170.11.c: "an open battlefield" is read now, when the Location is chosen and again at step 5.
-    const open = (id: CardInstanceId) => op.openOnly !== true || isOpen(state, id);
+    // "An occupied enemy battlefield" is controlled by the opponent and has a unit there.
+    const open = (id: CardInstanceId) => {
+      if (op.openOnly === true && !isOpen(state, id)) return false;
+      if (op.occupiedBy === undefined) return true;
+      const wanted = op.occupiedBy === "friendly" ? seat : opponentOf(seat);
+      const bf = state.battlefields.find((candidate) => candidate.card === id);
+      return bf !== undefined && bf.controller === wanted && bf.units.length > 0;
+    };
     if (op.toLocation === "base") result.push({ kind: "base", seat });
     else if (op.toLocation === "battlefield") {
       result.push(...battlefields(state, (index) => open(state.battlefields[index]!.card)));

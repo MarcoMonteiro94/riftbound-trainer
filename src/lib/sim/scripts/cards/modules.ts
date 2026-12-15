@@ -184,6 +184,14 @@ import { STEALTHY_PURSUER } from "./stealthy-pursuer";
 import { TIDETURNER } from "./tideturner";
 import { TREASURE_TROVE } from "./treasure-trove";
 import { YASUO_WINDRIDER } from "./yasuo-windrider";
+import { DEADBLOOM_PREDATOR } from "./deadbloom-predator";
+import { MISTFALL } from "./mistfall";
+import { PIRATES_HAVEN } from "./pirates-haven";
+import { SETT_BRAWLER } from "./sett-brawler";
+import { SPOILS_OF_WAR } from "./spoils-of-war";
+import { VOLIBEAR_IMPOSING } from "./volibear-imposing";
+import { WARWICK_HUNTER } from "./warwick-hunter";
+import { WILDCLAW_SHAMAN } from "./wildclaw-shaman";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -371,4 +379,12 @@ export const CARD_SCRIPT_MODULES = [
   TIDETURNER,
   TREASURE_TROVE,
   YASUO_WINDRIDER,
+  DEADBLOOM_PREDATOR,
+  MISTFALL,
+  PIRATES_HAVEN,
+  SETT_BRAWLER,
+  SPOILS_OF_WAR,
+  VOLIBEAR_IMPOSING,
+  WARWICK_HUNTER,
+  WILDCLAW_SHAMAN,
 ];

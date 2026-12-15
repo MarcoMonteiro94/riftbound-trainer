@@ -190,8 +190,11 @@ describe("OGN/chaos+body+calm lot 3 (#313): registry and rules support", () => {
     }
   });
 
-  it("leaves the unexpressible cards out of the registry (#358)", () => {
-    for (const name of EXCLUDED) expect(hasRulesScript(name), name).toBe(false);
+  it("registers the cards unlocked by the engine gaps of #358", () => {
+    for (const name of EXCLUDED) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
+    }
   });
 });
 

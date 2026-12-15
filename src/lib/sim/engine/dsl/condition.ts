@@ -28,6 +28,13 @@ export type Condition =
    */
   | { readonly kind: "youPlayedAnotherCardThisTurn" }
   | { readonly kind: "sourceEmpowered" }
+  /** "While I'm buffed" (701): the source has a Buff counter (427). */
+  | { readonly kind: "sourceBuffed" }
+  /**
+   * "If an enemy unit has died this turn": a unit controlled by `whose` died
+   * this turn (429), counted from the start of the turn.
+   */
+  | { readonly kind: "unitDiedThisTurn"; readonly whose: Whose }
   | { readonly kind: "xp"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A previous step bound `name` to something non-empty / non-zero. */
   | { readonly kind: "bound"; readonly bound: string }

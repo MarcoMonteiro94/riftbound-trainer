@@ -30,6 +30,8 @@ export type MoveCause = "standard" | "effect";
 
 export interface MoveUnitsOptions {
   readonly cause: MoveCause;
+  /** Who caused the Move ("an opponent moves"); defaults to each moved unit's controller. */
+  readonly by?: Seat;
   readonly defs?: CardDefinitionMap;
   readonly rules?: EngineRules;
 }
@@ -96,13 +98,15 @@ export function moveUnits(
   events?: GameEvent[],
 ): MoveUnitsResult {
   const plan = planMove(draft, unitIds, destination);
-  if (options.rules === undefined) return executeMovePlan(draft, plan, destination, events);
+  if (options.rules === undefined) {
+    return executeMovePlan(draft, plan, destination, events, options.by);
+  }
   const moved: CardInstanceId[] = [];
   const recalled: CardInstanceId[] = [];
-  for (const { unit } of plan) {
+  for (const { unit, seat } of plan) {
     const executed = perform(
       draft,
-      { kind: "move", unit, destination, cause: options.cause },
+      { kind: "move", unit, destination, cause: options.cause, by: options.by ?? seat },
       { rules: options.rules, defs: options.defs, events },
     );
     for (const result of executed) {
@@ -145,6 +149,7 @@ function executeMovePlan(
   plan: ReturnType<typeof planMove>,
   destination: Location,
   events?: GameEvent[],
+  by?: Seat,
 ): MoveUnitsResult {
   const bfIndex = destination.kind === "battlefield" ? battlefieldIndex(draft, destination.id) : -1;
   const moved: CardInstanceId[] = [];
@@ -171,7 +176,7 @@ function executeMovePlan(
     // How many times this unit Moved in the current turn (Yasuo - Windrider).
     const movedCard = draft.cards[unit]!;
     movedCard.movesThisTurn = (movedCard.movesThisTurn ?? 0) + 1;
-    events?.push({ kind: "unitMoved", unit, from, to: destination });
+    events?.push({ kind: "unitMoved", unit, from, to: destination, by: by ?? seat });
     moved.push(unit);
   }
 
@@ -191,10 +196,11 @@ export function executeMove(
   unit: CardInstanceId,
   destination: Location,
   events?: GameEvent[],
+  by?: Seat,
 ): MoveUnitsResult {
   const from = locationOf(draft, unit);
   if (!from || sameLocation(from, destination)) return { moved: [], recalled: [] };
-  return executeMovePlan(draft, planMove(draft, [unit], destination), destination, events);
+  return executeMovePlan(draft, planMove(draft, [unit], destination), destination, events, by);
 }
 
 /**

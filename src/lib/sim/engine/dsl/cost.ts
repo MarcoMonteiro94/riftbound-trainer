@@ -4,7 +4,8 @@
  * Every listed part must be paid; an empty cost is free.
  */
 
-import type { PowerSymbol } from "../types";
+import type { CardInstanceId, GameState, PowerSymbol, Seat } from "../types";
+import { objectsMatching, type EvalContext } from "./evaluate";
 import type { ObjectFilter } from "./filter";
 
 export interface CostExpr {
@@ -77,4 +78,25 @@ export interface AdditionalCostModifier {
     readonly amount?: number;
     readonly fromPaid?: "energy" | "power";
   };
+}
+
+/** The frame binding where a cost's chosen buffed object (if any) is recorded. */
+export const COST_SPEND_BUFF_BINDING = "cost:spendBuff";
+
+/**
+ * The objects that can pay `cost.spendBuff` now: matching its filter, on the
+ * board and carrying at least one Buff counter (427, 701, 745).
+ */
+export function spendBuffChoices(
+  state: GameState,
+  cost: CostExpr,
+  payer: Seat,
+  evalCtx: EvalContext,
+): CardInstanceId[] {
+  const spec = cost.spendBuff;
+  if (spec === undefined) return [];
+  const filter = spec.filter ?? { type: "unit", controller: "friendly" };
+  return objectsMatching(state, filter, { ...evalCtx, controller: payer }).filter(
+    (id) => (state.cards[id]?.counters?.buff ?? 0) > 0,
+  );
 }

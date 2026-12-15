@@ -45,6 +45,12 @@ export type EffectOp =
       readonly toLocation?: FilterLocation;
       /** "…to an open battlefield" (170.11.c): only the battlefields no one occupies or controls. */
       readonly openOnly?: true;
+      /**
+       * "…to an occupied enemy battlefield": only battlefields controlled by
+       * `"enemy"` (or `"friendly"`), relative to the permission's player, that
+       * are occupied (at least one unit there, 170.11.b).
+       */
+      readonly occupiedBy?: "friendly" | "enemy";
       readonly timing?: "action" | "reaction";
       readonly types?: readonly CardType[];
     }
