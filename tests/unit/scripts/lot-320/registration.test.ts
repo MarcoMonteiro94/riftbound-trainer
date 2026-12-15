@@ -25,8 +25,8 @@ const LOT = [
   "Windsinger",
 ];
 
-/** Cartas dependentes de lacunas de engine abertas em #393. */
-const EXCLUDED = ["Irelia - Graceful", "Switcheroo"];
+/** Cartas dependent on engine gaps #393, now closed. */
+const FORMERLY_EXCLUDED = ["Irelia - Graceful", "Switcheroo"];
 
 describe("SFD lot 1 (#320): registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -46,10 +46,10 @@ describe("SFD lot 1 (#320): registry and rules support", () => {
     }
   });
 
-  it("leaves the cards blocked by engine gaps out until #393 is done", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+  it("includes the former gap cards now that #393 is done", () => {
+    for (const name of FORMERLY_EXCLUDED) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 

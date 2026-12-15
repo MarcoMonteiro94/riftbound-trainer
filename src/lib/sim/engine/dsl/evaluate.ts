@@ -59,6 +59,8 @@ export interface EvalContext {
   readonly eventBattlefield?: CardInstanceId;
   /** The player the triggering event is about ("they draw 1"), read by `eventPlayer`. */
   readonly eventPlayer?: Seat;
+  /** The attacker of the Combat a `combatTie` event names, read by `attacker`. */
+  readonly eventAttacker?: Seat;
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
   readonly paidAdditional?: readonly string[];
   /**
@@ -604,6 +606,8 @@ export function evaluateCondition(
       const battlefield = state.battlefields.find((candidate) => candidate.card === id);
       return battlefield?.controller === seatOf(ctx, condition.whose);
     }
+    case "attacker":
+      return ctx.eventAttacker !== undefined && ctx.eventAttacker === ctx.controller;
     case "xp":
       return compare(state.players[seatOf(ctx, condition.whose)].xp ?? 0, condition.compare);
     case "youPlayedAnotherCardThisTurn":

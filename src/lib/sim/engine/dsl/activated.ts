@@ -36,6 +36,7 @@
 import type { Draft } from "immer";
 import { z } from "zod";
 import { assertPriority, finalizeOldest, type ChainContext, type EngineRules } from "../chain";
+import { hasCostComponentChoice } from "../costs";
 import type { DecisionContinuation } from "../decision-kinds";
 import { markCleanup } from "../cleanup";
 import { InternalEngineError, rejecter, type Reject } from "../errors";
@@ -52,18 +53,19 @@ import {
 import type { Reducer } from "../reducers";
 import { recycleInOrder } from "../deck";
 import { activatePayWith } from "../rune-abilities";
-import type {
-  CardDefinition,
-  CardDefinitionMap,
-  CardInstance,
-  ChainItem,
-  CardInstanceId,
+import {
+  chainItemId,
+  type CardDefinition,
+  type CardDefinitionMap,
+  type CardInstance,
+  type ChainItem,
+  type CardInstanceId,
   ContinuousEffect,
   Cost,
   DecisionValue,
   GameEvent,
-  GameState,
-  Seat,
+  type GameState,
+  type Seat,
 } from "../types";
 import { locateCard, moveCard, type CardLocation } from "../zones";
 import type { Ability, ActivatedAbility } from "./ability";
@@ -664,7 +666,22 @@ function activateWithAnswers(
     choosesWhilePlayed(ability.effect) ||
       baseCost.discard !== undefined ||
       baseCost.recycleFromTrash !== undefined ||
-      objectParts.length > 0,
+      objectParts.length > 0 ||
+      hasCostComponentChoice(
+        draft as GameState,
+        {
+          id: chainItemId("prospective"),
+          kind: "ability",
+          controller: seat,
+          status: "pending",
+          sourceId: source.id,
+          abilityId: ability.id,
+          payload: { type: PLAY_ABILITY, defId: def.id },
+          frame,
+        },
+        defs,
+        rules.effectProviders,
+      ),
     {
       continuation: ACTIVATE_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,

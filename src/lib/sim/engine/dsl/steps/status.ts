@@ -199,6 +199,16 @@ export interface DoubleStep extends TargetStep {
   readonly duration: EffectDuration;
 }
 
+/**
+ * "Swap the Might of two units this turn": the targets' current Might values
+ * are exchanged as fixed `modifyMight` amounts for the duration (the values
+ * are read when the step runs). Exactly two distinct units are needed.
+ */
+export interface SwapMightStep extends TargetStep {
+  readonly kind: "swapMight";
+  readonly duration: EffectDuration;
+}
+
 declare module "../step" {
   interface StepKinds {
     exhaust: ExhaustStep;
@@ -220,6 +230,7 @@ declare module "../step" {
     buffBonus: BuffBonusStep;
     grantKeyword: GrantKeywordStep;
     double: DoubleStep;
+    swapMight: SwapMightStep;
   }
 }
 
@@ -808,6 +819,46 @@ const double: StepHandler<DoubleStep> = {
   },
 };
 
+const swapMight: StepHandler<SwapMightStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const duration = checkedDuration(step.duration);
+    const units = boardObjects(state, step.target, env).filter((id) => isUnit(state, id, env));
+    if (units.length !== 2 || units[0] === units[1]) return { did: false, value: [] };
+    if (!canStart(state, env, duration)) return { did: false, value: [] };
+    const providers = env.ctx.rules.effectProviders;
+    const [first, second] = units as [CardInstanceId, CardInstanceId];
+    const firstMight = mightForReference(state, env.ctx.defs, first, providers);
+    const secondMight = mightForReference(state, env.ctx.defs, second, providers);
+    const swaps: readonly (readonly [CardInstanceId, number])[] = [
+      [first, secondMight],
+      [second, firstMight],
+    ];
+    const sourceId = sourceOf(env, "swapMight");
+    const changed: CardInstanceId[] = [];
+    for (const [target, value] of swaps) {
+      const current = getMight(draft as GameState, env.ctx.defs, target, providers);
+      const delta = value - current;
+      if (delta === 0) continue;
+      addEffect(
+        draft,
+        env.ctx.defs,
+        {
+          sourceId,
+          target,
+          // The limit stores the delta as a snapshot (479.4.b), so later changes
+          // to the Might add on top of the swapped value.
+          op: { kind: "modifyMight", amount: delta, min: value, max: value },
+          duration,
+        },
+        providers,
+      );
+      changed.push(target);
+    }
+    return done(changed);
+  },
+};
+
 /** The handlers of this file, by step kind, for `STEP_HANDLERS`. */
 export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   kill: {
@@ -865,4 +916,5 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
   buffBonus: buffBonus as StepHandler,
   grantKeyword: grantKeyword as StepHandler,
   double: double as StepHandler,
+  swapMight: swapMight as StepHandler,
 });

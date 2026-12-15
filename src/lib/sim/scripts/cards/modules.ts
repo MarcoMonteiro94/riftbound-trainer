@@ -345,6 +345,10 @@ import { UNDERTITAN } from "./undertitan";
 import { VANGUARD_ARMORY } from "./vanguard-armory";
 import { XIN_ZHAO_VIGILANT } from "./xin-zhao-vigilant";
 
+import { IRELIA_GRACEFUL } from "./irelia-graceful";
+import { SWITCHEROO } from "./switcheroo";
+import { SYMBOL_OF_THE_SOLARI } from "./symbol-of-the-solari";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -690,4 +694,7 @@ export const CARD_SCRIPT_MODULES = [
   UNDERTITAN,
   VANGUARD_ARMORY,
   XIN_ZHAO_VIGILANT,
+  IRELIA_GRACEFUL,
+  SWITCHEROO,
+  SYMBOL_OF_THE_SOLARI,
 ];

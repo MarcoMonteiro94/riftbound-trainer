@@ -206,10 +206,23 @@ function priorityCandidates(
     const timed = !(closed && timing !== "reaction") && !(showdown && timing === "normal"); // 309.1.a, 159.2, 308.1.a
     const ambush = timed ? [] : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
     if (!timed && ambush.length === 0) continue;
-    const cost = prospectiveCost(state, seat, cardId, def, defs, rules, source);
-    if (cost === null) continue;
-    const payWith = canonicalPayment(state, seat, cost, defs, def.domains);
-    if (payWith === null) continue;
+    let cost = prospectiveCost(state, seat, cardId, def, defs, rules, source);
+    let payWith = cost === null ? null : canonicalPayment(state, seat, cost, defs, def.domains);
+    // A target-dependent discount ("spells that choose me") may make the play
+    // affordable before its target is chosen; prefer the full-price payment
+    // when it works, so any legal target remains payable.
+    if (cost !== null && payWith === null) {
+      const optimistic = prospectiveCost(state, seat, cardId, def, defs, rules, source, {
+        assumeChoosesSource: true,
+      });
+      const optimisticPay =
+        optimistic === null ? null : canonicalPayment(state, seat, optimistic, defs, def.domains);
+      if (optimistic !== null && optimisticPay !== null) {
+        cost = optimistic;
+        payWith = optimisticPay;
+      }
+    }
+    if (cost === null || payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
     const locations = (
       timed

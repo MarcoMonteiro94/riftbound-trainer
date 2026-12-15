@@ -28,7 +28,12 @@ import { REFLEXIVE_CONTINUATIONS } from "./dsl/reflexive";
 import { withPoolCosts } from "./dsl/steps/resources";
 import { withObjectCosts } from "./dsl/object-costs";
 import { withXpCosts } from "./dsl/steps/status";
-import { costModifiersHook, withExhaustSelfCosts, withKillSelfCosts } from "./costs";
+import {
+  chooseCostComponents,
+  costModifiersHook,
+  withExhaustSelfCosts,
+  withKillSelfCosts,
+} from "./costs";
 import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
 import type { DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
@@ -97,6 +102,7 @@ export const BUILT_IN_CONTINUATIONS: Readonly<Record<string, DecisionContinuatio
 export const BUILT_IN_CHOOSE_HOOKS: readonly ChooseHook[] = Object.freeze([
   chooseModes,
   chooseTargets,
+  chooseCostComponents,
 ]);
 
 /** The built-in cost hooks of step 3 (356, 403): the cost modifiers and Deflect (`costs.ts`). */
