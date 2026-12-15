@@ -102,6 +102,13 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
   const score = container.querySelector('[aria-label="Final score"]')!;
   expect(score.textContent).toBe("You0Opponent0");
   expect(container.querySelector('[aria-label="Opening hand"]')).toBeNull();
+  const result = container.querySelector('[data-testid="game-result"]')!;
+  expect(result.getAttribute("data-outcome")).toBe("loss");
+  expect(result.textContent).toContain("Match complete · Defeat");
+  const summary = result.querySelector('[aria-label="Match summary"]')!;
+  expect(summary.textContent).toContain("Victory Score8");
+  const back = [...result.querySelectorAll("a")].find((a) => a.textContent === "Back to Play");
+  expect(back?.getAttribute("href")).toBe("/play");
 });
 
 it("rematch creates a fresh mulligan with the same opening hand", () => {

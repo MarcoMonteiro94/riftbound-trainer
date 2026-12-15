@@ -1,3 +1,6 @@
+/* Playing and moving on the table: playable/selected outlines, destination
+   overlays and the one-line prompt. Tokens only. */
+
 .handCard {
   display: flex;
   flex-direction: column;
@@ -12,23 +15,27 @@
   display: block;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-card);
   background: transparent;
   color: inherit;
   cursor: pointer;
   outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
+  outline-offset: 2px;
+  transition:
+    outline-color var(--dur-quick) var(--ease),
+    box-shadow var(--dur-quick) var(--ease);
 }
 .cardButton[aria-pressed="true"] {
-  background: var(--color-primary);
   outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--color-primary-soft);
 }
 .cardButton:disabled,
 .cardButton[aria-disabled="true"] {
   color: var(--color-text-disabled);
   cursor: help;
   outline: none;
-  opacity: 0.6;
+  opacity: 0.55;
+  filter: saturate(0.5);
 }
 .srOnly {
   position: absolute;
@@ -51,7 +58,7 @@
   min-height: var(--touch-min);
   border: 2px solid var(--color-primary);
   border-radius: inherit;
-  background: transparent;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
   cursor: pointer;
   color: var(--color-primary);
 }
@@ -59,9 +66,12 @@
   position: absolute;
   right: var(--space-2);
   bottom: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
-  padding: var(--space-1);
   font-size: var(--text-caption);
+  font-weight: 600;
 }
 .prompt,
 .notice {
@@ -69,43 +79,33 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   margin-top: var(--space-2);
   color: var(--color-text);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
+.notice {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
 .prompt p,
 .notice p {
   flex: 1;
   min-width: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .prompt button,
 .notice button {
   min-height: var(--touch-min);
-  padding: var(--space-2);
+  padding: 0 var(--space-3);
   background: transparent;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--color-text);
   cursor: pointer;
-}
-@media (hover: hover) {
-  .cardButton:not(:disabled):not([aria-disabled="true"]):hover {
-    outline-color: var(--color-primary-hover);
-  }
-  .prompt .confirm:hover {
-    background: var(--color-primary-hover);
-  }
-  .prompt button:hover,
-  .notice button:hover {
-    border-color: var(--color-border-hover);
-  }
-}
-.cardButton:not(:disabled):not([aria-disabled="true"]):active,
-.destination:active {
-  background: var(--color-tint-pressed);
 }
 .cardButton:focus-visible,
 .destination:focus-visible,
@@ -118,7 +118,37 @@
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-on-primary);
+  font-weight: 600;
 }
-.prompt .confirm:active {
+.prompt .confirm:disabled {
+  background: var(--color-fill-2);
+  border-color: transparent;
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+.prompt .confirm:enabled:active {
   background: var(--color-primary-pressed);
+}
+@media (hover: hover) {
+  .cardButton:not(:disabled):not([aria-disabled="true"]):hover {
+    outline-color: var(--color-primary-hover);
+  }
+  .prompt .confirm:enabled:hover {
+    background: var(--color-primary-hover);
+  }
+  .prompt button:hover,
+  .notice button:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+.cardButton:not(:disabled):not([aria-disabled="true"]):active,
+.destination:active,
+.prompt button:active,
+.notice button:active {
+  background: var(--color-tint-pressed);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cardButton {
+    transition: none;
+  }
 }

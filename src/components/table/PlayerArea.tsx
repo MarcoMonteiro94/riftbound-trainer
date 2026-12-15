@@ -15,7 +15,10 @@ function Piles({ player }: { readonly player: PlayerView }) {
   ] as const;
   const top = player.trash.at(-1);
   return (
-    <section aria-label={`${player.title}: Piles`} className={`${styles.zone} ${styles.areaPiles}`}>
+    <section
+      aria-label={`${player.title}: Piles`}
+      className={`${styles.zone} ${styles.pilesZone} ${styles.areaPiles}`}
+    >
       <h3 className={styles.zoneLabel}>Piles</h3>
       <dl className={styles.piles}>
         {piles.map(([name, count]) => (
@@ -54,7 +57,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       area={player.isViewer ? "hand" : undefined}
       count={player.hand.length}
       empty={player.hand.length === 0}
-      className={styles.handZone}
+      className={`${styles.handZone} ${player.isViewer ? styles.handYou : styles.handOpponent}`}
     >
       {player.isViewer ? <UnplayableSummary cards={player.hand} /> : null}
       <CardList
@@ -78,9 +81,14 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
           location={player.isViewer ? { kind: "base", seat: player.seat } : undefined}
           label={player.isViewer ? "Your Base" : "Opponent's Base"}
           count={player.base.length}
+          hint={
+            player.isViewer
+              ? "Played here first. Ready units move to a battlefield."
+              : "Played here first. Units move out to a battlefield."
+          }
           empty={player.base.length === 0}
           grow
-          className={styles.areaBase}
+          className={`${styles.areaBase} ${styles.baseBand}`}
         >
           <CardList cards={player.base} />
         </Zone>
@@ -88,7 +96,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
           label="Legend"
           name={`${whose} Legend`}
           empty={player.legend === null}
-          className={styles.areaLegend}
+          className={`${styles.areaLegend} ${styles.cornerZone}`}
         >
           {player.legend ? <Card card={player.legend} /> : null}
         </Zone>
@@ -96,7 +104,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
           label="Champion Zone"
           name={`${whose} Champion Zone`}
           empty={player.champion.length === 0}
-          className={styles.areaChampion}
+          className={`${styles.areaChampion} ${styles.cornerZone}`}
         >
           {player.isViewer ? <UnplayableSummary cards={player.champion} counts={false} /> : null}
           <CardList cards={player.champion} playable={player.isViewer} />

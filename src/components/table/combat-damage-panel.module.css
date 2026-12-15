@@ -1,8 +1,32 @@
+/* Combat damage assignment (#120): the strong moment gets a gold edge and a
+   clear lead, with the same stepper and validator message. Tokens only. */
+
 .panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-primary) 9%, var(--color-surface)) 0%,
+    var(--color-surface) 60%
+  );
+  animation: combatIn var(--dur-fast) var(--ease);
+}
+
+@keyframes combatIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .lead,
@@ -13,18 +37,35 @@
   margin: 0;
 }
 
-.muted,
-.total,
-.ok {
-  color: var(--color-text-muted);
+.lead {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.lead strong {
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .total {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
+}
+
+.muted,
+.ok {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 
 .problem {
   color: var(--color-danger-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 
 .targets {
@@ -44,6 +85,7 @@
   padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bg) 45%, transparent);
 }
 
 .name {
@@ -55,7 +97,9 @@
 
 .lethal {
   color: var(--color-text-muted);
-  font-size: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
   font-weight: 400;
 }
 
@@ -71,9 +115,10 @@
   min-height: var(--touch-min);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--color-bg);
   color: var(--color-text);
   font: inherit;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -106,16 +151,18 @@
 
 .confirm {
   min-height: var(--touch-min);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease);
 }
 
 .confirm:disabled {
+  border-color: transparent;
   background: var(--color-fill-2);
   color: var(--color-text-disabled);
   cursor: default;
@@ -140,5 +187,11 @@
 
   .confirm:enabled:hover {
     background: var(--color-primary-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
   }
 }

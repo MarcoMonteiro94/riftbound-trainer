@@ -1,8 +1,9 @@
-/* Mulligan, início e fim da partida (#117). Tokens only. The opening hand is
-   the focus here, so its cards are larger than the board's: board size on a
-   phone, a step up from 720px. */
+/* Mulligan, start and end of the match (#117). Tokens only. The opening hand
+   is the focus here, so its cards are larger than the board's: board size on
+   a phone, a step up from 720px. */
 
 .lifecycle {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -39,8 +40,8 @@
 }
 
 .firstPlayer strong {
-  color: var(--color-text);
-  font-weight: inherit;
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
 .muted {
@@ -66,7 +67,7 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-1);
+  padding: var(--space-2) var(--space-1);
   list-style: none;
 }
 
@@ -112,6 +113,7 @@
 .card[aria-pressed="true"] {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--color-primary-soft);
   transform: translateY(calc(-1 * var(--space-2)));
 }
 
@@ -135,22 +137,34 @@
 .primary,
 .secondary,
 .danger,
-.quiet {
+.quiet,
+.backToPlay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font: inherit;
+  font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease),
+    color var(--dur-quick) var(--ease);
 }
 
 .primary {
   background: var(--color-primary);
+  border-color: var(--color-primary);
   color: var(--color-on-primary);
 }
 
 .secondary,
-.quiet {
+.quiet,
+.backToPlay {
   background: var(--color-fill-1);
   color: var(--color-text);
   border-color: var(--color-border);
@@ -160,6 +174,7 @@
   margin-left: auto;
   background: none;
   color: var(--color-text-muted);
+  border-color: transparent;
 }
 
 .danger {
@@ -170,7 +185,8 @@
 
 @media (hover: hover) {
   .secondary:hover,
-  .quiet:hover {
+  .quiet:hover,
+  .backToPlay:hover {
     border-color: var(--color-border-hover);
   }
   .primary:hover {
@@ -183,7 +199,8 @@
 
 .secondary:active,
 .quiet:active,
-.danger:active {
+.danger:active,
+.backToPlay:active {
   background: var(--color-tint-pressed);
 }
 
@@ -194,7 +211,8 @@
 .primary:focus-visible,
 .secondary:focus-visible,
 .danger:focus-visible,
-.quiet:focus-visible {
+.quiet:focus-visible,
+.backToPlay:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -220,39 +238,146 @@
   line-height: var(--leading-small);
 }
 
+/* ---------- victory / defeat screen ---------- */
 .result {
-  align-items: flex-start;
+  position: relative;
+  gap: var(--space-4);
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
+  padding: var(--space-6);
+  overflow: hidden;
+  background: radial-gradient(
+    90% 120% at 12% 0%,
+    color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)) 0%,
+    var(--color-surface) 55%
+  );
+  animation: resultIn var(--dur-medium) var(--ease);
 }
-
-.score {
+.resultLoss {
+  background: radial-gradient(
+    90% 120% at 12% 0%,
+    color-mix(in srgb, var(--color-fill-2) 85%, var(--color-surface)) 0%,
+    var(--color-surface) 55%
+  );
+}
+@keyframes resultIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.resultWin {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.resultHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.resultMark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 6px;
+  background: var(--color-primary);
+  transform: rotate(45deg);
+}
+.resultLoss .resultMark {
+  background: var(--color-text-muted);
+}
+.resultOverline {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+.resultLoss .resultOverline {
+  color: var(--color-text-muted);
+}
+.resultReason {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.resultBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+.score,
+.summary {
   display: flex;
   gap: var(--space-6);
   margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
 }
-
-.score div {
+.score div,
+.summary div {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
-
-.score dt {
+.score dt,
+.summary dt {
   color: var(--color-text-muted);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-
 .score dd {
   margin: 0;
+  color: var(--color-primary);
   font-family: var(--font-display);
   font-size: var(--text-display);
   font-weight: 400;
   line-height: var(--leading-display);
   font-variant-numeric: tabular-nums;
 }
+.summary dd {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+  font-variant-numeric: tabular-nums;
+}
+.result .actions {
+  margin-top: var(--space-1);
+}
+.result .backToPlay {
+  margin-left: auto;
+}
+
+@media (max-width: 479.98px) {
+  .result {
+    padding: var(--space-4);
+  }
+  .result .backToPlay {
+    margin-left: 0;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .card {
     transition: none;
+  }
+  .result {
+    animation: none;
   }
 }

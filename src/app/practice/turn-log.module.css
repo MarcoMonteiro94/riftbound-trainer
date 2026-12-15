@@ -1,4 +1,4 @@
-/* O log de turno. Tokens only; a última ação do bot leva o destaque dourado suave. */
+/* The turn log. Tokens only; the last bot action carries a soft gold edge. */
 
 .empty {
   margin: 0;
@@ -18,7 +18,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-height: var(--log-max, 20rem);
+  max-height: var(--log-max, 22rem);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -26,7 +26,7 @@
 .turn {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0;
 }
 
 /* A turn's header stays under the top edge while its lines scroll. */
@@ -36,12 +36,13 @@
   z-index: 1;
   margin: 0;
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-border);
   background-color: var(--color-surface);
   color: var(--color-text-muted);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   line-height: var(--leading-caption);
   text-transform: uppercase;
 }
@@ -49,21 +50,25 @@
 .log {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .action {
-  display: flex;
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border-left: 3px solid transparent;
-  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px dashed var(--color-divider);
+  border-left: 2px solid transparent;
   font-size: var(--text-small);
   line-height: var(--leading-small);
   overflow-wrap: anywhere;
+}
+
+.action:last-child {
+  border-bottom: 0;
 }
 
 .action[data-last-bot-action="true"] {
@@ -72,12 +77,11 @@
 }
 
 .who {
-  flex: none;
-  min-width: 3.5em;
-  color: var(--color-text-muted);
+  color: var(--color-text-placeholder);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   line-height: var(--leading-small);
   text-transform: uppercase;
 }
@@ -86,6 +90,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  color: var(--color-text-muted);
 }
 
 /* A card's name: text that reads as part of the line, with a dotted underline as the hint. */
@@ -95,8 +100,9 @@
   border: 0;
   border-bottom: 1px dotted var(--color-text-muted);
   background: none;
-  color: inherit;
+  color: var(--color-text);
   font: inherit;
+  font-weight: 600;
   text-align: inherit;
   cursor: pointer;
 }

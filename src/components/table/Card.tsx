@@ -95,6 +95,9 @@ export function Card({ card, size = "board" }: CardProps) {
         style={style}
         data-exhausted={card.exhausted || undefined}
         data-damage={card.damage || undefined}
+        data-stunned={card.stunned || undefined}
+        data-buff={card.buffs > 0 ? card.buffs : undefined}
+        data-card-type={card.type ?? undefined}
         {...highlight}
         {...bind}
       >
