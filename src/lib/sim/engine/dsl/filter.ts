@@ -44,8 +44,10 @@ export type BattlefieldStatus = "occupied" | "uncontrolled" | "open";
 
 export interface ObjectFilter {
   readonly type?: CardType | "ability" | readonly (CardType | "ability")[];
-  /** Relative to the source's controller. */
+  /** Relative to the source's controller (or the acting player). */
   readonly controller?: "friendly" | "enemy";
+  /** Relative to the source's controller (or the acting player). */
+  readonly owner?: "friendly" | "enemy";
   readonly location?: FilterLocation;
   /**
    * "At that battlefield": the object is at the battlefield the triggering
@@ -55,6 +57,11 @@ export interface ObjectFilter {
   readonly atEventBattlefield?: true;
   /** At one of the battlefields a previous step bound ("all enemy units at that battlefield"). */
   readonly at?: BoundRef;
+  /**
+   * At the origin, destination or either Location of the triggering `unitMoved`
+   * event ("a unit at a battlefield I moved to or from").
+   */
+  readonly atEventLocation?: "from" | "to" | "either";
   /**
    * At the same Location (Base or battlefield) as an object a previous step
    * bound ("up to three units at the same location").
@@ -79,6 +86,8 @@ export interface ObjectFilter {
   readonly mighty?: boolean;
   /** 206: the card's printed Energy cost. */
   readonly cost?: NumberComparison;
+  /** Same printed name as the source ("a card with my name"). */
+  readonly sameName?: true;
   /** 206: the card's printed Power count (any domain). */
   readonly powerCost?: NumberComparison;
   /** "costs no more Energy than the object `bound`" (its printed Energy cost). */

@@ -107,8 +107,21 @@ const counterHandler: StepHandler<CounterStep> = {
         }
         const card = draft.cards[item.sourceId!]!;
         // 829.1.b.1: a Flow spell that leaves the chain is banished, not trashed.
-        moveCard(draft, item.sourceId!, chainExitZone(item, card.owner), {
+        const to = chainExitZone(item, card.owner);
+        moveCard(draft, item.sourceId!, to, {
           events: env.ctx.events,
+          ...(to.zone === "banishment"
+            ? {
+                onArrival: (banishedId) =>
+                  env.ctx.events.push({
+                    kind: "banished",
+                    card: item.sourceId!,
+                    owner: card.owner,
+                    banishedId,
+                    by: item.controller,
+                  }),
+              }
+            : {}),
         });
       } else {
         removeFromChain(draft, item.id, env.ctx);

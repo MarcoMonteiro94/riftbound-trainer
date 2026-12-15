@@ -4,7 +4,7 @@
  */
 
 import type { GamePhase } from "../types";
-import type { BoundRef, NumberComparison } from "./amount";
+import type { BoundRef, ComparisonOp, NumberComparison } from "./amount";
 import type { ObjectFilter } from "./filter";
 
 /** A player relative to the source's controller. */
@@ -21,6 +21,13 @@ export type Condition =
   | { readonly kind: "count"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
   /** The total Might of the units matching `filter`, read through the layers. */
   | { readonly kind: "sumMight"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
+  /** Compares the size of two object sets ("fewer runes than an opponent"). */
+  | {
+      readonly kind: "countCompare";
+      readonly left: ObjectFilter;
+      readonly right: ObjectFilter;
+      readonly op: ComparisonOp;
+    }
   /** The source itself matches `filter` ("while I'm at a battlefield"). */
   | { readonly kind: "source"; readonly filter: ObjectFilter }
   /** A Showdown is ongoing (308). */

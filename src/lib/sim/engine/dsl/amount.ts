@@ -32,8 +32,11 @@ export type Amount =
   /** "Any number". */
   | "any";
 
+/** How two counts or values compare. */
+export type ComparisonOp = "eq" | "lt" | "lte" | "gt" | "gte";
+
 /** A comparison against a number ("Might 3 or less", "costs [5] or more"). */
 export interface NumberComparison {
-  readonly op: "eq" | "lt" | "lte" | "gt" | "gte";
+  readonly op: ComparisonOp;
   readonly value: number;
 }

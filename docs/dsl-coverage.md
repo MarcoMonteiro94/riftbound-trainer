@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 264             | 264           |
+| unit        | 468   | 268             | 268           |
 | gear        | 107   | 75              | 75            |
 | spell       | 233   | 130             | 130           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 31              | 31            |
-| legend      | 49    | 23              | 23            |
+| battlefield | 64    | 34              | 34            |
+| legend      | 49    | 24              | 24            |
 
 ## Registered steps
 
@@ -113,7 +113,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Card                                 | Type        | Supported keywords                      | Unsupported keywords | Script | Validation |
 | ------------------------------------ | ----------- | --------------------------------------- | -------------------- | ------ | ---------- |
 | Abandon                              | spell       | Reaction                                | —                    | No     | —          |
-| Abandoned Hall                       | battlefield | —                                       | —                    | No     | —          |
+| Abandoned Hall                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Acceleration Gate                    | spell       | —                                       | —                    | No     | —          |
 | Acceptable Losses                    | spell       | Action                                  | —                    | No     | —          |
 | Adaptatron                           | unit        | —                                       | —                    | Yes    | Pass       |
@@ -122,7 +122,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ahri - Alluring                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Ahri - Inquisitive                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ahri - Nine-Tailed Fox               | legend      | —                                       | —                    | Yes    | Pass       |
-| Akali - Deadly Weapon                | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Akali - Deadly Weapon                | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Akali - Rogue Assassin               | legend      | Empower                                 | —                    | Yes    | Pass       |
 | Akali - Silent                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Akshan - Mischievous                 | unit        | Weaponmaster                            | —                    | No     | —          |
@@ -395,7 +395,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Forgotten Monument                   | battlefield | —                                       | —                    | No     | —          |
 | Forgotten Relic                      | gear        | —                                       | —                    | No     | —          |
 | Forgotten Signpost                   | gear        | —                                       | —                    | Yes    | Pass       |
-| Forsaken Baccai                      | unit        | —                                       | —                    | No     | —          |
+| Forsaken Baccai                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Fortified Position                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Fox-Fire                             | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Fresh Beans                          | gear        | —                                       | —                    | Yes    | Pass       |
@@ -645,7 +645,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Noxian Guillotine                    | spell       | Action, Legion                          | —                    | Yes    | Pass       |
 | Noxus Hopeful                        | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Noxus Saboteur                       | unit        | —                                       | —                    | No     | —          |
-| Oasis Raider                         | unit        | —                                       | —                    | No     | —          |
+| Oasis Raider                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Obelisk of Power                     | battlefield | —                                       | —                    | No     | —          |
 | Ocean Drake                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Ol' Poro                             | unit        | —                                       | —                    | No     | —          |
@@ -754,7 +754,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rift Herald                          | unit        | Deathknell                              | —                    | No     | —          |
 | Right of Conquest                    | spell       | —                                       | —                    | No     | —          |
 | Riposte                              | spell       | Reaction                                | —                    | No     | —          |
-| Ripper's Bay                         | battlefield | —                                       | —                    | No     | —          |
+| Ripper's Bay                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Riptide Rex                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Risen Altar                          | battlefield | Empower                                 | —                    | No     | —          |
 | Riven - Shattered                    | unit        | Weaponmaster                            | —                    | No     | —          |
@@ -801,7 +801,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sett - Kingpin                       | unit        | Tank                                    | —                    | No     | —          |
 | Sett - The Boss                      | legend      | —                                       | —                    | No     | —          |
 | Shadow                               | unit        | —                                       | —                    | Yes    | Pass       |
-| Shadow Assassin                      | unit        | —                                       | —                    | No     | —          |
+| Shadow Assassin                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow Dash                          | spell       | Flow                                    | —                    | No     | —          |
 | Shadow Fiend                         | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Shadow Order Disciple                | unit        | —                                       | —                    | Yes    | Pass       |
@@ -964,7 +964,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Unyielding Spirit                    | spell       | Reaction                                | —                    | No     | —          |
 | Up from the Deep                     | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Upstage Comedy                       | spell       | Repeat                                  | —                    | Yes    | Pass       |
-| Valley of Idols                      | battlefield | —                                       | —                    | No     | —          |
+| Valley of Idols                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Vanguard Armory                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Vanguard Attendant                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Vanguard Captain                     | unit        | Legion                                  | —                    | Yes    | Pass       |
@@ -1033,7 +1033,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Zaun Warrens                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Zaunite Bouncer                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Zed - From the Shadows               | unit        | —                                       | —                    | No     | —          |
-| Zed - Master of Shadows              | legend      | —                                       | —                    | No     | —          |
+| Zed - Master of Shadows              | legend      | —                                       | —                    | Yes    | Pass       |
 | Zed - Without a Sound                | unit        | —                                       | —                    | No     | —          |
 | Zenith Blade                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Zephyr Sage                          | unit        | Shield                                  | —                    | Yes    | Pass       |

@@ -26,8 +26,8 @@ const LOT = [
   "Death Mark",
 ];
 
-/** Cards blocked by engine gaps (issue #425). */
-const EXCLUDED = [
+/** Cards that were blocked by engine gaps and shipped with issue #425. */
+const UNBLOCKED_BY_425 = [
   "Abandoned Hall",
   "Ripper's Bay",
   "Valley of Idols",
@@ -56,10 +56,10 @@ describe("UNL+VEN/fury+chaos+colorless lot 1 (#330): registry and rules support"
     }
   });
 
-  it("leaves the cards blocked by engine gaps out until the engine issue is done", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+  it("registers the cards unblocked by issue #425 and marks them Trainer-ready", () => {
+    for (const name of UNBLOCKED_BY_425) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 

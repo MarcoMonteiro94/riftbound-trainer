@@ -1375,12 +1375,14 @@ export type GameEvent =
     }
   /** 417: `count` cards of `seat` went to the bottom of their decks (ids hidden there). */
   | { readonly kind: "recycled"; readonly seat: Seat; readonly count: number }
-  /** 428: `card` went to its owner's Banishment as `banishedId` (124). */
+  /** 428: `card` went to its owner's Banishment as `banishedId` (124); `by` caused it. */
   | {
       readonly kind: "banished";
       readonly card: CardInstanceId;
       readonly owner: Seat;
       readonly banishedId: CardInstanceId;
+      /** The player whose effect or cost caused the Banishment. */
+      readonly by: Seat;
     }
   /** `card` returned to its owner's hand as `handId` (124). */
   | {

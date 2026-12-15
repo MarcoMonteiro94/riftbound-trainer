@@ -529,6 +529,15 @@ import { BRUTAL_HUNTER } from "./brutal-hunter";
 import { FRETFUL_FELINE } from "./fretful-feline";
 import { JAGGED_CUTLASS } from "./jagged-cutlass";
 
+import { ABANDONED_HALL } from "./abandoned-hall";
+import { RIPPERS_BAY } from "./rippers-bay";
+import { VALLEY_OF_IDOLS } from "./valley-of-idols";
+import { AKALI_DEADLY_WEAPON } from "./akali-deadly-weapon";
+import { FORSAKEN_BACCAI } from "./forsaken-baccai";
+import { OASIS_RAIDER } from "./oasis-raider";
+import { SHADOW_ASSASSIN } from "./shadow-assassin";
+import { ZED_MASTER_OF_SHADOWS } from "./zed-master-of-shadows";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -1054,4 +1063,12 @@ export const CARD_SCRIPT_MODULES = [
   BRUTAL_HUNTER,
   FRETFUL_FELINE,
   JAGGED_CUTLASS,
+  ABANDONED_HALL,
+  RIPPERS_BAY,
+  VALLEY_OF_IDOLS,
+  AKALI_DEADLY_WEAPON,
+  FORSAKEN_BACCAI,
+  OASIS_RAIDER,
+  SHADOW_ASSASSIN,
+  ZED_MASTER_OF_SHADOWS,
 ];

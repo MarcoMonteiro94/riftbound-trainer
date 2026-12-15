@@ -16,8 +16,10 @@ const cardTypeSchema = z.enum([...CARD_TYPES, "ability"]);
 const filterFields = () => ({
   type: z.union([cardTypeSchema, z.array(cardTypeSchema).min(1)]).optional(),
   controller: z.enum(["friendly", "enemy"]).optional(),
+  owner: z.enum(["friendly", "enemy"]).optional(),
   location: z.enum(["here", "hereBattlefield", "battlefield", "base"]).optional(),
   atEventBattlefield: z.literal(true).optional(),
+  atEventLocation: z.enum(["from", "to", "either"]).optional(),
   at: boundRefSchema.optional(),
   atLocationOf: boundRefSchema.optional(),
   zone: z.enum(FILTER_ZONES).optional(),
@@ -32,6 +34,7 @@ const filterFields = () => ({
   mighty: z.boolean().optional(),
   cost: numberComparisonSchema.optional(),
   powerCost: numberComparisonSchema.optional(),
+  sameName: z.literal(true).optional(),
   costAtMostBound: boundRefSchema.optional(),
   powerCostAtMostBound: boundRefSchema.optional(),
   costBelowPoints: z.enum(["you", "opponent"]).optional(),
