@@ -992,7 +992,7 @@ export interface PendingTrigger {
    * [Show Off] picked (`showedOff`, 832.1.c.1) and the objects paid for its
    * additional costs (356.2).
    */
-  readonly bindings?: Readonly<Record<string, readonly CardInstanceId[]>>;
+  readonly bindings?: Readonly<Record<string, BoundValue>>;
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
   readonly paidAdditional?: readonly string[];
   /** A Delayed Trigger (391.2): what it runs, since no printed ability names it. */

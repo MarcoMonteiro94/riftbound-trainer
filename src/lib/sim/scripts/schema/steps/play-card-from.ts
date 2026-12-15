@@ -10,6 +10,7 @@ import { boundRefSchema, nameSchema } from "../primitives";
 const whoSchema = z.union([
   z.enum(["you", "opponent", "eventPlayer"]),
   z.strictObject({ ownerOf: boundRefSchema }),
+  z.strictObject({ boundPlayer: boundRefSchema }),
 ]);
 
 const poolCostSchema = z.strictObject({
@@ -23,6 +24,8 @@ const locationSchema = z.union([
     kind: z.literal("battlefield"),
     controller: z.enum(["friendly", "enemy"]).optional(),
     battlefield: nameSchema.transform(cardInstanceId).optional(),
+    at: boundRefSchema.optional(),
+    force: z.literal(true).optional(),
   }),
 ]);
 
@@ -55,6 +58,7 @@ export const playCardFromStepSchema = z.strictObject({
   kind: z.literal("playCardFrom"),
   from: z.enum(["hand", "trash", "banishment", "mainDeck"]),
   who: whoSchema.optional(),
+  actor: whoSchema.optional(),
   filter: objectFilterSchema.optional(),
   cost: costSchema.optional(),
   location: locationSchema.optional(),

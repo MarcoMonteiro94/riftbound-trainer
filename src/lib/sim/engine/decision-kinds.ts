@@ -528,6 +528,24 @@ export const chooseCostComponent: DecisionKind<string> = Object.freeze<DecisionK
 });
 
 /* ---------------------------------------------------------------- */
+/*  choosePlayer (355.7, 740.1)                                     */
+/* ---------------------------------------------------------------- */
+
+/** Choose one of the players in `options`; the answer is that player's seat. */
+export const choosePlayer: DecisionKind<Seat> = Object.freeze<DecisionKind<Seat>>({
+  answerSchema: z.enum(["p1", "p2"]),
+  validate: (decision) => {
+    stringOptions(decision);
+    if (!decision.options.every((option) => option === "p1" || option === "p2")) {
+      throw new InternalEngineError("choosePlayer options are player seats");
+    }
+  },
+  isLegal: (_state, decision, answer) => decision.options.includes(answer),
+  candidates: (_state, decision) => stringOptions(decision) as Seat[],
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
 /*  chooseLocation (421)                                            */
 /* ---------------------------------------------------------------- */
 
@@ -581,6 +599,7 @@ export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.
   distribute: distribute as DecisionKind,
   chooseLocation: chooseLocation as DecisionKind,
   chooseCostComponent: chooseCostComponent as DecisionKind,
+  choosePlayer: choosePlayer as DecisionKind,
 });
 
 /** A request of one of the F3 kinds, as the DSL executor makes it. */
@@ -632,7 +651,8 @@ export type DecisionRequest =
       readonly minEach: number;
     }
   | { readonly kind: "chooseLocation"; readonly options: readonly string[] }
-  | { readonly kind: "chooseCostComponent" };
+  | { readonly kind: "chooseCostComponent" }
+  | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] };
 
 function optionsAndParams(request: DecisionRequest): {
   options: DecisionOption[];
@@ -703,6 +723,8 @@ function optionsAndParams(request: DecisionRequest): {
       return { options: [...request.options], params: {} };
     case "chooseCostComponent":
       return { options: ["Energy", "Power"], params: {} };
+    case "choosePlayer":
+      return { options: [...request.options], params: {} };
   }
 }
 

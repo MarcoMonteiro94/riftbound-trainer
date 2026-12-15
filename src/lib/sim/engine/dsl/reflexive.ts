@@ -61,7 +61,9 @@ function carriedFrame(
   const own = new Set(targetSpecsOf(program, modes).map((spec) => spec.bind));
   const bindings: Record<string, BoundValue> = {};
   for (const [name, value] of Object.entries(known)) {
-    if (!own.has(name)) bindings[name] = typeof value === "number" ? value : [...value];
+    if (!own.has(name)) {
+      bindings[name] = typeof value === "number" || typeof value === "string" ? value : [...value];
+    }
   }
   return {
     source,

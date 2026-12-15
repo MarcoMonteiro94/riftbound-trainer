@@ -370,7 +370,7 @@ function delayedTargetsOf(
   }
   if ("bound" in affects) {
     const value = instance.bindings[affects.bound];
-    if (value === undefined || typeof value === "number") {
+    if (value === undefined || typeof value === "number" || typeof value === "string") {
       throw new InternalEngineError(
         `Delayed ${instance.id}: ${affects.bound} is not bound to objects`,
       );

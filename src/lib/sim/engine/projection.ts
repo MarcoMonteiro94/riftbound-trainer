@@ -137,10 +137,13 @@ function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
     push(owner, owner, "runeDeck", player.runeDeck);
     if (owner !== viewer) push(owner, owner, "hand", player.hand);
   }
+  const seesFacedown = state.effects.some(
+    (effect) => effect.op.kind === "seeFacedown" && effect.target === viewer,
+  );
   state.battlefields.forEach((bf, index) => {
     if (bf.facedown === null) return;
     const card = state.cards[bf.facedown];
-    if (!card || card.controller === viewer) return;
+    if (!card || card.controller === viewer || seesFacedown) return;
     push(card.owner, card.controller, `facedown.${index}`, [bf.facedown]);
   });
   return zones;

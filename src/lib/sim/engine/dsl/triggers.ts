@@ -721,6 +721,7 @@ function playBindings(
   );
   const shown: Record<string, readonly CardInstanceId[]> = { ...defaults };
   for (const [name, value] of Object.entries(frame?.bindings ?? {})) {
+    if (typeof value === "string") continue;
     if (name.startsWith(SHOW_OFF_BINDING) && typeof value === "number") continue;
     if (Array.isArray(value)) shown[name] = value;
   }
@@ -930,9 +931,10 @@ export function collectTriggers(
           // "one or more": the same batch trigger already fired; add the subjects for "it".
           if (subjects.length > 0 && readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)) {
             const previous = found[batches.get(batchKey!)!]!;
-            const prior = previous.bindings?.[TRIGGER_SUBJECT_BINDING] ?? [];
+            const raw = previous.bindings?.[TRIGGER_SUBJECT_BINDING];
+            const prior = Array.isArray(raw) ? (raw as readonly CardInstanceId[]) : [];
             (previous as { bindings?: Record<string, readonly CardInstanceId[]> }).bindings = {
-              ...previous.bindings,
+              ...(previous.bindings as Record<string, readonly CardInstanceId[]> | undefined),
               [TRIGGER_SUBJECT_BINDING]: [...prior, ...subjects],
             };
           }

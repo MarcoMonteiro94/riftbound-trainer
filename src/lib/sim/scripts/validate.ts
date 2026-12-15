@@ -95,6 +95,8 @@ class Checker {
       }
       if (key === "bound" && typeof child === "string") {
         if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
+      } else if (key === "boundPlayer" && typeof child === "string") {
+        if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
       } else if (key === "boundLocation" && typeof child === "string") {
         if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
       } else {

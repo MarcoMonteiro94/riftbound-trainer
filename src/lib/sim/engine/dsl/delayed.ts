@@ -118,7 +118,9 @@ export function linkedObjects(
 function boundIds(env: Parameters<StepHandler["run"]>[2], ref: BoundRef): CardInstanceId[] {
   const value = env.evalCtx.bindings[ref.bound];
   if (value === undefined) throw new InternalEngineError(`${ref.bound} is not bound`);
-  if (typeof value === "number") throw new InternalEngineError(`${ref.bound} is a number`);
+  if (typeof value === "number" || typeof value === "string") {
+    throw new InternalEngineError(`${ref.bound} is not a set of objects`);
+  }
   return [...value];
 }
 
@@ -186,7 +188,7 @@ const createDelayed: StepHandler<CreateDelayedStep> = {
     const endsAfterTurn = turnWindowEnd(state, window.duration, controller);
     const bindings: Record<string, BoundValue> = {};
     for (const [name, value] of Object.entries(env.evalCtx.bindings)) {
-      bindings[name] = typeof value === "number" ? value : [...value];
+      bindings[name] = typeof value === "number" || typeof value === "string" ? value : [...value];
     }
     const instance: DelayedInstance = {
       id: `dl${state.nextInstance}`,

@@ -40,8 +40,8 @@ import type { Amount, BoundRef, NumberComparison } from "./amount";
 import type { Condition, PlayerExpr, Whose } from "./condition";
 import type { FilterZone, ObjectFilter } from "./filter";
 
-/** What a step bound with `bind: name`: a set of objects or a number. */
-export type BoundValue = readonly CardInstanceId[] | number;
+/** What a step bound with `bind: name`: a set of objects, a number or a Seat. */
+export type BoundValue = readonly CardInstanceId[] | number | Seat;
 
 /** Who is asking, and what earlier steps bound. */
 export interface EvalContext {
@@ -101,8 +101,8 @@ function bound(ctx: EvalContext, ref: BoundRef): BoundValue {
 
 function boundObjects(ctx: EvalContext, ref: BoundRef): readonly CardInstanceId[] {
   const value = bound(ctx, ref);
-  if (typeof value === "number") {
-    throw new InternalEngineError(`"${ref.bound}" is a number, not a set of objects`);
+  if (typeof value === "number" || typeof value === "string") {
+    throw new InternalEngineError(`"${ref.bound}" is not a set of objects`);
   }
   return value;
 }
@@ -323,7 +323,9 @@ function boundCost(
   attribute: "energy" | "power",
 ): number {
   const value = bound(ctx, ref);
-  if (typeof value === "number") throw new InternalEngineError(`"${ref.bound}" is a number`);
+  if (typeof value === "number" || typeof value === "string") {
+    throw new InternalEngineError(`"${ref.bound}" is not a set of objects`);
+  }
   for (const id of value) {
     if (!Object.hasOwn(state.cards, id)) continue;
     const cost = costOfCard(id, state, ctx.defs);
@@ -658,9 +660,16 @@ export function seatOfPlayer(
     return ctx.eventPlayer;
   }
   if (ref === "you" || ref === "opponent") return seatOf(ctx, ref);
+  if ("boundPlayer" in ref) {
+    const value = bound(ctx, ref.boundPlayer);
+    if (value !== "p1" && value !== "p2") {
+      throw new InternalEngineError(`"${ref.boundPlayer.bound}" is not bound to a player`);
+    }
+    return value;
+  }
   const value = bound(ctx, ref.ownerOf);
-  if (typeof value === "number") {
-    throw new InternalEngineError(`"${ref.ownerOf.bound}" is a number, not a set of objects`);
+  if (typeof value === "number" || typeof value === "string") {
+    throw new InternalEngineError(`"${ref.ownerOf.bound}" is not a set of objects`);
   }
   for (const id of value) {
     const instance = instanceOf(state, id);
@@ -729,7 +738,8 @@ export function evaluateCondition(
     case "dealtLethal": {
       // `dealtLethal` is a binding of the units a Deal dealt lethal damage to (#148).
       const value = bound(ctx, condition);
-      return typeof value === "number" ? value !== 0 : value.length > 0;
+      if (typeof value === "number") return value !== 0;
+      return typeof value === "string" || value.length > 0;
     }
     case "handSize":
       return compare(state.players[seatOf(ctx, condition.whose)].hand.length, condition.compare);
@@ -743,8 +753,8 @@ export function evaluateCondition(
       return ctx.source !== null && state.cards[ctx.source]?.empowered === true;
     case "boundEmpowered": {
       const value = bound(ctx, condition);
-      if (typeof value === "number") {
-        throw new InternalEngineError(`"${condition.bound}" is a number, not a set of objects`);
+      if (typeof value === "number" || typeof value === "string") {
+        throw new InternalEngineError(`"${condition.bound}" is not a set of objects`);
       }
       return value.some((id) => state.cards[id]?.empowered === true);
     }
@@ -814,5 +824,8 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
     return state.finalizedThisTurn[seat].length;
   }
   const value = bound(ctx, amount);
+  if (typeof value === "string") {
+    throw new InternalEngineError(`"${amount.bound}" is a player, not an amount`);
+  }
   return typeof value === "number" ? value : value.length;
 }

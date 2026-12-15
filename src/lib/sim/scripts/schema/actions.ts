@@ -7,6 +7,7 @@ import { DELAYED_STEP_SCHEMAS } from "./steps/delayed";
 import { RESOURCE_STEP_SCHEMAS } from "./steps/resources";
 import { STATUS_STEP_SCHEMAS } from "./steps/status";
 import { ZONE_STEP_SCHEMAS } from "./steps/zones";
+import { HIDDEN_STEP_SCHEMAS } from "./steps/hidden";
 import { TARGET_STEP_SCHEMAS } from "./steps/targets";
 import { TOKEN_STEP_SCHEMAS } from "./steps/tokens";
 import { TURN_STEP_SCHEMAS } from "./steps/turns";
@@ -22,6 +23,7 @@ const attachmentRef = z.union([z.literal("self"), boundRefSchema]);
 export const ACTION_STEP_SCHEMAS = [
   ...STATUS_STEP_SCHEMAS,
   ...ZONE_STEP_SCHEMAS,
+  ...HIDDEN_STEP_SCHEMAS,
   ...TARGET_STEP_SCHEMAS,
   ...RESOURCE_STEP_SCHEMAS,
   ...CHAIN_STEP_SCHEMAS,

@@ -59,9 +59,11 @@ export interface DrawStep {
 export interface DiscardStep {
   readonly kind: "discard";
   readonly who?: PlayerExpr;
-  readonly amount: Amount;
+  readonly amount?: Amount;
   readonly filter?: ObjectFilter;
   readonly random?: boolean;
+  /** Discard exactly these cards (chosen by an earlier step, 355.7) instead of choosing by amount. */
+  readonly target?: ObjectRef;
   /** The discarded cards, by their new ids in the trash. */
   readonly bind?: string;
 }
@@ -200,7 +202,9 @@ function selected(state: GameState, target: ObjectRef, env: StepEnv): CardInstan
   if ("bound" in target) {
     const value = env.evalCtx.bindings[target.bound];
     if (value === undefined) throw new InternalEngineError(`${target.bound} is not bound`);
-    if (typeof value === "number") throw new InternalEngineError(`${target.bound} is a number`);
+    if (typeof value === "number" || typeof value === "string") {
+      throw new InternalEngineError(`${target.bound} is not bound to objects`);
+    }
     return value.filter((id) => Object.hasOwn(state.cards, id));
   }
   return objectsMatching(state, target as ObjectFilter, env.evalCtx);
@@ -306,6 +310,18 @@ function discardCards(
 
 const discard: StepHandler<DiscardStep> = {
   run: (draft, step, env) => {
+    if (step.target !== undefined) {
+      const cards = selected(draft as GameState, step.target, env);
+      const seat =
+        step.who !== undefined
+          ? seatOf(draft as GameState, env, step.who)
+          : (draft.cards[cards[0]!]?.owner ?? env.frame.controller);
+      const hand = draft.players[seat].hand;
+      const inHand = cards.filter((id) => hand.includes(id));
+      if (inHand.length === 0) return done([]);
+      return discardCards(draft, seat, inHand, false, env);
+    }
+    if (step.amount === undefined) throw new InternalEngineError("discard needs an amount");
     const seat = seatOf(draft as GameState, env, step.who);
     const hand = draft.players[seat].hand;
     const options =
@@ -488,6 +504,9 @@ const reveal: StepHandler<RevealStep> = {
       shown.push(
         ...executed.filter(({ event }) => event.kind === "reveal").flatMap(({ cards }) => cards),
       );
+    }
+    if (shown.length > 0) {
+      for (const viewer of ["p1", "p2"] as const) markSeen(draft, shown, viewer);
     }
     // Keep a single Reveal log entry for consecutive cards revealed by this action.
     const combined: GameEvent[] = [];

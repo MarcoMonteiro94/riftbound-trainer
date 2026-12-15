@@ -22,6 +22,7 @@ export * from "./interpreter";
 export * from "./steps/status";
 export * from "./steps/board";
 export * from "./steps/zones";
+export * from "./steps/hidden";
 export * from "./triggers";
 export * from "./keyword-triggers";
 export * from "./object-costs";
