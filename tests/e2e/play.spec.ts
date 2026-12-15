@@ -5,11 +5,11 @@ const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("/play is reachable from the header and shows the mode cards", async ({ page }) => {
+test("/play is reachable from the shell and shows the mode cards", async ({ page }) => {
   await page.goto("/");
   const scope = isMobile(page)
     ? page.getByTestId("mobile-tab-bar")
-    : page.getByTestId("site-header");
+    : page.getByTestId("site-sidebar");
   await scope.getByRole("link", { name: "Play", exact: true }).click();
   await expect(page).toHaveURL(/\/play$/);
   await expect(page.getByRole("heading", { level: 1, name: "Choose your mode" })).toBeVisible();

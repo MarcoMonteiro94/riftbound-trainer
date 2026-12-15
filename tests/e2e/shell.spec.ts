@@ -221,6 +221,7 @@ test("shell text meets AA contrast in dark and light", async ({ page }) => {
   await check();
   await page.getByTestId("theme-toggle").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.waitForTimeout(250);
   await check();
 });
 
