@@ -31,8 +31,8 @@ import type { CardInstanceId, DecisionValue, GameEvent, GameState, Seat } from "
 import { cardInstanceId } from "../../types";
 import { moveCard } from "../../zones";
 import type { Amount } from "../amount";
-import type { Whose } from "../condition";
-import { evaluateAmount, objectsMatching, type EvalContext } from "../evaluate";
+import type { PlayerExpr } from "../condition";
+import { evaluateAmount, objectsMatching, seatOfPlayer, type EvalContext } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import type { ObjectRef } from "./status";
@@ -44,8 +44,8 @@ import type { ObjectRef } from "./status";
 /** 414: `who` draws `amount` cards from the top of their Main Deck (414.1.a). */
 export interface DrawStep {
   readonly kind: "draw";
-  /** Relative to the effect's controller; "you" by default. */
-  readonly who?: Whose;
+  /** Relative to the effect's controller, or the owner of a bound object; "you" by default. */
+  readonly who?: PlayerExpr;
   readonly amount: Amount;
   /** The drawn cards, by their ids in hand. */
   readonly bind?: string;
@@ -58,7 +58,7 @@ export interface DrawStep {
  */
 export interface DiscardStep {
   readonly kind: "discard";
-  readonly who?: Whose;
+  readonly who?: PlayerExpr;
   readonly amount: Amount;
   readonly filter?: ObjectFilter;
   readonly random?: boolean;
@@ -105,7 +105,7 @@ export interface ReturnToHandStep {
  */
 export interface RevealStep {
   readonly kind: "reveal";
-  readonly who?: Whose;
+  readonly who?: PlayerExpr;
   readonly amount?: Amount;
   readonly target?: ObjectRef;
   readonly bind?: string;
@@ -118,7 +118,7 @@ export interface RevealStep {
  */
 export interface LookStep {
   readonly kind: "look";
-  readonly who?: Whose;
+  readonly who?: PlayerExpr;
   readonly amount: Amount;
   readonly bind?: string;
 }
@@ -141,7 +141,7 @@ export interface PredictStep {
  */
 export interface BurnStep {
   readonly kind: "burn";
-  readonly who?: Whose;
+  readonly who?: PlayerExpr;
   readonly amount: Amount;
   /** The burned cards, by their ids in the trash. */
   readonly bind?: string;
@@ -165,9 +165,8 @@ declare module "../step" {
 /*  Helpers                                                         */
 /* ---------------------------------------------------------------- */
 
-function seatOf(env: StepEnv, who: Whose = "you"): Seat {
-  const you = env.frame.controller;
-  return who === "you" ? you : you === "p1" ? "p2" : "p1";
+function seatOf(state: GameState, env: StepEnv, who: PlayerExpr = "you"): Seat {
+  return seatOfPlayer(state, env.evalCtx, who, env.ctx.events);
 }
 
 /** A whole number of cards, at least 0: "any" is every card available. */
@@ -257,7 +256,7 @@ function selectThen(
 
 const draw: StepHandler<DrawStep> = {
   run: (draft, step, env) => {
-    const seat = seatOf(env, step.who);
+    const seat = seatOf(draft as GameState, env, step.who);
     const count = countOf(draft as GameState, step.amount, env.evalCtx, 0);
     const events: GameEvent[] = [];
     const cards = drawCards(draft, seat, count, env.ctx.rules, events);
@@ -269,7 +268,7 @@ const draw: StepHandler<DrawStep> = {
 
 const burn: StepHandler<BurnStep> = {
   run: (draft, step, env) => {
-    const seat = seatOf(env, step.who);
+    const seat = seatOf(draft as GameState, env, step.who);
     const count = countOf(draft as GameState, step.amount, env.evalCtx, 0);
     if (count <= 0) return done([]);
     const events: GameEvent[] = [];
@@ -307,7 +306,7 @@ function discardCards(
 
 const discard: StepHandler<DiscardStep> = {
   run: (draft, step, env) => {
-    const seat = seatOf(env, step.who);
+    const seat = seatOf(draft as GameState, env, step.who);
     const hand = draft.players[seat].hand;
     const options =
       step.filter === undefined
@@ -331,7 +330,7 @@ const discard: StepHandler<DiscardStep> = {
     return { ask: { kind: "chooseObjects", options, min, max }, seat };
   },
   resume: (draft, step, answer, env) =>
-    discardCards(draft, seatOf(env, step.who), ids(answer), false, env),
+    discardCards(draft, seatOf(draft as GameState, env, step.who), ids(answer), false, env),
 };
 
 /* ---------------------------------------------------------------- */
@@ -455,8 +454,8 @@ const returnToHand: StepHandler<ReturnToHandStep> = {
 /* ---------------------------------------------------------------- */
 
 /** The top `amount` cards of `who`'s Main Deck. */
-function topOf(draft: Draft<GameState>, step: { who?: Whose; amount: Amount }, env: StepEnv) {
-  const seat = seatOf(env, step.who);
+function topOf(draft: Draft<GameState>, step: { who?: PlayerExpr; amount: Amount }, env: StepEnv) {
+  const seat = seatOf(draft as GameState, env, step.who);
   const deck = draft.players[seat].mainDeck;
   const count = countOf(draft as GameState, step.amount, env.evalCtx, deck.length);
   return { seat, cards: deck.slice(0, count) as CardInstanceId[] };

@@ -26,7 +26,8 @@ import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } fro
 import { chooseModes, resumeTriggerModes, TRIGGER_MODES_CONTINUATION } from "./dsl/modes";
 import { REFLEXIVE_CONTINUATIONS } from "./dsl/reflexive";
 import { withPoolCosts } from "./dsl/steps/resources";
-import { withSpendBuffCosts, withXpCosts } from "./dsl/steps/status";
+import { withObjectCosts } from "./dsl/object-costs";
+import { withXpCosts } from "./dsl/steps/status";
 import { costModifiersHook, withExhaustSelfCosts, withKillSelfCosts } from "./costs";
 import { TRIGGER_CONTINUATIONS } from "./dsl/triggers";
 import type { DeathHook } from "./damage";
@@ -112,7 +113,7 @@ export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
  * Energy and Power from the Rune Pool (131), "any amount of Energy" included
  * (204.3).
  */
-export const DEFAULT_COST_PAYER: CostPayer = withSpendBuffCosts(
+export const DEFAULT_COST_PAYER: CostPayer = withObjectCosts(
   withExhaustSelfCosts(withKillSelfCosts(withXpCosts(withPoolCosts(FREE_COSTS_ONLY)))),
 );
 

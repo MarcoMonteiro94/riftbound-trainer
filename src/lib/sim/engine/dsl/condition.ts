@@ -3,11 +3,14 @@
  * I'm at a battlefield", "if it's your turn").
  */
 
-import type { NumberComparison } from "./amount";
+import type { BoundRef, NumberComparison } from "./amount";
 import type { ObjectFilter } from "./filter";
 
 /** A player relative to the source's controller. */
 export type Whose = "you" | "opponent";
+
+/** A player a step acts for: relative to the controller, or the owner of a bound object. */
+export type PlayerExpr = Whose | { readonly ownerOf: BoundRef };
 
 export type Condition =
   | { readonly kind: "all"; readonly conditions: readonly Condition[] }
@@ -35,6 +38,11 @@ export type Condition =
    * this turn (429), counted from the start of the turn.
    */
   | { readonly kind: "unitDiedThisTurn"; readonly whose: Whose }
+  /**
+   * "…attacks a battlefield you control": the controller of the battlefield
+   * the triggering event names (a Combat, a Score) is `whose`.
+   */
+  | { readonly kind: "controlEventBattlefield"; readonly whose: Whose }
   | { readonly kind: "xp"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A previous step bound `name` to something non-empty / non-zero. */
   | { readonly kind: "bound"; readonly bound: string }

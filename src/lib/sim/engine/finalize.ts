@@ -308,12 +308,19 @@ function answers(
     );
   }
   if (request.kind !== "chooseObjects") return false;
+  const withinMight =
+    request.totalMight === undefined ||
+    (ids as string[]).reduce((sum, id) => {
+      const index = request.options.indexOf(id);
+      return sum + (index < 0 ? 0 : (request.totalMight!.mights[index] ?? 0));
+    }, 0) <= request.totalMight.max;
   return (
     strings &&
     ids.length >= request.min &&
     ids.length <= request.max &&
     new Set(ids).size === ids.length &&
     ids.every((id) => request.options.includes(id as string)) &&
+    withinMight &&
     // [Show Off], 832.1.c: "with different names".
     (request.distinctNames !== true || haveDistinctNames(state, defs, ids as string[]))
   );

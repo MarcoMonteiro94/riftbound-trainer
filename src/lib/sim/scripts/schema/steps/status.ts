@@ -40,7 +40,10 @@ const signedAmountSchema = z.union([
   z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
 ]);
 
-const whoseSchema = z.enum(["you", "opponent"]);
+const whoseSchema = z.union([
+  z.enum(["you", "opponent"]),
+  z.strictObject({ ownerOf: boundRefSchema }),
+]);
 const counterTypeSchema = nameSchema;
 const bind = nameSchema.optional();
 

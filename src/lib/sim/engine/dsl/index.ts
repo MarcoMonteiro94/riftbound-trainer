@@ -24,6 +24,7 @@ export * from "./steps/board";
 export * from "./steps/zones";
 export * from "./triggers";
 export * from "./keyword-triggers";
+export * from "./object-costs";
 export * from "./targets";
 export * from "./modes";
 export * from "./reflexive";

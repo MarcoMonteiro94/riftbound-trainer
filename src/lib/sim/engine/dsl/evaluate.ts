@@ -30,13 +30,14 @@ import {
   type CardInstance,
   type CardInstanceId,
   type CardType,
+  type GameEvent,
   type GameState,
   type Location,
   type Seat,
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
 import type { Amount, BoundRef, NumberComparison } from "./amount";
-import type { Condition, Whose } from "./condition";
+import type { Condition, PlayerExpr, Whose } from "./condition";
 import type { FilterZone, ObjectFilter } from "./filter";
 
 /** What a step bound with `bind: name`: a set of objects or a number. */
@@ -191,6 +192,15 @@ function mightOf(
   return def.might ?? 0;
 }
 
+/** 710–711: the Might `id` reads now (effective on the board, printed elsewhere), 0 when absent. */
+export function mightOfObject(state: GameState, ctx: EvalContext, id: CardInstanceId): number {
+  const instance = instanceOf(state, id);
+  if (!instance) return 0;
+  const def = defOf(ctx, instance);
+  if (def.type !== "unit") return 0;
+  return mightOf(state, ctx, id, def, locateCard(state, id));
+}
+
 /* ---------------------------------------------------------------- */
 /*  Filters                                                         */
 /* ---------------------------------------------------------------- */
@@ -256,6 +266,7 @@ function abilityMatches(
     filter.powerCost !== undefined ||
     filter.exhausted !== undefined ||
     filter.damaged !== undefined ||
+    filter.token === true ||
     filter.battlefieldStatus !== undefined ||
     filter.domain !== undefined ||
     filter.inCombat !== undefined ||
@@ -392,6 +403,7 @@ export function matchesFilter(
     if (def.type !== "unit") return false;
     if (instance.damage > 0 !== filter.damaged) return false;
   }
+  if (filter.token !== undefined && (instance.token === true) !== filter.token) return false;
 
   if (filter.battlefieldStatus !== undefined) {
     if (where?.zone !== "battlefieldCard") return false;
@@ -480,6 +492,44 @@ function seatOf(ctx: EvalContext, whose: Whose): Seat {
   return whose === "you" ? ctx.controller : opponentOf(ctx.controller);
 }
 
+/**
+ * The seat a step's player expression names: "you"/"opponent" relative to the
+ * effect's controller, or the owner of a bound object. A bound object that
+ * already left its zone (returned to hand, banned, killed…) is looked up in
+ * `events`, which keep its owner.
+ */
+export function seatOfPlayer(
+  state: GameState,
+  ctx: EvalContext,
+  ref: PlayerExpr,
+  events?: readonly GameEvent[],
+): Seat {
+  if (ref === "you" || ref === "opponent") return seatOf(ctx, ref);
+  const value = bound(ctx, ref.ownerOf);
+  if (typeof value === "number") {
+    throw new InternalEngineError(`"${ref.ownerOf.bound}" is a number, not a set of objects`);
+  }
+  for (const id of value) {
+    const instance = instanceOf(state, id);
+    if (instance) return instance.owner;
+  }
+  if (events !== undefined) {
+    for (let i = events.length - 1; i >= 0; i -= 1) {
+      const event = events[i]!;
+      const card =
+        "card" in event && typeof event.card === "string"
+          ? event.card
+          : "unit" in event && typeof event.unit === "string"
+            ? event.unit
+            : null;
+      if (card === null || !value.includes(card as CardInstanceId)) continue;
+      if ("owner" in event && (event.owner === "p1" || event.owner === "p2")) return event.owner;
+      if ("seat" in event && (event.seat === "p1" || event.seat === "p2")) return event.seat;
+    }
+  }
+  throw new InternalEngineError(`No bound object to read the owner of "${ref.ownerOf.bound}"`);
+}
+
 /** Whether `condition` holds now (364.3, 359.3.f.2). */
 export function evaluateCondition(
   state: GameState,
@@ -519,6 +569,12 @@ export function evaluateCondition(
       return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;
     case "unitDiedThisTurn":
       return state.unitDeathsThisTurn[seatOf(ctx, condition.whose)] > 0;
+    case "controlEventBattlefield": {
+      const id = ctx.eventBattlefield;
+      if (id === undefined) return false;
+      const battlefield = state.battlefields.find((candidate) => candidate.card === id);
+      return battlefield?.controller === seatOf(ctx, condition.whose);
+    }
     case "xp":
       return compare(state.players[seatOf(ctx, condition.whose)].xp ?? 0, condition.compare);
     case "youPlayedAnotherCardThisTurn":

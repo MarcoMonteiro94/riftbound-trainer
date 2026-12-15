@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 122             | 122           |
+| unit        | 468   | 126             | 126           |
 | gear        | 107   | 28              | 28            |
-| spell       | 233   | 68              | 68            |
+| spell       | 233   | 70              | 70            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 13              | 13            |
-| legend      | 49    | 12              | 12            |
+| legend      | 49    | 13              | 13            |
 
 ## Registered steps
 
@@ -117,7 +117,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Against the Odds                     | spell       | Reaction                                | —                    | No     | —          |
 | Ahri - Alluring                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Ahri - Inquisitive                   | unit        | —                                       | —                    | Yes    | Pass       |
-| Ahri - Nine-Tailed Fox               | legend      | —                                       | —                    | No     | —          |
+| Ahri - Nine-Tailed Fox               | legend      | —                                       | —                    | Yes    | Pass       |
 | Akali - Deadly Weapon                | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Akali - Rogue Assassin               | legend      | Empower                                 | —                    | No     | —          |
 | Akali - Silent                       | unit        | —                                       | —                    | Yes    | Pass       |
@@ -334,7 +334,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Eclipse Dragon                       | unit        | Accelerate                              | —                    | No     | —          |
 | Eclipse Herald                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Edge of Night                        | gear        | Hidden, Equip                           | —                    | No     | —          |
-| Ekko - Recurrent                     | unit        | Accelerate, Deathknell                  | —                    | No     | —          |
+| Ekko - Recurrent                     | unit        | Accelerate, Deathknell                  | —                    | Yes    | Pass       |
 | Elder Dragon                         | unit        | —                                       | —                    | No     | —          |
 | Ember Monk                           | unit        | —                                       | —                    | No     | —          |
 | Eminent Benefactor                   | unit        | —                                       | —                    | No     | —          |
@@ -393,7 +393,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Forgotten Signpost                   | gear        | —                                       | —                    | No     | —          |
 | Forsaken Baccai                      | unit        | —                                       | —                    | No     | —          |
 | Fortified Position                   | battlefield | —                                       | —                    | Yes    | Pass       |
-| Fox-Fire                             | spell       | Hidden, Action                          | —                    | No     | —          |
+| Fox-Fire                             | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Fresh Beans                          | gear        | —                                       | —                    | No     | —          |
 | Fretful Feline                       | unit        | —                                       | —                    | No     | —          |
 | Friendship                           | spell       | Reaction                                | —                    | No     | —          |
@@ -413,7 +413,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Garen - Rugged                       | unit        | Assault 2, Shield 2                     | —                    | Yes    | Pass       |
 | Gearhead                             | unit        | Accelerate                              | —                    | No     | —          |
 | Gem Jammer                           | unit        | —                                       | —                    | Yes    | Pass       |
-| Gemcraft Seer                        | unit        | Vision                                  | —                    | No     | —          |
+| Gemcraft Seer                        | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Gemhand Hunter                       | unit        | Hunt, Level 6                           | —                    | No     | —          |
 | Gentle Gemdragon                     | unit        | —                                       | —                    | No     | —          |
 | Gentlemen's Duel                     | spell       | Action                                  | —                    | No     | —          |
@@ -576,7 +576,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mageseeker Investigator              | unit        | —                                       | —                    | No     | —          |
 | Mageseeker Warden                    | unit        | —                                       | —                    | No     | —          |
 | Magma Wurm                           | unit        | —                                       | —                    | Yes    | Pass       |
-| Malzahar - Fanatic                   | unit        | —                                       | —                    | No     | —          |
+| Malzahar - Fanatic                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Marai Spire                          | battlefield | —                                       | —                    | No     | —          |
 | Marching Orders                      | spell       | Action, Repeat                          | —                    | No     | —          |
 | Masa, Crashing Thunder               | unit        | —                                       | —                    | No     | —          |
@@ -742,7 +742,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Repair Specialist                    | unit        | —                                       | —                    | No     | —          |
 | Repulse                              | spell       | Reaction                                | —                    | No     | —          |
 | Resonating Strike                    | spell       | Hidden, Reaction                        | —                    | No     | —          |
-| Retreat                              | spell       | Reaction                                | —                    | No     | —          |
+| Retreat                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Revna the Lorekeeper                 | unit        | Ganking                                 | —                    | No     | —          |
 | Rhasa the Sunderer                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ribbon Dancer                        | unit        | —                                       | —                    | No     | —          |
@@ -982,7 +982,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vi - Piltover Enforcer               | legend      | —                                       | —                    | No     | —          |
 | Vicious Snapjaws                     | unit        | —                                       | —                    | No     | —          |
 | Viktor - Herald of the Arcane        | legend      | —                                       | —                    | Yes    | Pass       |
-| Viktor - Innovator                   | unit        | —                                       | —                    | No     | —          |
+| Viktor - Innovator                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Viktor - Leader                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Vilemaw                              | unit        | Ambush                                  | —                    | No     | —          |
 | Vilemaw's Lair                       | battlefield | —                                       | —                    | No     | —          |

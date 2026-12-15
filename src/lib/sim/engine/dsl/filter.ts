@@ -71,6 +71,8 @@ export interface ObjectFilter {
   readonly exhausted?: boolean;
   /** A unit with damage marked on it (`damaged: false`: none), 142.4. */
   readonly damaged?: boolean;
+  /** 420.4.a: `true` only tokens, `false` cards (not tokens). */
+  readonly token?: boolean;
   /** For battlefields only (170.11). */
   readonly battlefieldStatus?: BattlefieldStatus;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */

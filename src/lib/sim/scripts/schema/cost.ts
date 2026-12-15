@@ -7,6 +7,12 @@ import { nameSchema } from "./primitives";
 
 export const powerSymbolSchema = z.enum(POWER_SYMBOLS) satisfies z.ZodType<PowerSymbol>;
 
+/** An object cost part of a cost (kill, exhaust, recycle…). */
+const objectCostSchema = z.strictObject({
+  count: z.number().int().positive().optional(),
+  filter: z.lazy(() => objectFilterSchema),
+});
+
 export const costSchema = z.strictObject({
   energy: z.number().int().nonnegative().optional(),
   power: z.array(powerSymbolSchema).min(1).optional(),
@@ -26,20 +32,13 @@ export const costSchema = z.strictObject({
       filter: z.lazy(() => objectFilterSchema).optional(),
     })
     .optional(),
+  kill: objectCostSchema.optional(),
+  exhaust: objectCostSchema.optional(),
+  recycle: objectCostSchema.optional(),
+  returnToHand: objectCostSchema.optional(),
+  spendBuff: objectCostSchema.optional(),
   payAny: z.strictObject({ of: z.enum(["energy", "power"]), bind: nameSchema }).optional(),
-  spendBuff: z
-    .strictObject({
-      count: z.number().int().positive().optional(),
-      filter: z.lazy(() => objectFilterSchema),
-    })
-    .optional(),
 }) satisfies z.ZodType<CostExpr>;
-
-/** An object cost part of a printed additional cost (kill, exhaust, recycle…). */
-const objectCostSchema = z.strictObject({
-  count: z.number().int().positive().optional(),
-  filter: z.lazy(() => objectFilterSchema),
-});
 
 /** The cost of a printed additional cost: Energy/Power, cards, objects, XP or buffs. */
 export const additionalCostExprSchema = z

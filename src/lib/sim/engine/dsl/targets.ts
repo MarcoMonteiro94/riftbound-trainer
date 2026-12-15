@@ -47,11 +47,14 @@ import {
   type GameState,
   type Seat,
 } from "../types";
+import type { Amount } from "./amount";
 import type { Ability } from "./ability";
 import type { Condition } from "./condition";
 import {
+  evaluateAmount,
   evaluateCondition,
   matchesFilter,
+  mightOfObject,
   objectsMatching,
   isUntargetable,
   type EvalContext,
@@ -75,6 +78,11 @@ export interface ChooseStep {
   readonly bind: string;
   /** Only chooses a target when this holds as the play is made (e.g. `paidAdditional`). */
   readonly condition?: Condition;
+  /**
+   * "… with total Might N or less": the chosen objects' Might must add up to
+   * at most this amount (read when the choice is made).
+   */
+  readonly maxTotalMight?: Amount;
 }
 
 /**
@@ -295,6 +303,8 @@ export function targetRequest(
   spec: TargetSpec,
   options: readonly CardInstanceId[],
   bonus = 0,
+  state?: GameState,
+  evalCtx?: EvalContext,
 ): DecisionRequest & { readonly kind: "chooseObjects" } {
   let min: number;
   let max: number;
@@ -312,7 +322,29 @@ export function targetRequest(
     min = spec.count.exact;
     max = spec.count.exact;
   }
-  return { kind: "chooseObjects", options: [...options], min, max: Math.min(max, options.length) };
+  const base = {
+    kind: "chooseObjects" as const,
+    options: [...options],
+    min,
+    max: Math.min(max, options.length),
+  };
+  if (spec.kind !== "choose" || spec.maxTotalMight === undefined) return base;
+  if (state === undefined || evalCtx === undefined) {
+    throw new InternalEngineError("maxTotalMight needs the state to read the units' Might");
+  }
+  const maxMight = evaluateAmount(state, spec.maxTotalMight, evalCtx);
+  if (!Number.isFinite(maxMight) || !Number.isInteger(maxMight) || maxMight < 0) {
+    throw new InternalEngineError(
+      `maxTotalMight needs a whole non-negative number, not ${maxMight}`,
+    );
+  }
+  return {
+    ...base,
+    totalMight: {
+      max: maxMight,
+      mights: options.map((id) => mightOfObject(state, evalCtx, id)),
+    },
+  };
 }
 
 /** Whether `spec` cannot be satisfied with `options` (355.8, 403.3, 403.4). */
@@ -404,7 +436,13 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     const answer = env.choose(
       targetChoiceKey(spec.bind),
       item.controller,
-      targetRequest(spec, options, splitBonusOf(state, spec, item.controller, env.defs, env.rules)),
+      targetRequest(
+        spec,
+        options,
+        splitBonusOf(state, spec, item.controller, env.defs, env.rules),
+        state,
+        evalCtxOf(frame, env.defs, env.rules, known),
+      ),
     );
     if (answer === undefined) {
       awaiting = true;
@@ -479,6 +517,8 @@ export function finalizeTriggerTargets(
       spec,
       options,
       splitBonusOf(state, spec, item.controller, ctx.defs, ctx.rules),
+      state,
+      evalCtxOf(frame, ctx.defs, ctx.rules),
     );
     if (request.max === 0) {
       // "Up to" with nothing to choose: no target, and no decision (355.13).

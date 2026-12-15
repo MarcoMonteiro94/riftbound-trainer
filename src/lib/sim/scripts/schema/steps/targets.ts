@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { StepKinds, TargetCount } from "@/lib/sim/engine";
 
+import { amountSchema } from "../amount";
 import { conditionSchema } from "../condition";
 import { objectFilterSchema } from "../filter";
 import { nameSchema } from "../primitives";
@@ -27,6 +28,8 @@ export const chooseStepSchema = z.strictObject({
   count: targetCountSchema,
   bind: nameSchema,
   condition: z.lazy(() => conditionSchema).optional(),
+  /** "… with total Might N or less": a cap on the sum of the chosen units' Might. */
+  maxTotalMight: z.lazy(() => amountSchema).optional(),
 }) satisfies z.ZodType<StepKinds["choose"]>;
 
 /** 355.14: at most `total` targets (355.14.c), so `upTo` above it is a mistake. */

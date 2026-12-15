@@ -17,7 +17,10 @@ import { amountSchema } from "../amount";
 import { objectFilterSchema } from "../filter";
 import { boundRefSchema, nameSchema } from "../primitives";
 
-const whoSchema = z.enum(["you", "opponent"]);
+const whoSchema = z.union([
+  z.enum(["you", "opponent"]),
+  z.strictObject({ ownerOf: boundRefSchema }),
+]);
 
 /*
  * Schemas of the zone steps (`engine/dsl/steps/zones.ts`). Every schema they
