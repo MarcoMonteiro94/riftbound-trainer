@@ -1,32 +1,30 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import styles from "./login.module.css";
+import { findCatalogCard, getCardCatalog, STARTER_DECKS } from "@/lib/sim/cards";
+import { LoginScreen, type LoginArtCard } from "./login-screen";
 
 export const metadata: Metadata = { title: "Sign in · Riftbound Trainer" };
 
-/**
- * Placeholder for the full-bleed sign-in screen (#264). It is honest about
- * accounts not being connected yet and keeps the guest route working.
- */
+/** Real cards from the catalog, in the stacked order of the Proposta C art panel. */
+const ART_CARD_NAMES = [
+  "Annie - Dark Child",
+  "Incinerate",
+  "Pouty Poro",
+  "Flash",
+  "Firestorm",
+] as const;
+
+/** `/login`: full-bleed sign-in screen; accounts are not connected yet. */
 export default function LoginPage() {
+  const catalog = getCardCatalog();
+  const artCards: LoginArtCard[] = ART_CARD_NAMES.map((name) => {
+    const card = findCatalogCard(name);
+    return { name, imageUrl: card?.imageUrl ?? null };
+  });
   return (
-    <main className={styles.screen}>
-      <div className={styles.card}>
-        <span className="overline">Access the archive</span>
-        <h1>Sign in</h1>
-        <p className={styles.lead}>
-          Account sign-in isn&apos;t connected yet. You can play matches, build decks and browse the
-          card library as a guest.
-        </p>
-        <div className={styles.actions}>
-          <Link href="/play" className="btn btn-primary">
-            Continue as guest
-          </Link>
-          <Link href="/" className="btn btn-secondary">
-            Back to home
-          </Link>
-        </div>
-      </div>
-    </main>
+    <LoginScreen
+      artCards={artCards}
+      cardCount={catalog.length}
+      starterDeckCount={STARTER_DECKS.length}
+    />
   );
 }
