@@ -12,7 +12,7 @@ test("plays the Chosen Champion from the Champion Zone to the Base", async ({ pa
   await expect(runes(page)).toContainText("3 ready · 0 exhausted");
   const champion = championZone(page).getByRole("button", { name: /^Select b-champion/ });
   await expect(champion).toBeEnabled();
-  await champion.click();
+  await champion.click({ force: true });
   await expect(page.getByRole("status")).toContainText(
     "b-champion: choose a highlighted location to play.",
   );
@@ -21,15 +21,17 @@ test("plays the Chosen Champion from the Champion Zone to the Base", async ({ pa
   await expect(championZone(page)).toContainText("Empty");
 });
 
-test("the Chosen Champion is disabled with the reason when the runes can't pay it", async ({
+test("the Chosen Champion explains the cost reason when the runes can't pay it", async ({
   page,
 }) => {
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
   const champion = championZone(page).getByRole("button", { name: /^Select a-champion/ });
-  await expect(champion).toBeDisabled();
+  await expect(champion).toHaveAttribute("aria-disabled", "true");
   await expect(champion).toHaveAccessibleDescription("Insufficient runes");
   await expect(championZone(page).getByText(/^Can't play:/)).toHaveText(
     "Can't play: Insufficient runes",
   );
+  await champion.click({ force: true });
+  await expect(page.getByTestId("card-detail")).toContainText("Insufficient runes");
 });

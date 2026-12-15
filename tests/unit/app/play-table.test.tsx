@@ -57,15 +57,19 @@ it("selects a cost 2 unit, confirms at the Base and exhausts exactly 2 of 3 rune
   expect(runes.filter((id) => state.cards[id]?.exhausted)).toHaveLength(2);
 });
 
-it("disables cost 5 units with 3 runes and ignores taps", () => {
+it("marks cost 5 units unplayable with 3 runes and explains on tap without playing", () => {
   const c = render();
   const before = c.getState();
   const expensive = button("Select a-unit-6");
-  expect(expensive.disabled).toBe(true);
+  expect(expensive.getAttribute("aria-disabled")).toBe("true");
+  expect(expensive.disabled).toBe(false);
   expect(expensive.title).toBe("Insufficient runes");
   act(() => expensive.click());
   expect(c.getState()).toBe(before);
   expect(container.querySelector('[aria-label^="Play here:"]')).toBeNull();
+  expect(container.querySelector('[data-testid="card-detail"]')?.textContent).toContain(
+    "Insufficient runes",
+  );
 });
 it("highlights only the Base for a Base-only unit", () => {
   render();
@@ -226,19 +230,20 @@ describe("Chosen Champion in the Champion Zone", () => {
     expect(c.getState().players.p2.championZone).toHaveLength(0);
   });
 
-  it("is disabled with the cost reason when the runes can't pay it", () => {
+  it("is unplayable with the cost reason when the runes can't pay it", () => {
     const c = render(createScenarioController("main-phase"));
     const before = c.getState();
-    expect(championButton().disabled).toBe(true);
+    expect(championButton().getAttribute("aria-disabled")).toBe("true");
+    expect(championButton().disabled).toBe(false);
     expect(championButton().title).toBe("Insufficient runes");
     expect(championZone().querySelector("p")?.textContent).toBe("Can't play: Insufficient runes");
     act(() => championButton().click());
     expect(c.getState()).toBe(before);
   });
 
-  it("is disabled during a Showdown", () => {
+  it("is unplayable during a Showdown", () => {
     render(createScenarioController("showdown"));
-    expect(championButton().disabled).toBe(true);
+    expect(championButton().getAttribute("aria-disabled")).toBe("true");
     expect(championButton().title).toBe("Not during a Showdown");
   });
 

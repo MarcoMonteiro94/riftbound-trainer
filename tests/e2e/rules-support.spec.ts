@@ -158,7 +158,8 @@ test("practice deck selector warns before play for unsupported decks, not for st
   await expect(warning).toContainText("has no rules script");
   await expect(page.getByLabel("Player 1 deck", { exact: true })).not.toHaveValue("annie");
 
-  // Switching back to a starter clears the warning.
+  // Switching back to a starter clears the warning after the live-match guard confirms.
   await page.getByLabel("Player 1 deck", { exact: true }).selectOption("annie");
+  await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page.getByTestId("deck-support-warning")).toHaveCount(0);
 });

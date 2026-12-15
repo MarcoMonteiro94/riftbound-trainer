@@ -21,12 +21,15 @@ test("tapping a cost 2 unit and then the Base plays it and exhausts 2 runes", as
   await expect(runes(page)).toContainText("1 ready · 2 exhausted");
 });
 
-test("a cost 5 unit with 3 runes is disabled and ignores taps", async ({ page }) => {
+test("a cost 5 unit with 3 runes explains why it can't be played and does not play", async ({
+  page,
+}) => {
   const expensive = page.getByRole("button", { name: /^Select a-unit-6/ }).first();
-  await expect(expensive).toBeDisabled();
+  await expect(expensive).toHaveAttribute("aria-disabled", "true");
   await expect(expensive).toHaveAccessibleDescription("Insufficient runes");
   const seq = await page.getByTestId("match-table").getAttribute("data-seq");
   await expensive.click({ force: true });
+  await expect(page.getByTestId("card-detail")).toContainText("Insufficient runes");
   await expect(page.getByRole("button", { name: /^Play here:/ })).toHaveCount(0);
   await expect(page.getByTestId("match-table")).toHaveAttribute("data-seq", seq!);
 });

@@ -1,0 +1,133 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// First-match onboarding (#268): contextual tips, the unplayable-card detail
+// surface and the header help drawer. Desktop and mobile projects.
+
+const tip = (page: Page) => page.getByTestId("onboarding-tip");
+const helpButton = (page: Page) =>
+  page.getByTestId("match-header").getByRole("button", { name: "Help" });
+const drawer = (page: Page) => page.getByTestId("help-drawer");
+const detail = (page: Page) => page.getByTestId("card-detail");
+
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("Turn 1 shows the first-turn tip, dismisses it and remembers the choice across reloads", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=main-phase");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await expect(page.getByTestId("match-header")).toContainText("Turn 1");
+  await expect(tip(page)).toBeVisible();
+  await expect(tip(page)).toContainText("Your first turn");
+  await expect(tip(page)).toContainText(/Channel runes/);
+  await expect(tip(page)).toContainText(/Base/);
+  await expect(tip(page)).toContainText(/Battlefield/);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+  await tip(page).getByRole("button", { name: "Dismiss tip" }).click();
+  await expect(tip(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await expect(tip(page)).toHaveCount(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("tapping or focusing an unplayable card shows the card preview, engine reason and next step", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=main-three-runes");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  const expensive = page.getByRole("button", { name: /^Select a-unit-6/ }).first();
+  await expect(expensive).toHaveAttribute("aria-disabled", "true");
+  const seq = await page.getByTestId("match-table").getAttribute("data-seq");
+  await expensive.click({ force: true });
+  await expect(detail(page)).toBeVisible();
+  await expect(detail(page)).toContainText("a-unit-6");
+  await expect(detail(page).getByTestId("card-detail-preview")).toBeVisible();
+  await expect(detail(page).getByTestId("unplayable-reason")).toHaveText("Insufficient runes");
+  await expect(detail(page).getByTestId("unplayable-next-step")).toHaveText(
+    "You get runes at the start of your turn. End the turn to continue.",
+  );
+  await expect(page.getByTestId("match-table")).toHaveAttribute("data-seq", seq!);
+  await expect(page.getByRole("button", { name: /^Play here:/ })).toHaveCount(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+  await detail(page).getByRole("button", { name: "Close card details" }).click();
+  await expect(detail(page)).toHaveCount(0);
+
+  // Keyboard focus opens the same surface.
+  await expensive.focus();
+  await expect(detail(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(detail(page)).toHaveCount(0);
+});
+
+test("help opens from the header, lists the glossary and turn flow, closes with Esc and returns focus", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=main-phase");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  const help = helpButton(page);
+  await help.focus();
+  await page.keyboard.press("Enter");
+  await expect(drawer(page)).toBeVisible();
+  await expect(drawer(page)).toHaveAttribute("role", "dialog");
+  await expect(drawer(page)).toHaveAttribute("aria-modal", "true");
+  for (const term of [
+    "Base",
+    "Battlefield",
+    "Chain",
+    "Showdown",
+    "Priority",
+    "Rune Pool",
+    "Exhaust/Ready",
+    "Victory Score",
+  ]) {
+    await expect(drawer(page).locator("dt", { hasText: term })).toBeVisible();
+  }
+  await expect(drawer(page).getByRole("heading", { name: "How a turn flows" })).toBeVisible();
+  await expect(drawer(page).locator("ol li")).toHaveCount(6);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(help).toBeFocused();
+});
+
+test("Replay tips clears the seen state and brings the tip back in the current match", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=main-three-runes");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await expect(tip(page)).toBeVisible();
+  await tip(page).getByRole("button", { name: "Dismiss tip" }).click();
+  await expect(tip(page)).toHaveCount(0);
+
+  await helpButton(page).click();
+  await expect(drawer(page)).toBeVisible();
+  await drawer(page).getByRole("button", { name: "Replay tips" }).click();
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(tip(page)).toBeVisible();
+  await expect(tip(page)).toContainText("Your first turn");
+
+  await page.reload();
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await expect(tip(page)).toBeVisible();
+});
+
+test("the header Help control is reachable and at least 44px on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "phone layout check");
+  await page.goto("/practice?scenario=main-phase");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  const box = await helpButton(page).boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  await helpButton(page).click();
+  await expect(drawer(page)).toBeVisible();
+  for (const button of await drawer(page).locator("button").all()) {
+    const target = await button.boundingBox();
+    expect(target!.height).toBeGreaterThanOrEqual(44);
+  }
+});

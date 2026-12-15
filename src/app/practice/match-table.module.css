@@ -50,6 +50,7 @@
     order: 2;
   }
 
+  .header > .helpToggle,
   .header > .logToggle {
     order: 3;
   }
@@ -374,6 +375,41 @@
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   white-space: nowrap;
+}
+
+/* Match help (#268): visible on both layouts; opens the glossary drawer. */
+.helpToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.helpMark {
+  font-family: var(--font-mono);
+  color: var(--color-primary);
+}
+
+.helpToggle[aria-expanded="true"] {
+  border-color: var(--color-primary);
+}
+
+.helpToggle:active {
+  background-color: var(--color-tint-pressed);
+}
+
+@media (hover: hover) {
+  .helpToggle:hover {
+    border-color: var(--color-border-hover);
+  }
 }
 
 /* The turn log (#121). From 900px it is a section of the panel, always visible;
