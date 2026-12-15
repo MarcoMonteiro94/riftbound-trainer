@@ -2,12 +2,15 @@ import type { Draft } from "immer";
 import { totalCost } from "../../costs";
 import { keywordsOf } from "../../keywords";
 import { markCleanup } from "../../cleanup";
+import { addEffect } from "../../layers";
 import type { CardInstanceId, ChainItem, GameState } from "../../types";
 import { detachCard, locateCard, moveCard } from "../../zones";
+import { ATTACHED_DURATION, type CopyDuration } from "../duration";
 import { equipAbilities } from "../equipment";
 import { activeEffects, inactiveEquipCosts } from "../passives";
 import type { BoundRef } from "../amount";
 import type { StepEnv, StepHandler } from "../interpreter";
+import { boardObjects, type ObjectRef } from "./status";
 
 type AttachmentRef = "self" | BoundRef;
 
@@ -27,11 +30,24 @@ interface WeaponmasterStep {
   readonly card: BoundRef;
 }
 
+/**
+ * Svellsongur: copy the rules text of unit `from` into the Effect Text of the
+ * attached Equipment `target` for `duration` (default: while attached).
+ */
+export interface CopyRulesTextStep {
+  readonly kind: "copyRulesText";
+  readonly target: ObjectRef;
+  readonly from: ObjectRef;
+  readonly duration?: CopyDuration;
+  readonly bind?: string;
+}
+
 declare module "../step" {
   interface StepKinds {
     attach: AttachStep;
     detach: DetachStep;
     weaponmaster: WeaponmasterStep;
+    copyRulesText: CopyRulesTextStep;
   }
 }
 
@@ -183,8 +199,47 @@ const weaponmasterHandler: StepHandler<WeaponmasterStep> = {
   },
 };
 
+const copyRulesText: StepHandler<CopyRulesTextStep> = {
+  run(draft, step, env) {
+    const state = draft as GameState;
+    const models = boardObjects(state, step.from, env);
+    const model = models.length === 1 ? models[0] : undefined;
+    if (model === undefined) return { did: false, value: [] };
+    const modelDef = env.ctx.defs[state.cards[model]!.defId];
+    if (modelDef?.type !== "unit") return { did: false, value: [] };
+    const abilities = modelDef.abilities ?? [];
+    const copied: CardInstanceId[] = [];
+    const sourceId = env.frame.source ?? undefined;
+    const duration = step.duration ?? ATTACHED_DURATION;
+    for (const target of boardObjects(state, step.target, env)) {
+      const targetDef = env.ctx.defs[state.cards[target]!.defId];
+      if (targetDef?.type !== "gear") continue;
+      const effectSource = sourceId ?? target;
+      if (duration === ATTACHED_DURATION) {
+        const attachedTo = draft.cards[effectSource]?.attachedTo;
+        if (attachedTo === undefined) continue;
+        if (effectSource !== target && attachedTo !== target) continue;
+      }
+      addEffect(
+        draft,
+        env.ctx.defs,
+        {
+          sourceId: effectSource,
+          target,
+          op: { kind: "copyText", abilities },
+          duration,
+        },
+        env.ctx.rules.effectProviders,
+      );
+      copied.push(target);
+    }
+    return { did: copied.length > 0, value: copied };
+  },
+};
+
 export const ATTACHMENT_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   attach: attachHandler as StepHandler,
   detach: detachHandler as StepHandler,
   weaponmaster: weaponmasterHandler as StepHandler,
+  copyRulesText: copyRulesText as StepHandler,
 });

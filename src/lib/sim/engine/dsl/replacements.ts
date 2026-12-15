@@ -8,7 +8,8 @@ import type {
   ReplacementEffect,
   ReplacementKind,
 } from "../replacement";
-import type { CardInstanceId, GameState } from "../types";
+import { cardInstanceId, type CardInstance, type CardInstanceId, type GameState } from "../types";
+import { tokenDefinitionId } from "./token";
 import { locateCard } from "../zones";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { runSteps } from "./interpreter";
@@ -131,18 +132,54 @@ function entryDestination(
   return candidates.length === 1 ? candidates[0]!.card : undefined;
 }
 
+const PLAY_TOKEN_SUBJECT = cardInstanceId("event:playToken");
+
+/** The state and pseudo-instance a `playToken` replacement filter reads. */
+function tokenFilterState(
+  event: Extract<ReplaceableEvent, { kind: "playToken" }>,
+  state: GameState,
+  defs: NonNullable<PerformContext["defs"]>,
+): { readonly state: GameState; readonly id: CardInstanceId } {
+  const model = event.copyFrom === undefined ? undefined : state.cards[event.copyFrom];
+  const modelDef =
+    model !== undefined && Object.hasOwn(defs, model.defId) ? defs[model.defId] : undefined;
+  const defId = modelDef?.type === event.permanent ? model!.defId : tokenDefinitionId(event.token);
+  const instance: CardInstance = {
+    id: PLAY_TOKEN_SUBJECT,
+    defId,
+    owner: event.controller,
+    controller: event.controller,
+    token: true,
+    exhausted: event.exhausted,
+    damage: 0,
+    damageBy: {},
+    lastDamage: null,
+  };
+  return {
+    state: { ...state, cards: { ...state.cards, [PLAY_TOKEN_SUBJECT]: instance } },
+    id: PLAY_TOKEN_SUBJECT,
+  };
+}
+
 export const scriptReplacementKind: ReplacementKind = {
   applies: (event, state, effect, ctx) => {
     const ability = effect.script?.ability;
-    const id = subject(event);
     if (
       ability === undefined ||
-      id === undefined ||
       ability.event !== event.kind ||
       ctx.defs === undefined ||
       effect.controller === null
     )
       return false;
+    let filterState = state;
+    let id = subject(event);
+    if (event.kind === "playToken") {
+      const synthetic = tokenFilterState(event, state, ctx.defs);
+      filterState = synthetic.state;
+      id = synthetic.id;
+    }
+    if (id === undefined) return false;
+    if (event.kind === "playToken" && ability.filter.from === "mainDeck") return false;
     const evalCtx = {
       defs: ctx.defs,
       rules: ctx.rules,
@@ -159,16 +196,29 @@ export const scriptReplacementKind: ReplacementKind = {
           }
         : {}),
     };
-    if (ability.filter.from === "mainDeck" && locateCard(state, id)?.zone !== "mainDeck")
+    if (
+      event.kind !== "playToken" &&
+      ability.filter.from === "mainDeck" &&
+      locateCard(filterState, id)?.zone !== "mainDeck"
+    )
       return false;
     return (
-      matchesFilter(state, id, ability.filter, evalCtx, { anyZone: true }) &&
-      (ability.condition === undefined || evaluateCondition(state, ability.condition, evalCtx))
+      matchesFilter(filterState, id, ability.filter, evalCtx, { anyZone: true }) &&
+      (ability.condition === undefined ||
+        evaluateCondition(filterState, ability.condition, evalCtx))
     );
   },
   replace: (event, state, effect, ctx) => {
     const ability = effect.script!.ability;
     if (ability.replaceWith === "skip" || ability.mode === "instead") return [];
+    if (event.kind === "playToken") {
+      let additional = 0;
+      for (const step of ability.replaceWith) {
+        if (step.kind === "modifyPlayToken") additional += step.additionalCopies;
+      }
+      if (additional === 0) return [event];
+      return [{ ...event, additionalCopies: (event.additionalCopies ?? 0) + additional }];
+    }
     if (event.kind !== "enterBoard") return [event];
     let entry = event;
     for (const step of ability.replaceWith) {
@@ -202,7 +252,9 @@ export function runReplacementSteps(
   const instructions = effect.script?.ability.replaceWith;
   if (draft.status.kind === "finished" || instructions === undefined || instructions === "skip")
     return [];
-  const steps = instructions.filter((step) => step.kind !== "modifyEntry");
+  const steps = instructions.filter(
+    (step) => step.kind !== "modifyEntry" && step.kind !== "modifyPlayToken",
+  );
   if (steps.length === 0) return [];
   const executed: ExecutedEvent[] = [];
   const source =

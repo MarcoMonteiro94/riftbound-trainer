@@ -19,6 +19,18 @@ export const DURATIONS = [
 export type Duration = (typeof DURATIONS)[number];
 
 /**
+ * "For as long as this is attached": the source stays attached to the target
+ * (or attached to anything, when the target is the source itself). Ends in
+ * `detachCard` and in the Cleanup that removes off-board effects.
+ */
+export const ATTACHED_DURATION = "whileSourceAttached" as const;
+
+/** Durations a `copyTraits` / `copyRulesText` step may ask for. */
+export const COPY_DURATIONS = [...DURATIONS, ATTACHED_DURATION] as const;
+
+export type CopyDuration = (typeof COPY_DURATIONS)[number];
+
+/**
  * The durations a stored `ContinuousEffect` (#24) knows how to end: the ones
  * a step that creates an effect (`giveMight`, `grantKeyword`, `double`) may
  * ask for. Since #58, every duration.

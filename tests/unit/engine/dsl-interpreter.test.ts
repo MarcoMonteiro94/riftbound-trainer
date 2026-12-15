@@ -142,6 +142,7 @@ describe("the executor's rules", () => {
       "attach",
       "detach",
       "weaponmaster",
+      "copyRulesText",
       ...Object.keys(REFLEXIVE_STEP_HANDLERS),
       ...Object.keys(KEYWORD_STEP_HANDLERS),
       ...Object.keys(DELAYED_STEP_HANDLERS),

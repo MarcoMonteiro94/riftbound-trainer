@@ -820,7 +820,11 @@ export function collectTriggers(
       if (options.onlySources !== undefined && !options.onlySources.has(source.id)) continue;
       const instance = source.state.cards[source.id]!;
       const where = locate(source.state, source.id);
-      if (where?.zone === "facedown" || isInactive(source.state, source.id)) continue;
+      if (where?.zone === "facedown") continue;
+      // 135.4: an attached Equipment's own Rules Text is Inactive, except the
+      // "as this is attached" trigger of the attach event it just changed in.
+      const attachedTrigger = event.kind === "attached" && event.card === source.id;
+      if (isInactive(source.state, source.id) && !attachedTrigger) continue;
       const controller = instance.controller;
       const evalCtx: EvalContext = {
         defs,

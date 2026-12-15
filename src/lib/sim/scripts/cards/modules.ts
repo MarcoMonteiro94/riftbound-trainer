@@ -15,6 +15,9 @@ import { IMMORTAL_PHOENIX } from "./immortal-phoenix";
 import { BELLOWS_BREATH } from "./bellows-breath";
 import { PRIZE_OF_PROGRESS } from "./prize-of-progress";
 import { THE_ZERO_DRIVE } from "./the-zero-drive";
+import { SHADY_SPECTACLES } from "./shady-spectacles";
+import { SVELLSONGUR } from "./svellsongur";
+import { ZILEAN_TIME_MAGE } from "./zilean-time-mage";
 import { PERCHED_GRIMWYRM } from "./perched-grimwyrm";
 import { REKSAI_BREACHER } from "./reksai-breacher";
 import { RENGAR_POUNCING } from "./rengar-pouncing";
@@ -964,6 +967,9 @@ export const CARD_SCRIPT_MODULES = [
   BELLOWS_BREATH,
   PRIZE_OF_PROGRESS,
   THE_ZERO_DRIVE,
+  SHADY_SPECTACLES,
+  SVELLSONGUR,
+  ZILEAN_TIME_MAGE,
   APHELIOS_EXALTED,
   THWONK,
   RALLY_THE_TROOPS,
