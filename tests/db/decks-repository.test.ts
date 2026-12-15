@@ -159,9 +159,11 @@ describe("deck action handlers", () => {
       ok: true,
       value: { name: "Legal", list, isLegal: true },
     });
-    expect(await listDecksHandler(getDb)).toContainEqual(expect.objectContaining({ id }));
+    const listedBefore = await listDecksHandler(getDb);
+    expect(listedBefore.ok && listedBefore.value).toContainEqual(expect.objectContaining({ id }));
     expect(await deleteDeckHandler(getDb, id)).toEqual({ ok: true, value: null });
-    expect(await listDecksHandler(getDb)).not.toContainEqual(expect.objectContaining({ id }));
+    const listedAfter = await listDecksHandler(getDb);
+    expect(listedAfter.ok && listedAfter.value).not.toContainEqual(expect.objectContaining({ id }));
   });
 
   it("saves a 39-card deck as a draft with is_legal = false", async () => {
@@ -191,10 +193,19 @@ describe("deck action handlers", () => {
 
   it("reports a missing deck", async () => {
     const id = randomUUID();
-    expect(await getDeckHandler(getDb, id)).toEqual({ ok: false, error: "Deck not found." });
-    expect(await deleteDeckHandler(getDb, id)).toEqual({ ok: false, error: "Deck not found." });
+    expect(await getDeckHandler(getDb, id)).toEqual({
+      ok: false,
+      code: "not_found",
+      error: "Deck not found.",
+    });
+    expect(await deleteDeckHandler(getDb, id)).toEqual({
+      ok: false,
+      code: "not_found",
+      error: "Deck not found.",
+    });
     expect(await updateDeckHandler(getDb, { id, name: "x", list: legalList() })).toEqual({
       ok: false,
+      code: "not_found",
       error: "Deck not found.",
     });
   });

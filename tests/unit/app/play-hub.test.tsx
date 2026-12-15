@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlayHub } from "@/app/play/play-hub";
 import { playStarterDecks } from "@/app/play/play-decks";
 import { EQUIPPED_DECK_STORAGE_KEY } from "@/app/play/equipped-deck";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -93,5 +94,15 @@ describe("PlayHub", () => {
     window.localStorage.setItem(EQUIPPED_DECK_STORAGE_KEY, "garen");
     act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
     expect(new URL(link("Play vs Bot")!.href, "http://x").searchParams.get("p1")).toBe("garen");
+  });
+
+  it("explains when saved decks are unavailable instead of showing a generic warning", () => {
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={true} />));
+    expect(container.textContent).toContain(
+      "Saved decks are unavailable — the local database isn't connected. Built-in starters still work.",
+    );
+    expect(container.textContent).toContain("Retry");
+    expect(container.textContent).toContain("README");
+    expect(container.textContent).not.toContain("Couldn't load all saved decks.");
   });
 });

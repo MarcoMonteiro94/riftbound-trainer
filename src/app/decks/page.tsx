@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { DeckSummary } from "@/lib/db/decks";
 import { listDecksAction } from "./actions";
+import { LocalDeckList } from "./local-deck-list";
+import { PersistenceNotice } from "./persistence-notice";
 import styles from "./decks.module.css";
 
 export const metadata: Metadata = { title: "Decks · Riftbound Trainer" };
@@ -14,7 +16,8 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZ
 export default async function DecksPage() {
   let decks: DeckSummary[] | null = null;
   try {
-    decks = await listDecksAction();
+    const result = await listDecksAction();
+    decks = result.ok ? result.value : null;
   } catch {
     decks = null;
   }
@@ -32,10 +35,7 @@ export default async function DecksPage() {
         </div>
       </div>
       {decks === null ? (
-        <div className={styles.empty} role="alert" data-testid="decks-error">
-          <p className={styles.emptyTitle}>Couldn&apos;t load your decks.</p>
-          <p className={styles.muted}>Reload the page to try again.</p>
-        </div>
+        <PersistenceNotice testId="decks-unavailable" />
       ) : decks.length === 0 ? (
         <div className={styles.empty} data-testid="decks-empty">
           <p className={styles.emptyTitle}>No decks yet.</p>
@@ -62,6 +62,7 @@ export default async function DecksPage() {
           ))}
         </ul>
       )}
+      <LocalDeckList />
     </main>
   );
 }

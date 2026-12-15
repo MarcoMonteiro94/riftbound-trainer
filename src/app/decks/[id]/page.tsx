@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCardCatalog } from "@/lib/sim/cards";
 import { getDeckAction } from "../actions";
 import { DeckEditor } from "../deck-editor";
+import { PersistenceNotice } from "../persistence-notice";
 import styles from "../decks.module.css";
 
 export const metadata: Metadata = { title: "Deck · Riftbound Trainer" };
@@ -19,21 +20,21 @@ export default async function DeckPage({
 }) {
   const { id } = await params;
   const { saved } = await searchParams;
-  let result: Awaited<ReturnType<typeof getDeckAction>>;
+  let result: Awaited<ReturnType<typeof getDeckAction>> | null = null;
   try {
     result = await getDeckAction(id);
   } catch {
+    result = null;
+  }
+  if (result === null || (!result.ok && result.code === "unavailable")) {
     return (
       <main>
-        <div className={styles.empty} role="alert" data-testid="deck-load-error">
-          <p className={styles.emptyTitle}>Couldn&apos;t load this deck.</p>
-          <p className={styles.muted}>Reload the page to try again.</p>
-        </div>
+        <PersistenceNotice testId="deck-load-error" />
       </main>
     );
   }
   if (!result.ok) {
-    if (result.error === "Deck not found.") notFound();
+    if (result.code === "not_found") notFound();
     return (
       <main>
         <div className={styles.empty} role="alert" data-testid="deck-load-error">

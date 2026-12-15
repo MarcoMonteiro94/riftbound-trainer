@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/decks";
 import { DECK_CARD_COUNT_MAX } from "@/lib/db/schema";
 import { deckListSchema, validateDeck, type DeckIssue, type DeckList } from "@/lib/sim/cards";
+import { DECKS_UNAVAILABLE_MESSAGE } from "./messages";
 
 export const DECK_NAME_MAX = 80;
 
@@ -32,17 +33,40 @@ export const updateDeckInputSchema = createDeckInputSchema.extend({ id: z.uuid()
 
 export const deckIdSchema = z.uuid();
 
+export type DeckErrorCode = "invalid" | "not_found" | "unavailable";
+
 export type DeckActionResult<T> =
-  { ok: true; value: T } | { ok: false; error: string; fieldErrors?: readonly string[] };
+  | { ok: true; value: T }
+  | {
+      ok: false;
+      code: DeckErrorCode;
+      error: string;
+      fieldErrors?: readonly string[];
+    };
 
 export type SaveDeckResult = DeckActionResult<{ deck: SavedDeck; issues: DeckIssue[] }>;
 
 export type GetDb = () => DecksDb;
 
-const invalid = (error: z.ZodError): { ok: false; error: string; fieldErrors: string[] } => ({
+const invalid = (
+  error: z.ZodError,
+): { ok: false; code: "invalid"; error: string; fieldErrors: string[] } => ({
   ok: false,
+  code: "invalid",
   error: "Invalid deck data.",
   fieldErrors: error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`),
+});
+
+const notFound = () => ({
+  ok: false as const,
+  code: "not_found" as const,
+  error: "Deck not found.",
+});
+
+const unavailable = () => ({
+  ok: false as const,
+  code: "unavailable" as const,
+  error: DECKS_UNAVAILABLE_MESSAGE,
 });
 
 /** Cartas de um slot acima do limite por linha do banco (soma de repetidos). */
@@ -62,6 +86,7 @@ function checked(list: DeckList) {
   if (tooMany.length > 0) {
     return {
       ok: false as const,
+      code: "invalid" as const,
       error: `At most ${DECK_CARD_COUNT_MAX} copies of a card fit in one slot: ${tooMany.join(", ")}.`,
     };
   }
@@ -75,8 +100,12 @@ export async function createDeckHandler(getDb: GetDb, input: unknown): Promise<S
   const { name, list } = parsed.data;
   const check = checked(list);
   if (!check.ok) return check;
-  const deck = await createDeck(getDb(), { name, list, isLegal: check.issues.length === 0 });
-  return { ok: true, value: { deck, issues: check.issues } };
+  try {
+    const deck = await createDeck(getDb(), { name, list, isLegal: check.issues.length === 0 });
+    return { ok: true, value: { deck, issues: check.issues } };
+  } catch {
+    return unavailable();
+  }
 }
 
 export async function updateDeckHandler(getDb: GetDb, input: unknown): Promise<SaveDeckResult> {
@@ -85,9 +114,13 @@ export async function updateDeckHandler(getDb: GetDb, input: unknown): Promise<S
   const { id, name, list } = parsed.data;
   const check = checked(list);
   if (!check.ok) return check;
-  const deck = await updateDeck(getDb(), id, { name, list, isLegal: check.issues.length === 0 });
-  if (!deck) return { ok: false, error: "Deck not found." };
-  return { ok: true, value: { deck, issues: check.issues } };
+  try {
+    const deck = await updateDeck(getDb(), id, { name, list, isLegal: check.issues.length === 0 });
+    if (!deck) return notFound();
+    return { ok: true, value: { deck, issues: check.issues } };
+  } catch {
+    return unavailable();
+  }
 }
 
 export async function deleteDeckHandler(
@@ -96,8 +129,12 @@ export async function deleteDeckHandler(
 ): Promise<DeckActionResult<null>> {
   const parsed = deckIdSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const deleted = await deleteDeck(getDb(), parsed.data);
-  return deleted ? { ok: true, value: null } : { ok: false, error: "Deck not found." };
+  try {
+    const deleted = await deleteDeck(getDb(), parsed.data);
+    return deleted ? { ok: true, value: null } : notFound();
+  } catch {
+    return unavailable();
+  }
 }
 
 export async function getDeckHandler(
@@ -106,10 +143,18 @@ export async function getDeckHandler(
 ): Promise<DeckActionResult<SavedDeck>> {
   const parsed = deckIdSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const deck = await getDeck(getDb(), parsed.data);
-  return deck ? { ok: true, value: deck } : { ok: false, error: "Deck not found." };
+  try {
+    const deck = await getDeck(getDb(), parsed.data);
+    return deck ? { ok: true, value: deck } : notFound();
+  } catch {
+    return unavailable();
+  }
 }
 
-export async function listDecksHandler(getDb: GetDb): Promise<DeckSummary[]> {
-  return listDecks(getDb());
+export async function listDecksHandler(getDb: GetDb): Promise<DeckActionResult<DeckSummary[]>> {
+  try {
+    return { ok: true, value: await listDecks(getDb()) };
+  } catch {
+    return unavailable();
+  }
 }

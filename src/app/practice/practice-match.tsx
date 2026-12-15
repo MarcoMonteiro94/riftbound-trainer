@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { BotLevel } from "@/lib/sim/ai";
+import { deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
 import { DEFAULT_PRACTICE_DECKS, type SavedPracticeDeck } from "@/lib/sim/client";
+import { isLocalDeckId, useLocalDecks } from "@/app/decks/local-deck";
+import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { writeEquippedDeck } from "@/app/play/equipped-deck";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { PracticeSession } from "./practice-session";
@@ -46,9 +49,25 @@ function useStoredBotLevel(): BotLevel | null {
 /** Reads the query string and mounts the match it names. */
 export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckProps) {
   const searchParams = useSearchParams();
+  const localDecks = useLocalDecks();
+  const localSavedDecks = useMemo<SavedPracticeDeck[]>(() => {
+    const catalog = getCardCatalog();
+    return (localDecks ?? []).flatMap((deck) => {
+      try {
+        const { config, defs, unscriptedCount } = deckListToConfig(deck.list, catalog);
+        return [{ id: deck.id, name: deck.name, list: config, defs, unscriptedCount }];
+      } catch {
+        return [];
+      }
+    });
+  }, [localDecks]);
+  const allSavedDecks = useMemo(
+    () => [...savedDecks, ...localSavedDecks],
+    [savedDecks, localSavedDecks],
+  );
   const params = useMemo(
-    () => parsePracticeParams(searchParams, savedDecks),
-    [searchParams, savedDecks],
+    () => parsePracticeParams(searchParams, allSavedDecks),
+    [searchParams, allSavedDecks],
   );
   // Above the keyed table: the hot-seat preferences survive a new seed or deck.
   const [prefs, setPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
@@ -58,9 +77,19 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
   useEffect(() => {
     if (urlLevel) storeBotLevel(urlLevel);
   }, [urlLevel]);
+  const queriesLocal = (["p1", "p2"] as const).some((seat) => {
+    const id = searchParams.get(seat);
+    return id !== null && isLocalDeckId(id);
+  });
 
+  if (queriesLocal && localDecks === null) return <PracticeLoading />;
   if (params.kind === "missing-seed") return <PickSeed query={searchParams.toString()} />;
-  if (params.kind === "invalid") return <InvalidSetup reason={params.reason} />;
+  if (params.kind === "invalid") {
+    if (savedDecksUnavailable && params.reason.startsWith("Unknown deck")) {
+      return <PracticeUnavailable />;
+    }
+    return <InvalidSetup reason={params.reason} />;
+  }
   const setup = withStoredLevel(params, storedLevel);
   const selectLevel = (level: BotLevel) => {
     storeBotLevel(level);
@@ -79,7 +108,7 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
       prefs={prefs}
       onPrefsChange={setPrefs}
       onLevelChange={selectLevel}
-      savedDecks={savedDecks}
+      savedDecks={allSavedDecks}
       savedDecksUnavailable={savedDecksUnavailable}
     />
   );
@@ -144,6 +173,23 @@ export function PracticeLoading() {
   return (
     <main className={styles.message} aria-busy="true">
       <p className={styles.muted}>Setting up the table…</p>
+    </main>
+  );
+}
+
+function PracticeUnavailable() {
+  return (
+    <main className={styles.message}>
+      <h1 className={styles.title}>Can&apos;t load this saved deck</h1>
+      <PersistenceNotice testId="practice-decks-unavailable" />
+      <div className={styles.actions}>
+        <Link href="/practice" className={styles.primary}>
+          New practice match
+        </Link>
+        <Link href="/" className={styles.secondary}>
+          Home
+        </Link>
+      </div>
     </main>
   );
 }

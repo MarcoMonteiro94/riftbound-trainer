@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { CardImage, CardTile, DomainGlyph } from "@/components/cards";
-import type { SavedDeck } from "@/lib/db/decks";
 import {
   addBlockReason,
   addCard,
@@ -38,6 +37,7 @@ import { DOMAINS, type CardType } from "@/lib/sim/engine";
 import { createDeckAction, deleteDeckAction, updateDeckAction } from "./actions";
 import { DeckExport } from "./deck-export";
 import { DECK_NAME_MAX } from "./deck-handlers";
+import { deleteLocalDeck, isLocalDeckId, writeLocalDeck } from "./local-deck";
 import styles from "./deck-editor.module.css";
 
 const PAGE_SIZE = 40;
@@ -56,13 +56,23 @@ const TYPE_LABEL: Record<"unit" | "gear" | "spell", string> = {
 };
 
 type SaveState =
-  { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
+  | { kind: "idle" }
+  | { kind: "saving" }
+  | { kind: "saved"; local?: boolean }
+  | { kind: "unavailable"; message: string }
+  | { kind: "error"; message: string };
 
 const snapshot = (name: string, list: DeckList) => JSON.stringify([name.trim(), list]);
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+export interface DeckEditorInitial {
+  readonly id: string;
+  readonly name: string;
+  readonly list: DeckList;
+}
+
 export interface DeckEditorProps {
-  readonly initial: SavedDeck | null;
+  readonly initial: DeckEditorInitial | null;
   readonly catalog: readonly CatalogCard[];
   /** The deck was just created (`?saved=1`): open with the "Saved" message. */
   readonly justCreated?: boolean;
@@ -75,7 +85,9 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   const [name, setName] = useState(initial?.name ?? "");
   const [list, setList] = useState<DeckList>(initial?.list ?? emptyDeckList());
   const [saved, setSaved] = useState(initial ? snapshot(initial.name, initial.list) : null);
-  const [save, setSave] = useState<SaveState>(justCreated ? { kind: "saved" } : { kind: "idle" });
+  const [save, setSave] = useState<SaveState>(
+    justCreated ? { kind: "saved", local: isLocalDeckId(initial?.id ?? "") } : { kind: "idle" },
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -153,7 +165,29 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     setShown(PAGE_SIZE);
   }
 
+  function saveLocal() {
+    if (!ready || name.trim() === "") return;
+    const record = writeLocalDeck({
+      ...(id && isLocalDeckId(id) ? { id } : {}),
+      name: name.trim(),
+      list,
+      isLegal: legal,
+    });
+    setName(record.name);
+    setSaved(snapshot(record.name, record.list));
+    setSave({ kind: "saved", local: true });
+    setPane("deck");
+    if (id !== record.id) {
+      setId(record.id);
+      router.replace(`/decks/local/${record.id}?saved=1`);
+    }
+  }
+
   function onSave() {
+    if (isLocalDeckId(id ?? "")) {
+      saveLocal();
+      return;
+    }
     setSave({ kind: "saving" });
     startTransition(async () => {
       try {
@@ -162,6 +196,11 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
           ? await updateDeckAction({ id, ...input })
           : await createDeckAction(input);
         if (!result.ok) {
+          if (result.code === "unavailable") {
+            setSave({ kind: "unavailable", message: result.error });
+            setPane("deck");
+            return;
+          }
           setSave({
             kind: "error",
             message: [result.error, ...(result.fieldErrors ?? [])].join(" "),
@@ -179,7 +218,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
           router.replace(`/decks/${deck.id}?saved=1`);
         }
       } catch {
-        setSave({ kind: "error", message: "Couldn't save the deck. Try again." });
+        setSave({ kind: "error", message: "Couldn't save the deck. Your changes are still here." });
         setPane("deck");
       }
     });
@@ -187,17 +226,22 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
 
   function onDelete() {
     if (!id || pending) return;
+    if (isLocalDeckId(id)) {
+      deleteLocalDeck(id);
+      router.push("/decks");
+      return;
+    }
     setDeleteError(null);
     startTransition(async () => {
       try {
         const result = await deleteDeckAction(id);
-        if (!result.ok && result.error !== "Deck not found.") {
+        if (!result.ok && result.code !== "not_found") {
           setDeleteError(result.error);
           return;
         }
         router.push("/decks");
       } catch {
-        setDeleteError("Couldn't delete the deck. Try again.");
+        setDeleteError("Couldn't delete the deck. Your deck is still here.");
       }
     });
   }
@@ -262,7 +306,13 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                 if (!saveBlocked) onSave();
               }}
             >
-              {save.kind === "saving" ? "Saving…" : id ? "Save changes" : "Save deck"}
+              {save.kind === "saving"
+                ? "Saving…"
+                : isLocalDeckId(id ?? "")
+                  ? "Save draft"
+                  : id
+                    ? "Save changes"
+                    : "Save deck"}
             </button>
             {id && legal && !dirty && !pending && !confirmDelete && (
               <Link href={`/practice?p1=${encodeURIComponent(id)}`} className={styles.play}>
@@ -312,21 +362,43 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
           >
             {notice}
           </p>
-          <p
-            role="status"
-            className={save.kind === "error" ? styles.error : styles.saveStatus}
-            data-testid="save-status"
-          >
-            {save.kind === "saved" && !dirty
-              ? legal
-                ? "Saved as a legal deck."
-                : "Saved as a draft."
-              : save.kind === "error"
-                ? save.message
-                : dirty && id
-                  ? "Unsaved changes."
-                  : ""}
-          </p>
+          {save.kind === "unavailable" ? (
+            <>
+              <p role="alert" className={styles.error} data-testid="save-status">
+                {save.message}
+              </p>
+              <button
+                type="button"
+                className={styles.secondary}
+                aria-disabled={saveBlocked}
+                onClick={() => {
+                  if (!saveBlocked) saveLocal();
+                }}
+              >
+                Save draft locally
+              </button>
+            </>
+          ) : (
+            <p
+              role="status"
+              className={save.kind === "error" ? styles.error : styles.saveStatus}
+              data-testid="save-status"
+            >
+              {save.kind === "saved" && !dirty
+                ? isLocalDeckId(id ?? "")
+                  ? legal
+                    ? "Saved as a legal local draft."
+                    : "Saved as a local draft."
+                  : legal
+                    ? "Saved as a legal deck."
+                    : "Saved as a draft."
+                : save.kind === "error"
+                  ? save.message
+                  : dirty && id
+                    ? "Unsaved changes."
+                    : ""}
+            </p>
+          )}
           {saveHint && <p className={styles.hint}>{saveHint}</p>}
         </div>
 

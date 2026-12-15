@@ -10,7 +10,14 @@
 import { useState } from "react";
 import { BOT_LEVELS, type BotLevel } from "@/lib/sim/ai";
 import type { Seat } from "@/lib/sim/engine";
-import { PRACTICE_DECKS, type SavedPracticeDeck, type PracticeDecks } from "@/lib/sim/client";
+import {
+  isPracticeDeckId,
+  PRACTICE_DECKS,
+  type SavedPracticeDeck,
+  type PracticeDecks,
+} from "@/lib/sim/client";
+import { isLocalDeckId } from "@/app/decks/local-deck";
+import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { BOT_LEVEL_LABELS, practiceHref, type PracticeOpponent } from "./practice-params";
 import styles from "./practice-controls.module.css";
 
@@ -88,6 +95,9 @@ export function PracticeControls({
 }: PracticeControlsProps) {
   const [copy, setCopy] = useState<CopyState>({ kind: "idle" });
   const bot = vs === "bot";
+  const savedDeckSelected =
+    seeded !== undefined &&
+    [seeded.decks.p1, seeded.decks.p2].some((id) => !isPracticeDeckId(id) && !isLocalDeckId(id));
 
   const copyLink = async () => {
     if (!seeded) return;
@@ -265,10 +275,8 @@ export function PracticeControls({
         </div>
       ) : null}
 
-      {seeded?.savedDecksUnavailable && (
-        <p className={styles.warning} role="status">
-          Couldn&apos;t load all saved decks.
-        </p>
+      {seeded?.savedDecksUnavailable && savedDeckSelected && (
+        <PersistenceNotice testId="practice-decks-unavailable" />
       )}
 
       {seeded ? (

@@ -22,6 +22,11 @@ pnpm dev                     # http://localhost:3000
 
 `supabase stop` derruba os containers. O Studio fica em http://127.0.0.1:55423.
 
+Sem `.env.local` ou sem o banco no ar, o app continua funcionando: os starters embutidos e as partidas
+locais rodam normalmente, `/decks` avisa que os decks salvos estão indisponíveis (com Retry e a nota
+para configurar o banco), e o deck builder e o import permitem salvar um rascunho local no navegador
+(`localStorage`) que reabre em `/decks/local/<id>` e pode ser jogado na prática quando é legal.
+
 ## Scripts
 
 | Script             | O que faz                                                       |

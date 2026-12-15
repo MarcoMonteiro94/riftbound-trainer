@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, Check, LibraryBig, Lock, Play, Plus, Users } from
 import Link from "next/link";
 import { useMemo, useSyncExternalStore, type CSSProperties } from "react";
 import { CardImage, DomainGlyph } from "@/components/cards";
+import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import type { Domain } from "@/lib/sim/engine";
 import {
   EQUIPPED_DECK_CHANGE_EVENT,
@@ -370,11 +371,7 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
               </Link>
             </li>
           </ul>
-          {savedDecksUnavailable && (
-            <p className={styles.warning} role="status">
-              Couldn&apos;t load all saved decks.
-            </p>
-          )}
+          {savedDecksUnavailable && <PersistenceNotice testId="play-decks-unavailable" />}
         </section>
 
         <aside className={styles.checklist} aria-labelledby="primer-title">
