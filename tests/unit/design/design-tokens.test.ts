@@ -21,6 +21,7 @@ function declarationsFor(css: string, selector: RegExp): Map<string, string> {
 
 const tokensCss = read("src/app/tokens.css");
 const globalsCss = read("src/app/globals.css");
+const primitivesCss = read("src/app/primitives.css");
 
 const darkTokens = declarationsFor(tokensCss, /^:root,\s*\[data-theme="dark"\]$/);
 const lightTokens = declarationsFor(tokensCss, /^\[data-theme="light"\]$/);
@@ -62,20 +63,22 @@ describe("interaction rules", () => {
   });
 });
 
-describe("tokens.css", () => {
+describe("tokens.css (Proposta C)", () => {
   it("is loaded by globals.css", () => {
     expect(globalsCss).toMatch(/@import\s+["']\.\/tokens\.css["'];/);
   });
 
-  it("makes dark the default theme on :root", () => {
-    expect(darkTokens.get("--color-bg")).toBe("#0d151b");
+  it("makes dark the default theme on :root with the archive palette", () => {
+    expect(darkTokens.get("--color-bg")).toBe("#0f171c");
+    expect(darkTokens.get("--color-bg-deep")).toBe("#0b1216");
+    expect(darkTokens.get("--color-surface")).toBe("#18252d");
     expect(darkTokens.get("--color-primary")).toBe("#d6a446");
     expect(tokensCss).toMatch(/:root,\s*\[data-theme="dark"\]\s*\{\s*color-scheme:\s*dark;/);
   });
 
   it("offers a light theme under [data-theme=light] for every themed colour", () => {
     expect(tokensCss).toMatch(/\[data-theme="light"\]\s*\{\s*color-scheme:\s*light;/);
-    expect(lightTokens.get("--color-primary")).toBe("#a8741c");
+    expect(lightTokens.get("--color-primary")).toBe("#875a13");
     const themed = [...darkTokens.keys()].filter((t) => !t.startsWith("--color-domain-"));
     for (const token of themed) expect(lightTokens.has(token), token).toBe(true);
   });
@@ -97,6 +100,9 @@ describe("tokens.css", () => {
       "--text-display",
       "--space-4",
       "--radius-md",
+      "--sidebar-width",
+      "--topbar-height",
+      "--tabbar-height",
       "--touch-min",
       "--dur-fast",
       "--ease",
@@ -104,11 +110,19 @@ describe("tokens.css", () => {
       expect(allTokens.has(token), token).toBe(true);
     }
     expect(allTokens.get("--touch-min")).toBe("44px");
+    expect(allTokens.get("--sidebar-width")).toBe("232px");
+    expect(allTokens.get("--topbar-height")).toBe("54px");
   });
 });
 
 describe("app styles use tokens only", () => {
-  const appFiles = ["src/app/globals.css", "src/app/layout.tsx", "src/app/page.tsx"];
+  const appFiles = [
+    "src/app/globals.css",
+    "src/app/primitives.css",
+    "src/app/login/login.module.css",
+    "src/app/layout.tsx",
+    "src/app/page.tsx",
+  ];
 
   it.each(appFiles)("%s has no raw colour", (file) => {
     expect(stripComments(read(file))).not.toMatch(RAW_COLOR);
@@ -116,7 +130,7 @@ describe("app styles use tokens only", () => {
 
   it("globals.css references only defined tokens", () => {
     const own = declarationsFor(globalsCss, /./);
-    const nextFontVars = ["--font-marcellus", "--font-inter", "--font-jetbrains-mono"];
+    const nextFontVars = ["--font-archivo", "--font-barlow", "--font-jetbrains-mono"];
     for (const [, name = ""] of stripComments(globalsCss).matchAll(/var\((--[\w-]+)/g)) {
       const known = allTokens.has(name) || own.has(name) || nextFontVars.includes(name);
       expect(known, name).toBe(true);
@@ -144,16 +158,52 @@ describe("app styles use tokens only", () => {
 describe("fonts", () => {
   const layout = read("src/app/layout.tsx");
 
-  it("loads Marcellus, Inter and JetBrains Mono through next/font", () => {
+  it("loads Archivo, Barlow and JetBrains Mono through next/font", () => {
     expect(layout).toMatch(
-      /import\s*\{[^}]*\bInter\b[^}]*\bJetBrains_Mono\b[^}]*\bMarcellus\b[^}]*\}\s*from\s*"next\/font\/google"/,
+      /import\s*\{[^}]*\bArchivo\b[^}]*\bBarlow\b[^}]*\bJetBrains_Mono\b[^}]*\}\s*from\s*"next\/font\/google"/,
     );
+    expect(layout).not.toMatch(/Marcellus|\bInter\b/);
   });
 
   it("wires the next/font families into the font roles", () => {
     const css = stripComments(globalsCss);
-    expect(css).toMatch(/--font-display:\s*var\(--font-marcellus\)/);
-    expect(css).toMatch(/--font-text:\s*var\(--font-inter\)/);
+    expect(css).toMatch(/--font-display:\s*var\(--font-archivo\)/);
+    expect(css).toMatch(/--font-text:\s*var\(--font-barlow\)/);
     expect(css).toMatch(/--font-mono:\s*var\(--font-jetbrains-mono\)/);
+  });
+});
+
+describe("base primitives", () => {
+  const selectors = [
+    ".btn",
+    ".btn-primary",
+    ".btn-secondary",
+    ".btn-ghost",
+    ".btn-icon",
+    ".chip",
+    ".chip-gold",
+    ".chip-ok",
+    ".chip-danger",
+    ".domain-badge",
+    ".panel",
+    ".card-tile",
+    ".input",
+    ".select",
+    ".filter-bar",
+  ];
+
+  it.each(selectors)("%s is defined", (selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    expect(stripComments(primitivesCss)).toMatch(new RegExp(`${escaped}[\\s,{:]`));
+  });
+
+  it("is imported by globals.css", () => {
+    expect(globalsCss).toMatch(/@import\s+["']\.\/primitives\.css["'];/);
+  });
+
+  it("gives domain badges the six game domains", () => {
+    for (const domain of ["fury", "calm", "mind", "body", "chaos", "order"]) {
+      expect(primitivesCss).toContain(`[data-domain="${domain}"]`);
+    }
   });
 });

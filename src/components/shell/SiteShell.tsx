@@ -1,17 +1,30 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Layers, LibraryBig, Play, type LucideIcon } from "lucide-react";
+import {
+  ChevronRight,
+  House,
+  Layers,
+  LibraryBig,
+  LogIn,
+  Play,
+  Plus,
+  Search,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { hidesSiteShell, isActivePath, NAV_ITEMS, type NavIcon } from "./nav";
+import { hidesSiteShell, isActivePath, MOBILE_TAB_ITEMS, NAV_ITEMS, type NavIcon } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./SiteShell.module.css";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
+  home: House,
   play: Play,
   cards: Layers,
   decks: LibraryBig,
+  you: User,
 };
 
 const FOOTER_COLUMNS = [
@@ -37,43 +50,139 @@ const FOOTER_COLUMNS = [
   },
 ] as const;
 
-function Brand() {
+function BrandMark() {
   return (
-    <Link href="/" className={styles.brand} aria-label="Riftbound Trainer home">
-      <span className={styles.brandMark} aria-hidden="true" />
-      <span className={styles.brandName}>
-        Riftbound<span className={styles.brandThin}> Trainer</span>
+    <span className={styles.brandMark} aria-hidden="true">
+      <svg viewBox="0 0 32 32" focusable="false">
+        <path d="M16 2 29 16 16 30 3 16z" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M16 8.5 23 16l-7 7.5L9 16z" fill="currentColor" />
+        <path d="M16 12.5 19 16l-3 3.5L13 16z" fill="var(--color-bg-deep)" />
+      </svg>
+    </span>
+  );
+}
+
+function Brand({ compact = false }: { readonly compact?: boolean }) {
+  return (
+    <Link
+      href="/"
+      className={compact ? `${styles.brand} ${styles.brandCompact}` : styles.brand}
+      aria-label="Riftbound Trainer home"
+    >
+      <BrandMark />
+      <span className={styles.brandWord}>
+        <b>RIFTBOUND</b>
+        <i>Trainer · Archive</i>
       </span>
     </Link>
   );
 }
 
-function NavLinks({ variant, pathname }: { variant: "header" | "tabs"; pathname: string }) {
+function sectionLabel(pathname: string): string {
+  for (const item of NAV_ITEMS) {
+    if (isActivePath(pathname, item.href)) return item.label;
+  }
+  return "Workspace";
+}
+
+function Sidebar({ pathname }: { readonly pathname: string }) {
   return (
-    <nav
-      aria-label={variant === "header" ? "Main" : "Primary"}
-      className={variant === "header" ? styles.nav : styles.tabBar}
-      data-testid={variant === "tabs" ? "mobile-tab-bar" : undefined}
-    >
-      {NAV_ITEMS.map((item) => {
-        const Icon = ICONS[item.icon];
+    <aside className={styles.sidebar} aria-label="Workspace" data-testid="site-sidebar">
+      <Brand />
+      <Link href="/decks/new" className={`btn btn-outline ${styles.sideCta}`}>
+        <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
+        Build a deck
+      </Link>
+      <nav aria-label="Main" className={styles.sideNav}>
+        <p className={styles.sideLabel}>Workspace</p>
+        {NAV_ITEMS.map((item) => {
+          const Icon = ICONS[item.icon];
+          const active = isActivePath(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={active ? `${styles.sideLink} ${styles.sideLinkActive}` : styles.sideLink}
+            >
+              <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <div className={styles.sideFoot}>
+        <div className={styles.sideUser}>
+          <span className={styles.avatar} aria-hidden="true">
+            <User size={16} strokeWidth={1.8} />
+          </span>
+          <span className={styles.sideUserText}>
+            <b>Guest</b>
+            <span>Not signed in</span>
+          </span>
+        </div>
+        <Link href="/login" className={`btn btn-secondary ${styles.sideSignIn}`}>
+          <LogIn aria-hidden="true" size={15} strokeWidth={1.8} />
+          Sign in
+        </Link>
+        <p className={styles.sideNote}>
+          Sign in to keep decks and history across visits. Local play needs no account.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+function TopBar({ pathname }: { readonly pathname: string }) {
+  const section = sectionLabel(pathname);
+  return (
+    <header className={styles.topbar} data-testid="site-header">
+      <div className={styles.topBrand}>
+        <Brand compact />
+      </div>
+      <div className={styles.crumb}>
+        <House aria-hidden="true" size={14} strokeWidth={1.8} />
+        <span>Workspace</span>
+        <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+        <b>{section}</b>
+      </div>
+      <Link href="/cards" className={styles.topSearch} aria-label="Search the library">
+        <Search aria-hidden="true" size={15} strokeWidth={1.8} />
+        <span>Search the library…</span>
+      </Link>
+    </header>
+  );
+}
+
+function TabIcon({ icon }: { readonly icon: NavIcon }) {
+  const Icon = ICONS[icon];
+  return <Icon aria-hidden="true" size={20} strokeWidth={1.8} />;
+}
+
+function MobileTabBar({ pathname }: { readonly pathname: string }) {
+  return (
+    <nav aria-label="Primary" className={styles.tabBar} data-testid="mobile-tab-bar">
+      {MOBILE_TAB_ITEMS.map((item) => {
         const active = isActivePath(pathname, item.href);
+        const className = item.elevated
+          ? [styles.tabLink, styles.tabPlay, active ? styles.tabLinkActive : ""]
+              .filter(Boolean)
+              .join(" ")
+          : [styles.tabLink, active ? styles.tabLinkActive : ""].filter(Boolean).join(" ");
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={
-              variant === "header"
-                ? active
-                  ? `${styles.navLink} ${styles.navLinkActive}`
-                  : styles.navLink
-                : active
-                  ? `${styles.tabLink} ${styles.tabLinkActive}`
-                  : styles.tabLink
-            }
+            className={className}
           >
-            {variant === "tabs" && <Icon aria-hidden="true" size={22} strokeWidth={1.8} />}
+            {item.elevated ? (
+              <span className={styles.tabPlayIcon}>
+                <TabIcon icon={item.icon} />
+              </span>
+            ) : (
+              <TabIcon icon={item.icon} />
+            )}
             <span>{item.label}</span>
           </Link>
         );
@@ -87,7 +196,7 @@ function SiteFooter() {
     <footer className={styles.footer} data-testid="site-footer">
       <div className={styles.footerInner}>
         <div className={styles.footerBrand}>
-          <Brand />
+          <Brand compact />
           <p className={styles.footerTagline}>
             A fan-made simulator and trainer for the Riftbound card game.
           </p>
@@ -141,23 +250,18 @@ export function SiteShell({ children }: { readonly children: ReactNode }) {
       <a href="#main-content" className={styles.skipLink}>
         Skip to main content
       </a>
-      <header className={styles.header} data-testid="site-header">
-        <div className={styles.headerInner}>
-          <Brand />
-          <NavLinks variant="header" pathname={pathname} />
-          <div className={styles.headerActions}>
-            <ThemeToggle />
-            <Link href="/play" className={styles.cta}>
-              Play now
-            </Link>
-          </div>
-        </div>
-      </header>
-      <div id="main-content" className={styles.content} tabIndex={-1}>
-        {children}
+      <Sidebar pathname={pathname} />
+      <div className={styles.themeSlot}>
+        <ThemeToggle />
       </div>
-      <SiteFooter />
-      <NavLinks variant="tabs" pathname={pathname} />
+      <div className={styles.main}>
+        <TopBar pathname={pathname} />
+        <div id="main-content" className={styles.content} tabIndex={-1}>
+          {children}
+        </div>
+        <SiteFooter />
+      </div>
+      <MobileTabBar pathname={pathname} />
     </div>
   );
 }

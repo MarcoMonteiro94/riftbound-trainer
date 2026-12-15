@@ -1,11 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { hidesSiteShell, isActivePath, NAV_ITEMS } from "@/components/shell/nav";
+import { hidesSiteShell, isActivePath, MOBILE_TAB_ITEMS, NAV_ITEMS } from "@/components/shell/nav";
 import { normalizeTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/components/shell/theme";
 
 describe("shell navigation", () => {
-  it("offers Play, Cards and Decks in that order", () => {
-    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Play", "Cards", "Decks"]);
-    expect(NAV_ITEMS.map((item) => item.href)).toEqual(["/play", "/cards", "/decks"]);
+  it("offers Home, Play, Cards and Decks in the sidebar", () => {
+    expect(NAV_ITEMS.map((item) => item.label)).toEqual(["Home", "Play", "Cards", "Decks"]);
+    expect(NAV_ITEMS.map((item) => item.href)).toEqual(["/", "/play", "/cards", "/decks"]);
+  });
+
+  it("offers five mobile tabs with Play elevated in the centre", () => {
+    expect(MOBILE_TAB_ITEMS.map((item) => item.label)).toEqual([
+      "Home",
+      "Cards",
+      "Play",
+      "Decks",
+      "You",
+    ]);
+    expect(MOBILE_TAB_ITEMS.map((item) => item.href)).toEqual([
+      "/",
+      "/cards",
+      "/play",
+      "/decks",
+      "/login",
+    ]);
+    expect(MOBILE_TAB_ITEMS.find((item) => item.elevated)?.label).toBe("Play");
   });
 
   it("marks a route and its sub-routes as active", () => {
@@ -13,11 +31,14 @@ describe("shell navigation", () => {
     expect(isActivePath("/decks/123", "/decks")).toBe(true);
     expect(isActivePath("/decks-import", "/decks")).toBe(false);
     expect(isActivePath("/play", "/cards")).toBe(false);
+    expect(isActivePath("/", "/")).toBe(true);
+    expect(isActivePath("/play", "/")).toBe(false);
   });
 
-  it("keeps the global shell off the match table and dev previews", () => {
+  it("keeps the global shell off focus mode, login and dev previews", () => {
     expect(hidesSiteShell("/practice")).toBe(true);
     expect(hidesSiteShell("/practice/anything")).toBe(true);
+    expect(hidesSiteShell("/login")).toBe(true);
     expect(hidesSiteShell("/dev/table")).toBe(true);
     expect(hidesSiteShell("/")).toBe(false);
     expect(hidesSiteShell("/play")).toBe(false);

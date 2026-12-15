@@ -1,11 +1,12 @@
 @import "./tokens.css";
+@import "./primitives.css";
 
 /* next/font self-hosts the families under generated names and exposes them as
    variables on <html> (see layout.tsx); the font roles point at those first. */
 :root {
-  --font-display: var(--font-marcellus), "Marcellus", Georgia, serif;
-  --font-text: var(--font-inter), "Inter", system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+  --font-display: var(--font-archivo), "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-text: var(--font-barlow), "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
 }
 
 body {
@@ -16,13 +17,16 @@ body {
   font-family: var(--font-text);
   font-size: var(--text-body);
   line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1 {
   margin: 0 0 var(--space-4);
   font-family: var(--font-display);
   font-size: var(--text-display);
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: var(--leading-display);
 }
 
@@ -36,7 +40,7 @@ main {
   padding: var(--space-8) var(--space-4);
 }
 
-@media (max-width: 719.98px) {
+@media (max-width: 979.98px) {
   main {
     padding: var(--space-6) var(--space-4);
   }
@@ -46,4 +50,9 @@ main {
 :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+::selection {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
 }

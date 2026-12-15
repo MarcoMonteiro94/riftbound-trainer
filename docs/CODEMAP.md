@@ -96,8 +96,10 @@ DSL (`src/lib/sim/engine/dsl/`)
 
 ## App e componentes
 
-- `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`: home e layout raiz.
-- `src/components/shell/`: shell global (`SiteShell.tsx`, `ThemeToggle.tsx`, `nav.ts`, `theme.ts`): header sticky, footer, tab bar mobile, tema persistido; fora das rotas de prática e previews.
+- `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`, `src/app/tokens.css`: home, layout raiz, tokens da Proposta C (Archivo/Barlow/JetBrains Mono) e regras de interação.
+- `src/app/primitives.css`: primitivas globais da Proposta C (botões, chips, domain badges, panel, card tile, inputs/selects, filter bar); tokens apenas.
+- `src/app/login/page.tsx`: rota de login full-bleed (sem shell), placeholder honesto até #264.
+- `src/components/shell/`: shell global (`SiteShell.tsx`, `ThemeToggle.tsx`, `nav.ts`, `theme.ts`): sidebar fixa 232px + topbar 54px, footer, tab bar mobile de 5 itens com Play elevado, tema persistido; fora das rotas de prática (focus mode), login e previews.
 - `src/app/play/`: hub "Choose your mode" (`page.tsx` carrega starters e decks salvos; `play-hub.tsx` mostra os modos e o deck equipado; `equipped-deck.ts` guarda o deck em localStorage; `play-decks.ts` monta as views); a mesa fica em `src/app/practice/`.
 - `src/app/tokens.css`: design tokens (CSS variables); contrato testado em `tests/unit/design/design-tokens.test.ts`.
 - `src/app/cards/`: rota de cartas (`catalog-browser.tsx`: biblioteca art-first da Proposta C, toolbar sticky, filtros na URL, recolhíveis no celular atrás do botão "Filters (N)", paginação "Show more"); filtros puros em `src/lib/sim/cards/catalog-filter.ts`, texto de regras em `rules-text.ts`, nomes dos sets em `set-names.ts`; `src/components/cards/` (`LibraryCard` (tile art-first da biblioteca: arte, nome, custo, tipo/set e chips de domínio), `CardTile` (tile de texto do editor), `CardImage` (arte oficial: lazy loading, fallback para o texto), `RulesText`, `glyphs.tsx`: ícones SVG de domínios e símbolos), reutilizável pelo editor. `src/components/cards/CardPreview.tsx`: `useCardPreview`, a prévia grande da carta (hover no desktop, clique/teclado ou toque longo no celular) usada pela mesa e pelo catálogo; nunca para carta oculta ou Facedown. `PlayerArea.tsx` oferece todas as cartas públicas do Trash em uma seção recolhível.
