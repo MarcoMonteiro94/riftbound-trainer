@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getCardCatalog, STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const updateDeckAction = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/app/decks/actions", () => ({
+  createDeckAction: vi.fn(),
+  updateDeckAction: (input: unknown) => updateDeckAction(input),
+  deleteDeckAction: vi.fn(),
+}));
+
+const { DeckEditor } = await import("@/app/decks/deck-editor");
+const { draftKey } = await import("@/app/decks/deck-draft");
+
+const annie = STARTER_DECKS[0]!;
+const catalog = getCardCatalog();
+const list: DeckList = {
+  ...annie,
+  mainDeck: annie.mainDeck.filter((e) => e.name !== annie.champion),
+};
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  window.localStorage.clear();
+  updateDeckAction.mockReset();
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+function render(ui: React.ReactElement) {
+  act(() => root.render(ui));
+}
+const byId = (id: string) => container.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+const button = (name: string) =>
+  [...container.querySelectorAll("button")].find((b) => b.textContent === name) as
+    HTMLButtonElement | undefined;
+const nameInput = () =>
+  container.querySelector('input[placeholder="Name your deck"]') as HTMLInputElement;
+
+function type(el: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  act(() => {
+    setter.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+function savedDeck() {
+  return {
+    id: "deck-1",
+    name: "My Annie",
+    legend: annie.legend,
+    champion: annie.champion,
+    format: "standard",
+    isLegal: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    list,
+  };
+}
+
+describe("DeckEditor draft and guard", () => {
+  it("shows unsaved changes only after an edit and autosaves a draft", () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    expect(byId("unsaved-indicator")).toBeNull();
+    expect(window.localStorage.getItem(draftKey(null))).toBeNull();
+
+    type(nameInput(), "My draft");
+    expect(byId("unsaved-indicator")?.textContent).toBe("Unsaved changes");
+    expect(byId("save-status")?.textContent).toBe("Unsaved changes.");
+    const stored = JSON.parse(window.localStorage.getItem(draftKey(null))!);
+    expect(stored.name).toBe("My draft");
+  });
+
+  it("offers Restore draft and Discard after a reload, and Restore applies the draft", () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    type(nameInput(), "My draft");
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    expect(nameInput().value).toBe("");
+    expect(byId("draft-banner")?.textContent).toContain("Restore draft");
+    expect(byId("draft-banner")?.textContent).toContain("Discard");
+
+    act(() => button("Restore draft")!.click());
+    expect(nameInput().value).toBe("My draft");
+    expect(byId("draft-banner")).toBeNull();
+    expect(byId("unsaved-indicator")).not.toBeNull();
+  });
+
+  it("Discard drops the stored draft and leaves the editor untouched", () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    type(nameInput(), "My draft");
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    act(() => button("Discard")!.click());
+    expect(nameInput().value).toBe("");
+    expect(byId("draft-banner")).toBeNull();
+    expect(window.localStorage.getItem(draftKey(null))).toBeNull();
+  });
+
+  it("saving clears the draft and its banner", async () => {
+    const deck = savedDeck();
+    updateDeckAction.mockResolvedValue({ ok: true, value: { deck, issues: [] } });
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    act(() => {
+      const legend = container.querySelector<HTMLSelectElement>('[data-testid="legend-select"]')!;
+      legend.value = annie.legend;
+      legend.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    act(() => {
+      const champion = container.querySelector<HTMLSelectElement>(
+        '[data-testid="champion-select"]',
+      )!;
+      champion.value = annie.champion;
+      champion.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    type(nameInput(), "My Annie");
+    expect(window.localStorage.getItem(draftKey(null))).not.toBeNull();
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    render(<DeckEditor initial={deck} catalog={catalog} />);
+    // The stored "new" draft does not apply to an existing deck.
+    expect(byId("draft-banner")).toBeNull();
+    type(nameInput(), "My Annie renamed");
+    expect(window.localStorage.getItem(draftKey("deck-1"))).not.toBeNull();
+
+    await act(async () => {
+      button("Save changes")!.click();
+    });
+    expect(updateDeckAction).toHaveBeenCalledOnce();
+    expect(window.localStorage.getItem(draftKey("deck-1"))).toBeNull();
+    expect(byId("draft-banner")).toBeNull();
+    expect(byId("unsaved-indicator")).toBeNull();
+  });
+
+  it("asks before following an internal link when dirty, and Stay keeps the edits", () => {
+    render(
+      <div>
+        <DeckEditor initial={null} catalog={catalog} />
+        <a href="/cards">Cards</a>
+      </div>,
+    );
+    type(nameInput(), "My draft");
+    const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "Cards")!;
+    act(() => link.click());
+    expect(byId("leave-confirm")?.textContent).toContain("Discard unsaved changes?");
+    expect(document.activeElement?.textContent).toBe("Stay");
+    act(() => button("Stay")!.click());
+    expect(byId("leave-confirm")).toBeNull();
+    expect(nameInput().value).toBe("My draft");
+  });
+
+  it("does not intercept links when there is nothing unsaved", () => {
+    render(
+      <div>
+        <DeckEditor initial={null} catalog={catalog} />
+        <a href="/cards">Cards</a>
+      </div>,
+    );
+    const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "Cards")!;
+    link.addEventListener("click", (event) => event.preventDefault());
+    act(() => link.click());
+    expect(byId("leave-confirm")).toBeNull();
+  });
+
+  it("blocks beforeunload only while dirty", () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    const clean = new Event("beforeunload", { cancelable: true });
+    act(() => window.dispatchEvent(clean));
+    expect(clean.defaultPrevented).toBe(false);
+
+    type(nameInput(), "My draft");
+    const dirty = new Event("beforeunload", { cancelable: true });
+    act(() => window.dispatchEvent(dirty));
+    expect(dirty.defaultPrevented).toBe(true);
+  });
+});

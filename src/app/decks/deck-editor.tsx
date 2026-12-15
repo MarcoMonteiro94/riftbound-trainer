@@ -2,8 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import { CardImage, CardTile, DomainGlyph } from "@/components/cards";
+import { useLeaveGuard } from "@/components/use-leave-guard";
 import type { SavedDeck } from "@/lib/db/decks";
 import {
   addBlockReason,
@@ -37,6 +46,14 @@ import {
 import { DOMAINS, type CardType } from "@/lib/sim/engine";
 import { createDeckAction, deleteDeckAction, updateDeckAction } from "./actions";
 import { DeckExport } from "./deck-export";
+import {
+  clearDraft,
+  parseDraft,
+  readDraft,
+  readDraftRaw,
+  subscribeDrafts,
+  writeDraft,
+} from "./deck-draft";
 import { DECK_NAME_MAX } from "./deck-handlers";
 import { deleteLocalDeck, isLocalDeckId, writeLocalDeck } from "./local-deck";
 import styles from "./deck-editor.module.css";
@@ -85,7 +102,9 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   const [id, setId] = useState(initial?.id ?? null);
   const [name, setName] = useState(initial?.name ?? "");
   const [list, setList] = useState<DeckList>(initial?.list ?? emptyDeckList());
-  const [saved, setSaved] = useState(initial ? snapshot(initial.name, initial.list) : null);
+  const [saved, setSaved] = useState(() =>
+    initial ? snapshot(initial.name, initial.list) : snapshot("", emptyDeckList()),
+  );
   const [save, setSave] = useState<SaveState>(
     justCreated ? { kind: "saved", local: isLocalDeckId(initial?.id ?? "") } : { kind: "idle" },
   );
@@ -114,6 +133,107 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   const issues = useMemo(() => (ready ? validateDeck(list, catalog) : []), [ready, list, catalog]);
   const legal = ready && issues.length === 0;
   const dirty = snapshot(name, list) !== saved;
+
+  // Draft local por deck (#273): `useSyncExternalStore` lê o localStorage
+  // depois da hidratação (o SSR devolve null) sem mismatch. O banner só existe
+  // quando há rascunho diferente do salvo e do estado atual do editor.
+  const draftRaw = useSyncExternalStore(
+    subscribeDrafts,
+    useCallback(() => readDraftRaw(id), [id]),
+    () => null,
+  );
+  const storedDraft = useMemo(() => parseDraft(draftRaw), [draftRaw]);
+  const draftSnapshot = storedDraft ? snapshot(storedDraft.name, storedDraft.list) : null;
+  const pendingDraft =
+    storedDraft && draftSnapshot !== saved && draftSnapshot !== snapshot(name, list)
+      ? storedDraft
+      : null;
+  useEffect(() => {
+    if (dirty) {
+      writeDraft(id, { name, list });
+      return;
+    }
+    const stored = readDraft(id);
+    if (!stored) return;
+    // Um rascunho pendente fica para o banner Restore/Discard; um rascunho
+    // igual ao salvo é lixo e some.
+    if (snapshot(stored.name, stored.list) !== saved) return;
+    clearDraft(id);
+  }, [dirty, id, name, list, saved]);
+
+  // Guarda de saída com mudanças não salvas: links internos (shell incluido),
+  // back do browser e beforeunload (#273).
+  type PendingLeave = { readonly kind: "link"; readonly href: string } | { readonly kind: "back" };
+  const [leave, setLeave] = useState<PendingLeave | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const wasAsking = useRef(false);
+  const askToLeave = useCallback((next: PendingLeave) => {
+    if (!wasAsking.current && document.activeElement instanceof HTMLElement) {
+      opener.current = document.activeElement;
+    }
+    setLeave(next);
+  }, []);
+  useEffect(() => {
+    if (leave && !wasAsking.current) wasAsking.current = true;
+    if (!leave && wasAsking.current) {
+      wasAsking.current = false;
+      opener.current?.focus();
+      opener.current = null;
+    }
+  }, [leave]);
+  const leaveGuard = useLeaveGuard({
+    active: dirty,
+    fallbackHref: "/decks",
+    onAttempt: () => askToLeave({ kind: "back" }),
+  });
+  useEffect(() => {
+    if (!dirty) return;
+    const onClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(target instanceof HTMLAnchorElement)) return;
+      if (target.target && target.target !== "_self") return;
+      if (target.hasAttribute("download")) return;
+      const url = new URL(target.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search &&
+        url.hash !== ""
+      ) {
+        return;
+      }
+      event.preventDefault();
+      askToLeave({ kind: "link", href: `${url.pathname}${url.search}${url.hash}` });
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [dirty, askToLeave]);
+  const confirmLeave = () => {
+    const current = leave;
+    setLeave(null);
+    if (!current) return;
+    if (current.kind === "link") leaveGuard.leaveTo(current.href);
+    else leaveGuard.leaveBack();
+  };
+  const restoreDraft = () => {
+    if (!pendingDraft) return;
+    setName(pendingDraft.name);
+    setList(pendingDraft.list);
+    setSave({ kind: "idle" });
+  };
+  const discardDraft = () => {
+    clearDraft(id);
+  };
 
   const candidates = useMemo(() => candidatesFor(catalog, legend, slot), [catalog, legend, slot]);
   const domainOptions = useMemo(() => catalogDomains(candidates, legend), [candidates, legend]);
@@ -176,9 +296,12 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     });
     setName(record.name);
     setSaved(snapshot(record.name, record.list));
+    clearDraft(id);
+    if (!id) clearDraft(null);
     setSave({ kind: "saved", local: true });
     setPane("deck");
     if (id !== record.id) {
+      leaveGuard.release();
       setId(record.id);
       router.replace(`/decks/local/${record.id}?saved=1`);
     }
@@ -212,9 +335,12 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
         const deck = result.value.deck;
         setName(deck.name);
         setSaved(snapshot(deck.name, deck.list));
+        clearDraft(id);
+        if (!id) clearDraft(null);
         setSave({ kind: "saved" });
         setPane("deck");
         if (!id) {
+          leaveGuard.release();
           setId(deck.id);
           router.replace(`/decks/${deck.id}?saved=1`);
         }
@@ -229,6 +355,8 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     if (!id || pending) return;
     if (isLocalDeckId(id)) {
       deleteLocalDeck(id);
+      clearDraft(id);
+      leaveGuard.release();
       router.push("/decks");
       return;
     }
@@ -240,6 +368,8 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
           setDeleteError(result.error);
           return;
         }
+        clearDraft(id);
+        leaveGuard.release();
         router.push("/decks");
       } catch {
         setDeleteError("Couldn't delete the deck. Your deck is still here.");
@@ -268,7 +398,14 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
             <Link href="/decks" className={styles.back}>
               ← Deck list
             </Link>
-            <h1 className={styles.title}>{id ? "Edit deck" : "New deck"}</h1>
+            <div className={styles.headRow}>
+              <h1 className={styles.title}>{id ? "Edit deck" : "New deck"}</h1>
+              {dirty && (
+                <span className={styles.dirtyBadge} data-testid="unsaved-indicator">
+                  Unsaved changes
+                </span>
+              )}
+            </div>
           </div>
 
           <div className={styles.counts} aria-label="Deck counts">
@@ -395,7 +532,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                     : "Saved as a draft."
                 : save.kind === "error"
                   ? save.message
-                  : dirty && id
+                  : dirty
                     ? "Unsaved changes."
                     : ""}
             </p>
@@ -431,6 +568,21 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
           </div>
         )}
       </header>
+
+      {leave && <LeaveDeckConfirmation onStay={() => setLeave(null)} onLeave={confirmLeave} />}
+      {pendingDraft && (
+        <div className={styles.draftBanner} role="status" data-testid="draft-banner">
+          <p>Unsaved draft found from your last edit.</p>
+          <div className={styles.draftActions}>
+            <button type="button" className={styles.secondary} onClick={restoreDraft}>
+              Restore draft
+            </button>
+            <button type="button" className={styles.secondary} onClick={discardDraft}>
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
 
       <section className={styles.setup} aria-label="Deck setup">
         <label className={styles.field}>
@@ -903,6 +1055,37 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
             <DeckExport name={name} list={list} />
           </div>
         </aside>
+      </div>
+    </div>
+  );
+}
+
+function LeaveDeckConfirmation({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const stay = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    stay.current?.focus();
+  }, []);
+  return (
+    <div
+      role="group"
+      aria-label="Confirm leave deck"
+      className={styles.leaveConfirm}
+      data-testid="leave-confirm"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onStay();
+        }
+      }}
+    >
+      <p>Discard unsaved changes?</p>
+      <div className={styles.draftActions}>
+        <button type="button" ref={stay} className={styles.secondary} onClick={onStay}>
+          Stay
+        </button>
+        <button type="button" className={styles.danger} onClick={onLeave}>
+          Leave page
+        </button>
       </div>
     </div>
   );

@@ -77,6 +77,7 @@ test("restarting with the same seed brings back the same opening hand", async ({
     seat!,
   );
   await controls(page).getByRole("button", { name: "Restart (same seed)" }).click();
+  await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page.locator("section[data-mulligan-seat]")).toHaveAttribute(
     "data-mulligan-seat",
     seat!,
@@ -96,6 +97,7 @@ test("New seed starts another match and the link can be copied", async ({ page, 
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/\/practice\?seed=5&vs=hotseat$/);
   await controls(page).getByRole("button", { name: "New seed" }).click();
+  await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&vs=hotseat$/);
   await expect(page).not.toHaveURL(/\/practice\?seed=5&vs=hotseat$/);
 });
@@ -109,8 +111,10 @@ test("a different deck per side shows in each side's hand", async ({ page }) => 
   const garen = deckNames("garen");
   await page.goto("/practice?seed=5&vs=hotseat");
   await controls(page).getByLabel("Player 1 deck").selectOption("garen");
+  await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=garen$/);
   await controls(page).getByLabel("Player 2 deck").selectOption("annie");
+  await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=garen&p2=annie$/);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 1" }).click();

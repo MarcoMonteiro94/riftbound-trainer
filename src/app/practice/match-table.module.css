@@ -117,6 +117,70 @@
   white-space: nowrap;
 }
 
+/* Guard da partida (#273): confirmação inline logo abaixo do header. */
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background-color: var(--color-danger-bg);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.confirm p {
+  margin: 0;
+  flex: 1 1 12rem;
+  font-weight: 600;
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.confirmButton,
+.abandonButton {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.abandonButton {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+@media (hover: hover) {
+  .confirmButton:hover,
+  .abandonButton:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.confirmButton:active,
+.abandonButton:active {
+  background-color: var(--color-tint-pressed);
+}
+
+.confirmButton:focus-visible,
+.abandonButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .body {
   display: flex;
   flex-direction: column;
