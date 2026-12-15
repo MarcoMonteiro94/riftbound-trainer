@@ -42,9 +42,15 @@ describe("DSL schemas read by the evaluator", () => {
       { kind: "handSize", whose: "you", compare },
       { kind: "points", whose: "opponent", compare },
       { kind: "dealtLethal", bound: "killed" },
+      {
+        kind: "sumMight",
+        filter: { type: "unit", controller: "friendly", self: false },
+        compare,
+      },
     ]) {
       expect(conditionSchema.parse(condition)).toEqual(condition);
     }
+    expect(conditionSchema.safeParse({ kind: "sumMight", compare }).success).toBe(false);
     expect(conditionSchema.safeParse({ kind: "handSize", whose: "me", compare }).success).toBe(
       false,
     );

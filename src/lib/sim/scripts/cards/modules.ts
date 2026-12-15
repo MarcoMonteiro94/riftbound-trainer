@@ -109,6 +109,7 @@ import { ARENA_BAR } from "./arena-bar";
 import { CATALYST_OF_AEONS } from "./catalyst-of-aeons";
 import { CITHRIA_OF_CLOUDFIELD } from "./cithria-of-cloudfield";
 import { FLURRY_OF_BLADES } from "./flurry-of-blades";
+import { KINKOU_INITIATE } from "./kinkou-initiate";
 import { KINKOU_MONK } from "./kinkou-monk";
 import { MOBILIZE } from "./mobilize";
 import { PAKAA_CUB } from "./pakaa-cub";
@@ -599,6 +600,7 @@ export const CARD_SCRIPT_MODULES = [
   CATALYST_OF_AEONS,
   CITHRIA_OF_CLOUDFIELD,
   FLURRY_OF_BLADES,
+  KINKOU_INITIATE,
   KINKOU_MONK,
   MOBILIZE,
   PAKAA_CUB,

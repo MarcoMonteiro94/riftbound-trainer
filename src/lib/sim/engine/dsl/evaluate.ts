@@ -650,6 +650,17 @@ export function evaluateCondition(
       return !evaluateCondition(state, condition.condition, ctx);
     case "count":
       return compare(objectsMatching(state, condition.filter, ctx).length, condition.compare);
+    case "sumMight": {
+      let total = 0;
+      for (const id of objectsMatching(state, condition.filter, ctx)) {
+        const instance = instanceOf(state, id);
+        if (!instance) continue;
+        const def = defOf(ctx, instance);
+        if (def.type !== "unit") continue;
+        total += mightOf(state, ctx, id, def, locateCard(state, id));
+      }
+      return compare(total, condition.compare);
+    }
     case "source":
       return ctx.source !== null && matchesFilter(state, ctx.source, condition.filter, ctx);
     case "showdown":

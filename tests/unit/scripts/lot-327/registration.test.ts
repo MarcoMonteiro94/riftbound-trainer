@@ -6,7 +6,7 @@ import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
-/** UNL/body+order+calm lote 2 (#327): 19 cartas expressáveis na DSL atual. */
+/** UNL/body+order+calm lote 2 (#327): 20 cartas expressáveis na DSL atual. */
 const LOT = [
   "Demacian Diplomat",
   "Disposal Order",
@@ -27,10 +27,8 @@ const LOT = [
   "Divining Shells",
   "Enthralling Protector",
   "Heroic Charge",
+  "Kinkou Initiate",
 ];
-
-/** Cards blocked by engine gaps (issue #415). */
-const EXCLUDED = ["Kinkou Initiate"];
 
 describe("UNL/body+order+calm lot 2 (#327): registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -47,13 +45,6 @@ describe("UNL/body+order+calm lot 2 (#327): registry and rules support", () => {
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards blocked by engine gaps out until #415 is done", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

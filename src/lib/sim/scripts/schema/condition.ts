@@ -18,6 +18,11 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       filter: objectFilterSchema,
       compare: numberComparisonSchema,
     }),
+    z.strictObject({
+      kind: z.literal("sumMight"),
+      filter: objectFilterSchema,
+      compare: numberComparisonSchema,
+    }),
     z.strictObject({ kind: z.literal("source"), filter: objectFilterSchema }),
     z.strictObject({ kind: z.literal("showdown") }),
     z.strictObject({ kind: z.literal("turn"), whose: z.enum(["yours", "opponents"]) }),
