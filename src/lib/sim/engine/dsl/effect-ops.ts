@@ -51,6 +51,12 @@ export type EffectOp =
        * are occupied (at least one unit there, 170.11.b).
        */
       readonly occupiedBy?: "friendly" | "enemy";
+      /**
+       * "…to a battlefield where there are enemy units": at least one unit
+       * controlled by `"enemy"` (or `"friendly"`), relative to the permission's
+       * player, is there; whoever controls the battlefield.
+       */
+      readonly occupiedByUnits?: "friendly" | "enemy";
       readonly timing?: "action" | "reaction";
       readonly types?: readonly CardType[];
     }

@@ -24,10 +24,6 @@ const LOT = [
   "Ultrasoft Poro",
   "Voracious Gromp",
   "Yuumi - Magical Cat",
-];
-
-/** Cartas dependentes de lacunas de engine abertas em #387. */
-const EXCLUDED = [
   "Sivir - Battle Mistress",
   "Irelia - Blade Dancer",
   "Fae Dragon",
@@ -52,13 +48,6 @@ describe("OPP lot 1 (#318): registry and rules support", () => {
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards blocked by engine gaps out until the engine supports them", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

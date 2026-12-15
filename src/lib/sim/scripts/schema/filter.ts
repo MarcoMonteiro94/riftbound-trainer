@@ -33,6 +33,7 @@ const filterFields = () => ({
   token: z.boolean().optional(),
   // No Contested: effects cannot read it (190.3.d); the strict object rejects it.
   battlefieldStatus: z.enum(["occupied", "uncontrolled", "open"]).optional(),
+  attached: z.boolean().optional(),
   self: z.boolean().optional(),
   in: boundRefSchema.optional(),
   not: objectFilterSchema.optional(),

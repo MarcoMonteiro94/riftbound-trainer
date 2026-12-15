@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { GAME_PHASES, type GameEventKind, type TriggerCondition } from "@/lib/sim/engine";
+import {
+  GAME_PHASES,
+  type GameEventKind,
+  type RuneAbility,
+  type TriggerCondition,
+} from "@/lib/sim/engine";
 
 import { conditionSchema } from "./condition";
 import { objectFilterSchema } from "./filter";
@@ -89,7 +94,9 @@ export const triggerConditionSchema = z.strictObject({
   from: z.enum(["base", "battlefield"]).optional(),
   sourceType: z.enum(["spell", "ability"]).optional(),
   counter: z.string().min(1).optional(),
-  counterChange: z.enum(["added", "removed"]).optional(),
+  counterChange: z.enum(["added", "removed", "spent"]).optional(),
+  ability: z.enum(["exhaust", "recycle"] satisfies RuneAbility[]).optional(),
+  batch: z.literal(true).optional(),
   destination: z.lazy(() => objectFilterSchema).optional(),
   phase: z.enum(GAME_PHASES).optional(),
   // No card names the Expiration Step (317.1.b: effects reference the Ending

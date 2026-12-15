@@ -98,10 +98,17 @@ function permittedLocations(
     // "An occupied enemy battlefield" is controlled by the opponent and has a unit there.
     const open = (id: CardInstanceId) => {
       if (op.openOnly === true && !isOpen(state, id)) return false;
-      if (op.occupiedBy === undefined) return true;
-      const wanted = op.occupiedBy === "friendly" ? seat : opponentOf(seat);
       const bf = state.battlefields.find((candidate) => candidate.card === id);
-      return bf !== undefined && bf.controller === wanted && bf.units.length > 0;
+      if (bf === undefined) return false;
+      if (op.occupiedBy !== undefined) {
+        const wanted = op.occupiedBy === "friendly" ? seat : opponentOf(seat);
+        if (bf.controller !== wanted || bf.units.length === 0) return false;
+      }
+      if (op.occupiedByUnits !== undefined) {
+        const wanted = op.occupiedByUnits === "friendly" ? seat : opponentOf(seat);
+        if (!bf.units.some((unit) => state.cards[unit]?.controller === wanted)) return false;
+      }
+      return true;
     };
     if (op.toLocation === "base") result.push({ kind: "base", seat });
     else if (op.toLocation === "battlefield") {

@@ -75,6 +75,8 @@ export interface ObjectFilter {
   readonly token?: boolean;
   /** For battlefields only (170.11). */
   readonly battlefieldStatus?: BattlefieldStatus;
+  /** Attached to a unit (`true`) or detached (`false`), 718. */
+  readonly attached?: boolean;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */
   readonly self?: boolean;
   /** One of the objects a previous step bound. */
