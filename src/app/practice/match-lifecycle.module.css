@@ -156,6 +156,15 @@
     color var(--dur-quick) var(--ease);
 }
 
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 .primary {
   background: var(--color-primary);
   border-color: var(--color-primary);

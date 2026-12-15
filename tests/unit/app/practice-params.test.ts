@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cardIdOf, STARTER_DECKS, starterMatchSetup } from "@/lib/sim/cards";
 import { hashState } from "@/lib/sim/engine";
-import { createMatchController, createScenarioController } from "@/lib/sim/client";
+import {
+  createMatchController,
+  createScenarioController,
+  type SavedPracticeDeck,
+} from "@/lib/sim/client";
 import {
   MAX_SEED,
   botLevelLabel,
@@ -9,6 +13,7 @@ import {
   levelOf,
   opponentOf,
   parsePracticeParams,
+  practiceSourceLabel,
   type PracticeSetup,
   practiceHref,
   practiceSetupHref,
@@ -234,5 +239,23 @@ describe("randomSeed", () => {
     expect(Number.isInteger(seed)).toBe(true);
     expect(seed).toBeGreaterThanOrEqual(0);
     expect(seed).toBeLessThanOrEqual(MAX_SEED);
+  });
+});
+
+describe("practiceSourceLabel", () => {
+  const saved = (id: string, name: string) =>
+    ({ id, name, list: {}, defs: {}, unscriptedCount: 0 }) as unknown as SavedPracticeDeck;
+
+  it("shows the deck name with the seed for a saved deck", () => {
+    expect(
+      practiceSourceLabel({ kind: "seed", seed: 7, decks: { p1: "deck-1", p2: "garen" } }, [
+        saved("deck-1", "My Annie"),
+      ]),
+    ).toBe("My Annie · Seed 7");
+  });
+
+  it("shows the starter name and keeps scenarios as they were", () => {
+    expect(practiceSourceLabel({ kind: "seed", seed: 1 })).toBe("Annie – Dark Child · Seed 1");
+    expect(practiceSourceLabel({ kind: "scenario", id: "main-phase" })).toBe("Scenario main-phase");
   });
 });

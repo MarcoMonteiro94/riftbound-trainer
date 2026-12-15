@@ -1,0 +1,112 @@
+/* "Add to deck…" inside the library preview dialog. Tokens only. */
+
+.open,
+.newDeck,
+.cancel,
+.addLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.open,
+.newDeck {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.cancel {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+@media (hover: hover) {
+  .addLink:hover,
+  .cancel:hover {
+    border-color: var(--color-border-hover);
+  }
+
+  .open:hover,
+  .newDeck:hover {
+    background-color: var(--color-tint-selected);
+  }
+}
+
+.chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.decks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck {
+  min-width: 0;
+}
+
+.blocked {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.deckName {
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  overflow-wrap: anywhere;
+}

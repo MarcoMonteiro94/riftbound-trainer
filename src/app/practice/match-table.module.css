@@ -114,6 +114,20 @@
     display: none;
   }
 
+  .header[data-source-kind="deck"] > .status {
+    align-self: start;
+  }
+
+  .header[data-source-kind="deck"] > .source {
+    display: block;
+    grid-area: status;
+    align-self: end;
+    justify-self: start;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .header:has(> .level) {
     grid-template-areas:
       "back status seat"

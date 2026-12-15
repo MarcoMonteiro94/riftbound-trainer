@@ -313,6 +313,9 @@ function GameResult({
         <Link href="/play" className={styles.backToPlay}>
           Back to Play
         </Link>
+        <Link href="/play#saved-decks" className={styles.backToPlay}>
+          Change deck
+        </Link>
       </div>
     </section>
   );

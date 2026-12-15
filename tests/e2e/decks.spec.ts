@@ -102,6 +102,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await play.click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&p1=/);
   await openSetup(page);
+  await expect(page.getByTestId("match-source")).toContainText(name);
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
   const p2 = page.getByLabel("Player 2 deck", { exact: true });
   await expect(p1).toHaveValue(savedId);
@@ -124,10 +125,12 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await openSetup(page);
   await p1.selectOption("annie");
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await expect(page.getByTestId("match-source")).toContainText("Annie – Dark Child");
   await openSetup(page);
   await expect(p1).toHaveValue("annie");
   await p2.selectOption({ label: name });
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await expect(page).toHaveURL(new RegExp(`[?&]p2=${savedId}`));
   await openSetup(page);
   await expect(p2).toHaveValue(savedId);
   await expect(page.getByText(/without scripts? plays? without rules text/)).toHaveCount(0);
@@ -169,7 +172,11 @@ test("an incomplete deck saves as a draft", async ({ page }) => {
   await page.getByRole("button", { name: "Save deck" }).click();
   await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}/);
   await expect(page.getByTestId("save-status")).toHaveText("Saved as a draft.");
-  await expect(page.getByRole("link", { name: "Play in practice" })).toHaveCount(0);
+  const draftCta = page.getByTestId("play-cta");
+  await expect(draftCta).toHaveText("Play in practice");
+  await expect(draftCta).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("play-missing")).toContainText("Fix");
+  await expect(page.getByTestId("issues")).toContainText("minimum is 40");
   const id = new URL(page.url()).pathname.split("/").at(-1);
   await page.goto(`/practice?seed=4&p1=${id}`);
   await expect(page.getByRole("alert").filter({ hasText: "Unknown deck" })).toBeVisible();

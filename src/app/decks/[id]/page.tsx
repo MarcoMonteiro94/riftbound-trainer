@@ -15,10 +15,10 @@ export default async function DeckPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; add?: string }>;
 }) {
   const { id } = await params;
-  const { saved } = await searchParams;
+  const { saved, add } = await searchParams;
   let result: Awaited<ReturnType<typeof getDeckAction>> | null = null;
   try {
     result = await getDeckAction(id);
@@ -54,6 +54,7 @@ export default async function DeckPage({
         initial={result.value}
         catalog={toCatalogIndex(getCardCatalog())}
         justCreated={saved === "1"}
+        initialAdd={add}
       />
     </main>
   );

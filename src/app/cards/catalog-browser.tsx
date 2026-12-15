@@ -12,6 +12,8 @@ import {
 } from "react";
 import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { DomainGlyph, LibraryCard } from "@/components/cards";
+import { useLocalDecks } from "@/app/decks/local-deck";
+import { fromCatalogIndex } from "@/lib/sim/cards";
 import {
   CARD_PAGE_SIZE,
   catalogFiltersToParams,
@@ -23,8 +25,11 @@ import {
   type CatalogCard,
   type CatalogFacets,
   type CatalogFilters,
+  type CatalogIndex,
 } from "@/lib/sim/cards";
 import { CARD_TYPES, DOMAINS, type CardType, type Domain } from "@/lib/sim/engine";
+import { AddToDeck } from "./add-to-deck";
+import type { EditableDeck } from "./editable-decks";
 import styles from "./cards.module.css";
 
 /** The first row of art is eager so it can be the LCP; the rest load lazily. */
@@ -76,6 +81,9 @@ export interface CatalogBrowserProps {
   readonly catalogSize: number;
   readonly initialTotal: number;
   readonly initialCards: readonly CatalogCard[];
+  readonly catalog: CatalogIndex;
+  readonly savedDecks?: readonly EditableDeck[];
+  readonly savedDecksUnavailable?: boolean;
 }
 
 function ActiveFilters({ filters }: { readonly filters: CatalogFilters }) {
@@ -144,7 +152,24 @@ export function CatalogBrowser({
   catalogSize,
   initialTotal,
   initialCards,
+  catalog,
+  savedDecks = [],
+  savedDecksUnavailable = false,
 }: CatalogBrowserProps) {
+  const localDecks = useLocalDecks();
+  const summaries = useMemo(() => fromCatalogIndex(catalog), [catalog]);
+  const editableDecks = useMemo<EditableDeck[]>(
+    () => [
+      ...savedDecks,
+      ...(localDecks ?? []).map((deck) => ({
+        id: deck.id,
+        name: deck.name,
+        list: deck.list,
+        local: true,
+      })),
+    ],
+    [savedDecks, localDecks],
+  );
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = useMemo(() => parseCatalogFilters(searchParams), [searchParams]);
@@ -500,7 +525,18 @@ export function CatalogBrowser({
           <ul className={styles.grid} data-testid="card-grid" aria-busy={page.key !== key}>
             {visible.map((card, index) => (
               <li key={card.name} className={styles.cell}>
-                <LibraryCard card={card} priority={index < LCP_EAGER_COUNT} />
+                <LibraryCard
+                  card={card}
+                  priority={index < LCP_EAGER_COUNT}
+                  previewActions={
+                    <AddToDeck
+                      card={card}
+                      catalog={summaries}
+                      decks={editableDecks}
+                      savedDecksUnavailable={savedDecksUnavailable}
+                    />
+                  }
+                />
               </li>
             ))}
           </ul>

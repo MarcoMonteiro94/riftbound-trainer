@@ -242,6 +242,152 @@ describe("DeckEditor workspace", () => {
     expect(byId("breakdown-domains").textContent).toContain("Fury");
   });
 
+  it("always offers Play in practice; illegal decks show what is missing first", async () => {
+    render(<DeckEditor initial={null} catalog={index} />);
+    const cta = () => byId("play-cta");
+    expect(cta().tagName).toBe("BUTTON");
+    expect(cta().getAttribute("aria-disabled")).toBe("true");
+    expect(byId("play-missing").textContent).toBe("Choose a Legend to play.");
+
+    type(byId("legend-select") as HTMLSelectElement, annie.legend);
+    expect(byId("play-missing").textContent).toBe("Choose a Chosen Champion to play.");
+    type(byId("champion-select") as HTMLSelectElement, annie.champion);
+    expect(byId("play-missing").textContent).toMatch(/Fix \d+ issues? to play\./);
+    expect(cta().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("saves a dirty legal deck before playing it", async () => {
+    updateDeckAction.mockResolvedValue({
+      ok: true,
+      value: {
+        deck: {
+          id: "deck-1",
+          name: "Annie",
+          legend: annie.legend,
+          champion: annie.champion,
+          format: "duel",
+          isLegal: true,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+          list: {
+            ...annie,
+            mainDeck: annie.mainDeck.filter((e) => e.name !== annie.champion),
+          },
+        },
+        issues: [],
+      },
+    });
+    render(
+      <DeckEditor
+        initial={{
+          id: "deck-1",
+          name: "Annie",
+          legend: annie.legend,
+          champion: annie.champion,
+          format: "duel",
+          isLegal: true,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+          list: {
+            ...annie,
+            mainDeck: annie.mainDeck.filter((e) => e.name !== annie.champion),
+          },
+        }}
+        catalog={index}
+      />,
+    );
+    expect(byId("play-cta").tagName).toBe("A");
+    expect(byId("play-cta").getAttribute("href")).toBe("/practice?p1=deck-1");
+
+    await type(host.querySelector('input[type="search"]') as HTMLInputElement, "Flash");
+    await settle();
+    await click(tile("Flash")!.querySelector('[aria-label="Add Flash"]') as HTMLElement);
+    expect(byId("play-cta").tagName).toBe("BUTTON");
+    expect(byId("play-cta").textContent).toBe("Save & play");
+
+    await act(async () => {
+      byId("play-cta").click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(updateDeckAction).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith("/practice?p1=deck-1");
+  });
+
+  it("applies ?add= to an existing deck and shows a clear notice when the card is blocked", async () => {
+    const legal = {
+      ...annie,
+      mainDeck: annie.mainDeck.filter((e) => e.name !== annie.champion),
+    };
+    render(
+      <DeckEditor
+        initial={{
+          id: "deck-1",
+          name: "Annie",
+          legend: annie.legend,
+          champion: annie.champion,
+          format: "duel",
+          isLegal: true,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+          list: legal,
+        }}
+        catalog={index}
+        initialAdd="Flash"
+      />,
+    );
+    expect(byId("counter-main").textContent).toBe("41/40");
+    const row = host.querySelector('[data-testid="deck-entry"][data-card-name="Flash"]')!;
+    expect(row.querySelector('[data-testid="entry-count"]')?.textContent).toBe("3");
+
+    act(() => root?.unmount());
+    host.remove();
+    root = null;
+
+    render(
+      <DeckEditor
+        initial={{
+          id: "deck-2",
+          name: "Annie",
+          legend: annie.legend,
+          champion: annie.champion,
+          format: "duel",
+          isLegal: false,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+          list: {
+            legend: annie.legend,
+            champion: annie.champion,
+            mainDeck: [],
+            runes: [],
+            battlefields: [],
+          },
+        }}
+        catalog={index}
+        initialAdd="Garen - Rugged"
+      />,
+    );
+    expect(byId("deck-notice").textContent).toContain("domain identity");
+    expect(byId("counter-main").textContent).toBe("1/40");
+  });
+
+  it("starts a new deck with a Legend from ?add= and waits for a Legend before adding a card", async () => {
+    render(<DeckEditor initial={null} catalog={index} initialAdd={annie.legend} />);
+    expect((byId("legend-select") as HTMLSelectElement).value).toBe(annie.legend);
+
+    act(() => root?.unmount());
+    host.remove();
+    root = null;
+
+    render(<DeckEditor initial={null} catalog={index} initialAdd="Incinerate" />);
+    expect(byId("pending-add").textContent).toBe("Choose a Legend to add Incinerate.");
+    expect(byId("counter-main").textContent).toBe("0/40");
+    chooseLegendAndChampion();
+    expect(byId("counter-main").textContent).toBe("2/40");
+    expect(byId("pending-add")).toBeNull();
+    const row = host.querySelector('[data-testid="deck-entry"][data-card-name="Incinerate"]')!;
+    expect(row.querySelector('[data-testid="entry-count"]')?.textContent).toBe("1");
+  });
+
   it("switches between Cards and Deck panes on mobile", async () => {
     render(<DeckEditor initial={null} catalog={index} />);
     const editor = byId("deck-editor");

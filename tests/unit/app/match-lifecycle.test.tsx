@@ -110,6 +110,8 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
   expect(summary.textContent).toContain("Victory Score8");
   const back = [...result.querySelectorAll("a")].find((a) => a.textContent === "Back to Play");
   expect(back?.getAttribute("href")).toBe("/play");
+  const change = result.querySelector('a[href="/play#saved-decks"]');
+  expect(change?.textContent).toBe("Change deck");
 });
 
 it("rematch creates a fresh mulligan with the same opening hand", () => {

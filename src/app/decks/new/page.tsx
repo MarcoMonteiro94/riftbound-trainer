@@ -5,10 +5,15 @@ import { DeckEditor } from "../deck-editor";
 export const metadata: Metadata = { title: "New deck · Riftbound Trainer" };
 
 /** `/decks/new`: an empty editor; the first save creates the deck. */
-export default function NewDeckPage() {
+export default async function NewDeckPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ add?: string }>;
+}) {
+  const { add } = await searchParams;
   return (
     <main>
-      <DeckEditor initial={null} catalog={toCatalogIndex(getCardCatalog())} />
+      <DeckEditor initial={null} catalog={toCatalogIndex(getCardCatalog())} initialAdd={add} />
     </main>
   );
 }
