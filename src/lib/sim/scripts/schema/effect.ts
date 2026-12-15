@@ -24,6 +24,7 @@ const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
     appliesTo: z.enum(["equip", "activated", "repeat"]).optional(),
+    onlyCards: objectFilterSchema.optional(),
     firstPlayedThisTurn: objectFilterSchema.optional(),
     choosesSource: z.literal(true).optional(),
     sourceType: z.enum(["spell", "ability"]).optional(),

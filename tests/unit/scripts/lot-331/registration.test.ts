@@ -6,7 +6,7 @@ import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
-/** VEN/fury+chaos+body+calm+mind lot 1 (#331): 18 of the 24 cards; the other 6 wait on engine gaps. */
+/** VEN/fury+chaos+body+calm+mind lot 1 (#331): all 24 cards after #427 closed the engine gaps. */
 const LOT = [
   "Dominus",
   "Akali - Rogue Assassin",
@@ -26,6 +26,12 @@ const LOT = [
   "Brutal Hunter",
   "Fretful Feline",
   "Jagged Cutlass",
+  "Mel - Soul's Reflection",
+  "Hextech Disc",
+  "Stargazer",
+  "Guttural Roar",
+  "Zed - Without a Sound",
+  "Rebuttal",
 ];
 
 describe("lot #331: registry and rules support", () => {

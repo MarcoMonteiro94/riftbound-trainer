@@ -48,6 +48,8 @@ export type Condition =
    */
   | { readonly kind: "youPlayedAnotherCardThisTurn" }
   | { readonly kind: "sourceEmpowered" }
+  /** "If it's [Empowered]" (828): a bound object is Empowered. */
+  | { readonly kind: "boundEmpowered"; readonly bound: string }
   /** "While I'm buffed" (701): the source has a Buff counter (427). */
   | { readonly kind: "sourceBuffed" }
   /**

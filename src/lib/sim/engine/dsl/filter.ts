@@ -4,7 +4,7 @@
  * matches any object.
  */
 
-import type { CardType, Domain } from "../types";
+import type { CardType, Domain, PlayOrigin } from "../types";
 import type { BoundRef, NumberComparison } from "./amount";
 import type { Whose } from "./condition";
 import type { KeywordId } from "./keyword";
@@ -68,6 +68,10 @@ export interface ObjectFilter {
    */
   readonly atLocationOf?: BoundRef;
   readonly zone?: FilterZone;
+  /** The card's exact printed name ("Shadow Clone"). */
+  readonly name?: string;
+  /** The card's definition id (`cardIdOf`). */
+  readonly defId?: string;
   /** Every tag listed ("Poro", "Equipment"). */
   readonly tags?: readonly string[];
   /** A unit or card whose domains include this one ("a Calm unit"). */
@@ -118,6 +122,8 @@ export interface ObjectFilter {
    * (`true`) or from anywhere else (`false`). Matches nothing outside the chain.
    */
   readonly playedFromHand?: boolean;
+  /** For a card on the chain: the zone it was played from ("from your trash"). */
+  readonly playedFrom?: PlayOrigin;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */
   readonly self?: boolean;
   /** One of the objects a previous step bound. */

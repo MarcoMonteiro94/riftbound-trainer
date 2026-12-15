@@ -58,7 +58,7 @@ import type { DelayedDuration, EffectDuration } from "../duration";
 import { evaluateAmount, objectsMatching } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
-import { boardObjects, type ObjectRef } from "./status";
+import { boardObjects, referencedObjects, type ObjectRef } from "./status";
 
 /* ---------------------------------------------------------------- */
 /*  The steps (AST)                                                 */
@@ -519,17 +519,43 @@ const gainControl: StepHandler<GainControlStep> = {
     const duration = step.duration ?? "permanent";
     // 359.3.e.16: "this turn" that ended before the effect was generated gives nothing.
     if (duration === "thisTurn" && thisTurnEnded(state)) return { did: false, value: [] };
-    const changed = boardObjects(state, step.target, env).filter((id) => {
-      const type = env.ctx.defs[state.cards[id]!.defId]?.type;
+    const changed: CardInstanceId[] = [];
+    for (const id of referencedObjects(state, step.target, env)) {
+      // 191 + 355.9.a.2: a spell on the chain changes controller (and its
+      // effect's "you" when it resolves); its owner still gets it after it
+      // leaves the chain.
+      const item = state.chain.items.find(
+        (candidate) =>
+          candidate.kind === "card" &&
+          candidate.sourceId === id &&
+          candidate.id !== state.chain.resolvingItem,
+      );
+      if (item !== undefined) {
+        if (item.controller === seat) {
+          changed.push(id);
+          continue;
+        }
+        const from = item.controller;
+        const draftItem = draft.chain.items.find((candidate) => candidate.id === item.id)!;
+        draftItem.controller = seat;
+        if (draftItem.frame !== undefined) draftItem.frame.controller = seat;
+        draft.cards[id]!.controller = seat;
+        env.ctx.events.push({ kind: "controllerChanged", card: id, from, to: seat });
+        changed.push(id);
+        continue;
+      }
+      const instance = state.cards[id];
+      if (instance === undefined) continue;
+      const type = env.ctx.defs[instance.defId]?.type;
       const where = locateCard(state, id);
       if (
         (type !== "unit" && type !== "gear") ||
         (where?.zone !== "base" && where?.zone !== "battlefield")
       ) {
-        return false;
+        continue;
       }
-      const from = state.cards[id]!.controller;
-      if (!changeController(draft, id, seat, env.ctx.events)) return false;
+      const from = instance.controller;
+      if (!changeController(draft, id, seat, env.ctx.events)) continue;
       if (duration !== "permanent") {
         addEffect(
           draft,
@@ -544,8 +570,8 @@ const gainControl: StepHandler<GainControlStep> = {
           env.ctx.rules.effectProviders,
         );
       }
-      return true;
-    });
+      changed.push(id);
+    }
     return done(changed);
   },
 };

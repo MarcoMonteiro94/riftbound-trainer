@@ -243,7 +243,11 @@ export function boardObjects(state: GameState, ref: ObjectRef, env: StepEnv): Ca
   return referencedObjects(state, ref, env).filter((id) => onBoard(state, id));
 }
 
-function referencedObjects(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanceId[] {
+export function referencedObjects(
+  state: GameState,
+  ref: ObjectRef,
+  env: StepEnv,
+): CardInstanceId[] {
   let ids: readonly CardInstanceId[];
   if (ref === "self") {
     ids = env.frame.source === null ? [] : [env.frame.source];

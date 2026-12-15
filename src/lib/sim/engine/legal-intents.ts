@@ -347,6 +347,13 @@ function activateAbilityCandidates(
       const options = baseCostOptions(ability);
       options.forEach((cost, index) => {
         if (cost.exhaustSelf && card.exhausted) return;
+        if (
+          cost.disempowerSelf &&
+          (!card.empowered ||
+            (where.zone !== "base" && where.zone !== "battlefield" && where.zone !== "legendZone"))
+        ) {
+          return;
+        }
         const baseCost = prospectiveAbilityCost(
           state,
           seat,

@@ -562,6 +562,12 @@ import { CLOUD_DRAKE } from "./cloud-drake";
 import { COVERT_INFORMANT } from "./covert-informant";
 import { DREDGE_UP } from "./dredge-up";
 import { HEXTECH_FORMULA } from "./hextech-formula";
+import { MEL_SOULS_REFLECTION } from "./mel-souls-reflection";
+import { HEXTECH_DISC } from "./hextech-disc";
+import { STARGAZER } from "./stargazer";
+import { GUTTURAL_ROAR } from "./guttural-roar";
+import { ZED_WITHOUT_A_SOUND } from "./zed-without-a-sound";
+import { REBUTTAL } from "./rebuttal";
 
 import { ABANDONED_HALL } from "./abandoned-hall";
 import { RIPPERS_BAY } from "./rippers-bay";
@@ -1145,4 +1151,10 @@ export const CARD_SCRIPT_MODULES = [
   COVERT_INFORMANT,
   DREDGE_UP,
   HEXTECH_FORMULA,
+  MEL_SOULS_REFLECTION,
+  HEXTECH_DISC,
+  STARGAZER,
+  GUTTURAL_ROAR,
+  ZED_WITHOUT_A_SOUND,
+  REBUTTAL,
 ];
