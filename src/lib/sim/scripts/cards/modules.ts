@@ -472,6 +472,24 @@ import { DEATH_FROM_BELOW } from "./death-from-below";
 import { SYNDRA_TRANSCENDENT } from "./syndra-transcendent";
 import { MOONFALL } from "./moonfall";
 import { SHADOW } from "./shadow";
+import { VEX_MOCKING } from "./vex-mocking";
+import { WUJU_APPRENTICE } from "./wuju-apprentice";
+import { CHAKRAM_DANCER } from "./chakram-dancer";
+import { CRESCENT_STRIKE } from "./crescent-strike";
+import { DEADLY_FLOURISH } from "./deadly-flourish";
+import { DRAMATIC_VISIONARY } from "./dramatic-visionary";
+import { ECLIPSE } from "./eclipse";
+import { KEEPER_OF_MASKS } from "./keeper-of-masks";
+import { MOONLIGHT_AFFLICTION } from "./moonlight-affliction";
+import { RUINED_REX } from "./ruined-rex";
+import { SMOKE_AND_MIRRORS } from "./smoke-and-mirrors";
+import { SOUL_SHEPHERD } from "./soul-shepherd";
+import { SPECTRAL_CENTAUR } from "./spectral-centaur";
+import { SPRITE_BURST } from "./sprite-burst";
+import { SPRITE_FOUNTAIN } from "./sprite-fountain";
+import { SPRITE_QUEEN } from "./sprite-queen";
+import { SUMPWORKS_MAP } from "./sumpworks-map";
+import { TURN_TO_DUST } from "./turn-to-dust";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -943,4 +961,22 @@ export const CARD_SCRIPT_MODULES = [
   SYNDRA_TRANSCENDENT,
   MOONFALL,
   SHADOW,
+  VEX_MOCKING,
+  WUJU_APPRENTICE,
+  CHAKRAM_DANCER,
+  CRESCENT_STRIKE,
+  DEADLY_FLOURISH,
+  DRAMATIC_VISIONARY,
+  ECLIPSE,
+  KEEPER_OF_MASKS,
+  MOONLIGHT_AFFLICTION,
+  RUINED_REX,
+  SMOKE_AND_MIRRORS,
+  SOUL_SHEPHERD,
+  SPECTRAL_CENTAUR,
+  SPRITE_BURST,
+  SPRITE_FOUNTAIN,
+  SPRITE_QUEEN,
+  SUMPWORKS_MAP,
+  TURN_TO_DUST,
 ];
