@@ -1,5 +1,5 @@
 /**
- * Níveis de dificuldade (#130): `createBot(level, options)` monta o bot de cada
+ * Níveis de dificuldade (#130): `createBot(level, seed, options)` monta o bot de cada
  * nível sobre os que já existem.
  *
  * | nível     | bot                                                         |
@@ -11,18 +11,21 @@
  *
  * ## Orçamento
  *
- * O orçamento é em iterações (o engine não lê o relógio). O tempo médio por
- * jogada deve ser medido na arena e registrado no PR da #130; ele muda
- * com o caminho rápido de `legalIntents` (#126), então os orçamentos ficam
- * baixos: o "difícil" tem de responder em menos de 1 s por jogada nos decks
- * sintéticos.
+ * `facil`/`normal` não buscam (< 1 ms por jogada na arena). `dificil` usa 8
+ * iterações com profundidade 8 (~0,64 s por jogada) e `mestre` 16 iterações
+ * com profundidade 12 (~1,36 s por jogada), medidos na arena com os decks
+ * sintéticos e seeds fixas (detalhes e taxa de vitória no PR da #130). O
+ * orçamento é em iterações (o engine não lê o relógio), com o caminho rápido
+ * de `legalIntents`/`applyIntent` (#126) dentro das simulações; o `dificil`
+ * fica abaixo de 1 s por jogada.
  *
  * ## Seed
  *
- * `options.seed` é a seed do bot (não a da partida). Ela é misturada ao `rng`
- * que o host entrega em cada decisão (`botRng`): mesma seed e mesma entrada,
- * mesma escolha; seeds diferentes, ruído e buscas diferentes. O nível nunca lê
- * mais do que o `BotInput`.
+ * `seed` é a seed do bot (não a da partida), o segundo argumento de
+ * `createBot(level, seed, options)`. Ela é misturada ao `rng` que o host
+ * entrega em cada decisão (`botRng`): mesma seed e mesma entrada, mesma
+ * escolha; seeds diferentes, ruído e buscas diferentes. O nível nunca lê mais
+ * do que o `BotInput`.
  */
 
 import type { CardDefinitionMap, IntentInput } from "@/lib/sim/engine";
@@ -40,7 +43,7 @@ export function isBotLevel(value: unknown): value is BotLevel {
 }
 
 /** Iterações de MCTS por decisão dos níveis que buscam. */
-export const LEVEL_BUDGETS = Object.freeze({ dificil: 4, mestre: 16 }) satisfies Partial<
+export const LEVEL_BUDGETS = Object.freeze({ dificil: 8, mestre: 16 }) satisfies Partial<
   Record<BotLevel, number>
 >;
 
@@ -73,8 +76,6 @@ function searchCandidates(input: BotInput): readonly IntentInput[] {
 }
 
 export interface CreateBotOptions {
-  /** Seed do bot (não a da partida). */
-  readonly seed: number;
   /**
    * As cartas que podem estar nas zonas ocultas de cada assento
    * (`poolFromConfig` somente quando as listas são públicas/conhecidas).
@@ -122,11 +123,10 @@ function inner(level: BotLevel, options: CreateBotOptions): Bot {
   }
 }
 
-export function createBot(level: BotLevel, options: CreateBotOptions): Bot {
+export function createBot(level: BotLevel, seed: number, options: CreateBotOptions = {}): Bot {
   if (!isBotLevel(level)) throw new Error(`createBot: unknown level "${String(level)}"`);
-  if (!Number.isInteger(options.seed)) throw new Error("createBot: seed must be an integer");
+  if (!Number.isInteger(seed)) throw new Error("createBot: seed must be an integer");
   const bot = inner(level, options);
-  const seed = options.seed;
   return {
     name: level,
     choose(input) {

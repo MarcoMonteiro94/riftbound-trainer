@@ -46,7 +46,7 @@ function duel(stronger: BotLevel, weaker: BotLevel) {
   for (let seed = 1; seed <= games; seed++) {
     const config = duelConfigF2(seed);
     const make = (level: BotLevel, clock: { ms: number; moves: number }) =>
-      timed(createBot(level, { seed, pool: poolFromConfig(config), defs: DECK_DEFS }), clock);
+      timed(createBot(level, seed, { pool: poolFromConfig(config), defs: DECK_DEFS }), clock);
     const seat = seed % 2 === 1 ? "p1" : "p2";
     const a = make(stronger, clocks.stronger);
     const b = make(weaker, clocks.weaker);

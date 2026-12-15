@@ -17,11 +17,10 @@ import { createGame, hashState, replay, type IntentInput } from "@/lib/sim/engin
 import { DECK_DEFS, duelConfigF2 } from "@/lib/sim/client/fixtures/decks";
 
 const config = duelConfigF2(1);
-const options = (seed: number): CreateBotOptions => ({
-  seed,
+const options: CreateBotOptions = {
   pool: poolFromConfig(config),
   defs: DECK_DEFS,
-});
+};
 
 describe("createBot", () => {
   it("lists the four levels in order of strength", () => {
@@ -32,19 +31,17 @@ describe("createBot", () => {
   });
 
   it("names each bot after its level", () => {
-    for (const level of BOT_LEVELS) expect(createBot(level, options(1)).name).toBe(level);
+    for (const level of BOT_LEVELS) expect(createBot(level, 1, options).name).toBe(level);
   });
 
   it("rejects an unknown level, a non-integer seed and a search level without a pool", () => {
-    expect(() => createBot("expert" as BotLevel, options(1))).toThrow(/unknown level/);
-    expect(() => createBot("normal", { seed: 1.5 })).toThrow(/seed/);
-    expect(() => createBot("dificil", { seed: 1 })).toThrow(/card pool/);
-    expect(() => createBot("mestre", { seed: 1, pool: poolFromConfig(config) })).toThrow(
-      /card pool/,
-    );
+    expect(() => createBot("expert" as BotLevel, 1, options)).toThrow(/unknown level/);
+    expect(() => createBot("normal", 1.5)).toThrow(/seed/);
+    expect(() => createBot("dificil", 1)).toThrow(/card pool/);
+    expect(() => createBot("mestre", 1, { pool: poolFromConfig(config) })).toThrow(/card pool/);
     // facil and normal do not search: no pool needed.
-    expect(createBot("facil", { seed: 1 }).name).toBe("facil");
-    expect(createBot("normal", { seed: 1 }).name).toBe("normal");
+    expect(createBot("facil", 1).name).toBe("facil");
+    expect(createBot("normal", 1).name).toBe("normal");
   });
 
   it("chooses a legal intent, never a concession, without mutating the input", () => {
@@ -53,7 +50,7 @@ describe("createBot", () => {
     for (const level of BOT_LEVELS) {
       const input = botInput(state, seat, DECK_DEFS, { rng: botRng(12, seat, state.seq) });
       const snapshot = JSON.stringify(input);
-      const intent = createBot(level, options(3)).choose(input);
+      const intent = createBot(level, 3, options).choose(input);
       expect(input.legal, level).toContainEqual(intent);
       expect(intent.type, level).not.toBe("concede");
       expect(JSON.stringify(input), level).toBe(snapshot);
@@ -65,7 +62,7 @@ describe("createBot", () => {
     const seat = state.turn.firstPlayer;
     for (const level of BOT_LEVELS) {
       const choose = (): IntentInput =>
-        createBot(level, options(9)).choose(
+        createBot(level, 9, options).choose(
           botInput(state, seat, DECK_DEFS, { rng: botRng(4, seat, state.seq) }),
         );
       expect(choose(), level).toEqual(choose());
@@ -77,7 +74,7 @@ describe("createBot", () => {
       playMatch(
         duelConfigF2(2),
         DECK_DEFS,
-        { p1: createBot(level, options(5)), p2: createBot("normal", options(6)) },
+        { p1: createBot(level, 5, options), p2: createBot("normal", 6, options) },
         { maxSteps: 30, botSeed: 7 },
       );
     for (const level of BOT_LEVELS) {
@@ -89,14 +86,14 @@ describe("createBot", () => {
         hashState(first.state),
       );
     }
-  }, 120_000);
+  }, 300_000);
 
   it("plays whole matches to the end at the levels that do not search, deterministically", () => {
     const play = (level: BotLevel) =>
       playMatch(
         duelConfigF2(3),
         DECK_DEFS,
-        { p1: createBot(level, options(1)), p2: createBot(level, options(2)) },
+        { p1: createBot(level, 1, options), p2: createBot(level, 2, options) },
         { maxSteps: 2_000, botSeed: 5 },
       );
     for (const level of ["facil", "normal"] as const) {
@@ -117,7 +114,7 @@ describe("createBot", () => {
     const picks = (level: BotLevel) =>
       new Set(
         Array.from({ length: 40 }, (_, seed) =>
-          JSON.stringify(createBot(level, { seed }).choose(input)),
+          JSON.stringify(createBot(level, seed).choose(input)),
         ),
       );
     expect(picks("facil").size).toBeGreaterThan(1);

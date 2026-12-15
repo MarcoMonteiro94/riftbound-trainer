@@ -44,8 +44,7 @@ function makeBot(
   if (name === "heuristic") bot = heuristicBot;
   else if (name === "random") bot = randomBot;
   else {
-    bot = createBot(name.slice(6) as Parameters<typeof createBot>[0], {
-      seed,
+    bot = createBot(name.slice(6) as Parameters<typeof createBot>[0], seed, {
       pool: poolFromConfig(config),
       defs: DECK_DEFS,
     });
