@@ -10,6 +10,8 @@ export interface PlayInteraction {
   reason(id: string): string | null;
   /** Toggles the selection (tap). */
   select(id: string): void;
+  /** Opens the detail surface explaining why a card cannot be played now. */
+  explain(id: string): void;
   /** Selects without toggling (drag start). */
   choose(id: string): void;
   cancel(): void;
@@ -62,12 +64,15 @@ export function HandCard({
         type="button"
         aria-label={`Select ${card.label}`}
         aria-pressed={play.selected === card.id}
+        aria-disabled={reason !== null || undefined}
         aria-describedby={reason ? `unplayable-${card.id}` : undefined}
-        disabled={reason !== null}
         title={reason ?? card.label}
         className={styles.cardButton}
         draggable={reason === null}
-        onClick={() => play.select(card.id)}
+        onClick={() => (reason === null ? play.select(card.id) : play.explain(card.id))}
+        onFocus={() => {
+          if (reason !== null) play.explain(card.id);
+        }}
         onDragStart={(event) => {
           event.dataTransfer.setData("application/x-riftbound-card", card.id);
           event.dataTransfer.effectAllowed = "move";

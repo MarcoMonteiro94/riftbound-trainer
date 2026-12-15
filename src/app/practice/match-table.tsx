@@ -9,7 +9,7 @@
  */
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import type { BotLevel } from "@/lib/sim/ai";
@@ -33,6 +33,16 @@ import {
   type PracticeControlsProps,
 } from "./practice-controls";
 import { useLeaveGuard } from "@/components/use-leave-guard";
+import { activeTip, tipContext, type TipId } from "@/lib/sim/client/onboarding-tips";
+import {
+  markTipSeen,
+  parseSeenTips,
+  replayTips,
+  seenTipsRaw,
+  SEEN_TIPS_EVENT,
+} from "@/lib/sim/client/onboarding-store";
+import { OnboardingTip } from "@/components/table/help/OnboardingTip";
+import { HelpDrawer } from "@/components/table/help/HelpDrawer";
 import styles from "./match-table.module.css";
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
@@ -52,6 +62,23 @@ export function matchStatus(view: GameState, viewer: Seat): string {
   if (phase === "ready") return "Ready to start";
   const who = turnPlayer === viewer ? "Your turn" : "Opponent's turn";
   return `Turn ${number} · ${who} · ${PHASES[phase]} phase`;
+}
+
+/** Which first-match tips the player already dismissed, from localStorage. */
+function useSeenTips(): ReadonlySet<TipId> {
+  const raw = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener(SEEN_TIPS_EVENT, notify);
+      window.addEventListener("storage", notify);
+      return () => {
+        window.removeEventListener(SEEN_TIPS_EVENT, notify);
+        window.removeEventListener("storage", notify);
+      };
+    },
+    seenTipsRaw,
+    () => "",
+  );
+  return useMemo(() => new Set(parseSeenTips(raw)), [raw]);
 }
 
 export interface MatchTableProps {
@@ -187,6 +214,15 @@ export function MatchTable({
     event.preventDefault();
     ask({ kind: "link", confirmLabel: "Leave match", href: "/play" });
   };
+  const [helpOpen, setHelpOpen] = useState(false);
+  const seenTips = useSeenTips();
+  const tips = tipContext(view);
+  const tip = activeTip(tips, seenTips);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const replay = useCallback(() => {
+    replayTips();
+    setHelpOpen(false);
+  }, []);
   return (
     <HighlightContext.Provider value={highlighted}>
       <main
@@ -202,9 +238,11 @@ export function MatchTable({
           seat={seat}
           botLevel={botLevel}
           logOpen={logOpen}
+          helpOpen={helpOpen}
           undoEnabled={undoEnabled}
           onToggleLog={() => setLogOpen((open) => !open)}
           onPlayLinkClick={protectPlayLink}
+          onOpenHelp={() => setHelpOpen(true)}
         />
         {leave && live && (
           <AbandonConfirmation
@@ -214,6 +252,9 @@ export function MatchTable({
           />
         )}
         {bot && <BotStatus viewer={seat} bot={botSeat} />}
+        {tip !== null ? (
+          <OnboardingTip tip={tip} context={tips} seat={seat} onDismiss={(id) => markTipSeen(id)} />
+        ) : null}
         <MatchLifecycle
           seat={seat}
           botSeat={bot ? botSeat : undefined}
@@ -267,6 +308,7 @@ export function MatchTable({
         {bot && (
           <LogToast viewer={seat} bot={botSeat} logOpen={logOpen} onOpen={() => setLogOpen(true)} />
         )}
+        {helpOpen ? <HelpDrawer onClose={closeHelp} onReplayTips={replay} /> : null}
       </main>
     </HighlightContext.Provider>
   );
@@ -322,18 +364,22 @@ function MatchHeader({
   seat,
   botLevel,
   logOpen,
+  helpOpen,
   undoEnabled,
   onToggleLog,
   onPlayLinkClick,
+  onOpenHelp,
 }: {
   sourceLabel: string;
   status: string;
   seat: Seat;
   botLevel?: BotLevel;
   logOpen: boolean;
+  helpOpen: boolean;
   undoEnabled: boolean;
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+  onOpenHelp: () => void;
 }) {
   return (
     <header className={styles.header} data-testid="match-header">
@@ -357,6 +403,19 @@ function MatchHeader({
         {SEAT_NAMES[seat]}
       </span>
       <UndoRedoControls enabled={undoEnabled} />
+      <button
+        type="button"
+        className={styles.helpToggle}
+        aria-label="Help"
+        aria-haspopup="dialog"
+        aria-expanded={helpOpen}
+        onClick={onOpenHelp}
+      >
+        <span aria-hidden="true" className={styles.helpMark}>
+          ?
+        </span>{" "}
+        Help
+      </button>
       <button
         type="button"
         className={styles.logToggle}

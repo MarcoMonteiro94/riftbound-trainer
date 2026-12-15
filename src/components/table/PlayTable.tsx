@@ -26,6 +26,8 @@ import {
   useView,
 } from "@/lib/sim/client/react";
 import { PlayContext } from "./play-interaction";
+import { CardDetail } from "./help/CardDetail";
+import { unplayableNextStep } from "./help/unplayable-help";
 import { MoveContext, type MoveInteraction } from "./move-interaction";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
@@ -57,6 +59,10 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const selected = selection?.view === view ? selection.id : null;
+  // A card that cannot be played now: its detail surface shows the card, the
+  // engine reason and the next step (#268). State-change bounded like selection.
+  const [detail, setDetail] = useState<{ id: string; view: GameState } | null>(null);
+  const detailId = detail?.view === view ? detail.id : null;
   const playable = new Set<string>(playableCards(intents));
   // Unidades selecionadas para mover; como a carta da mão, valem só para o
   // estado em que foram escolhidas.
@@ -96,7 +102,10 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     },
   };
   const cancelMove = () => setMoving(null);
-  const cancel = () => setSelection(null);
+  const cancel = () => {
+    setSelection(null);
+    setDetail(null);
+  };
   const canPlayAt = (location: PlayLocation) =>
     selected !== null && playIntentFor(intents, cardInstanceId(selected), location) !== undefined;
   const payment = (state: GameState, id: string) => {
@@ -196,6 +205,21 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     if (cost && !payment(view, id)) return "Insufficient runes";
     return "Cannot play now";
   };
+  const table = reveal
+    ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
+        revealOpponentDeck: true,
+      })
+    : buildTableView(view, defs, me, rules.effectProviders);
+  const detailCard = detailId
+    ? ([
+        ...table.you.hand,
+        ...table.you.champion,
+        ...table.you.base,
+        ...table.you.trash,
+        ...table.you.banishment,
+      ].find((card) => card.id === detailId) ?? null)
+    : null;
+  const detailReason = detailId ? reason(detailId) : null;
   const cardName = selected ? defs[view.cards[cardInstanceId(selected)]!.defId]?.name : null;
   const noLocation =
     selected !== null && playIntentFor(intents, cardInstanceId(selected)) !== undefined;
@@ -209,11 +233,17 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
         reason,
         select: (id) => {
           setError(null);
+          setDetail(null);
           cancelMove();
           setSelection(selected === id ? null : { id, view });
         },
+        explain: (id) => {
+          setError(null);
+          setDetail({ id, view });
+        },
         choose: (id) => {
           setError(null);
+          setDetail(null);
           cancelMove();
           setSelection({ id, view });
         },
@@ -232,15 +262,7 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
               }
             }}
           >
-            <Table
-              table={
-                reveal
-                  ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
-                      revealOpponentDeck: true,
-                    })
-                  : buildTableView(view, defs, me, rules.effectProviders)
-              }
-            />
+            <Table table={table} />
             {selected ? (
               <div className={styles.prompt}>
                 <p role="status">
@@ -291,6 +313,14 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
                   Dismiss
                 </button>
               </div>
+            ) : null}
+            {detailCard && detailReason ? (
+              <CardDetail
+                card={detailCard}
+                reason={detailReason}
+                nextStep={unplayableNextStep(detailReason)}
+                onClose={() => setDetail(null)}
+              />
             ) : null}
           </div>
         </MoveContext.Provider>

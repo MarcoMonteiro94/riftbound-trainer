@@ -23,9 +23,10 @@
   background: var(--color-primary);
   outline-offset: 3px;
 }
-.cardButton:disabled {
+.cardButton:disabled,
+.cardButton[aria-disabled="true"] {
   color: var(--color-text-disabled);
-  cursor: default;
+  cursor: help;
   outline: none;
   opacity: 0.6;
 }
@@ -91,7 +92,7 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .cardButton:not(:disabled):hover {
+  .cardButton:not(:disabled):not([aria-disabled="true"]):hover {
     outline-color: var(--color-primary-hover);
   }
   .prompt .confirm:hover {
@@ -102,7 +103,7 @@
     border-color: var(--color-border-hover);
   }
 }
-.cardButton:not(:disabled):active,
+.cardButton:not(:disabled):not([aria-disabled="true"]):active,
 .destination:active {
   background: var(--color-tint-pressed);
 }
