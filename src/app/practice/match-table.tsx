@@ -158,9 +158,13 @@ export function MatchTable({
   );
   // Phone: the log is a sheet opened from the header.
   const [logOpen, setLogOpen] = useState(false);
+  // Phone: the practice controls (opponent, decks, seed, restart) live behind
+  // "Setup"; on desktop they stay at the top of the panel (#272).
+  const [setupOpen, setSetupOpen] = useState(false);
   // A live match (mulligan included) is worth protecting: destructive actions
   // ask inline before remounting or leaving (#273).
   const live = view.status.kind !== "finished";
+  const playing = live && view.turn.phase !== "mulligan" && view.turn.phase !== "ready";
   type PendingLeave =
     | { readonly kind: "action"; readonly confirmLabel: string; readonly run: () => void }
     | { readonly kind: "link"; readonly confirmLabel: string; readonly href: string }
@@ -232,6 +236,7 @@ export function MatchTable({
         data-testid="match-table"
         data-seq={view.seq}
         data-seat={seat}
+        data-playing={playing ? "true" : undefined}
         data-decision={pending ? "pending" : undefined}
         data-status={view.status.kind}
       >
@@ -273,22 +278,51 @@ export function MatchTable({
               {finished ? null : <PlayTable seat={seat} reveal={prefs.reveal} />}
             </div>
             <aside className={styles.panel} aria-label="Match panel" data-area="panel">
-              <PracticeControls
-                seat={seat}
-                vs={vs}
-                onVsChange={guardedVsChange}
-                level={botLevel}
-                onLevelChange={onLevelChange}
-                onSeatChange={setSeat}
-                prefs={prefs}
-                onPrefsChange={setPrefs}
-                seeded={seeded}
-                onDecksChange={guardedDecksChange}
-                onRestart={guardedRematch}
-                onNewSeed={seeded ? guardedNewGame : undefined}
-              />
               <ChainPanel key={seat} seat={seat} defs={defs} />
               <DecisionSection seat={seat} />
+              <div
+                className={styles.setupSection}
+                data-panel-section="practice"
+                data-testid="setup-section"
+                data-open={setupOpen ? "true" : undefined}
+              >
+                <button
+                  type="button"
+                  className={styles.setupToggle}
+                  data-testid="setup-toggle"
+                  aria-label="Setup"
+                  aria-expanded={setupOpen}
+                  aria-controls="practice-setup"
+                  onClick={() => setSetupOpen((open) => !open)}
+                >
+                  <span className={styles.setupToggleTitle}>Setup</span>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    className={styles.setupChevron}
+                  >
+                    <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
+                  </svg>
+                </button>
+                <div id="practice-setup" className={styles.setupBody}>
+                  <PracticeControls
+                    seat={seat}
+                    vs={vs}
+                    onVsChange={guardedVsChange}
+                    level={botLevel}
+                    onLevelChange={onLevelChange}
+                    onSeatChange={setSeat}
+                    prefs={prefs}
+                    onPrefsChange={setPrefs}
+                    seeded={seeded}
+                    onDecksChange={guardedDecksChange}
+                    onRestart={guardedRematch}
+                    onNewSeed={seeded ? guardedNewGame : undefined}
+                  />
+                </div>
+              </div>
               <section
                 className={`${styles.panelSection} ${styles.grow} ${styles.logSection}`}
                 id="practice-turn-log"

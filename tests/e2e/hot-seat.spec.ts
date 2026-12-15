@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
+import { openSetup } from "./helpers";
 
 // Hot-seat practice (#123): the seat switch, the reveal toggle, restart with
 // the same seed or a new one, and a deck per side.
@@ -27,6 +28,7 @@ const openingHand = async (page: Page) => {
 
 test("with auto-switch, ending p1's turn moves the table to p2's view", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
+  await openSetup(page);
   await expect(table(page)).toHaveAttribute("data-viewer", "p1");
   await expect(autoSwitch(page)).toBeChecked();
   await page.getByTestId("chain-action").click();
@@ -42,6 +44,7 @@ test("with auto-switch, ending p1's turn moves the table to p2's view", async ({
 
 test("the seat switch changes the view by hand", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
+  await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 2" }).click();
   await expect(table(page)).toHaveAttribute("data-viewer", "p2");
@@ -50,6 +53,7 @@ test("the seat switch changes the view by hand", async ({ page }) => {
 
 test("reveal off shows p2's hand face down; on, it shows the names", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
+  await openSetup(page);
   const hand = "Cards in the opponent's hand";
   const hidden = await names(page, hand);
   expect(hidden.length).toBeGreaterThan(0);
@@ -68,6 +72,7 @@ test("reveal off shows p2's hand face down; on, it shows the names", async ({ pa
 
 test("restarting with the same seed brings back the same opening hand", async ({ page }) => {
   await page.goto("/practice?seed=5&vs=hotseat");
+  await openSetup(page);
   const seat = await page.locator("section[data-mulligan-seat]").getAttribute("data-mulligan-seat");
   const opening = await openingHand(page);
   expect(opening.length).toBeGreaterThan(0);
@@ -89,6 +94,7 @@ test("restarting with the same seed brings back the same opening hand", async ({
 test("New seed starts another match and the link can be copied", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/practice?seed=5&vs=hotseat");
+  await openSetup(page);
   await expect(controls(page)).toContainText("Seed 5");
   await controls(page).getByRole("button", { name: "Copy link" }).click();
   await expect(
@@ -110,12 +116,15 @@ test("a different deck per side shows in each side's hand", async ({ page }) => 
   const annie = deckNames("annie");
   const garen = deckNames("garen");
   await page.goto("/practice?seed=5&vs=hotseat");
+  await openSetup(page);
   await controls(page).getByLabel("Player 1 deck").selectOption("garen");
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=garen$/);
+  await openSetup(page);
   await controls(page).getByLabel("Player 2 deck").selectOption("annie");
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat&p1=garen&p2=annie$/);
+  await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 1" }).click();
   await expect(table(page)).toHaveAttribute("data-viewer", "p1");
@@ -131,6 +140,7 @@ test("a different deck per side shows in each side's hand", async ({ page }) => 
 
 test("the practice controls fit a phone without horizontal scroll", async ({ page }) => {
   await page.goto("/practice?seed=5&vs=hotseat&p1=garen");
+  await openSetup(page);
   await expect(controls(page)).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -140,6 +150,7 @@ test("the practice controls fit a phone without horizontal scroll", async ({ pag
 
 test("the combat damage decision shows only for the seat that decides", async ({ page }) => {
   await page.goto("/practice?scenario=assign-damage");
+  await openSetup(page);
   const panel = page.getByRole("form", { name: "Assign combat damage" });
   await expect(panel).toBeVisible();
   const deciding = await page.getByTestId("active-seat").textContent();
@@ -153,6 +164,7 @@ test("the combat damage decision shows only for the seat that decides", async ({
 
 test("Concede and the result follow the seat at the screen", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
+  await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 2" }).click();
   await page.getByRole("button", { name: "Concede", exact: true }).click();

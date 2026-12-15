@@ -47,10 +47,19 @@ describe("moving units", () => {
       "true",
     ]);
     expect(container.textContent).toContain("2 units selected");
+    const bar = container.querySelector('[data-testid="play-action"]');
+    expect(bar?.querySelector('[role="status"]')?.textContent).toContain("2 units selected");
+    expect(bar?.textContent).toContain("Cancel");
     expect(buttons("Move here:").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Move here: a-bf-2",
       "Move here: b-bf-3",
     ]);
+    // The fixed action bar offers the same legal destinations without scrolling.
+    expect(
+      [...container.querySelectorAll("[data-testid='play-action'] button")].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(expect.arrayContaining(["Move to a-bf-2", "Move to b-bf-3"]));
     click(buttons("Move here: a-bf-2")[0]);
     const bf = c.getState().battlefields.find((b) => b.units.length > 0)!;
     expect(bf.units).toHaveLength(2);

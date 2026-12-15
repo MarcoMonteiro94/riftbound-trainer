@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 
 // Bot difficulty (#134): pick a level before the match (and on the rematch),
 // kept in localStorage and `?level=`, and the worker's budget per level.
@@ -23,6 +24,7 @@ test("choosing Hard shows the level on the table and in the URL, and a reload ke
   page,
 }) => {
   await page.goto("/practice?seed=1&vs=bot");
+  await openSetup(page);
   await difficulty(page).getByRole("button", { name: "Hard" }).click();
   await expect(page).toHaveURL(/[?&]level=dificil(&|$)/);
   await expect(levelChip(page)).toContainText("Hard");
@@ -38,6 +40,7 @@ test("choosing Hard shows the level on the table and in the URL, and a reload ke
   await expect(table(page)).toBeVisible();
   await expect(page).toHaveURL(/[?&]level=dificil(&|$)/);
   await expect(levelChip(page)).toContainText("Hard");
+  await openSetup(page);
   await expect(difficulty(page).getByRole("button", { name: "Hard" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -46,9 +49,11 @@ test("choosing Hard shows the level on the table and in the URL, and a reload ke
 
 test("the chosen level is remembered in localStorage for the next match", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=bot");
+  await openSetup(page);
   await difficulty(page).getByRole("button", { name: "Master" }).click();
   await expect(page).toHaveURL(/[?&]level=mestre(&|$)/);
   await page.goto("/practice?seed=2&vs=bot");
+  await openSetup(page);
   await expect(levelChip(page)).toContainText("Master");
   await expect(difficulty(page).getByRole("button", { name: "Master" })).toHaveAttribute(
     "aria-pressed",

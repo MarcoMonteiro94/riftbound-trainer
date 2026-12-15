@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 
@@ -27,6 +28,7 @@ test("Play vs Bot opens /practice against the bot", async ({ page }) => {
   expect(url.searchParams.get("vs")).toBe("bot");
   expect(url.searchParams.get("seed")).toMatch(/^\d+$/);
   await expect(page.getByTestId("match-table")).toBeVisible();
+  await openSetup(page);
   await expect(page.getByRole("button", { name: "Bot", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -41,6 +43,7 @@ test("Practice hot-seat opens /practice with both seats on screen", async ({ pag
   const url = new URL(page.url());
   expect(url.searchParams.get("vs")).toBe("hotseat");
   await expect(page.getByTestId("match-table")).toBeVisible();
+  await openSetup(page);
   await expect(page.getByRole("button", { name: "Hot-seat", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -60,6 +63,7 @@ test("starter shortcuts use the real deck names and start a valid practice match
   expect(url.searchParams.get("p1")).toBe("annie");
   expect(url.searchParams.get("p2")).toBe("garen");
   await expect(page.getByTestId("match-table")).toBeVisible();
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck")).toHaveValue("annie");
   await expect(page.getByLabel("Player 2 deck")).toHaveValue("garen");
 });
@@ -71,10 +75,13 @@ test("equipping a deck is remembered and carried into /practice", async ({ page 
   await page.reload();
   await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=garen/);
   await page.getByRole("link", { name: "Play vs Bot" }).click();
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck")).toHaveValue("garen");
 
   await page.getByLabel("Player 1 deck").selectOption("annie");
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await expect(page.getByTestId("setup-toggle")).toHaveAttribute("aria-expanded", "false");
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck")).toHaveValue("annie");
   await page.goto("/play");
   await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=annie/);
@@ -101,6 +108,7 @@ test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page
   expect(await page.evaluate(() => localStorage.getItem("riftbound.seenTips"))).toBeNull();
   await expect(page.getByTestId("onboarding-tip")).toBeVisible();
   await expect(page.getByTestId("onboarding-tip")).toContainText("Opening hand");
+  await openSetup(page);
   await expect(
     page.getByRole("group", { name: "Bot difficulty" }).getByRole("button", { name: "Easy" }),
   ).toHaveAttribute("aria-pressed", "true");

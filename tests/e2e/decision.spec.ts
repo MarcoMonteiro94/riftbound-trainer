@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 
 // Decision scenarios (seed 7, p1 at the screen): a spell of the fixtures asks
 // its decision. "decision-yes-no": you may draw 1; "decision-choose-number":
@@ -101,6 +102,7 @@ test("chooseMode: one mode must be chosen before Confirm", async ({ page }) => {
 test("the Opponent's decision: you wait and no other action is enabled", async ({ page }) => {
   await page.goto("/practice?scenario=decision-opponent");
   // Auto-switch would hand the table to Player 2, who decides: p1 stays at the screen.
+  await openSetup(page);
   await controls(page).getByLabel("Switch to the player who acts").uncheck();
   await controls(page).getByRole("button", { name: "Player 1" }).click();
   await expect(page.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
