@@ -4,7 +4,7 @@
  * catálogo que recebe; nunca lança por causa do texto (linhas que não se
  * reconhecem viram `warnings`). Não valida legalidade: é `validateDeck`.
  *
- * Formato de saída (as linhas são `<count> <canonical name>`):
+ * Formatos de saída (as linhas são `<count> <canonical name>`):
  *
  *     Legend:
  *     1 Annie - Dark Child
@@ -22,6 +22,10 @@
  *     Battlefields:
  *     1 Aspirant's Climb
  *
+ * `formatPiltoverArchiveText` escreve o mesmo conteúdo no formato do Piltover
+ * Archive (`Legend:`, `Champion:`, `MainDeck:`, `Battlefields:`, `Runes:`), e
+ * `parseDeckText` lê os dois formatos no mesmo campo, sem precisar escolher.
+ *
  * O Chosen Champion fica fora de `mainDeck` (como em `DeckList`): "Champion:" é
  * a carta escolhida e "Main Deck:" são as demais cópias.
  *
@@ -31,8 +35,9 @@
  * Chosen Champion é inferido (ver `inferChampion`). Linhas `3 Nome`, `3x Nome`,
  * `Nome x3`, `Nome`; códigos `OGN-202` ou `ogn-202-298` (`riftbound_id`) sozinhos
  * ou entre parênteses/colchetes; sufixos de impressão como "(Alternate Art)";
- * maiúsculas, espaços, travessões e aspas tipográficas são normalizados;
- * linhas em branco e comentários (`#`, no início ou depois de espaço).
+ * maiúsculas, espaços, travessões, vírgulas (o Piltover Archive escreve
+ * `Evelynn, Agony's Embrace` onde o catálogo usa ` - `) e aspas tipográficas são
+ * normalizados; linhas em branco e comentários (`#`, no início ou depois de espaço).
  */
 
 import { legendChampionTags, type DeckList, type DeckListEntry } from "./deck-list";
@@ -98,6 +103,20 @@ export function formatDeckText(list: DeckList): string {
   return `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`;
 }
 
+/** A mesma lista no formato do Piltover Archive; `parseDeckText` devolve a lista igual. */
+export function formatPiltoverArchiveText(list: DeckList): string {
+  const blocks: string[][] = [
+    ["Legend:", ...(list.legend === "" ? [] : [`1 ${list.legend}`])],
+    ["Champion:", ...(list.champion === "" ? [] : [`1 ${list.champion}`])],
+    ["MainDeck:", ...entryLines(list.mainDeck)],
+    ["Battlefields:", ...list.battlefields.map((name) => `1 ${name}`)],
+    ["Runes:", ...entryLines(list.runes)],
+  ];
+  if (list.sideboard !== undefined && list.sideboard.length > 0)
+    blocks.push(["Sideboard:", ...entryLines(list.sideboard)]);
+  return `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`;
+}
+
 // ---------------------------------------------------------------------------
 // Índice do catálogo
 // ---------------------------------------------------------------------------
@@ -113,8 +132,13 @@ const normalize = (text: string) =>
     .trim()
     .toLocaleLowerCase("en-US");
 
+/** Chave de nome: `Evelynn, Agony's Embrace` e `Evelynn - Agony's Embrace` são a mesma. */
+const nameKey = (text: string) => normalize(text).replace(/\s*,\s*/g, " - ");
+
 interface CatalogIndex {
   readonly byName: ReadonlyMap<string, CatalogCard>;
+  /** Chaves normalizadas, para sugerir nomes parecidos em linhas desconhecidas. */
+  readonly keys: readonly { readonly key: string; readonly card: CatalogCard }[];
   /** `ogn-202` e `ogn-202-298` → cartas; mais de uma = código ambíguo (promos). */
   readonly byCode: ReadonlyMap<string, readonly CatalogCard[]>;
 }
@@ -125,6 +149,7 @@ function indexOf(catalog: readonly CatalogCard[]): CatalogIndex {
   const cached = indexes.get(catalog);
   if (cached !== undefined) return cached;
   const byName = new Map<string, CatalogCard>();
+  const keys: { key: string; card: CatalogCard }[] = [];
   const byCode = new Map<string, CatalogCard[]>();
   const addCode = (code: string, card: CatalogCard) => {
     const cards = byCode.get(code) ?? [];
@@ -132,14 +157,16 @@ function indexOf(catalog: readonly CatalogCard[]): CatalogIndex {
     byCode.set(code, cards);
   };
   for (const card of catalog) {
-    byName.set(normalize(card.name), card);
+    const key = nameKey(card.name);
+    if (!byName.has(key)) keys.push({ key, card });
+    byName.set(key, card);
     for (const { riftbound_id: id } of card.prints) {
       const code = normalize(id);
       addCode(code, card);
       addCode(code.split("-").slice(0, 2).join("-"), card);
     }
   }
-  const index = { byName, byCode };
+  const index = { byName, keys, byCode };
   indexes.set(catalog, index);
   return index;
 }
@@ -159,11 +186,12 @@ function resolve(text: string, index: CatalogIndex): Resolution {
     return cards.length === 1 ? { kind: "card", card: cards[0]! } : { kind: "ambiguous" };
   };
   const attempt = (candidate: string): Resolution | undefined => {
-    const key = normalize(candidate);
-    if (key === "") return undefined;
-    const card = index.byName.get(key);
+    const name = nameKey(candidate);
+    if (name === "") return undefined;
+    const card = index.byName.get(name);
     if (card !== undefined) return { kind: "card", card };
-    return CODE_PATTERN.test(key) ? byCode(key) : undefined;
+    const code = normalize(candidate);
+    return CODE_PATTERN.test(code) ? byCode(code) : undefined;
   };
 
   const direct = attempt(text);
@@ -193,6 +221,50 @@ function resolve(text: string, index: CatalogIndex): Resolution {
 // ---------------------------------------------------------------------------
 // Leitura
 // ---------------------------------------------------------------------------
+
+/** Distância de Levenshtein, parando quando passa de `limit`. */
+function editDistance(a: string, b: string, limit: number): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const value = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
+      current.push(value);
+      if (value < rowMin) rowMin = value;
+    }
+    if (rowMin > limit) return limit + 1;
+    previous = current;
+  }
+  return previous[b.length]!;
+}
+
+/** O nome sem contagem nem sufixo de impressão, para procurar um parecido. */
+function cleanName(source: string): string {
+  const candidates = countCandidates(source).filter(([, name]) => name !== source);
+  const raw = candidates.length > 0 ? candidates[0]![1] : source;
+  return raw
+    .replace(/\s*[([][^)\]]*[)\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** O nome do catálogo mais parecido com o texto, se houver um perto o bastante. */
+function suggestName(source: string, index: CatalogIndex): string | undefined {
+  const key = nameKey(cleanName(source));
+  if (key === "") return undefined;
+  const limit = Math.min(4, Math.max(2, Math.floor(key.length / 4)));
+  let best: { card: CatalogCard; distance: number } | undefined;
+  for (const { key: candidate, card } of index.keys) {
+    if (Math.abs(candidate.length - key.length) > limit) continue;
+    const distance = editDistance(key, candidate, limit);
+    if (distance <= limit && (best === undefined || distance < best.distance))
+      best = { card, distance };
+  }
+  return best?.card.name;
+}
 
 /** `[count, nome]` possíveis para uma linha, da leitura mais para a menos específica. */
 function countCandidates(line: string): [number, string][] {
@@ -250,7 +322,7 @@ function inferChampion(
 ): string {
   const tags = legend === undefined ? undefined : legendChampionTags(legend);
   const candidates = mainDeck.filter(({ name }) => {
-    const card = index.byName.get(normalize(name));
+    const card = index.byName.get(nameKey(name));
     return (
       card !== undefined &&
       card.type === "unit" &&
@@ -315,7 +387,9 @@ export function parseDeckText(
       return;
     }
     if (resolution.kind === "unknown") {
-      warn(lineNumber, source, `"${source}" is not a card in the catalog.`);
+      const suggestion = suggestName(source, index);
+      const hint = suggestion === undefined ? "" : ` Did you mean "${suggestion}"?`;
+      warn(lineNumber, source, `"${source}" is not a card in the catalog.${hint}`);
       return;
     }
     if (count < 1 || count > MAX_LINE_COUNT) {
@@ -380,7 +454,7 @@ export function parseDeckText(
   if (legend === "")
     warnings.push({ line: null, message: "No Legend found: the list needs a Legend." });
   if (champion === "" && !sawChampionSection) {
-    const legendCard = legend === "" ? undefined : index.byName.get(normalize(legend));
+    const legendCard = legend === "" ? undefined : index.byName.get(nameKey(legend));
     champion = inferChampion(mainDeck, legendCard, index, warnings);
   }
   if (champion === "")

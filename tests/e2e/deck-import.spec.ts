@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
+import { formatDeckText, formatPiltoverArchiveText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
 const uniqueName = (label: string) => `${label} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -77,12 +77,45 @@ test("a misspelled card is a warning with its line number and the rest still imp
   await expect(warnings).toBeVisible();
   await expect(warnings.locator("li")).toHaveCount(1);
   await expect(warnings.locator("li")).toContainText(`Line ${at + 1}:`);
+  await expect(warnings.locator("li")).toContainText('Did you mean "Incinerate"?');
   await expect(warnings.locator("li")).toHaveAttribute("data-line", String(at + 1));
   await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
 
   await saveAs(page, uniqueName("Imported with a typo"));
   await expect(page.getByTestId("legality-status")).toHaveText("Legal deck");
   await expect(page.getByTestId("deck-entry").filter({ hasText: "Incinerat0r" })).toHaveCount(0);
+});
+
+test("a Piltover Archive list imports and opens in the deck builder with the same cards", async ({
+  page,
+}) => {
+  const comma = (name: string) => name.replace(" - ", ", ");
+  const piltover = formatPiltoverArchiveText(annie)
+    .replace(`Legend:\n1 ${annie.legend}`, `LEGEND:\n1 ${comma(annie.legend)}`)
+    .replace(`Champion:\n1 ${annie.champion}`, `CHAMPION:\n1 ${comma(annie.champion)}`)
+    .replace("MainDeck:", "MainDeck:  ")
+    .replace(`\n1 ${annie.battlefields[0]}`, `\n  1   ${annie.battlefields[0]}  `);
+  expect(piltover).toContain(comma(annie.legend));
+
+  await page.goto("/decks/import");
+  await paste(page, piltover);
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+  await expect(page.getByTestId("import-legend")).toHaveText(annie.legend);
+  await expect(page.getByTestId("import-champion")).toHaveText(annie.champion);
+  await expect(page.getByTestId("import-counter-main")).toHaveText("41/40");
+  await expect(page.getByTestId("import-counter-runes")).toHaveText("12/12");
+  await expect(page.getByTestId("import-counter-battlefields")).toHaveText("3/3");
+  await expect(page.getByTestId("import-warnings")).toHaveCount(0);
+
+  const name = uniqueName("Piltover Annie");
+  await saveAs(page, name);
+  await expect(page.getByTestId("legality-status")).toHaveText("Legal deck");
+  const expected: [string, number][] = [
+    ...annie.mainDeck.map(({ name, count }): [string, number] => [name, count]),
+    ...annie.runes.map(({ name, count }): [string, number] => [name, count]),
+    ...annie.battlefields.map((bf): [string, number] => [bf, 1]),
+  ];
+  expect(await editorCards(page)).toEqual(expected.sort(([a], [b]) => a.localeCompare(b)));
 });
 
 test("an incomplete list lists its legality issues and saves as a draft", async ({ page }) => {
@@ -129,6 +162,13 @@ test("export copies the list, downloads a .txt, and re-importing gives the same 
   await expect(page.getByTestId("export-status")).toHaveText("List copied.");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(`1 ${annie.legend}`);
+
+  await page.getByRole("button", { name: "Copy for Piltover Archive" }).click();
+  await expect(page.getByTestId("export-status")).toHaveText("Piltover Archive list copied.");
+  const piltover = await page.evaluate(() => navigator.clipboard.readText());
+  expect(piltover).toContain("MainDeck:");
+  expect(piltover).toContain(`Legend:\n1 ${annie.legend}`);
+  expect(piltover).toContain(`Champion:\n1 ${annie.champion}`);
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
