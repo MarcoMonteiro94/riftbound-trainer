@@ -115,14 +115,13 @@
   .header:has(> .level) {
     grid-template-areas:
       "back status seat"
-      "score score score"
-      "actions actions concede"
-      "level level level";
+      "score score level"
+      "actions actions concede";
   }
 
   .header > .level {
     grid-area: level;
-    justify-self: center;
+    justify-self: end;
     align-self: center;
   }
 }
