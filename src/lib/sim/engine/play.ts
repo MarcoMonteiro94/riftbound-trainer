@@ -64,7 +64,14 @@ import {
   rejecter,
   type Reject,
 } from "./errors";
-import { finalizeOrAsk, totalCostOf, type ChooseHook, type FinalizationRequest } from "./finalize";
+import {
+  finalizeOrAsk,
+  runFinalization,
+  totalCostOf,
+  type ChooseHook,
+  type FinalizationRequest,
+  type FinalizationResult,
+} from "./finalize";
 import { playCardIntent, type IntentOf, type PlayLocation, type RuneActivation } from "./intents";
 import { hasKeyword, timingOf, type KeywordTiming } from "./keywords";
 import { hasRestriction } from "./restrictions";
@@ -106,7 +113,7 @@ import {
   hasAdditionalCosts,
   payAdditionalCosts,
 } from "./additional-costs";
-import { hasCostComponentChoice } from "./costs";
+import { hasCostComponentChoice, type PlayCostOverride } from "./costs";
 
 /* ---------------------------------------------------------------- */
 /*  Timing (152–155, 159.2, 310.1.a)                                */
@@ -755,6 +762,108 @@ export function coversPlayCost(
     if (isIllegalIntentError(error)) return false;
     throw error;
   }
+}
+
+/* ---------------------------------------------------------------- */
+/*  A card played by an effect (`playCardFrom`)                     */
+/* ---------------------------------------------------------------- */
+
+/** One card played by an effect, with the choices made so far. */
+export interface EffectPlayOptions {
+  readonly cardId: CardInstanceId;
+  readonly seat: Seat;
+  readonly origin: PlayOrigin;
+  /** Flow or permission source, when the card is played from the Trash or Banishment. */
+  readonly source: PlaySource | null;
+  /** Destination of a unit or gear, already chosen; the Base when absent. */
+  readonly location?: PlayLocation;
+  /** Changes to this play's cost only (ignoring or reducing it). */
+  readonly playCost?: PlayCostOverride;
+  /** Where the card goes when it leaves the chain instead of the Trash. */
+  readonly afterPlay?: "recycle" | "banish";
+  /** The choices answered so far, by `AwaitedChoice.key`. */
+  readonly answers: Readonly<Record<string, DecisionValue>>;
+  /** Timing for the canonical rune payment (before the card went on the chain). */
+  readonly autoPay: PlayTiming;
+}
+
+/**
+ * Steps 1–5 of playing a card as the instruction of an effect (359.3, 420):
+ * the same finalization pipeline as `playCard` (choices, cost, payment,
+ * legality), with no timing or Priority check, the one-play cost changes on
+ * the item and the canonical rune payment for the pool. The item is left
+ * Pending on the chain for FEPR to finalize and resolve normally.
+ */
+export function playCardFromEffect(
+  draft: Draft<GameState>,
+  options: EffectPlayOptions,
+  { defs, rules, reject }: { defs: CardDefinitionMap; rules: EngineRules; reject: Reject },
+): FinalizationResult {
+  const card = Object.hasOwn(draft.cards, options.cardId) ? draft.cards[options.cardId] : undefined;
+  if (!card) return reject("card_not_found", `No card ${options.cardId}`);
+  const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
+  if (!def) throw new InternalEngineError(`No definition ${card.defId} for ${options.cardId}`);
+  if (def.type !== "unit" && def.type !== "gear" && def.type !== "spell") {
+    return reject("invalid_target", `A ${def.type} is not played (${options.cardId})`);
+  }
+  const { seat } = options;
+  const resolved: PlayLocation | undefined =
+    def.type === "unit" || def.type === "gear"
+      ? options.location?.kind === "battlefield"
+        ? options.location
+        : { kind: "base", seat: options.location?.seat ?? seat }
+      : undefined;
+  if (resolved !== undefined) {
+    const prohibited = playRestriction(draft as GameState, seat, def, defs, rules, resolved);
+    if (prohibited !== null) return reject("restricted", prohibited);
+  }
+  const baseCost = options.source?.baseCost ?? printedCost(def);
+  const payload = {
+    ...playCardPayload(def, options.origin, false, options.source),
+    ...(options.playCost === undefined ? {} : { playCost: options.playCost }),
+  };
+  const request: FinalizationRequest = {
+    item: {
+      kind: "card",
+      controller: seat,
+      sourceId: options.cardId,
+      payload,
+      ...(options.source === null ? {} : { playedVia: options.source.via }),
+      ...(options.afterPlay === undefined ? {} : { afterPlay: options.afterPlay }),
+    },
+    baseCost,
+    domains: def.domains,
+    answers: options.answers,
+    autoPay: options.autoPay,
+    prepay: (d) => {
+      if (d.chain.items.length === 0) return [];
+      return payAdditionalCosts(d, d.chain.items.at(-1)!, seat, { defs, rules }, reject);
+    },
+    choose: (d, item, env) => {
+      chooseLocation(def, seat, resolved, defs, rules)(d, item, env);
+      chooseOptionalKeywords(def, baseCost, "showOff")(d, item, env);
+      if (additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
+    },
+    confirmCosts: (d, item, env) => {
+      chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
+      if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
+    },
+    checkLegal: (d, chained) => {
+      if (def.type !== "unit" && def.type !== "gear") return;
+      const { location } = chained.payload as unknown as PlayUnitPayload | PlayGearPayload;
+      assertPlayLocation(
+        d as GameState,
+        seat,
+        chained.sourceId!,
+        def,
+        location,
+        defs,
+        rules,
+        reject,
+      );
+    },
+  };
+  return runFinalization(draft, request, rules.finalization, { defs, reject, rules });
 }
 
 /* ---------------------------------------------------------------- */

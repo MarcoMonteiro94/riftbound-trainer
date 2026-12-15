@@ -181,6 +181,8 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
   switch (event.kind) {
     case "cardPlayed":
       return [event.card];
+    case "attached":
+      return [event.unit];
     case "drew":
     case "cardsDrawn":
     case "discarded":
@@ -514,6 +516,20 @@ function triggersOn(
 ): CardInstanceId[] | null {
   const { trigger } = ability;
   if (!namesEvent(trigger, event.kind)) return null;
+  if (event.kind === "attached" && trigger.attachFilter !== undefined) {
+    if (!matchesFilter(after, event.card, trigger.attachFilter, evalCtx, { anyZone: true })) {
+      return null;
+    }
+  }
+  if (event.kind === "unitKilled") {
+    if (trigger.killer !== undefined) {
+      const wanted = trigger.killer === "you" ? controller : opponentOf(controller);
+      if (event.attributedBy !== wanted) return null;
+    }
+    if (trigger.attributedTo !== undefined && event.attributedSourceType !== trigger.attributedTo) {
+      return null;
+    }
+  }
   if (trigger.player !== undefined) {
     const player = playerOf(event, after, before);
     const wanted = trigger.player === "you" ? controller : opponentOf(controller);

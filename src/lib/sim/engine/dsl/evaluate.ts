@@ -298,6 +298,23 @@ function abilityMatches(
   );
 }
 
+/** The printed Energy or Power count of the object `ref` names; null when none exists. */
+function boundCost(
+  state: GameState,
+  ctx: EvalContext,
+  ref: BoundRef,
+  attribute: "energy" | "power",
+): number {
+  const value = bound(ctx, ref);
+  if (typeof value === "number") throw new InternalEngineError(`"${ref.bound}" is a number`);
+  for (const id of value) {
+    if (!Object.hasOwn(state.cards, id)) continue;
+    const cost = costOfCard(id, state, ctx.defs);
+    return attribute === "energy" ? cost.energy : cost.power.length;
+  }
+  return -1;
+}
+
 /** Whether `objectId` matches `filter` for `ctx` (355.9.a–b, 740). */
 export function matchesFilter(
   state: GameState,
@@ -413,11 +430,29 @@ export function matchesFilter(
     if (filter.might !== undefined && !compare(might, filter.might)) return false;
     if (filter.mighty !== undefined && might >= MIGHTY_THRESHOLD !== filter.mighty) return false;
   }
-  if (filter.cost !== undefined || filter.powerCost !== undefined) {
+  if (
+    filter.cost !== undefined ||
+    filter.powerCost !== undefined ||
+    filter.costAtMostBound !== undefined ||
+    filter.powerCostAtMostBound !== undefined ||
+    filter.costBelowPoints !== undefined
+  ) {
     const cost = costOfCard(objectId, state, ctx.defs);
     if (filter.cost !== undefined && !compare(cost.energy, filter.cost)) return false;
     if (filter.powerCost !== undefined && !compare(cost.power.length, filter.powerCost)) {
       return false;
+    }
+    if (filter.costAtMostBound !== undefined) {
+      const limit = boundCost(state, ctx, filter.costAtMostBound, "energy");
+      if (cost.energy > limit) return false;
+    }
+    if (filter.powerCostAtMostBound !== undefined) {
+      const limit = boundCost(state, ctx, filter.powerCostAtMostBound, "power");
+      if (cost.power.length > limit) return false;
+    }
+    if (filter.costBelowPoints !== undefined) {
+      const seat = filter.costBelowPoints === "you" ? ctx.controller : opponentOf(ctx.controller);
+      if (!(cost.energy < state.players[seat].points)) return false;
     }
   }
   if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;

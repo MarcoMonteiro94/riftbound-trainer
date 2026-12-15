@@ -92,6 +92,8 @@ export interface DealDamageOptions {
   readonly rules: EngineRules;
   /** The card definitions, to read passive restrictions ("can't be dealt damage"). */
   readonly defs?: CardDefinitionMap;
+  /** The kind of source that deals it, when an effect or a spell does. */
+  readonly sourceType?: "spell" | "ability";
 }
 
 /**
@@ -160,6 +162,7 @@ export function dealDamage(
               responsible: from.responsible,
             }),
         combat: options.combat ?? false,
+        ...(options.sourceType === undefined ? {} : { sourceType: options.sourceType }),
       },
       ctx,
     );
@@ -349,6 +352,8 @@ export interface Death {
    * `attributedTo` is the first. Absent for a single attribution.
    */
   readonly attributedToAll?: readonly CardInstanceId[];
+  readonly attributedBy?: Seat;
+  readonly attributedSourceType?: "spell" | "ability";
 }
 
 /** What a death hook knows besides the unit: the rules and, when given, the definitions. */
@@ -381,6 +386,8 @@ export interface KillOptions {
   readonly attributedTo: CardInstanceId | null;
   /** All the objects the kill is attributed to, when more than one (429.5.c.2). */
   readonly attributedToAll?: readonly CardInstanceId[];
+  readonly attributedBy?: Seat;
+  readonly attributedSourceType?: "spell" | "ability";
   /**
    * The hooks to run before each unit leaves the board. Default
    * `rules.onDeath`, else `ON_DEATH_HOOKS`.
@@ -428,6 +435,10 @@ export function killUnits(
           cause: options.cause,
           attributedTo: options.attributedTo,
           ...(options.attributedToAll ? { attributedToAll: [...options.attributedToAll] } : {}),
+          ...(options.attributedBy === undefined ? {} : { attributedBy: options.attributedBy }),
+          ...(options.attributedSourceType === undefined
+            ? {}
+            : { attributedSourceType: options.attributedSourceType }),
         },
         ctx,
       ),

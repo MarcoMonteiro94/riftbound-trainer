@@ -176,8 +176,15 @@ export interface ChainItemHandler {
  * 829.1.b.1). It is a special case of the resolver, not of the replacement engine (F2):
  * if another replacement can compete with it (372), this is where it must change.
  */
-export function chainExitZone(item: Pick<ChainItem, "playedVia">, owner: Seat): ZoneRef {
-  return { zone: item.playedVia === "flow" ? "banishment" : "trash", seat: owner };
+export function chainExitZone(
+  item: Pick<ChainItem, "playedVia" | "afterPlay">,
+  owner: Seat,
+): ZoneRef {
+  if (item.afterPlay === "recycle") return { zone: "mainDeck", seat: owner, position: "bottom" };
+  if (item.afterPlay === "banish" || item.playedVia === "flow") {
+    return { zone: "banishment", seat: owner };
+  }
+  return { zone: "trash", seat: owner };
 }
 
 function handlerFor(item: ChainItem, { rules }: ChainContext): ChainItemHandler {
@@ -225,6 +232,8 @@ export interface NewChainItem {
   readonly addRestore?: ChainItem["addRestore"];
   /** For a card played from the Trash or the Banishment (`ChainItem.playedVia`). */
   readonly playedVia?: PlayedVia;
+  /** Where a card played by an effect goes when it leaves the chain (`ChainItem.afterPlay`). */
+  readonly afterPlay?: "recycle" | "banish";
 }
 
 /**
@@ -262,6 +271,7 @@ export function pushPending(draft: Draft<GameState>, item: NewChainItem): ChainI
   }
   if (item.origin !== undefined) chain.items.at(-1)!.origin = item.origin;
   if (item.playedVia !== undefined) chain.items.at(-1)!.playedVia = item.playedVia;
+  if (item.afterPlay !== undefined) chain.items.at(-1)!.afterPlay = item.afterPlay;
   if (item.addRestore !== undefined) {
     chain.items.at(-1)!.addRestore = {
       priority: item.addRestore.priority,

@@ -82,6 +82,25 @@ export interface CostContext {
   readonly assumeChoosesSource?: boolean;
 }
 
+/**
+ * The cost changes of one card played by an effect (`playCardFrom`): they apply
+ * only to that play, not through a continuous effect, so they never persist
+ * past the card's time on the chain.
+ */
+export interface PlayCostOverride {
+  readonly replaceBase?: PoolCostExpr;
+  readonly ignore?: { readonly energy?: true; readonly power?: true; readonly all?: true };
+  readonly discount?: {
+    readonly component?: "energy" | "power";
+    readonly amount: number;
+    readonly min?: number;
+  };
+  readonly increase?: PoolCostExpr;
+  readonly energy?: number;
+  readonly power?: readonly PowerSymbol[];
+  readonly setTotal?: PoolCostExpr;
+}
+
 export type CostModifierKind =
   "replaceBase" | "ignore" | "additional" | "deflect" | "increase" | "discount" | "setTotal";
 
@@ -516,6 +535,36 @@ export function costEffectsFor(
     .sort(byTimestamp);
 }
 
+/** The one-play cost changes stored on a card item played by an effect. */
+function playCostEffect(item: ChainItem): CostEffect[] {
+  const raw = item.payload.playCost;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const sourceId = item.sourceId;
+  if (sourceId === undefined) return [];
+  const override = raw as PlayCostOverride;
+  const op: CostEffect["op"] = {
+    kind: "modifyCost",
+    ...(override.replaceBase === undefined ? {} : { replaceBase: override.replaceBase }),
+    ...(override.ignore === undefined ? {} : { ignore: override.ignore }),
+    ...(override.discount === undefined ? {} : { discount: override.discount }),
+    ...(override.increase === undefined ? {} : { increase: override.increase }),
+    ...(override.energy === undefined ? {} : { energy: override.energy }),
+    ...(override.power === undefined ? {} : { power: [...override.power] }),
+    ...(override.setTotal === undefined ? {} : { setTotal: override.setTotal }),
+  };
+  return [
+    {
+      id: "playCost",
+      timestamp: 0,
+      sourceId,
+      target: sourceId,
+      layer: null,
+      duration: "thisTurn",
+      op,
+    },
+  ];
+}
+
 /**
  * 356: the total cost of `item` from `choices.baseCost`, through the cost
  * modifiers of `effects` (those that apply to it: `costEffectsFor`) and the
@@ -549,6 +598,7 @@ export function totalCost(
       },
     ];
   });
+  mine.push(...playCostEffect(item));
   const work: Work = {
     cost: { energy: choices.baseCost.energy, power: [...choices.baseCost.power] },
     modifiers: [],

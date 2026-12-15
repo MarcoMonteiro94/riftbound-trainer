@@ -99,6 +99,12 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     defId: "b-unit-1",
     item: chainItemId("i1"),
   },
+  attached: {
+    kind: "attached",
+    card: id("c902"),
+    unit: id("c903"),
+    seat: "p1",
+  },
   abilityActivated: {
     kind: "abilityActivated",
     seat: "p1",
@@ -351,6 +357,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   gameEnded: "You won the game",
   runeActivated: "You recycled a Rune and added 1 Fury Power",
   cardPlayed: `Opponent played ${DEFS["b-unit-1"]!.name}`,
+  attached: "You attached a card to a card",
   abilityActivated: "You used an ability of a card",
   cardsDrawn: "Opponent drew 1 card",
   mulligan: "You mulliganed 2 cards",
