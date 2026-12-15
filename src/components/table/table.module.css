@@ -1344,10 +1344,10 @@
   .bfUnitsYou .cards {
     justify-content: flex-end;
   }
-  .bfUnits .card,
-  .bfUnitsYou .card,
-  .bfUnits .boardCard,
-  .bfUnitsYou .boardCard {
+  [data-testid="match-table"] .bfUnits .card,
+  [data-testid="match-table"] .bfUnitsYou .card,
+  [data-testid="match-table"] .bfUnits .boardCard,
+  [data-testid="match-table"] .bfUnitsYou .boardCard {
     width: 34px;
     height: 48px;
   }

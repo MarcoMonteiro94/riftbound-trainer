@@ -52,6 +52,7 @@ test("leaving practice with a live match asks before going home or back", async 
 
   await page.getByRole("link", { name: "Play vs Bot" }).click();
   await expect(table(page)).toBeVisible();
+  await page.waitForTimeout(200);
   await page.goBack();
   await expect(abandon(page)).toBeVisible();
   await expect(page).toHaveURL(/\/practice\?/);

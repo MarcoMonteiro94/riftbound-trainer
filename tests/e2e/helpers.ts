@@ -4,7 +4,12 @@ import type { Page } from "@playwright/test";
 export async function openMenu(page: Page): Promise<void> {
   const toggle = page.getByTestId("match-menu-toggle");
   if (!(await toggle.isVisible().catch(() => false))) return;
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  // A click before hydration would be lost; retry until React opens the menu.
+  for (let attempt = 0; attempt < 30; attempt++) {
+    if ((await toggle.getAttribute("aria-expanded")) === "true") return;
+    await toggle.click({ timeout: 2_000 }).catch(() => {});
+    await page.waitForTimeout(40);
+  }
 }
 
 /** Phone: close the header menu when it is open. */
