@@ -239,3 +239,71 @@ export function costCurve(list: DeckList, catalog: readonly CatalogCard[]): numb
   }
   return curve;
 }
+
+/** A domain chip in the deck builder filter bar. */
+export type DomainFilter = Domain | "colorless";
+
+/** Cards that carry the chosen domain; "colorless" keeps cards with no domain. */
+export function filterByDomain(
+  cards: readonly CatalogCard[],
+  domain: DomainFilter | null,
+): CatalogCard[] {
+  if (domain === null) return [...cards];
+  if (domain === "colorless") return cards.filter((card) => card.domains.length === 0);
+  return cards.filter((card) => card.domains.includes(domain));
+}
+
+/** Domain chips worth showing for a candidate list: the Legend's domains with cards, then Colorless. */
+export function catalogDomains(
+  cards: readonly CatalogCard[],
+  legend: CatalogCard | undefined,
+): DomainFilter[] {
+  if (legend === undefined) return [];
+  const domains = legend.domains.filter((domain) =>
+    cards.some((card) => card.domains.includes(domain)),
+  );
+  if (cards.some((card) => card.domains.length === 0)) domains.push("colorless" as Domain);
+  return domains as DomainFilter[];
+}
+
+export interface DeckBreakdown {
+  /** Main Deck cards, Chosen Champion included. */
+  readonly total: number;
+  readonly types: Readonly<Record<"unit" | "gear" | "spell", number>>;
+  /** Copies per domain; a multi-domain card counts in each of its domains. */
+  readonly domains: Readonly<Record<Domain | "colorless", number>>;
+}
+
+function mainDeckEntries(list: DeckList): DeckListEntry[] {
+  return [...list.mainDeck, ...(list.champion === "" ? [] : [{ name: list.champion, count: 1 }])];
+}
+
+/** Main Deck composition by card type and domain, live for the deck panel. */
+export function deckBreakdown(list: DeckList, catalog: readonly CatalogCard[]): DeckBreakdown {
+  const types = { unit: 0, gear: 0, spell: 0 };
+  const domains = { fury: 0, calm: 0, mind: 0, body: 0, chaos: 0, order: 0, colorless: 0 };
+  let total = 0;
+  for (const { name, count } of mainDeckEntries(list)) {
+    const card = catalog.find((entry) => entry.name === name);
+    total += count;
+    if (card === undefined) continue;
+    if (card.type === "unit" || card.type === "gear" || card.type === "spell")
+      types[card.type] += count;
+    if (card.domains.length === 0) domains.colorless += count;
+    else for (const domain of card.domains) domains[domain] += count;
+  }
+  return { total, types, domains };
+}
+
+/** Mean Energy cost of the Main Deck (costless cards left out); null when none has a cost. */
+export function averageEnergyCost(list: DeckList, catalog: readonly CatalogCard[]): number | null {
+  let sum = 0;
+  let counted = 0;
+  for (const { name, count } of mainDeckEntries(list)) {
+    const cost = catalog.find((entry) => entry.name === name)?.energyCost;
+    if (cost === null || cost === undefined) continue;
+    sum += cost * count;
+    counted += count;
+  }
+  return counted === 0 ? null : sum / counted;
+}
