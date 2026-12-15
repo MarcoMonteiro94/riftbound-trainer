@@ -9,7 +9,7 @@ import type { Ability } from "./ability";
 import type { FixedAmount } from "./amount";
 import type { CostExpr } from "./cost";
 import type { FilterLocation, ObjectFilter } from "./filter";
-import type { KeywordInstance } from "./keyword";
+import type { KeywordId, KeywordInstance } from "./keyword";
 
 export type EffectOp =
   /** Layer 2 (479.2): the Base Might becomes `value`. */
@@ -105,6 +105,18 @@ export type EffectOp =
    * is ("…while assigning combat damage here", Dune Surfer).
    */
   | { readonly kind: "ignoreTank"; readonly at?: "here" }
+  /**
+   * 382–386, 816: the player's (`affects: { player }`) keyword-derived
+   * triggered abilities don't trigger. `keyword` narrows it to one keyword
+   * ("Your [Temporary] effects…"); without it, every keyword trigger. `at:
+   * "here"` limits it to the battlefield where the source is (LeBlanc -
+   * Everywhere At Once); the Base is not a battlefield.
+   */
+  | {
+      readonly kind: "suppressTrigger";
+      readonly keyword?: KeywordId;
+      readonly at?: "here";
+    }
   /** 467.2.c.6: the unit (target is the card) must be assigned combat damage last. */
   | { readonly kind: "assignedLast" }
   /**

@@ -89,8 +89,14 @@ import { grantedAbilitiesFrom } from "./granted";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, objectsMatching, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
+import { isKeywordTriggerSuppressed } from "../restrictions";
 import { SHOW_OFF_BINDING } from "./keyword";
-import { derivedAbilities, KEYWORD_TRIGGER_EVENTS, TRIGGERED_KEYWORDS } from "./keyword-triggers";
+import {
+  derivedAbilities,
+  derivedKeywordOf,
+  KEYWORD_TRIGGER_EVENTS,
+  TRIGGERED_KEYWORDS,
+} from "./keyword-triggers";
 import { delayedEvalContext, delayedTriggers, removeDelayed, settleFreshDelayed } from "./delayed";
 import { abilityUseKey, abilityUses, isInactive, markAbilityUsed } from "./passives";
 import { pushCarriedTrigger } from "./reflexive";
@@ -855,6 +861,20 @@ export function collectTriggers(
         ...granted,
         ...equipment,
       ]) {
+        const derivedKeyword = derived.includes(ability) ? derivedKeywordOf(ability.id) : null;
+        if (
+          derivedKeyword !== null &&
+          isKeywordTriggerSuppressed(
+            source.state,
+            defs,
+            controller,
+            locationOfSource(source.state, source.id),
+            derivedKeyword,
+            rules.effectProviders,
+          )
+        ) {
+          continue;
+        }
         if (source.playedAs !== undefined) {
           if (!isPlayEffect(ability)) continue;
         } else if (!worksAt(where, ability)) {

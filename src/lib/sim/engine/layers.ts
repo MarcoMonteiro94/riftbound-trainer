@@ -78,6 +78,7 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "permission":
     case "untargetable":
     case "restriction":
+    case "suppressTrigger":
     case "ignoreTank":
     case "assignedLast":
     case "anyDamageKills":

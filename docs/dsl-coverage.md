@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 262             | 262           |
+| unit        | 468   | 264             | 264           |
 | gear        | 107   | 75              | 75            |
 | spell       | 233   | 130             | 130           |
 | rune        | 6     | 6               | 6             |
@@ -544,7 +544,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Laurent Bladekeeper                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Laurent Duelist                      | unit        | Assault 2                               | —                    | Yes    | Pass       |
 | LeBlanc - Deceiver                   | legend      | —                                       | —                    | Yes    | Pass       |
-| LeBlanc - Everywhere At Once         | unit        | Backline                                | —                    | No     | —          |
+| LeBlanc - Everywhere At Once         | unit        | Backline                                | —                    | Yes    | Pass       |
 | LeBlanc - Fragmented                 | unit        | Assault, Deathknell                     | —                    | Yes    | Pass       |
 | Lecturing Yordle                     | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Lee Sin - Ascetic                    | unit        | Shield                                  | —                    | Yes    | Pass       |
@@ -558,7 +558,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Leona - Zealot                       | unit        | —                                       | —                    | No     | —          |
 | Lightning Rush                       | spell       | Flow                                    | —                    | No     | —          |
 | Lillia - Bashful Bloom               | legend      | —                                       | —                    | No     | —          |
-| Lillia - Fae Fawn                    | unit        | Accelerate                              | —                    | No     | —          |
+| Lillia - Fae Fawn                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Lillia - Protector of Dreams         | unit        | —                                       | —                    | Yes    | Pass       |
 | Lilting Lullaby                      | spell       | Reaction                                | —                    | No     | —          |
 | Lonely Poro                          | unit        | Deathknell                              | —                    | No     | —          |

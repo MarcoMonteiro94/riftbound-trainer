@@ -8,7 +8,15 @@
 
 import type { EffectProvider } from "./layers";
 import { allEffects } from "./layers";
-import type { CardDefinitionMap, CardInstanceId, ContinuousEffect, GameState, Seat } from "./types";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ContinuousEffect,
+  GameState,
+  Location,
+  Seat,
+} from "./types";
+import type { KeywordId } from "./dsl/keyword";
 import type { RestrictionAction } from "./dsl/effect-ops";
 import { locateCard } from "./zones";
 
@@ -57,6 +65,31 @@ export function hasRestriction(
       (effect.op.at !== "here" ||
         (context.battlefield !== undefined &&
           isAtBattlefield(state, effect.sourceId, context.battlefield))),
+  );
+}
+
+/**
+ * 382–386, 816: whether the keyword-derived triggered abilities of `seat` at
+ * `location` are suppressed. `keyword` is the keyword the ability comes from.
+ * A `suppressTrigger` with `at: "here"` works only at the source's battlefield
+ * (never at a Base); without `keyword`, it suppresses every keyword trigger.
+ */
+export function isKeywordTriggerSuppressed(
+  state: GameState,
+  defs: CardDefinitionMap,
+  seat: Seat,
+  location: Location | null,
+  keyword: KeywordId,
+  providers: readonly EffectProvider[],
+): boolean {
+  if (location === null) return false;
+  return effectsFor(state, defs, providers).some(
+    (effect) =>
+      effect.target === seat &&
+      effect.op.kind === "suppressTrigger" &&
+      (effect.op.keyword === undefined || effect.op.keyword === keyword) &&
+      (effect.op.at !== "here" ||
+        (location.kind === "battlefield" && isAtBattlefield(state, effect.sourceId, location.id))),
   );
 }
 

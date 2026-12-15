@@ -13,6 +13,7 @@ const instruction = {
     z.enum(["base", "here", "chosen", "eventBattlefield"]),
     z.strictObject({ kind: z.literal("base"), seat: z.enum(["p1", "p2"]) }),
     z.strictObject({ kind: z.literal("battlefield"), id: nameSchema.transform(cardInstanceId) }),
+    z.strictObject({ eventLocation: z.enum(["from", "to"]) }),
   ]),
   exhausted: z.boolean().optional(),
   copyFrom: objectRefSchema.optional(),

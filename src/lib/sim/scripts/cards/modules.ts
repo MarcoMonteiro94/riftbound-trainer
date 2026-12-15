@@ -467,6 +467,8 @@ import { SKYWARD_STRIKE } from "./skyward-strike";
 import { TREVOR_SNOOZEBOTTOM } from "./trevor-snoozebottom";
 import { LEBLANC_FRAGMENTED } from "./leblanc-fragmented";
 import { LEBLANC_DECEIVER } from "./leblanc-deceiver";
+import { LEBLANC_EVERYWHERE_AT_ONCE } from "./leblanc-everywhere-at-once";
+import { LILLIA_FAE_FAWN } from "./lillia-fae-fawn";
 import { SHADOW_WATCHER } from "./shadow-watcher";
 import { FORGOTTEN_SIGNPOST } from "./forgotten-signpost";
 import { DEATH_FROM_BELOW } from "./death-from-below";
@@ -992,6 +994,8 @@ export const CARD_SCRIPT_MODULES = [
   HEROIC_CHARGE,
   LEBLANC_FRAGMENTED,
   LEBLANC_DECEIVER,
+  LEBLANC_EVERYWHERE_AT_ONCE,
+  LILLIA_FAE_FAWN,
   SHADOW_WATCHER,
   FORGOTTEN_SIGNPOST,
   DEATH_FROM_BELOW,
