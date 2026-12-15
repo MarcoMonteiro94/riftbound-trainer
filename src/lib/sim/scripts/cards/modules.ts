@@ -583,6 +583,13 @@ import { ZED_MASTER_OF_SHADOWS } from "./zed-master-of-shadows";
 import { AMBESSA_MATRIARCH_OF_WAR } from "./ambessa-matriarch-of-war";
 import { AUROK_GENERAL } from "./aurok-general";
 import { RENEKTON_BRUTE } from "./renekton-brute";
+import { ASHE_FOCUSED } from "./ashe-focused";
+import { DECREE_OF_STRENGTH } from "./decree-of-strength";
+import { MINDFUL_SPLITTER } from "./mindsplitter";
+import { SABOTAGE } from "./sabotage";
+import { INSIGHTFUL_INVESTIGATOR } from "./insightful-investigator";
+import { SCUTTLE_CRAB } from "./scuttle-crab";
+import { BONE_SKEWER } from "./bone-skewer";
 
 import { ITERATIVE_DESIGN } from "./iterative-design";
 import { MESMERIZE } from "./mesmerize";
@@ -1186,4 +1193,11 @@ export const CARD_SCRIPT_MODULES = [
   SHADOW_TEMPLE,
   SHOCK_BLAST,
   MYSTIC_VORTEX,
+  ASHE_FOCUSED,
+  DECREE_OF_STRENGTH,
+  MINDFUL_SPLITTER,
+  SABOTAGE,
+  INSIGHTFUL_INVESTIGATOR,
+  SCUTTLE_CRAB,
+  BONE_SKEWER,
 ];

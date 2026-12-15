@@ -255,8 +255,8 @@ export function referencedObjects(
     const { bindings } = env.evalCtx;
     const value = Object.hasOwn(bindings, ref.bound) ? bindings[ref.bound] : undefined;
     if (value === undefined) throw new InternalEngineError(`"${ref.bound}" is not bound`);
-    if (typeof value === "number") {
-      throw new InternalEngineError(`"${ref.bound}" is a number, not objects`);
+    if (typeof value === "number" || typeof value === "string") {
+      throw new InternalEngineError(`"${ref.bound}" is not bound to objects`);
     }
     ids = value;
   } else {

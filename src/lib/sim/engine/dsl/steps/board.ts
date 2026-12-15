@@ -391,7 +391,7 @@ function destinationOf(state: GameState, to: MoveDestination, env: StepEnv): Loc
   if ("bound" in to) {
     const value = env.evalCtx.bindings[to.bound];
     if (value === undefined) throw new InternalEngineError(`"${to.bound}" is not bound`);
-    const candidates = typeof value === "number" ? [] : value;
+    const candidates = typeof value === "number" || typeof value === "string" ? [] : value;
     const battlefields = candidates.filter(
       (id) => Object.hasOwn(state.cards, id) && locateCard(state, id)?.zone === "battlefieldCard",
     );

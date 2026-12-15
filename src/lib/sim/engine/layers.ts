@@ -87,6 +87,7 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "anyDamageKills":
     case "bonusDamage":
     case "buffBonus":
+    case "seeFacedown":
     case "control":
     case "copyText":
       return null;

@@ -137,6 +137,12 @@ export type EffectOp =
    */
   | { readonly kind: "bonusDamage"; readonly amount: number }
   /**
+   * "You can look at their facedown cards this turn": the player (`target` is
+   * the seat) sees the opponent's facedown cards in the projection. Public
+   * data, read by `projection.ts`.
+   */
+  | { readonly kind: "seeFacedown" }
+  /**
    * 703: "Buffs give an additional N Might to friendly units this turn". It
    * affects a player (`affects: { player }`): every Buff on a unit that player
    * controls is worth `1 + amount` Might instead of 1, read by `buffProvider`.

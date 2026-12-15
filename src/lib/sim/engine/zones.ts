@@ -422,6 +422,14 @@ export function moveCard(
         remapBoundCard(trigger.bindings, id, movedId);
         remapBoundCard(trigger.delayed?.bindings, id, movedId);
       }
+      // A Reflexive Trigger or other item already on the Chain that bound the
+      // card as it was on the Chain (e.g. "when they do, stun it") follows it
+      // to the permanent that entered the board (124).
+      for (const item of draft.chain.items) {
+        if (item.frame === undefined) continue;
+        remapBoundCard(item.frame.bindings, id, movedId);
+        remapBoundCard(item.frame.targets, id, movedId);
+      }
     }
     // The same card, as far as "played this turn" goes (812.1.c). Into a
     // hidden zone the record forgets which card it was, so it names no

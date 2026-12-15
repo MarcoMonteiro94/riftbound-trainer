@@ -20,6 +20,7 @@ import { boundRefSchema, nameSchema } from "../primitives";
 const whoSchema = z.union([
   z.enum(["you", "opponent", "eventPlayer"]),
   z.strictObject({ ownerOf: boundRefSchema }),
+  z.strictObject({ boundPlayer: boundRefSchema }),
 ]);
 
 /*
@@ -45,14 +46,20 @@ const drawSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<DrawStep>;
 
-const discardSchema = z.strictObject({
-  kind: z.literal("discard"),
-  who: whoSchema.optional(),
-  amount,
-  filter: z.lazy(() => objectFilterSchema).optional(),
-  random: z.boolean().optional(),
-  bind,
-}) satisfies z.ZodType<DiscardStep>;
+const discardSchema = z
+  .strictObject({
+    kind: z.literal("discard"),
+    who: whoSchema.optional(),
+    amount: amount.optional(),
+    filter: z.lazy(() => objectFilterSchema).optional(),
+    random: z.boolean().optional(),
+    target: objectRefSchema.optional(),
+    bind,
+  })
+  .refine(
+    (step) => (step.target === undefined) !== (step.amount === undefined),
+    "discard needs either an amount or a target",
+  ) satisfies z.ZodType<DiscardStep>;
 
 const recycleSchema = z.strictObject({
   kind: z.literal("recycle"),

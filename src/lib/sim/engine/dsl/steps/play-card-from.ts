@@ -37,7 +37,7 @@ import {
   type Seat,
 } from "../../types";
 import type { PlayCostOverride } from "../../costs";
-import type { FixedAmount } from "../amount";
+import type { FixedAmount, BoundRef } from "../amount";
 import type { PlayerExpr } from "../condition";
 import type { PoolCostExpr } from "../effect-ops";
 import { evaluateAmount, matchesFilter, seatOfPlayer } from "../evaluate";
@@ -68,12 +68,19 @@ export type PlayCardFromLocation =
       readonly kind: "battlefield";
       readonly controller?: "friendly" | "enemy";
       readonly battlefield?: CardInstanceId;
+      /** "to that battlefield": the battlefield id is bound by an earlier step (a chosen target). */
+      readonly at?: BoundRef;
+      /** The instruction plays the card to this battlefield regardless of the usual Locations. */
+      readonly force?: true;
     };
 
 export interface PlayCardFromStep {
   readonly kind: "playCardFrom";
   readonly from: PlayCardFromZone;
+  /** Whose zone the card comes from (relative to the effect's controller; "you" by default). */
   readonly who?: PlayerExpr;
+  /** Who plays the card (relative to the effect's controller; "you" by default). */
+  readonly actor?: PlayerExpr;
   readonly filter?: ObjectFilter;
   readonly cost?: PlayCardFromCost;
   readonly location?: PlayCardFromLocation;
@@ -128,6 +135,10 @@ function seatOfStep(state: GameState, step: PlayCardFromStep, env: StepEnv): Sea
   return seatOfPlayer(state, env.evalCtx, step.who ?? "you", env.ctx.events);
 }
 
+function actorOfStep(state: GameState, step: PlayCardFromStep, env: StepEnv): Seat {
+  return seatOfPlayer(state, env.evalCtx, step.actor ?? "you", env.ctx.events);
+}
+
 function zoneCards(state: GameState, seat: Seat, zone: PlayCardFromZone): CardInstanceId[] {
   switch (zone) {
     case "hand":
@@ -175,8 +186,7 @@ function cardOptions(
   const cards = zoneCards(state, seat, step.from);
   const restricted =
     step.from === "mainDeck" && step.filter?.in === undefined ? cards.slice(0, 1) : cards;
-  const visibleHand =
-    step.from !== "hand" || seat === env.frame.controller || step.filter?.in !== undefined;
+  const visibleHand = step.from !== "hand" || seat === env.frame.controller;
   return restricted.filter((id) => {
     const def = frontFaceOf(state, env.ctx.defs, id);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) return false;
@@ -196,9 +206,32 @@ function locationOptionList(
   cardId: CardInstanceId,
   step: PlayCardFromStep,
   env: StepEnv,
+  playSeat: Seat,
 ): LocationOption[] {
   if (def.type !== "unit" && def.type !== "gear") return [];
-  const controller = env.frame.controller;
+  const option = step.location ?? "base";
+  if (
+    typeof option === "object" &&
+    option.force === true &&
+    (option.at !== undefined || option.battlefield !== undefined)
+  ) {
+    let battlefield: CardInstanceId | undefined = option.battlefield;
+    if (option.at !== undefined) {
+      const value = env.evalCtx.bindings[option.at.bound];
+      if (typeof value === "number" || typeof value === "string" || value === undefined) return [];
+      battlefield = value.find((id) => state.battlefields.some((bf) => bf.card === id));
+    }
+    if (battlefield === undefined || !state.battlefields.some((bf) => bf.card === battlefield)) {
+      return [];
+    }
+    return [
+      {
+        token: String(battlefield),
+        location: { kind: "battlefield", id: battlefield },
+      },
+    ];
+  }
+  const controller = playSeat;
   const providers = env.ctx.rules.effectProviders;
   const valid = validPlayLocations(state, controller, cardId, env.ctx.defs, providers);
   const allowed = valid.filter((location) => {
@@ -211,7 +244,6 @@ function locationOptionList(
     }
     return true;
   });
-  const option = step.location ?? "base";
   let locations: Location[];
   if (option === "chosen") locations = allowed;
   else if (option === "here") {
@@ -302,11 +334,9 @@ function advance(
 ): StepOutcome {
   const state = current(draft) as GameState;
   const seat = seatOfStep(state, step, env);
-  const controller = env.frame.controller;
+  const playSeat = actorOfStep(state, step, env);
   if (memo.stage === "card") {
-    if (
-      hasRestriction(state, env.ctx.defs, controller, "playCard", env.ctx.rules.effectProviders)
-    ) {
+    if (hasRestriction(state, env.ctx.defs, playSeat, "playCard", env.ctx.rules.effectProviders)) {
       return { did: false, value: [] };
     }
     const candidates = cardOptions(state, step, env, seat).filter((id) => {
@@ -315,12 +345,12 @@ function advance(
         return !hasRestriction(
           state,
           env.ctx.defs,
-          controller,
+          playSeat,
           "playSpell",
           env.ctx.rules.effectProviders,
         );
       }
-      return locationOptionList(state, def, id, step, env).length > 0;
+      return locationOptionList(state, def, id, step, env, playSeat).length > 0;
     });
     if (candidates.length === 0) return { did: false, value: [] };
     if (candidates.length === 1) {
@@ -343,7 +373,7 @@ function advance(
     if (def.type !== "unit" && def.type !== "gear") {
       return advance(draft, step, env, { ...memo, stage: "play" });
     }
-    const options = locationOptionList(state, def, cardId, step, env);
+    const options = locationOptionList(state, def, cardId, step, env, playSeat);
     if (options.length === 0) return { did: false, value: [] };
     if (options.length === 1) {
       return advance(draft, step, env, {
@@ -364,22 +394,25 @@ function advance(
   const def = frontFaceOf(state, env.ctx.defs, cardId);
   if (!def) return { did: false, value: [] };
   const source =
-    step.from === "trash"
+    step.from === "trash" && seat === playSeat
       ? playSourceOf(state, seat, cardId, def, env.ctx.defs, env.ctx.rules.effectProviders)
       : null;
   const playCost = resolvePlayCost(step, state, env);
   const timing: PlayTiming = {
     showdown: state.showdown !== null,
     open: state.chain.items.length === 0,
-    ownTurn: state.turn.turnPlayer === controller,
+    ownTurn: state.turn.turnPlayer === playSeat,
     main: state.turn.phase === "main",
   };
+  const forceLocation =
+    typeof step.location === "object" && step.location.force === true ? true : false;
   const options: EffectPlayOptions = {
     cardId,
-    seat: controller,
+    seat: playSeat,
     origin: step.from,
-    source: source !== null && seat === controller ? source : null,
+    source: source !== null && seat === playSeat ? source : null,
     ...(memo.location === undefined ? {} : { location: memo.location }),
+    ...(forceLocation ? { forceLocation: true as const } : {}),
     ...(playCost === undefined ? {} : { playCost }),
     ...(step.afterPlay === undefined ? {} : { afterPlay: step.afterPlay }),
     answers: memo.answers,
@@ -428,7 +461,7 @@ function advance(
   const events: GameEvent[] = [
     {
       kind: "cardPlayed",
-      seat: controller,
+      seat: playSeat,
       card,
       defId: def.id,
       item: done.itemId,

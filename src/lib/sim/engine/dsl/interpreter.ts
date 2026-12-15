@@ -55,6 +55,7 @@ import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { TURN_STEP_HANDLERS } from "./steps/turns";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
+import { HIDDEN_STEP_HANDLERS } from "./steps/hidden";
 import { TOKEN_STEP_HANDLERS } from "./steps/tokens";
 import { TARGET_STEP_HANDLERS } from "./targets";
 
@@ -228,6 +229,7 @@ export const FREE_COSTS_ONLY: CostPayer = Object.freeze<CostPayer>({
 export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   ...STATUS_STEP_HANDLERS,
   ...ZONE_STEP_HANDLERS,
+  ...HIDDEN_STEP_HANDLERS,
   ...TARGET_STEP_HANDLERS,
   ...RESOURCE_STEP_HANDLERS,
   ...CHAIN_STEP_HANDLERS,
@@ -319,7 +321,7 @@ const runSchema = z.object({
     sourceType: z.enum(["spell", "ability"]).optional(),
     controller: z.enum(["p1", "p2"]),
     actor: z.enum(["p1", "p2"]).optional(),
-    bindings: z.record(z.string(), z.union([idsSchema, z.number()])),
+    bindings: z.record(z.string(), z.union([idsSchema, z.number(), z.enum(["p1", "p2"])])),
     targets: z.record(z.string(), idsSchema),
     modes: z.array(z.number().int().nonnegative()),
     invalid: z.array(z.string()).optional(),
@@ -535,7 +537,7 @@ function skipsInvalid(run: ExecutorRun, step: ActionStep): boolean {
 }
 
 function copyValue(value: BoundValue): BoundValue {
-  return typeof value === "number" ? value : [...value];
+  return typeof value === "number" || typeof value === "string" ? value : [...value];
 }
 
 function resumeAction(

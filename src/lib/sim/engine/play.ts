@@ -606,6 +606,7 @@ function chooseLocation(
   location: PlayLocation | undefined,
   defs: CardDefinitionMap,
   rules: EngineRules,
+  force = false,
 ): ChooseHook {
   return (draft, item, { reject }) => {
     if (def.type !== "unit" && def.type !== "gear") {
@@ -616,7 +617,18 @@ function chooseLocation(
     }
     const chosen: Location =
       location?.kind === "battlefield" ? location : { kind: "base", seat: location?.seat ?? seat };
-    assertPlayLocation(draft as GameState, seat, item.sourceId!, def, chosen, defs, rules, reject);
+    if (!force) {
+      assertPlayLocation(
+        draft as GameState,
+        seat,
+        item.sourceId!,
+        def,
+        chosen,
+        defs,
+        rules,
+        reject,
+      );
+    }
     // The rest of the payload (811.1.b: `ignoreBase`) stays.
     item.payload =
       def.type === "unit"
@@ -782,6 +794,8 @@ export interface EffectPlayOptions {
   readonly location?: PlayLocation;
   /** Changes to this play's cost only (ignoring or reducing it). */
   readonly playCost?: PlayCostOverride;
+  /** "Play it to that battlefield": the Location is forced, not checked against 355.2. */
+  readonly forceLocation?: true;
   /** Where the card goes when it leaves the chain instead of the Trash. */
   readonly afterPlay?: "recycle" | "banish";
   /** The choices answered so far, by `AwaitedChoice.key`. */
@@ -847,7 +861,14 @@ export function playCardFromEffect(
       ];
     },
     choose: (d, item, env) => {
-      chooseLocation(def, seat, resolved, defs, rules)(d, item, env);
+      chooseLocation(
+        def,
+        seat,
+        resolved,
+        defs,
+        rules,
+        options.forceLocation === true,
+      )(d, item, env);
       chooseOptionalKeywords(def, baseCost, "showOff")(d, item, env);
       if (additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
     },
@@ -857,6 +878,7 @@ export function playCardFromEffect(
     },
     checkLegal: (d, chained) => {
       if (def.type !== "unit" && def.type !== "gear") return;
+      if (options.forceLocation === true) return;
       const { location } = chained.payload as unknown as PlayUnitPayload | PlayGearPayload;
       assertPlayLocation(
         d as GameState,
