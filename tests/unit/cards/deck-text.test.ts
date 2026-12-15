@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   deckListSchema,
   formatDeckText,
+  formatPiltoverArchiveText,
   getCardCatalog,
   parseDeckText,
   STARTER_DECKS,
@@ -380,6 +381,124 @@ describe("lines that are not recognized", () => {
     const { list, warnings } = parseDeckText("", catalog);
     expect(list).toEqual({ legend: "", champion: "", mainDeck: [], runes: [], battlefields: [] });
     expect(warnings).toHaveLength(2);
+  });
+});
+
+describe("Piltover Archive format (#371)", () => {
+  const parse = (text: string) => parseDeckText(text, catalog);
+
+  it("reads the sections and lines of a Piltover Archive export", () => {
+    const text = [
+      "Legend:",
+      "1 Annie, Dark Child",
+      "",
+      "Champion:",
+      "1 Annie, Fiery",
+      "",
+      "MainDeck:",
+      "3 Incinerate",
+      "3 Gust",
+      "",
+      "Battlefields:",
+      "1 Void Gate",
+      "",
+      "Runes:",
+      "6 Fury Rune",
+      "6 Chaos Rune",
+    ].join("\n");
+    const { list, warnings } = parse(text);
+    expect(warnings).toEqual([]);
+    expect(list).toEqual({
+      legend: "Annie - Dark Child",
+      champion: "Annie - Fiery",
+      mainDeck: [
+        { name: "Incinerate", count: 3 },
+        { name: "Gust", count: 3 },
+      ],
+      battlefields: ["Void Gate"],
+      runes: [
+        { name: "Fury Rune", count: 6 },
+        { name: "Chaos Rune", count: 6 },
+      ],
+    });
+  });
+
+  it("accepts case, extra spaces, blank lines and Main Deck:/Sideboard: aliases", () => {
+    const text =
+      "\n  legend :  \n  1  annie, dark child \n\nCHAMPION:\n1\tannie, fiery\n\n" +
+      "Main Deck:\n  3   INCINERATE  \n\nSideboard:\n2 Gust\n" +
+      "Battlefields:\n1 ASPIRANT’S CLIMB\nRunes:\n6 fury rune\n";
+    const { list, warnings } = parse(text);
+    expect(list).toMatchObject({
+      legend: "Annie - Dark Child",
+      champion: "Annie - Fiery",
+      mainDeck: [{ name: "Incinerate", count: 3 }],
+      sideboard: [{ name: "Gust", count: 2 }],
+      battlefields: ["Aspirant's Climb"],
+      runes: [{ name: "Fury Rune", count: 6 }],
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  it("matches names with a comma, a dash, curly apostrophes or another case", () => {
+    for (const legend of [
+      "Annie, Dark Child",
+      "annie, dark child",
+      "Annie - Dark Child",
+      "ANNIE – DARK CHILD",
+      "Annie,  Dark Child",
+    ]) {
+      const { list, warnings } = parse(`Legend:\n1 ${legend}\n`);
+      expect(list.legend, legend).toBe("Annie - Dark Child");
+      expect(
+        warnings.filter(({ line }) => line !== null),
+        legend,
+      ).toEqual([]);
+    }
+    const { list } = parse(
+      "Legend:\n1 Annie, Dark Child\nChampion:\n1 Annie, Fiery\nBattlefields:\n1 Aspirant’s Climb",
+    );
+    expect(list.battlefields).toEqual(["Aspirant's Climb"]);
+  });
+
+  it("lists an unknown card with a close-name suggestion and keeps the rest", () => {
+    const { list, warnings } = parse(
+      "Legend:\n1 Annie, Dark Child\nChampion:\n1 Annie, Fiery\nMainDeck:\n3 Incinerat0r\n3 Gust",
+    );
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({
+      line: 6,
+      message: 'Line 6: "3 Incinerat0r" is not a card in the catalog. Did you mean "Incinerate"?',
+    });
+    expect(list.mainDeck).toEqual([{ name: "Gust", count: 3 }]);
+  });
+
+  it("writes the Piltover Archive sections in its order", () => {
+    const text = formatPiltoverArchiveText(annie);
+    expect(text.split("\n\n").map((block) => block.split("\n")[0])).toEqual([
+      "Legend:",
+      "Champion:",
+      "MainDeck:",
+      "Battlefields:",
+      "Runes:",
+    ]);
+    expect(text).toContain(`Legend:\n1 ${annie.legend}\n`);
+    expect(text).toContain(`Champion:\n1 ${annie.champion}\n`);
+  });
+
+  for (const [id, list] of Object.entries(DECKS)) {
+    it(`parseDeckText(formatPiltoverArchiveText(list)) gives the same list: ${id}`, () => {
+      const { list: parsed, warnings } = parseDeckText(formatPiltoverArchiveText(list), catalog);
+      expect(parsed).toEqual(lists(list));
+      expect(warnings).toEqual([]);
+    });
+  }
+
+  it("keeps the sideboard on the Piltover round trip", () => {
+    const list = { ...lists(annie), sideboard: [{ name: "Gust", count: 2 }] };
+    const text = formatPiltoverArchiveText(list);
+    expect(text).toContain("Sideboard:\n2 Gust\n");
+    expect(parseDeckText(text, catalog).list).toEqual(list);
   });
 });
 

@@ -2,7 +2,12 @@
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatDeckText, getCardCatalog, STARTER_DECKS } from "@/lib/sim/cards";
+import {
+  formatDeckText,
+  formatPiltoverArchiveText,
+  getCardCatalog,
+  STARTER_DECKS,
+} from "@/lib/sim/cards";
 import { readLocalDecks } from "@/app/decks/local-deck";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -118,6 +123,21 @@ describe("ImportDeck", () => {
     expect(byId("import-issues").children.length).toBeGreaterThan(0);
   });
 
+  it("reads a pasted Piltover Archive list and saves an incomplete one as a draft", () => {
+    createDeckAction.mockResolvedValue({
+      ok: true,
+      value: { deck: { id: "abc" }, issues: [{ code: "min-size", message: "minimum is 40" }] },
+    });
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    paste(
+      "Legend:\n1 Annie, Dark Child\n\nChampion:\n1 Annie, Fiery\n\nMainDeck:\n3 Incinerat0r\n",
+    );
+    expect(byId("import-legend").textContent).toBe(annie.legend);
+    expect(byId("import-champion").textContent).toBe(annie.champion);
+    expect(byId("import-warnings").textContent).toContain('Did you mean "Incinerate"?');
+    expect(byId("import-status").textContent).toMatch(/^Draft · \d+ issues?$/);
+  });
+
   it("reports a save error and stays on the page", async () => {
     createDeckAction.mockResolvedValue({ ok: false, code: "invalid", error: "Invalid deck data." });
     render(<ImportDeck catalog={getCardCatalog()} />);
@@ -162,6 +182,15 @@ describe("DeckExport", () => {
     expect(writeText).toHaveBeenCalledWith(formatDeckText(annie));
   });
 
+  it("copies the list for the Piltover Archive", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<DeckExport name="Annie" list={annie} />);
+    await click(button("Copy for Piltover Archive"));
+    expect(byId("export-status").textContent).toBe("Piltover Archive list copied.");
+    expect(writeText).toHaveBeenCalledWith(formatPiltoverArchiveText(annie));
+  });
+
   it("says so when the clipboard is blocked", async () => {
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
@@ -174,6 +203,7 @@ describe("DeckExport", () => {
 
   it("is disabled until the deck has a Legend", () => {
     render(<DeckExport name="" list={{ ...annie, legend: "", champion: "" }} />);
+    expect(button("Copy for Piltover Archive").getAttribute("aria-disabled")).toBe("true");
     expect(button("Download .txt").getAttribute("aria-disabled")).toBe("true");
   });
 });

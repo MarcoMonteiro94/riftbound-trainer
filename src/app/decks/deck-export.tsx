@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { deckFileName, formatDeckText, type DeckList } from "@/lib/sim/cards";
+import {
+  deckFileName,
+  formatDeckText,
+  formatPiltoverArchiveText,
+  type DeckList,
+} from "@/lib/sim/cards";
 import styles from "./deck-editor.module.css";
 
 export interface DeckExportProps {
@@ -10,17 +15,22 @@ export interface DeckExportProps {
 }
 
 type ExportStatus =
-  { kind: "idle" } | { kind: "copied" } | { kind: "downloaded" } | { kind: "error" };
+  | { kind: "idle" }
+  | { kind: "copied"; format: "deck" | "piltover" }
+  | { kind: "downloaded" }
+  | { kind: "error" };
 
 /** Export the deck as text: copy to the clipboard or download a `.txt`. */
 export function DeckExport({ name, list }: DeckExportProps) {
   const [status, setStatus] = useState<ExportStatus>({ kind: "idle" });
   const empty = list.legend === "";
 
-  async function copy() {
+  async function copy(format: "deck" | "piltover") {
     try {
-      await navigator.clipboard.writeText(formatDeckText(list));
-      setStatus({ kind: "copied" });
+      await navigator.clipboard.writeText(
+        format === "piltover" ? formatPiltoverArchiveText(list) : formatDeckText(list),
+      );
+      setStatus({ kind: "copied", format });
     } catch {
       setStatus({ kind: "error" });
     }
@@ -48,10 +58,20 @@ export function DeckExport({ name, list }: DeckExportProps) {
           className={styles.secondary}
           aria-disabled={empty}
           onClick={() => {
-            if (!empty) void copy();
+            if (!empty) void copy("deck");
           }}
         >
           Copy list
+        </button>
+        <button
+          type="button"
+          className={styles.secondary}
+          aria-disabled={empty}
+          onClick={() => {
+            if (!empty) void copy("piltover");
+          }}
+        >
+          Copy for Piltover Archive
         </button>
         <button
           type="button"
@@ -70,7 +90,9 @@ export function DeckExport({ name, list }: DeckExportProps) {
         data-testid="export-status"
       >
         {status.kind === "copied"
-          ? "List copied."
+          ? status.format === "piltover"
+            ? "Piltover Archive list copied."
+            : "List copied."
           : status.kind === "downloaded"
             ? "List downloaded."
             : status.kind === "error"

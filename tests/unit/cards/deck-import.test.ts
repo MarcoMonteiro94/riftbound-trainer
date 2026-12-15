@@ -38,6 +38,17 @@ describe("previewDeckImport", () => {
     expect(preview.warnings).toEqual([]);
   });
 
+  it("suggests a close name for an unknown card and still allows a draft save", () => {
+    const preview = previewDeckImport(
+      "Legend:\n1 Annie, Dark Child\nChampion:\n1 Annie, Fiery\nMainDeck:\n3 Incinerat0r",
+    );
+    expect(preview.ready).toBe(true);
+    expect(preview.issues.length).toBeGreaterThan(0);
+    expect(preview.warnings).toHaveLength(1);
+    expect(preview.warnings[0]!.message).toContain('Did you mean "Incinerate"?');
+    expect(preview.list.mainDeck).toEqual([]);
+  });
+
   it("keeps a bad line as a warning with its number and imports the rest", () => {
     const lines = formatDeckText(annie).split("\n");
     const at = lines.indexOf("Main Deck:") + 1;
