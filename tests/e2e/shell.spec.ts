@@ -124,17 +124,19 @@ test("the shell links navigate between sections", async ({ page }) => {
   }
 });
 
-test("/practice keeps the shell off the board and offers the way home", async ({ page }) => {
+test("/practice keeps the shell off the board and offers the way back to /play", async ({
+  page,
+}) => {
   await page.goto("/practice?seed=1");
   await expect(page.getByTestId("match-table")).toBeVisible();
   await expect(page.getByTestId("site-footer")).toHaveCount(0);
   await expect(page.getByTestId("mobile-tab-bar")).toHaveCount(0);
   await expect(page.getByTestId("site-header")).toHaveCount(0);
-  const back = page.getByTestId("match-header").getByRole("link", { name: "Home" });
+  const back = page.getByTestId("match-header").getByRole("link", { name: "Play" });
   await expect(back).toBeVisible();
-  await expect(back).toHaveAttribute("href", "/");
+  await expect(back).toHaveAttribute("href", "/play");
   await back.click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/play$/);
   await expect(page.getByTestId("site-footer")).toBeVisible();
 });
 

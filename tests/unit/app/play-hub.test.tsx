@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PlayHub } from "@/app/play/play-hub";
+import { playStarterDecks } from "@/app/play/play-decks";
+import { EQUIPPED_DECK_STORAGE_KEY } from "@/app/play/equipped-deck";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  window.localStorage.clear();
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+function clickByLabel(label: string) {
+  const element = [...container.querySelectorAll<HTMLElement>("a, button")].find(
+    (candidate) =>
+      candidate.getAttribute("aria-label") === label || candidate.textContent === label,
+  );
+  expect(element, label).toBeDefined();
+  act(() => element!.click());
+  return element!;
+}
+
+function link(name: string) {
+  return [...container.querySelectorAll<HTMLAnchorElement>("a")].find(
+    (candidate) =>
+      candidate.getAttribute("aria-label") === name || candidate.textContent?.includes(name),
+  );
+}
+
+describe("PlayHub", () => {
+  it("presents the modes, real starters and the three-step primer", () => {
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    expect(container.querySelector("h1")?.textContent).toBe("Choose your mode");
+    expect(container.textContent).toContain("Play vs Bot");
+    expect(container.textContent).toContain("Practice · Hot-seat");
+    expect(container.textContent).toContain("Annie – Dark Child");
+    expect(container.textContent).toContain("Garen – Might of Demacia");
+    expect(container.textContent).toContain("New to Riftbound?");
+    expect(container.textContent).toContain("Channel runes");
+    expect(container.textContent).toContain("Online 1v1");
+    expect(container.textContent).toContain("Coming soon");
+    const online = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Coming soon"),
+    );
+    expect(online?.disabled).toBe(true);
+  });
+
+  it("links the bot and hot-seat CTAs to the matching practice mode with the equipped deck", () => {
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    const bot = new URL(link("Play vs Bot")!.href, "http://x");
+    expect(bot.pathname).toBe("/practice");
+    expect(bot.searchParams.get("vs")).toBe("bot");
+    expect(bot.searchParams.get("p1")).toBe("annie");
+    const hotseat = new URL(link("Start hot-seat practice")!.href, "http://x");
+    expect(hotseat.pathname).toBe("/practice");
+    expect(hotseat.searchParams.get("vs")).toBe("hotseat");
+    expect(hotseat.searchParams.get("p1")).toBe("annie");
+  });
+
+  it("offers starter shortcuts that lead to valid practice matches", () => {
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    const annie = new URL(link("Play Annie – Dark Child")!.href, "http://x");
+    expect(annie.pathname).toBe("/practice");
+    expect(annie.searchParams.get("p1")).toBe("annie");
+    expect(annie.searchParams.get("p2")).toBe("garen");
+    const garen = new URL(link("Play Garen – Might of Demacia")!.href, "http://x");
+    expect(garen.searchParams.get("p1")).toBe("garen");
+    expect(garen.searchParams.get("p2")).toBe("annie");
+  });
+
+  it("remembers the equipped deck and updates the CTAs", () => {
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    clickByLabel("Equip Garen – Might of Demacia");
+    expect(window.localStorage.getItem(EQUIPPED_DECK_STORAGE_KEY)).toBe("garen");
+    expect(new URL(link("Play vs Bot")!.href, "http://x").searchParams.get("p1")).toBe("garen");
+    expect(container.textContent).toContain("Equipped deck");
+  });
+
+  it("restores the equipped deck from storage on mount", () => {
+    window.localStorage.setItem(EQUIPPED_DECK_STORAGE_KEY, "garen");
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    expect(new URL(link("Play vs Bot")!.href, "http://x").searchParams.get("p1")).toBe("garen");
+  });
+});
