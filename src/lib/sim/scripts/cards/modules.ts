@@ -508,6 +508,24 @@ import { RENEKTON_RAGE_FUELED } from "./renekton-rage-fueled";
 import { SHADOW_FIEND } from "./shadow-fiend";
 import { TWILIGHT_REVELER } from "./twilight-reveler";
 import { DEATH_MARK } from "./death-mark";
+import { DOMINUS } from "./dominus";
+import { AKALI_ROGUE_ASSASSIN } from "./akali-rogue-assassin";
+import { SHURIKEN_FLIP } from "./shuriken-flip";
+import { DECREE_OF_DISCORD } from "./decree-of-discord";
+import { KINKOU_LIFEBLADE } from "./kinkou-lifeblade";
+import { MASK_MOTHER } from "./mask-mother";
+import { MEL_DEFIANT_SOUL } from "./mel-defiant-soul";
+import { OCEAN_DRAKE } from "./ocean-drake";
+import { RAVENBLOOM_PREFECT } from "./ravenbloom-prefect";
+import { SHADOW_ORDER_DISCIPLE } from "./shadow-order-disciple";
+import { SHADOWS_OF_THE_PAST } from "./shadows-of-the-past";
+import { TWILIGHT_STEP } from "./twilight-step";
+import { UP_FROM_THE_DEEP } from "./up-from-the-deep";
+import { WIND_AND_GHOSTS } from "./wind-and-ghosts";
+import { BACCAI_WITHERCLAW } from "./baccai-witherclaw";
+import { BRUTAL_HUNTER } from "./brutal-hunter";
+import { FRETFUL_FELINE } from "./fretful-feline";
+import { JAGGED_CUTLASS } from "./jagged-cutlass";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1014,4 +1032,22 @@ export const CARD_SCRIPT_MODULES = [
   SHADOW_FIEND,
   TWILIGHT_REVELER,
   DEATH_MARK,
+  DOMINUS,
+  AKALI_ROGUE_ASSASSIN,
+  SHURIKEN_FLIP,
+  DECREE_OF_DISCORD,
+  KINKOU_LIFEBLADE,
+  MASK_MOTHER,
+  MEL_DEFIANT_SOUL,
+  OCEAN_DRAKE,
+  RAVENBLOOM_PREFECT,
+  SHADOW_ORDER_DISCIPLE,
+  SHADOWS_OF_THE_PAST,
+  TWILIGHT_STEP,
+  UP_FROM_THE_DEEP,
+  WIND_AND_GHOSTS,
+  BACCAI_WITHERCLAW,
+  BRUTAL_HUNTER,
+  FRETFUL_FELINE,
+  JAGGED_CUTLASS,
 ];
