@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cardRulesSupport, setLabel, type CatalogCard } from "@/lib/sim/cards";
 import { CardImage } from "./CardImage";
 import { useCardPreview } from "./CardPreview";
@@ -24,6 +24,8 @@ export interface LibraryCardProps {
   readonly card: CatalogCard;
   /** Above-the-fold LCP art: eager/high priority with a preload; the rest lazy. */
   readonly priority?: boolean;
+  /** Dialog-only actions under the rules text (the library offers "Add to deck…"). */
+  readonly previewActions?: ReactNode;
 }
 
 /**
@@ -31,7 +33,7 @@ export interface LibraryCardProps {
  * only the short facts below it (name, type, set, cost, domains, Might).
  * Rules text lives in the large preview, opened by hover, click/tap or long press.
  */
-export function LibraryCard({ card, priority = false }: LibraryCardProps) {
+export function LibraryCard({ card, priority = false, previewActions }: LibraryCardProps) {
   const tone = card.domains[0] ? `var(--color-domain-${card.domains[0]})` : "var(--color-border)";
   const typeLine = [card.supertype && capitalize(card.supertype), TYPE_NAMES[card.type]]
     .filter(Boolean)
@@ -46,7 +48,7 @@ export function LibraryCard({ card, priority = false }: LibraryCardProps) {
       rulesText: card.rulesText,
       landscape: card.type === "battlefield",
     },
-    { clickToOpen: true },
+    { clickToOpen: true, actions: previewActions },
   );
 
   return (

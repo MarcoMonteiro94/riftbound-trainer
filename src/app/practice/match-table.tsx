@@ -84,6 +84,8 @@ function useSeenTips(): ReadonlySet<TipId> {
 export interface MatchTableProps {
   /** Where the match came from, e.g. "Seed 1" or "Scenario main-phase". */
   readonly sourceLabel: string;
+  /** A deck match shows its source label on phones; a scenario keeps the compact header. */
+  readonly sourceKind?: "deck" | "scenario";
   /** Who plays Player 2 (the bot plays it unless this is `hotseat`). */
   readonly vs?: PracticeOpponent;
   readonly onVsChange?: (vs: PracticeOpponent) => void;
@@ -127,6 +129,7 @@ function useHotSeat(autoSwitch: boolean) {
 
 export function MatchTable({
   sourceLabel,
+  sourceKind = "deck",
   vs = "hotseat",
   onVsChange,
   botLevel,
@@ -242,6 +245,7 @@ export function MatchTable({
       >
         <MatchHeader
           sourceLabel={sourceLabel}
+          sourceKind={sourceKind}
           status={matchStatus(view, seat)}
           seat={seat}
           botLevel={botLevel}
@@ -400,6 +404,7 @@ function AbandonConfirmation({
 
 function MatchHeader({
   sourceLabel,
+  sourceKind,
   status,
   seat,
   botLevel,
@@ -414,6 +419,7 @@ function MatchHeader({
   onOpenHelp,
 }: {
   sourceLabel: string;
+  sourceKind: "deck" | "scenario";
   status: string;
   seat: Seat;
   botLevel?: BotLevel;
@@ -428,7 +434,7 @@ function MatchHeader({
   onOpenHelp: () => void;
 }) {
   return (
-    <header className={styles.header} data-testid="match-header">
+    <header className={styles.header} data-testid="match-header" data-source-kind={sourceKind}>
       <Link href="/play" className={styles.back} onClick={onPlayLinkClick}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
           <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -461,7 +467,9 @@ function MatchHeader({
         </span>
         <span className={styles.victory}>First to {victoryScore}</span>
       </div>
-      <span className={styles.source}>{sourceLabel}</span>
+      <span className={styles.source} data-testid="match-source">
+        {sourceLabel}
+      </span>
       {botLevel && (
         <span className={styles.level} data-testid="match-level">
           Bot · {botLevelLabel(botLevel)}

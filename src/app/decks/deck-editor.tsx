@@ -18,6 +18,7 @@ import type { SavedDeck } from "@/lib/db/decks";
 import {
   addBlockReason,
   addCard,
+  addSlotFor,
   averageEnergyCost,
   cardRulesSupport,
   BATTLEFIELD_COUNT,
@@ -128,25 +129,93 @@ export interface DeckEditorProps {
   readonly catalog: CatalogIndex;
   /** The deck was just created (`?saved=1`): open with the "Saved" message. */
   readonly justCreated?: boolean;
+  /** A card to add on open (`?add=<name>` from the library's "Add to deck…"). */
+  readonly initialAdd?: string;
+}
+
+interface Notice {
+  readonly kind: "error" | "warning";
+  readonly message: string;
+}
+
+interface InitialAddResult {
+  readonly list: DeckList;
+  readonly notice: Notice | null;
+  /** A card waiting for a Legend in a new deck. */
+  readonly pending: string | null;
+}
+
+function resolveInitialAdd(
+  list: DeckList,
+  name: string | undefined,
+  catalog: readonly CatalogSummary[],
+): InitialAddResult {
+  if (!name) return { list, notice: null, pending: null };
+  const card = catalog.find((entry) => entry.name === name);
+  if (!card)
+    return {
+      list,
+      notice: { kind: "error", message: `${name} is missing from the catalog.` },
+      pending: null,
+    };
+  if (card.type === "legend") {
+    if (list.legend !== "" && list.legend !== card.name) {
+      return {
+        list,
+        notice: {
+          kind: "error",
+          message: `${card.name} is a Legend: it starts a new deck instead of changing this one.`,
+        },
+        pending: null,
+      };
+    }
+    return {
+      list: list.legend === card.name ? list : setLegend(list, card.name, catalog),
+      notice: null,
+      pending: null,
+    };
+  }
+  const slot = addSlotFor(card);
+  if (slot === null) return { list, notice: null, pending: null };
+  if (findLegend(list, catalog) === undefined) {
+    return { list, notice: null, pending: card.name };
+  }
+  const reason = addBlockReason(list, card, slot, catalog);
+  if (reason !== null) return { list, notice: { kind: "error", message: reason }, pending: null };
+  const next = addCard(list, card, slot, catalog);
+  return {
+    list: next,
+    notice: cardRulesSupport(card)
+      ? null
+      : {
+          kind: "warning",
+          message: `${card.name} has no rules script yet: it will play without rules text.`,
+        },
+    pending: null,
+  };
 }
 
 /** The deck builder workspace: setup and validation, the filtered catalog, the deck panel. */
-export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditorProps) {
+export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }: DeckEditorProps) {
   const router = useRouter();
   const summaries = useMemo(() => fromCatalogIndex(catalog), [catalog]);
+  const initialList = initial?.list ?? emptyDeckList();
+  const resolved = useMemo(
+    () => resolveInitialAdd(initialList, initialAdd, summaries),
+    [initialList, initialAdd, summaries],
+  );
   const [id, setId] = useState(initial?.id ?? null);
   const [name, setName] = useState(initial?.name ?? "");
-  const [list, setList] = useState<DeckList>(initial?.list ?? emptyDeckList());
+  const [list, setList] = useState<DeckList>(resolved.list);
   const [saved, setSaved] = useState(() =>
     initial ? snapshot(initial.name, initial.list) : snapshot("", emptyDeckList()),
   );
   const [save, setSave] = useState<SaveState>(
     justCreated ? { kind: "saved", local: isLocalDeckId(initial?.id ?? "") } : { kind: "idle" },
   );
-  const [notice, setNotice] = useState<{
-    readonly kind: "error" | "warning";
-    readonly message: string;
-  } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(resolved.notice);
+  const [pendingAdd, setPendingAdd] = useState<string | null>(resolved.pending);
+  const cleanedAddQuery = useRef(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -157,6 +226,15 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   const [cost, setCost] = useState<number | null>(null);
   const [domain, setDomain] = useState<DomainFilter | null>(null);
   const [pane, setPane] = useState<"cards" | "deck">(initial ? "deck" : "cards");
+
+  useEffect(() => {
+    if (!initialAdd || cleanedAddQuery.current) return;
+    cleanedAddQuery.current = true;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("add")) return;
+    url.searchParams.delete("add");
+    router.replace(`${url.pathname}${url.search}${url.hash}`);
+  }, [initialAdd, router]);
 
   const legend = findLegend(list, summaries);
   const legends = useMemo(() => legendOptions(summaries), [summaries]);
@@ -446,7 +524,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     setDomain(next);
   }
 
-  function saveLocal() {
+  function saveLocal(play = false) {
     if (!ready || name.trim() === "") return;
     const record = writeLocalDeck({
       ...(id && isLocalDeckId(id) ? { id } : {}),
@@ -460,6 +538,11 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     if (!id) clearDraft(null);
     setSave({ kind: "saved", local: true });
     setPane("deck");
+    if (play) {
+      leaveGuard.release();
+      router.push(`/practice?p1=${encodeURIComponent(record.id)}`);
+      return;
+    }
     if (id !== record.id) {
       leaveGuard.release();
       setId(record.id);
@@ -467,9 +550,9 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     }
   }
 
-  function onSave() {
+  function onSave(options: { readonly play?: boolean } = {}) {
     if (isLocalDeckId(id ?? "")) {
-      saveLocal();
+      saveLocal(options.play ?? false);
       return;
     }
     setSave({ kind: "saving" });
@@ -499,6 +582,12 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
         if (!id) clearDraft(null);
         setSave({ kind: "saved" });
         setPane("deck");
+        if (options.play) {
+          leaveGuard.release();
+          setId(deck.id);
+          router.push(`/practice?p1=${encodeURIComponent(deck.id)}`);
+          return;
+        }
         if (!id) {
           leaveGuard.release();
           setId(deck.id);
@@ -545,6 +634,15 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
       : name.trim() === ""
         ? "Name the deck to save."
         : null;
+  const playMissing = !legend
+    ? "Choose a Legend to play."
+    : list.champion === ""
+      ? "Choose a Chosen Champion to play."
+      : issues.length > 0
+        ? `Fix ${issues.length === 1 ? "1 issue" : `${issues.length} issues`} to play.`
+        : name.trim() === ""
+          ? "Name the deck to play."
+          : null;
   const legendCard = legend ? { ...legend, imageUrl: slotArt[legend.name] ?? null } : undefined;
   const championSummary = summaries.find((entry) => entry.name === list.champion);
   const championCard = championSummary
@@ -615,11 +713,38 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                     ? "Save changes"
                     : "Save deck"}
             </button>
-            {id && legal && !dirty && !pending && !confirmDelete && (
-              <Link href={`/practice?p1=${encodeURIComponent(id)}`} className={styles.play}>
+            {!confirmDelete && legal && id && !dirty && !pending ? (
+              <Link
+                href={`/practice?p1=${encodeURIComponent(id)}`}
+                className={styles.play}
+                data-testid="play-cta"
+              >
                 Play in practice
               </Link>
-            )}
+            ) : !confirmDelete && legal ? (
+              <button
+                type="button"
+                className={styles.play}
+                data-testid="play-cta"
+                aria-disabled={saveBlocked}
+                aria-describedby={playMissing ? "play-missing" : undefined}
+                onClick={() => {
+                  if (!saveBlocked) onSave({ play: true });
+                }}
+              >
+                {save.kind === "saving" ? "Saving…" : "Save & play"}
+              </button>
+            ) : !confirmDelete ? (
+              <button
+                type="button"
+                className={styles.play}
+                data-testid="play-cta"
+                aria-disabled="true"
+                aria-describedby={playMissing ? "play-missing" : undefined}
+              >
+                Play in practice
+              </button>
+            ) : null}
             {id && !confirmDelete && (
               <button
                 type="button"
@@ -702,6 +827,16 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
             </p>
           )}
           {saveHint && <p className={styles.hint}>{saveHint}</p>}
+          {playMissing && !(legal && id && !dirty && !pending) && (
+            <p id="play-missing" className={styles.hint} data-testid="play-missing">
+              {playMissing}
+            </p>
+          )}
+          {pendingAdd && (
+            <p className={styles.hint} data-testid="pending-add">
+              Choose a Legend to add {pendingAdd}.
+            </p>
+          )}
         </div>
 
         {id && confirmDelete && (
@@ -769,7 +904,33 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
             className={styles.input}
             data-testid="legend-select"
             value={list.legend}
-            onChange={(e) => edit(setLegend(list, e.target.value, summaries))}
+            onChange={(e) => {
+              const next = setLegend(list, e.target.value, summaries);
+              if (pendingAdd !== null) {
+                const card = summaries.find((entry) => entry.name === pendingAdd);
+                setPendingAdd(null);
+                if (card) {
+                  const slot = addSlotFor(card);
+                  const reason = slot === null ? null : addBlockReason(next, card, slot, summaries);
+                  if (reason !== null) {
+                    edit(next);
+                    setNotice({ kind: "error", message: reason });
+                    return;
+                  }
+                  if (slot !== null) {
+                    edit(addCard(next, card, slot, summaries));
+                    if (!cardRulesSupport(card)) {
+                      setNotice({
+                        kind: "warning",
+                        message: `${card.name} has no rules script yet: it will play without rules text.`,
+                      });
+                    }
+                    return;
+                  }
+                }
+              }
+              edit(next);
+            }}
           >
             <option value="" disabled>
               Choose a Legend

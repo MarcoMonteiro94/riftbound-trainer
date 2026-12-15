@@ -123,6 +123,28 @@ describe("LibraryCard", () => {
     expect(preview()).toBeNull();
   });
 
+  it("shows dialog-only preview actions and keeps the dialog open when an action is clicked", () => {
+    const onAdd = vi.fn();
+    const card = findCatalogCard("Incinerate")!;
+    const el = render(
+      <LibraryCard
+        card={card}
+        previewActions={
+          <button type="button" onClick={onAdd}>
+            Add to deck…
+          </button>
+        }
+      />,
+    );
+    const trigger = el.querySelector('button[aria-label="Preview Incinerate"]')!;
+    act(() => trigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    const action = preview()!.querySelector("button")!;
+    expect(action.textContent).toBe("Add to deck…");
+    act(() => action.click());
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(preview()).not.toBeNull();
+  });
+
   it("keeps the long-press dialog on touch and ignores the click that ends it", () => {
     const card = findCatalogCard("Incinerate")!;
     const el = render(<LibraryCard card={card} />);

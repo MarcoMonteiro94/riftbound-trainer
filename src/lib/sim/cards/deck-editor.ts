@@ -107,6 +107,14 @@ const signaturesIn = (list: DeckList, catalog: readonly CatalogSummary[]) =>
     0,
   );
 
+/** The slot a card goes to when added outside the editor; Legends are not added to a deck. */
+export function addSlotFor(card: CatalogSummary): DeckSlotKind | null {
+  if (card.type === "legend") return null;
+  if (card.type === "rune") return "rune";
+  if (card.type === "battlefield") return "battlefield";
+  return "main";
+}
+
 /** Why a card cannot be added to its slot now, or `null` when it can. */
 export function addBlockReason(
   list: DeckList,

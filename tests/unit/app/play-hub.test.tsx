@@ -3,7 +3,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlayHub } from "@/app/play/play-hub";
-import { playStarterDecks } from "@/app/play/play-decks";
+import { playStarterDecks, savedPlayDeck } from "@/app/play/play-decks";
+import { STARTER_DECKS } from "@/lib/sim/cards";
 import { EQUIPPED_DECK_STORAGE_KEY } from "@/app/play/equipped-deck";
 import { FIRST_MATCH_DONE_KEY } from "@/app/play/tutorial";
 import { SEEN_TIPS_KEY } from "@/lib/sim/client/onboarding-store";
@@ -123,6 +124,26 @@ describe("PlayHub", () => {
     const replay = new URL(link("Replay tutorial")!.href, "http://x");
     expect(replay.searchParams.get("level")).toBe("facil");
     expect(replay.searchParams.get("vs")).toBe("bot");
+  });
+
+  it("offers a direct Play link for each saved deck", () => {
+    const annie = STARTER_DECKS[0]!;
+    const saved = savedPlayDeck({
+      id: "deck-1",
+      name: "My Annie",
+      legend: annie.legend,
+      champion: annie.champion,
+      list: { ...annie, mainDeck: annie.mainDeck.filter((e) => e.name !== annie.champion) },
+      unscriptedCount: 0,
+    });
+    act(() =>
+      root.render(<PlayHub decks={[...playStarterDecks(), saved]} savedDecksUnavailable={false} />),
+    );
+    const play = new URL(link("Play My Annie")!.href, "http://x");
+    expect(play.pathname).toBe("/practice");
+    expect(play.searchParams.get("vs")).toBe("bot");
+    expect(play.searchParams.get("p1")).toBe("deck-1");
+    expect(play.searchParams.get("p2")).toBe("garen");
   });
 
   it("explains when saved decks are unavailable instead of showing a generic warning", () => {

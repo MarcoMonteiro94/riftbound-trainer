@@ -6,12 +6,33 @@ import {
   catalogPage,
   getCardCatalog,
   parseCatalogFilters,
+  toCatalogIndex,
 } from "@/lib/sim/cards";
+import { getDb } from "@/lib/db";
+import { listSavedDecks } from "@/lib/db/decks";
+import type { EditableDeck } from "./editable-decks";
 import { LibrarySkeleton } from "./library-skeleton";
 import { CatalogBrowser } from "./catalog-browser";
 import styles from "./cards.module.css";
 
 export const metadata: Metadata = { title: "Card library · Riftbound Trainer" };
+// The add-to-deck chooser lists the saved decks from the database.
+export const dynamic = "force-dynamic";
+
+async function loadEditableDecks(): Promise<{
+  decks: EditableDeck[];
+  unavailable: boolean;
+}> {
+  try {
+    const saved = await listSavedDecks(getDb());
+    return {
+      decks: saved.map(({ id, name, list }) => ({ id, name, list })),
+      unavailable: false,
+    };
+  } catch {
+    return { decks: [], unavailable: true };
+  }
+}
 
 function toSearchParams(raw: Record<string, string | string[] | undefined>): URLSearchParams {
   const params = new URLSearchParams();
@@ -30,6 +51,7 @@ export default async function CardsPage({
 }) {
   const params = toSearchParams(await searchParams);
   const catalog = getCardCatalog();
+  const { decks, unavailable } = await loadEditableDecks();
   const filters = parseCatalogFilters(params);
   const page = catalogPage(catalog, filters, 0, CARD_PAGE_SIZE);
   return (
@@ -41,6 +63,9 @@ export default async function CardsPage({
           catalogSize={catalog.length}
           initialTotal={page.total}
           initialCards={page.cards}
+          catalog={toCatalogIndex(catalog)}
+          savedDecks={decks}
+          savedDecksUnavailable={unavailable}
         />
       </Suspense>
     </main>

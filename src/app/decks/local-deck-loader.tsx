@@ -10,10 +10,16 @@ export interface LocalDeckLoaderProps {
   readonly id: string;
   readonly catalog: CatalogIndex;
   readonly justCreated?: boolean;
+  readonly initialAdd?: string;
 }
 
 /** Loads a local draft from localStorage after mount, then opens the editor on it. */
-export function LocalDeckLoader({ id, catalog, justCreated = false }: LocalDeckLoaderProps) {
+export function LocalDeckLoader({
+  id,
+  catalog,
+  justCreated = false,
+  initialAdd,
+}: LocalDeckLoaderProps) {
   const decks = useLocalDecks();
   if (decks === null) {
     return (
@@ -38,6 +44,7 @@ export function LocalDeckLoader({ id, catalog, justCreated = false }: LocalDeckL
       initial={{ id: deck.id, name: deck.name, list: deck.list }}
       catalog={catalog}
       justCreated={justCreated}
+      initialAdd={initialAdd}
     />
   );
 }

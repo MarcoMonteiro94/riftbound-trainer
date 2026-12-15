@@ -67,6 +67,7 @@ export function UndoRedoControls({ enabled = true }: UndoRedoControlsProps) {
         type="button"
         className={styles.button}
         disabled={!canUndo}
+        aria-label="Undo"
         aria-keyshortcuts="Control+Z Meta+Z"
         title="Undo (Ctrl+Z)"
         onClick={() => run("undo")}
@@ -79,17 +80,18 @@ export function UndoRedoControls({ enabled = true }: UndoRedoControlsProps) {
             strokeWidth="2"
           />
         </svg>
-        Undo
+        <span className={styles.label}>Undo</span>
       </button>
       <button
         type="button"
         className={styles.button}
         disabled={!canRedo}
+        aria-label="Redo"
         aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
         title="Redo (Ctrl+Shift+Z)"
         onClick={() => run("redo")}
       >
-        Redo
+        <span className={styles.label}>Redo</span>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
           <path
             d="m15 14 5-5-5-5m5 5H9.5a5.5 5.5 0 0 0 0 11H13"

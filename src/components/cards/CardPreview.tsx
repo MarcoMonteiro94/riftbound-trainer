@@ -55,6 +55,8 @@ export interface CardPreviewBind {
 export interface CardPreviewOptions {
   /** Click or keyboard activation opens the preview as a dialog (catalog tiles). */
   readonly clickToOpen?: boolean;
+  /** Dialog-only actions under the rules text (e.g. "Add to deck…"). */
+  readonly actions?: ReactNode;
 }
 
 /**
@@ -147,7 +149,10 @@ export function useCardPreview(
   const portal =
     // A card that turns hidden while its preview is open (card null) shows nothing.
     card !== null && open !== null && typeof document !== "undefined"
-      ? createPortal(<PreviewLayer card={card} open={open} onClose={close} />, document.body)
+      ? createPortal(
+          <PreviewLayer card={card} open={open} actions={options.actions} onClose={close} />,
+          document.body,
+        )
       : null;
   return { bind, portal };
 }
@@ -159,10 +164,12 @@ const WIDTH = 288;
 function PreviewLayer({
   card,
   open,
+  actions,
   onClose,
 }: {
   readonly card: PreviewCard;
   readonly open: Open;
+  readonly actions?: ReactNode;
   readonly onClose: () => void;
 }) {
   const modal = open.mode !== "hover";
@@ -227,6 +234,16 @@ function PreviewLayer({
         {card.typeLine ? <p className={styles.type}>{card.typeLine}</p> : null}
         {card.rulesText.length > 0 ? <RulesText lines={card.rulesText} /> : null}
       </div>
+      {modal && actions ? (
+        <div
+          className={styles.actions}
+          onClick={contain}
+          onPointerDown={contain}
+          onPointerUp={contain}
+        >
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 

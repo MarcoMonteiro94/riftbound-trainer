@@ -43,17 +43,17 @@ test("library badges and the Playable in trainer filter persist across reload", 
   await expect(page).toHaveURL(/playable=1/);
   await expect(page.getByTestId("active-filters")).toContainText("Playable in trainer");
   await expect
-    .poll(async () => Number(await page.getByTestId("result-count").textContent()))
-    .toBeLessThan(927);
+    .poll(async () => {
+      const count = Number(await page.getByTestId("result-count").textContent());
+      if (!(count < 927)) return false;
+      return tiles(page).evaluateAll(
+        (els) =>
+          els.length > 0 && els.every((el) => el.getAttribute("data-rules-support") === "ready"),
+      );
+    })
+    .toBe(true);
   const filtered = Number(await page.getByTestId("result-count").textContent());
   expect(filtered).toBeGreaterThan(0);
-  await expect
-    .poll(() =>
-      tiles(page).evaluateAll((els) =>
-        els.every((el) => el.getAttribute("data-rules-support") === "ready"),
-      ),
-    )
-    .toBe(true);
 
   await page.reload();
   await expect(page).toHaveURL(/playable=1/);

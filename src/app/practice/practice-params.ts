@@ -15,6 +15,7 @@ import {
   DEFAULT_PRACTICE_DECKS,
   isPracticeDeckId,
   isScenarioId,
+  PRACTICE_DECKS,
   practiceMatchSetup,
   SCENARIO_IDS,
   type MatchController,
@@ -209,6 +210,28 @@ export function practiceHref(
     if (decks[seat] !== DEFAULT_PRACTICE_DECKS[seat]) query.set(seat, decks[seat]);
   }
   return `/practice?${query.toString()}`;
+}
+
+/** The deck name the table header shows: a saved deck's name, a starter's name, or the id. */
+export function practiceDeckName(
+  id: string,
+  savedDecks: readonly SavedPracticeDeck[] = [],
+): string {
+  return (
+    savedDecks.find((deck) => deck.id === id)?.name ??
+    PRACTICE_DECKS.find((deck) => deck.id === id)?.name ??
+    id
+  );
+}
+
+/** Where the match came from, for the table header: the deck name and seed, or the scenario. */
+export function practiceSourceLabel(
+  setup: PracticeSetup,
+  savedDecks: readonly SavedPracticeDeck[] = [],
+): string {
+  if (setup.kind === "scenario") return `Scenario ${setup.id}`;
+  const p1 = setup.decks?.p1 ?? DEFAULT_PRACTICE_DECKS.p1;
+  return `${practiceDeckName(p1, savedDecks)} · Seed ${setup.seed}`;
 }
 
 /** The link that replays a setup as-is (seed or scenario, opponent, level, decks). */

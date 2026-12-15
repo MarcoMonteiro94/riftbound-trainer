@@ -44,7 +44,7 @@ export default async function DecksPage() {
       ) : (
         <ul className={styles.list} data-testid="deck-list">
           {decks.map((deck) => (
-            <li key={deck.id}>
+            <li key={deck.id} className={styles.rowWrap}>
               <Link href={`/decks/${deck.id}`} className={styles.row} data-testid="deck-row">
                 <span className={styles.name}>{deck.name}</span>
                 <span className={styles.meta}>
@@ -66,6 +66,16 @@ export default async function DecksPage() {
                   </span>
                 </span>
               </Link>
+              {deck.isLegal && (
+                <Link
+                  href={`/practice?p1=${encodeURIComponent(deck.id)}`}
+                  className={styles.play}
+                  aria-label={`Play ${deck.name}`}
+                  data-testid="deck-play"
+                >
+                  Play
+                </Link>
+              )}
             </li>
           ))}
         </ul>

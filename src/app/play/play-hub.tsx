@@ -382,6 +382,17 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
                     )}
                   </div>
                   <div className={styles.deckActions}>
+                    {deck.kind === "saved" && (
+                      <Link
+                        href={hrefFor(deck.id)}
+                        className={styles.outlineButton}
+                        aria-label={`Play ${deck.name}`}
+                        data-testid={`deck-play-${deck.id}`}
+                      >
+                        <Play aria-hidden="true" size={14} />
+                        Play
+                      </Link>
+                    )}
                     {isEquipped ? (
                       <span className={styles.chipGold}>
                         <Check aria-hidden="true" size={12} />

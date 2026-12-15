@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MatchProvider } from "@/lib/sim/client/react";
+import { writeEquippedDeck } from "@/app/play/equipped-deck";
 import {
   createBotRunner,
   createPacedRunner,
@@ -23,6 +24,7 @@ import {
   createPracticeController,
   levelOf,
   opponentOf,
+  practiceSourceLabel,
   type PracticeOpponent,
   type PracticeSetup,
 } from "./practice-params";
@@ -55,12 +57,17 @@ export function PracticeSession({
 }: PracticeSessionProps) {
   const vs = opponentOf(setup);
   const level = levelOf(setup);
+  const p1Deck = setup.kind === "seed" ? (setup.decks?.p1 ?? DEFAULT_PRACTICE_DECKS.p1) : null;
   // State, not a memo: the controller holds the match and must not be dropped.
   const [match, setMatch] = useState(() => ({
     round: 0,
     controller: createPracticeController(setup, savedDecks),
   }));
-  const label = setup.kind === "seed" ? `Seed ${setup.seed}` : `Scenario ${setup.id}`;
+  useEffect(() => {
+    // The deck played becomes the equipped one, so "Change deck" opens on it.
+    if (p1Deck !== null) writeEquippedDeck(p1Deck);
+  }, [p1Deck]);
+  const label = practiceSourceLabel(setup, savedDecks);
   const rematch = () =>
     setMatch(({ round }) => ({
       round: round + 1,
@@ -78,6 +85,7 @@ export function PracticeSession({
       )}
       <MatchTable
         sourceLabel={label}
+        sourceKind={setup.kind === "seed" ? "deck" : "scenario"}
         vs={vs}
         onVsChange={onVsChange}
         botLevel={vs === "bot" ? level : undefined}

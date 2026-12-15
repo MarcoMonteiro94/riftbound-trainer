@@ -10,16 +10,17 @@ export default async function LocalDeckPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; add?: string }>;
 }) {
   const { id } = await params;
-  const { saved } = await searchParams;
+  const { saved, add } = await searchParams;
   return (
     <main>
       <LocalDeckLoader
         id={id}
         catalog={toCatalogIndex(getCardCatalog())}
         justCreated={saved === "1"}
+        initialAdd={add}
       />
     </main>
   );
