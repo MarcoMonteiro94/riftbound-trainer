@@ -54,6 +54,8 @@ export interface EvalContext {
   readonly bindings: Readonly<Record<string, BoundValue>>;
   /** The battlefield the triggering event names, read by `atEventBattlefield` (a trigger's condition). */
   readonly eventBattlefield?: CardInstanceId;
+  /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
+  readonly paidAdditional?: readonly string[];
 }
 
 /** 708: Mighty is Might 5 or more. */
@@ -473,6 +475,10 @@ export function evaluateCondition(
       return compare(state.players[seatOf(ctx, condition.whose)].hand.length, condition.compare);
     case "points":
       return compare(state.players[seatOf(ctx, condition.whose)].points, condition.compare);
+    case "paidAdditional": {
+      const paid = ctx.paidAdditional ?? [];
+      return condition.id === undefined ? paid.length > 0 : paid.includes(condition.id);
+    }
     case "sourceEmpowered":
       return ctx.source !== null && state.cards[ctx.source]?.empowered === true;
     case "xp":

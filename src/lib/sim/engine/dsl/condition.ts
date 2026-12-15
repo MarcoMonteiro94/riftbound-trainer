@@ -36,4 +36,9 @@ export type Condition =
    * dealt lethal damage (142.4.b) to some unit. Read at the moment of the
    * Deal, not after the Cleanup that kills it (323.4).
    */
-  | { readonly kind: "dealtLethal"; readonly bound: string };
+  | { readonly kind: "dealtLethal"; readonly bound: string }
+  /**
+   * "If you paid the additional cost" (356.2): the play paid the additional
+   * cost `id`, or any of them when `id` is absent.
+   */
+  | { readonly kind: "paidAdditional"; readonly id?: string };

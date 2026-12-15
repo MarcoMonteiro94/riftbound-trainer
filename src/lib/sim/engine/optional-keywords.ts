@@ -292,7 +292,7 @@ export function chooseOptionalKeywords(
       controller: seat,
       bindings: {},
     };
-    const taken: string[] = [];
+    const taken: string[] = optionalCostsOf(item).filter((id) => id.startsWith("addcost:"));
     let showOffs = 0;
     for (const choice of choices) {
       const request = (() => {

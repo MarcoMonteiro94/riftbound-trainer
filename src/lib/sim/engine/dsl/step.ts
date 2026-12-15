@@ -66,6 +66,8 @@ export interface PayToDoStep {
  */
 export interface IfYouDidStep {
   readonly kind: "ifYouDid";
+  /** Read `paidAdditional` instead of the previous instruction's `did`. */
+  readonly additional?: string;
   readonly then: Step;
   readonly else?: Step;
 }

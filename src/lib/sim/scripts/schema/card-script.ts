@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { abilitySchema } from "./ability";
+import { additionalCostSchema } from "./cost";
 import { keywordInstanceSchema } from "./keyword";
 import { nameSchema } from "./primitives";
 import { stepSchema } from "./step";
@@ -17,6 +18,7 @@ export const cardScriptSchema = z.strictObject({
   mightBonus: z.number().int().optional(),
   effect: stepSchema.optional(),
   keywords: z.array(keywordInstanceSchema).min(1).optional(),
+  additionalCosts: z.array(additionalCostSchema).min(1).optional(),
 });
 
 export type CardScript = z.infer<typeof cardScriptSchema>;

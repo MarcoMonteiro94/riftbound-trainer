@@ -37,6 +37,7 @@ export * from "./finalize";
 export * from "./card-cost";
 export * from "./costs";
 export * from "./optional-keywords";
+export * from "./additional-costs";
 export * from "./rules";
 export * from "./dsl";
 export * from "./decisions";

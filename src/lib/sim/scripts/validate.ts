@@ -178,8 +178,10 @@ class Checker {
         this.step(scope, step.step, `${path}.step`, ctx);
         return { next: scope };
       case "ifYouDid":
-        // Outside a sequence there is no option before it.
-        this.report(path, "ifYouDid must follow a may or payToDo in a sequence");
+        if (step.additional === undefined) {
+          // Outside a sequence there is no option before it.
+          this.report(path, "ifYouDid must follow a may or payToDo in a sequence");
+        }
         this.ifYouDid(scope, scope, step, path, ctx);
         return { next: scope };
       case "doThis":
@@ -227,7 +229,7 @@ class Checker {
     let option: Scope | undefined;
     steps.forEach((step, i) => {
       const at = `${path}.${indices?.[i] ?? i}`;
-      if (step.kind === "ifYouDid") {
+      if (step.kind === "ifYouDid" && step.additional === undefined) {
         if (option === undefined) {
           this.report(at, "ifYouDid must follow a may or payToDo in a sequence");
         }
@@ -266,9 +268,29 @@ function withoutBind(step: Step): Record<string, unknown> {
 /** Every semantic issue of a structurally valid script (empty when it is fine). */
 export function validateScript(script: CardScript): ScriptIssue[] {
   const checker = new Checker();
-  script.abilities.forEach((ability, i) => checker.ability(ability, `abilities.${i}`));
+  const seen = new Map<string, number>();
+  const playBindings = new Set<string>();
+  script.additionalCosts?.forEach((cost, i) => {
+    const previous = seen.get(cost.id);
+    if (previous !== undefined) {
+      checker.issues.push({
+        path: `additionalCosts.${i}.id`,
+        message: `additional cost id "${cost.id}" is already used at additionalCosts.${previous}`,
+      });
+    } else {
+      seen.set(cost.id, i);
+    }
+    if (cost.bind !== undefined) playBindings.add(cost.bind);
+  });
+  script.abilities.forEach((ability, i) => {
+    const playEffect =
+      ability.kind === "triggered" &&
+      ability.trigger.event === "cardPlayed" &&
+      ability.trigger.filter?.self === true;
+    checker.ability(ability, `abilities.${i}`, playEffect ? playBindings : EMPTY);
+  });
   script.effectText?.forEach((ability, i) => checker.ability(ability, `effectText.${i}`));
-  if (script.effect) checker.step(EMPTY, script.effect, "effect", { inEffect: true });
+  if (script.effect) checker.step(playBindings, script.effect, "effect", { inEffect: true });
   script.keywords?.forEach((keyword, i) => {
     if (keyword.ability) checker.ability(keyword.ability, `keywords.${i}.ability`);
   });

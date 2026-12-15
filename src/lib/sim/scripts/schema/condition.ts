@@ -22,6 +22,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ kind: z.literal("turn"), whose: z.enum(["yours", "opponents"]) }),
     z.strictObject({ kind: z.literal("bound"), bound: nameSchema }),
     z.strictObject({ kind: z.literal("dealtLethal"), bound: nameSchema }),
+    z.strictObject({ kind: z.literal("paidAdditional"), id: nameSchema.optional() }),
     z.strictObject({
       kind: z.literal("handSize"),
       whose: whoseSchema,

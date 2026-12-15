@@ -22,3 +22,81 @@ export const costSchema = z.strictObject({
     .optional(),
   payAny: z.strictObject({ of: z.enum(["energy", "power"]), bind: nameSchema }).optional(),
 }) satisfies z.ZodType<CostExpr>;
+
+/** An object cost part of a printed additional cost (kill, exhaust, recycle…). */
+const objectCostSchema = z.strictObject({
+  count: z.number().int().positive().optional(),
+  filter: z.lazy(() => objectFilterSchema),
+});
+
+/** The cost of a printed additional cost: Energy/Power, cards, objects, XP or buffs. */
+export const additionalCostExprSchema = z
+  .strictObject({
+    energy: z.number().int().nonnegative().optional(),
+    power: z.array(powerSymbolSchema).min(1).optional(),
+    spendXp: z.number().int().positive().optional(),
+    discard: z
+      .strictObject({
+        count: z.number().int().positive(),
+        filter: z.lazy(() => objectFilterSchema).optional(),
+      })
+      .optional(),
+    kill: objectCostSchema.optional(),
+    exhaust: objectCostSchema.optional(),
+    recycle: objectCostSchema.optional(),
+    returnToHand: objectCostSchema.optional(),
+    spendBuff: objectCostSchema.optional(),
+  })
+  .refine(
+    (cost) =>
+      cost.energy !== undefined ||
+      cost.power !== undefined ||
+      cost.spendXp !== undefined ||
+      cost.discard !== undefined ||
+      cost.kill !== undefined ||
+      cost.exhaust !== undefined ||
+      cost.recycle !== undefined ||
+      cost.returnToHand !== undefined ||
+      cost.spendBuff !== undefined,
+    "an additional cost needs at least one part",
+  );
+
+const additionalCostModifierSchema = z
+  .strictObject({
+    ignore: z
+      .strictObject({
+        energy: z.literal(true).optional(),
+        power: z.literal(true).optional(),
+        all: z.literal(true).optional(),
+      })
+      .refine(
+        (ignore) => ignore.energy === true || ignore.power === true || ignore.all === true,
+        "ignore needs energy, power or all",
+      )
+      .optional(),
+    discount: z
+      .strictObject({
+        component: z.enum(["energy", "power"]).optional(),
+        amount: z.number().int().positive().optional(),
+        fromPaid: z.enum(["energy", "power"]).optional(),
+      })
+      .refine(
+        (discount) => (discount.amount === undefined) !== (discount.fromPaid === undefined),
+        "a discount takes an amount or fromPaid (not both)",
+      )
+      .optional(),
+  })
+  .refine(
+    (modifier) => (modifier.ignore === undefined) !== (modifier.discount === undefined),
+    "a paid modifier is an ignore or a discount",
+  );
+
+export const additionalCostSchema = z.strictObject({
+  id: nameSchema,
+  optional: z.literal(true).optional(),
+  cost: additionalCostExprSchema,
+  bind: nameSchema.optional(),
+  paid: z.array(additionalCostModifierSchema).min(1).optional(),
+});
+
+export type AdditionalCostExprInput = z.infer<typeof additionalCostExprSchema>;

@@ -47,6 +47,7 @@ Turno, chain e combate
 - `play-from.ts`: jogar do Trash/Banishment (420.1.a): Flow (829: custo do Flow, `playedVia: "flow"`, o spell é banido ao sair da chain por `chainExitZone` em `chain.ts`, inclusive se Countered) e `permission.fromZone` (366.1: "play me from your trash for [X]", `playedVia: "permission"`); `playSourceOf` é lido por `play.ts` e `legal-intents.ts`.
 - `hide.ts`: Hide e Hidden (811): paga [A] e põe a carta na Facedown Zone; jogar dela (ignorando o custo base) é do `playCard`.
 - `optional-keywords.ts`: Accelerate, Repeat e Show Off (escolha yesNo no passo 2, custo adicional opcional, entrada pronta, nova execução, binding `showedOff`).
+- `additional-costs.ts`: custos adicionais impressos não-keyword (`CardScript.additionalCosts`: Energy/Power, descartar, matar/exaurir/reciclar, devolver gear, gastar XP/buff), com escolha yesNo por custo opcional no passo 2, cobrança em 356.2 antes de increase e Deflect, modificadores `paid` (ignore/desconto, inclusive pelo custo impresso do objeto pago), binding `paidAdditional` + condição `paidAdditional`/`ifYouDid additional` e pagamento no passo 4.
 - `runes.ts`, `rune-abilities.ts`: runas, Rune Pool, habilidades Add.
 - `showdown.ts`, `combat.ts`, `combat-assignment.ts`, `combat-damage.ts`, `combat-resolution.ts`: Showdown e Combat.
 - `movement.ts`, `standard-move.ts`, `battlefields.ts`, `scoring.ts`, `points.ts`: movimento, battlefields, pontos e fim de jogo.
@@ -117,6 +118,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/engine/replacement-order.test.ts`: ordem das replacements escolhida pelo jogador afetado (372), com intents reais, replay e projeção.
 - `tests/unit/engine/shadow-clone.test.ts`: o Shadow Clone atacando, com intents reais.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
+- `tests/unit/engine/additional-costs.test.ts`, `tests/unit/scripts/additional-costs-schema.test.ts`: custos adicionais impressos e `paidAdditional` (E1) com cartas reais (Atakhan, Brazen Buccaneer, Call to Glory, Conscription, Ruthless Strike, Sacrifice), incluindo pagamento/não pagamento, opção indisponível, carta obrigatória ilegal, bindings, conservação e replay determinista.
 - `tests/unit/engine/play-from.test.ts`: Flow e permissão de jogar do Trash/Banishment (#67) com intents reais, legal intents e projeção.
 - `tests/bench/legal-intents.bench.ts`: `pnpm bench:legal`, benchmark do `legalIntents`/`applyIntent` (normal × trusted) contra `tests/bench/legal-intents.baseline.json`; os estados fixos vêm de `tests/unit/engine/fixtures/rollout.ts` (partidas `randomBot` × `randomBot` e `rolloutStates`). `tests/unit/engine/legal-intents-trusted.test.ts` confere que o caminho rápido dá a mesma lista e o mesmo `hashState`.
 - `tests/unit/engine/smoke-scripted.test.ts`: smoke de 10 turnos com os decks scriptados (hash final fixado).

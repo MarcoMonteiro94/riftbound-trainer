@@ -115,5 +115,6 @@ export function toCardDefinition(
     ...(script?.effectText !== undefined ? { effectText: script.effectText } : {}),
     ...(script?.mightBonus !== undefined ? { mightBonus: script.mightBonus } : {}),
     ...(script?.effect !== undefined ? { effect: script.effect } : {}),
+    ...(script?.additionalCosts !== undefined ? { additionalCosts: script.additionalCosts } : {}),
   };
 }
