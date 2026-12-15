@@ -462,7 +462,9 @@ function MatchHeader({
         </button>
       </div>
       {/* Keyed by seat: a confirmation never carries over to the other player. */}
-      <ConcedeControl key={seat} seat={seat} />
+      <div className={styles.concedeArea}>
+        <ConcedeControl key={seat} seat={seat} />
+      </div>
     </header>
   );
 }

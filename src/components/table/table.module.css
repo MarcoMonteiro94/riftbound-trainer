@@ -185,6 +185,11 @@
 .cornerZone {
   padding: var(--space-2);
 }
+@media (max-width: 899.98px) {
+  .cornerZone {
+    max-width: 140px;
+  }
+}
 .cornerZone .card {
   margin-inline: auto;
 }
@@ -215,6 +220,7 @@
 }
 /* The hand scrolls inside its own band; the page never scrolls sideways. */
 .strip {
+  box-sizing: border-box;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
@@ -670,6 +676,7 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
 }
 .piles dt {
   color: var(--color-text-muted);

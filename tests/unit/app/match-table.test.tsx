@@ -75,6 +75,14 @@ describe("MatchTable", () => {
     expect(header).toContain("Mulligan");
   });
 
+  it("shows the score and win condition in the header", () => {
+    renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    const header = container.querySelector("header")!;
+    expect(header.querySelector('[aria-label="You: 0 of 8 points"]')).not.toBeNull();
+    expect(header.querySelector('[aria-label="Opponent: 0 of 8 points"]')).not.toBeNull();
+    expect(header.textContent).toContain("First to 8");
+  });
+
   it("names the turn once the game started, from the seat that acts", () => {
     renderTable({ kind: "scenario", id: "opponent-turn" }, "Scenario opponent-turn");
     const header = container.querySelector("header")?.textContent ?? "";
