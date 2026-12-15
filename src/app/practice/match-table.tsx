@@ -265,6 +265,7 @@ export function MatchTable({
             sourceKind={sourceKind}
             status={matchStatus(view, seat)}
             seat={seat}
+            bot={bot ? botSeat : null}
             scoreFeedback={feedback.score}
             botLevel={botLevel}
             you={view.players[seat].points}
@@ -446,6 +447,7 @@ function MatchHeader({
   sourceKind,
   status,
   seat,
+  bot,
   botLevel,
   you,
   opponent,
@@ -462,6 +464,7 @@ function MatchHeader({
   sourceKind: "deck" | "scenario";
   status: string;
   seat: Seat;
+  bot: Seat | null;
   botLevel?: BotLevel;
   you: number;
   opponent: number;
@@ -526,7 +529,7 @@ function MatchHeader({
         {SEAT_NAMES[seat]}
       </span>
       <div className={styles.headerActions}>
-        <UndoRedoControls enabled={undoEnabled} />
+        <UndoRedoControls enabled={undoEnabled} viewer={seat} bot={bot} />
         <button
           type="button"
           className={styles.helpToggle}

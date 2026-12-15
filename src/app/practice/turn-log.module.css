@@ -2,7 +2,7 @@
 
 .empty {
   margin: 0;
-  color: var(--color-text-placeholder);
+  color: var(--color-text-muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
@@ -77,7 +77,7 @@
 }
 
 .who {
-  color: var(--color-text-placeholder);
+  color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   font-weight: 600;
@@ -152,4 +152,74 @@
 
 .latest:active {
   background-color: var(--color-tint-pressed);
+}
+
+/* Log controls (#281): collapse earlier turns, key events and copy. Every
+   target stays at least 44px; the row wraps instead of widening the panel. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.tool {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+.tool[aria-pressed="true"],
+.tool[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.tool:active {
+  background-color: var(--color-tint-pressed);
+}
+
+@media (hover: hover) {
+  .tool:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.copyStatus,
+.copyFailed {
+  margin-left: auto;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.copyStatus {
+  color: var(--color-text-muted);
+}
+
+.copyFailed {
+  color: var(--color-danger-text);
+}
+
+/* The current step is visually distinct from the rest of the log. */
+.action[aria-current="step"] {
+  border-left-color: var(--color-primary);
+  background-color: var(--color-tint-selected);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool {
+    transition: none;
+  }
 }

@@ -61,12 +61,107 @@ it("opens Turn 2 after the player ends Turn 1", () => {
       </MatchProvider>,
     ),
   );
-  expect(container.querySelector("h3")?.textContent).toBe("Setup");
+  expect(container.querySelector("h3")?.textContent).toBe("Turn 1 · You");
   expect(container.textContent).not.toContain("Turn 2");
   act(() => {
     c.dispatch({ type: "endTurn", seat: "p1" });
   });
   expect([...container.querySelectorAll("h3")].at(-1)?.textContent).toBe("Turn 2 · Opponent");
+});
+
+it("collapses old turns by default and expands them with Show earlier turns", () => {
+  const c = createScenarioController("main-phase");
+  act(() =>
+    root.render(
+      <MatchProvider controller={c}>
+        <TurnLog viewer="p1" bot={null} />
+      </MatchProvider>,
+    ),
+  );
+  // Scenario main-phase has Setup and Turn 1; only the current turn is open.
+  expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["Turn 1 · You"]);
+  const show = [...container.querySelectorAll("button")].find(
+    (b) => b.textContent === "Show earlier turns",
+  )!;
+  expect(show).toBeDefined();
+  act(() => show.click());
+  expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
+    "Setup",
+    "Turn 1 · You",
+  ]);
+  expect(container.textContent).toContain("You kept your opening hand");
+  expect(
+    [...container.querySelectorAll("button")].some((b) => b.textContent === "Hide earlier turns"),
+  ).toBe(true);
+  // A new turn auto-collapses the earlier ones again.
+  act(() => void c.dispatch({ type: "endTurn", seat: "p1" }));
+  expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
+    "Turn 2 · Opponent",
+  ]);
+});
+
+it("Key events hides minor lines and showing them again reveals phases", () => {
+  const c = createScenarioController("main-phase");
+  act(() =>
+    root.render(
+      <MatchProvider controller={c}>
+        <TurnLog viewer="p1" bot={null} />
+      </MatchProvider>,
+    ),
+  );
+  const keyButton = () =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === "Key events")!;
+  expect(keyButton().getAttribute("aria-pressed")).toBe("true");
+  expect(container.textContent).not.toContain("Main phase");
+  act(() => keyButton().click());
+  expect(keyButton().getAttribute("aria-pressed")).toBe("false");
+  expect(container.textContent).toContain("Main phase");
+  expect(container.textContent).toContain("Cleanup");
+  act(() => keyButton().click());
+  expect(container.textContent).not.toContain("Main phase");
+});
+
+it("marks the current step with aria-current and moves it with new actions", () => {
+  const c = createScenarioController("main-three-runes");
+  act(() =>
+    root.render(
+      <MatchProvider controller={c}>
+        <TurnLog viewer="p2" bot={null} />
+      </MatchProvider>,
+    ),
+  );
+  playUnit(c);
+  const current = () =>
+    container.querySelectorAll('[data-testid="turn-log"] [aria-current="step"]');
+  expect(current()).toHaveLength(1);
+  expect(current()[0]!.textContent).toContain("You played");
+  act(() => void c.dispatch({ type: "endTurn", seat: "p2" }));
+  expect(current()).toHaveLength(1);
+  expect(current()[0]!.textContent).toContain("Opponent drew");
+  expect(current()[0]!.closest("li")).toBe(current()[0]);
+});
+
+it("copies the log as English text with turn headers and seat labels", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  const c = createScenarioController("main-three-runes");
+  act(() =>
+    root.render(
+      <MatchProvider controller={c}>
+        <TurnLog viewer="p2" bot={null} />
+      </MatchProvider>,
+    ),
+  );
+  playUnit(c);
+  const copy = [...container.querySelectorAll("button")].find((b) => b.textContent === "Copy log")!;
+  await act(async () => {
+    copy.click();
+    await Promise.resolve();
+  });
+  expect(writeText).toHaveBeenCalledTimes(1);
+  const text = writeText.mock.calls[0]![0] as string;
+  expect(text).toContain("Turn 2 · You");
+  expect(text).toContain("Player 2: You played");
 });
 
 it("tapping a name reports the card and tapping again clears it", () => {

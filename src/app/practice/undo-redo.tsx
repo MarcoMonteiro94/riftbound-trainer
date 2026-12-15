@@ -1,15 +1,18 @@
 "use client";
 
 /**
- * Desfazer/refazer do modo prática (#122): dois botões no cabeçalho da mesa e
- * os atalhos Ctrl/Cmd+Z (desfazer) e Ctrl/Cmd+Shift+Z (refazer). O controller
- * decide o que é desfazer (volta ao último intent do jogador humano, e leva
+ * Desfazer/refazer do modo prática (#122) e a timeline do histórico (#281): os
+ * botões de Undo/Redo, a posição dos passos (`3 / 8`) que abre a lista de
+ * passos do histórico, e os atalhos Ctrl/Cmd+Z e Ctrl/Cmd+Shift+Z. O controller
+ * decide o que é um passo (volta ao último intent do jogador humano, e leva
  * junto as respostas do bot); aqui só se apresenta. Fora do modo prática
  * (`enabled={false}`, a F7 online) nada aparece e os atalhos ficam soltos.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { useUndoRedo } from "@/lib/sim/client/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Seat } from "@/lib/sim/engine";
+import { useHistory, useMatchController, useUndoRedo, useView } from "@/lib/sim/client/react";
+import { historyTimeline } from "./turn-log-model";
 import styles from "./undo-redo.module.css";
 
 /** Which history action a key press asks for, or `null`. Pure, for tests. */
@@ -34,11 +37,33 @@ function isEditable(target: EventTarget | null): boolean {
 export interface UndoRedoControlsProps {
   /** False outside practice mode: renders nothing and binds no shortcut. */
   readonly enabled?: boolean;
+  /** The seat whose view names the timeline lines (defaults to the controller's viewer). */
+  readonly viewer?: Seat;
+  /** The bot seat, or null in hot-seat. */
+  readonly bot?: Seat | null;
 }
 
-export function UndoRedoControls({ enabled = true }: UndoRedoControlsProps) {
+export function UndoRedoControls({ enabled = true, viewer, bot = null }: UndoRedoControlsProps) {
+  const controller = useMatchController();
   const { canUndo, canRedo, undo, redo } = useUndoRedo();
+  const history = useHistory();
+  const view = useView(viewer);
   const [notice, setNotice] = useState("");
+  const [open, setOpen] = useState(false);
+  const groupRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const who = viewer ?? controller.viewer;
+  const timeline = useMemo(
+    () =>
+      historyTimeline(history, {
+        view,
+        defs: controller.defs,
+        viewer: who,
+        bot,
+      }),
+    [history, view, controller.defs, who, bot],
+  );
   const run = useCallback(
     (action: "undo" | "redo") => {
       if (action === "undo" ? !canUndo : !canRedo) return;
@@ -60,9 +85,49 @@ export function UndoRedoControls({ enabled = true }: UndoRedoControlsProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [enabled, run]);
 
+  useEffect(() => {
+    if (!enabled || !open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (groupRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [enabled, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = timelineRef.current;
+    if (!panel) return;
+    const target =
+      panel.querySelector<HTMLButtonElement>('[aria-current="step"]') ??
+      panel.querySelector<HTMLButtonElement>("button");
+    target?.focus();
+  }, [open]);
+
   if (!enabled) return null;
+  const goTo = (index: number) => {
+    const step = timeline.find((item) => item.index === index);
+    if (controller.goToStep(index) && step) setNotice(`Moved to ${step.title}.`);
+  };
   return (
-    <div className={styles.group} role="group" aria-label="History" data-testid="undo-redo">
+    <div
+      className={styles.group}
+      role="group"
+      aria-label="History"
+      data-testid="undo-redo"
+      ref={groupRef}
+    >
       <button
         type="button"
         className={styles.button}
@@ -84,6 +149,22 @@ export function UndoRedoControls({ enabled = true }: UndoRedoControlsProps) {
       </button>
       <button
         type="button"
+        ref={toggleRef}
+        className={styles.historyButton}
+        data-testid="history-toggle"
+        aria-label={`History, step ${history.position} of ${history.total}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls="history-timeline"
+        title="Match history"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className={styles.position} data-testid="history-position">
+          {history.position} / {history.total}
+        </span>
+      </button>
+      <button
+        type="button"
         className={styles.button}
         disabled={!canRedo}
         aria-label="Redo"
@@ -101,6 +182,42 @@ export function UndoRedoControls({ enabled = true }: UndoRedoControlsProps) {
           />
         </svg>
       </button>
+      {open ? (
+        <div
+          ref={timelineRef}
+          id="history-timeline"
+          className={styles.popover}
+          role="dialog"
+          aria-label="Match history"
+          data-testid="history-timeline"
+        >
+          {timeline.length === 0 ? (
+            <p className={styles.empty}>No moves yet.</p>
+          ) : (
+            <ol className={styles.timeline}>
+              {timeline.map((step) => (
+                <li key={step.index}>
+                  <button
+                    type="button"
+                    className={styles.step}
+                    data-step-index={step.index}
+                    data-state={step.current ? "current" : step.applied ? "applied" : "future"}
+                    aria-current={step.current ? "step" : undefined}
+                    onClick={() => goTo(step.index)}
+                  >
+                    <span className={styles.stepHead}>
+                      <span className={styles.stepTitle}>{step.title}</span>
+                      {step.current ? <span className={styles.stepBadge}>Current</span> : null}
+                    </span>
+                    <span className={styles.stepSummary}>{step.summary}</span>
+                    {step.detail ? <span className={styles.stepDetail}>{step.detail}</span> : null}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      ) : null}
       <span className={styles.notice} aria-live="polite">
         {notice}
       </span>

@@ -62,6 +62,33 @@ export interface LogEntry {
   readonly events: readonly GameEvent[];
 }
 
+/** One undo group of the timeline: a viewer intent plus the replies that followed it. */
+export interface HistoryStep {
+  /** 0-based position among the timeline's steps. */
+  readonly index: number;
+  /** The seat of the step's viewer intent. */
+  readonly seat: Seat;
+  /** The turn before the step's first intent (0 during setup). */
+  readonly turn: number;
+  /** The intent entries of the step, oldest first. */
+  readonly entries: readonly LogEntry[];
+  /** Applied entries up to the end of the step, in the history (after the baseline). */
+  readonly start: number;
+  readonly end: number;
+  /** Whether the step is inside the state currently shown. */
+  readonly applied: boolean;
+  /** The last applied step (none before the first step or after rewinding to the baseline). */
+  readonly current: boolean;
+}
+
+/** The match history: the undo steps after the baseline, including undone future steps. */
+export interface MatchHistory {
+  readonly steps: readonly HistoryStep[];
+  /** Number of applied steps, from 0 to `total`. */
+  readonly position: number;
+  readonly total: number;
+}
+
 /** A rejected intent is a value, not an exception. */
 export type DispatchResult =
   | { readonly ok: true; readonly error?: undefined }
@@ -112,6 +139,14 @@ export interface MatchController {
   redo(): boolean;
   canUndo(): boolean;
   canRedo(): boolean;
+  /** The timeline steps after the baseline, with the applied position. */
+  getHistory(): MatchHistory;
+  /**
+   * Move to the state after `step` (0-based in `getHistory().steps`): backward
+   * replays the kept prefix, forward applies the undone future. A new dispatch
+   * after a rewind drops the future. False for a missing step or after a concede.
+   */
+  goToStep(step: number): boolean;
   /**
    * Faz `runner` jogar `seat`: sempre que o assento tem Priority ou uma decisão,
    * pede a jogada e a despacha. Qualquer mudança de estado (undo, redo, um
@@ -151,13 +186,21 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
 
   // The baseline throws like `replay` on a bad config or prefix: a caller bug.
   const baseline = apply(createGame(config, defs, rules), options.initialIntents ?? []);
-  const floor = baseline.entries.length;
 
+  interface HistoryRecord {
+    readonly entry: LogEntry;
+    /** The turn before this intent; kept with the entry so timeline labels survive rewind. */
+    readonly turnBefore: number;
+  }
+
+  /** Every intent after the baseline, including undone future steps. */
+  let history: readonly HistoryRecord[] = [];
+  /** How many entries of `history` are applied in the current state. */
+  let appliedCount = 0;
   let state = baseline.state;
   let log: readonly LogEntry[] = baseline.entries;
   let events: readonly GameEvent[] = log.flatMap((entry) => entry.events);
-  /** Undone steps, the next one to redo last. */
-  let redoStack: readonly (readonly LogEntry[])[] = [];
+  let historySnapshot: MatchHistory | null = null;
   let version = 0;
   let views = new Map<Seat, GameState>();
   const listeners = new Set<MatchListener>();
@@ -231,14 +274,16 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     }
   };
 
-  const commit = (
-    next: GameState,
-    nextLog: readonly LogEntry[],
-    nextEvents: readonly GameEvent[],
-  ) => {
+  const refreshLog = () => {
+    const applied = history.slice(0, appliedCount).map((record) => record.entry);
+    log = [...baseline.entries, ...applied];
+    events = log.flatMap((entry) => entry.events);
+  };
+
+  const commit = (next: GameState) => {
     state = next;
-    log = nextLog;
-    events = nextEvents;
+    refreshLog();
+    historySnapshot = null;
     views = new Map();
     botError = null;
     cancelBots();
@@ -246,13 +291,54 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     askBots();
   };
 
-  /** The log index of the viewer's last undoable intent, or -1. */
-  const undoPoint = () => {
-    if (state.status.kind === "finished" && state.status.reason === "concede") return -1;
-    for (let i = log.length - 1; i >= floor; i--) {
-      if (log[i]!.intent.seat === viewer) return i;
+  /** A concession is final: no rewind, redo or timeline step crosses it. */
+  const conceded = () => state.status.kind === "finished" && state.status.reason === "concede";
+
+  /**
+   * The undo steps: each viewer intent starts a step that owns the following
+   * non-viewer replies until the next viewer intent. Entries before the first
+   * viewer intent (e.g. a bot acting right after the baseline) cannot be undone
+   * and stay applied as a locked prefix, matching `undo` on a truncated log.
+   */
+  const buildHistory = (): MatchHistory => {
+    const firstViewer = history.findIndex((record) => record.entry.intent.seat === viewer);
+    const lock = firstViewer < 0 ? history.length : firstViewer;
+    const starts: number[] = [];
+    for (let i = lock; i < history.length; i++) {
+      if (history[i]!.entry.intent.seat === viewer) starts.push(i);
     }
-    return -1;
+    const ends = starts.map((_, i) => (i + 1 < starts.length ? starts[i + 1]! : history.length));
+    let position = 0;
+    while (position < ends.length && ends[position]! <= appliedCount) position += 1;
+    const steps: HistoryStep[] = starts.map((start, index) => {
+      const end = ends[index]!;
+      return {
+        index,
+        seat: history[start]!.entry.intent.seat,
+        turn: history[start]!.turnBefore,
+        entries: history.slice(start, end).map((record) => record.entry),
+        start,
+        end,
+        applied: end <= appliedCount,
+        current: index === position - 1,
+      };
+    });
+    historySnapshot = { steps, position, total: steps.length };
+    return historySnapshot;
+  };
+
+  const historyOf = (): MatchHistory => historySnapshot ?? buildHistory();
+
+  /** Move the applied prefix, replaying backward from the baseline or forward from here. */
+  const moveTo = (target: number, direction: "back" | "forward") => {
+    if (target === appliedCount) return;
+    const records =
+      direction === "back" ? history.slice(0, target) : history.slice(appliedCount, target);
+    const intents = records.map((record) => record.entry.intent);
+    const next =
+      direction === "back" ? apply(baseline.state, intents).state : apply(state, intents).state;
+    appliedCount = target;
+    commit(next);
   };
 
   const controller: MatchController = {
@@ -286,47 +372,40 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
         }
         throw error;
       }
-      redoStack = [];
-      commit(
-        result.state,
-        [...log, { intent: result.intent, events: result.events }],
-        [...events, ...result.events],
-      );
+      const record: HistoryRecord = {
+        entry: { intent: result.intent, events: result.events },
+        turnBefore: state.turn.number,
+      };
+      history = [...history.slice(0, appliedCount), record];
+      appliedCount = history.length;
+      commit(result.state);
       return { ok: true };
     },
     getLog: () => log,
     getEvents: () => events,
     undo() {
-      const cut = undoPoint();
-      if (cut < 0) return false;
-      const kept = log.slice(floor, cut).map((entry) => entry.intent);
-      const rebuilt = apply(baseline.state, kept);
-      redoStack = [...redoStack, log.slice(cut)];
-      const nextLog = [...baseline.entries, ...rebuilt.entries];
-      commit(
-        rebuilt.state,
-        nextLog,
-        nextLog.flatMap((entry) => entry.events),
-      );
+      if (!controller.canUndo()) return false;
+      const current = historyOf().steps[historyOf().position - 1]!;
+      moveTo(current.start, "back");
       return true;
     },
     redo() {
-      const next = redoStack[redoStack.length - 1];
-      if (!next) return false;
-      const reapplied = apply(
-        state,
-        next.map((entry) => entry.intent),
-      );
-      redoStack = redoStack.slice(0, -1);
-      commit(
-        reapplied.state,
-        [...log, ...reapplied.entries],
-        [...events, ...reapplied.entries.flatMap((entry) => entry.events)],
-      );
+      if (!controller.canRedo()) return false;
+      const next = historyOf().steps[historyOf().position]!;
+      moveTo(next.end, "forward");
       return true;
     },
-    canUndo: () => undoPoint() >= 0,
-    canRedo: () => redoStack.length > 0,
+    canUndo: () => !conceded() && historyOf().position > 0,
+    canRedo: () => !conceded() && historyOf().position < historyOf().total,
+    getHistory: () => historyOf(),
+    goToStep(step) {
+      if (conceded()) return false;
+      const target = historyOf().steps[step];
+      if (!target) return false;
+      if (target.end === appliedCount) return true;
+      moveTo(target.end, target.end < appliedCount ? "back" : "forward");
+      return true;
+    },
     attachBot(seat, runner, attachOptions = {}) {
       bots.get(seat)?.runner.cancel();
       const slot: BotSlot = {

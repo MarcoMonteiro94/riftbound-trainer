@@ -69,10 +69,53 @@ describe("shortcutAction", () => {
 });
 
 describe("UndoRedoControls", () => {
-  it("starts with both buttons disabled", () => {
+  it("starts with both buttons disabled and shows the empty history position", () => {
     mount();
     expect(button("Undo").disabled).toBe(true);
     expect(button("Redo").disabled).toBe(true);
+    expect(container.querySelector('[data-testid="history-position"]')?.textContent).toBe("0 / 0");
+  });
+
+  it("shows the step position and opens a keyboard-focusable timeline that rewinds and advances", () => {
+    const controller = mount();
+    act(() => {
+      expect(controller.dispatch(plays(controller)[0]!).ok).toBe(true);
+    });
+    act(() => {
+      expect(controller.dispatch({ type: "endTurn", seat: "p2" }).ok).toBe(true);
+    });
+    const position = () => container.querySelector('[data-testid="history-position"]')?.textContent;
+    expect(position()).toBe("2 / 2");
+    const toggle = container.querySelector<HTMLButtonElement>('[data-testid="history-toggle"]')!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const timeline = container.querySelector('[data-testid="history-timeline"]')!;
+    const steps = [...timeline.querySelectorAll<HTMLButtonElement>("[data-step-index]")];
+    expect(steps).toHaveLength(2);
+    expect(steps[1]!.getAttribute("aria-current")).toBe("step");
+    expect(document.activeElement).toBe(steps[1]);
+    expect(steps[1]!.textContent).toContain("Turn");
+
+    const seqBefore = controller.getState().seq;
+    act(() => steps[0]!.click());
+    expect(controller.getState().seq).not.toBe(seqBefore);
+    expect(position()).toBe("1 / 2");
+    expect(timeline.querySelector("[data-step-index='0']")?.getAttribute("aria-current")).toBe(
+      "step",
+    );
+    expect(
+      timeline.querySelector("[data-step-index='1']")?.getAttribute("aria-current"),
+    ).toBeNull();
+    expect(button("Redo").disabled).toBe(false);
+
+    act(() => timeline.querySelector<HTMLButtonElement>("[data-step-index='1']")!.click());
+    expect(position()).toBe("2 / 2");
+    act(() => {
+      timeline.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="history-timeline"]')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
   });
 
   it("undo puts the unit back in hand with the runes ready; redo replays it", () => {

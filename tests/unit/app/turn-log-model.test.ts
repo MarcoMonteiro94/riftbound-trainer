@@ -1,6 +1,12 @@
 import type { CardInstanceId } from "@/lib/sim/engine";
 import { describe, expect, it } from "vitest";
-import { groupActionsByTurn, splitLine, type LoggedAction } from "@/app/practice/turn-log-model";
+import {
+  copyLogText,
+  groupActionsByTurn,
+  splitLine,
+  type LoggedAction,
+  type TurnSection,
+} from "@/app/practice/turn-log-model";
 import type { LogEntry } from "@/lib/sim/client/log";
 
 const cid = (value: string) => value as CardInstanceId;
@@ -44,16 +50,19 @@ describe("groupActionsByTurn", () => {
     expect(sections[1]!.chunks).toHaveLength(0);
   });
 
-  it("hides minor lines and names setup and a turn begun before the log", () => {
-    const sections = groupActionsByTurn([
+  it("hides minor lines when asked and names setup and a turn begun before the log", () => {
+    const actions = [
       action(0, [line(0, "mulligan", "You kept your hand")]),
       action(1, [
         line(3, "cardPlayed", "You played X"),
         line(3, "phaseStarted", "Main", { minor: true }),
       ]),
-    ]);
-    expect(sections.map((s) => s.title)).toEqual(["Setup", "Turn 3"]);
-    expect(sections[1]!.chunks[0]!.lines).toHaveLength(1);
+    ];
+    const key = groupActionsByTurn(actions, { hideMinor: true });
+    expect(key.map((s) => s.title)).toEqual(["Setup", "Turn 3"]);
+    expect(key[1]!.chunks[0]!.lines).toHaveLength(1);
+    const all = groupActionsByTurn(actions);
+    expect(all[1]!.chunks[0]!.lines.map((line) => line.text)).toEqual(["You played X", "Main"]);
   });
 });
 
@@ -78,5 +87,39 @@ describe("splitLine", () => {
       line(1, "cardPlayed", "A card", { cardRefs: [cid("c1")], cardNames: ["X"] }),
     );
     expect(parts).toEqual([{ kind: "text", text: "A card" }]);
+  });
+});
+
+describe("copyLogText", () => {
+  const labelOf = (seat: "p1" | "p2") => (seat === "p1" ? "You" : "Bot");
+  it("writes turn headers and seat labels as readable English", () => {
+    const sections: TurnSection[] = [
+      {
+        turn: 1,
+        title: "Turn 1 · You",
+        chunks: [
+          {
+            action: action(0, [line(1, "cardPlayed", "You played X")], "p1"),
+            lines: [line(1, "cardPlayed", "You played X")],
+          },
+        ],
+      },
+      {
+        turn: 2,
+        title: "Turn 2 · Bot",
+        chunks: [
+          {
+            action: action(1, [line(2, "cardsDrawn", "Opponent drew 1 card")], "p2"),
+            lines: [line(2, "cardsDrawn", "Opponent drew 1 card", { seat: "p2" })],
+          },
+        ],
+      },
+    ];
+    const text = copyLogText(sections, labelOf);
+    expect(text).toContain("Turn 1 · You");
+    expect(text).toContain("You: You played X");
+    expect(text).toContain("Turn 2 · Bot");
+    expect(text).toContain("Bot: Opponent drew 1 card");
+    expect(text.indexOf("Turn 1")).toBeLessThan(text.indexOf("Turn 2"));
   });
 });
