@@ -33,9 +33,17 @@ export interface TriggerCondition {
   readonly here?: true;
   /**
    * A `unitMoved` trigger: the unit Moved from the source's Location ("from my
-   * location"). Read on the state before the Move.
+   * location"). Read on the state before the Move. A battlefield source is at
+   * its own battlefield ("from here").
    */
   readonly fromHere?: true;
+  /** A `unitMoved` trigger: the kind of Location the unit Moved from ("from a battlefield"). */
+  readonly from?: "base" | "battlefield";
+  /**
+   * A `targeted` trigger: whether the Chain Item choosing the targets is a
+   * spell or an ability ("with a spell").
+   */
+  readonly sourceType?: "spell" | "ability";
   /**
    * The moment of the turn a `phaseStarted` or `stepStarted` names: "at the
    * end of turn" is the Ending Step (317.1.a, `step: "ending"`), "at the start

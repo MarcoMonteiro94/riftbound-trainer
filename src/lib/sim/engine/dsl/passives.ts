@@ -61,14 +61,19 @@ import { buffProvider } from "./steps/status";
 /** The timestamp of an object of the setup: older than any given one. */
 const SETUP_TIMESTAMP = -1;
 
-/** The key of an ability's use counter in `GameState.abilityUses`. */
-export function abilityUseKey(sourceId: CardInstanceId, abilityId: string): string {
-  return `${sourceId}:${abilityId}`;
+/** The key of an ability's use counter in `GameState.abilityUses`; a per-player limit adds the seat. */
+export function abilityUseKey(sourceId: CardInstanceId, abilityId: string, seat?: Seat): string {
+  return seat === undefined ? `${sourceId}:${abilityId}` : `${sourceId}:${abilityId}:${seat}`;
 }
 
 /** How many times `abilityId` of `sourceId` was applied this turn (386.3). */
-export function abilityUses(state: GameState, sourceId: CardInstanceId, abilityId: string): number {
-  const key = abilityUseKey(sourceId, abilityId);
+export function abilityUses(
+  state: GameState,
+  sourceId: CardInstanceId,
+  abilityId: string,
+  seat?: Seat,
+): number {
+  const key = abilityUseKey(sourceId, abilityId, seat);
   return Object.hasOwn(state.abilityUses, key) ? state.abilityUses[key]! : 0;
 }
 
@@ -81,9 +86,10 @@ export function markAbilityUsed(
   draft: Draft<GameState>,
   sourceId: CardInstanceId,
   abilityId: string,
+  seat?: Seat,
 ): void {
-  const key = abilityUseKey(sourceId, abilityId);
-  draft.abilityUses[key] = abilityUses(draft as GameState, sourceId, abilityId) + 1;
+  const key = abilityUseKey(sourceId, abilityId, seat);
+  draft.abilityUses[key] = abilityUses(draft as GameState, sourceId, abilityId, seat) + 1;
 }
 
 /** 135.4, 724: Attached Rules Text and unattached Effect Text are Inactive. */

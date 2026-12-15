@@ -272,6 +272,7 @@ describe("Making new choices (750–755)", () => {
       seat: "p1",
       item: target,
       source: get().chain.items[0]!.sourceId,
+      sourceType: "spell",
       targets: [c("c6")],
     });
     send({ type: "passPriority", seat: "p1" });

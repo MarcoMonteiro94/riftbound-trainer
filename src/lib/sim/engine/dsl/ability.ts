@@ -21,6 +21,8 @@ import type { TriggerCondition } from "./trigger";
 export interface AbilityLimit {
   readonly per: "turn" | "yourTurn";
   readonly times: number;
+  /** "… for the first time each turn" per player: each player has their own count. */
+  readonly perPlayer?: true;
 }
 
 /**

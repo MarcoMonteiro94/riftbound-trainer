@@ -267,6 +267,10 @@ import { PIERCING_LIGHT } from "./piercing-light";
 import { RECURVE_BOW } from "./recurve-bow";
 import { SENTINEL_ADEPT } from "./sentinel-adept";
 import { SKYFALL_OF_AREION } from "./skyfall-of-areion";
+import { BACK_ALLEY_BAR } from "./back-alley-bar";
+import { HARPOON_SQUAD } from "./harpoon-squad";
+import { RECKONERS_ARENA } from "./reckoners-arena";
+import { THE_DREAMING_TREE } from "./the-dreaming-tree";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -536,4 +540,8 @@ export const CARD_SCRIPT_MODULES = [
   RECURVE_BOW,
   SENTINEL_ADEPT,
   SKYFALL_OF_AREION,
+  BACK_ALLEY_BAR,
+  HARPOON_SQUAD,
+  RECKONERS_ARENA,
+  THE_DREAMING_TREE,
 ];

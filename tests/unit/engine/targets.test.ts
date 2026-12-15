@@ -327,7 +327,14 @@ describe("choosing an enemy unit (355.7, 383.4.b)", () => {
     expect(item.frame?.targets).toEqual({ t: [b] });
     expect(chosen.state.cards[rune!]!.exhausted).toBe(true);
     expect(targetedEvents(chosen.events)).toEqual([
-      { kind: "targeted", seat: "p1", item: item.id, source: item.sourceId, targets: [b] },
+      {
+        kind: "targeted",
+        seat: "p1",
+        item: item.id,
+        source: item.sourceId,
+        sourceType: "spell",
+        targets: [b],
+      },
     ]);
     expect(chosen.events.some((event) => event.kind === "cardPlayed")).toBe(true);
     expect(chosen.state.chain.priority).toBe("p1");
@@ -357,7 +364,14 @@ describe("choosing an enemy unit (355.7, 383.4.b)", () => {
     const item = played.state.chain.items[0]!;
     expect(item.frame?.targets).toEqual({ t: [enemy] });
     expect(targetedEvents(played.events)).toEqual([
-      { kind: "targeted", seat: "p1", item: item.id, source: item.sourceId, targets: [enemy] },
+      {
+        kind: "targeted",
+        seat: "p1",
+        item: item.id,
+        source: item.sourceId,
+        sourceType: "spell",
+        targets: [enemy],
+      },
     ]);
     expect(played.events.some((event) => event.kind === "decisionRequested")).toBe(false);
   });
@@ -649,7 +663,7 @@ describe("a triggered ability's targets (403.2–403.4)", () => {
     expect(item.status).toBe("finalized");
     expect(item.frame?.targets).toEqual({ t: [a] });
     expect(targetedEvents(chosen.events)).toEqual([
-      { kind: "targeted", seat: "p1", item: item.id, source, targets: [a] },
+      { kind: "targeted", seat: "p1", item: item.id, source, sourceType: "ability", targets: [a] },
     ]);
     const resolved = resolveAll(chosen.state);
     expect(resolved.cards[a]!.exhausted).toBe(true);

@@ -91,7 +91,7 @@ import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
 import { SHOW_OFF_BINDING } from "./keyword";
 import { derivedAbilities, KEYWORD_TRIGGER_EVENTS, TRIGGERED_KEYWORDS } from "./keyword-triggers";
 import { delayedEvalContext, delayedTriggers, removeDelayed, settleFreshDelayed } from "./delayed";
-import { abilityUses, isInactive, markAbilityUsed } from "./passives";
+import { abilityUseKey, abilityUses, isInactive, markAbilityUsed } from "./passives";
 import { pushCarriedTrigger } from "./reflexive";
 
 /** The `payload.type` of an ability item (`play.ts`'s `PLAY_ABILITY`). */
@@ -107,7 +107,10 @@ export const TRIGGER_COST_CONTINUATION = "triggerCost";
 export const TRIGGER_COST_BUFF_CONTINUATION = "triggerCostBuff";
 
 /** An ability that triggered, before it gets its `PendingTrigger` id. */
-export type TriggerMatch = Omit<PendingTrigger, "id">;
+export type TriggerMatch = Omit<PendingTrigger, "id"> & {
+  /** The seat whose per-player limit was counted (absent for a shared limit). */
+  readonly limitSeat?: Seat;
+};
 
 export interface CollectOptions {
   /**
@@ -118,6 +121,10 @@ export interface CollectOptions {
   readonly before?: GameState;
   /** For Might and keywords in filters; the passives by default. */
   readonly rules?: Pick<EngineRules, "effectProviders">;
+  /** Only these objects are read as sources (activating a unit's Conquer Effect). */
+  readonly onlySources?: ReadonlySet<CardInstanceId>;
+  /** Leave the Delayed Triggers out (they are not printed on a unit). */
+  readonly skipDelayed?: true;
 }
 
 /* ---------------------------------------------------------------- */
@@ -200,6 +207,8 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "unitMoved":
     case "unitDesignated":
       return [event.unit];
+    case "targeted":
+      return event.targets;
     case "controllerChanged":
     case "recalled":
       return [event.card];
@@ -338,6 +347,15 @@ function battlefieldOf(event: GameEvent): CardInstanceId | null {
   return "battlefield" in event && typeof event.battlefield === "string"
     ? (event.battlefield as CardInstanceId)
     : null;
+}
+
+/** The Location of `id`, with a battlefield card located at its own battlefield. */
+function locationOfSource(state: GameState, id: CardInstanceId): Location | null {
+  const where = locateCard(state, id);
+  if (where?.zone === "battlefieldCard") {
+    return { kind: "battlefield", id: state.battlefields[where.battlefield]!.card };
+  }
+  return locationOf(state, id);
 }
 
 /** "… here": the event's battlefield is the source's Location or the source itself. */
@@ -523,9 +541,15 @@ function triggersOn(
     if (event.kind !== "unitMoved") return null;
     const originState = before ?? source.state;
     const origin = Object.hasOwn(originState.cards, source.id)
-      ? locationOf(originState, source.id)
+      ? locationOfSource(originState, source.id)
       : null;
     if (origin === null || !sameLocation(origin, event.from)) return null;
+  }
+  if (trigger.from !== undefined) {
+    if (event.kind !== "unitMoved" || event.from.kind !== trigger.from) return null;
+  }
+  if (trigger.sourceType !== undefined) {
+    if (event.kind !== "targeted" || event.sourceType !== trigger.sourceType) return null;
   }
   if (trigger.playedTo !== undefined) {
     const location = playedLocation(after, event);
@@ -559,6 +583,13 @@ function triggersOn(
     return null;
   }
   return concerned;
+}
+
+/** Whether a step program names `eventPlayer` in one of its values. */
+function readsEventPlayer(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(readsEventPlayer);
+  if (typeof value !== "object" || value === null) return value === "eventPlayer";
+  return Object.values(value).some(readsEventPlayer);
 }
 
 /** Whether a step program reads a `{ bound }` named `name`. */
@@ -655,12 +686,15 @@ function withinLimit(
   controller: Seat,
   after: GameState,
   counted: Map<string, number>,
+  limitSeat: Seat | undefined,
 ): boolean {
   const { limit } = ability;
   if (limit === undefined) return true;
   if (limit.per === "yourTurn" && after.turn.turnPlayer !== controller) return false;
-  const key = `${source.id}:${ability.id}`;
-  return abilityUses(after, source.id, ability.id) + (counted.get(key) ?? 0) < limit.times;
+  const key = abilityUseKey(source.id, ability.id, limitSeat);
+  return (
+    abilityUses(after, source.id, ability.id, limitSeat) + (counted.get(key) ?? 0) < limit.times
+  );
 }
 
 /**
@@ -717,7 +751,9 @@ export function collectTriggers(
     const lookBack = lookBackOf(event, before);
     const named = battlefieldOf(event);
     const eventBattlefield = named === null ? {} : { eventBattlefield: named };
+    const actor = playerOf(event, after, lookBack);
     for (const source of sourcesFor(event, state, defs, locate, lookBack)) {
+      if (options.onlySources !== undefined && !options.onlySources.has(source.id)) continue;
       const instance = source.state.cards[source.id]!;
       const where = locate(source.state, source.id);
       if (where?.zone === "facedown" || isInactive(source.state, source.id)) continue;
@@ -778,7 +814,8 @@ export function collectTriggers(
         } else if (!worksAt(where, ability)) {
           continue;
         }
-        if (!withinLimit(ability, source, controller, state, counted)) continue;
+        const limitSeat = ability.limit?.perPlayer === true ? (actor ?? controller) : undefined;
+        if (!withinLimit(ability, source, controller, state, counted, limitSeat)) continue;
         const subjects = triggersOn(
           ability,
           source,
@@ -790,7 +827,7 @@ export function collectTriggers(
         );
         if (subjects === null) continue;
         if (ability.limit !== undefined) {
-          const key = `${source.id}:${ability.id}`;
+          const key = abilityUseKey(source.id, ability.id, limitSeat);
           counted.set(key, (counted.get(key) ?? 0) + 1);
         }
         const play = playBindings(state, source.playedAs, sourceKeywords);
@@ -808,10 +845,13 @@ export function collectTriggers(
           ...(bindings === undefined ? {} : { bindings }),
           ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
           ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
+          ...(readsEventPlayer(ability.effect) && actor !== null ? { eventPlayer: actor } : {}),
+          ...(limitSeat === undefined ? {} : { limitSeat }),
         });
       }
     }
     // 391.2, 393: the Delayed Triggers, whether or not their source is still there.
+    if (options.skipDelayed === true) continue;
     for (const delayed of delayedTriggers(state, true)) {
       if (delayed.once && counted.has(delayed.id)) continue;
       const evalCtx = delayedEvalContext(delayed, defs, rules);
@@ -839,6 +879,7 @@ export function collectTriggers(
         defId: delayed.defId ?? "",
         abilityId: ability.id,
         ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
+        ...(readsEventPlayer(ability.effect) && actor !== null ? { eventPlayer: actor } : {}),
         delayed: {
           id: delayed.id,
           defId: delayed.defId,
@@ -850,6 +891,32 @@ export function collectTriggers(
     }
   }
   return found;
+}
+
+/** Queue collected triggers in `GameState.pendingTriggers`, recording limited uses (386.3). */
+function enqueueMatches(
+  draft: Draft<GameState>,
+  found: readonly TriggerMatch[],
+  ctx: Pick<ChainContext, "defs" | "rules">,
+): void {
+  for (const match of found) {
+    const { limitSeat, ...trigger } = match;
+    const id = `tr${draft.nextInstance}`;
+    draft.nextInstance += 1;
+    draft.pendingTriggers.push(
+      JSON.parse(JSON.stringify({ id, ...trigger })) as Draft<PendingTrigger>,
+    );
+    if (trigger.delayed !== undefined) {
+      // A "next time" Delayed Trigger ends as it triggers.
+      const instance = draft.delayed.find((candidate) => candidate.id === trigger.delayed!.id);
+      if (instance?.once) removeDelayed(draft, instance.id);
+      continue;
+    }
+    const ability = trigger.ability ?? abilityOf(ctx.defs, trigger.defId, trigger.abilityId);
+    if (ability.limit !== undefined) {
+      markAbilityUsed(draft, trigger.sourceId, trigger.abilityId, limitSeat);
+    }
+  }
 }
 
 /**
@@ -872,23 +939,45 @@ export function queueTriggers(
     ...(before === undefined ? {} : { before }),
     rules: ctx.rules,
   });
-  for (const match of found) {
-    const id = `tr${draft.nextInstance}`;
-    draft.nextInstance += 1;
-    draft.pendingTriggers.push(
-      JSON.parse(JSON.stringify({ id, ...match })) as Draft<PendingTrigger>,
-    );
-    if (match.delayed !== undefined) {
-      // A "next time" Delayed Trigger ends as it triggers.
-      const instance = draft.delayed.find((candidate) => candidate.id === match.delayed!.id);
-      if (instance?.once) removeDelayed(draft, instance.id);
-      continue;
-    }
-    const ability = match.ability ?? abilityOf(ctx.defs, match.defId, match.abilityId);
-    if (ability.limit !== undefined) markAbilityUsed(draft, match.sourceId, match.abilityId);
-  }
+  enqueueMatches(draft, found, ctx);
   // What was created during these events sees the next ones (359.3.f.3.a).
   settleFreshDelayed(draft);
+  return found.length;
+}
+
+/**
+ * 383.4.g: activate the Conquer Effects of `unitIds` without a Score. Each
+ * unit's own Conquer triggered abilities trigger, controlled by that unit's
+ * controller, as if it had conquered the battlefield it is at (Hunt included).
+ */
+export function queueConquerEffects(
+  draft: Draft<GameState>,
+  unitIds: readonly CardInstanceId[],
+  ctx: Pick<ChainContext, "defs" | "rules">,
+): number {
+  if (unitIds.length === 0 || draft.status.kind !== "playing") return 0;
+  const state = readable(draft) as GameState;
+  const found: TriggerMatch[] = [];
+  for (const unit of unitIds) {
+    const where = locateCard(state, unit);
+    if (where?.zone !== "battlefield") continue;
+    const instance = state.cards[unit];
+    if (!instance || !Object.hasOwn(ctx.defs, instance.defId)) continue;
+    const event: GameEvent = {
+      kind: "scored",
+      seat: instance.controller,
+      battlefield: state.battlefields[where.battlefield]!.card,
+      method: "conquer",
+    };
+    found.push(
+      ...collectTriggers(state, [event], ctx.defs, {
+        rules: ctx.rules,
+        onlySources: new Set([unit]),
+        skipDelayed: true,
+      }),
+    );
+  }
+  enqueueMatches(draft, found, ctx);
   return found.length;
 }
 
@@ -973,6 +1062,7 @@ function putTriggerOnChain(
     ...(trigger.sourceLocation === undefined ? {} : { sourceLocation: trigger.sourceLocation }),
     ...(trigger.eventFrom === undefined ? {} : { eventFrom: trigger.eventFrom }),
     ...(trigger.eventTo === undefined ? {} : { eventTo: trigger.eventTo }),
+    ...(trigger.eventPlayer === undefined ? {} : { eventPlayer: trigger.eventPlayer }),
   };
   const id = pushPending(draft, {
     kind: "ability",
@@ -1080,6 +1170,7 @@ function stepEnvFor(item: ChainItem, ctx: ChainContext | ResumeContext): StepEnv
       controller: frame.controller,
       bindings: frame.bindings,
       ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
+      ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
     },
     ctx: { defs: ctx.defs, events: ctx.events, rules: ctx.rules },
   };

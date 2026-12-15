@@ -9,8 +9,8 @@ import type { ObjectFilter } from "./filter";
 /** A player relative to the source's controller. */
 export type Whose = "you" | "opponent";
 
-/** A player a step acts for: relative to the controller, or the owner of a bound object. */
-export type PlayerExpr = Whose | { readonly ownerOf: BoundRef };
+/** A player a step acts for: relative to the controller, the owner of a bound object, or the event's player. */
+export type PlayerExpr = Whose | { readonly ownerOf: BoundRef } | "eventPlayer";
 
 export type Condition =
   | { readonly kind: "all"; readonly conditions: readonly Condition[] }

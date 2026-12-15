@@ -41,6 +41,7 @@ import { InternalEngineError } from "../../errors";
 import { addEffect, turnWindowEnd, thisTurnEnded } from "../../layers";
 import { changeController, moveUnits } from "../../movement";
 import { locationOf } from "../../query";
+import { queueConquerEffects } from "../triggers";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import {
@@ -157,6 +158,17 @@ export interface GainPointStep {
   readonly bind?: string;
 }
 
+/**
+ * 383.4.g: activate the Conquer Effects of the units `units` names without a
+ * Score ("activate the conquer effects of units here"). Each unit's controller
+ * gets its own triggers.
+ */
+export interface ActivateConquerStep {
+  readonly kind: "activateConquer";
+  readonly units: ObjectRef;
+  readonly bind?: string;
+}
+
 declare module "../step" {
   interface StepKinds {
     deal: DealStep;
@@ -164,6 +176,7 @@ declare module "../step" {
     move: MoveStep;
     gainControl: GainControlStep;
     gainPoint: GainPointStep;
+    activateConquer: ActivateConquerStep;
   }
 }
 
@@ -556,6 +569,21 @@ const gainPoint: StepHandler<GainPointStep> = {
   },
 };
 
+/* ---------------------------------------------------------------- */
+/*  activateConquer (383.4.g)                                       */
+/* ---------------------------------------------------------------- */
+
+const activateConquer: StepHandler<ActivateConquerStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const units = boardUnits(state, step.units, env).filter(
+      (id) => locateCard(state, id)?.zone === "battlefield",
+    );
+    const count = queueConquerEffects(draft, units, env.ctx);
+    return { did: count > 0, value: units };
+  },
+};
+
 /** The handlers of this file, by step kind, for `STEP_HANDLERS`. */
 export const BOARD_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   deal: deal as StepHandler,
@@ -563,4 +591,5 @@ export const BOARD_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object
   move: move as StepHandler,
   gainControl: gainControl as StepHandler,
   gainPoint: gainPoint as StepHandler,
+  activateConquer: activateConquer as StepHandler,
 });

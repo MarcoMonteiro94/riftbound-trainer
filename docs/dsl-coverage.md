@@ -41,15 +41,16 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 133             | 133           |
+| unit        | 468   | 134             | 134           |
 | gear        | 107   | 33              | 33            |
 | spell       | 233   | 74              | 74            |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 13              | 13            |
+| battlefield | 64    | 16              | 16            |
 | legend      | 49    | 13              | 13            |
 
 ## Registered steps
 
+- `activateConquer`
 - `add`
 - `addCounter`
 - `attach`
@@ -168,7 +169,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Baccai Witherclaw                    | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Back Off                             | spell       | Hidden, Action                          | —                    | No     | —          |
 | Back to Back                         | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Back-Alley Bar                       | battlefield | —                                       | —                    | No     | —          |
+| Back-Alley Bar                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Baited Hook                          | gear        | —                                       | —                    | No     | —          |
 | Bandle Soldier                       | unit        | Level 3                                 | —                    | No     | —          |
 | Bandle Tree                          | battlefield | —                                       | —                    | No     | —          |
@@ -440,7 +441,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Hand Hammer                          | gear        | Equip                                   | —                    | No     | —          |
 | Hard Bargain                         | spell       | Reaction, Repeat                        | —                    | No     | —          |
 | Harnessed Dragon                     | unit        | —                                       | —                    | Yes    | Pass       |
-| Harpoon Squad                        | unit        | —                                       | —                    | No     | —          |
+| Harpoon Squad                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Heart of Dark Ice                    | gear        | —                                       | —                    | No     | —          |
 | Heedless Resurrection                | spell       | Reaction                                | —                    | No     | —          |
 | Heimerdinger - Inventor              | unit        | —                                       | —                    | No     | —          |
@@ -717,7 +718,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Reaver's Row                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Rebuke                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Rebuttal                             | spell       | Reaction                                | —                    | No     | —          |
-| Reckoner's Arena                     | battlefield | —                                       | —                    | No     | —          |
+| Reckoner's Arena                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Recruit // Buff                      | unit        | —                                       | —                    | No     | —          |
 | Recruit the Vanguard                 | spell       | Action                                  | —                    | Yes    | Pass       |
 | Recurve Bow                          | gear        | Equip                                   | —                    | Yes    | Pass       |
@@ -908,7 +909,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | The Academy                          | battlefield | —                                       | —                    | No     | —          |
 | The Arena's Greatest                 | battlefield | —                                       | —                    | No     | —          |
 | The Candlelit Sanctum                | battlefield | —                                       | —                    | No     | —          |
-| The Dreaming Tree                    | battlefield | —                                       | —                    | No     | —          |
+| The Dreaming Tree                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Grand Plaza                      | battlefield | —                                       | —                    | No     | —          |
 | The Harrowing                        | spell       | —                                       | —                    | No     | —          |
 | The List                             | gear        | —                                       | —                    | No     | —          |

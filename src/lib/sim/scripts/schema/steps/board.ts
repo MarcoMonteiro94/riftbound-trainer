@@ -105,10 +105,17 @@ export const gainPointStepSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<StepKinds["gainPoint"]>;
 
+export const activateConquerStepSchema = z.strictObject({
+  kind: z.literal("activateConquer"),
+  units: objectRefSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["activateConquer"]>;
+
 export const BOARD_STEP_SCHEMAS = [
   dealStepSchema,
   preventStepSchema,
   moveStepSchema,
   gainControlStepSchema,
   gainPointStepSchema,
+  activateConquerStepSchema,
 ] as const;
