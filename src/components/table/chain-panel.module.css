@@ -189,3 +189,9 @@
     display: block;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+}

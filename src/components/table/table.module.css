@@ -415,6 +415,166 @@
   font-weight: 700;
   line-height: 1;
 }
+
+/* Short, non-blocking feedback layers (#269): they paint over the final
+   state without changing layout or taking pointer events. */
+.cardFx,
+.bfFx {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cardFx {
+  z-index: 3;
+}
+.bfFx {
+  z-index: 1;
+  border-radius: var(--radius-lg);
+}
+.fx_enter {
+  animation: fxEnter var(--dur-fast) var(--ease);
+}
+.fx_move {
+  animation: fxMove var(--dur-fast) var(--ease);
+}
+.fx_damage {
+  animation: fxDamage var(--dur-fast) var(--ease);
+}
+.fx_heal {
+  animation: fxHeal var(--dur-fast) var(--ease);
+}
+.fx_buff {
+  animation: fxBuff var(--dur-fast) var(--ease);
+}
+.fx_control {
+  animation: fxControl var(--dur-fast) var(--ease);
+}
+.bf_arrival {
+  animation: bfArrival var(--dur-fast) var(--ease);
+}
+.bf_control {
+  animation: bfControl var(--dur-fast) var(--ease);
+}
+.bf_contested {
+  animation: bfContested var(--dur-fast) var(--ease);
+}
+.bf_showdown {
+  animation: bfShowdown var(--dur-fast) var(--ease);
+}
+.bf_score {
+  animation: bfScore var(--dur-fast) var(--ease);
+}
+@keyframes fxEnter {
+  from {
+    background-color: var(--color-primary-soft);
+    box-shadow:
+      inset 0 0 0 2px var(--color-primary),
+      0 0 0 4px var(--color-primary-soft);
+  }
+  to {
+    background-color: transparent;
+    box-shadow:
+      inset 0 0 0 2px transparent,
+      0 0 0 4px transparent;
+  }
+}
+@keyframes fxMove {
+  from {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 65%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@keyframes fxDamage {
+  0% {
+    background-color: color-mix(in srgb, var(--color-danger) 55%, transparent);
+    box-shadow: inset 0 0 0 2px var(--color-danger);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+@keyframes fxHeal {
+  0% {
+    background-color: color-mix(in srgb, var(--color-success) 55%, transparent);
+    box-shadow: inset 0 0 0 2px var(--color-success);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+@keyframes fxBuff {
+  from {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@keyframes fxControl {
+  from {
+    box-shadow: inset 0 0 0 2px var(--color-primary);
+  }
+  to {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+@keyframes bfArrival {
+  from {
+    box-shadow: inset 0 0 0 1px var(--color-border-hover);
+  }
+  to {
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+@keyframes bfControl {
+  from {
+    box-shadow: inset 0 0 0 2px var(--color-primary);
+  }
+  to {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+@keyframes bfContested {
+  0% {
+    box-shadow:
+      inset 0 0 0 2px var(--color-primary),
+      0 0 0 4px var(--color-primary-soft);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 2px transparent,
+      0 0 0 4px transparent;
+  }
+}
+@keyframes bfShowdown {
+  0% {
+    background-color: color-mix(in srgb, var(--color-warn) 16%, transparent);
+    box-shadow: inset 0 0 0 2px var(--color-warn);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+@keyframes bfScore {
+  0% {
+    background-color: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    box-shadow:
+      inset 0 0 0 2px var(--color-primary),
+      0 0 0 6px var(--color-primary-soft);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow:
+      inset 0 0 0 2px transparent,
+      0 0 0 6px transparent;
+  }
+}
 @media (min-width: 720px) {
   .cardName {
     font-size: 10.5px;
@@ -473,7 +633,7 @@
     var(--color-surface) 46%
   );
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent);
-  animation: contestedPulse var(--dur-moment) var(--ease);
+  animation: contestedPulse var(--dur-fast) var(--ease);
 }
 @keyframes contestedPulse {
   0% {
@@ -788,10 +948,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .contested {
+  .contested,
+  .cardFx,
+  .bfFx {
     animation: none;
   }
-  .rune {
+  .card,
+  .rune,
+  .zone,
+  .battlefield {
     transition: none;
   }
 }

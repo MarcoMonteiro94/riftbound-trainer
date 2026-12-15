@@ -194,4 +194,7 @@
   .panel {
     animation: none;
   }
+  .confirm {
+    transition: none;
+  }
 }

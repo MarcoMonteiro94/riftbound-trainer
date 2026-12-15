@@ -8,6 +8,7 @@ import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage } from "@/components/cards";
 import { Card, CardList } from "./Card";
 import { useLogHighlight } from "./highlight";
+import { useBattlefieldFeedback } from "./feedback";
 import styles from "./table.module.css";
 
 /** One battlefield: its name, control status, Facedown Zone and units by side. */
@@ -15,6 +16,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
   const { name, status, statusText, showdown, yourUnits, opponentUnits, gear, facedown } =
     battlefield;
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
+  const feedback = useBattlefieldFeedback(battlefield.id);
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
@@ -23,6 +25,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
       aria-label={`Battlefield ${name}`}
       className={`${styles.battlefield} ${status === "contested" ? styles.contested : ""}`}
       data-status={status}
+      data-feedback={feedback?.kind}
       data-area="battlefield"
       {...highlight}
     >
@@ -90,6 +93,14 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
           </section>
         ) : null}
       </div>
+      {feedback ? (
+        <span
+          key={feedback.nonce}
+          className={`${styles.bfFx} ${styles[`bf_${feedback.kind}`]}`}
+          data-feedback-layer={feedback.kind}
+          aria-hidden="true"
+        />
+      ) : null}
     </section>
   );
 }

@@ -255,3 +255,11 @@
     border-color: var(--color-border-hover);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .primary,
+  .secondary,
+  .toggle {
+    transition: none;
+  }
+}

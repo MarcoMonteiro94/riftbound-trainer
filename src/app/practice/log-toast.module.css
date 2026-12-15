@@ -1,13 +1,11 @@
 /* The opponent's last line as a short toast, phone only (#121). Tokens only. */
 
 .toast {
-  position: fixed;
-  top: calc(var(--space-3) + env(safe-area-inset-top));
-  right: var(--space-4);
-  left: var(--space-4);
-  z-index: 4;
   display: block;
+  box-sizing: border-box;
+  width: 100%;
   min-height: var(--touch-min);
+  pointer-events: auto;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-hover);
   border-radius: var(--radius-md);

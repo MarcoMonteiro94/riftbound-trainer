@@ -261,7 +261,7 @@
     color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)) 0%,
     var(--color-surface) 55%
   );
-  animation: resultIn var(--dur-medium) var(--ease);
+  animation: resultIn var(--dur-fast) var(--ease);
 }
 .resultLoss {
   background: radial-gradient(
@@ -383,7 +383,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  .card,
+  .primary,
+  .secondary,
+  .danger,
+  .quiet,
+  .backToPlay {
     transition: none;
   }
   .result {
