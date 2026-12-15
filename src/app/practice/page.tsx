@@ -3,13 +3,14 @@ import { getDb } from "@/lib/db";
 import { listSavedDecks } from "@/lib/db/decks";
 import { DeckLegalityError, deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
 import type { SavedPracticeDeck } from "@/lib/sim/client";
-import { PracticeLoading, PracticeMatch } from "./practice-match";
+import { PracticeSkeleton } from "@/components/states/Skeletons";
+import { PracticeMatch } from "./practice-match";
 
 export const dynamic = "force-dynamic";
 
 export default function PracticePage() {
   return (
-    <Suspense fallback={<PracticeLoading />}>
+    <Suspense fallback={<PracticeSkeleton />}>
       <SavedDeckPractice />
     </Suspense>
   );

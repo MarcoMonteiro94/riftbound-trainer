@@ -9,6 +9,7 @@ import { DEFAULT_PRACTICE_DECKS, type SavedPracticeDeck } from "@/lib/sim/client
 import { isLocalDeckId, useLocalDecks } from "@/app/decks/local-deck";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { writeEquippedDeck } from "@/app/play/equipped-deck";
+import { PracticeSkeleton } from "@/components/states/Skeletons";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { PracticeSession } from "./practice-session";
 import {
@@ -82,7 +83,7 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
     return id !== null && isLocalDeckId(id);
   });
 
-  if (queriesLocal && localDecks === null) return <PracticeLoading />;
+  if (queriesLocal && localDecks === null) return <PracticeSkeleton />;
   if (params.kind === "missing-seed") return <PickSeed query={searchParams.toString()} />;
   if (params.kind === "invalid") {
     if (savedDecksUnavailable && params.reason.startsWith("Unknown deck")) {
@@ -165,16 +166,7 @@ function PickSeed({ query }: { query: string }) {
     }
     router.replace(`/practice?${params}`);
   }, [query, router]);
-  return <PracticeLoading />;
-}
-
-/** Holds the page while the match is set up. */
-export function PracticeLoading() {
-  return (
-    <main className={styles.message} aria-busy="true">
-      <p className={styles.muted}>Setting up the table…</p>
-    </main>
-  );
+  return <PracticeSkeleton />;
 }
 
 function PracticeUnavailable() {
