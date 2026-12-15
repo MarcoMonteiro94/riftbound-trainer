@@ -278,6 +278,21 @@ import { BACK_ALLEY_BAR } from "./back-alley-bar";
 import { HARPOON_SQUAD } from "./harpoon-squad";
 import { RECKONERS_ARENA } from "./reckoners-arena";
 import { THE_DREAMING_TREE } from "./the-dreaming-tree";
+import { SPINNING_AXE } from "./spinning-axe";
+import { DANGER_ZONE } from "./danger-zone";
+import { BEAST_BELOW } from "./beast-below";
+import { BOOTS_OF_SWIFTNESS } from "./boots-of-swiftness";
+import { CULL } from "./cull";
+import { DOWNWELL } from "./downwell";
+import { FACTORY_RECALL } from "./factory-recall";
+import { FAE_PORTER } from "./fae-porter";
+import { LAST_RITES } from "./last-rites";
+import { LOYAL_PUP } from "./loyal-pup";
+import { MASTER_BINGWEN } from "./master-bingwen";
+import { OVERZEALOUS_FAN } from "./overzealous-fan";
+import { WINDSINGER } from "./windsinger";
+import { JAE_MEDARDA } from "./jae-medarda";
+import { SPIRIT_WHEEL } from "./spirit-wheel";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -558,4 +573,19 @@ export const CARD_SCRIPT_MODULES = [
   UNSUNG_HERO,
   LILLIA_PROTECTOR_OF_DREAMS,
   RENGAR_TROPHY_HUNTER,
+  SPINNING_AXE,
+  DANGER_ZONE,
+  BEAST_BELOW,
+  BOOTS_OF_SWIFTNESS,
+  CULL,
+  DOWNWELL,
+  FACTORY_RECALL,
+  FAE_PORTER,
+  LAST_RITES,
+  LOYAL_PUP,
+  MASTER_BINGWEN,
+  OVERZEALOUS_FAN,
+  WINDSINGER,
+  JAE_MEDARDA,
+  SPIRIT_WHEEL,
 ];
