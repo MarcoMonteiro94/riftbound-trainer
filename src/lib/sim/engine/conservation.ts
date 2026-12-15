@@ -106,6 +106,16 @@ function assertScored(state: GameState): void {
     if (new Set(scored).size !== scored.length) {
       throw new ConservationError(`${seat} scored a battlefield twice this turn`);
     }
+    const conquered = state.conqueredThisTurn[seat];
+    for (const id of conquered) {
+      if (!battlefields.has(id))
+        throw new ConservationError(`${seat} conquered ${id}, not a battlefield`);
+      if (!scored.includes(id))
+        throw new ConservationError(`${seat} conquered ${id} without scoring it this turn`);
+    }
+    if (new Set(conquered).size !== conquered.length) {
+      throw new ConservationError(`${seat} conquered a battlefield twice this turn`);
+    }
   }
 }
 

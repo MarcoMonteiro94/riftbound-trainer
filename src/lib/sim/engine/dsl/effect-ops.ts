@@ -57,6 +57,15 @@ export type EffectOp =
        * player, is there; whoever controls the battlefield.
        */
       readonly occupiedByUnits?: "friendly" | "enemy";
+      /** "…to a battlefield you conquered this turn": only those battlefields (471.1). */
+      readonly conqueredThisTurn?: true;
+      /** "…to a battlefield you're attacking": the ongoing Combat's battlefield, for its Attacker. */
+      readonly attackingBattlefield?: true;
+      /**
+       * "Play me only to …": these are the card's only Locations (355.2.b);
+       * the default Locations (Base, controlled battlefields, Ambush) do not apply.
+       */
+      readonly only?: true;
       readonly timing?: "action" | "reaction";
       readonly types?: readonly CardType[];
     }

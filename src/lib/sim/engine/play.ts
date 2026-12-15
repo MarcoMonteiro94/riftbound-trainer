@@ -30,7 +30,7 @@
  * `locations.ts`'s.
  */
 
-import { produce, type Draft } from "immer";
+import { current, produce, type Draft } from "immer";
 import { z } from "zod";
 import {
   assertPriority,
@@ -78,11 +78,13 @@ import {
   type CardInstanceId,
   type CardTiming,
   type ChainItem,
+  type ChainItemPayload,
   type Cost,
   type DecisionValue,
   type GameEvent,
   type GameState,
   type Location,
+  type PlayOrigin,
   type Seat,
 } from "./types";
 import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
@@ -450,20 +452,25 @@ function playableCard(
   cardId: CardInstanceId,
   defs: CardDefinitionMap,
   rules: EngineRules,
-): { def: CardDefinition; facedown: boolean; source: PlaySource | null } {
+): {
+  def: CardDefinition;
+  facedown: boolean;
+  source: PlaySource | null;
+  origin: PlayOrigin;
+} {
   const card = Object.hasOwn(draft.cards, cardId) ? draft.cards[cardId] : undefined;
   if (!card) return reject("card_not_found", `No card ${cardId}`);
   const where = locateCard(draft as GameState, cardId);
   const facedown = where?.zone === "facedown" && card.controller === seat;
-  const fromHand =
-    (where?.zone === "hand" || where?.zone === "championZone") && where.seat === seat;
+  const fromHand = where?.zone === "hand" && where.seat === seat;
+  const fromChampion = where?.zone === "championZone" && where.seat === seat;
   const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
   if (!def) throw new InternalEngineError(`No definition ${card.defId} for ${cardId}`);
   const source =
-    fromHand || facedown
+    fromHand || fromChampion || facedown
       ? null
       : playSourceOf(draft as GameState, seat, cardId, def, defs, rules.effectProviders);
-  if (!fromHand && !facedown && source === null) {
+  if (!fromHand && !fromChampion && !facedown && source === null) {
     return reject(
       "invalid_target",
       `${cardId} is not in ${seat}'s hand, Champion Zone or Facedown Zone, and nothing lets ${seat} play it from ${where?.zone ?? "nowhere"}`,
@@ -487,7 +494,27 @@ function playableCard(
       );
     }
   }
-  return { def, facedown, source };
+  const origin: PlayOrigin = facedown
+    ? "facedown"
+    : fromHand
+      ? "hand"
+      : fromChampion
+        ? "championZone"
+        : source!.zone;
+  return { def, facedown, source, origin };
+}
+
+/** O payload de um item de carta sendo jogada, com a origem do play. */
+function playCardPayload(
+  def: CardDefinition,
+  origin: PlayOrigin,
+  facedown: boolean,
+  source: PlaySource | null,
+): ChainItemPayload {
+  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
+  if (facedown) return { type, ignoreBase: true, playedFrom: origin };
+  if (source !== null) return { type, from: source.zone, playedFrom: origin };
+  return { type, playedFrom: origin };
 }
 
 /** 363–366: whether `seat` is prohibited from playing `def` here now. */
@@ -593,32 +620,6 @@ function battlefieldName(state: GameState, defs: CardDefinitionMap, id: CardInst
   return defId !== undefined && Object.hasOwn(defs, defId) ? defs[defId]!.name : String(id);
 }
 
-/**
- * 355.2.a, 359.2.d: the default Location, valid with no effect to read (the
- * common case, so a play does not scan every effect): a unit's own Base or a
- * battlefield its player controls; a gear's own Base, unless it has Deploy.
- */
-function isDefaultLocation(
-  state: GameState,
-  seat: Seat,
-  cardId: CardInstanceId,
-  def: CardDefinition,
-  location: Location,
-  defs: CardDefinitionMap,
-  rules: EngineRules,
-): boolean {
-  if (def.type === "unit") {
-    if (location.kind === "base") return location.seat === seat;
-    return state.battlefields.some((bf) => bf.card === location.id && bf.controller === seat);
-  }
-  return (
-    def.type === "gear" &&
-    location.kind === "base" &&
-    location.seat === seat &&
-    !hasKeyword(state, defs, cardId, "deploy", rules.effectProviders)
-  );
-}
-
 /** 355.2: `location` is one of the Locations `seat` may play `cardId` to now. */
 function assertPlayLocation(
   state: GameState,
@@ -637,7 +638,6 @@ function assertPlayLocation(
   ) {
     return reject("restricted", `${def.name} can only be played to ${seat}'s Base`);
   }
-  if (isDefaultLocation(state, seat, cardId, def, location, defs, rules)) return;
   const valid = validPlayLocations(state, seat, cardId, defs, rules.effectProviders);
   if (includesLocation(valid, location)) return;
   if (location.kind === "base") {
@@ -679,21 +679,25 @@ export function prospectiveCost(
   rules: EngineRules,
   source: PlaySource | null = playSourceOf(state, seat, cardId, def, defs, rules.effectProviders),
 ): Cost | null {
-  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
   // 811.1.b: a card in a Facedown Zone is played ignoring its base cost. Its
   // text is hidden there, so what changes its own cost (366.2.a) only counts
   // once it is on the chain: price it there, as the real play does. The same
   // for a card played from the Trash or Banishment (366.1): its passive reads
-  // the zone it is played from.
+  // the zone it is played from. A card from the Champion Zone is not from the
+  // hand either (Rek'Sai - Breacher), so it is priced on the chain too.
   const facedown = state.battlefields.some((bf) => bf.facedown === cardId);
-  const payload = facedown
-    ? { type, ignoreBase: true }
-    : source === null
-      ? { type }
-      : { type, from: source.zone };
+  const where = locateCard(state, cardId);
+  const origin: PlayOrigin = facedown
+    ? "facedown"
+    : source !== null
+      ? source.zone
+      : where?.zone === "championZone"
+        ? "championZone"
+        : "hand";
+  const payload = playCardPayload(def, origin, facedown, source);
   let priced = state;
   let sourceId = cardId;
-  if (facedown || source !== null) {
+  if (origin !== "hand") {
     priced = produce(state, (draft) => {
       sourceId = moveCard(draft, cardId, { zone: "chain", payload }, { controller: seat });
     });
@@ -801,6 +805,34 @@ export const resumePlayCard: DecisionContinuation = (draft, answer, saved, ctx) 
   ctx.events.push(...events);
 };
 
+/**
+ * Whether the play has optional choices (keywords or printed additional costs).
+ * A card not from the hand is read on the chain, where passives that grant it
+ * a keyword while it is played (Rek'Sai - Breacher) apply; the hand keeps the
+ * cheap read of the card as it is.
+ */
+function hasOptionalChoicesForPlay(
+  draft: Draft<GameState>,
+  seat: Seat,
+  cardId: CardInstanceId,
+  def: CardDefinition,
+  origin: PlayOrigin,
+  facedown: boolean,
+  source: PlaySource | null,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+): boolean {
+  const providers = rules.effectProviders;
+  if (origin === "hand") return hasOptionalChoices(draft as GameState, defs, cardId, providers);
+  const payload = playCardPayload(def, origin, facedown, source);
+  let found = false;
+  produce(current(draft) as GameState, (copy) => {
+    const moved = moveCard(copy, cardId, { zone: "chain", payload }, { controller: seat });
+    found = hasOptionalChoices(copy as GameState, defs, moved, providers);
+  });
+  return found;
+}
+
 function playWithAnswers(
   draft: Draft<GameState>,
   intent: IntentOf<"playCard">,
@@ -810,13 +842,12 @@ function playWithAnswers(
 ): GameEvent[] {
   const { seat } = intent;
   const base = { draft, seat, reject };
-  const { def, facedown, source } = playableCard(base, intent.cardId, defs, rules);
+  const { def, facedown, source, origin } = playableCard(base, intent.cardId, defs, rules);
   const step: StepContext = { ...base, def };
   checkTiming(step, intent.cardId, defs, rules, checkPriority, intent.location);
   // The state the `payWith` Adds are timed against (nothing moved yet).
   const timing = playTiming(draft as GameState, seat);
 
-  const type = def.type === "unit" ? PLAY_UNIT : def.type === "gear" ? PLAY_GEAR : PLAY_SPELL;
   const baseCost = source?.baseCost ?? printedCost(def);
   const request: FinalizationRequest = {
     item: {
@@ -825,11 +856,7 @@ function playWithAnswers(
       sourceId: intent.cardId,
       // 811.1.b: from the Facedown Zone the base cost is ignored (356.1.b).
       // 420.1.a: from the Trash or Banishment, the zone the passives of the card read (366.1).
-      payload: facedown
-        ? { type, ignoreBase: true }
-        : source === null
-          ? { type }
-          : { type, from: source.zone },
+      payload: playCardPayload(def, origin, facedown, source),
       ...(source === null ? {} : { playedVia: source.via }),
     },
     // 829.1.b: the Flow cost replaces the printed one (356.1.a).
@@ -888,7 +915,17 @@ function playWithAnswers(
     rules.finalization,
     env,
     choosesWhilePlayed(def.effect) ||
-      hasOptionalChoices(draft as GameState, defs, intent.cardId, rules.effectProviders) ||
+      hasOptionalChoicesForPlay(
+        draft,
+        seat,
+        intent.cardId,
+        def,
+        origin,
+        facedown,
+        source,
+        defs,
+        rules,
+      ) ||
       hasAdditionalCosts(def),
     {
       continuation: PLAY_CHOICES_CONTINUATION,

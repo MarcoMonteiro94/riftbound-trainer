@@ -244,8 +244,9 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     resetReplacementUses(draft);
     // 386.3: "once / N times each turn" passives and abilities start over.
     draft.abilityUses = {};
-    // 472: one Score per battlefield per turn, so the record starts empty.
+    // 472: one Score per battlefield per turn, so the records start empty.
     draft.scoredThisTurn = { p1: [], p2: [] };
+    draft.conqueredThisTurn = { p1: [], p2: [] };
     // 812.1.c: "this turn" starts over.
     draft.finalizedThisTurn = { p1: [], p2: [] };
     draft.unitDeathsThisTurn = { p1: 0, p2: 0 };

@@ -18,6 +18,7 @@ import type {
   ChainItemPayload,
   GameState,
   GameEvent,
+  PlayOrigin,
   Seat,
 } from "./types";
 import { SEATS, cardInstanceId, chainItemId } from "./types";
@@ -99,6 +100,31 @@ const PLAYER_CARD_ZONES: readonly PlayerCardZone[] = [
   "championZone",
   "legendZone",
 ];
+
+/**
+ * The zone a card on the chain was played from (`payload.playedFrom`), or null
+ * when it is not on the chain or the payload does not say (a token, an older item).
+ */
+export function playOriginOf(state: GameState, id: CardInstanceId): PlayOrigin | null {
+  const item = state.chain.items.find(
+    (candidate) => candidate.kind === "card" && candidate.sourceId === id,
+  );
+  if (item === undefined) return null;
+  const { payload } = item;
+  const value = payload.playedFrom;
+  if (
+    value === "hand" ||
+    value === "championZone" ||
+    value === "facedown" ||
+    value === "trash" ||
+    value === "banishment"
+  ) {
+    return value;
+  }
+  if (payload.from === "trash" || payload.from === "banishment") return payload.from;
+  if (payload.ignoreBase === true) return "facedown";
+  return null;
+}
 
 export function locateCard(state: GameState, id: CardInstanceId): CardLocation | null {
   for (const [seat, zones] of Object.entries(state.players) as [
