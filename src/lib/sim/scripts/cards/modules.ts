@@ -328,6 +328,22 @@ import { RIBBON_DANCER } from "./ribbon-dancer";
 import { ROYAL_ENTOURAGE } from "./royal-entourage";
 import { SIMIAN_ANCESTOR } from "./simian-ancestor";
 import { STERAKS_GAGE } from "./steraks-gage";
+import { BLADE_OF_THE_RUINED_KING } from "./blade-of-the-ruined-king";
+import { BLOOD_MONEY } from "./blood-money";
+import { BONDS_OF_STRENGTH } from "./bonds-of-strength";
+import { CORINA_VERAZA } from "./corina-veraza";
+import { EMINENT_BENEFACTOR } from "./eminent-benefactor";
+import { GUARDS } from "./guards";
+import { HONEST_BROKER } from "./honest-broker";
+import { RENATA_GLASC_INDUSTRIALIST } from "./renata-glasc-industrialist";
+import { ROYAL_GUARD } from "./royal-guard";
+import { SACRED_SHEARS } from "./sacred-shears";
+import { SANDSHIFTER } from "./sandshifter";
+import { TROVE_GOLEM } from "./trove-golem";
+import { TRUSTY_RAMHOUND } from "./trusty-ramhound";
+import { UNDERTITAN } from "./undertitan";
+import { VANGUARD_ARMORY } from "./vanguard-armory";
+import { XIN_ZHAO_VIGILANT } from "./xin-zhao-vigilant";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -658,4 +674,20 @@ export const CARD_SCRIPT_MODULES = [
   ROYAL_ENTOURAGE,
   SIMIAN_ANCESTOR,
   STERAKS_GAGE,
+  BLADE_OF_THE_RUINED_KING,
+  BLOOD_MONEY,
+  BONDS_OF_STRENGTH,
+  CORINA_VERAZA,
+  EMINENT_BENEFACTOR,
+  GUARDS,
+  HONEST_BROKER,
+  RENATA_GLASC_INDUSTRIALIST,
+  ROYAL_GUARD,
+  SACRED_SHEARS,
+  SANDSHIFTER,
+  TROVE_GOLEM,
+  TRUSTY_RAMHOUND,
+  UNDERTITAN,
+  VANGUARD_ARMORY,
+  XIN_ZHAO_VIGILANT,
 ];
