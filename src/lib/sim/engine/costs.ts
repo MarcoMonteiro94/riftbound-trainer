@@ -33,6 +33,8 @@ import type { Draft } from "immer";
 import { killUnits, isOnBoard } from "./damage";
 import type { CostDiscount, CostModifierFields, PoolCostExpr } from "./dsl/effect-ops";
 import type { CostExpr } from "./dsl/cost";
+import type { FixedAmount } from "./dsl/amount";
+import { evaluateAmount, type EvalContext } from "./dsl/evaluate";
 import type { CostPayer, ExecutorFrame, StepEnv } from "./dsl/interpreter";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EngineRules } from "./chain";
@@ -40,16 +42,17 @@ import type { CostHook } from "./finalize";
 import { keywordValue } from "./keywords";
 import { mightForReference, type EffectProvider } from "./layers";
 import { keywordCostEffects } from "./optional-keywords";
-import type {
-  CardDefinitionMap,
-  CardInstanceId,
-  ChainItem,
-  ContinuousEffect,
-  Cost,
-  GameEvent,
-  GameState,
-  PowerSymbol,
-  Seat,
+import {
+  chainItemId,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type ChainItem,
+  type ContinuousEffect,
+  type Cost,
+  type GameEvent,
+  type GameState,
+  type PowerSymbol,
+  type Seat,
 } from "./types";
 
 /* ---------------------------------------------------------------- */
@@ -165,8 +168,42 @@ function removePower(power: readonly PowerSymbol[], count: number): PowerSymbol[
   return power.filter((_, index) => !removed.has(index));
 }
 
+/** A discount with its dynamic amount and minimum already read from the state. */
+interface ResolvedDiscount {
+  readonly effect: CostEffect;
+  readonly amount: number;
+  readonly min?: number;
+  readonly component?: "energy" | "power";
+}
+
+/** Evaluates a fixed/dynamic cost amount with the effect's controller as "you". */
+function costAmountOf(
+  state: GameState,
+  effect: CostEffect,
+  amount: FixedAmount,
+  context: CostContext,
+): number {
+  if (typeof amount === "number") return amount;
+  const sourceController = state.cards[effect.sourceId]?.controller;
+  const targetController =
+    effect.target === "p1" || effect.target === "p2"
+      ? (effect.target as Seat)
+      : state.cards[effect.target]?.controller;
+  const controller = sourceController ?? targetController ?? "p1";
+  const ctx: EvalContext = {
+    defs: context.defs,
+    rules: { effectProviders: context.providers ?? EFFECT_PROVIDERS },
+    source: effect.sourceId,
+    controller,
+    bindings: {},
+  };
+  const value = evaluateAmount(state, amount, ctx);
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.floor(value));
+}
+
 /** What a discount leaves of `value`: never below its minimum, never more than before (356.4.e). */
-function discounted(value: number, discount: CostDiscount): number {
+function discounted(value: number, discount: ResolvedDiscount): number {
   return Math.min(value, Math.max(discount.min ?? 0, value - discount.amount));
 }
 
@@ -185,13 +222,13 @@ function permutations<T>(items: readonly T[]): T[][] {
  * with a minimum first, in the order that leaves the least (356.4.e: the
  * player chooses), then the others in timestamp order (they commute).
  */
-function bestOrder(value: number, discounts: readonly CostEffect[]): CostEffect[] {
-  const limited = discounts.filter((effect) => effect.op.discount!.min !== undefined);
-  const free = discounts.filter((effect) => effect.op.discount!.min === undefined);
-  const run = (order: readonly CostEffect[]) =>
-    order.reduce((left, effect) => discounted(left, effect.op.discount!), value);
+function bestOrder(value: number, discounts: readonly ResolvedDiscount[]): ResolvedDiscount[] {
+  const limited = discounts.filter((discount) => discount.min !== undefined);
+  const free = discounts.filter((discount) => discount.min === undefined);
+  const run = (order: readonly ResolvedDiscount[]) =>
+    order.reduce((left, discount) => discounted(left, discount), value);
   // Highest minimum first is a good order; with few discounts, every order is tried.
-  let best = [...limited].sort((a, b) => b.op.discount!.min! - a.op.discount!.min!);
+  let best = [...limited].sort((a, b) => b.min! - a.min!);
   if (limited.length <= 6) {
     for (const order of permutations(limited)) {
       if (run([...order, ...free]) < run([...best, ...free])) best = order;
@@ -270,32 +307,48 @@ export function applyIncreases(work: Work, effects: readonly CostEffect[]): void
 }
 
 /** 356.4: the discounts of a component (356.4.c), then the ones of the total (356.4.d). */
-export function applyDiscounts(work: Work, effects: readonly CostEffect[]): void {
+export function applyDiscounts(
+  state: GameState,
+  work: Work,
+  effects: readonly CostEffect[],
+  context: CostContext,
+): void {
   const discounts = effects.filter((effect) => discountOf(effect.op) !== undefined);
-  // The shorthand becomes a plain discount, so `bestOrder` reads `op.discount`.
+  // The shorthand becomes a plain discount, so the resolver reads `op.discount`.
   const normal = discounts.map((effect): CostEffect => ({
     ...effect,
     op: { ...effect.op, discount: discountOf(effect.op)! },
   }));
-  const component = normal.filter((effect) => effect.op.discount!.component !== undefined);
-  const total = normal.filter((effect) => effect.op.discount!.component === undefined);
+  const resolved = normal.map((effect): ResolvedDiscount => {
+    const discount = effect.op.discount!;
+    const min =
+      discount.min === undefined ? undefined : costAmountOf(state, effect, discount.min, context);
+    return {
+      effect,
+      amount: costAmountOf(state, effect, discount.amount, context),
+      ...(min === undefined ? {} : { min }),
+      ...(discount.component === undefined ? {} : { component: discount.component }),
+    };
+  });
+  const component = resolved.filter((discount) => discount.component !== undefined);
+  const total = resolved.filter((discount) => discount.component === undefined);
   for (const [group, rule] of [
     [component, "356.4.c"],
     [total, "356.4.d"],
   ] as const) {
-    const power = group.filter((effect) => effect.op.discount!.component === "power");
-    const energy = group.filter((effect) => effect.op.discount!.component !== "power");
-    for (const effect of bestOrder(work.cost.energy, energy)) {
-      const after = { ...work.cost, energy: discounted(work.cost.energy, effect.op.discount!) };
-      apply(work, after, "discount", rule, effect.sourceId, effect.id);
+    const power = group.filter((discount) => discount.component === "power");
+    const energy = group.filter((discount) => discount.component !== "power");
+    for (const discount of bestOrder(work.cost.energy, energy)) {
+      const after = { ...work.cost, energy: discounted(work.cost.energy, discount) };
+      apply(work, after, "discount", rule, discount.effect.sourceId, discount.effect.id);
     }
-    for (const effect of bestOrder(work.cost.power.length, power)) {
-      const left = discounted(work.cost.power.length, effect.op.discount!);
+    for (const discount of bestOrder(work.cost.power.length, power)) {
+      const left = discounted(work.cost.power.length, discount);
       const after = {
         ...work.cost,
         power: removePower(work.cost.power, work.cost.power.length - left),
       };
-      apply(work, after, "discount", rule, effect.sourceId, effect.id);
+      apply(work, after, "discount", rule, discount.effect.sourceId, discount.effect.id);
     }
   }
 }
@@ -352,7 +405,14 @@ export function costEffectsFor(
   item: ChainItem,
   effects: readonly ContinuousEffect[],
 ): CostEffect[] {
-  const scope = item.abilityId?.startsWith("kw:equip:") ? "equip" : undefined;
+  const scope =
+    item.kind === "ability"
+      ? item.abilityId?.startsWith("kw:equip:")
+        ? "equip"
+        : item.origin === "triggered"
+          ? undefined
+          : "activated"
+      : undefined;
   if (item.kind !== "card" && scope === undefined) return [];
   return effects
     .filter(
@@ -401,7 +461,7 @@ export function totalCost(
   }
   applyAdditionalCosts(work, mine, choices.optionalPaid ?? [], deflectCosts(state, item, context));
   applyIncreases(work, mine);
-  applyDiscounts(work, mine);
+  applyDiscounts(state, work, mine, context);
   applyTotalModifications(work, mine);
   // 356.6.
   return {
@@ -409,6 +469,42 @@ export function totalCost(
     power: [...work.cost.power],
     modifiers: work.modifiers,
   };
+}
+
+/**
+ * 403: the total cost `seat` would pay to activate `abilityId` of `sourceId`
+ * now, from `baseCost` through the active cost modifiers (`totalCost`).
+ * `legalIntents` prices its activation candidates with it.
+ */
+export function prospectiveAbilityCost(
+  state: GameState,
+  seat: Seat,
+  sourceId: CardInstanceId,
+  abilityId: string,
+  baseCost: Cost,
+  defs: CardDefinitionMap,
+  rules: Pick<EngineRules, "effectProviders">,
+): Cost {
+  const item: ChainItem = {
+    id: chainItemId("prospective"),
+    kind: "ability",
+    controller: seat,
+    status: "pending",
+    sourceId,
+    abilityId,
+    payload: { type: "playAbility" },
+  };
+  const total = totalCost(
+    state,
+    item,
+    { baseCost },
+    activeEffects(state, defs, rules.effectProviders),
+    {
+      defs,
+      providers: rules.effectProviders,
+    },
+  );
+  return { energy: total.energy, power: [...total.power] };
 }
 
 /**

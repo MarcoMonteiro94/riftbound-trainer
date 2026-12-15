@@ -43,7 +43,7 @@ Núcleo
 Turno, chain e combate
 
 - `turn.ts`: máquina de estados do turno; `cleanup.ts`: Cleanups e Tasks; `extra-turns.ts`: fila de Additional Turns (734–738), lida pelo `turnStart` e por `turnWindowEnd`.
-- `chain.ts`, `play.ts`, `costs.ts`, `payment.ts`, `finalize.ts`: Chain/Priority, jogar cartas, custos e pagamento.
+- `chain.ts`, `play.ts`, `costs.ts`, `card-cost.ts`, `payment.ts`, `finalize.ts`: Chain/Priority, jogar cartas, custos (modificadores dinâmicos e custo impresso `costOfCard`), pagamento e finalização.
 - `play-from.ts`: jogar do Trash/Banishment (420.1.a): Flow (829: custo do Flow, `playedVia: "flow"`, o spell é banido ao sair da chain por `chainExitZone` em `chain.ts`, inclusive se Countered) e `permission.fromZone` (366.1: "play me from your trash for [X]", `playedVia: "permission"`); `playSourceOf` é lido por `play.ts` e `legal-intents.ts`.
 - `hide.ts`: Hide e Hidden (811): paga [A] e põe a carta na Facedown Zone; jogar dela (ignorando o custo base) é do `playCard`.
 - `optional-keywords.ts`: Accelerate, Repeat e Show Off (escolha yesNo no passo 2, custo adicional opcional, entrada pronta, nova execução, binding `showedOff`).
