@@ -1305,7 +1305,9 @@
   }
 }
 
-/* Short landscape screens: compact cards; hit targets stay 44px in play.module. */
+/* Short landscape screens: one wide board, compact hand, no right rail.
+   Hit targets stay 44px in play.module. Legend/Champion show art only (the
+   name is in the preview and the accessible name). */
 @media (max-height: 500px) {
   .player {
     position: relative;
@@ -1316,6 +1318,30 @@
   .cornerSide:last-child {
     flex-direction: row;
     align-items: stretch;
+  }
+  .handOpponent {
+    display: none;
+  }
+  .table .fan > .cardSlot + .cardSlot {
+    margin-left: calc(var(--thand-w) * -0.25);
+  }
+  .cornerZone {
+    width: var(--touch-min);
+  }
+  .cornerZone .card {
+    margin-inline: auto;
+  }
+  .areaLegend .cardName,
+  .areaChampion .cardName,
+  .areaLegend .cardKeywords,
+  .areaChampion .cardKeywords,
+  .areaLegend .cardTop,
+  .areaChampion .cardTop,
+  .areaLegend .cardBottom,
+  .areaChampion .cardBottom,
+  .areaLegend .cardFx,
+  .areaChampion .cardFx {
+    display: none;
   }
   .bfSide {
     display: flex;
@@ -1337,15 +1363,15 @@
     width: min(70%, calc(var(--bf-h) * 7 / 5));
   }
   .table {
-    --tcard-w: clamp(32px, 5.2dvh, 42px);
+    --tcard-w: clamp(30px, 5.2dvh, 38px);
     --tcard-h: calc(var(--tcard-w) * 7 / 5);
-    --thand-w: clamp(32px, 5.6dvh, 42px);
+    --thand-w: clamp(52px, 9dvh, 64px);
     --thand-h: calc(var(--thand-w) * 7 / 5);
     --back-w: 20px;
     --back-h: 28px;
     --rune-w: 20px;
     --rune-h: 28px;
-    --bf-h: 46px;
+    --bf-h: clamp(48px, 15dvh, 70px);
   }
   .zoneLabel {
     position: absolute;

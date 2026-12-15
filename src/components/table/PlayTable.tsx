@@ -25,7 +25,7 @@ import {
   useMatchController,
   useView,
 } from "@/lib/sim/client/react";
-import { useCardPreview } from "@/components/cards";
+import { useCardPreview, type PreviewCard } from "@/components/cards";
 import { previewOf } from "./Card";
 import { PlayContext } from "./play-interaction";
 import { CardDetail } from "./help/CardDetail";
@@ -43,6 +43,8 @@ export interface PlayTableProps {
    * and Main Deck show. Plays still use `seat`'s projection.
    */
   readonly reveal?: boolean;
+  /** The selected card for the desktop rail preview, or null. */
+  readonly onSelectedPreview?: (card: PreviewCard | null) => void;
 }
 
 function findCard(table: TableView, id: string): CardView | null {
@@ -70,7 +72,7 @@ function findCard(table: TableView, id: string): CardView | null {
 }
 
 /** Interaction layer over the read-only table; only the driver commits a play. */
-export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
+export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTableProps = {}) {
   const controller = useMatchController();
   const rootRef = useRef<HTMLDivElement>(null);
   const { defs, rules } = controller;
@@ -294,6 +296,16 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     clickToOpen: true,
     hover: false,
   });
+  const selectedCardRef = useRef(selectedCard);
+  const selectedId = selectedCard?.id ?? null;
+  useEffect(() => {
+    selectedCardRef.current = selectedCard;
+  });
+  useEffect(() => {
+    if (!onSelectedPreview) return;
+    const card = selectedCardRef.current;
+    onSelectedPreview(card === null ? null : previewOf(card));
+  }, [selectedId, onSelectedPreview]);
   const noLocation =
     selected !== null && playIntentFor(intents, cardInstanceId(selected)) !== undefined;
   const onlyLocation = selected ? legalLocationsFor(intents, cardInstanceId(selected)) : [];

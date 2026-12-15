@@ -88,6 +88,37 @@ async function boardMetrics(page: Page) {
         );
       }
     }
+    const outOfBounds: string[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>("*")) {
+      let node: HTMLElement | null = el;
+      let hidden = false;
+      while (node !== null && node !== root.parentElement) {
+        const style = getComputedStyle(node);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          Number(style.opacity) === 0 ||
+          style.clipPath.includes("inset(50%)")
+        ) {
+          hidden = true;
+          break;
+        }
+        node = node.parentElement;
+      }
+      if (hidden) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 1 || rect.height <= 1) continue;
+      if (
+        rect.left < -1 ||
+        rect.top < -1 ||
+        rect.right > window.innerWidth + 1 ||
+        rect.bottom > window.innerHeight + 1
+      ) {
+        outOfBounds.push(
+          `${el.tagName}.${String(el.className).slice(0, 36)} (${Math.round(rect.left)},${Math.round(rect.top)} ${Math.round(rect.width)}x${Math.round(rect.height)})`,
+        );
+      }
+    }
     const hand = root.querySelector<HTMLElement>('[data-area="hand"] ul');
     const handScroll = hand === null ? null : { sw: hand.scrollWidth, cw: hand.clientWidth };
     const battlefields = [...root.querySelectorAll<HTMLElement>('[data-area="battlefield"]')].map(
@@ -111,6 +142,7 @@ async function boardMetrics(page: Page) {
       innerHeight: window.innerHeight,
       innerWidth: window.innerWidth,
       scrollableZones,
+      outOfBounds,
       handScroll,
       battlefields,
     };
@@ -145,6 +177,9 @@ test("zero scroll and no scrollable board zone in every viewport and match state
         metrics.innerWidth,
       );
       expect(metrics.scrollableZones, `${label}: scrollable board zone`).toEqual([]);
+      expect(metrics.outOfBounds, `${label}: visible board element outside the viewport`).toEqual(
+        [],
+      );
       if (metrics.handScroll !== null) {
         expect(
           metrics.handScroll.sw,
@@ -208,7 +243,7 @@ test("mobile portrait: the hand is a fixed overlapping band, actions stay reacha
   }
 });
 
-test("landscape phone: its own layout keeps the hand beside a narrow rail", async ({
+test("landscape phone: its own layout keeps a full-width board, compact actions bar and legible hand fan", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "viewport pass");
@@ -216,16 +251,37 @@ test("landscape phone: its own layout keeps the hand beside a narrow rail", asyn
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
   const hand = (await page.locator('[data-area="hand"]').boundingBox())!;
-  const panel = (await page.locator('[data-area="panel"]').boundingBox())!;
-  expect(hand.x + hand.width).toBeLessThanOrEqual(panel.x + 1);
+  expect(hand.x).toBeGreaterThanOrEqual(0);
+  expect(hand.x + hand.width).toBeLessThanOrEqual(845);
   expect(hand.y + hand.height).toBeLessThanOrEqual(391);
-  expect(panel.width).toBeLessThan(260);
+  const chainBar = (await page.getByRole("region", { name: "Chain", exact: true }).boundingBox())!;
+  expect(chainBar.height).toBeLessThanOrEqual(52);
+  expect(chainBar.width).toBeGreaterThan(700);
+  expect(hand.y + hand.height).toBeLessThanOrEqual(chainBar.y + 1);
+  await expect(page.locator('[aria-label="Selected card"]')).toBeHidden();
+  await expect(page.locator('[aria-label="Recent activity"]')).toBeHidden();
   const battlefields = await page.locator('[data-area="battlefield"]').all();
   expect(battlefields).toHaveLength(2);
   for (const battlefield of battlefields) {
     const box = (await battlefield.boundingBox())!;
     expect(box.width).toBeGreaterThan(200);
   }
+  // Landscape hand keeps art and names, overlapping in a fan.
+  const handCards = page.locator('[data-area="hand"] [role="img"]');
+  expect(await handCards.count()).toBeGreaterThan(1);
+  for (const index of [0, 1]) {
+    const card = handCards.nth(index);
+    await expect(card.getByTestId("card-art-frame")).toBeVisible();
+    await expect(card.locator('[class*="cardName"]')).not.toBeEmpty();
+  }
+  const firstBox = (await handCards.nth(0).boundingBox())!;
+  const secondBox = (await handCards.nth(1).boundingBox())!;
+  expect(secondBox.x).toBeLessThan(firstBox.x + firstBox.width);
+  // Legend and Champion in landscape show art only; the name lives in the preview.
+  await expect(page.locator('[aria-label="Your Legend"] [class*="cardName"]').first()).toBeHidden();
+  await expect(
+    page.locator('[aria-label="Your Champion Zone"] [class*="cardName"]').first(),
+  ).toBeHidden();
 });
 
 test("runes show the real rune card art, ready/exhausted state and the Rune Deck art", async ({
@@ -271,4 +327,26 @@ test("battlefields show name, controller, status and landscape art, and open the
     await page.getByRole("button", { name: "Close preview" }).click();
     await expect(page.getByTestId("card-preview")).toHaveCount(0);
   }
+});
+
+test("desktop rail shows the selected card preview and recent activity", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop rail");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const activity = page.getByRole("region", { name: "Recent activity" });
+  await expect(activity).toBeVisible();
+  await expect(activity).toContainText("You drew");
+  await page.getByRole("button", { name: /^Select Incinerate/ }).click();
+  const selected = page.getByRole("region", { name: "Selected card" });
+  await expect(selected).toBeVisible();
+  await expect(selected).toContainText("Incinerate");
+  await expect(selected.getByTestId("card-art-frame")).toBeVisible();
+  const panel = (await page.locator('[data-area="panel"]').boundingBox())!;
+  const box = (await selected.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height + 1);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(selected).toBeHidden();
 });

@@ -19,10 +19,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
+import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import type { BotLevel } from "@/lib/sim/ai";
 import { BotStatus } from "./bot-status";
-import { TurnLog, type LogCardRef } from "./turn-log";
+import { TurnLog, useLoggedActions, type LogCardRef } from "./turn-log";
 import { LogToast } from "./log-toast";
 import { MatchNotice, useMatchFeedback } from "./match-feedback";
 import { HighlightContext } from "@/components/table/highlight";
@@ -185,6 +186,7 @@ export function MatchTable({
   // "Setup"; on desktop they stay at the top of the panel (#272).
   const [setupOpen, setSetupOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedPreview, setSelectedPreview] = useState<PreviewCard | null>(null);
   if (finished && menuOpen) setMenuOpen(false);
   // A live match (mulligan included) is worth protecting: destructive actions
   // ask inline before remounting or leaving (#273).
@@ -343,11 +345,47 @@ export function MatchTable({
           <PickProvider seat={seat}>
             <div className={styles.body}>
               <div className={styles.field} data-area="field">
-                {finished ? null : <PlayTable seat={seat} reveal={prefs.reveal} />}
+                {finished ? null : (
+                  <PlayTable
+                    seat={seat}
+                    reveal={prefs.reveal}
+                    onSelectedPreview={setSelectedPreview}
+                  />
+                )}
               </div>
               <aside className={styles.panel} aria-label="Match panel" data-area="panel">
                 <ChainPanel key={seat} seat={seat} defs={defs} />
                 <DecisionSection seat={seat} />
+                {selectedPreview !== null && !finished ? (
+                  <section
+                    className={`${styles.panelSection} ${styles.railPreview}`}
+                    aria-label="Selected card"
+                  >
+                    <h2 className={styles.panelTitle}>Selected card</h2>
+                    <div className={styles.railPreviewBody}>
+                      <div className={styles.railPreviewArt}>
+                        <CardImage
+                          src={selectedPreview.imageUrl}
+                          sizes="120px"
+                          landscape={selectedPreview.landscape}
+                          fallback={
+                            <span className={styles.railPreviewFallback}>
+                              {selectedPreview.name}
+                            </span>
+                          }
+                        />
+                      </div>
+                      <div className={styles.railPreviewText}>
+                        <strong>{selectedPreview.name}</strong>
+                        {selectedPreview.typeLine ? <span>{selectedPreview.typeLine}</span> : null}
+                        {selectedPreview.rulesText.length > 0 ? (
+                          <RulesText lines={selectedPreview.rulesText} />
+                        ) : null}
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+                <RailActivity viewer={seat} onOpenLog={() => setLogOpen(true)} />
                 {modalDecision ? (
                   <div className={styles.modalSetup} data-testid="setup-section">
                     {setupButton}
@@ -498,6 +536,49 @@ function AbandonConfirmation({
         </button>
       </div>
     </div>
+  );
+}
+
+function RailActivity({
+  viewer,
+  onOpenLog,
+}: {
+  readonly viewer: Seat;
+  readonly onOpenLog: () => void;
+}) {
+  const actions = useLoggedActions(viewer);
+  const lines = useMemo(
+    () =>
+      actions
+        .flatMap((action) => action.lines)
+        .filter((line) => !line.minor)
+        .slice(-4)
+        .reverse(),
+    [actions],
+  );
+  return (
+    <section
+      className={`${styles.panelSection} ${styles.activitySection}`}
+      aria-label="Recent activity"
+    >
+      <div className={styles.railHead}>
+        <h2 className={styles.panelTitle}>Recent activity</h2>
+        <button type="button" className={styles.railButton} onClick={onOpenLog}>
+          Open log
+        </button>
+      </div>
+      {lines.length === 0 ? (
+        <p className={styles.railMuted}>No events yet.</p>
+      ) : (
+        <ol className={styles.activityList}>
+          {lines.map((line, index) => (
+            <li key={`${index}-${line.text}`} className={styles.activityLine}>
+              {line.text}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
