@@ -96,7 +96,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 
 ## App e componentes
 
-- `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`, `src/app/tokens.css`: home, layout raiz, tokens da Proposta C (Archivo/Barlow/JetBrains Mono) e regras de interação.
+- `src/app/page.tsx`, `src/app/landing-model.ts`, `src/app/layout.tsx`, `src/app/globals.css`, `src/app/tokens.css`: landing (`/`) com dados reais do catálogo/starters (destaque rotativo determinístico por dia UTC, procura que vai à rota de cartas com o termo em `q`), layout raiz, tokens da Proposta C (Archivo/Barlow/JetBrains Mono) e regras de interação.
 - `src/app/primitives.css`: primitivas globais da Proposta C (botões, chips, domain badges, panel, card tile, inputs/selects, filter bar); tokens apenas.
 - `src/app/login/`: ecrã /login full-bleed (sem shell) com arte de cartas reais e formulário; `login-validation.ts` valida os campos e `login-screen.tsx` mostra o aviso honesto de que contas ainda não estão ligadas, com CTA para /play.
 - `src/components/shell/`: shell global (`SiteShell.tsx`, `ThemeToggle.tsx`, `nav.ts`, `theme.ts`): sidebar fixa 232px + topbar 54px, footer, tab bar mobile de 5 itens com Play elevado, tema persistido; fora das rotas de prática (focus mode), login e previews.
