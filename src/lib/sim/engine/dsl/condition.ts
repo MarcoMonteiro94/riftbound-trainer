@@ -14,6 +14,19 @@ export type Whose = "you" | "opponent";
 export type PlayerExpr =
   Whose | { readonly ownerOf: BoundRef } | { readonly boundPlayer: BoundRef } | "eventPlayer";
 
+/**
+ * Who makes a choice: any relative player expression, or `"each"` so every
+ * seat chooses in turn (in the explicit order `order`).
+ */
+export type ChooserExpr = PlayerExpr | "each";
+
+/**
+ * The order players act when an effect makes each of them choose or act:
+ * the Turn Player first (default), the effect's actor first, or the actor's
+ * opponent first ("Starting with the next player").
+ */
+export type SeatOrder = "turnPlayer" | "actor" | "opponent";
+
 export type Condition =
   | { readonly kind: "all"; readonly conditions: readonly Condition[] }
   | { readonly kind: "any"; readonly conditions: readonly Condition[] }
@@ -76,6 +89,8 @@ export type Condition =
   | { readonly kind: "xp"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A previous step bound `name` to something non-empty / non-zero. */
   | { readonly kind: "bound"; readonly bound: string }
+  /** A previous step bound `name` to exactly `value` (a chosen option, a number). */
+  | { readonly kind: "boundIs"; readonly bound: string; readonly value: string | number }
   /**
    * "If this kills it" (#148): the `deal` that wrote `bound` in its `bindLethal`
    * dealt lethal damage (142.4.b) to some unit. Read at the moment of the

@@ -49,14 +49,16 @@ import {
 } from "../types";
 import type { Amount } from "./amount";
 import type { Ability } from "./ability";
-import type { Condition } from "./condition";
+import type { ChooserExpr, Condition, PlayerExpr, SeatOrder } from "./condition";
 import {
+  chooserSeats,
   evaluateAmount,
   evaluateCondition,
   matchesFilter,
   mightOfObject,
   objectsMatching,
   isUntargetable,
+  seatOfPlayer,
   type EvalContext,
 } from "./evaluate";
 import type { ObjectFilter } from "./filter";
@@ -83,6 +85,30 @@ export interface ChooseStep {
    * at most this amount (read when the choice is made).
    */
   readonly maxTotalMight?: Amount;
+  /**
+   * `"resolution"`: the choice is made while resolving, not as a target when
+   * the spell or ability is played ("Each player chooses a unit they
+   * control", "Each player kills one of their gear"). Without it the targets
+   * are chosen while playing/finalizing (355.6–355.14).
+   */
+  readonly when?: "resolution";
+  /** Who makes a resolution choice: relative player or `"each"` (all seats in order). */
+  readonly chooser?: ChooserExpr;
+  /** Explicit seat order when `chooser` is `"each"` (default: Turn Player first). */
+  readonly order?: SeatOrder;
+}
+
+/**
+ * A resolution-time choice between options named by the script (not objects):
+ * "Each other player chooses Cards or Runes". The chosen option binds as a
+ * string, read by `{ boundIs }`.
+ */
+export interface ChooseOptionStep {
+  readonly kind: "chooseOption";
+  readonly options: readonly string[];
+  /** Who chooses (relative to the effect's controller); the acting seat by default. */
+  readonly chooser?: PlayerExpr;
+  readonly bind: string;
 }
 
 /**
@@ -105,6 +131,7 @@ export type TargetSpec = ChooseStep | SplitStep;
 declare module "./step" {
   interface StepKinds {
     choose: ChooseStep;
+    chooseOption: ChooseOptionStep;
     split: SplitStep;
   }
 }
@@ -134,6 +161,9 @@ export function targetSpecsOf(
   const walk = (step: Step): void => {
     switch (step.kind) {
       case "choose":
+        if (step.when === "resolution") return;
+        if (accept === undefined || accept(step)) out.push(step);
+        return;
       case "split":
         if (accept === undefined || accept(step)) out.push(step);
         return;
@@ -680,16 +710,102 @@ export function revalidateTargets(
   return { ...frame, targets, invalid: [...invalid] };
 }
 
+const chosenIds = (value: DecisionValue): CardInstanceId[] =>
+  Array.isArray(value) ? value.map((id) => cardInstanceId(String(id))) : [];
+
 /** The targets `step` is left with as it resolves (already revalidated). */
 function chosenTargets(step: TargetSpec, env: StepEnv): CardInstanceId[] {
   return [...(env.frame.targets[step.bind] ?? [])];
 }
 
-/** At resolution, `choose` binds its legal targets; nothing left is not done. */
+/** Bounds of a resolution choice among `available` options (355.13). */
+function resolutionBounds(count: TargetCount, available: number): { min: number; max: number } {
+  if (count === "anyNumber") return { min: 0, max: available };
+  if ("upTo" in count) return { min: 0, max: Math.min(count.upTo, available) };
+  const exact = Math.min(count.exact, available);
+  return { min: exact, max: exact };
+}
+
+interface ResolutionChoiceMemo {
+  readonly seats: readonly Seat[];
+  readonly at: number;
+  readonly chosen: readonly CardInstanceId[];
+}
+
+/**
+ * Ask each seat in `seats` (from `at` on) to choose objects matching `step`'s
+ * filter, with the filter read relative to that seat ("a gear they control").
+ * A seat with no option skips the choice; the choices add up in seat order.
+ */
+function resolutionChoice(
+  draft: Draft<GameState>,
+  step: ChooseStep,
+  env: StepEnv,
+  seats: readonly Seat[],
+  at: number,
+  chosen: readonly CardInstanceId[],
+): StepOutcome {
+  const state = draft as GameState;
+  for (let i = at; i < seats.length; i += 1) {
+    const seat = seats[i]!;
+    const evalCtx: EvalContext = { ...env.evalCtx, controller: seat };
+    const options = objectsMatching(state, step.filter, evalCtx, { targeting: true });
+    if (options.length === 0) continue;
+    const { min, max } = resolutionBounds(step.count, options.length);
+    if (max === 0) continue;
+    return {
+      ask: { kind: "chooseObjects", options, min, max },
+      seat,
+      memo: { seats, at: i + 1, chosen } as unknown as DecisionValue,
+    };
+  }
+  const unique = [...new Set(chosen)];
+  return { did: unique.length > 0, value: unique };
+}
+
+/** At resolution, `choose` binds its legal targets; a resolution choice asks now. */
 const chooseHandler: StepHandler<ChooseStep> = {
-  run: (_draft, step, env): StepOutcome => {
+  run: (draft, step, env): StepOutcome => {
+    if (step.when === "resolution") {
+      const seats = chooserSeats(
+        draft as GameState,
+        env.evalCtx,
+        step.chooser,
+        step.order,
+        env.ctx.events,
+      );
+      return resolutionChoice(draft, step, env, seats, 0, []);
+    }
     const targets = chosenTargets(step, env);
     return { did: targets.length > 0, value: targets };
+  },
+  resume: (draft, step, answer, env, memo): StepOutcome => {
+    if (step.when !== "resolution") {
+      throw new InternalEngineError("A target choice does not ask while resolving");
+    }
+    const saved = memo as unknown as ResolutionChoiceMemo;
+    if (typeof saved !== "object" || saved === null || !Array.isArray(saved.seats)) {
+      throw new InternalEngineError("Malformed resolution choice memo");
+    }
+    const chosen = [...saved.chosen, ...chosenIds(answer)];
+    return resolutionChoice(draft, step, env, saved.seats, saved.at, chosen);
+  },
+};
+
+/** `chooseOption`: binds the chosen option string (a resolution-time choice). */
+const chooseOptionHandler: StepHandler<ChooseOptionStep> = {
+  run: (draft, step, env): StepOutcome => {
+    const seat =
+      step.chooser === undefined
+        ? env.frame.controller
+        : seatOfPlayer(draft as GameState, env.evalCtx, step.chooser, env.ctx.events);
+    return { ask: { kind: "chooseOption", options: step.options }, seat };
+  },
+  resume: (_draft, _step, answer): StepOutcome => {
+    if (typeof answer !== "string") {
+      throw new InternalEngineError("chooseOption answers an option string");
+    }
+    return { did: true, value: answer };
   },
 };
 
@@ -731,5 +847,6 @@ const splitHandler: StepHandler<SplitStep> = {
 /** The built-in handlers of the target steps. */
 export const TARGET_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   choose: chooseHandler as StepHandler,
+  chooseOption: chooseOptionHandler as StepHandler,
   split: splitHandler as StepHandler,
 });

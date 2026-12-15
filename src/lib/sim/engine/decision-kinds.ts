@@ -21,6 +21,8 @@
  *   `"Top"` or `"Bottom"`.
  * - `chooseCostComponent`: choose which component an "either" cost discount
  *   reduces (`"Energy"` or `"Power"`, 356.4.c).
+ * - `chooseOption { options }`: choose one labelled option at resolution
+ *   ("Each other player chooses Cards or Runes"); the answer is its label.
  *
  * The options of a decision are the things chosen among (object ids, modes,
  * items, numbers, targets); the kind's other parameters (`min`, `max`,
@@ -568,6 +570,21 @@ export const chooseTopOrBottom: DecisionKind<"Top" | "Bottom"> = Object.freeze<
 });
 
 /* ---------------------------------------------------------------- */
+/*  chooseOption (355.7)                                            */
+/* ---------------------------------------------------------------- */
+
+/** Choose one labelled option at resolution; the answer is the option's label. */
+export const chooseOption: DecisionKind<string> = Object.freeze<DecisionKind<string>>({
+  answerSchema: z.string(),
+  validate: (decision) => {
+    stringOptions(decision);
+  },
+  isLegal: (_state, decision, answer) => decision.options.includes(answer),
+  candidates: (_state, decision) => stringOptions(decision),
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
 /*  chooseLocation (421)                                            */
 /* ---------------------------------------------------------------- */
 
@@ -623,6 +640,7 @@ export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.
   chooseCostComponent: chooseCostComponent as DecisionKind,
   choosePlayer: choosePlayer as DecisionKind,
   chooseTopOrBottom: chooseTopOrBottom as DecisionKind,
+  chooseOption: chooseOption as DecisionKind,
 });
 
 /** A request of one of the F3 kinds, as the DSL executor makes it. */
@@ -676,7 +694,8 @@ export type DecisionRequest =
   | { readonly kind: "chooseLocation"; readonly options: readonly string[] }
   | { readonly kind: "chooseCostComponent" }
   | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] }
-  | { readonly kind: "chooseTopOrBottom" };
+  | { readonly kind: "chooseTopOrBottom" }
+  | { readonly kind: "chooseOption"; readonly options: readonly string[] };
 
 function optionsAndParams(request: DecisionRequest): {
   options: DecisionOption[];
@@ -751,6 +770,8 @@ function optionsAndParams(request: DecisionRequest): {
       return { options: [...request.options], params: {} };
     case "chooseTopOrBottom":
       return { options: ["Top", "Bottom"], params: {} };
+    case "chooseOption":
+      return { options: [...request.options], params: {} };
   }
 }
 

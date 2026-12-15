@@ -16,7 +16,7 @@
 
 import type { DelayedAbility } from "./ability";
 import type { Amount } from "./amount";
-import type { Condition } from "./condition";
+import type { Condition, SeatOrder } from "./condition";
 import type { CostExpr } from "./cost";
 
 /** Do each step in order. */
@@ -50,6 +50,19 @@ export interface ChooseModeStep {
    * (`modes.ts`, kept in `GameState.abilityUses`).
    */
   readonly excludeChosenThisTurn?: true;
+}
+
+/**
+ * "Each player …": do `step` once for every seat, one seat after the other,
+ * with that seat as the acting player ("you", friendly/enemy, choices and
+ * costs are read relative to it). Decisions go to the seat acting now; the
+ * explicit `order` keeps the sequence deterministic.
+ */
+export interface EachPlayerStep {
+  readonly kind: "eachPlayer";
+  readonly step: Step;
+  /** Which seat acts first: the Turn Player (default), the actor, or its opponent. */
+  readonly order?: SeatOrder;
 }
 
 /** Do `step` `times` times. */
@@ -124,6 +137,7 @@ export interface StepKinds {
   if: IfStep;
   may: MayStep;
   chooseMode: ChooseModeStep;
+  eachPlayer: EachPlayerStep;
   repeat: RepeatStep;
   payToDo: PayToDoStep;
   ifYouDid: IfYouDidStep;
@@ -141,6 +155,7 @@ export const CONTROL_STEP_KINDS = [
   "if",
   "may",
   "chooseMode",
+  "eachPlayer",
   "repeat",
   "payToDo",
   "ifYouDid",

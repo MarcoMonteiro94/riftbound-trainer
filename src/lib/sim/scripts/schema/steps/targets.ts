@@ -5,7 +5,7 @@ import type { StepKinds, TargetCount } from "@/lib/sim/engine";
 import { amountSchema } from "../amount";
 import { conditionSchema } from "../condition";
 import { objectFilterSchema } from "../filter";
-import { nameSchema } from "../primitives";
+import { chooserExprSchema, nameSchema, playerExprSchema, seatOrderSchema } from "../primitives";
 
 /*
  * Schemas of the target steps (`engine/dsl/targets.ts`, 355.6–355.14). The
@@ -30,7 +30,25 @@ export const chooseStepSchema = z.strictObject({
   condition: z.lazy(() => conditionSchema).optional(),
   /** "… with total Might N or less": a cap on the sum of the chosen units' Might. */
   maxTotalMight: z.lazy(() => amountSchema).optional(),
+  /** `"resolution"`: chosen while resolving instead of a target chosen while playing. */
+  when: z.literal("resolution").optional(),
+  /** Who chooses when `when` is `"resolution"` (relative player or `"each"`). */
+  chooser: chooserExprSchema.optional(),
+  /** Explicit seat order for `chooser: "each"` (default: Turn Player first). */
+  order: seatOrderSchema.optional(),
 }) satisfies z.ZodType<StepKinds["choose"]>;
+
+export const chooseOptionStepSchema = z
+  .strictObject({
+    kind: z.literal("chooseOption"),
+    options: z.array(z.string().min(1)).min(2),
+    chooser: playerExprSchema.optional(),
+    bind: nameSchema,
+  })
+  .refine((step) => new Set(step.options).size === step.options.length, {
+    message: "chooseOption options must be distinct",
+    path: ["options"],
+  }) satisfies z.ZodType<StepKinds["chooseOption"]>;
 
 /** 355.14: at most `total` targets (355.14.c), so `upTo` above it is a mistake. */
 export const splitStepSchema = z
@@ -47,4 +65,8 @@ export const splitStepSchema = z
     path: ["upTo"],
   }) satisfies z.ZodType<StepKinds["split"]>;
 
-export const TARGET_STEP_SCHEMAS = [chooseStepSchema, splitStepSchema] as const;
+export const TARGET_STEP_SCHEMAS = [
+  chooseStepSchema,
+  chooseOptionStepSchema,
+  splitStepSchema,
+] as const;

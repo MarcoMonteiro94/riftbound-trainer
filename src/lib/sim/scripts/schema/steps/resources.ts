@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { StepKinds } from "@/lib/sim/engine";
 
 import { powerSymbolSchema } from "../cost";
-import { boundRefSchema, nameSchema } from "../primitives";
+import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
 
 /*
  * Schema of the Add step (`engine/dsl/steps/resources.ts`, 430). Like the
@@ -13,10 +13,7 @@ import { boundRefSchema, nameSchema } from "../primitives";
 /** A number known when the step runs: fixed or bound ("that much"). */
 const addAmountSchema = z.union([z.number().int().nonnegative(), boundRefSchema]);
 
-const addPlayerSchema = z.union([
-  z.enum(["you", "opponent", "eventPlayer"]),
-  z.strictObject({ ownerOf: boundRefSchema }),
-]);
+const addPlayerSchema = playerExprSchema;
 
 export const addStepSchema = z
   .strictObject({

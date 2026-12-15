@@ -38,6 +38,8 @@ export interface ChoosePlayerStep {
   readonly kind: "choosePlayer";
   /** `opponent` (default), `you`, or `any` (a `choosePlayer` decision between the seats). */
   readonly among?: "opponent" | "you" | "any";
+  /** Who makes the choice when `among` is `any` (relative; the acting seat by default). */
+  readonly chooser?: PlayerExpr;
   readonly bind: string;
 }
 
@@ -79,13 +81,17 @@ const chosenIds = (value: DecisionValue): CardInstanceId[] =>
   Array.isArray(value) ? value.map((id) => cardInstanceId(String(id))) : [];
 
 const choosePlayer: StepHandler<ChoosePlayerStep> = {
-  run: (_draft, step, env) => {
+  run: (draft, step, env) => {
     const controller = env.frame.controller;
     const among = step.among ?? "opponent";
     const options: Seat[] =
       among === "any" ? [...SEATS] : among === "you" ? [controller] : [opponentOf(controller)];
     if (options.length === 1) return { did: true, value: options[0]! };
-    return { ask: { kind: "choosePlayer", options } };
+    const seat =
+      step.chooser === undefined
+        ? undefined
+        : seatOfPlayer(draft as GameState, env.evalCtx, step.chooser, env.ctx.events);
+    return { ask: { kind: "choosePlayer", options }, ...(seat === undefined ? {} : { seat }) };
   },
   resume: (_draft, _step, answer) => {
     if (answer !== "p1" && answer !== "p2") {

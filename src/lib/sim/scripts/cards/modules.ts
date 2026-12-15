@@ -619,6 +619,12 @@ import { ALTAR_OF_MEMORIES } from "./altar-of-memories";
 import { REINFORCE } from "./reinforce";
 import { WILD_CLAW } from "./wild-claw";
 import { VOID_RUSH } from "./void-rush";
+import { ACCEPTABLE_LOSSES } from "./acceptable-losses";
+import { CULL_THE_WEAK } from "./cull-the-weak";
+import { CATACLYSMIC_DUEL } from "./cataclysmic-duel";
+import { INVERT_TIMELINES } from "./invert-timelines";
+import { BEWITCHING_SPIRIT } from "./bewitching-spirit";
+import { PARTY_FAVORS } from "./party-favors";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1234,4 +1240,10 @@ export const CARD_SCRIPT_MODULES = [
   SANDSWEPT_TOMB,
   THRESHOLD_OF_THE_GRAY,
   HEIMERDINGER_INVENTOR,
+  ACCEPTABLE_LOSSES,
+  CULL_THE_WEAK,
+  CATACLYSMIC_DUEL,
+  INVERT_TIMELINES,
+  BEWITCHING_SPIRIT,
+  PARTY_FAVORS,
 ];
