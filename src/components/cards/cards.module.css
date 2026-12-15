@@ -253,3 +253,79 @@
   width: 100%;
   height: 100%;
 }
+
+/* Deck builder catalog variant: art first, compact facts, stable art ratio. */
+.tileGrid {
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  contain-intrinsic-size: auto 280px;
+}
+
+@media (hover: hover) {
+  .tileGrid:hover {
+    border-color: var(--color-primary);
+    border-left-color: var(--color-primary);
+  }
+}
+
+.tileArtWrap {
+  position: relative;
+  min-width: 0;
+}
+
+.tileArtGrid,
+.tileArtGridWide {
+  display: block;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.tileArtGridWide {
+  aspect-ratio: 7 / 5;
+}
+
+.tileCount {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: 2px 6px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: var(--leading-caption);
+}
+
+.tileGrid .tileBody {
+  gap: 6px;
+}
+
+.tileGrid .tileName {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.tileGrid .meta {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.tileGrid .actions {
+  margin-top: 0;
+  padding-top: var(--space-1);
+}

@@ -23,10 +23,23 @@ export interface CardTileProps {
   readonly actions?: ReactNode;
   /** Show the full names of the sets the card was printed in. */
   readonly showSets?: boolean;
+  /** `grid` puts the art first for the deck builder catalog; `row` is the library tile. */
+  readonly variant?: "row" | "grid";
+  /** Copies in the deck, shown as a badge on the grid tile. */
+  readonly count?: number;
+  /** Pointer shortcut: clicking the art adds one copy in the deck builder. */
+  readonly onArtClick?: () => void;
 }
 
 /** One catalog card: name, type, domains, cost, Might, keywords and rules text. */
-export function CardTile({ card, actions, showSets = false }: CardTileProps) {
+export function CardTile({
+  card,
+  actions,
+  showSets = false,
+  variant = "row",
+  count = 0,
+  onArtClick,
+}: CardTileProps) {
   const tone = card.domains[0] ? `var(--color-domain-${card.domains[0]})` : "var(--color-border)";
   const typeLine = [card.supertype && capitalize(card.supertype), TYPE_NAMES[card.type]]
     .filter(Boolean)
@@ -38,21 +51,45 @@ export function CardTile({ card, actions, showSets = false }: CardTileProps) {
     rulesText: card.rulesText,
     landscape: card.type === "battlefield",
   });
+  const grid = variant === "grid";
   return (
     <article
-      className={styles.tile}
+      className={grid ? `${styles.tile} ${styles.tileGrid}` : styles.tile}
       style={{ "--tile-tone": tone } as CSSProperties}
       data-testid="card-tile"
       data-card-name={card.name}
       data-card-type={card.type}
       data-card-domains={card.domains.join(" ")}
     >
-      <CardImage
-        src={card.imageUrl}
-        sizes={card.type === "battlefield" ? "128px" : "96px"}
-        frameClassName={card.type === "battlefield" ? styles.tileArtWide : styles.tileArt}
-        frameProps={bind}
-      />
+      <div className={grid ? styles.tileArtWrap : undefined}>
+        <CardImage
+          src={card.imageUrl}
+          sizes={
+            grid
+              ? card.type === "battlefield"
+                ? "(max-width: 719px) 42vw, 220px"
+                : "(max-width: 719px) 42vw, 220px"
+              : card.type === "battlefield"
+                ? "128px"
+                : "96px"
+          }
+          frameClassName={
+            grid
+              ? card.type === "battlefield"
+                ? styles.tileArtGridWide
+                : styles.tileArtGrid
+              : card.type === "battlefield"
+                ? styles.tileArtWide
+                : styles.tileArt
+          }
+          frameProps={grid && onArtClick ? { ...bind, onClick: onArtClick } : bind}
+        />
+        {grid && count > 0 && (
+          <span className={styles.tileCount} aria-hidden="true">
+            ×{count}
+          </span>
+        )}
+      </div>
       {portal}
       <div className={styles.tileBody}>
         <header className={styles.tileHead}>
@@ -107,7 +144,7 @@ export function CardTile({ card, actions, showSets = false }: CardTileProps) {
             ))}
           </ul>
         )}
-        {card.printedKeywords.length > 0 && (
+        {!grid && card.printedKeywords.length > 0 && (
           <ul className={styles.chips} aria-label="Keywords">
             {card.printedKeywords.map((k) => (
               <li key={`${k.name}${k.value ?? ""}`} className={styles.keyword}>
@@ -116,7 +153,7 @@ export function CardTile({ card, actions, showSets = false }: CardTileProps) {
             ))}
           </ul>
         )}
-        {card.rulesText.length > 0 && <RulesText lines={card.rulesText} />}
+        {!grid && card.rulesText.length > 0 && <RulesText lines={card.rulesText} />}
         {showSets && (
           <p className={styles.sets} data-testid="card-sets">
             {[...new Set(card.prints.map((p) => setName(p.set)))].join(" · ")}

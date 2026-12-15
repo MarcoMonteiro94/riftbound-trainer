@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   addBlockReason,
   addCard,
+  averageEnergyCost,
   candidatesFor,
+  catalogDomains,
   championOptions,
   copiesInMainDeck,
   costCurve,
+  deckBreakdown,
   deckCounts,
   emptyDeckList,
+  filterByDomain,
   findLegend,
   getCardCatalog,
   legendOptions,
@@ -174,5 +178,58 @@ describe("counters, curve and legality", () => {
     expect(curve).toHaveLength(8);
     expect(curve.reduce((a, b) => a + b, 0)).toBe(list.mainDeck.length + 1);
     expect(findLegend(list, catalog)?.name).toBe(annie.legend);
+  });
+});
+
+describe("workspace filters and breakdown", () => {
+  it("filters the catalog by a domain, keeping every card that carries it", () => {
+    const legend = card(annie.legend);
+    const candidates = candidatesFor(catalog, legend, "main");
+    const fury = filterByDomain(candidates, "fury");
+    const chaos = filterByDomain(candidates, "chaos");
+    expect(fury.length).toBeGreaterThan(0);
+    expect(chaos.length).toBeGreaterThan(0);
+    expect(fury.every((c) => c.domains.includes("fury"))).toBe(true);
+    expect(chaos.every((c) => c.domains.includes("chaos"))).toBe(true);
+    expect(filterByDomain(candidates, null)).toEqual(candidates);
+    expect(fury.some((c) => c.name === "Incinerate")).toBe(true);
+    expect(fury.some((c) => c.name === "Gust")).toBe(false);
+  });
+
+  it("offers only the domains of the Legend that have cards, plus Colorless when present", () => {
+    const legend = card(annie.legend);
+    const main = candidatesFor(catalog, legend, "main");
+    expect(catalogDomains(main, legend)).toEqual(["fury", "chaos"]);
+    const colorless = { ...card("Gust"), domains: [] as CatalogCard["domains"] };
+    expect(catalogDomains([...main, colorless], legend)).toEqual(["fury", "chaos", "colorless"]);
+    expect(filterByDomain([...main, colorless], "colorless")).toEqual([colorless]);
+  });
+
+  it("breaks the Main Deck down by type and domain, Chosen Champion included", () => {
+    let list = withAnnie();
+    list = addCard(list, card("Incinerate"), "main", catalog);
+    list = addCard(list, card("Incinerate"), "main", catalog);
+    list = addCard(list, card("Gust"), "main", catalog);
+    const breakdown = deckBreakdown(list, catalog);
+    expect(breakdown.total).toBe(4);
+    expect(breakdown.types).toEqual({ unit: 1, gear: 0, spell: 3 });
+    expect(breakdown.domains).toEqual({
+      fury: 3,
+      calm: 0,
+      mind: 0,
+      body: 0,
+      chaos: 1,
+      order: 0,
+      colorless: 0,
+    });
+  });
+
+  it("computes the average Energy cost of the Main Deck", () => {
+    expect(averageEnergyCost(emptyDeckList(), catalog)).toBeNull();
+    let list = withAnnie();
+    list = addCard(list, card("Incinerate"), "main", catalog);
+    list = addCard(list, card("Gust"), "main", catalog);
+    // Annie - Fiery costs 5; Incinerate 2; Gust 1.
+    expect(averageEnergyCost(list, catalog)).toBeCloseTo(8 / 3, 5);
   });
 });

@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import { act, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getCardCatalog, STARTER_DECKS } from "@/lib/sim/cards";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const replace = vi.fn();
+const push = vi.fn();
+const createDeckAction = vi.fn();
+const updateDeckAction = vi.fn();
+const deleteDeckAction = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push }) }));
+vi.mock("@/app/decks/actions", () => ({
+  createDeckAction: (input: unknown) => createDeckAction(input),
+  updateDeckAction: (input: unknown) => updateDeckAction(input),
+  deleteDeckAction: (id: unknown) => deleteDeckAction(id),
+}));
+
+const { DeckEditor } = await import("@/app/decks/deck-editor");
+
+let root: Root | null = null;
+let host: HTMLElement;
+
+function render(ui: ReactElement) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root!.render(ui));
+}
+
+const byId = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLElement;
+const all = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)];
+const buttonByText = (name: string) =>
+  [...host.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name,
+  ) as HTMLButtonElement | undefined;
+const tile = (name: string) =>
+  host.querySelector(`[data-testid="card-tile"][data-card-name="${name}"]`) as HTMLElement | null;
+const click = (el: HTMLElement | undefined) => {
+  if (!el) throw new Error("element not found");
+  return act(async () => el.click());
+};
+
+function type(el: HTMLInputElement | HTMLSelectElement, value: string) {
+  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!;
+  act(() => {
+    setter.call(el, value);
+    el.dispatchEvent(
+      new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
+    );
+  });
+}
+
+const annie = STARTER_DECKS[0]!;
+const catalog = getCardCatalog();
+
+function chooseLegendAndChampion() {
+  type(byId("legend-select") as HTMLSelectElement, annie.legend);
+  type(byId("champion-select") as HTMLSelectElement, annie.champion);
+}
+
+beforeEach(() => {
+  replace.mockReset();
+  push.mockReset();
+  createDeckAction.mockReset();
+  updateDeckAction.mockReset();
+  deleteDeckAction.mockReset();
+});
+afterEach(() => {
+  act(() => root?.unmount());
+  host.remove();
+  root = null;
+});
+
+describe("DeckEditor workspace", () => {
+  it("starts with an inviting empty catalog and a disabled Save until setup is complete", () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    expect(byId("catalog-empty").textContent).toContain("Choose a Legend");
+    expect(byId("legality").getAttribute("data-legal")).toBe("false");
+    expect(byId("legality-status").textContent).toContain("Draft");
+    expect(buttonByText("Save deck")?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("shows real card art and filters the catalog by domain", async () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    chooseLegendAndChampion();
+    await click(buttonByText("Fury"));
+    expect(byId("domain-filters").querySelector('[aria-pressed="true"]')?.textContent).toContain(
+      "Fury",
+    );
+    const fury = all('[data-testid="card-tile"]');
+    expect(fury.length).toBeGreaterThan(0);
+    for (const el of fury) expect(el.getAttribute("data-card-domains")).toContain("fury");
+    expect(all('[data-testid="card-art"]').length).toBeGreaterThan(0);
+    await click(buttonByText("Chaos"));
+    const chaos = all('[data-testid="card-tile"]');
+    expect(chaos.length).toBeGreaterThan(0);
+    for (const el of chaos) expect(el.getAttribute("data-card-domains")).toContain("chaos");
+    const chaosCount = Number(byId("catalog-count").textContent?.split(" ")[0]);
+    await click(buttonByText("All"));
+    expect(byId("domain-filters").querySelector('[aria-pressed="true"]')?.textContent).toContain(
+      "All",
+    );
+    const allCount = Number(byId("catalog-count").textContent?.split(" ")[0]);
+    expect(allCount).toBeGreaterThan(chaosCount);
+  });
+
+  it("updates counts, curve, breakdown and the domain filter live when adding and removing", async () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    chooseLegendAndChampion();
+    await click(buttonByText("Fury"));
+    await type(host.querySelector('input[type="search"]') as HTMLInputElement, "Incinerate");
+    expect(tile("Incinerate")).not.toBeNull();
+    await click(tile("Incinerate")!.querySelector('[aria-label="Add Incinerate"]') as HTMLElement);
+    await click(tile("Incinerate")!.querySelector('[aria-label="Add Incinerate"]') as HTMLElement);
+    expect(byId("counter-main").textContent).toBe("3/40");
+    const curve = all('[data-testid="curve-bar"]').map((b) => Number(b.dataset.count));
+    expect(curve[2]).toBe(2);
+    expect(byId("breakdown-fury").textContent).toContain("3");
+    expect(byId("breakdown-spell").textContent).toContain("2");
+    expect(byId("breakdown-unit").textContent).toContain("1");
+    await click(
+      tile("Incinerate")!.querySelector('[aria-label="Remove Incinerate"]') as HTMLElement,
+    );
+    expect(byId("counter-main").textContent).toBe("2/40");
+    expect(all('[data-testid="curve-bar"]').map((b) => Number(b.dataset.count))[2]).toBe(1);
+  });
+
+  it("shows validation chips and lets Save respect the existing rules", async () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    chooseLegendAndChampion();
+    await type(
+      host.querySelector('input[placeholder="Name your deck"]') as HTMLInputElement,
+      "Mine",
+    );
+    expect(buttonByText("Save deck")?.getAttribute("aria-disabled")).toBe("false");
+    await type(host.querySelector('input[type="search"]') as HTMLInputElement, "Incinerate");
+    for (let i = 0; i < 4; i++)
+      await click(
+        tile("Incinerate")!.querySelector('[aria-label="Add Incinerate"]') as HTMLElement,
+      );
+    expect(byId("counter-main").textContent).toBe("4/40");
+    expect(byId("legality-status").textContent).toContain("Draft");
+    expect(byId("issues").textContent).toContain("minimum is 40");
+    expect(byId("deck-notice").textContent).toContain("at most 3 copies");
+  });
+
+  it("renders the saved legal deck as legal, with Play in practice and the breakdown", () => {
+    render(
+      <DeckEditor
+        initial={{
+          id: "deck-1",
+          name: "Annie",
+          legend: annie.legend,
+          champion: annie.champion,
+          format: "duel",
+          isLegal: true,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+          list: {
+            ...annie,
+            mainDeck: annie.mainDeck.filter((e) => e.name !== annie.champion),
+          },
+        }}
+        catalog={catalog}
+      />,
+    );
+    expect(byId("legality").getAttribute("data-legal")).toBe("true");
+    expect(byId("legality-status").textContent).toBe("Legal deck");
+    expect(byId("counter-main").textContent).toBe("40/40");
+    expect(byId("counter-runes").textContent).toBe("12/12");
+    expect(byId("counter-battlefields").textContent).toBe("3/3");
+    expect(host.querySelector('a[href^="/practice?p1=deck-1"]')).not.toBeNull();
+    expect(byId("breakdown-types").textContent).toContain("Units");
+    expect(byId("breakdown-domains").textContent).toContain("Fury");
+  });
+
+  it("switches between Cards and Deck panes on mobile", async () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    const editor = byId("deck-editor");
+    expect(editor.dataset.pane).toBe("cards");
+    const deckTab = [...host.querySelectorAll('[role="tab"]')].find(
+      (t) => t.textContent?.trim() === "Deck",
+    ) as HTMLElement;
+    await click(deckTab);
+    expect(editor.dataset.pane).toBe("deck");
+    expect(deckTab.getAttribute("aria-selected")).toBe("true");
+    const cardsTab = [...host.querySelectorAll('[role="tab"]')].find(
+      (t) => t.textContent?.trim() === "Cards",
+    ) as HTMLElement;
+    await click(cardsTab);
+    expect(editor.dataset.pane).toBe("cards");
+  });
+});
