@@ -66,6 +66,15 @@ import { CLEAVE } from "./cleave";
 import { DANGEROUS_DUO } from "./dangerous-duo";
 import { FALLING_STAR } from "./falling-star";
 import { HEXTECH_RAY } from "./hextech-ray";
+import { BATTERING_RAM } from "./battering-ram";
+import { RHASA_THE_SUNDERER } from "./rhasa-the-sunderer";
+import { SKY_SPLITTER } from "./sky-splitter";
+import { PLAZA_GUARDIAN } from "./plaza-guardian";
+import { BACCAI_SANDSPINNER } from "./baccai-sandspinner";
+import { FROSTCOAT_MOTHER } from "./frostcoat-mother";
+import { PRODUCTION_SURGE } from "./production-surge";
+import { DEFY } from "./defy";
+import { CONCENTRATE } from "./concentrate";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -136,4 +145,13 @@ export const CARD_SCRIPT_MODULES = [
   DANGEROUS_DUO,
   FALLING_STAR,
   HEXTECH_RAY,
+  BATTERING_RAM,
+  RHASA_THE_SUNDERER,
+  SKY_SPLITTER,
+  PLAZA_GUARDIAN,
+  BACCAI_SANDSPINNER,
+  FROSTCOAT_MOTHER,
+  PRODUCTION_SURGE,
+  DEFY,
+  CONCENTRATE,
 ];

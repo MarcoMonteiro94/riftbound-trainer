@@ -14,6 +14,7 @@
  * read (190.3.d): no filter asks for it.
  */
 
+import { costOfCard } from "../card-cost";
 import { InternalEngineError } from "../errors";
 import { hasKeyword } from "../keywords";
 import { allEffects, mightForReference } from "../layers";
@@ -240,6 +241,7 @@ function abilityMatches(
     filter.might !== undefined ||
     filter.mighty !== undefined ||
     filter.cost !== undefined ||
+    filter.powerCost !== undefined ||
     filter.exhausted !== undefined ||
     filter.battlefieldStatus !== undefined ||
     filter.self === true
@@ -349,7 +351,13 @@ export function matchesFilter(
     if (filter.might !== undefined && !compare(might, filter.might)) return false;
     if (filter.mighty !== undefined && might >= MIGHTY_THRESHOLD !== filter.mighty) return false;
   }
-  if (filter.cost !== undefined && !compare(def.energyCost, filter.cost)) return false;
+  if (filter.cost !== undefined || filter.powerCost !== undefined) {
+    const cost = costOfCard(objectId, state, ctx.defs);
+    if (filter.cost !== undefined && !compare(cost.energy, filter.cost)) return false;
+    if (filter.powerCost !== undefined && !compare(cost.power.length, filter.powerCost)) {
+      return false;
+    }
+  }
   if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;
 
   if (filter.battlefieldStatus !== undefined) {
@@ -493,6 +501,22 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
   if (amount === "any") return Number.POSITIVE_INFINITY;
   if ("upTo" in amount) return amount.upTo;
   if ("countOf" in amount) return objectsMatching(state, amount.countOf, ctx).length;
+  if ("highestMightOf" in amount) {
+    let highest = 0;
+    for (const id of objectsMatching(state, amount.highestMightOf, ctx)) {
+      const instance = instanceOf(state, id);
+      if (!instance) continue;
+      const def = defOf(ctx, instance);
+      if (def.type !== "unit") continue;
+      const might = mightOf(state, ctx, id, def, locateCard(state, id));
+      if (might > highest) highest = might;
+    }
+    return highest;
+  }
+  if ("playedThisTurn" in amount) {
+    const seat = amount.playedThisTurn === "you" ? ctx.controller : opponentOf(ctx.controller);
+    return state.finalizedThisTurn[seat].length;
+  }
   const value = bound(ctx, amount);
   return typeof value === "number" ? value : value.length;
 }

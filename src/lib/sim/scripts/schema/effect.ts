@@ -4,6 +4,7 @@ import { CARD_TYPES, type EffectOp, type EffectSpec } from "@/lib/sim/engine";
 
 import { powerSymbolSchema } from "./cost";
 import { durationSchema } from "./duration";
+import { dynamicAmountSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
 import { keywordIdSchema, keywordInstanceSchema } from "./keyword";
 import { boundRefSchema } from "./primitives";
@@ -14,11 +15,14 @@ const poolCostSchema = z.strictObject({
   power: z.array(powerSymbolSchema).min(1).optional(),
 });
 
+/** A discount amount: a positive fixed number or a dynamic amount read when paid. */
+const discountAmountSchema = z.union([z.number().int().positive(), dynamicAmountSchema]);
+
 /** 356: the cost modifiers (`CostModifierFields`); at least one. */
 const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
-    appliesTo: z.literal("equip").optional(),
+    appliesTo: z.enum(["equip", "activated"]).optional(),
     discountByEquipTargetMight: z.literal(true).optional(),
     energy: z.number().int().optional(),
     power: z.array(powerSymbolSchema).min(1).optional(),
@@ -38,8 +42,8 @@ const modifyCostSchema = z
     discount: z
       .strictObject({
         component: z.enum(["energy", "power"]).optional(),
-        amount: z.number().int().positive(),
-        min: z.number().int().nonnegative().optional(),
+        amount: discountAmountSchema,
+        min: z.union([z.number().int().nonnegative(), dynamicAmountSchema]).optional(),
       })
       .optional(),
     setTotal: poolCostSchema.optional(),

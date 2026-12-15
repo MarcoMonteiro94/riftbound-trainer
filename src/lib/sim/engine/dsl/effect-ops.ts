@@ -5,6 +5,7 @@
  */
 
 import type { CardType } from "../types";
+import type { FixedAmount } from "./amount";
 import type { CostExpr } from "./cost";
 import type { FilterLocation } from "./filter";
 import type { KeywordInstance } from "./keyword";
@@ -80,14 +81,19 @@ export interface PoolCostExpr {
  */
 export interface CostDiscount {
   readonly component?: "energy" | "power";
-  readonly amount: number;
-  readonly min?: number;
+  /** "cost [amount] less": a fixed amount or one read when the cost is paid ("for each…"). */
+  readonly amount: FixedAmount;
+  readonly min?: FixedAmount;
 }
 
 /** The modifiers of a `modifyCost` op (see `EffectOp`). */
 export interface CostModifierFields {
-  /** By default a modifier applies to playing a card. Equip modifiers also apply through Weaponmaster. */
-  readonly appliesTo?: "equip";
+  /**
+   * By default a modifier applies to playing a card. `equip` applies to an
+   * Equip ability (and through Weaponmaster); `activated` to any activated
+   * ability of the source or controller ("This ability costs [N] less").
+   */
+  readonly appliesTo?: "equip" | "activated";
   /** An Equip Energy discount equal to the effective Might of the chosen Unit (206.1). */
   readonly discountByEquipTargetMight?: true;
   /** Shorthand: > 0 increases the Energy (356.3), < 0 discounts the total (356.4). */

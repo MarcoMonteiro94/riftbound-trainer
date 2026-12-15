@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 36              | 36            |
+| unit        | 468   | 41              | 41            |
 | gear        | 107   | 3               | 3             |
-| spell       | 233   | 19              | 19            |
+| spell       | 233   | 23              | 23            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
 | legend      | 49    | 3               | 3             |
@@ -163,7 +163,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Azir - Sovereign                     | unit        | Accelerate                              | —                    | No     | —          |
 | B.F. Sword                           | gear        | Equip                                   | —                    | No     | —          |
 | Baccai Reaper                        | unit        | —                                       | —                    | No     | —          |
-| Baccai Sandspinner                   | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Baccai Sandspinner                   | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Baccai Witherclaw                    | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Back Off                             | spell       | Hidden, Action                          | —                    | No     | —          |
 | Back to Back                         | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -173,7 +173,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Bandle Tree                          | battlefield | —                                       | —                    | No     | —          |
 | Bard - Mercurial                     | unit        | —                                       | —                    | No     | —          |
 | Baron Nashor                         | unit        | —                                       | —                    | No     | —          |
-| Battering Ram                        | unit        | —                                       | —                    | No     | —          |
+| Battering Ram                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Beast Below                          | unit        | —                                       | —                    | No     | —          |
 | Bellows Breath                       | spell       | Action, Repeat                          | —                    | No     | —          |
 | Bewitching Spirit                    | unit        | —                                       | —                    | No     | —          |
@@ -241,7 +241,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Combat Chef                          | unit        | Weaponmaster                            | —                    | No     | —          |
 | Combat Experience                    | spell       | Reaction, Level 6                       | —                    | No     | —          |
 | Commander Ledros                     | unit        | Deflect, Ganking                        | —                    | No     | —          |
-| Concentrate                          | spell       | Level 6, Level 11                       | —                    | No     | —          |
+| Concentrate                          | spell       | Level 6, Level 11                       | —                    | Yes    | Pass       |
 | Confront                             | spell       | Action                                  | —                    | Yes    | Pass       |
 | Conscription                         | spell       | —                                       | —                    | No     | —          |
 | Consult the Past                     | spell       | Hidden, Reaction                        | —                    | No     | —          |
@@ -287,7 +287,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Decree of Strength                   | spell       | —                                       | —                    | No     | —          |
 | Decree of Unity                      | spell       | —                                       | —                    | No     | —          |
 | Defiant Dance                        | spell       | Reaction                                | —                    | No     | —          |
-| Defy                                 | spell       | Reaction                                | —                    | No     | —          |
+| Defy                                 | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Demacian Diplomat                    | unit        | —                                       | —                    | No     | —          |
 | Desert's Call                        | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Determined Sentry                    | unit        | —                                       | —                    | No     | —          |
@@ -400,7 +400,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Frigid Touch                         | spell       | Reaction, Repeat                        | —                    | No     | —          |
 | Frisky Hunter                        | unit        | —                                       | —                    | No     | —          |
 | Frostcoat Cub                        | unit        | —                                       | —                    | No     | —          |
-| Frostcoat Mother                     | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Frostcoat Mother                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Frozen Fortress                      | battlefield | —                                       | —                    | No     | —          |
 | Fury Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Galio - Indefatigable                | unit        | Deflect, Tank                           | —                    | No     | —          |
@@ -675,7 +675,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Pit Rookie                           | unit        | —                                       | —                    | No     | —          |
 | Platewyrm Egg                        | gear        | Empower                                 | —                    | No     | —          |
 | Playful Phantom                      | unit        | —                                       | —                    | No     | —          |
-| Plaza Guardian                       | unit        | Deflect                                 | —                    | No     | —          |
+| Plaza Guardian                       | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Plundering Poro                      | unit        | —                                       | —                    | No     | —          |
 | Poppy - Defender of the Meek         | unit        | Ambush, Tank                            | —                    | No     | —          |
 | Poppy - Keeper of the Hammer         | legend      | —                                       | —                    | No     | —          |
@@ -690,7 +690,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Prepared Neophyte                    | unit        | —                                       | —                    | No     | —          |
 | Primal Strength                      | spell       | Action                                  | —                    | No     | —          |
 | Prize of Progress                    | unit        | —                                       | —                    | No     | —          |
-| Production Surge                     | spell       | —                                       | —                    | No     | —          |
+| Production Surge                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Profiteer                            | unit        | —                                       | —                    | No     | —          |
 | Progress Day                         | spell       | —                                       | —                    | No     | —          |
 | Promising Future                     | spell       | —                                       | —                    | No     | —          |
@@ -743,7 +743,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Resonating Strike                    | spell       | Hidden, Reaction                        | —                    | No     | —          |
 | Retreat                              | spell       | Reaction                                | —                    | No     | —          |
 | Revna the Lorekeeper                 | unit        | Ganking                                 | —                    | No     | —          |
-| Rhasa the Sunderer                   | unit        | —                                       | —                    | No     | —          |
+| Rhasa the Sunderer                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ribbon Dancer                        | unit        | —                                       | —                    | No     | —          |
 | Ride The Wind                        | spell       | Action                                  | —                    | No     | —          |
 | Rift Herald                          | unit        | Deathknell                              | —                    | No     | —          |
@@ -830,7 +830,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sivir - Battle Mistress              | legend      | —                                       | —                    | No     | —          |
 | Sivir - Mercenary                    | unit        | Accelerate                              | —                    | No     | —          |
 | Sky Cruiser                          | unit        | —                                       | —                    | No     | —          |
-| Sky Splitter                         | spell       | Action                                  | —                    | No     | —          |
+| Sky Splitter                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Skyfall of Areion                    | gear        | Equip                                   | —                    | No     | —          |
 | Skyward Strike                       | spell       | Level 6                                 | —                    | No     | —          |
 | Smite                                | spell       | Action                                  | —                    | No     | —          |

@@ -59,7 +59,10 @@ export interface ObjectFilter {
   readonly might?: NumberComparison;
   /** 708: a unit with Might 5 or more (710 on the board, 711 its printed Might elsewhere). */
   readonly mighty?: boolean;
+  /** 206: the card's printed Energy cost. */
   readonly cost?: NumberComparison;
+  /** 206: the card's printed Power count (any domain). */
+  readonly powerCost?: NumberComparison;
   readonly exhausted?: boolean;
   /** For battlefields only (170.11). */
   readonly battlefieldStatus?: BattlefieldStatus;

@@ -41,10 +41,11 @@ import { hasKeyword, timingOf } from "./keywords";
 import { HIDE_COST } from "./hide";
 import { allEffects } from "./layers";
 import { prospectiveCost } from "./play";
+import { prospectiveAbilityCost } from "./costs";
 import { playSourceOf, type PlaySource } from "./play-from";
 import { canonicalPayment, decisionPayment, runesOf } from "./payment";
 import { activeEffects, worksInZone } from "./dsl/passives";
-import { activatedAbilitiesOf, baseCostOptions, poolCost } from "./dsl/activated";
+import { activatedAbilitiesOf, baseCostOptions } from "./dsl/activated";
 import { ambushLocations, validPlayLocations } from "./locations";
 import { locationOf } from "./query";
 import { locateCard } from "./zones";
@@ -316,7 +317,16 @@ function activateAbilityCandidates(
       const options = baseCostOptions(ability);
       options.forEach((cost, index) => {
         if (cost.exhaustSelf && card.exhausted) return;
-        const payWith = canonicalPayment(state, seat, poolCost(cost), defs, def.domains);
+        const baseCost = prospectiveAbilityCost(
+          state,
+          seat,
+          sourceId,
+          ability.id,
+          { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] },
+          defs,
+          rules,
+        );
+        const payWith = canonicalPayment(state, seat, baseCost, defs, def.domains);
         if (payWith === null) return;
         candidates.push({
           type: "activateAbility",

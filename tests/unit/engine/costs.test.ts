@@ -4,6 +4,7 @@ import {
   applyIntent,
   cardInstanceId,
   chainItemId,
+  costOfCard,
   engineRules,
   FREE_COSTS_ONLY,
   IllegalIntentError,
@@ -564,9 +565,26 @@ describe("modifyCost in the script schema", () => {
       { kind: "modifyCost", discount: { component: "power", amount: 1, min: 0 } },
       { kind: "modifyCost", setTotal: {} },
       { kind: "modifyCost", energy: -2 },
+      {
+        kind: "modifyCost",
+        appliesTo: "activated",
+        discount: { amount: { countOf: { type: "rune", controller: "friendly" } } },
+      },
+      {
+        kind: "modifyCost",
+        discount: { amount: { playedThisTurn: "you" }, min: 1 },
+      },
+      {
+        kind: "modifyCost",
+        discount: { amount: { highestMightOf: { type: "unit", controller: "friendly" } } },
+      },
     ]) {
       expect(effectOpSchema.safeParse(op).success).toBe(true);
     }
+  });
+
+  it("costOfCard reads the printed Energy and Power cost (206)", () => {
+    expect(costOfCard(cardInstanceId("c3"), makeState(), DEFS)).toEqual(cost(2, ["fury"]));
   });
 
   it("rejects an empty modifier and a discount that is not positive", () => {
