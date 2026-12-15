@@ -194,6 +194,22 @@ import { SPOILS_OF_WAR } from "./spoils-of-war";
 import { VOLIBEAR_IMPOSING } from "./volibear-imposing";
 import { WARWICK_HUNTER } from "./warwick-hunter";
 import { WILDCLAW_SHAMAN } from "./wildclaw-shaman";
+import { BONESHIVER } from "./boneshiver";
+import { DORANS_BLADE } from "./dorans-blade";
+import { DRAGONSOUL_SAGE } from "./dragonsoul-sage";
+import { EYE_OF_THE_HERALD } from "./eye-of-the-herald";
+import { LAURENT_DUELIST } from "./laurent-duelist";
+import { VORACIOUS_GROMP } from "./voracious-gromp";
+import { ULTRASOFT_PORO } from "./ultrasoft-poro";
+import { DORANS_SHIELD } from "./dorans-shield";
+import { MOSSTOMPER } from "./mosstomper";
+import { MUTATED_MOUSER } from "./mutated-mouser";
+import { NAVORI_SCOUT } from "./navori-scout";
+import { SOUL_SWORD } from "./soul-sword";
+import { STELLACORN_HERDER } from "./stellacorn-herder";
+import { YUUMI_MAGICAL_CAT } from "./yuumi-magical-cat";
+import { CLOTH_ARMOR } from "./cloth-armor";
+import { DOWNSTAGE_DRAMATICS } from "./downstage-dramatics";
 
 import { ZENITH_BLADE } from "./zenith-blade";
 import { BLITZCRANK_IMPASSIVE } from "./blitzcrank-impassive";
@@ -458,4 +474,20 @@ export const CARD_SCRIPT_MODULES = [
   UPSTAGE_COMEDY,
   ZAUN_WARRENS,
   IMPERIAL_DECREE,
+  BONESHIVER,
+  DORANS_BLADE,
+  DRAGONSOUL_SAGE,
+  EYE_OF_THE_HERALD,
+  LAURENT_DUELIST,
+  VORACIOUS_GROMP,
+  ULTRASOFT_PORO,
+  DORANS_SHIELD,
+  MOSSTOMPER,
+  MUTATED_MOUSER,
+  NAVORI_SCOUT,
+  SOUL_SWORD,
+  STELLACORN_HERDER,
+  YUUMI_MAGICAL_CAT,
+  CLOTH_ARMOR,
+  DOWNSTAGE_DRAMATICS,
 ];
