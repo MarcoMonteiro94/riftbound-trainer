@@ -3,9 +3,9 @@
 /**
  * Feedback da mesa (#269): o hook lê o último intent aplicado e devolve o que
  * animar em cartas/battlefields, o pulso da pontuação e os avisos transitórios;
- * `MatchNotice` mostra o aviso ativo numa região viva (`role="status"`,
- * `aria-live="polite"`) que permanece no DOM para o leitor de tela anunciar
- * cada troca.
+ * `MatchNotice` mostra o aviso ativo numa região viva (`aria-live="polite"`)
+ * que permanece no DOM para o leitor de tela anunciar cada troca — sem
+ * `role="status"`, para não competir com os prompts `role="status"` da mesa.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -90,7 +90,6 @@ export function MatchNotice({ notices }: { readonly notices: readonly Notice[] }
   return (
     <div
       className={styles.live}
-      role="status"
       aria-live="polite"
       aria-atomic="true"
       data-testid="match-notice-region"

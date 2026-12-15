@@ -45,7 +45,7 @@ describe("MatchTable feedback and notices (#269)", () => {
     renderTable({ kind: "scenario", id: "main-phase" });
     const live = region();
     expect(live).not.toBeNull();
-    expect(live!.getAttribute("role")).toBe("status");
+    expect(live!.getAttribute("role")).toBeNull();
     expect(live!.getAttribute("aria-live")).toBe("polite");
     expect(notice()).toBeNull();
   });

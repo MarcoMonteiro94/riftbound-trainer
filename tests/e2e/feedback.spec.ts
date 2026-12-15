@@ -36,8 +36,8 @@ function intersects(
 test("End Turn shows the turn notice and updates the polite live region", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
-  await expect(region(page)).toHaveAttribute("role", "status");
   await expect(region(page)).toHaveAttribute("aria-live", "polite");
+  await expect(region(page)).toHaveAttribute("aria-atomic", "true");
   await expect(region(page)).toHaveText("");
 
   const header = page.getByTestId("match-header");
