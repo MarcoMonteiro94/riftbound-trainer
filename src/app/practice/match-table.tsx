@@ -270,104 +270,116 @@ export function MatchTable({
             confirmLabel={leave.confirmLabel}
             onKeepPlaying={() => setLeave(null)}
             onAbandon={abandon}
+
           />
-        )}
-        {bot && <BotStatus viewer={seat} bot={botSeat} />}
-        {tip !== null ? (
-          <OnboardingTip tip={tip} context={tips} seat={seat} onDismiss={(id) => markTipSeen(id)} />
-        ) : null}
-        <MatchLifecycle
-          seat={seat}
-          botSeat={bot ? botSeat : undefined}
-          onRematch={guardedRematch}
-          onNewGame={guardedNewGame}
-        />
-        <PickProvider seat={seat}>
-          <div className={styles.body}>
-            <div className={styles.field}>
-              {finished ? null : <PlayTable seat={seat} reveal={prefs.reveal} />}
-            </div>
-            <aside className={styles.panel} aria-label="Match panel" data-area="panel">
-              <ChainPanel key={seat} seat={seat} defs={defs} />
-              <DecisionSection seat={seat} />
-              <div
-                className={styles.setupSection}
-                data-panel-section="practice"
-                data-testid="setup-section"
-                data-open={setupOpen ? "true" : undefined}
-              >
-                <button
-                  type="button"
-                  className={styles.setupToggle}
-                  data-testid="setup-toggle"
-                  aria-label="Setup"
-                  aria-expanded={setupOpen}
-                  aria-controls="practice-setup"
-                  onClick={() => setSetupOpen((open) => !open)}
-                >
-                  <span className={styles.setupToggleTitle}>Setup</span>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    width="18"
-                    height="18"
-                    className={styles.setupChevron}
-                  >
-                    <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
-                  </svg>
-                </button>
-                <div id="practice-setup" className={styles.setupBody}>
-                  <PracticeControls
-                    seat={seat}
-                    vs={vs}
-                    onVsChange={guardedVsChange}
-                    level={botLevel}
-                    onLevelChange={onLevelChange}
-                    onSeatChange={setSeat}
-                    prefs={prefs}
-                    onPrefsChange={setPrefs}
-                    seeded={seeded}
-                    onDecksChange={guardedDecksChange}
-                    onRestart={guardedRematch}
-                    onNewSeed={seeded ? guardedNewGame : undefined}
-                  />
-                </div>
-              </div>
-              <section
-                className={`${styles.panelSection} ${styles.grow} ${styles.logSection}`}
-                id="practice-turn-log"
-                aria-label="Turn log"
-                data-testid="log-section"
-                data-open={logOpen ? "true" : undefined}
-              >
-                <div className={styles.logHead}>
-                  <h2 className={styles.panelTitle}>Turn log</h2>
-                  <button
-                    type="button"
-                    className={styles.logClose}
-                    onClick={() => setLogOpen(false)}
-                  >
-                    Close log
-                  </button>
-                </div>
-                <TurnLog viewer={seat} bot={bot ? botSeat : null} onHighlight={setPointed} />
-              </section>
-            </aside>
-          </div>
-        </PickProvider>
-        <div className={styles.toasts} data-testid="match-toasts">
-          <MatchNotice notices={feedback.notices} />
-          {bot && (
-            <LogToast
-              viewer={seat}
-              bot={botSeat}
-              logOpen={logOpen}
-              onOpen={() => setLogOpen(true)}
+          {leave && live && (
+            <AbandonConfirmation
+              confirmLabel={leave.confirmLabel}
+              onKeepPlaying={() => setLeave(null)}
+              onAbandon={abandon}
             />
           )}
-        </div>
-        {helpOpen ? <HelpDrawer onClose={closeHelp} onReplayTips={replay} /> : null}
-      </main>
+          {bot && <BotStatus viewer={seat} bot={botSeat} />}
+          {tip !== null ? (
+            <OnboardingTip
+              tip={tip}
+              context={tips}
+              seat={seat}
+              onDismiss={(id) => markTipSeen(id)}
+            />
+          ) : null}
+          <MatchLifecycle
+            seat={seat}
+            botSeat={bot ? botSeat : undefined}
+            onRematch={guardedRematch}
+            onNewGame={guardedNewGame}
+          />
+          <PickProvider seat={seat}>
+            <div className={styles.body}>
+              <div className={styles.field}>
+                {finished ? null : <PlayTable seat={seat} reveal={prefs.reveal} />}
+              </div>
+              <aside className={styles.panel} aria-label="Match panel" data-area="panel">
+                <ChainPanel key={seat} seat={seat} defs={defs} />
+                <DecisionSection seat={seat} />
+                <div
+                  className={styles.setupSection}
+                  data-panel-section="practice"
+                  data-testid="setup-section"
+                  data-open={setupOpen ? "true" : undefined}
+                >
+                  <button
+                    type="button"
+                    className={styles.setupToggle}
+                    data-testid="setup-toggle"
+                    aria-label="Setup"
+                    aria-expanded={setupOpen}
+                    aria-controls="practice-setup"
+                    onClick={() => setSetupOpen((open) => !open)}
+                  >
+                    <span className={styles.setupToggleTitle}>Setup</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      width="18"
+                      height="18"
+                      className={styles.setupChevron}
+                    >
+                      <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
+                    </svg>
+                  </button>
+                  <div id="practice-setup" className={styles.setupBody}>
+                    <PracticeControls
+                      seat={seat}
+                      vs={vs}
+                      onVsChange={guardedVsChange}
+                      level={botLevel}
+                      onLevelChange={onLevelChange}
+                      onSeatChange={setSeat}
+                      prefs={prefs}
+                      onPrefsChange={setPrefs}
+                      seeded={seeded}
+                      onDecksChange={guardedDecksChange}
+                      onRestart={guardedRematch}
+                      onNewSeed={seeded ? guardedNewGame : undefined}
+                    />
+                  </div>
+                </div>
+                <section
+                  className={`${styles.panelSection} ${styles.grow} ${styles.logSection}`}
+                  id="practice-turn-log"
+                  aria-label="Turn log"
+                  data-testid="log-section"
+                  data-open={logOpen ? "true" : undefined}
+                >
+                  <div className={styles.logHead}>
+                    <h2 className={styles.panelTitle}>Turn log</h2>
+                    <button
+                      type="button"
+                      className={styles.logClose}
+                      onClick={() => setLogOpen(false)}
+                    >
+                      Close log
+                    </button>
+                  </div>
+                  <TurnLog viewer={seat} bot={bot ? botSeat : null} onHighlight={setPointed} />
+                </section>
+              </aside>
+            </div>
+          </PickProvider>
+          <div className={styles.toasts} data-testid="match-toasts">
+            <MatchNotice notices={feedback.notices} />
+            {bot && (
+              <LogToast
+                viewer={seat}
+                bot={botSeat}
+                logOpen={logOpen}
+                onOpen={() => setLogOpen(true)}
+              />
+            )}
+          </div>
+          {helpOpen ? <HelpDrawer onClose={closeHelp} onReplayTips={replay} /> : null}
+        </main>
       </HighlightContext.Provider>
     </FeedbackContext.Provider>
   );
