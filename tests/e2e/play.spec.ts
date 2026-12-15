@@ -80,6 +80,50 @@ test("equipping a deck is remembered and carried into /practice", async ({ page 
   await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=annie/);
 });
 
+test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page }) => {
+  await page.goto("/play");
+  await page.evaluate(() =>
+    window.localStorage.setItem(
+      "riftbound.seenTips",
+      JSON.stringify(["mulligan", "ready", "firstMain", "firstChain", "firstScoring"]),
+    ),
+  );
+  const block = page.getByTestId("tutorial-block");
+  await expect(block).toBeVisible();
+  await expect(block).toContainText("New to Riftbound?");
+  await page.getByRole("link", { name: "Start tutorial" }).click();
+  await expect(page).toHaveURL(/\/practice\?/);
+  const url = new URL(page.url());
+  expect(url.searchParams.get("vs")).toBe("bot");
+  expect(url.searchParams.get("level")).toBe("facil");
+  expect(url.searchParams.get("p1")).toBe("annie");
+  expect(url.searchParams.get("p2")).toBe("garen");
+  expect(await page.evaluate(() => localStorage.getItem("riftbound.seenTips"))).toBeNull();
+  await expect(page.getByTestId("onboarding-tip")).toBeVisible();
+  await expect(page.getByTestId("onboarding-tip")).toContainText("Opening hand");
+  await expect(
+    page.getByRole("group", { name: "Bot difficulty" }).getByRole("button", { name: "Easy" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("the tutorial block becomes Replay tutorial after a completed match", async ({ page }) => {
+  await page.goto("/practice?seed=1&vs=hotseat");
+  await page.getByRole("button", { name: "Concede", exact: true }).click();
+  await page.getByRole("button", { name: "Concede game" }).click();
+  await expect(page.getByTestId("game-result")).toBeVisible();
+  await page.goto("/play");
+  const block = page.getByTestId("tutorial-block");
+  await expect(block).toContainText("Replay the tutorial");
+  const replay = page.getByRole("link", { name: "Replay tutorial" });
+  await expect(replay).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start tutorial" })).toHaveCount(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  const url = new URL((await replay.getAttribute("href"))!, "http://x");
+  expect(url.searchParams.get("vs")).toBe("bot");
+  expect(url.searchParams.get("level")).toBe("facil");
+});
+
 test("/practice has a way back to /play", async ({ page }) => {
   await page.goto("/practice?seed=1");
   const back = page.getByTestId("match-header").getByRole("link", { name: "Play" });

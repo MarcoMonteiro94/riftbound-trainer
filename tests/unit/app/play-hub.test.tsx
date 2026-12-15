@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlayHub } from "@/app/play/play-hub";
 import { playStarterDecks } from "@/app/play/play-decks";
 import { EQUIPPED_DECK_STORAGE_KEY } from "@/app/play/equipped-deck";
+import { FIRST_MATCH_DONE_KEY } from "@/app/play/tutorial";
+import { SEEN_TIPS_KEY } from "@/lib/sim/client/onboarding-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -94,6 +96,33 @@ describe("PlayHub", () => {
     window.localStorage.setItem(EQUIPPED_DECK_STORAGE_KEY, "garen");
     act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
     expect(new URL(link("Play vs Bot")!.href, "http://x").searchParams.get("p1")).toBe("garen");
+  });
+
+  it("offers the tutorial CTA against the Easy bot and clears seen tips on the way in", () => {
+    window.localStorage.setItem(SEEN_TIPS_KEY, JSON.stringify(["mulligan", "firstMain"]));
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    const tutorial = new URL(link("Start tutorial")!.href, "http://x");
+    expect(tutorial.pathname).toBe("/practice");
+    expect(tutorial.searchParams.get("vs")).toBe("bot");
+    expect(tutorial.searchParams.get("level")).toBe("facil");
+    expect(tutorial.searchParams.get("p1")).toBe("annie");
+    expect(tutorial.searchParams.get("p2")).toBe("garen");
+    expect(container.textContent).toContain("New to Riftbound?");
+    const cta = link("Start tutorial")!;
+    cta.addEventListener("click", (event) => event.preventDefault());
+    act(() => cta.click());
+    expect(window.localStorage.getItem(SEEN_TIPS_KEY)).toBeNull();
+  });
+
+  it("turns the tutorial block into Replay tutorial after the first completed match", () => {
+    window.localStorage.setItem(FIRST_MATCH_DONE_KEY, "1");
+    act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
+    expect(container.textContent).toContain("Replay the tutorial");
+    expect(link("Replay tutorial")).toBeDefined();
+    expect(link("Start tutorial")).toBeUndefined();
+    const replay = new URL(link("Replay tutorial")!.href, "http://x");
+    expect(replay.searchParams.get("level")).toBe("facil");
+    expect(replay.searchParams.get("vs")).toBe("bot");
   });
 
   it("explains when saved decks are unavailable instead of showing a generic warning", () => {

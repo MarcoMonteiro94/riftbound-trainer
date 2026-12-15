@@ -1,11 +1,22 @@
 "use client";
 
-import { ArrowRight, BookOpen, Check, LibraryBig, Lock, Play, Plus, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  GraduationCap,
+  LibraryBig,
+  Lock,
+  Play,
+  Plus,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useSyncExternalStore, type CSSProperties } from "react";
 import { CardImage, DomainGlyph } from "@/components/cards";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import type { Domain } from "@/lib/sim/engine";
+import { replayTips } from "@/lib/sim/client/onboarding-store";
 import {
   EQUIPPED_DECK_CHANGE_EVENT,
   normalizeEquippedDeck,
@@ -14,6 +25,7 @@ import {
   writeEquippedDeck,
 } from "./equipped-deck";
 import type { PlayDeckView } from "./play-decks";
+import { FIRST_MATCH_DONE_EVENT, hasCompletedFirstMatch, tutorialPracticeHref } from "./tutorial";
 import styles from "./play.module.css";
 
 const domainName = (domain: Domain) => domain[0]!.toUpperCase() + domain.slice(1);
@@ -69,12 +81,27 @@ function subscribeEquipped(onChange: () => void): () => void {
   return () => window.removeEventListener(EQUIPPED_DECK_CHANGE_EVENT, onChange);
 }
 
+function subscribeTutorial(onChange: () => void): () => void {
+  window.addEventListener(FIRST_MATCH_DONE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(FIRST_MATCH_DONE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
 export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
   const deckIds = useMemo(() => decks.map((deck) => deck.id), [decks]);
   const equippedId = useSyncExternalStore(
     subscribeEquipped,
     () => readEquippedDeck(deckIds),
     () => normalizeEquippedDeck(null, deckIds),
+  );
+
+  const completedFirstMatch = useSyncExternalStore(
+    subscribeTutorial,
+    hasCompletedFirstMatch,
+    () => false,
   );
 
   const equipped = decks.find((deck) => deck.id === equippedId) ?? decks[0];
@@ -90,6 +117,7 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
     opponent: "hotseat",
     equippedId,
   });
+  const tutorialHref = tutorialPracticeHref(equippedId);
 
   const equip = (id: string) => {
     writeEquippedDeck(id);
@@ -135,6 +163,33 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
           </section>
         )}
       </header>
+
+      <section
+        className={styles.tutorial}
+        aria-labelledby="tutorial-title"
+        data-testid="tutorial-block"
+      >
+        <div className={styles.tutorialCopy}>
+          <p className={styles.overline}>Tutorial</p>
+          <h2 id="tutorial-title" className={styles.tutorialTitle}>
+            {completedFirstMatch ? "Replay the tutorial" : "Start with the tutorial"}
+          </h2>
+          <p className={styles.tutorialDesc}>
+            {completedFirstMatch
+              ? "Run the guided match again against the Easy bot with first-match tips turned back on."
+              : "New to Riftbound? Play a guided match against the Easy bot while first-match tips walk you from mulligan to scoring."}
+          </p>
+        </div>
+        <Link
+          href={tutorialHref}
+          className={`${styles.outline} ${styles.tutorialCta}`}
+          data-testid="tutorial-cta"
+          onClick={() => replayTips()}
+        >
+          <GraduationCap aria-hidden="true" size={16} />
+          {completedFirstMatch ? "Replay tutorial" : "Start tutorial"}
+        </Link>
+      </section>
 
       <section aria-labelledby="modes-title" className={styles.modesSection}>
         <h2 id="modes-title" className={styles.srOnly}>

@@ -13,6 +13,7 @@ import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
 import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import { Card } from "@/components/table";
+import { markFirstMatchCompleted } from "@/app/play/tutorial";
 import styles from "./match-lifecycle.module.css";
 
 /**
@@ -245,6 +246,9 @@ function GameResult({
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const log = useLog();
+  useEffect(() => {
+    markFirstMatchCompleted();
+  }, []);
   if (view.status.kind !== "finished") return null;
   const won = view.status.winner === viewer;
   const opponent = opponentOf(viewer);
