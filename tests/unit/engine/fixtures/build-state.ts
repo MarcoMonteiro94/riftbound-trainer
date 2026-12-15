@@ -127,6 +127,7 @@ export function buildState(options: BuildOptions = {}): GameState {
     conqueredThisTurn: { p1: [], p2: [] },
     finalizedThisTurn: { p1: [], p2: [] },
     unitDeathsThisTurn: { p1: 0, p2: 0 },
+    unitDeathsDuringBeginningThisTurn: { p1: 0, p2: 0 },
     replacements: [],
     effects: [],
     nextTimestamp: 0,

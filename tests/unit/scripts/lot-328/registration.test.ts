@@ -6,7 +6,7 @@ import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
-/** UNL/order+calm+mind lot 3 (#328): 16 cards expressible in the current DSL. */
+/** UNL/order+calm+mind lot 3 (#328): 20 cards, the last 4 closed by #417. */
 const LOT = [
   "Shadow's Call",
   "Shepherd's Heirloom",
@@ -24,10 +24,6 @@ const LOT = [
   "Iascylla",
   "Skyward Strike",
   "Trevor Snoozebottom",
-];
-
-/** Cards of the lot blocked by engine gaps. */
-const EXCLUDED = [
   "LeBlanc - Fragmented",
   "LeBlanc - Deceiver",
   "Shadow Watcher",
@@ -52,10 +48,15 @@ describe("lot #328: registry and rules support", () => {
     }
   });
 
-  it("leaves the cards blocked by engine gaps out of the lot", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+  it("registers the cards unblocked by issue #417", () => {
+    for (const name of [
+      "LeBlanc - Fragmented",
+      "LeBlanc - Deceiver",
+      "Shadow Watcher",
+      "Forgotten Signpost",
+    ]) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 

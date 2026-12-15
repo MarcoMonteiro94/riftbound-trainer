@@ -453,6 +453,7 @@ describe("Deploy (830)", () => {
         sourceId: gear,
         defId: "deployGear",
         abilityId: "kw:deploy:0",
+        eventBattlefield: bfs[0]!,
         ability: expect.objectContaining({ trigger: expect.objectContaining({ here: true }) }),
       },
     ]);

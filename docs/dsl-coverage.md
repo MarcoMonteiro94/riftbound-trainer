@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 233             | 233           |
-| gear        | 107   | 69              | 69            |
+| unit        | 468   | 235             | 235           |
+| gear        | 107   | 70              | 70            |
 | spell       | 233   | 111             | 111           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 26              | 26            |
-| legend      | 49    | 21              | 21            |
+| legend      | 49    | 22              | 22            |
 
 ## Registered steps
 
@@ -393,7 +393,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Forgotten Library                    | battlefield | —                                       | —                    | No     | —          |
 | Forgotten Monument                   | battlefield | —                                       | —                    | No     | —          |
 | Forgotten Relic                      | gear        | —                                       | —                    | No     | —          |
-| Forgotten Signpost                   | gear        | —                                       | —                    | No     | —          |
+| Forgotten Signpost                   | gear        | —                                       | —                    | Yes    | Pass       |
 | Forsaken Baccai                      | unit        | —                                       | —                    | No     | —          |
 | Fortified Position                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Fox-Fire                             | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
@@ -542,9 +542,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Last Stand                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Laurent Bladekeeper                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Laurent Duelist                      | unit        | Assault 2                               | —                    | Yes    | Pass       |
-| LeBlanc - Deceiver                   | legend      | —                                       | —                    | No     | —          |
+| LeBlanc - Deceiver                   | legend      | —                                       | —                    | Yes    | Pass       |
 | LeBlanc - Everywhere At Once         | unit        | Backline                                | —                    | No     | —          |
-| LeBlanc - Fragmented                 | unit        | Assault, Deathknell                     | —                    | No     | —          |
+| LeBlanc - Fragmented                 | unit        | Assault, Deathknell                     | —                    | Yes    | Pass       |
 | Lecturing Yordle                     | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Lee Sin - Ascetic                    | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Lee Sin - Blind Monk                 | legend      | —                                       | —                    | Yes    | Pass       |
@@ -805,7 +805,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Shadow Fiend                         | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Shadow Order Disciple                | unit        | —                                       | —                    | No     | —          |
 | Shadow Temple                        | battlefield | —                                       | —                    | No     | —          |
-| Shadow Watcher                       | unit        | —                                       | —                    | No     | —          |
+| Shadow Watcher                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow's Call                        | spell       | —                                       | —                    | Yes    | Pass       |
 | Shadowblade Lurker                   | unit        | —                                       | —                    | No     | —          |
 | Shadows of the Past                  | spell       | —                                       | —                    | No     | —          |

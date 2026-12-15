@@ -246,6 +246,7 @@ function evalCtxOf(
     bindings: { ...targets, ...frame.bindings },
     ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
     ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
+    ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
   } satisfies EvalContext;
 }
 

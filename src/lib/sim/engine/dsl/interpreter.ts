@@ -105,6 +105,8 @@ export interface ExecutorFrame {
   readonly eventTo?: Location;
   /** The player the triggering event is about ("they draw 1"). */
   readonly eventPlayer?: Seat;
+  /** The battlefield the triggering event names (a Score, a Combat, a Showdown). */
+  readonly eventBattlefield?: CardInstanceId;
   /** The game object whose Linked Abilities set (394–398) this effect reads. */
   readonly linkSource?: CardInstanceId;
 }
@@ -287,6 +289,7 @@ export interface ExecutorRun {
     eventFrom?: Location;
     eventTo?: Location;
     eventPlayer?: Seat;
+    eventBattlefield?: CardInstanceId;
     linkSource?: CardInstanceId;
   };
   /** The effect's steps, as one `sequence`. */
@@ -319,6 +322,7 @@ const runSchema = z.object({
     eventFrom: locationSchema.optional(),
     eventTo: locationSchema.optional(),
     eventPlayer: z.enum(["p1", "p2"]).optional(),
+    eventBattlefield: z.string().optional(),
     linkSource: z.string().optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
@@ -377,6 +381,7 @@ function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
       ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
       ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
       ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
+      ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
     },
     ctx,
   };

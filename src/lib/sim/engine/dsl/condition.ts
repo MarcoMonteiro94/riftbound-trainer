@@ -3,6 +3,7 @@
  * I'm at a battlefield", "if it's your turn").
  */
 
+import type { GamePhase } from "../types";
 import type { BoundRef, NumberComparison } from "./amount";
 import type { ObjectFilter } from "./filter";
 
@@ -23,6 +24,11 @@ export type Condition =
   /** A Showdown is ongoing (308). */
   | { readonly kind: "showdown" }
   | { readonly kind: "turn"; readonly whose: "yours" | "opponents" }
+  /**
+   * "If it's your Beginning Phase" (315): the turn is in `phase` and, when
+   * `whose` is given, the phase belongs to that player's turn (740.1).
+   */
+  | { readonly kind: "phase"; readonly phase: GamePhase; readonly whose?: Whose }
   /** Cards in a player's hand, relative to the source's controller. */
   | { readonly kind: "handSize"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A player's points (194). */
@@ -39,7 +45,15 @@ export type Condition =
    * "If an enemy unit has died this turn": a unit controlled by `whose` died
    * this turn (429), counted from the start of the turn.
    */
-  | { readonly kind: "unitDiedThisTurn"; readonly whose: Whose }
+  | {
+      readonly kind: "unitDiedThisTurn";
+      readonly whose: Whose;
+      /**
+       * "…during your Beginning Phase": restrict to deaths during that
+       * player's own Beginning Phase this turn.
+       */
+      readonly during?: "beginningPhase";
+    }
   /**
    * "…attacks a battlefield you control": the controller of the battlefield
    * the triggering event names (a Combat, a Score) is `whose`.

@@ -463,6 +463,11 @@ export function executeKill(
   // "A unit has died this turn" reads the controller the unit had when it died.
   const victimController = draft.cards[death.unit]!.controller;
   draft.unitDeathsThisTurn[victimController] += 1;
+  // "A friendly unit died during your Beginning Phase this turn": only the Turn
+  // Player's Beginning Phase counts as theirs.
+  if (draft.turn.phase === "beginning" && draft.turn.turnPlayer === victimController) {
+    draft.unitDeathsDuringBeginningThisTurn[victimController] += 1;
+  }
   for (const hook of onDeath) hook(draft, death, events, ctx);
   if (!isOnBoard(draft, death.unit)) {
     throw new InternalEngineError(`executeKill: a death hook moved ${death.unit}`);

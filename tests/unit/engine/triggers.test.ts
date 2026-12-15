@@ -558,7 +558,13 @@ describe("events of #22, forged", () => {
       method,
     });
     expect(collectTriggers(state, [scored("conquer")], DEFS)).toEqual([
-      { controller: "p1", sourceId: unit, defId: "conqueror", abilityId: "onConquer" },
+      {
+        controller: "p1",
+        sourceId: unit,
+        defId: "conqueror",
+        abilityId: "onConquer",
+        eventBattlefield: bf.card,
+      },
     ]);
     expect(collectTriggers(state, [scored("hold")], DEFS)).toEqual([]);
     expect(collectTriggers(state, [scored("conquer", "p2")], DEFS)).toEqual([]);

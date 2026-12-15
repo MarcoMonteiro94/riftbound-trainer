@@ -55,7 +55,7 @@ export interface EvalContext {
   /** The player "you", "friendly" and "enemy" are relative to (740.1, 359.3.f.4). */
   readonly controller: Seat;
   readonly bindings: Readonly<Record<string, BoundValue>>;
-  /** The battlefield the triggering event names, read by `atEventBattlefield` (a trigger's condition). */
+  /** The battlefield the triggering event names, read by `atEventBattlefield` (trigger conditions and effects). */
   readonly eventBattlefield?: CardInstanceId;
   /** The player the triggering event is about ("they draw 1"), read by `eventPlayer`. */
   readonly eventPlayer?: Seat;
@@ -634,6 +634,11 @@ export function evaluateCondition(
       return state.showdown !== null;
     case "turn":
       return (state.turn.turnPlayer === ctx.controller) === (condition.whose === "yours");
+    case "phase": {
+      if (state.turn.phase !== condition.phase) return false;
+      if (condition.whose === undefined) return true;
+      return state.turn.turnPlayer === seatOf(ctx, condition.whose);
+    }
     case "bound":
     case "dealtLethal": {
       // `dealtLethal` is a binding of the units a Deal dealt lethal damage to (#148).
@@ -652,8 +657,12 @@ export function evaluateCondition(
       return ctx.source !== null && state.cards[ctx.source]?.empowered === true;
     case "sourceBuffed":
       return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;
-    case "unitDiedThisTurn":
-      return state.unitDeathsThisTurn[seatOf(ctx, condition.whose)] > 0;
+    case "unitDiedThisTurn": {
+      const seat = seatOf(ctx, condition.whose);
+      return condition.during === "beginningPhase"
+        ? state.unitDeathsDuringBeginningThisTurn[seat] > 0
+        : state.unitDeathsThisTurn[seat] > 0;
+    }
     case "controlEventBattlefield": {
       const id = ctx.eventBattlefield;
       if (id === undefined) return false;

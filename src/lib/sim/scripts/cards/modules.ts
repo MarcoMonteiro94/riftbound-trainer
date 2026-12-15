@@ -464,6 +464,10 @@ import { HONEYFRUIT } from "./honeyfruit";
 import { IASCILLA } from "./iascylla";
 import { SKYWARD_STRIKE } from "./skyward-strike";
 import { TREVOR_SNOOZEBOTTOM } from "./trevor-snoozebottom";
+import { LEBLANC_FRAGMENTED } from "./leblanc-fragmented";
+import { LEBLANC_DECEIVER } from "./leblanc-deceiver";
+import { SHADOW_WATCHER } from "./shadow-watcher";
+import { FORGOTTEN_SIGNPOST } from "./forgotten-signpost";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -927,4 +931,8 @@ export const CARD_SCRIPT_MODULES = [
   DIVINING_SHELLS,
   ENTHRALLING_PROTECTOR,
   HEROIC_CHARGE,
+  LEBLANC_FRAGMENTED,
+  LEBLANC_DECEIVER,
+  SHADOW_WATCHER,
+  FORGOTTEN_SIGNPOST,
 ];

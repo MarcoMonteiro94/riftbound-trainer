@@ -49,8 +49,8 @@ export interface ObjectFilter {
   readonly location?: FilterLocation;
   /**
    * "At that battlefield": the object is at the battlefield the triggering
-   * event names (a Score, a Combat, a Showdown). Only a trigger's `condition`
-   * knows it (a legend has no "here"); anywhere else it matches nothing.
+   * event names (a Score, a Combat, a Showdown), read by a trigger's condition
+   * and effect steps (a legend has no "here"); without an event it matches nothing.
    */
   readonly atEventBattlefield?: true;
   /** At one of the battlefields a previous step bound ("all enemy units at that battlefield"). */

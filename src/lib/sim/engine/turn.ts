@@ -250,6 +250,7 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     // 812.1.c: "this turn" starts over.
     draft.finalizedThisTurn = { p1: [], p2: [] };
     draft.unitDeathsThisTurn = { p1: 0, p2: 0 };
+    draft.unitDeathsDuringBeginningThisTurn = { p1: 0, p2: 0 };
     delete draft.hiddenFinalizedCards;
     // Per-turn Move counts ("the third time I move in a turn") start over.
     for (const card of Object.values(draft.cards)) {
