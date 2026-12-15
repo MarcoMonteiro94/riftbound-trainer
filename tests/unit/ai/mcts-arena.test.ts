@@ -3,9 +3,12 @@
  * `heuristicBot` em pelo menos 60% de 50 partidas com seeds fixas (assentos
  * alternados, decks sintéticos).
  *
- * É lento: cada iteração steppa o engine, e `legalIntents` ainda confirma cada
- * candidato com o reducer inteiro (~4–50 ms por chamada; #126 traz o caminho
- * rápido). Por isso só roda com `MCTS_ARENA=1`:
+ * A busca usa o caminho rápido `trusted` de #126 (ver `mcts.ts`), mas a arena
+ * completa continua pesada (~27 min de CPU por partida na máquina de
+ * referência) e não entra no CI (#246): a decisão foi manter o teste opt-in e
+ * não adicionar uma arena curta ao CI enquanto a taxa medida (56% em 50
+ * partidas com orçamento reduzido) não ficar acima de 60% com folga. Roda com
+ * `MCTS_ARENA=1`:
  *
  *   MCTS_ARENA=1 pnpm exec vitest run tests/unit/ai/mcts-arena.test.ts
  *

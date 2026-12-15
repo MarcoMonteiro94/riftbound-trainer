@@ -214,6 +214,49 @@ describe("mctsBot: no cheating", () => {
   });
 });
 
+describe("mctsBot: a mulligan", () => {
+  function mulliganSpot(): Spot {
+    let state = createGame(CONFIG, DECK_DEFS);
+    for (let n = 0; n < 200 && state.status.kind !== "finished"; n++) {
+      const legal = {
+        p1: legalIntents(state, "p1", DECK_DEFS),
+        p2: legalIntents(state, "p2", DECK_DEFS),
+      };
+      const seat = SEATS.find((s) => legal[s].some(notConcede))!;
+      if (legal[seat].filter((intent) => intent.type === "mulligan").length > 1) {
+        return { state, seat, legal: legal[seat] };
+      }
+      const input = botInput(state, seat, DECK_DEFS, {
+        rng: botRng(1, seat, state.seq),
+        legal: legal[seat],
+      });
+      state = applyIntent(state, heuristicBot.choose(input), DECK_DEFS).state;
+    }
+    throw new Error("no mulligan with several choices in the game");
+  }
+
+  it("takes the heuristic mulligan without searching", () => {
+    const spot = mulliganSpot();
+    let searched = 0;
+    const counting: Bot = {
+      name: "counting",
+      choose(input) {
+        searched++;
+        return randomBot.choose(input);
+      },
+    };
+    const bot = mctsBot(optionsFor(CONFIG, DECK_DEFS, { rolloutBot: counting }));
+    const input = botInput(spot.state, spot.seat, DECK_DEFS, {
+      rng: botRng(3, spot.seat, spot.state.seq),
+      legal: spot.legal,
+    });
+    const intent = bot.choose(input);
+    expect(intent.type).toBe("mulligan");
+    expect(intent).toEqual(heuristicBot.choose(input));
+    expect(searched).toBe(0);
+  }, 120_000);
+});
+
 describe("mctsBot: a pending decision", () => {
   /** O primeiro estado em que o assento tem uma decisão pendente com várias respostas. */
   function pendingDecisionSpot(): Spot {
