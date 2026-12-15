@@ -528,6 +528,27 @@ import { BACCAI_WITHERCLAW } from "./baccai-witherclaw";
 import { BRUTAL_HUNTER } from "./brutal-hunter";
 import { FRETFUL_FELINE } from "./fretful-feline";
 import { JAGGED_CUTLASS } from "./jagged-cutlass";
+import { JAYCE_HAMMER_IN_HAND } from "./jayce-hammer-in-hand";
+import { LEGION_MARAUDER } from "./legion-marauder";
+import { ONSLAUGHT } from "./onslaught";
+import { PLATEWYRM_EGG } from "./platewyrm-egg";
+import { PROFITEER } from "./profiteer";
+import { TOOLS_OF_EMPIRE } from "./tools-of-empire";
+import { ACCELERATION_GATE } from "./acceleration-gate";
+import { JAYCE_DEFENDER_OF_TOMORROW } from "./jayce-defender-of-tomorrow";
+import { DECREE_OF_UNITY } from "./decree-of-unity";
+import { DRAGON_FORM } from "./dragon-form";
+import { ESCAPED_GRAYBACK } from "./escaped-grayback";
+import { HORNS_OF_THE_DRAGON } from "./horns-of-the-dragon";
+import { LACERATE } from "./lacerate";
+import { NOXIAN_EMISSARY } from "./noxian-emissary";
+import { RELUCTANT_LEADER } from "./reluctant-leader";
+import { SOLARI_SUNHAWK } from "./solari-sunhawk";
+import { SOULSPINNER } from "./soulspinner";
+import { SHEN_EYE_OF_TWILIGHT } from "./shen-eye-of-twilight";
+import { FIELD_MUSICIANS } from "./field-musicians";
+import { HAND_HAMMER } from "./hand-hammer";
+import { HELM_OF_SUPPRESSION } from "./helm-of-suppression";
 
 import { ABANDONED_HALL } from "./abandoned-hall";
 import { RIPPERS_BAY } from "./rippers-bay";
@@ -1071,4 +1092,25 @@ export const CARD_SCRIPT_MODULES = [
   OASIS_RAIDER,
   SHADOW_ASSASSIN,
   ZED_MASTER_OF_SHADOWS,
+  JAYCE_HAMMER_IN_HAND,
+  LEGION_MARAUDER,
+  ONSLAUGHT,
+  PLATEWYRM_EGG,
+  PROFITEER,
+  TOOLS_OF_EMPIRE,
+  ACCELERATION_GATE,
+  JAYCE_DEFENDER_OF_TOMORROW,
+  DECREE_OF_UNITY,
+  DRAGON_FORM,
+  ESCAPED_GRAYBACK,
+  HORNS_OF_THE_DRAGON,
+  LACERATE,
+  NOXIAN_EMISSARY,
+  RELUCTANT_LEADER,
+  SOLARI_SUNHAWK,
+  SOULSPINNER,
+  SHEN_EYE_OF_TWILIGHT,
+  FIELD_MUSICIANS,
+  HAND_HAMMER,
+  HELM_OF_SUPPRESSION,
 ];
