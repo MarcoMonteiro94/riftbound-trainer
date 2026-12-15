@@ -611,6 +611,14 @@ import { RISEN_ALTAR } from "./risen-altar";
 import { SANDSWEPT_TOMB } from "./sandswept-tomb";
 import { THRESHOLD_OF_THE_GRAY } from "./threshold-of-the-gray";
 import { HEIMERDINGER_INVENTOR } from "./heimerdinger-inventor";
+import { FATE_WEAVER } from "./fate-weaver";
+import { RIFT_HERALD } from "./rift-herald";
+import { DAZZLING_AURORA } from "./dazzling-aurora";
+import { KEEPERS_VERDICT } from "./keepers-verdict";
+import { ALTAR_OF_MEMORIES } from "./altar-of-memories";
+import { REINFORCE } from "./reinforce";
+import { WILD_CLAW } from "./wild-claw";
+import { VOID_RUSH } from "./void-rush";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1202,6 +1210,14 @@ export const CARD_SCRIPT_MODULES = [
   SHADOW_TEMPLE,
   SHOCK_BLAST,
   MYSTIC_VORTEX,
+  FATE_WEAVER,
+  RIFT_HERALD,
+  DAZZLING_AURORA,
+  KEEPERS_VERDICT,
+  ALTAR_OF_MEMORIES,
+  REINFORCE,
+  WILD_CLAW,
+  VOID_RUSH,
   ASHE_FOCUSED,
   DECREE_OF_STRENGTH,
   MINDFUL_SPLITTER,

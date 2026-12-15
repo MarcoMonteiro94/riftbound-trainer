@@ -17,6 +17,8 @@
  *   at least `minEach` each (355.14.e–355.14.h).
  * - `chooseLocation { options }`: choose a Location for a Move ("Move a
  *   friendly unit"): `"base"` or a battlefield id.
+ * - `chooseTopOrBottom`: "top or bottom of their Main Deck" (E8, #300):
+ *   `"Top"` or `"Bottom"`.
  * - `chooseCostComponent`: choose which component an "either" cost discount
  *   reduces (`"Energy"` or `"Power"`, 356.4.c).
  *
@@ -546,6 +548,26 @@ export const choosePlayer: DecisionKind<Seat> = Object.freeze<DecisionKind<Seat>
 });
 
 /* ---------------------------------------------------------------- */
+/*  chooseTopOrBottom (Keeper's Verdict, Altar of Memories)         */
+/* ---------------------------------------------------------------- */
+
+/** "top or bottom of their Main Deck": the answer is `"Top"` or `"Bottom"`. */
+export const chooseTopOrBottom: DecisionKind<"Top" | "Bottom"> = Object.freeze<
+  DecisionKind<"Top" | "Bottom">
+>({
+  answerSchema: z.enum(["Top", "Bottom"]),
+  validate: (decision) => {
+    const options = stringOptions(decision);
+    if (!(options[0] === "Top" && options[1] === "Bottom")) {
+      throw new InternalEngineError("chooseTopOrBottom offers Top and Bottom");
+    }
+  },
+  isLegal: (_state, decision, answer) => decision.options.includes(answer),
+  candidates: (_state, decision) => stringOptions(decision) as ("Top" | "Bottom")[],
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
 /*  chooseLocation (421)                                            */
 /* ---------------------------------------------------------------- */
 
@@ -600,6 +622,7 @@ export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.
   chooseLocation: chooseLocation as DecisionKind,
   chooseCostComponent: chooseCostComponent as DecisionKind,
   choosePlayer: choosePlayer as DecisionKind,
+  chooseTopOrBottom: chooseTopOrBottom as DecisionKind,
 });
 
 /** A request of one of the F3 kinds, as the DSL executor makes it. */
@@ -652,7 +675,8 @@ export type DecisionRequest =
     }
   | { readonly kind: "chooseLocation"; readonly options: readonly string[] }
   | { readonly kind: "chooseCostComponent" }
-  | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] };
+  | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] }
+  | { readonly kind: "chooseTopOrBottom" };
 
 function optionsAndParams(request: DecisionRequest): {
   options: DecisionOption[];
@@ -725,6 +749,8 @@ function optionsAndParams(request: DecisionRequest): {
       return { options: ["Energy", "Power"], params: {} };
     case "choosePlayer":
       return { options: [...request.options], params: {} };
+    case "chooseTopOrBottom":
+      return { options: ["Top", "Bottom"], params: {} };
   }
 }
 
