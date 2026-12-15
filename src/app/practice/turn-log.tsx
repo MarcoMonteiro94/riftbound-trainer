@@ -209,7 +209,6 @@ export function TurnLog({
         </button>
         <span
           className={copyStatus === "failed" ? styles.copyFailed : styles.copyStatus}
-          role="status"
           aria-live="polite"
         >
           {copyStatus === "copied" ? "Copied." : copyStatus === "failed" ? "Couldn't copy." : ""}
