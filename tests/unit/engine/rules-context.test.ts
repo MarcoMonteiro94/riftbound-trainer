@@ -175,6 +175,7 @@ describe("decision kinds in EngineRules (#79)", () => {
       "chooseMode",
       "chooseNumber",
       "chooseObjects",
+      "chooseOption",
       "choosePlayer",
       "chooseTopOrBottom",
       "distribute",

@@ -19,14 +19,10 @@ import type {
 
 import { amountSchema } from "../amount";
 import { objectFilterSchema } from "../filter";
-import { boundRefSchema, nameSchema } from "../primitives";
+import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
 import { targetCountSchema } from "./targets";
 
-const whoSchema = z.union([
-  z.enum(["you", "opponent", "eventPlayer"]),
-  z.strictObject({ ownerOf: boundRefSchema }),
-  z.strictObject({ boundPlayer: boundRefSchema }),
-]);
+const whoSchema = playerExprSchema;
 
 /*
  * Schemas of the zone steps (`engine/dsl/steps/zones.ts`). Every schema they
@@ -59,11 +55,17 @@ const discardSchema = z
     filter: z.lazy(() => objectFilterSchema).optional(),
     random: z.boolean().optional(),
     target: objectRefSchema.optional(),
+    allHand: z.literal(true).optional(),
     bind,
   })
   .refine(
-    (step) => (step.target === undefined) !== (step.amount === undefined),
-    "discard needs either an amount or a target",
+    (step) =>
+      [step.target, step.amount, step.allHand].filter((part) => part !== undefined).length === 1,
+    "discard needs exactly one of an amount, a target or allHand",
+  )
+  .refine(
+    (step) => step.allHand !== true || (step.filter === undefined && step.random === undefined),
+    "discarding the whole hand takes no filter or random",
   ) satisfies z.ZodType<DiscardStep>;
 
 const recycleSchema = z.strictObject({

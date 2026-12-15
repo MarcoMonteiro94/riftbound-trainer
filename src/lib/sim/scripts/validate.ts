@@ -219,6 +219,9 @@ class Checker {
         }
         step.modes.forEach((mode, i) => this.step(scope, mode, `${path}.modes.${i}`, ctx));
         return { next: scope };
+      case "eachPlayer":
+        this.step(scope, step.step, `${path}.step`, ctx);
+        return { next: scope };
       case "repeat":
         this.reads(scope, step.times, `${path}.times`);
         this.step(scope, step.step, `${path}.step`, ctx);

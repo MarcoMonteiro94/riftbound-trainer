@@ -44,18 +44,12 @@ import { locationOf } from "../../query";
 import { queueConquerEffects } from "../triggers";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
-import {
-  opponentOf,
-  type CardInstanceId,
-  type GameState,
-  type Location,
-  type Seat,
-} from "../../types";
+import { type CardInstanceId, type GameState, type Location, type Seat } from "../../types";
 import { locateCard } from "../../zones";
 import type { Amount, BoundRef } from "../amount";
-import type { Whose } from "../condition";
+import type { PlayerExpr } from "../condition";
 import type { DelayedDuration, EffectDuration } from "../duration";
-import { evaluateAmount, objectsMatching } from "../evaluate";
+import { evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import { boardObjects, referencedObjects, type ObjectRef } from "./status";
@@ -122,6 +116,8 @@ export interface MoveStep {
   readonly kind: "move";
   readonly units: ObjectRef;
   readonly to: MoveDestination;
+  /** Who makes the Move ("they move …"): relative to the effect's controller; default acting seat. */
+  readonly actor?: PlayerExpr;
   /** Bind the first moved unit's origin as a Location (for `boundLocation`). */
   readonly bindFrom?: string;
   /** The units that Moved (not the ones recalled instead, 449.2.c). */
@@ -154,7 +150,7 @@ export interface GainControlStep {
 export interface GainPointStep {
   readonly kind: "gainPoint";
   readonly amount?: number | BoundRef;
-  readonly player?: Whose;
+  readonly player?: PlayerExpr;
   readonly bind?: string;
 }
 
@@ -360,8 +356,13 @@ const prevent: StepHandler<PreventStep> = {
 /* ---------------------------------------------------------------- */
 
 /** The one Location `to` names, or null when it does not name exactly one. */
-function destinationOf(state: GameState, to: MoveDestination, env: StepEnv): Location | null {
-  if (to === "base") return { kind: "base", seat: env.frame.controller };
+function destinationOf(
+  state: GameState,
+  to: MoveDestination,
+  env: StepEnv,
+  actor: Seat,
+): Location | null {
+  if (to === "base") return { kind: "base", seat: actor };
   if (to === "here") {
     if (env.frame.source === null) return null;
     const where = locateCard(state, env.frame.source);
@@ -411,10 +412,10 @@ function sameLocation(a: Location, b: Location): boolean {
 }
 
 /** The locations `chosen` offers the controller: their units' Base or a battlefield. */
-function chosenLocations(state: GameState, step: MoveStep, env: StepEnv) {
+function chosenLocations(state: GameState, step: MoveStep, env: StepEnv, actor: Seat) {
   const units = boardUnits(state, step.units, env);
   if (units.length === 0) return null;
-  const baseSeat = state.cards[units[0]!]!.controller;
+  const baseSeat = state.cards[units[0]!]!.controller ?? actor;
   const candidates = [
     { token: "base", walk: { kind: "base", seat: baseSeat } as Location },
     ...state.battlefields.map((bf) => ({
@@ -436,6 +437,7 @@ function moveUnitsTo(
   step: MoveStep,
   destination: Location | null,
   env: StepEnv,
+  actor: Seat,
 ): StepOutcome {
   const state = draft as GameState;
   const candidates = boardUnits(state, step.units, env);
@@ -469,42 +471,52 @@ function moveUnitsTo(
     draft,
     units,
     destination,
-    { cause: "effect", by: env.frame.controller, rules: env.ctx.rules, defs: env.ctx.defs },
+    { cause: "effect", by: actor, rules: env.ctx.rules, defs: env.ctx.defs },
     env.ctx.events,
   );
   return { ...done(result.moved), ...locations };
 }
 
+/** The seat making the Move: the step's actor, or the effect's acting seat. */
+function moveActor(state: GameState, step: MoveStep, env: StepEnv): Seat {
+  return step.actor === undefined
+    ? env.frame.controller
+    : seatOfPlayer(state, env.evalCtx, step.actor, env.ctx.events);
+}
+
 const move: StepHandler<MoveStep> = {
   run: (draft, step, env) => {
     const state = draft as GameState;
+    const actor = moveActor(state, step, env);
     if (step.to === "chosen") {
-      const chosen = chosenLocations(state, step, env);
+      const chosen = chosenLocations(state, step, env, actor);
       if (chosen === null || chosen.options.length === 0) return { did: false, value: [] };
       return {
         ask: { kind: "chooseLocation", options: chosen.options },
+        seat: actor,
         memo: { stage: "destination" },
       };
     }
-    return moveUnitsTo(draft, step, destinationOf(state, step.to, env), env);
+    return moveUnitsTo(draft, step, destinationOf(state, step.to, env, actor), env, actor);
   },
   resume: (draft, step, answer, env) => {
     if (typeof answer !== "string") {
       throw new InternalEngineError("chooseLocation answers a location token");
     }
     const state = draft as GameState;
+    const actor = moveActor(state, step, env);
     let destination: Location | null;
     if (answer === "base") {
       const first = boardUnits(state, step.units, env)[0];
       destination = {
         kind: "base",
-        seat: first ? state.cards[first]!.controller : env.frame.controller,
+        seat: first ? state.cards[first]!.controller : actor,
       };
     } else {
       const battlefield = state.battlefields.find((bf) => bf.card === answer);
       destination = battlefield ? { kind: "battlefield", id: battlefield.card } : null;
     }
-    return moveUnitsTo(draft, step, destination, env);
+    return moveUnitsTo(draft, step, destination, env, actor);
   },
 };
 
@@ -585,7 +597,9 @@ const gainPoint: StepHandler<GainPointStep> = {
     const amount = wholeAmount(draft as GameState, step.amount ?? 1, env, "gainPoint");
     if (amount === 0) return { did: false, value: 0 };
     const seat =
-      step.player === "opponent" ? opponentOf(env.frame.controller) : env.frame.controller;
+      step.player === undefined
+        ? env.frame.controller
+        : seatOfPlayer(draft as GameState, env.evalCtx, step.player, env.ctx.events);
     // 194.1: a performed event, so a replacement of gaining points can see it.
     const executed = perform(
       draft,

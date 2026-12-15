@@ -34,9 +34,16 @@ import type {
   Seat,
 } from "../types";
 import type { CostExpr } from "./cost";
-import { evaluateAmount, evaluateCondition, type BoundValue, type EvalContext } from "./evaluate";
+import {
+  evaluateAmount,
+  evaluateCondition,
+  orderedSeats,
+  type BoundValue,
+  type EvalContext,
+} from "./evaluate";
 import type {
   ChooseModeStep,
+  EachPlayerStep,
   IfStep,
   IfYouDidStep,
   PayToDoStep,
@@ -270,7 +277,16 @@ type Cursor =
   /** A `sequence` whose step `next` runs next. */
   | { at: "seq"; path: PathKey[]; next: number }
   /** A `repeat` that has started `done` of its `times` iterations (820.1.d.1). */
-  | { at: "repeat"; path: PathKey[]; done: number; times: number };
+  | { at: "repeat"; path: PathKey[]; done: number; times: number }
+  /** An `eachPlayer` on seat `index` of `seats`. */
+  | {
+      at: "each";
+      path: PathKey[];
+      seats: Seat[];
+      index: number;
+      actorBefore?: Seat;
+      any: boolean;
+    };
 
 /** The node a decision was asked for, and why. */
 interface Waiting {
@@ -321,7 +337,7 @@ const runSchema = z.object({
     sourceType: z.enum(["spell", "ability"]).optional(),
     controller: z.enum(["p1", "p2"]),
     actor: z.enum(["p1", "p2"]).optional(),
-    bindings: z.record(z.string(), z.union([idsSchema, z.number(), z.enum(["p1", "p2"])])),
+    bindings: z.record(z.string(), z.union([idsSchema, z.number(), z.string()])),
     targets: z.record(z.string(), idsSchema),
     modes: z.array(z.number().int().nonnegative()),
     invalid: z.array(z.string()).optional(),
@@ -345,6 +361,14 @@ const runSchema = z.object({
         path: pathSchema,
         done: z.number().int().nonnegative(),
         times: z.number().int().nonnegative(),
+      }),
+      z.object({
+        at: z.literal("each"),
+        path: pathSchema,
+        seats: z.array(z.enum(["p1", "p2"])),
+        index: z.number().int().nonnegative(),
+        actorBefore: z.enum(["p1", "p2"]).optional(),
+        any: z.boolean(),
       }),
     ]),
   ),
@@ -678,6 +702,19 @@ function execute(
       }
       return true;
     }
+    case "eachPlayer": {
+      const each = step as EachPlayerStep;
+      const actor = actingSeat(run.frame);
+      run.stack.push({
+        at: "each",
+        path,
+        seats: orderedSeats(draft as GameState, actor, each.order),
+        index: 0,
+        ...(run.frame.actor === undefined ? {} : { actorBefore: run.frame.actor }),
+        any: false,
+      });
+      return true;
+    }
     case "repeat": {
       const { times: amount } = step as RepeatStep;
       const times = evaluateAmount(draft as GameState, amount, envOf(run, ctx).evalCtx);
@@ -740,6 +777,21 @@ function drive(draft: Draft<GameState>, run: ExecutorRun, ctx: ExecutorContext):
           run.stack.push({ at: "exec", path: [...top.path, "step"] });
         }
         break;
+      case "each": {
+        // The `did` of the iteration that just ended, before the next one runs.
+        if (top.index > 0) top.any = top.any || run.did;
+        if (top.index >= top.seats.length) {
+          if (top.actorBefore === undefined) delete run.frame.actor;
+          else run.frame.actor = top.actorBefore;
+          run.did = top.any;
+          run.stack.pop();
+        } else {
+          run.frame.actor = top.seats[top.index]!;
+          top.index += 1;
+          run.stack.push({ at: "exec", path: [...top.path, "step"] });
+        }
+        break;
+      }
       case "exec":
         run.stack.pop();
         if (!execute(draft, run, top.path, ctx)) return false;

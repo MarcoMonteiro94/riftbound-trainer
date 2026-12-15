@@ -12,7 +12,7 @@ import {
 import { costSchema } from "../cost";
 import { effectDurationSchema } from "../duration";
 import { objectFilterSchema } from "../filter";
-import { boundRefSchema, nameSchema } from "../primitives";
+import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
 
 /*
  * Schemas of the status and resource steps (`engine/dsl/steps/status.ts`).
@@ -40,10 +40,7 @@ const signedAmountSchema = z.union([
   z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
 ]);
 
-const whoseSchema = z.union([
-  z.enum(["you", "opponent", "eventPlayer"]),
-  z.strictObject({ ownerOf: boundRefSchema }),
-]);
+const whoseSchema = playerExprSchema;
 const counterTypeSchema = nameSchema;
 const bind = nameSchema.optional();
 

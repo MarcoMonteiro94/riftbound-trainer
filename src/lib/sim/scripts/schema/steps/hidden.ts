@@ -4,18 +4,15 @@ import type { StepKinds } from "@/lib/sim/engine";
 
 import { durationSchema } from "../duration";
 import { objectFilterSchema } from "../filter";
-import { boundRefSchema, nameSchema } from "../primitives";
+import { nameSchema, playerExprSchema } from "../primitives";
 import { targetCountSchema } from "./targets";
 
-const whoSchema = z.union([
-  z.enum(["you", "opponent", "eventPlayer"]),
-  z.strictObject({ ownerOf: boundRefSchema }),
-  z.strictObject({ boundPlayer: boundRefSchema }),
-]);
+const whoSchema = playerExprSchema;
 
 export const choosePlayerStepSchema = z.strictObject({
   kind: z.literal("choosePlayer"),
   among: z.enum(["opponent", "you", "any"]).optional(),
+  chooser: whoSchema.optional(),
   bind: nameSchema,
 }) satisfies z.ZodType<StepKinds["choosePlayer"]>;
 

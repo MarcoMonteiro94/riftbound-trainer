@@ -38,6 +38,11 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       whose: whoseSchema.optional(),
     }),
     z.strictObject({ kind: z.literal("bound"), bound: nameSchema }),
+    z.strictObject({
+      kind: z.literal("boundIs"),
+      bound: nameSchema,
+      value: z.union([z.string(), z.number()]),
+    }),
     z.strictObject({ kind: z.literal("dealtLethal"), bound: nameSchema }),
     z.strictObject({ kind: z.literal("paidAdditional"), id: nameSchema.optional() }),
     z.strictObject({

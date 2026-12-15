@@ -7,7 +7,7 @@ import { ACTION_STEP_SCHEMAS } from "./actions";
 import { amountSchema } from "./amount";
 import { conditionSchema } from "./condition";
 import { costSchema } from "./cost";
-import { nameSchema } from "./primitives";
+import { nameSchema, seatOrderSchema } from "./primitives";
 
 export const stepSchema: z.ZodType<Step> = z.lazy(() =>
   z.discriminatedUnion("kind", [
@@ -24,6 +24,11 @@ export const stepSchema: z.ZodType<Step> = z.lazy(() =>
       count: z.number().int().positive(),
       modes: z.array(stepSchema).min(2),
       excludeChosenThisTurn: z.literal(true).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal("eachPlayer"),
+      step: stepSchema,
+      order: seatOrderSchema.optional(),
     }),
     z.strictObject({ kind: z.literal("repeat"), times: amountSchema, step: stepSchema }),
     z.strictObject({ kind: z.literal("payToDo"), cost: costSchema, step: stepSchema }),

@@ -71,6 +71,8 @@ export interface DiscardStep {
   readonly random?: boolean;
   /** Discard exactly these cards (chosen by an earlier step, 355.7) instead of choosing by amount. */
   readonly target?: ObjectRef;
+  /** "Discards their hand": discard every card in hand, no choice (423). */
+  readonly allHand?: true;
   /** The discarded cards, by their new ids in the trash. */
   readonly bind?: string;
 }
@@ -383,6 +385,10 @@ function discardCards(
 
 const discard: StepHandler<DiscardStep> = {
   run: (draft, step, env) => {
+    if (step.allHand === true) {
+      const seat = seatOf(draft as GameState, env, step.who);
+      return discardCards(draft, seat, [...draft.players[seat].hand], false, env);
+    }
     if (step.target !== undefined) {
       const cards = selected(draft as GameState, step.target, env);
       const seat =

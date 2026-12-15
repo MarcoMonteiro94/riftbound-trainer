@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CONTROL_DURATIONS, DELAYED_DURATIONS, type StepKinds } from "@/lib/sim/engine";
 
 import { objectFilterSchema } from "../filter";
-import { boundRefSchema, nameSchema } from "../primitives";
+import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
 
 /*
  * Schemas of the steps that bridge the DSL to the F2 board primitives
@@ -87,6 +87,7 @@ export const moveStepSchema = z.strictObject({
   kind: z.literal("move"),
   units: objectRefSchema,
   to: moveDestinationSchema,
+  actor: playerExprSchema.optional(),
   bindFrom: nameSchema.optional(),
   bind,
 }) satisfies z.ZodType<StepKinds["move"]>;
@@ -101,7 +102,7 @@ export const gainControlStepSchema = z.strictObject({
 export const gainPointStepSchema = z.strictObject({
   kind: z.literal("gainPoint"),
   amount: z.union([z.number().int().positive(), boundRefSchema]).optional(),
-  player: z.enum(["you", "opponent"]).optional(),
+  player: playerExprSchema.optional(),
   bind,
 }) satisfies z.ZodType<StepKinds["gainPoint"]>;
 

@@ -37,11 +37,11 @@ import {
 } from "../types";
 import { locateCard, playOriginOf, type CardLocation } from "../zones";
 import type { Amount, BoundRef, NumberComparison } from "./amount";
-import type { Condition, PlayerExpr, Whose } from "./condition";
+import type { ChooserExpr, Condition, PlayerExpr, SeatOrder, Whose } from "./condition";
 import type { FilterZone, ObjectFilter } from "./filter";
 
-/** What a step bound with `bind: name`: a set of objects, a number or a Seat. */
-export type BoundValue = readonly CardInstanceId[] | number | Seat;
+/** What a step bound with `bind: name`: a set of objects, a number, a Seat or a chosen option. */
+export type BoundValue = readonly CardInstanceId[] | number | string;
 
 /** Who is asking, and what earlier steps bound. */
 export interface EvalContext {
@@ -692,6 +692,33 @@ export function seatOfPlayer(
   throw new InternalEngineError(`No bound object to read the owner of "${ref.ownerOf.bound}"`);
 }
 
+/**
+ * The seats that act or choose, in explicit order: the Turn Player first by
+ * default (383.3.d–383.3.d.1), or the effect's actor / the actor's opponent
+ * first when the card says so ("Starting with the next player").
+ */
+export function orderedSeats(
+  state: GameState,
+  actor: Seat,
+  order: SeatOrder = "turnPlayer",
+): Seat[] {
+  const first =
+    order === "actor" ? actor : order === "opponent" ? opponentOf(actor) : state.turn.turnPlayer;
+  return [first, opponentOf(first)];
+}
+
+/** The seat (or, for `"each"`, the seats in order) a choice step asks. */
+export function chooserSeats(
+  state: GameState,
+  ctx: EvalContext,
+  chooser: ChooserExpr | undefined,
+  order?: SeatOrder,
+  events?: readonly GameEvent[],
+): Seat[] {
+  if (chooser === "each") return orderedSeats(state, ctx.controller, order);
+  return [chooser === undefined ? ctx.controller : seatOfPlayer(state, ctx, chooser, events)];
+}
+
 /** Whether `condition` holds now (364.3, 359.3.f.2). */
 export function evaluateCondition(
   state: GameState,
@@ -733,6 +760,10 @@ export function evaluateCondition(
       if (state.turn.phase !== condition.phase) return false;
       if (condition.whose === undefined) return true;
       return state.turn.turnPlayer === seatOf(ctx, condition.whose);
+    }
+    case "boundIs": {
+      const value = bound(ctx, condition);
+      return !Array.isArray(value) && value === condition.value;
     }
     case "bound":
     case "dealtLethal": {
