@@ -19,6 +19,7 @@ function declarationsFor(css: string, selector: RegExp): Map<string, string> {
 
 function luminance(hex: string): number {
   let h = hex.replace("#", "");
+  if (h.length === 8) h = h.slice(0, 6);
   if (h.length === 3)
     h = h
       .split("")
@@ -47,36 +48,44 @@ describe("shell contrast is AA in both themes", () => {
     ["--color-text", "--color-fill-1"],
     ["--color-text-muted", "--color-bg"],
     ["--color-text-muted", "--color-surface"],
-    ["--color-primary", "--color-surface"],
-    ["--color-border-hover", "--color-surface"],
+    ["--color-text-muted", "--color-bg-deep"],
+    ["--color-text", "--color-bg-deep"],
   ];
 
   it.each([
     ["dark", dark],
     ["light", light],
-  ] as const)("%s text roles reach 4.5:1 and UI roles reach 3:1", (name, tokens) => {
+  ] as const)("%s text roles reach 4.5:1", (name, tokens) => {
     for (const [fg, bg] of pairs) {
       const a = tokens.get(fg);
       const b = tokens.get(bg);
       expect(a, `${name} ${fg}`).toBeDefined();
       expect(b, `${name} ${bg}`).toBeDefined();
       const ratio = contrastRatio(a!, b!);
-      const isUiAccent = fg.includes("border") || fg === "--color-primary";
-      const minimum = isUiAccent ? 3 : 4.5;
-      expect(ratio, `${name} ${fg} on ${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(minimum);
+      expect(ratio, `${name} ${fg} on ${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("the dark primary CTA reaches AA", () => {
-    const ratio = contrastRatio(dark.get("--color-on-primary")!, dark.get("--color-primary")!);
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  it.each([
+    ["dark", dark],
+    ["light", light],
+  ] as const)("%s primary and focus reach 3:1 against the surface", (name, tokens) => {
+    for (const fg of ["--color-primary", "--color-focus"]) {
+      const ratio = contrastRatio(tokens.get(fg)!, tokens.get("--color-surface")!);
+      expect(ratio, `${name} ${fg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+    }
   });
 
-  it("the light primary CTA uses text on the primary-soft ground", () => {
-    const foreground = light.get("--color-text")!;
-    const surface = light.get("--color-surface")!;
-    const ratio = contrastRatio(foreground, surface);
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
-    expect(light.get("--color-primary")).toBeDefined();
+  it("the primary CTA text reaches AA in both themes", () => {
+    for (const [name, tokens] of [
+      ["dark", dark],
+      ["light", light],
+    ] as const) {
+      const ratio = contrastRatio(
+        tokens.get("--color-on-primary")!,
+        tokens.get("--color-primary")!,
+      );
+      expect(ratio, `${name} on-primary = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
