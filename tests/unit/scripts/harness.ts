@@ -52,6 +52,7 @@ export function scenario(
           abilities: script.abilities,
           keywords: [...(definition.keywords ?? []), ...(script.keywords ?? [])],
           effect: script.effect ?? definition.effect,
+          additionalCosts: script.additionalCosts ?? definition.additionalCosts,
         },
       ];
     }),

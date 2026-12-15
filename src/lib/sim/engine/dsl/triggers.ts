@@ -509,18 +509,27 @@ function playBindings(
   state: GameState,
   playedAs: ChainItemId | undefined,
   keywords: readonly KeywordInstance[],
-): Pick<PendingTrigger, "bindings"> | Record<string, never> {
-  const bindings = state.chain.items.find((item) => item.id === playedAs)?.frame?.bindings;
+): Pick<PendingTrigger, "bindings" | "paidAdditional"> | Record<string, never> {
+  const frame = state.chain.items.find((item) => item.id === playedAs)?.frame;
   const defaults = Object.fromEntries(
     keywords
       .filter((keyword) => keyword.id === "showOff")
       .map((_, index) => [index === 0 ? SHOW_OFF_BINDING : `${SHOW_OFF_BINDING}${index + 1}`, []]),
   );
-  const shown = Object.entries({ ...defaults, ...bindings }).filter(
-    (entry): entry is [string, readonly CardInstanceId[]] =>
-      entry[0].startsWith(SHOW_OFF_BINDING) && typeof entry[1] !== "number",
-  );
-  return shown.length === 0 ? {} : { bindings: Object.fromEntries(shown) };
+  const shown: Record<string, readonly CardInstanceId[]> = { ...defaults };
+  for (const [name, value] of Object.entries(frame?.bindings ?? {})) {
+    if (name.startsWith(SHOW_OFF_BINDING) && typeof value === "number") continue;
+    if (Array.isArray(value)) shown[name] = value;
+  }
+  const paid = frame?.paidAdditional;
+  const hasPaid = Array.isArray(paid) && paid.length > 0;
+  if (Object.keys(shown).length === 0 && !hasPaid) return {};
+  return {
+    ...(Object.keys(shown).length === 0
+      ? {}
+      : { bindings: Object.fromEntries(Object.entries(shown)) }),
+    ...(hasPaid ? { paidAdditional: [...paid!] } : {}),
+  };
 }
 
 /** Within its limit (383.3.e, 386.3), counting what triggered earlier in this batch. */
@@ -605,6 +614,20 @@ export function collectTriggers(
         bindings: {},
         ...eventBattlefield,
       };
+      const playedFrame =
+        source.playedAs === undefined
+          ? undefined
+          : state.chain.items.find((item) => item.id === source.playedAs)?.frame;
+      const abilityEvalCtx: EvalContext =
+        playedFrame === undefined
+          ? evalCtx
+          : {
+              ...evalCtx,
+              bindings: { ...evalCtx.bindings, ...playedFrame.bindings },
+              ...(playedFrame.paidAdditional === undefined
+                ? {}
+                : { paidAdditional: playedFrame.paidAdditional }),
+            };
       // Vision and Temporary: the abilities of its keywords that name this event.
       const derived =
         keywordCandidate(event, source.state, source.id, locate) &&
@@ -633,7 +656,18 @@ export function collectTriggers(
           continue;
         }
         if (!withinLimit(ability, source, controller, state, counted)) continue;
-        if (!triggersOn(ability, source, controller, event, state, evalCtx, lookBack)) continue;
+        if (
+          !triggersOn(
+            ability,
+            source,
+            controller,
+            event,
+            state,
+            source.playedAs === undefined ? evalCtx : abilityEvalCtx,
+            lookBack,
+          )
+        )
+          continue;
         if (ability.limit !== undefined) {
           const key = `${source.id}:${ability.id}`;
           counted.set(key, (counted.get(key) ?? 0) + 1);
@@ -792,6 +826,9 @@ function putTriggerOnChain(
     bindings: { ...trigger.bindings },
     targets: {},
     modes: [],
+    ...(trigger.paidAdditional === undefined
+      ? {}
+      : { paidAdditional: [...trigger.paidAdditional] }),
   };
   const id = pushPending(draft, {
     kind: "ability",

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { StepKinds, TargetCount } from "@/lib/sim/engine";
 
+import { conditionSchema } from "../condition";
 import { objectFilterSchema } from "../filter";
 import { nameSchema } from "../primitives";
 
@@ -25,6 +26,7 @@ export const chooseStepSchema = z.strictObject({
   filter: z.lazy(() => objectFilterSchema),
   count: targetCountSchema,
   bind: nameSchema,
+  condition: z.lazy(() => conditionSchema).optional(),
 }) satisfies z.ZodType<StepKinds["choose"]>;
 
 /** 355.14: at most `total` targets (355.14.c), so `upTo` above it is a mistake. */
@@ -35,6 +37,7 @@ export const splitStepSchema = z
     total: positive,
     upTo: positive.optional(),
     bind: nameSchema,
+    condition: z.lazy(() => conditionSchema).optional(),
   })
   .refine((step) => step.upTo === undefined || step.upTo <= step.total, {
     message: "cannot split among more targets than the amount (355.14.c)",

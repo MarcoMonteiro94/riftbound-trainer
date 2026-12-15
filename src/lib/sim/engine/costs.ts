@@ -42,6 +42,7 @@ import type { CostHook } from "./finalize";
 import { keywordValue } from "./keywords";
 import { mightForReference, type EffectProvider } from "./layers";
 import { keywordCostEffects } from "./optional-keywords";
+import { additionalCostEffects } from "./additional-costs";
 import {
   chainItemId,
   type CardDefinitionMap,
@@ -530,6 +531,7 @@ export const costModifiersHook: CostHook = (state, item, cost, env) => {
     [
       ...activeEffects(state, env.defs, providers),
       ...keywordCostEffects(state, item, env.defs, providers),
+      ...additionalCostEffects(state, item, env.defs),
     ],
     { defs: env.defs, providers },
   );

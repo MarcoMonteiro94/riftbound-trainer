@@ -90,6 +90,8 @@ export interface ExecutorFrame {
    * step's `bind`: target → amount.
    */
   readonly splits?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
+  readonly paidAdditional?: readonly string[];
 }
 
 /** The minimum an action step looks like: a kind, and a name for its result. */
@@ -260,6 +262,7 @@ export interface ExecutorRun {
     modes: number[];
     invalid?: string[];
     splits?: Record<string, Record<string, number>>;
+    paidAdditional?: string[];
   };
   /** The effect's steps, as one `sequence`. */
   program: Step;
@@ -280,6 +283,7 @@ const runSchema = z.object({
     modes: z.array(z.number().int().nonnegative()),
     invalid: z.array(z.string()).optional(),
     splits: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
+    paidAdditional: z.array(z.string()).optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
   stack: z.array(
@@ -333,6 +337,7 @@ function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
       controller: frame.controller,
       // Targets are read like bindings; a step's own binding wins.
       bindings: { ...frame.targets, ...frame.bindings },
+      ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
     },
     ctx,
   };
@@ -627,9 +632,14 @@ function execute(
       return true;
     }
     case "ifYouDid": {
-      // 359.3.e.14: only if the previous instruction was done.
+      // 359.3.e.14: only if the previous instruction was done, or if the play
+      // paid the additional cost it names (`additional`).
       const linked = step as IfYouDidStep;
-      if (run.did) run.stack.push({ at: "exec", path: [...path, "then"] });
+      const did =
+        linked.additional === undefined
+          ? run.did
+          : (run.frame.paidAdditional ?? []).includes(linked.additional);
+      if (did) run.stack.push({ at: "exec", path: [...path, "then"] });
       else if (linked.else) run.stack.push({ at: "exec", path: [...path, "else"] });
       else run.did = false;
       return true;

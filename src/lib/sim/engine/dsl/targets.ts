@@ -48,7 +48,14 @@ import {
   type Seat,
 } from "../types";
 import type { Ability } from "./ability";
-import { matchesFilter, objectsMatching, isUntargetable, type EvalContext } from "./evaluate";
+import type { Condition } from "./condition";
+import {
+  evaluateCondition,
+  matchesFilter,
+  objectsMatching,
+  isUntargetable,
+  type EvalContext,
+} from "./evaluate";
 import type { ObjectFilter } from "./filter";
 import type { ExecutorFrame, StepEnv, StepHandler, StepOutcome } from "./interpreter";
 import type { Step } from "./step";
@@ -66,6 +73,8 @@ export interface ChooseStep {
   readonly filter: ObjectFilter;
   readonly count: TargetCount;
   readonly bind: string;
+  /** Only chooses a target when this holds as the play is made (e.g. `paidAdditional`). */
+  readonly condition?: Condition;
 }
 
 /**
@@ -79,6 +88,8 @@ export interface SplitStep {
   readonly total: number;
   readonly upTo?: number;
   readonly bind: string;
+  /** Only chooses targets when this holds as the play is made. */
+  readonly condition?: Condition;
 }
 
 export type TargetSpec = ChooseStep | SplitStep;
@@ -109,13 +120,14 @@ export function targetChoiceKey(bind: string): string {
 export function targetSpecsOf(
   program: Step | undefined,
   modes: readonly number[] = [],
+  accept?: (spec: TargetSpec) => boolean,
 ): TargetSpec[] {
   const out: TargetSpec[] = [];
   const walk = (step: Step): void => {
     switch (step.kind) {
       case "choose":
       case "split":
-        out.push(step);
+        if (accept === undefined || accept(step)) out.push(step);
         return;
       case "sequence":
         step.steps.forEach(walk);
@@ -222,7 +234,13 @@ function evalCtxOf(
     controller: frame.controller,
     // Earlier targets can restrict later ones (`in: { bound }`).
     bindings: { ...targets, ...frame.bindings },
+    ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
   } satisfies EvalContext;
+}
+
+/** Whether a target spec's condition holds now (a spec without one always does). */
+function specApplies(state: GameState, spec: TargetSpec, ctx: EvalContext): boolean {
+  return spec.condition === undefined || evaluateCondition(state, spec.condition, ctx);
 }
 
 /**
@@ -333,13 +351,16 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
   if (item.origin === "triggered") return;
   const state = draft as GameState;
   const program = effectOfItem(state, item as ChainItem, env.defs);
-  const specs = targetSpecsOf(program, item.frame?.modes ?? []);
-  if (specs.length === 0) return;
+  const rawSpecs = targetSpecsOf(program, item.frame?.modes ?? []);
+  if (rawSpecs.length === 0) return;
   if (!env.rules || !env.choose) {
     throw new InternalEngineError("chooseTargets needs the rules and a chooser");
   }
-  const self = item.kind === "card" ? item.sourceId : undefined;
   const frame = frameOfItem(item as ChainItem);
+  const conditionCtx = evalCtxOf(frame, env.defs, env.rules);
+  const specs = rawSpecs.filter((spec) => specApplies(state, spec, conditionCtx));
+  if (specs.length === 0) return;
+  const self = item.kind === "card" ? item.sourceId : undefined;
   const optionsOf = (spec: TargetSpec, known: Readonly<Record<string, CardInstanceId[]>>) =>
     legalTargets(state, spec, evalCtxOf(frame, env.defs, env.rules!, known), self);
   const noTarget = (spec: TargetSpec, options: readonly CardInstanceId[]): never =>
@@ -440,7 +461,11 @@ export function finalizeTriggerTargets(
 ): FinalizeOutcome {
   const state = draft as GameState;
   const program = effectOfItem(state, item as ChainItem, ctx.defs);
-  for (const spec of targetSpecsOf(program, item.frame?.modes ?? [])) {
+  const itemFrame = frameOfItem(item as ChainItem);
+  const conditionCtx = evalCtxOf(itemFrame, ctx.defs, ctx.rules);
+  for (const spec of targetSpecsOf(program, item.frame?.modes ?? [], (candidate) =>
+    specApplies(state, candidate, conditionCtx),
+  )) {
     if (item.frame !== undefined && Object.hasOwn(item.frame.targets, spec.bind)) continue;
     const frame = frameOfItem(item as ChainItem);
     const options = legalTargets(state, spec, evalCtxOf(frame, ctx.defs, ctx.rules));
@@ -511,8 +536,13 @@ export function remadeSpecs(
   state: GameState,
   item: ChainItem,
   defs: CardDefinitionMap,
+  rules: EvalContext["rules"] = { effectProviders: [] },
 ): TargetSpec[] {
-  return targetSpecsOf(effectOfItem(state, item, defs), item.frame?.modes ?? []);
+  const frame = frameOfItem(item);
+  const conditionCtx = evalCtxOf(frame, defs, rules);
+  return targetSpecsOf(effectOfItem(state, item, defs), item.frame?.modes ?? [], (spec) =>
+    specApplies(state, spec, conditionCtx),
+  );
 }
 
 /**
@@ -584,7 +614,8 @@ export function revalidateTargets(
   program: Step | undefined,
   ctx: Pick<ChainContext, "defs" | "rules">,
 ): ExecutorFrame {
-  const specs = targetSpecsOf(program, frame.modes);
+  const baseCtx = evalCtxOf(frame, ctx.defs, ctx.rules);
+  const specs = targetSpecsOf(program, frame.modes, (spec) => specApplies(state, spec, baseCtx));
   if (specs.length === 0) return frame;
   const targets: Record<string, CardInstanceId[]> = { ...frame.targets } as Record<
     string,

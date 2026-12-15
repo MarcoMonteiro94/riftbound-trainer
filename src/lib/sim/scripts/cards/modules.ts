@@ -1,4 +1,9 @@
 import { BASIC_RUNE_SCRIPTS } from "./basic-runes";
+import { BRAZEN_BUCCANEER } from "./brazen-buccaneer";
+import { CALL_TO_GLORY } from "./call-to-glory";
+import { CONSCRIPTION } from "./conscription";
+import { RUTHLESS_STRIKE } from "./ruthless-strike";
+import { SACRIFICE } from "./sacrifice";
 import { STALWART_PORO } from "./stalwart-poro";
 import { DESERTS_CALL } from "./desert-s-call";
 import { NOXUS_HOPEFUL } from "./noxus-hopeful";
@@ -114,6 +119,11 @@ import { VIKTOR_LEADER } from "./viktor-leader";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
+  BRAZEN_BUCCANEER,
+  CALL_TO_GLORY,
+  CONSCRIPTION,
+  RUTHLESS_STRIKE,
+  SACRIFICE,
   STALWART_PORO,
   NOXUS_HOPEFUL,
   DESERTS_CALL,

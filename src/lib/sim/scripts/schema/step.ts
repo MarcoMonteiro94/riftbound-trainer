@@ -7,6 +7,7 @@ import { ACTION_STEP_SCHEMAS } from "./actions";
 import { amountSchema } from "./amount";
 import { conditionSchema } from "./condition";
 import { costSchema } from "./cost";
+import { nameSchema } from "./primitives";
 
 export const stepSchema: z.ZodType<Step> = z.lazy(() =>
   z.discriminatedUnion("kind", [
@@ -25,7 +26,12 @@ export const stepSchema: z.ZodType<Step> = z.lazy(() =>
     }),
     z.strictObject({ kind: z.literal("repeat"), times: amountSchema, step: stepSchema }),
     z.strictObject({ kind: z.literal("payToDo"), cost: costSchema, step: stepSchema }),
-    z.strictObject({ kind: z.literal("ifYouDid"), then: stepSchema, else: stepSchema.optional() }),
+    z.strictObject({
+      kind: z.literal("ifYouDid"),
+      additional: nameSchema.optional(),
+      then: stepSchema,
+      else: stepSchema.optional(),
+    }),
     z.strictObject({
       kind: z.literal("doThis"),
       times: z.number().int().positive().optional(),

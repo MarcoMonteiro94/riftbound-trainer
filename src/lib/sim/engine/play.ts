@@ -97,6 +97,12 @@ import {
   REMAKE_CHOICES,
   repeatsPaid,
 } from "./optional-keywords";
+import {
+  additionalBeforeTargets,
+  chooseAdditionalCosts,
+  hasAdditionalCosts,
+  payAdditionalCosts,
+} from "./additional-costs";
 
 /* ---------------------------------------------------------------- */
 /*  Timing (152–155, 159.2, 310.1.a)                                */
@@ -800,18 +806,27 @@ function playWithAnswers(
     // total (`optional-keywords.ts`), so they are not used.
     prepay: (d) => {
       // The item just put on the chain (354) is the last one.
-      const pending = d.chain.items.at(-1);
-      const payWith = paidWithKeywords(pending as ChainItem | undefined)
-        ? []
-        : (intent.payWith ?? []);
-      return activatePayWith(d, seat, payWith, timing, { defs, rules, reject });
+      const pending = d.chain.items.at(-1) as ChainItem | undefined;
+      const additional = payAdditionalCosts(
+        d,
+        d.chain.items.at(-1)!,
+        seat,
+        { defs, rules },
+        reject,
+      );
+      const payWith = paidWithKeywords(pending) ? [] : (intent.payWith ?? []);
+      return [...additional, ...activatePayWith(d, seat, payWith, timing, { defs, rules, reject })];
     },
     // 355.1.a: the optional keywords' yes/no, after the Location.
     choose: (d, item, env) => {
       chooseLocation(def, seat, intent.location, defs, rules)(d, item, env);
       chooseOptionalKeywords(def, baseCost, "showOff")(d, item, env);
+      if (additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
     },
-    confirmCosts: chooseOptionalKeywords(def, baseCost, "costs"),
+    confirmCosts: (d, item, env) => {
+      chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
+      if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
+    },
     // 358: the Location must still be valid after paying (355.2); an Ambush
     // battlefield with no unit of the player left is not (822.3).
     checkLegal: (d, chained) => {
@@ -837,7 +852,8 @@ function playWithAnswers(
     rules.finalization,
     env,
     choosesWhilePlayed(def.effect) ||
-      hasOptionalChoices(draft as GameState, defs, intent.cardId, rules.effectProviders),
+      hasOptionalChoices(draft as GameState, defs, intent.cardId, rules.effectProviders) ||
+      hasAdditionalCosts(def),
     {
       continuation: PLAY_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,

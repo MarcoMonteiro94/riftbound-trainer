@@ -8,6 +8,7 @@
 
 import type {
   Ability,
+  AdditionalCostSpec,
   BoundValue,
   EffectDuration,
   EffectOp,
@@ -109,6 +110,8 @@ export interface CardDefinition {
   readonly mightBonus?: number;
   /** The card's own keywords (135.2, 805–832). */
   readonly keywords?: readonly KeywordInstance[];
+  /** Printed additional costs of playing the card (204.2, 356.2): `costs.ts`. */
+  readonly additionalCosts?: readonly AdditionalCostSpec[];
 }
 
 export type CardDefinitionMap = Readonly<Record<string, CardDefinition>>;
@@ -907,9 +910,12 @@ export interface PendingTrigger {
   readonly afterItem?: ChainItemId;
   /**
    * What the play of the card bound that its Play Effects read: the objects a
-   * [Show Off] picked (`showedOff`, 832.1.c.1).
+   * [Show Off] picked (`showedOff`, 832.1.c.1) and the objects paid for its
+   * additional costs (356.2).
    */
   readonly bindings?: Readonly<Record<string, readonly CardInstanceId[]>>;
+  /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
+  readonly paidAdditional?: readonly string[];
   /** A Delayed Trigger (391.2): what it runs, since no printed ability names it. */
   readonly delayed?: DelayedTriggerData;
 }
