@@ -113,7 +113,9 @@ describe("toCardDefinition", () => {
     expect(timing("Acceptable Losses")).toBe("action");
     expect(timing("Janna - Savior")).toBe("reaction");
     expect(toCardDefinition(catalogCard("Jinx - Rebel"))).not.toHaveProperty("keywords");
-    expect(toCardDefinition(catalogCard("Cloth Armor")).keywords).toEqual([{ id: "quickDraw" }]);
+    expect(toCardDefinition(catalogCard("Cloth Armor"), NO_OVERRIDES, {}).keywords).toEqual([
+      { id: "quickDraw" },
+    ]);
     expect(timing("Cloth Armor")).toBe("reaction"); // Quick-Draw, 819.1.b
     const divining = catalogCard("Divining Shells");
     expect(divining.rulesText.some((line) => line.startsWith("[Action][>]"))).toBe(true);

@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 113             | 113           |
-| gear        | 107   | 22              | 22            |
-| spell       | 233   | 67              | 67            |
+| unit        | 468   | 122             | 122           |
+| gear        | 107   | 28              | 28            |
+| spell       | 233   | 68              | 68            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 13              | 13            |
 | legend      | 49    | 12              | 12            |
@@ -200,7 +200,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Body Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Bonds of Strength                    | spell       | Reaction, Repeat                        | —                    | No     | —          |
 | Bone Skewer                          | spell       | Hidden                                  | —                    | No     | —          |
-| Boneshiver                           | gear        | Equip                                   | —                    | No     | —          |
+| Boneshiver                           | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Boots of Swiftness                   | gear        | Equip                                   | —                    | No     | —          |
 | Bottled Constellation                | gear        | —                                       | —                    | No     | —          |
 | Brazen Buccaneer                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -237,7 +237,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Clash of Giants                      | spell       | —                                       | —                    | No     | —          |
 | Cleave                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Clockwork Keeper                     | unit        | —                                       | —                    | No     | —          |
-| Cloth Armor                          | gear        | Quick-Draw, Equip                       | —                    | No     | —          |
+| Cloth Armor                          | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
 | Cloud Drake                          | unit        | —                                       | —                    | No     | —          |
 | Combat Chef                          | unit        | Weaponmaster                            | —                    | No     | —          |
 | Combat Experience                    | spell       | Reaction, Level 6                       | —                    | No     | —          |
@@ -305,18 +305,18 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Divine Judgment                      | spell       | —                                       | —                    | No     | —          |
 | Divining Shells                      | gear        | Vision                                  | —                    | No     | —          |
 | Dominus                              | spell       | Action                                  | —                    | No     | —          |
-| Doran's Blade                        | gear        | Equip                                   | —                    | No     | —          |
+| Doran's Blade                        | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Doran's Ring                         | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Doran's Shield                       | gear        | Equip                                   | —                    | No     | —          |
+| Doran's Shield                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Double Trouble                       | spell       | Repeat                                  | —                    | No     | —          |
-| Downstage Dramatics                  | spell       | Reaction, Repeat                        | —                    | No     | —          |
+| Downstage Dramatics                  | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
 | Downwell                             | spell       | —                                       | —                    | No     | —          |
 | Dr. Mundo - Expert                   | unit        | —                                       | —                    | No     | —          |
 | Drag Under                           | spell       | Action                                  | —                    | No     | —          |
 | Dragon Form                          | spell       | Flow                                    | —                    | No     | —          |
 | Dragon Roost                         | battlefield | —                                       | —                    | No     | —          |
 | Dragon's Rage                        | spell       | —                                       | —                    | No     | —          |
-| Dragonsoul Sage                      | unit        | —                                       | —                    | No     | —          |
+| Dragonsoul Sage                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Dramatic Visionary                   | unit        | Deathknell                              | —                    | No     | —          |
 | Draven - Audacious                   | unit        | Deflect                                 | —                    | No     | —          |
 | Draven - Glorious Executioner        | legend      | —                                       | —                    | No     | —          |
@@ -351,7 +351,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Evershade Stalker                    | unit        | —                                       | —                    | No     | —          |
 | Existential Dread                    | spell       | Action, Repeat                          | —                    | No     | —          |
 | Experimental Hexplate                | gear        | Equip                                   | —                    | No     | —          |
-| Eye of the Herald                    | gear        | Equip                                   | —                    | No     | —          |
+| Eye of the Herald                    | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Ezreal - Dashing                     | unit        | —                                       | —                    | No     | —          |
 | Ezreal - Prodigal Explorer           | legend      | —                                       | —                    | No     | —          |
 | Ezreal - Prodigy                     | unit        | —                                       | —                    | No     | —          |
@@ -538,7 +538,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Last Rites                           | gear        | Equip                                   | —                    | No     | —          |
 | Last Stand                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Laurent Bladekeeper                  | unit        | —                                       | —                    | No     | —          |
-| Laurent Duelist                      | unit        | Assault 2                               | —                    | No     | —          |
+| Laurent Duelist                      | unit        | Assault 2                               | —                    | Yes    | Pass       |
 | LeBlanc - Deceiver                   | legend      | —                                       | —                    | No     | —          |
 | LeBlanc - Everywhere At Once         | unit        | Backline                                | —                    | No     | —          |
 | LeBlanc - Fragmented                 | unit        | Assault, Deathknell                     | —                    | No     | —          |
@@ -616,11 +616,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Moonlight Affliction                 | spell       | Reaction                                | —                    | No     | —          |
 | Morbid Return                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Morgana - Vindictive                 | unit        | Ambush                                  | —                    | No     | —          |
-| Mosstomper                           | unit        | Hunt 2, Level 3                         | —                    | No     | —          |
+| Mosstomper                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
 | Mountain Drake                       | unit        | —                                       | —                    | No     | —          |
 | Mournful Witness                     | unit        | Empowered                               | —                    | No     | —          |
 | Mushroom Pouch                       | gear        | —                                       | —                    | No     | —          |
-| Mutated Mouser                       | unit        | Shield 2, Tank                          | —                    | No     | —          |
+| Mutated Mouser                       | unit        | Shield 2, Tank                          | —                    | Yes    | Pass       |
 | Mystic Poro                          | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Mystic Reversal                      | spell       | Reaction                                | —                    | No     | —          |
 | Mystic Vortex                        | battlefield | —                                       | —                    | No     | —          |
@@ -629,7 +629,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Nasus - Curator of the Sands         | legend      | —                                       | —                    | No     | —          |
 | Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | No     | —          |
 | Navori Fighting Pit                  | battlefield | —                                       | —                    | Yes    | Pass       |
-| Navori Scout                         | unit        | Deflect                                 | —                    | No     | —          |
+| Navori Scout                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Needlessly Large Yordle              | unit        | Shield 5, Tank                          | —                    | No     | —          |
 | Nidalee - Cat Form                   | unit        | Ambush                                  | —                    | No     | —          |
 | Nilah - Joyful Ascetic               | unit        | Accelerate, Ganking                     | —                    | No     | —          |
@@ -847,7 +847,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Soraka - Wanderer                    | unit        | —                                       | —                    | No     | —          |
 | Soul Harvest                         | spell       | —                                       | —                    | No     | —          |
 | Soul Shepherd                        | unit        | —                                       | —                    | No     | —          |
-| Soul Sword                           | gear        | Equip                                   | —                    | No     | —          |
+| Soul Sword                           | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Soulgorger                           | unit        | —                                       | —                    | No     | —          |
 | Soulspinner                          | unit        | Ambush                                  | —                    | No     | —          |
 | Spectral Centaur                     | unit        | —                                       | —                    | No     | —          |
@@ -876,7 +876,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Startipped Peak                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Stealthy Pursuer                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Steel Paws                           | unit        | Deflect, Empower, Empowered             | —                    | No     | —          |
-| Stellacorn Herder                    | unit        | —                                       | —                    | No     | —          |
+| Stellacorn Herder                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Sterak's Gage                        | gear        | Quick-Draw, Equip                       | —                    | No     | —          |
 | Stormbringer                         | spell       | —                                       | —                    | No     | —          |
 | Stormclaw Ursine                     | unit        | Tank                                    | —                    | Yes    | Pass       |
@@ -949,7 +949,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Twilight Step                        | spell       | Flow                                    | —                    | No     | —          |
 | Twisted Fate - Gambler               | unit        | —                                       | —                    | No     | —          |
 | Udyr - Wildman                       | unit        | —                                       | —                    | No     | —          |
-| Ultrasoft Poro                       | unit        | —                                       | —                    | No     | —          |
+| Ultrasoft Poro                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Unchecked Power                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Undercover Agent                     | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Undertitan                           | unit        | —                                       | —                    | No     | —          |
@@ -995,7 +995,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Volibear - Furious                   | unit        | Deflect 2                               | —                    | Yes    | Pass       |
 | Volibear - Imposing                  | unit        | Shield 3, Tank                          | —                    | Yes    | Pass       |
 | Volibear - Relentless Storm          | legend      | —                                       | —                    | Yes    | Pass       |
-| Voracious Gromp                      | unit        | Hunt 3                                  | —                    | No     | —          |
+| Voracious Gromp                      | unit        | Hunt 3                                  | —                    | Yes    | Pass       |
 | Wages of Pain                        | spell       | Hidden, Action                          | —                    | No     | —          |
 | Walking Roost                        | unit        | Deflect                                 | —                    | No     | —          |
 | Wallop                               | spell       | Action                                  | —                    | No     | —          |
@@ -1024,7 +1024,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Yeti Brawler                         | unit        | —                                       | —                    | No     | —          |
 | Yone - Blademaster                   | unit        | Weaponmaster                            | —                    | No     | —          |
 | Yordle Explorer                      | unit        | —                                       | —                    | No     | —          |
-| Yuumi - Magical Cat                  | unit        | —                                       | —                    | No     | —          |
+| Yuumi - Magical Cat                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Zaun Punk                            | unit        | —                                       | —                    | No     | —          |
 | Zaun Warrens                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Zaunite Bouncer                      | unit        | —                                       | —                    | Yes    | Pass       |
