@@ -209,6 +209,7 @@ export function frameOfItem(item: ChainItem): ExecutorFrame {
   return (
     item.frame ?? {
       source: item.sourceId ?? null,
+      sourceType: item.kind === "card" ? "spell" : "ability",
       controller: item.controller,
       bindings: {},
       targets: {},
@@ -231,6 +232,7 @@ function evalCtxOf(
     defs,
     rules,
     source: frame.source,
+    ...(frame.sourceType === undefined ? {} : { sourceType: frame.sourceType }),
     controller: frame.controller,
     // Earlier targets can restrict later ones (`in: { bound }`).
     bindings: { ...targets, ...frame.bindings },

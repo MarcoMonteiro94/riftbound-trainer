@@ -40,6 +40,7 @@ import type { IntentInput } from "./intents";
 import { hasKeyword, timingOf } from "./keywords";
 import { HIDE_COST } from "./hide";
 import { allEffects } from "./layers";
+import { hasRestriction } from "./restrictions";
 import { prospectiveCost } from "./play";
 import { prospectiveAbilityCost } from "./costs";
 import { playSourceOf, type PlaySource } from "./play-from";
@@ -164,6 +165,16 @@ function priorityCandidates(
   else if (showdown) candidates.push({ type: "passFocus", seat });
   else if (state.turn.turnPlayer === seat) candidates.push({ type: "endTurn", seat });
 
+  const providers = rules.effectProviders;
+  const cantPlayCards = hasRestriction(state, defs, seat, "playCard", providers);
+  const cantPlaySpells = hasRestriction(state, defs, seat, "playSpell", providers);
+  const playsUnitsToBaseOnly = hasRestriction(
+    state,
+    defs,
+    seat,
+    "playUnitToBattlefield",
+    providers,
+  );
   const zones = state.players[seat];
   // The active effects, computed once for every card's Locations (355.2.b).
   let effects: ContinuousEffect[] | undefined;
@@ -176,6 +187,7 @@ function priorityCandidates(
   for (const cardId of [...zones.hand, ...zones.championZone, ...facedown, ...outside]) {
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
+    if (cantPlayCards || (def.type === "spell" && cantPlaySpells)) continue;
     let source: PlaySource | null = null;
     if (outside.includes(cardId)) {
       source = playSourceOf(
@@ -199,16 +211,21 @@ function priorityCandidates(
     const payWith = canonicalPayment(state, seat, cost, defs, def.domains);
     if (payWith === null) continue;
     const pay = payWith.length > 0 ? { payWith } : {};
-    const locations = timed
-      ? validPlayLocations(
-          state,
-          seat,
-          cardId,
-          defs,
-          rules.effectProviders,
-          (effects ??= activeEffects(state, defs, rules.effectProviders)),
-        )
-      : ambush;
+    const locations = (
+      timed
+        ? validPlayLocations(
+            state,
+            seat,
+            cardId,
+            defs,
+            rules.effectProviders,
+            (effects ??= activeEffects(state, defs, rules.effectProviders)),
+          )
+        : ambush
+    ).filter(
+      (location) =>
+        !(def.type === "unit" && location.kind === "battlefield" && playsUnitsToBaseOnly),
+    );
     const baseOnly = def.type === "gear" && locations.length === 1 && locations[0]!.kind === "base";
     if (def.type === "unit" || (def.type === "gear" && !baseOnly)) {
       // A gear that only goes to its Base keeps the intent without a Location.
@@ -228,7 +245,7 @@ function priorityCandidates(
       candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "exhaust" });
     candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "recycle" });
   }
-  candidates.push(...standardMoveCandidates(state, seat, defs));
+  candidates.push(...standardMoveCandidates(state, seat, defs, rules));
   return candidates;
 }
 
@@ -353,6 +370,7 @@ function standardMoveCandidates(
   state: GameState,
   seat: Seat,
   defs: CardDefinitionMap,
+  rules: EngineRules,
 ): IntentInput[] {
   if (
     state.turn.turnPlayer !== seat ||
@@ -380,18 +398,28 @@ function standardMoveCandidates(
     compareIds,
   );
 
+  const providers = rules.effectProviders;
+  const canMoveTo = (unit: CardInstanceId, destination: Location) => {
+    if (hasRestriction(state, defs, unit, "move", providers)) return false;
+    return !(
+      destination.kind === "base" && hasRestriction(state, defs, unit, "moveToBase", providers)
+    );
+  };
   const candidates: IntentInput[] = [];
   for (const unit of units) {
     const from = locationOf(state, unit);
     for (const destination of destinations) {
       if (from !== null && sameLocation(from, destination)) continue;
+      if (!canMoveTo(unit, destination)) continue;
       candidates.push({ type: "standardMove", seat, unitIds: [unit], destination });
     }
   }
   if (inBase.length > 1) {
     for (const destination of destinations) {
       if (destination.kind !== "battlefield") continue;
-      candidates.push({ type: "standardMove", seat, unitIds: inBase, destination });
+      if (inBase.every((unit) => canMoveTo(unit, destination))) {
+        candidates.push({ type: "standardMove", seat, unitIds: inBase, destination });
+      }
     }
   }
   return candidates;

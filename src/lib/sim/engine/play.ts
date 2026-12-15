@@ -67,6 +67,7 @@ import {
 import { finalizeOrAsk, totalCostOf, type ChooseHook, type FinalizationRequest } from "./finalize";
 import { playCardIntent, type IntentOf, type PlayLocation, type RuneActivation } from "./intents";
 import { hasKeyword, timingOf, type KeywordTiming } from "./keywords";
+import { hasRestriction } from "./restrictions";
 import type { Reducer } from "./reducers";
 import { activatePayWith } from "./rune-abilities";
 import { payCost } from "./runes";
@@ -489,6 +490,32 @@ function playableCard(
   return { def, facedown, source };
 }
 
+/** 363–366: whether `seat` is prohibited from playing `def` here now. */
+function playRestriction(
+  state: GameState,
+  seat: Seat,
+  def: CardDefinition,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+  location?: PlayLocation,
+): string | null {
+  const providers = rules.effectProviders;
+  if (hasRestriction(state, defs, seat, "playCard", providers)) {
+    return `${def.name} cannot be played: ${seat} cannot play cards this turn`;
+  }
+  if (def.type === "spell" && hasRestriction(state, defs, seat, "playSpell", providers)) {
+    return `${def.name} cannot be played: ${seat} cannot play spells this turn`;
+  }
+  if (
+    def.type === "unit" &&
+    location?.kind === "battlefield" &&
+    hasRestriction(state, defs, seat, "playUnitToBattlefield", providers)
+  ) {
+    return `${def.name} can only be played to ${seat}'s Base`;
+  }
+  return null;
+}
+
 /**
  * Before step 1: the timing of 152–155 and Priority (312.1), read on the
  * state before the card moves (moving it to the chain closes the state). The
@@ -504,6 +531,8 @@ function checkTiming(
   location?: PlayLocation,
 ): void {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
+  const prohibited = playRestriction(draft as GameState, seat, def, defs, rules, location);
+  if (prohibited !== null) reject("restricted", prohibited);
   const timing = playTiming(draft as GameState, seat);
   const keyword = timingOf(draft as GameState, defs, cardId, rules.effectProviders);
   // 822.1.b: Ambush gives [Reaction] while the unit is played to a battlefield
@@ -601,6 +630,13 @@ function assertPlayLocation(
   rules: EngineRules,
   reject: Reject,
 ): void {
+  if (
+    def.type === "unit" &&
+    location.kind === "battlefield" &&
+    hasRestriction(state, defs, seat, "playUnitToBattlefield", rules.effectProviders)
+  ) {
+    return reject("restricted", `${def.name} can only be played to ${seat}'s Base`);
+  }
   if (isDefaultLocation(state, seat, cardId, def, location, defs, rules)) return;
   const valid = validPlayLocations(state, seat, cardId, defs, rules.effectProviders);
   if (includesLocation(valid, location)) return;

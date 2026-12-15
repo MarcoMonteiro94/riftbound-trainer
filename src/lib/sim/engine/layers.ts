@@ -76,6 +76,10 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "modifyCost":
     case "permission":
     case "untargetable":
+    case "restriction":
+    case "ignoreTank":
+    case "assignedLast":
+    case "anyDamageKills":
     case "bonusDamage":
     case "control":
       return null;
@@ -223,7 +227,7 @@ export function mightForReference(
 /** A continuous effect to add: `addEffect` gives it its id, timestamp, layer and snapshot. */
 export interface NewContinuousEffect {
   readonly sourceId: CardInstanceId;
-  readonly target: CardInstanceId;
+  readonly target: CardInstanceId | Seat;
   readonly op: ContinuousEffectOp;
   /** A stored effect ends by itself; `whileActive` is only for passives, which are never stored. */
   readonly duration: Exclude<ContinuousEffect["duration"], "whileActive">;
@@ -294,15 +298,16 @@ export function addEffect(
   providers: readonly EffectProvider[] = [],
 ): ContinuousEffect {
   const state = draft as GameState;
-  if (!Object.hasOwn(state.cards, input.target)) {
+  if (!isSeat(input.target) && !Object.hasOwn(state.cards, input.target)) {
     throw new InternalEngineError(`addEffect: unknown target ${input.target}`);
   }
   const timestamp = state.nextTimestamp;
   const { op } = input;
   const limited = op.kind === "modifyMight" && (op.min !== undefined || op.max !== undefined);
-  const snapshot = limited
-    ? limitedAmount(op, getMight(state, defs, input.target, providers))
-    : undefined;
+  const snapshot =
+    limited && !isSeat(input.target)
+      ? limitedAmount(op, getMight(state, defs, input.target, providers))
+      : undefined;
   const controller =
     input.controller ?? state.cards[input.sourceId]?.controller ?? state.turn.turnPlayer;
   const endsAfterTurn =

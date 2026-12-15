@@ -19,6 +19,7 @@ import type { EngineRules } from "./chain";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
 import { gainPoints } from "./points";
+import { hasRestriction } from "./restrictions";
 import type {
   BattlefieldState,
   CardDefinitionMap,
@@ -85,6 +86,13 @@ export function score(
   ctx: ScoringContext,
 ): void {
   battlefieldOf(draft, battlefield);
+  if (
+    hasRestriction(draft as GameState, ctx.defs, seat, "score", ctx.rules.effectProviders, {
+      battlefield,
+    })
+  ) {
+    return;
+  }
   const scored = draft.scoredThisTurn[seat];
   if (scored.includes(battlefield)) return;
   scored.push(battlefield);

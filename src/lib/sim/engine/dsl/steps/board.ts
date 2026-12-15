@@ -42,6 +42,7 @@ import { addEffect, turnWindowEnd, thisTurnEnded } from "../../layers";
 import { changeController, moveUnits } from "../../movement";
 import { locationOf } from "../../query";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
+import { hasRestriction } from "../../restrictions";
 import {
   opponentOf,
   type CardInstanceId,
@@ -248,6 +249,7 @@ function dealHits(
       source: env.frame.source,
       responsible: env.frame.controller,
       rules: env.ctx.rules,
+      defs: env.ctx.defs,
     },
     env.ctx.events,
   );
@@ -356,11 +358,19 @@ const move: StepHandler<MoveStep> = {
     const destination = destinationOf(state, step.to, env);
     if (destination === null) return { did: false, value: [] };
     // Units on the board, at a Location other than the destination: a Move goes elsewhere (447).
+    const providers = env.ctx.rules.effectProviders;
     const units = boardUnits(state, step.units, env).filter((id) => {
       const where = locateCard(state, id);
       const from = locationOf(state, id);
       const onBoardUnit =
         where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "units");
+      if (
+        hasRestriction(state, env.ctx.defs, id, "move", providers) ||
+        (destination.kind === "base" &&
+          hasRestriction(state, env.ctx.defs, id, "moveToBase", providers))
+      ) {
+        return false;
+      }
       return onBoardUnit && from !== null && !sameLocation(from, destination);
     });
     if (units.length === 0) return { did: false, value: [] };

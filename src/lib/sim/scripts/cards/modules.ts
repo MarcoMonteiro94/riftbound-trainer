@@ -116,6 +116,13 @@ import { TRIFARIAN_GLORYSEEKER } from "./trifarian-gloryseeker";
 import { VANGUARD_CAPTAIN } from "./vanguard-captain";
 import { VENGEANCE } from "./vengeance";
 import { VIKTOR_LEADER } from "./viktor-leader";
+import { AKALI_SILENT } from "./akali-silent";
+import { RUIN_RUNNER } from "./ruin-runner";
+import { BRYNHIR_THUNDERSONG } from "./brynhir-thundersong";
+import { DETERMINED_SENTRY } from "./determined-sentry";
+import { TIANNA_CROWNGUARD } from "./tianna-crownguard";
+import { DUNE_SURFER } from "./dune-surfer";
+import { DECREE_OF_RAGE } from "./decree-of-rage";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -236,4 +243,11 @@ export const CARD_SCRIPT_MODULES = [
   VANGUARD_CAPTAIN,
   VENGEANCE,
   VIKTOR_LEADER,
+  AKALI_SILENT,
+  RUIN_RUNNER,
+  BRYNHIR_THUNDERSONG,
+  DETERMINED_SENTRY,
+  TIANNA_CROWNGUARD,
+  DUNE_SURFER,
+  DECREE_OF_RAGE,
 ];

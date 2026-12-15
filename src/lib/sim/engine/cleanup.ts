@@ -30,6 +30,7 @@ import { InternalEngineError } from "./errors";
 import { expireThisTurnEffects as expireThisTurn, getMight, removeEffectsOffBoard } from "./layers";
 import { hasKeyword } from "./keywords";
 import { victoryWinner, winGame } from "./points";
+import { anyDamageLethal } from "./restrictions";
 import { emptyRunePools as emptyAllRunePools } from "./runes";
 import { stageShowdowns, startShowdown } from "./showdown";
 import type {
@@ -230,7 +231,9 @@ export function hasLethalDamage(
   id: CardInstanceId,
 ): boolean {
   const damage = state.cards[id]!.damage;
-  return damage > 0 && damage >= getMight(state, defs, id, rules.effectProviders);
+  if (damage <= 0) return false;
+  if (anyDamageLethal(state, defs, id, rules.effectProviders)) return true;
+  return damage >= getMight(state, defs, id, rules.effectProviders);
 }
 
 /** Units on the board, in a fixed order: each Base by seat, then each battlefield. */
@@ -452,8 +455,8 @@ export const CLEANUP_STEPS = {
 /* ---------------------------------------------------------------- */
 
 /** 317.2.b, step 3c: heal all units (419: their damage goes to 0). */
-function healUnits(draft: Draft<GameState>, { defs, events }: CleanupContext): boolean {
-  return heal(draft, unitsOnBoard(draft as GameState, defs), events).length > 0;
+function healUnits(draft: Draft<GameState>, { defs, events, rules }: CleanupContext): boolean {
+  return heal(draft, unitsOnBoard(draft as GameState, defs), events, { defs, rules }).length > 0;
 }
 
 /**

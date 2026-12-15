@@ -38,6 +38,7 @@ import { InternalEngineError } from "./errors";
 import { queuePosition } from "./extra-turns";
 import { resetReplacementUses } from "./replacement";
 import { channel, emptyRunePools } from "./runes";
+import { hasRestriction } from "./restrictions";
 import { holdControlledBattlefields } from "./scoring";
 import {
   opponentOf,
@@ -256,7 +257,7 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     });
     setPhase(draft, "awaken", ctx);
     walk.next = "beginningStep";
-    awaken(draft, seat);
+    awaken(draft, seat, ctx);
   },
   // 315.2.a: Beginning Step.
   beginningStep: (draft, walk, ctx) => {
@@ -350,7 +351,7 @@ function enterStep(draft: Draft<GameState>, step: TurnStep, ctx: TurnContext): v
  * legend. Facedown cards have no ready status to change. Readying changes a
  * status (319.7), so it marks a Cleanup when something was exhausted.
  */
-function awaken(draft: Draft<GameState>, seat: Seat): void {
+function awaken(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void {
   const onBoard: CardInstanceId[] = [
     ...draft.players[seat].base,
     ...draft.players[seat].legendZone,
@@ -359,7 +360,11 @@ function awaken(draft: Draft<GameState>, seat: Seat): void {
   let changed = false;
   for (const id of onBoard) {
     const card = draft.cards[id]!;
-    if (card.controller === seat && card.exhausted) {
+    if (
+      card.controller === seat &&
+      card.exhausted &&
+      !hasRestriction(draft as GameState, ctx.defs, id, "ready", ctx.rules.effectProviders)
+    ) {
       card.exhausted = false;
       changed = true;
     }

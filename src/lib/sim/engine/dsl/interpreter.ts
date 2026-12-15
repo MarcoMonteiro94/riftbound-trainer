@@ -64,6 +64,8 @@ import { TARGET_STEP_HANDLERS } from "./targets";
 export interface ExecutorFrame {
   /** The object the effect comes from (359.3.f.1); null when there is none. */
   readonly source: CardInstanceId | null;
+  /** Whether the effect is a spell or an ability, for source-typed untargetable. */
+  readonly sourceType?: "spell" | "ability";
   /** "You": the player who controls the effect and makes its choices (412). */
   readonly controller: Seat;
   /** What steps bound with `bind`, by name; `{ bound }` reads them. */
@@ -256,6 +258,7 @@ interface Waiting {
 export interface ExecutorRun {
   frame: {
     source: CardInstanceId | null;
+    sourceType?: "spell" | "ability";
     controller: Seat;
     bindings: Record<string, BoundValue>;
     targets: Record<string, CardInstanceId[]>;
@@ -277,6 +280,7 @@ const idsSchema = z.array(z.string());
 const runSchema = z.object({
   frame: z.object({
     source: z.string().nullable(),
+    sourceType: z.enum(["spell", "ability"]).optional(),
     controller: z.enum(["p1", "p2"]),
     bindings: z.record(z.string(), z.union([idsSchema, z.number()])),
     targets: z.record(z.string(), idsSchema),
@@ -334,6 +338,7 @@ function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
       defs: ctx.defs,
       rules: ctx.rules,
       source: frame.source,
+      ...(frame.sourceType === undefined ? {} : { sourceType: frame.sourceType }),
       controller: frame.controller,
       // Targets are read like bindings; a step's own binding wins.
       bindings: { ...frame.targets, ...frame.bindings },

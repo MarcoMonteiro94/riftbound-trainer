@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { CARD_TYPES, FILTER_ZONES, KEYWORD_IDS, type ObjectFilter } from "@/lib/sim/engine";
+import {
+  CARD_TYPES,
+  DOMAINS,
+  FILTER_ZONES,
+  KEYWORD_IDS,
+  type ObjectFilter,
+} from "@/lib/sim/engine";
 
 import { numberComparisonSchema } from "./amount";
 import { boundRefSchema, nameSchema } from "./primitives";
@@ -15,6 +21,8 @@ const filterFields = () => ({
   at: boundRefSchema.optional(),
   zone: z.enum(FILTER_ZONES).optional(),
   tags: z.array(nameSchema).min(1).optional(),
+  domain: z.enum(DOMAINS).optional(),
+  inCombat: z.boolean().optional(),
   keyword: z.enum(KEYWORD_IDS).optional(),
   might: numberComparisonSchema.optional(),
   mighty: z.boolean().optional(),
