@@ -409,6 +409,22 @@ import { VAULT_BREAKER } from "./vault-breaker";
 import { VI_HOTHEADED } from "./vi-hotheaded";
 import { XERATH_FREED } from "./xerath-freed";
 
+import { PYKE_BLOODHARBOR_RIPPER } from "./pyke-bloodharbor-ripper";
+import { RENGAR_PRIESTALKER } from "./rengar-pridestalker";
+import { ANGLER_BEAST } from "./angler-beast";
+import { BLAST_CONE } from "./blast-cone";
+import { DIANA_NO_LONGER_HUMAN } from "./diana-no-longer-human";
+import { EVERSHADE_STALKER } from "./evershade-stalker";
+import { MEGATUSK } from "./megatusk";
+import { PYKE_RETURNED } from "./pyke-returned";
+import { SCRYERS_BLOOM } from "./scryers-bloom";
+import { STAR_CROSSED } from "./star-crossed";
+import { VICIOUS_SNAPJAWS } from "./vicious-snapjaws";
+import { VOID_ASSAULT } from "./void-assault";
+import { VEX_GLOOMIST } from "./vex-gloomist";
+import { BLOOD_ROSE } from "./blood-rose";
+import { CROWD_FAVORITE } from "./crowd-favorite";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -816,4 +832,19 @@ export const CARD_SCRIPT_MODULES = [
   VAULT_BREAKER,
   VI_HOTHEADED,
   XERATH_FREED,
+  PYKE_BLOODHARBOR_RIPPER,
+  RENGAR_PRIESTALKER,
+  ANGLER_BEAST,
+  BLAST_CONE,
+  DIANA_NO_LONGER_HUMAN,
+  EVERSHADE_STALKER,
+  MEGATUSK,
+  PYKE_RETURNED,
+  SCRYERS_BLOOM,
+  STAR_CROSSED,
+  VICIOUS_SNAPJAWS,
+  VOID_ASSAULT,
+  VEX_GLOOMIST,
+  BLOOD_ROSE,
+  CROWD_FAVORITE,
 ];
