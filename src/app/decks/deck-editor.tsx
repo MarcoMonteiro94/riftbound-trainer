@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { CardImage, CardTile, DomainGlyph } from "@/components/cards";
+import type { SavedDeck } from "@/lib/db/decks";
 import {
   addBlockReason,
   addCard,
@@ -72,7 +73,7 @@ export interface DeckEditorInitial {
 }
 
 export interface DeckEditorProps {
-  readonly initial: DeckEditorInitial | null;
+  readonly initial: SavedDeck | DeckEditorInitial | null;
   readonly catalog: readonly CatalogCard[];
   /** The deck was just created (`?saved=1`): open with the "Saved" message. */
   readonly justCreated?: boolean;
