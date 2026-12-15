@@ -4,7 +4,7 @@
  * matches any object.
  */
 
-import type { CardType } from "../types";
+import type { CardType, Domain } from "../types";
 import type { BoundRef, NumberComparison } from "./amount";
 import type { KeywordId } from "./keyword";
 
@@ -55,6 +55,10 @@ export interface ObjectFilter {
   readonly zone?: FilterZone;
   /** Every tag listed ("Poro", "Equipment"). */
   readonly tags?: readonly string[];
+  /** A unit or card whose domains include this one ("a Calm unit"). */
+  readonly domain?: Domain;
+  /** In a Combat (a designation of the ongoing Combat, 466.2.c). */
+  readonly inCombat?: boolean;
   readonly keyword?: KeywordId;
   readonly might?: NumberComparison;
   /** 708: a unit with Might 5 or more (710 on the board, 711 its printed Might elsewhere). */

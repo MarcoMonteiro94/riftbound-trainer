@@ -24,6 +24,7 @@ import type { Draft } from "immer";
 import { chainExitZone, removeFromChain } from "../../chain";
 import { InternalEngineError } from "../../errors";
 import type { CardInstanceId, ChainItem, ChainItemId, DecisionValue, GameState } from "../../types";
+import { hasRestriction } from "../../restrictions";
 import { moveCard } from "../../zones";
 import type { BoundRef } from "../amount";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
@@ -90,8 +91,20 @@ function itemsOf(state: GameState, target: BoundRef, env: StepEnv): ChainItem[] 
 const counterHandler: StepHandler<CounterStep> = {
   run(draft, step, env): StepOutcome {
     const items = itemsOf(draft as GameState, step.target, env);
+    const countered: ChainItem[] = [];
     for (const item of items) {
       if (item.kind === "card") {
+        if (
+          hasRestriction(
+            draft as GameState,
+            env.ctx.defs,
+            item.sourceId!,
+            "counter",
+            env.ctx.rules.effectProviders,
+          )
+        ) {
+          continue;
+        }
         const card = draft.cards[item.sourceId!]!;
         // 829.1.b.1: a Flow spell that leaves the chain is banished, not trashed.
         moveCard(draft, item.sourceId!, chainExitZone(item, card.owner), {
@@ -108,8 +121,9 @@ const counterHandler: StepHandler<CounterStep> = {
         source: item.sourceId ?? null,
         by: env.frame.controller,
       });
+      countered.push(item);
     }
-    return { did: items.length > 0, value: items.map(objectIdOf) };
+    return { did: countered.length > 0, value: countered.map(objectIdOf) };
   },
 };
 

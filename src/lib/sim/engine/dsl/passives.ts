@@ -106,11 +106,12 @@ function onBoard(where: CardLocation): boolean {
   );
 }
 
-/** The card is on the chain still being played (Pending), when its cost is set (356). */
+/**
+ * The card is on the chain being played: Pending when its cost is set (356),
+ * or Finalized while a Counter can still target it (426).
+ */
 function beingPlayed(state: GameState, id: CardInstanceId): boolean {
-  return state.chain.items.some(
-    (item) => item.kind === "card" && item.sourceId === id && item.status === "pending",
-  );
+  return state.chain.items.some((item) => item.kind === "card" && item.sourceId === id);
 }
 
 function inZone(where: CardLocation, zone: AbilityZone): boolean {
@@ -127,8 +128,9 @@ export function worksInZone(where: CardLocation, zone: AbilityZone = "board"): b
 }
 
 /**
- * 366.2: the passive only changes how its own card is played: its cost ("I cost [2] less") or
- * its Location ("You may play me to an open battlefield", 355.2.b).
+ * 366.2: the passive only changes how its own card is played: its cost ("I cost [2] less"),
+ * its Location ("You may play me to an open battlefield", 355.2.b) or that it can't be
+ * countered while on the chain.
  */
 function changesOwnPlay(ability: PassiveAbility): boolean {
   return (
@@ -137,6 +139,7 @@ function changesOwnPlay(ability: PassiveAbility): boolean {
       (effect) =>
         effect.affects === "self" &&
         ((effect.op.kind === "modifyCost" && effect.op.appliesTo === undefined) ||
+          (effect.op.kind === "restriction" && effect.op.action === "counter") ||
           (effect.op.kind === "permission" &&
             effect.op.toLocation !== undefined &&
             effect.op.fromZone === undefined &&

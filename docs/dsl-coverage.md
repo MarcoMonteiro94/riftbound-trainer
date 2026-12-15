@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 60              | 60            |
+| unit        | 468   | 66              | 66            |
 | gear        | 107   | 7               | 7             |
-| spell       | 233   | 33              | 33            |
+| spell       | 233   | 34              | 34            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
 | legend      | 49    | 6               | 6             |
@@ -119,7 +119,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ahri - Nine-Tailed Fox               | legend      | —                                       | —                    | No     | —          |
 | Akali - Deadly Weapon                | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Akali - Rogue Assassin               | legend      | Empower                                 | —                    | No     | —          |
-| Akali - Silent                       | unit        | —                                       | —                    | No     | —          |
+| Akali - Silent                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Akshan - Mischievous                 | unit        | Weaponmaster                            | —                    | No     | —          |
 | Albus Ferros                         | unit        | —                                       | —                    | No     | —          |
 | Allay, Eager Admirer                 | unit        | Deflect                                 | —                    | No     | —          |
@@ -207,7 +207,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Brittle Steel                        | spell       | Flow                                    | —                    | No     | —          |
 | Brutal Hunter                        | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Brutalizer                           | gear        | Equip                                   | —                    | No     | —          |
-| Brynhir Thundersong                  | unit        | —                                       | —                    | No     | —          |
+| Brynhir Thundersong                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Bubble Bot                           | unit        | —                                       | —                    | No     | —          |
 | Buhru Captain                        | unit        | —                                       | —                    | No     | —          |
 | Bullet Time                          | spell       | Action                                  | —                    | No     | —          |
@@ -283,14 +283,14 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Decree of Discord                    | spell       | —                                       | —                    | No     | —          |
 | Decree of Focus                      | spell       | Reaction                                | —                    | No     | —          |
 | Decree of Insight                    | spell       | Reaction                                | —                    | No     | —          |
-| Decree of Rage                       | spell       | Action                                  | —                    | No     | —          |
+| Decree of Rage                       | spell       | Action                                  | —                    | Yes    | Pass       |
 | Decree of Strength                   | spell       | —                                       | —                    | No     | —          |
 | Decree of Unity                      | spell       | —                                       | —                    | No     | —          |
 | Defiant Dance                        | spell       | Reaction                                | —                    | No     | —          |
 | Defy                                 | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Demacian Diplomat                    | unit        | —                                       | —                    | No     | —          |
 | Desert's Call                        | spell       | Repeat                                  | —                    | Yes    | Pass       |
-| Determined Sentry                    | unit        | —                                       | —                    | No     | —          |
+| Determined Sentry                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Detonate                             | spell       | —                                       | —                    | No     | —          |
 | Diana - Lunari                       | unit        | —                                       | —                    | No     | —          |
 | Diana - No Longer Human              | unit        | Ambush                                  | —                    | No     | —          |
@@ -324,7 +324,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dredge Up                            | spell       | Flow                                    | —                    | No     | —          |
 | Dropboarder                          | unit        | —                                       | —                    | No     | —          |
 | Dune Drake                           | unit        | —                                       | —                    | Yes    | Pass       |
-| Dune Surfer                          | unit        | —                                       | —                    | No     | —          |
+| Dune Surfer                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Dunebreaker                          | unit        | —                                       | —                    | No     | —          |
 | Dusk Rose Lab                        | battlefield | —                                       | —                    | No     | —          |
 | Eager Apprentice                     | unit        | —                                       | —                    | No     | —          |
@@ -757,7 +757,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rockfall Path                        | battlefield | —                                       | —                    | No     | —          |
 | Royal Entourage                      | unit        | —                                       | —                    | No     | —          |
 | Royal Guard                          | unit        | —                                       | —                    | No     | —          |
-| Ruin Runner                          | unit        | —                                       | —                    | No     | —          |
+| Ruin Runner                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Ruined Rex                           | unit        | Deathknell                              | —                    | No     | —          |
 | Rumble - Hotheaded                   | unit        | —                                       | —                    | No     | —          |
 | Rumble - Mechanized Menace           | legend      | —                                       | —                    | No     | —          |
@@ -920,7 +920,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Threshold of the Gray                | battlefield | —                                       | —                    | No     | —          |
 | Thrill of the Hunt                   | spell       | Reaction                                | —                    | No     | —          |
 | Thwonk!                              | spell       | Action, Repeat                          | —                    | No     | —          |
-| Tianna Crownguard                    | unit        | Deflect                                 | —                    | No     | —          |
+| Tianna Crownguard                    | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Tibbers                              | unit        | —                                       | —                    | Yes    | Pass       |
 | Tideturner                           | unit        | Hidden                                  | —                    | No     | —          |
 | Time Warp                            | spell       | —                                       | —                    | No     | —          |

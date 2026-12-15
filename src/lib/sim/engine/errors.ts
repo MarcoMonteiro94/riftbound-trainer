@@ -55,6 +55,8 @@ export const ILLEGAL_INTENT_CODES = [
   "no_focus",
   /** A card reference that is unknown or not visible to the seat (projection handles). */
   "invalid_reference",
+  /** A rule or effect prohibits the action (restrictions, 363–366). */
+  "restricted",
   /** The source has no activated ability with that id, or it does not work where the source is (380). */
   "unknown_ability",
   /** The ability's "use only while…" condition does not hold (377.2.b). */

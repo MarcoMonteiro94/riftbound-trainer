@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CARD_TYPES, type EffectOp, type EffectSpec } from "@/lib/sim/engine";
+import { CARD_TYPES, RESTRICTION_ACTIONS, type EffectOp, type EffectSpec } from "@/lib/sim/engine";
 
 import { powerSymbolSchema } from "./cost";
 import { durationSchema } from "./duration";
@@ -75,7 +75,19 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       timing: z.enum(["action", "reaction"]).optional(),
       types: z.array(z.enum(CARD_TYPES)).min(1).optional(),
     }),
-    z.strictObject({ kind: z.literal("untargetable"), by: z.literal("enemy").optional() }),
+    z.strictObject({
+      kind: z.literal("untargetable"),
+      by: z.literal("enemy").optional(),
+      sourceType: z.enum(["spell", "ability"]).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal("restriction"),
+      action: z.enum(RESTRICTION_ACTIONS),
+      at: z.literal("here").optional(),
+    }),
+    z.strictObject({ kind: z.literal("ignoreTank"), at: z.literal("here").optional() }),
+    z.strictObject({ kind: z.literal("assignedLast") }),
+    z.strictObject({ kind: z.literal("anyDamageKills") }),
     // 714.1: Bonus Damage is a positive value.
     z.strictObject({ kind: z.literal("bonusDamage"), amount: z.number().int().positive() }),
   ]),

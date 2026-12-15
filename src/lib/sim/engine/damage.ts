@@ -39,6 +39,7 @@ import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
 import { allEffects, type EffectProvider } from "./layers";
 import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
+import { hasRestriction } from "./restrictions";
 import type {
   BoardPlace,
   CardDefinitionMap,
@@ -86,6 +87,8 @@ export interface DealDamageOptions {
   readonly combat?: boolean;
   /** The rules of this call: the replacement kinds the Deal goes through. */
   readonly rules: EngineRules;
+  /** The card definitions, to read passive restrictions ("can't be dealt damage"). */
+  readonly defs?: CardDefinitionMap;
 }
 
 /**
@@ -128,6 +131,18 @@ export function dealDamage(
   const ctx: PerformContext = { rules: options.rules, events };
   const marked: DamageHit[] = [];
   for (const [unit, { amount, from }] of merged) {
+    if (
+      options.defs !== undefined &&
+      hasRestriction(
+        draft as GameState,
+        options.defs,
+        unit,
+        "dealDamage",
+        options.rules.effectProviders,
+      )
+    ) {
+      continue;
+    }
     const executed = perform(
       draft,
       {
@@ -233,15 +248,27 @@ export function bonusDamageOnUnit(
  * last-damage record. All at once (419.2); one `unitsHealed` event with the
  * units that had damage. Returns them.
  */
+export interface HealContext {
+  readonly defs: CardDefinitionMap;
+  readonly rules: Pick<EngineRules, "effectProviders">;
+}
+
 export function healUnits(
   draft: Draft<GameState>,
   ids: readonly CardInstanceId[],
   events?: GameEvent[],
+  context?: HealContext,
 ): CardInstanceId[] {
   const healed: CardInstanceId[] = [];
   for (const id of ids) {
     const unit = Object.hasOwn(draft.cards, id) ? draft.cards[id] : undefined;
     if (!unit) throw new InternalEngineError(`healUnits: unknown card ${id}`);
+    if (
+      context !== undefined &&
+      hasRestriction(draft as GameState, context.defs, id, "heal", context.rules.effectProviders)
+    ) {
+      continue;
+    }
     const clean =
       unit.damage === 0 && unit.lastDamage === null && Object.keys(unit.damageBy).length === 0;
     if (clean) continue;

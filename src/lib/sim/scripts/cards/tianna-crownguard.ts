@@ -1,0 +1,21 @@
+import type { CardScript } from "../schema";
+
+/** "[Deflect]. While I'm at a battlefield, opponents can't score points." */
+export const TIANNA_CROWNGUARD: CardScript = {
+  name: "Tianna Crownguard",
+  keywords: [{ id: "deflect" }],
+  abilities: [
+    {
+      id: "noOpponentScore",
+      kind: "passive",
+      condition: { kind: "source", filter: { location: "battlefield" } },
+      effects: [
+        {
+          affects: { player: "opponent" },
+          op: { kind: "restriction", action: "score" },
+          duration: "whileSourceOnBoard",
+        },
+      ],
+    },
+  ],
+};

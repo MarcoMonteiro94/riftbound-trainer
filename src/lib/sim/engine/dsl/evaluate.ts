@@ -49,6 +49,8 @@ export interface EvalContext {
   readonly rules: Pick<EngineRules, "effectProviders">;
   /** The object the ability or spell comes from (359.3.f.1); null when there is none. */
   readonly source: CardInstanceId | null;
+  /** Whether the source effect is a spell or an ability, for source-typed untargetable. */
+  readonly sourceType?: "spell" | "ability";
   /** The player "you", "friendly" and "enemy" are relative to (740.1, 359.3.f.4). */
   readonly controller: Seat;
   readonly bindings: Readonly<Record<string, BoundValue>>;
@@ -246,6 +248,8 @@ function abilityMatches(
     filter.powerCost !== undefined ||
     filter.exhausted !== undefined ||
     filter.battlefieldStatus !== undefined ||
+    filter.domain !== undefined ||
+    filter.inCombat !== undefined ||
     filter.self === true
   ) {
     return false;
@@ -339,6 +343,11 @@ export function matchesFilter(
   if (filter.tags !== undefined && !filter.tags.every((tag) => def.tags.includes(tag))) {
     return false;
   }
+  if (filter.domain !== undefined && !def.domains.includes(filter.domain)) return false;
+  if (filter.inCombat !== undefined) {
+    const inCombat = state.showdown?.combat?.designations[objectId] !== undefined;
+    if (inCombat !== filter.inCombat) return false;
+  }
   // Printed, granted and removed keywords (801.3, layer 3).
   if (
     filter.keyword !== undefined &&
@@ -406,7 +415,10 @@ export function isUntargetable(
     (effect) =>
       effect.target === objectId &&
       effect.op.kind === "untargetable" &&
-      (effect.op.by === undefined || controller !== ctx.controller),
+      (effect.op.by === undefined || controller !== ctx.controller) &&
+      (effect.op.sourceType === undefined ||
+        ctx.sourceType === undefined ||
+        effect.op.sourceType === ctx.sourceType),
   );
 }
 

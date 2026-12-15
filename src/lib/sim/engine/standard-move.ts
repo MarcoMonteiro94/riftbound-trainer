@@ -16,6 +16,7 @@ import type { Reject } from "./errors";
 import { hasKeyword } from "./keywords";
 import type { EffectProvider } from "./layers";
 import { moveUnits } from "./movement";
+import { hasRestriction } from "./restrictions";
 import { battlefieldIndex, locationOf } from "./query";
 import type { Reducer } from "./reducers";
 import type { CardDefinitionMap, CardInstanceId, GameState, Location, Seat } from "./types";
@@ -147,6 +148,13 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
       to: destination,
       providers: rules.effectProviders,
     };
+    if (
+      hasRestriction(state, defs, unit, "move", rules.effectProviders) ||
+      (destination.kind === "base" &&
+        hasRestriction(state, defs, unit, "moveToBase", rules.effectProviders))
+    ) {
+      reject("restricted", `${unit} cannot Move to ${describe(destination)}`);
+    }
     if (stays || !rules.standardMoveDestinations.some((allows) => allows(candidate))) {
       reject(
         "invalid_location",

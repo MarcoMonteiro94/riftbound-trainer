@@ -463,6 +463,7 @@ function activateWithAnswers(
   const ctx: ChainContext = { defs, rules, events };
   const frame: ExecutorFrame = {
     source: source.id,
+    sourceType: "ability",
     controller: seat,
     bindings: {},
     targets: {},

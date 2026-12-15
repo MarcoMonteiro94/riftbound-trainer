@@ -21,6 +21,7 @@
 import type { Draft } from "immer";
 import { markCleanup } from "../../cleanup";
 import { perform } from "../../replacement";
+import { hasRestriction } from "../../restrictions";
 import { healUnits, killUnits, isOnBoard as onBoard } from "../../damage";
 import { InternalEngineError } from "../../errors";
 import {
@@ -441,7 +442,16 @@ function exhaustOrReady(exhausted: boolean): StepHandler<ExhaustStep | ReadyStep
   return {
     run: (draft, step, env) => {
       const changed = boardObjects(draft as GameState, step.target, env).filter(
-        (id) => draft.cards[id]!.exhausted !== exhausted,
+        (id) =>
+          draft.cards[id]!.exhausted !== exhausted &&
+          (exhausted ||
+            !hasRestriction(
+              draft as GameState,
+              env.ctx.defs,
+              id,
+              "ready",
+              env.ctx.rules.effectProviders,
+            )),
       );
       for (const id of changed) {
         draft.cards[id]!.exhausted = exhausted;
@@ -702,6 +712,7 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
             (id) => onBoard(draft as GameState, id) && isUnit(draft as GameState, id, env),
           ),
           env.ctx.events,
+          { defs: env.ctx.defs, rules: env.ctx.rules },
         ),
       ),
   } as StepHandler,

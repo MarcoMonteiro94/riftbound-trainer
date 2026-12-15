@@ -38,6 +38,7 @@ import { InternalEngineError } from "./errors";
 import { hasKeyword } from "./keywords";
 import { getMight } from "./layers";
 import { preventValueOf } from "./replacement";
+import { anyDamageKills, hasRestriction, ignoresTank, isAssignedLast } from "./restrictions";
 import type {
   CardInstanceId,
   CombatDesignation,
@@ -137,11 +138,20 @@ export const combatDamageStep: CombatHook = (draft, battlefield, ctx) => {
  * Tank before it, one with only Backline after it). That is the exact set of
  * orders the two rules agree on (#209). Lower first.
  */
-function assignmentPriority(state: GameState, ctx: CombatContext, id: CardInstanceId): number {
+function assignmentPriority(
+  state: GameState,
+  ctx: CombatContext,
+  id: CardInstanceId,
+  battlefield: CardInstanceId,
+  assigningSeat: Seat,
+): number {
   const providers = ctx.rules.effectProviders;
-  const tank = hasKeyword(state, ctx.defs, id, "tank", providers);
+  const tank =
+    hasKeyword(state, ctx.defs, id, "tank", providers) &&
+    !ignoresTank(state, ctx.defs, assigningSeat, battlefield, providers);
   const backline = hasKeyword(state, ctx.defs, id, "backline", providers);
-  return (tank ? -1 : 0) + (backline ? 1 : 0);
+  const last = isAssignedLast(state, ctx.defs, id, providers);
+  return (tank ? -1 : 0) + (backline ? 1 : 0) + (last ? 2 : 0);
 }
 
 /**
@@ -169,12 +179,14 @@ function askAssignment(
       // 438.5.a–b: lethal counts what a Prevent will absorb; "all" is never lethal (a unit
       // that cannot be dealt damage, 467.2.c.10).
       const prevented = preventValueOf(state, id);
-      return {
-        id,
-        lethalRemaining:
-          prevented === "all" ? null : Math.max(1, might(id) - state.cards[id]!.damage) + prevented,
-        priority: assignmentPriority(state, ctx, id),
-      };
+      const priority = assignmentPriority(state, ctx, id, battlefield, seat);
+      if (prevented === "all" || hasRestriction(state, ctx.defs, id, "dealDamage", providers)) {
+        return { id, lethalRemaining: null, priority };
+      }
+      const lethal = anyDamageKills(state, ctx.defs, seat, id, providers)
+        ? 1
+        : Math.max(1, might(id) - state.cards[id]!.damage);
+      return { id, lethalRemaining: lethal + prevented, priority };
     }),
   };
   requestDecision(draft, seat, ASSIGN_COMBAT_DAMAGE, [option as unknown as DecisionOption], ctx, {
@@ -243,7 +255,13 @@ function dealCombatDamage(
   dealDamage(
     draft,
     hits,
-    { source: null, responsible: combat.attacker, combat: true, rules: ctx.rules },
+    {
+      source: null,
+      responsible: combat.attacker,
+      combat: true,
+      rules: ctx.rules,
+      defs: ctx.defs,
+    },
     ctx.events,
   );
   proceedToResolution(draft, battlefield, ctx);

@@ -1,0 +1,123 @@
+/**
+ * Restrictions and conditional combat rules (363–366, 756–758, 467.2.c.6).
+ * They are ordinary continuous effects (`EffectOp`: `restriction`, `ignoreTank`,
+ * `assignedLast`, `anyDamageKills`) derived by the providers (passives,
+ * delayed passives, stored effects) and read through the helpers below, so a
+ * rule never looks for a card by name.
+ */
+
+import type { EffectProvider } from "./layers";
+import { allEffects } from "./layers";
+import type { CardDefinitionMap, CardInstanceId, ContinuousEffect, GameState, Seat } from "./types";
+import type { RestrictionAction } from "./dsl/effect-ops";
+import { locateCard } from "./zones";
+
+export type RestrictionSubject = CardInstanceId | Seat;
+
+export interface RestrictionContext {
+  /** The battlefield a Score or combat assignment concerns ("at: here"). */
+  readonly battlefield?: CardInstanceId;
+}
+
+function isAtBattlefield(
+  state: GameState,
+  sourceId: CardInstanceId,
+  battlefield: CardInstanceId,
+): boolean {
+  const where = locateCard(state, sourceId);
+  if (where === null) return false;
+  if (where.zone === "battlefieldCard")
+    return state.battlefields[where.battlefield]!.card === battlefield;
+  if (where.zone !== "battlefield") return false;
+  return state.battlefields[where.battlefield]!.card === battlefield;
+}
+
+function effectsFor(
+  state: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): ContinuousEffect[] {
+  return allEffects(state, defs, providers);
+}
+
+/** Whether the active effects prohibit `action` on `subject`. */
+export function hasRestriction(
+  state: GameState,
+  defs: CardDefinitionMap,
+  subject: RestrictionSubject,
+  action: RestrictionAction,
+  providers: readonly EffectProvider[],
+  context: RestrictionContext = {},
+): boolean {
+  return effectsFor(state, defs, providers).some(
+    (effect) =>
+      effect.target === subject &&
+      effect.op.kind === "restriction" &&
+      effect.op.action === action &&
+      (effect.op.at !== "here" ||
+        (context.battlefield !== undefined &&
+          isAtBattlefield(state, effect.sourceId, context.battlefield))),
+  );
+}
+
+/** 467.2.c.6: the unit must be assigned combat damage last. */
+export function isAssignedLast(
+  state: GameState,
+  defs: CardDefinitionMap,
+  unit: CardInstanceId,
+  providers: readonly EffectProvider[],
+): boolean {
+  return effectsFor(state, defs, providers).some(
+    (effect) => effect.target === unit && effect.op.kind === "assignedLast",
+  );
+}
+
+/** 815.1.b: `seat` ignores [Tank] while assigning combat damage at `battlefield`. */
+export function ignoresTank(
+  state: GameState,
+  defs: CardDefinitionMap,
+  seat: Seat,
+  battlefield: CardInstanceId,
+  providers: readonly EffectProvider[],
+): boolean {
+  return effectsFor(state, defs, providers).some(
+    (effect) =>
+      effect.target === seat &&
+      effect.op.kind === "ignoreTank" &&
+      (effect.op.at !== "here" || isAtBattlefield(state, effect.sourceId, battlefield)),
+  );
+}
+
+/**
+ * 142.4.b: whether the active effects make any amount of `seat`'s damage enough
+ * to kill `unit` ("Any amount of your damage is enough to kill enemy units").
+ * The unit must be an enemy unit of `seat`.
+ */
+export function anyDamageKills(
+  state: GameState,
+  defs: CardDefinitionMap,
+  seat: Seat,
+  unit: CardInstanceId,
+  providers: readonly EffectProvider[],
+): boolean {
+  const card = state.cards[unit];
+  if (!card || card.controller === seat) return false;
+  return effectsFor(state, defs, providers).some(
+    (effect) => effect.target === seat && effect.op.kind === "anyDamageKills",
+  );
+}
+
+/** Whether any seat's active rule makes `unit` die from the damage marked on it. */
+export function anyDamageLethal(
+  state: GameState,
+  defs: CardDefinitionMap,
+  unit: CardInstanceId,
+  providers: readonly EffectProvider[],
+): boolean {
+  const card = state.cards[unit];
+  if (!card || card.damage <= 0) return false;
+  const seats = (Object.keys(card.damageBy) as Seat[]).filter(
+    (seat) => (card.damageBy[seat] ?? 0) > 0,
+  );
+  return seats.some((seat) => anyDamageKills(state, defs, seat, unit, providers));
+}

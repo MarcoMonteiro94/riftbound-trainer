@@ -52,9 +52,40 @@ export type EffectOp =
    * 756–758: the object cannot be chosen as a target (355.9.b). `by: "enemy"`:
    * only by spells and abilities its controller's opponents control ("I can't
    * be chosen by enemy spells and abilities", 757.1); without it, by none.
-   * Criteria ("all enemy units") still affect it (355.10.d).
+   * `sourceType` narrows it to spells or abilities. Conditions ("unless I'm in
+   * combat") live in the passive's `condition`. Criteria ("all enemy units")
+   * still affect it (355.10.d).
    */
-  | { readonly kind: "untargetable"; readonly by?: "enemy" }
+  | {
+      readonly kind: "untargetable";
+      readonly by?: "enemy";
+      readonly sourceType?: "spell" | "ability";
+    }
+  /**
+   * 363–366, 757–758: a prohibition on a card (target is the card) or on a
+   * player (target is the seat). The rules that perform each action read it
+   * through `restrictions.ts`. `at: "here"` limits it to events at the
+   * source's Location ("can't score here").
+   */
+  | {
+      readonly kind: "restriction";
+      readonly action: RestrictionAction;
+      readonly at?: "here";
+    }
+  /**
+   * 815.1.b: the player (`affects: { player }`) ignores [Tank] while assigning
+   * combat damage. `at: "here"` limits it to the battlefield where the source
+   * is ("…while assigning combat damage here", Dune Surfer).
+   */
+  | { readonly kind: "ignoreTank"; readonly at?: "here" }
+  /** 467.2.c.6: the unit (target is the card) must be assigned combat damage last. */
+  | { readonly kind: "assignedLast" }
+  /**
+   * 142.4.b: any amount of the player's damage (`affects: { player }`) is
+   * enough to kill enemy units ("Any amount of your damage is enough to kill
+   * enemy units", Elder Dragon).
+   */
+  | { readonly kind: "anyDamageKills" }
   /**
    * 712–715: "your spells and abilities deal N Bonus Damage". It affects a
    * player (`affects: { player }`): every Deal of that player's spells and
@@ -66,6 +97,32 @@ export type EffectOp =
    * summed with the player's (714). A split Deal takes none of it (715.3).
    */
   | { readonly kind: "bonusDamage"; readonly amount: number };
+
+/** The actions a `restriction` op can prohibit (see `EffectOp`). */
+export const RESTRICTION_ACTIONS = [
+  /** The player cannot play cards of any type. */
+  "playCard",
+  /** The player cannot play spells. */
+  "playSpell",
+  /** The player cannot play units to a battlefield ("only to their base"). */
+  "playUnitToBattlefield",
+  /** The card cannot Move at all. */
+  "move",
+  /** The card cannot Move to a Base. */
+  "moveToBase",
+  /** The card cannot become ready. */
+  "ready",
+  /** The player cannot Score battlefields. */
+  "score",
+  /** The card cannot be healed (419). */
+  "heal",
+  /** The card cannot be dealt damage. */
+  "dealDamage",
+  /** The card cannot be Countered (426). */
+  "counter",
+] as const;
+
+export type RestrictionAction = (typeof RESTRICTION_ACTIONS)[number];
 
 /** An Energy and Power cost of a cost modifier (the parts paid from the Rune Pool). */
 export interface PoolCostExpr {
