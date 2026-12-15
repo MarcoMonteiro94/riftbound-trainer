@@ -19,6 +19,8 @@ export type Condition =
   | { readonly kind: "not"; readonly condition: Condition }
   /** How many objects match `filter`. */
   | { readonly kind: "count"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
+  /** The total Might of the units matching `filter`, read through the layers. */
+  | { readonly kind: "sumMight"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
   /** The source itself matches `filter` ("while I'm at a battlefield"). */
   | { readonly kind: "source"; readonly filter: ObjectFilter }
   /** A Showdown is ongoing (308). */

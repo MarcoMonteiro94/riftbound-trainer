@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 252             | 252           |
+| unit        | 468   | 253             | 253           |
 | gear        | 107   | 74              | 74            |
 | spell       | 233   | 123             | 123           |
 | rune        | 6     | 6               | 6             |
@@ -531,7 +531,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kharox                               | unit        | Empower                                 | —                    | No     | —          |
 | Ki Barrier                           | spell       | Reaction                                | —                    | No     | —          |
 | King's Edict                         | spell       | —                                       | —                    | No     | —          |
-| Kinkou Initiate                      | unit        | —                                       | —                    | No     | —          |
+| Kinkou Initiate                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Kinkou Lifeblade                     | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Kinkou Monk                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Kinkou Temple                        | battlefield | —                                       | —                    | No     | —          |
