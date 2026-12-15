@@ -21,7 +21,7 @@ const openFilters = async (page: Page) => {
 
 test("the home links to /cards", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Cards" }).click();
+  await page.getByRole("link", { name: "Cards", exact: true }).click();
   await expect(page).toHaveURL(/\/cards$/);
   await expect(tiles(page).first()).toBeVisible();
 });
