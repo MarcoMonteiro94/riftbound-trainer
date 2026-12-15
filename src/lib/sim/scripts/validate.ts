@@ -63,6 +63,9 @@ class Checker {
     if (typeof affects === "object" && "player" in affects && layerOf(effect.op) !== null) {
       this.report(`${path}.op`, `${effect.op.kind} cannot affect a player`);
     }
+    if (effect.op.kind === "grantAbility") {
+      this.ability(effect.op.ability, `${path}.op.ability`, EMPTY);
+    }
     // 712: Bonus Damage belongs to a player's spells and abilities, or is granted to the units
     // a filter matches (Void Gate); not to the source itself nor to a bound object.
     if (effect.op.kind === "bonusDamage" && (typeof affects !== "object" || "bound" in affects)) {
@@ -78,6 +81,10 @@ class Checker {
     }
     if (typeof value !== "object" || value === null) return;
     for (const [key, child] of Object.entries(value)) {
+      if (key === "ability" && typeof child === "object" && child !== null && "kind" in child) {
+        // A granted ability carries its own scope; `effectSpec` validates it.
+        continue;
+      }
       if (key === "bound" && typeof child === "string") {
         if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
       } else if (key === "boundLocation" && typeof child === "string") {

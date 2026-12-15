@@ -70,6 +70,7 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
       return 2;
     case "grantKeyword":
     case "removeKeyword":
+    case "grantAbility":
       return 3;
     case "modifyMight":
       return 4;

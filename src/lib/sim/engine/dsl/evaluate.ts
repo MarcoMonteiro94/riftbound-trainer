@@ -630,6 +630,8 @@ export function evaluateCondition(
       return compare(objectsMatching(state, condition.filter, ctx).length, condition.compare);
     case "source":
       return ctx.source !== null && matchesFilter(state, ctx.source, condition.filter, ctx);
+    case "showdown":
+      return state.showdown !== null;
     case "turn":
       return (state.turn.turnPlayer === ctx.controller) === (condition.whose === "yours");
     case "bound":

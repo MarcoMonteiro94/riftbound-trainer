@@ -6,7 +6,7 @@ import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { buildScriptMap } from "@/lib/sim/scripts";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
-/** Lote SFD+UNL/fury+colorless lote 1 (#325): 22 cartas expressíveis na DSL atual. */
+/** Lote SFD+UNL/fury+colorless lote 1 (#325): as 27 cartas, incluindo as fechadas por #410. */
 const LOT = [
   "Emperor's Dais",
   "Gold // Buff",
@@ -30,10 +30,12 @@ const LOT = [
   "Vault Breaker",
   "Vi - Hotheaded",
   "Xerath - Freed",
+  "Forge of the Fluft",
+  "Marai Spire",
+  "Ornn's Forge",
+  "Fresh Beans",
+  "Square Up",
 ];
-
-/** Cartas do lote bloqueadas por lacunas de engine (#410). */
-const EXCLUDED = ["Forge of the Fluft", "Marai Spire", "Ornn's Forge", "Fresh Beans", "Square Up"];
 
 describe("lot #325: registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -50,13 +52,6 @@ describe("lot #325: registry and rules support", () => {
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards blocked by engine gaps out of the lot", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

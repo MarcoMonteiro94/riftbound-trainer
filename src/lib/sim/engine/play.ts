@@ -104,6 +104,7 @@ import {
   chooseOptionalKeywords,
   hasOptionalChoices,
   paidWithKeywords,
+  payOptionalKeywordCosts,
   REMAKE_CHOICES,
   repeatsPaid,
 } from "./optional-keywords";
@@ -839,7 +840,11 @@ export function playCardFromEffect(
     autoPay: options.autoPay,
     prepay: (d) => {
       if (d.chain.items.length === 0) return [];
-      return payAdditionalCosts(d, d.chain.items.at(-1)!, seat, { defs, rules }, reject);
+      const item = d.chain.items.at(-1)!;
+      return [
+        ...payAdditionalCosts(d, item, seat, { defs, rules }, reject),
+        ...payOptionalKeywordCosts(d, item, seat, { defs, rules }, reject),
+      ];
     },
     choose: (d, item, env) => {
       chooseLocation(def, seat, resolved, defs, rules)(d, item, env);
@@ -983,16 +988,15 @@ function playWithAnswers(
     // total (`optional-keywords.ts`), so they are not used.
     prepay: (d) => {
       // The item just put on the chain (354) is the last one.
-      const pending = d.chain.items.at(-1) as ChainItem | undefined;
-      const additional = payAdditionalCosts(
-        d,
-        d.chain.items.at(-1)!,
-        seat,
-        { defs, rules },
-        reject,
-      );
+      const pending = d.chain.items.at(-1)!;
+      const additional = payAdditionalCosts(d, pending, seat, { defs, rules }, reject);
+      const keyword = payOptionalKeywordCosts(d, pending, seat, { defs, rules }, reject);
       const payWith = paidWithKeywords(pending) ? [] : (intent.payWith ?? []);
-      return [...additional, ...activatePayWith(d, seat, payWith, timing, { defs, rules, reject })];
+      return [
+        ...additional,
+        ...keyword,
+        ...activatePayWith(d, seat, payWith, timing, { defs, rules, reject }),
+      ];
     },
     // 355.1.a: the optional keywords' yes/no, after the Location.
     choose: (d, item, env) => {

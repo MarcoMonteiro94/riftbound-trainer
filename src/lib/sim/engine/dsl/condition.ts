@@ -20,6 +20,8 @@ export type Condition =
   | { readonly kind: "count"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
   /** The source itself matches `filter` ("while I'm at a battlefield"). */
   | { readonly kind: "source"; readonly filter: ObjectFilter }
+  /** A Showdown is ongoing (308). */
+  | { readonly kind: "showdown" }
   | { readonly kind: "turn"; readonly whose: "yours" | "opponents" }
   /** Cards in a player's hand, relative to the source's controller. */
   | { readonly kind: "handSize"; readonly whose: Whose; readonly compare: NumberComparison }

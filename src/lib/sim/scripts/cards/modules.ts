@@ -381,6 +381,11 @@ import { WAGES_OF_PAIN } from "./wages-of-pain";
 import { APHELIOS_EXALTED } from "./aphelios-exalted";
 import { THWONK } from "./thwonk";
 import { RALLY_THE_TROOPS } from "./rally-the-troops";
+import { FORGE_OF_THE_FLUFT } from "./forge-of-the-fluft";
+import { MARAI_SPIRE } from "./marai-spire";
+import { ORNNS_FORGE } from "./ornns-forge";
+import { FRESH_BEANS } from "./fresh-beans";
+import { SQUARE_UP } from "./square-up";
 
 import { IRELIA_GRACEFUL } from "./irelia-graceful";
 import { SWITCHEROO } from "./switcheroo";
@@ -826,6 +831,11 @@ export const CARD_SCRIPT_MODULES = [
   APHELIOS_EXALTED,
   THWONK,
   RALLY_THE_TROOPS,
+  FORGE_OF_THE_FLUFT,
+  MARAI_SPIRE,
+  ORNNS_FORGE,
+  FRESH_BEANS,
+  SQUARE_UP,
   EMPERORS_DAIS,
   GOLD_BUFF,
   HALL_OF_LEGENDS,

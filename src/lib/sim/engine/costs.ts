@@ -478,6 +478,38 @@ function targetsLikeASpell(state: GameState, item: ChainItem, defs: CardDefiniti
 }
 
 /**
+ * Whether a "first friendly card of this kind played each turn" modifier
+ * applies to `item` now: the card being played matches its filter and the
+ * player has not finalized another matching card this turn (812.1.c history).
+ */
+function firstPlayedThisTurnMatches(
+  state: GameState,
+  item: ChainItem,
+  sourceId: CardInstanceId,
+  filter: CostModifierFields["firstPlayedThisTurn"],
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): boolean {
+  if (filter === undefined) return true;
+  if (item.kind !== "card" || item.sourceId === undefined) return false;
+  const ctx: EvalContext = {
+    defs,
+    rules: { effectProviders: providers },
+    source: sourceId,
+    controller: item.controller,
+    bindings: {},
+  };
+  if (!matchesFilter(state, item.sourceId, filter, ctx, { anyZone: true })) return false;
+  const finalized = state.finalizedThisTurn[item.controller];
+  for (let index = 0; index < finalized.length; index += 1) {
+    const id = finalized[index] ?? state.hiddenFinalizedCards?.[item.controller]?.[index] ?? null;
+    if (id === null || !Object.hasOwn(state.cards, id)) continue;
+    if (matchesFilter(state, id, filter, ctx, { anyZone: true })) return false;
+  }
+  return true;
+}
+
+/**
  * The cost modifiers among `effects` that apply to `item`, in timestamp
  * order: a card item's own (`target` is the card) and its controller's
  * (`target` is the seat). Equip uses its own explicit modifiers.
@@ -518,11 +550,31 @@ export function costEffectsFor(
   };
   return effects
     .filter((effect): effect is CostEffect => {
+      if (effect.op.kind !== "modifyCost") return false;
+      const appliesTo = effect.op.appliesTo;
+      const inScope =
+        item.kind === "card"
+          ? appliesTo === undefined || appliesTo === "repeat"
+          : appliesTo === scope;
       if (
-        effect.op.kind !== "modifyCost" ||
-        effect.op.appliesTo !== scope ||
+        !inScope ||
         (effect.target !== item.sourceId && effect.target !== item.controller) ||
         !matchesScope(effect)
+      ) {
+        return false;
+      }
+      if (
+        effect.op.firstPlayedThisTurn !== undefined &&
+        (state === undefined ||
+          defs === undefined ||
+          !firstPlayedThisTurnMatches(
+            state,
+            item,
+            effect.sourceId,
+            effect.op.firstPlayedThisTurn,
+            defs,
+            providers,
+          ))
       ) {
         return false;
       }
@@ -599,19 +651,62 @@ export function totalCost(
     ];
   });
   mine.push(...playCostEffect(item));
+  const repeatModifiers = mine.filter((effect) => effect.op.appliesTo === "repeat");
+  const totalEffects =
+    repeatModifiers.length === 0
+      ? mine
+      : mine
+          .map((effect) => {
+            if (
+              effect.op.appliesTo === "repeat" ||
+              !effect.op.additional ||
+              !effect.id.startsWith("kw:repeat:")
+            ) {
+              return effect;
+            }
+            // 820.1.d, 356.4: a "[Repeat] costs cost [N] less" modifier reduces
+            // the Repeat's own additional cost, not the card's total.
+            const repeatWork: Work = {
+              cost: poolCostOf(effect.op.additional.cost),
+              modifiers: [],
+            };
+            applyBaseModifications(repeatWork, repeatModifiers);
+            applyIncreases(repeatWork, repeatModifiers);
+            applyDiscounts(state, repeatWork, repeatModifiers, context, item);
+            applyTotalModifications(repeatWork, repeatModifiers);
+            return {
+              ...effect,
+              op: {
+                ...effect.op,
+                additional: {
+                  ...effect.op.additional,
+                  cost: {
+                    energy: repeatWork.cost.energy,
+                    power: [...repeatWork.cost.power],
+                  },
+                },
+              },
+            };
+          })
+          .filter((effect) => effect.op.appliesTo !== "repeat");
   const work: Work = {
     cost: { energy: choices.baseCost.energy, power: [...choices.baseCost.power] },
     modifiers: [],
   };
-  applyBaseModifications(work, mine);
+  applyBaseModifications(work, totalEffects);
   if (item.payload.ignoreBase === true) {
     // 811.1.b: "ignoring its base cost" (356.1.b.1): the base cost goes, the additional costs stay (356.1.b.3).
     apply(work, { energy: 0, power: [] }, "ignore", "356.1.b.1", item.sourceId ?? null);
   }
-  applyAdditionalCosts(work, mine, choices.optionalPaid ?? [], deflectCosts(state, item, context));
-  applyIncreases(work, mine);
-  applyDiscounts(state, work, mine, context, item);
-  applyTotalModifications(work, mine);
+  applyAdditionalCosts(
+    work,
+    totalEffects,
+    choices.optionalPaid ?? [],
+    deflectCosts(state, item, context),
+  );
+  applyIncreases(work, totalEffects);
+  applyDiscounts(state, work, totalEffects, context, item);
+  applyTotalModifications(work, totalEffects);
   // 356.6.
   return {
     energy: Math.max(0, work.cost.energy),

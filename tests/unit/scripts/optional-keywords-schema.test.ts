@@ -18,10 +18,18 @@ describe("optional additional-cost keywords in the schema", () => {
     expect(parse({ id: "repeat", value: { energy: 1, power: ["C"] } }).success).toBe(true);
   });
 
-  it("rejects [Repeat] without a cost, with a number or with a cost the pool cannot pay", () => {
+  it("accepts [Repeat] with an object cost such as Discard 1", () => {
+    expect(parse({ id: "repeat", value: { discard: { count: 1 } } }).success).toBe(true);
+    expect(parse({ id: "repeat", value: { kill: { filter: { type: "unit" } } } }).success).toBe(
+      true,
+    );
+  });
+
+  it("rejects [Repeat] without a cost, with a number or with a self cost", () => {
     expect(parse({ id: "repeat" }).success).toBe(false);
     expect(parse({ id: "repeat", value: 2 }).success).toBe(false);
-    expect(parse({ id: "repeat", value: { discard: { count: 1 } } }).success).toBe(false);
+    expect(parse({ id: "repeat", value: {} }).success).toBe(false);
+    expect(parse({ id: "repeat", value: { exhaustSelf: true } }).success).toBe(false);
   });
 
   it("accepts [Show Off] with what it picks", () => {
