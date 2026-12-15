@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StateLink, StateScreen } from "@/components/states/StateScreen";
-import { getCardCatalog } from "@/lib/sim/cards";
+import { getCardCatalog, toCatalogIndex } from "@/lib/sim/cards";
 import { getDeckAction } from "../actions";
 import { DeckEditor } from "../deck-editor";
 import { PersistenceNotice } from "../persistence-notice";
@@ -50,7 +50,11 @@ export default async function DeckPage({
   }
   return (
     <main>
-      <DeckEditor initial={result.value} catalog={getCardCatalog()} justCreated={saved === "1"} />
+      <DeckEditor
+        initial={result.value}
+        catalog={toCatalogIndex(getCardCatalog())}
+        justCreated={saved === "1"}
+      />
     </main>
   );
 }

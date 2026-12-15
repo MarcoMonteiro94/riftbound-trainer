@@ -99,11 +99,54 @@ test("no matches explains itself and Clear filters resets", async ({ page }) => 
   await expect(tiles(page).first()).toBeVisible();
 });
 
-test("Show more reveals more tiles", async ({ page }) => {
+test("Show more reveals more tiles, keeps focus on the button and keeps the scroll", async ({
+  page,
+}) => {
   await page.goto("/cards");
+  await expect(tiles(page).first()).toBeVisible();
   const first = await tiles(page).count();
-  await page.getByRole("button", { name: /Show more/ }).click();
-  expect(await tiles(page).count()).toBeGreaterThan(first);
+  const more = page.getByRole("button", { name: /Show more/ });
+  await more.evaluate((el: HTMLElement) => el.scrollIntoView({ block: "center" }));
+  await more.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+  const beforeScroll = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => tiles(page).count()).toBeGreaterThan(first);
+  await expect(more).toBeFocused();
+  const afterScroll = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(afterScroll - beforeScroll)).toBeLessThanOrEqual(16);
+});
+
+test("a filter updates the visible page under 100 ms", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "timing is measured on the desktop project");
+  await page.goto("/cards");
+  await expect(tiles(page).first()).toBeVisible();
+  const elapsed = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const select = [...document.querySelectorAll("label")]
+          .find((label) => label.querySelector("span")?.textContent === "Type")
+          ?.querySelector("select");
+        if (!(select instanceof HTMLSelectElement)) return resolve(Number.NaN);
+        const observer = new MutationObserver(() => {
+          const tile = document.querySelector('[data-testid="card-tile"]');
+          if (tile?.getAttribute("data-card-type") === "spell") {
+            observer.disconnect();
+            resolve(performance.now() - start);
+          }
+        });
+        const start = performance.now();
+        observer.observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["data-card-type"],
+        });
+        select.value = "spell";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }),
+  );
+  console.log(`[cards] filter update: ${elapsed.toFixed(1)} ms`);
+  expect(elapsed).toBeLessThan(100);
 });
 
 test("/cards has no horizontal scroll", async ({ page }) => {

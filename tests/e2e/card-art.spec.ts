@@ -24,13 +24,24 @@ const noHorizontalScroll = async (page: Page) => {
   expect(overflow).toBeLessThanOrEqual(0);
 };
 
-test("/cards tiles show the official art, lazily, beside the text", async ({ page }) => {
+test("/cards tiles show the official art, the first row eager and the rest lazy, beside the text", async ({
+  page,
+}) => {
   await withArt(page);
   await page.goto("/cards");
   const tile = page.getByTestId("card-tile").first();
   const art = tile.getByTestId("card-art");
   await expect(art).toBeVisible();
-  await expect(art).toHaveAttribute("loading", "lazy");
+  await expect(art).toHaveAttribute("loading", "eager");
+  await expect(art).toHaveAttribute("fetchpriority", "high");
+  await expect(art).toHaveAttribute("width", "500");
+  await expect(art).toHaveAttribute("height", "700");
+  const frame = tile.getByTestId("card-art-frame");
+  expect(await frame.evaluate((el) => getComputedStyle(el).aspectRatio)).toBe("5 / 7");
+  const later = page.getByTestId("card-tile").nth(10);
+  await expect(later.getByTestId("card-art")).toHaveAttribute("loading", "lazy");
+  await expect(later.getByTestId("card-art")).toHaveAttribute("width", "500");
+  await expect(later.getByTestId("card-art")).toHaveAttribute("height", "700");
   await expect
     .poll(() =>
       // naturalWidth is density-corrected: a 1x1 mock reads 0 at a 2.6x srcset.

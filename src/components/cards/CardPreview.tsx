@@ -219,6 +219,7 @@ function PreviewLayer({
         src={card.imageUrl}
         alt={`${card.name}, large`}
         sizes={`${WIDTH}px`}
+        landscape={card.landscape}
         frameClassName={card.landscape ? styles.artWide : styles.art}
       />
       <div className={styles.text}>

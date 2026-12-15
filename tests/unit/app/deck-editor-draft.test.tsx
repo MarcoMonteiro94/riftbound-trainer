@@ -2,7 +2,15 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCardCatalog, STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
+import {
+  catalogCardsByNames,
+  deckCatalogPage,
+  getCardCatalog,
+  parseDeckCatalogQuery,
+  STARTER_DECKS,
+  toCatalogIndex,
+  type DeckList,
+} from "@/lib/sim/cards";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,6 +27,8 @@ const { draftKey } = await import("@/app/decks/deck-draft");
 
 const annie = STARTER_DECKS[0]!;
 const catalog = getCardCatalog();
+const index = toCatalogIndex(catalog);
+const originalFetch = globalThis.fetch;
 const list: DeckList = {
   ...annie,
   mainDeck: annie.mainDeck.filter((e) => e.name !== annie.champion),
@@ -28,6 +38,16 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), "http://localhost");
+    if (url.pathname === "/api/decks/catalog") {
+      return Response.json(deckCatalogPage(catalog, parseDeckCatalogQuery(url.searchParams)));
+    }
+    if (url.pathname === "/api/cards/details") {
+      return Response.json(catalogCardsByNames(catalog, url.searchParams.getAll("name")));
+    }
+    return new Response(null, { status: 404 });
+  }) as typeof fetch;
   window.localStorage.clear();
   updateDeckAction.mockReset();
   container = document.createElement("div");
@@ -35,6 +55,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(() => {
+  globalThis.fetch = originalFetch;
   act(() => root.unmount());
   container.remove();
 });
@@ -73,7 +94,7 @@ function savedDeck() {
 
 describe("DeckEditor draft and guard", () => {
   it("shows unsaved changes only after an edit and autosaves a draft", () => {
-    render(<DeckEditor initial={null} catalog={catalog} />);
+    render(<DeckEditor initial={null} catalog={index} />);
     expect(byId("unsaved-indicator")).toBeNull();
     expect(window.localStorage.getItem(draftKey(null))).toBeNull();
 
@@ -85,12 +106,12 @@ describe("DeckEditor draft and guard", () => {
   });
 
   it("offers Restore draft and Discard after a reload, and Restore applies the draft", () => {
-    render(<DeckEditor initial={null} catalog={catalog} />);
+    render(<DeckEditor initial={null} catalog={index} />);
     type(nameInput(), "My draft");
     act(() => root.unmount());
 
     root = createRoot(container);
-    render(<DeckEditor initial={null} catalog={catalog} />);
+    render(<DeckEditor initial={null} catalog={index} />);
     expect(nameInput().value).toBe("");
     expect(byId("draft-banner")?.textContent).toContain("Restore draft");
     expect(byId("draft-banner")?.textContent).toContain("Discard");
@@ -102,12 +123,12 @@ describe("DeckEditor draft and guard", () => {
   });
 
   it("Discard drops the stored draft and leaves the editor untouched", () => {
-    render(<DeckEditor initial={null} catalog={catalog} />);
+    render(<DeckEditor initial={null} catalog={index} />);
     type(nameInput(), "My draft");
     act(() => root.unmount());
 
     root = createRoot(container);
-    render(<DeckEditor initial={null} catalog={catalog} />);
+    render(<DeckEditor initial={null} catalog={index} />);
     act(() => button("Discard")!.click());
     expect(nameInput().value).toBe("");
     expect(byId("draft-banner")).toBeNull();
@@ -117,7 +138,7 @@ describe("DeckEditor draft and guard", () => {
   it("saving clears the draft and its banner", async () => {
     const deck = savedDeck();
     updateDeckAction.mockResolvedValue({ ok: true, value: { deck, issues: [] } });
-    render(<DeckEditor initial={null} catalog={catalog} />);
+    render(<DeckEditor initial={null} catalog={index} />);
     act(() => {
       const legend = container.querySelector<HTMLSelectElement>('[data-testid="legend-select"]')!;
       legend.value = annie.legend;
@@ -135,7 +156,7 @@ describe("DeckEditor draft and guard", () => {
     act(() => root.unmount());
 
     root = createRoot(container);
-    render(<DeckEditor initial={deck} catalog={catalog} />);
+    render(<DeckEditor initial={deck} catalog={index} />);
     // The stored "new" draft does not apply to an existing deck.
     expect(byId("draft-banner")).toBeNull();
     type(nameInput(), "My Annie renamed");
@@ -153,7 +174,7 @@ describe("DeckEditor draft and guard", () => {
   it("asks before following an internal link when dirty, and Stay keeps the edits", () => {
     render(
       <div>
-        <DeckEditor initial={null} catalog={catalog} />
+        <DeckEditor initial={null} catalog={index} />
         <a href="/cards">Cards</a>
       </div>,
     );
@@ -170,7 +191,7 @@ describe("DeckEditor draft and guard", () => {
   it("does not intercept links when there is nothing unsaved", () => {
     render(
       <div>
-        <DeckEditor initial={null} catalog={catalog} />
+        <DeckEditor initial={null} catalog={index} />
         <a href="/cards">Cards</a>
       </div>,
     );
@@ -181,7 +202,7 @@ describe("DeckEditor draft and guard", () => {
   });
 
   it("blocks beforeunload only while dirty", () => {
-    render(<DeckEditor initial={null} catalog={catalog} />);
+    render(<DeckEditor initial={null} catalog={index} />);
     const clean = new Event("beforeunload", { cancelable: true });
     act(() => window.dispatchEvent(clean));
     expect(clean.defaultPrevented).toBe(false);

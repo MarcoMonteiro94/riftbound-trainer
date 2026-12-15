@@ -9,7 +9,7 @@
  */
 
 import { DUEL_BATTLEFIELDS_PER_PLAYER, RUNE_DECK_SIZE, type Domain } from "@/lib/sim/engine";
-import type { CatalogCard } from "./catalog-schema";
+import type { CatalogSummary } from "./catalog-schema";
 import {
   legendChampionTags,
   MAX_COPIES,
@@ -25,7 +25,7 @@ export const BATTLEFIELD_COUNT = DUEL_BATTLEFIELDS_PER_PLAYER;
 /** The cost curve groups every cost from here up in one bar. */
 export const CURVE_MAX_COST = 7;
 
-const MAIN_DECK_TYPES: ReadonlySet<CatalogCard["type"]> = new Set(["unit", "gear", "spell"]);
+const MAIN_DECK_TYPES: ReadonlySet<CatalogSummary["type"]> = new Set(["unit", "gear", "spell"]);
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
@@ -41,29 +41,29 @@ export const emptyDeckList = (): DeckList => ({
 });
 
 /** A card fits a domain identity when all its domains are in it; colorless fits any (103.2.b.3–5). */
-export function fitsIdentity(card: CatalogCard, legend: CatalogCard | undefined): boolean {
+export function fitsIdentity(card: CatalogSummary, legend: CatalogSummary | undefined): boolean {
   if (legend === undefined) return false;
   const identity = new Set<Domain>(legend.domains);
   return card.domains.every((d) => identity.has(d));
 }
 
-const hasChampionTag = (card: CatalogCard, legend: CatalogCard) => {
+const hasChampionTag = (card: CatalogSummary, legend: CatalogSummary) => {
   const tags = legendChampionTags(legend);
   return card.tags.some((tag) => tags.includes(tag));
 };
 
-export const findLegend = (list: DeckList, catalog: readonly CatalogCard[]) =>
+export const findLegend = (list: DeckList, catalog: readonly CatalogSummary[]) =>
   catalog.find((card) => card.type === "legend" && card.name === list.legend);
 
 /** Every Legend of the catalog, by name. */
-export const legendOptions = (catalog: readonly CatalogCard[]): CatalogCard[] =>
+export const legendOptions = (catalog: readonly CatalogSummary[]): CatalogSummary[] =>
   catalog.filter((card) => card.type === "legend").sort(byName);
 
 /** Champion units that can be the Chosen Champion of the legend (103.3.a.2). */
 export function championOptions(
-  catalog: readonly CatalogCard[],
-  legend: CatalogCard | undefined,
-): CatalogCard[] {
+  catalog: readonly CatalogSummary[],
+  legend: CatalogSummary | undefined,
+): CatalogSummary[] {
   if (legend === undefined) return [];
   return catalog
     .filter(
@@ -79,11 +79,11 @@ export function championOptions(
 /** What the picker offers for each slot: the catalog filtered by domain identity. */
 export type DeckSlotKind = "main" | "rune" | "battlefield";
 
-export function candidatesFor(
-  catalog: readonly CatalogCard[],
-  legend: CatalogCard | undefined,
+export function candidatesFor<T extends CatalogSummary>(
+  catalog: readonly T[],
+  legend: CatalogSummary | undefined,
   slot: DeckSlotKind,
-): CatalogCard[] {
+): T[] {
   if (legend === undefined) return [];
   return catalog.filter((card) => {
     if (!fitsIdentity(card, legend)) return false;
@@ -100,7 +100,7 @@ export function copiesInMainDeck(list: DeckList, name: string): number {
   return listed + (list.champion === name ? 1 : 0);
 }
 
-const signaturesIn = (list: DeckList, catalog: readonly CatalogCard[]) =>
+const signaturesIn = (list: DeckList, catalog: readonly CatalogSummary[]) =>
   list.mainDeck.reduce(
     (n, { name, count }) =>
       n + (catalog.find((c) => c.name === name)?.supertype === "signature" ? count : 0),
@@ -110,9 +110,9 @@ const signaturesIn = (list: DeckList, catalog: readonly CatalogCard[]) =>
 /** Why a card cannot be added to its slot now, or `null` when it can. */
 export function addBlockReason(
   list: DeckList,
-  card: CatalogCard,
+  card: CatalogSummary,
   slot: DeckSlotKind,
-  catalog: readonly CatalogCard[],
+  catalog: readonly CatalogSummary[],
 ): string | null {
   const legend = findLegend(list, catalog);
   if (legend === undefined) return "Choose a Legend first: it sets which cards the deck can use.";
@@ -158,9 +158,9 @@ function adjust(entries: readonly DeckListEntry[], name: string, delta: number):
 /** Adds one copy; the list comes back unchanged when `addBlockReason` blocks it. */
 export function addCard(
   list: DeckList,
-  card: CatalogCard,
+  card: CatalogSummary,
   slot: DeckSlotKind,
-  catalog: readonly CatalogCard[],
+  catalog: readonly CatalogSummary[],
 ): DeckList {
   if (addBlockReason(list, card, slot, catalog) !== null) return list;
   if (slot === "battlefield")
@@ -184,7 +184,7 @@ export function removeCard(list: DeckList, name: string, slot: DeckSlotKind): De
 export function setLegend(
   list: DeckList,
   legendName: string,
-  catalog: readonly CatalogCard[],
+  catalog: readonly CatalogSummary[],
 ): DeckList {
   const legend = catalog.find((c) => c.type === "legend" && c.name === legendName);
   if (legend === undefined) return list;
@@ -226,7 +226,7 @@ export function deckCounts(list: DeckList): DeckCounts {
 }
 
 /** Main Deck cards per Energy cost, 0 to `CURVE_MAX_COST` (the last bar is "7+"); costless cards are left out. */
-export function costCurve(list: DeckList, catalog: readonly CatalogCard[]): number[] {
+export function costCurve(list: DeckList, catalog: readonly CatalogSummary[]): number[] {
   const curve = Array.from<number>({ length: CURVE_MAX_COST + 1 }).fill(0);
   const entries = [
     ...list.mainDeck,
@@ -244,10 +244,10 @@ export function costCurve(list: DeckList, catalog: readonly CatalogCard[]): numb
 export type DomainFilter = Domain | "colorless";
 
 /** Cards that carry the chosen domain; "colorless" keeps cards with no domain. */
-export function filterByDomain(
-  cards: readonly CatalogCard[],
+export function filterByDomain<T extends CatalogSummary>(
+  cards: readonly T[],
   domain: DomainFilter | null,
-): CatalogCard[] {
+): T[] {
   if (domain === null) return [...cards];
   if (domain === "colorless") return cards.filter((card) => card.domains.length === 0);
   return cards.filter((card) => card.domains.includes(domain));
@@ -255,8 +255,8 @@ export function filterByDomain(
 
 /** Domain chips worth showing for a candidate list: the Legend's domains with cards, then Colorless. */
 export function catalogDomains(
-  cards: readonly CatalogCard[],
-  legend: CatalogCard | undefined,
+  cards: readonly CatalogSummary[],
+  legend: CatalogSummary | undefined,
 ): DomainFilter[] {
   if (legend === undefined) return [];
   const domains = legend.domains.filter((domain) =>
@@ -279,7 +279,7 @@ function mainDeckEntries(list: DeckList): DeckListEntry[] {
 }
 
 /** Main Deck composition by card type and domain, live for the deck panel. */
-export function deckBreakdown(list: DeckList, catalog: readonly CatalogCard[]): DeckBreakdown {
+export function deckBreakdown(list: DeckList, catalog: readonly CatalogSummary[]): DeckBreakdown {
   const types = { unit: 0, gear: 0, spell: 0 };
   const domains = { fury: 0, calm: 0, mind: 0, body: 0, chaos: 0, order: 0, colorless: 0 };
   let total = 0;
@@ -296,7 +296,10 @@ export function deckBreakdown(list: DeckList, catalog: readonly CatalogCard[]): 
 }
 
 /** Mean Energy cost of the Main Deck (costless cards left out); null when none has a cost. */
-export function averageEnergyCost(list: DeckList, catalog: readonly CatalogCard[]): number | null {
+export function averageEnergyCost(
+  list: DeckList,
+  catalog: readonly CatalogSummary[],
+): number | null {
   let sum = 0;
   let counted = 0;
   for (const { name, count } of mainDeckEntries(list)) {

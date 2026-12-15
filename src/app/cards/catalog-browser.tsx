@@ -1,26 +1,34 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { DomainGlyph, LibraryCard } from "@/components/cards";
 import {
-  catalogFacets,
+  CARD_PAGE_SIZE,
   catalogFiltersToParams,
   activeFilterCount,
-  filterCatalog,
   hasActiveFilters,
   MAX_COST_FILTER,
   parseCatalogFilters,
   setLabel,
   type CatalogCard,
+  type CatalogFacets,
   type CatalogFilters,
 } from "@/lib/sim/cards";
 import { CARD_TYPES, DOMAINS, type CardType, type Domain } from "@/lib/sim/engine";
 import styles from "./cards.module.css";
 
-/** Tiles rendered at a time; "Show more" adds another page. */
-const PAGE_SIZE = 60;
+/** The first row of art is eager so it can be the LCP; the rest load lazily. */
+const LCP_EAGER_COUNT = 6;
 const SEARCH_DEBOUNCE_MS = 200;
 
 const TYPE_LABELS: Record<CardType, string> = {
@@ -40,6 +48,34 @@ function toggle<T>(list: readonly T[], value: T): T[] {
 
 function costLabel(cost: number): string {
   return cost === MAX_COST_FILTER ? `Cost ${cost} or more` : `Cost ${cost}`;
+}
+
+interface LoadedPage {
+  readonly key: string;
+  readonly cards: readonly CatalogCard[];
+  readonly total: number;
+}
+
+async function fetchCardPage(
+  filters: CatalogFilters,
+  offset: number,
+  limit: number,
+  signal: AbortSignal,
+): Promise<{ total: number; cards: CatalogCard[] }> {
+  const params = catalogFiltersToParams(filters);
+  params.set("offset", String(offset));
+  params.set("limit", String(limit));
+  const response = await fetch(`/api/cards?${params.toString()}`, { signal });
+  if (!response.ok) throw new Error("Couldn't load cards.");
+  return (await response.json()) as { total: number; cards: CatalogCard[] };
+}
+
+export interface CatalogBrowserProps {
+  readonly initialFilters: CatalogFilters;
+  readonly facets: CatalogFacets;
+  readonly catalogSize: number;
+  readonly initialTotal: number;
+  readonly initialCards: readonly CatalogCard[];
 }
 
 function ActiveFilters({ filters }: { readonly filters: CatalogFilters }) {
@@ -102,15 +138,19 @@ function ActiveFilters({ filters }: { readonly filters: CatalogFilters }) {
   );
 }
 
-export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
-  const router = useRouter();
+export function CatalogBrowser({
+  initialFilters,
+  facets,
+  catalogSize,
+  initialTotal,
+  initialCards,
+}: CatalogBrowserProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = useMemo(() => parseCatalogFilters(searchParams), [searchParams]);
-  const facets = useMemo(() => catalogFacets(cards), [cards]);
 
   // The search box keeps its own text so typing never waits for the URL.
-  const [query, setQuery] = useState(filters.q);
+  const [query, setQuery] = useState(initialFilters.q);
   const committedQuery = useRef(filters.q);
   useEffect(() => {
     // Back/forward changed the URL: follow it.
@@ -130,7 +170,8 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
     latest.current = next;
     committedQuery.current = next.q;
     const qs = catalogFiltersToParams(next).toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    // Native history keeps the query string shareable without a server round-trip.
+    window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
   }
   const commitSearch = useEffectEvent((q: string) => commit({ ...latest.current, q }));
 
@@ -142,14 +183,77 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
   }, [query, filters.q]);
 
   const active = useMemo<CatalogFilters>(() => ({ ...filters, q: query.trim() }), [filters, query]);
-  const results = useMemo(() => filterCatalog(cards, active), [cards, active]);
   const key = catalogFiltersToParams(active).toString();
+  const initialKey = catalogFiltersToParams(initialFilters).toString();
+  const [page, setPage] = useState<LoadedPage>({
+    key: initialKey,
+    cards: initialCards,
+    total: initialTotal,
+  });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<{ key: string; message: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const requestId = useRef(0);
+  const pendingScroll = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (pendingScroll.current === null) return;
+    const y = pendingScroll.current;
+    pendingScroll.current = null;
+    window.scrollTo(0, y);
+    const frame = requestAnimationFrame(() => window.scrollTo(0, y));
+    return () => cancelAnimationFrame(frame);
+  }, [page.cards.length]);
+
+  useEffect(() => {
+    if (key === page.key) return;
+    const controller = new AbortController();
+    const id = ++requestId.current;
+    fetchCardPage(active, 0, CARD_PAGE_SIZE, controller.signal)
+      .then((result) => {
+        if (id !== requestId.current) return;
+        setError(null);
+        setPage({ key, cards: result.cards, total: result.total });
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted || id !== requestId.current) return;
+        setError({ key, message: cause instanceof Error ? cause.message : "Couldn't load cards." });
+      });
+    return () => controller.abort();
+  }, [active, key, page.key, attempt]);
+
+  async function showMore() {
+    if (loadingMore) return;
+    const id = requestId.current;
+    const offset = page.cards.length;
+    const scrollY = window.scrollY;
+    setLoadingMore(true);
+    try {
+      const controller = new AbortController();
+      const result = await fetchCardPage(active, offset, CARD_PAGE_SIZE, controller.signal);
+      if (id !== requestId.current) return;
+      setError(null);
+      pendingScroll.current = scrollY;
+      setPage((current) =>
+        current.key === key
+          ? { key: current.key, cards: [...current.cards, ...result.cards], total: result.total }
+          : current,
+      );
+    } catch (cause: unknown) {
+      if (id === requestId.current) {
+        setError({ key, message: cause instanceof Error ? cause.message : "Couldn't load cards." });
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // Phones: everything but the search hides behind a "Filters" button (desktop always shows it).
   const [panelOpen, setPanelOpen] = useState(false);
   const filterCount = activeFilterCount(filters);
-  const [shown, setShown] = useState({ key, count: PAGE_SIZE });
-  const count = shown.key === key ? shown.count : PAGE_SIZE;
-  const visible = results.slice(0, count);
+  const resultsTotal = page.total;
+  const visible = page.cards;
   const filtering = hasActiveFilters(active);
 
   function clearAll() {
@@ -179,13 +283,13 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
         </div>
         <div className={styles.countBlock} role="status" aria-live="polite">
           <b className={styles.countNumber} data-testid="result-count">
-            {results.length}
+            {resultsTotal}
           </b>
           <span className={styles.countLabel}>
-            {results.length === 1 ? "card" : "cards"} {filtering ? "shown" : "indexed"}
+            {resultsTotal === 1 ? "card" : "cards"} {filtering ? "shown" : "indexed"}
             <i>
               {filtering
-                ? `of ${cards.length} in the catalog`
+                ? `of ${catalogSize} in the catalog`
                 : `${DOMAINS.length} domains · ${facets.sets.length} sets`}
             </i>
           </span>
@@ -357,8 +461,8 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
 
       <div className={styles.summary}>
         <p className={styles.showing}>
-          Showing <b>{visible.length}</b> of <b>{results.length}</b>{" "}
-          {results.length === 1 ? "card" : "cards"}
+          Showing <b>{visible.length}</b> of <b>{resultsTotal}</b>{" "}
+          {resultsTotal === 1 ? "card" : "cards"}
         </p>
         <ActiveFilters filters={active} />
         {filtering && (
@@ -368,7 +472,16 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
         )}
       </div>
 
-      {results.length === 0 ? (
+      {error?.key === key && (
+        <p role="alert" className={styles.muted}>
+          {error.message}{" "}
+          <button type="button" className={styles.clear} onClick={retry}>
+            Try again
+          </button>
+        </p>
+      )}
+
+      {resultsTotal === 0 && page.key === key ? (
         <div className={styles.empty} data-testid="no-results">
           <span className={styles.emptyIcon} aria-hidden="true">
             <Search />
@@ -378,30 +491,31 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
               {active.q ? `No cards match “${active.q}”` : "No cards match these filters."}
             </p>
             <p className={styles.muted}>
-              Check the spelling, or clear the filters to see all {cards.length} cards.
+              Check the spelling, or clear the filters to see all {catalogSize} cards.
             </p>
           </div>
         </div>
       ) : (
         <>
-          <ul className={styles.grid} data-testid="card-grid">
-            {visible.map((card) => (
+          <ul className={styles.grid} data-testid="card-grid" aria-busy={page.key !== key}>
+            {visible.map((card, index) => (
               <li key={card.name} className={styles.cell}>
-                <LibraryCard card={card} />
+                <LibraryCard card={card} priority={index < LCP_EAGER_COUNT} />
               </li>
             ))}
           </ul>
-          {results.length > visible.length && (
+          {resultsTotal > visible.length && (
             <div className={styles.foot}>
               <span className={styles.footNote}>
-                Showing {visible.length} of {results.length} cards
+                Showing {visible.length} of {resultsTotal} cards
               </span>
               <button
                 type="button"
                 className={styles.more}
-                onClick={() => setShown({ key, count: count + PAGE_SIZE })}
+                aria-busy={loadingMore}
+                onClick={() => void showMore()}
               >
-                Show more ({results.length - visible.length} left)
+                Show more ({resultsTotal - visible.length} left)
               </button>
             </div>
           )}

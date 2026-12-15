@@ -29,6 +29,8 @@ export interface CardTileProps {
   readonly count?: number;
   /** Pointer shortcut: clicking the art adds one copy in the deck builder. */
   readonly onArtClick?: () => void;
+  /** Above-the-fold LCP art: eager/high priority with a preload; the rest lazy. */
+  readonly priority?: boolean;
 }
 
 /** One catalog card: name, type, domains, cost, Might, keywords and rules text. */
@@ -39,6 +41,7 @@ export function CardTile({
   variant = "row",
   count = 0,
   onArtClick,
+  priority = false,
 }: CardTileProps) {
   const tone = card.domains[0] ? `var(--color-domain-${card.domains[0]})` : "var(--color-border)";
   const typeLine = [card.supertype && capitalize(card.supertype), TYPE_NAMES[card.type]]
@@ -66,6 +69,8 @@ export function CardTile({
       <div className={grid ? styles.tileArtWrap : undefined}>
         <CardImage
           src={card.imageUrl}
+          priority={priority}
+          landscape={card.type === "battlefield"}
           sizes={
             grid
               ? card.type === "battlefield"

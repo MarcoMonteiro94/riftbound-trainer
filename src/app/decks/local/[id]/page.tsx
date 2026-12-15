@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getCardCatalog } from "@/lib/sim/cards";
+import { getCardCatalog, toCatalogIndex } from "@/lib/sim/cards";
 import { LocalDeckLoader } from "../../local-deck-loader";
 
 export const metadata: Metadata = { title: "Deck · Riftbound Trainer" };
@@ -16,7 +16,11 @@ export default async function LocalDeckPage({
   const { saved } = await searchParams;
   return (
     <main>
-      <LocalDeckLoader id={id} catalog={getCardCatalog()} justCreated={saved === "1"} />
+      <LocalDeckLoader
+        id={id}
+        catalog={toCatalogIndex(getCardCatalog())}
+        justCreated={saved === "1"}
+      />
     </main>
   );
 }

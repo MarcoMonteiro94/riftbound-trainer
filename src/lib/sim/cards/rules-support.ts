@@ -7,8 +7,14 @@
 
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { getCardCatalog } from "./catalog";
-import type { CatalogCard } from "./catalog-schema";
+import type { CatalogCard, CatalogSummary } from "./catalog-schema";
 import type { DeckList } from "./deck-list";
+
+/** Anything with a name; full catalog cards carry rulesText, compact summaries carry `supported`. */
+type SupportCard = Pick<CatalogCard, "name"> & {
+  readonly rulesText?: readonly string[];
+  readonly supported?: boolean;
+};
 
 /** Se a carta tem um script de regras registrado pelo trainer. */
 export function hasRulesScript(name: string): boolean {
@@ -16,8 +22,10 @@ export function hasRulesScript(name: string): boolean {
 }
 
 /** Se o trainer joga a carta com todas as regras impressas. */
-export function cardRulesSupport(card: CatalogCard): boolean {
-  return hasRulesScript(card.name) || card.rulesText.length === 0;
+export function cardRulesSupport(card: SupportCard): boolean {
+  if (card.supported !== undefined) return card.supported;
+  if (card.rulesText !== undefined) return hasRulesScript(card.name) || card.rulesText.length === 0;
+  return hasRulesScript(card.name);
 }
 
 export interface UnsupportedCard {
@@ -35,7 +43,7 @@ export type SupportScope = "main" | "all";
  */
 export function unsupportedCards(
   list: DeckList,
-  catalog: readonly CatalogCard[] = getCardCatalog(),
+  catalog: readonly (CatalogCard | CatalogSummary)[] = getCardCatalog(),
   scope: SupportScope = "all",
 ): UnsupportedCard[] {
   const byName = new Map(catalog.map((card) => [card.name, card]));
@@ -59,7 +67,7 @@ export function unsupportedCards(
 
 export function unsupportedCardCount(
   list: DeckList,
-  catalog: readonly CatalogCard[] = getCardCatalog(),
+  catalog: readonly (CatalogCard | CatalogSummary)[] = getCardCatalog(),
   scope: SupportScope = "all",
 ): number {
   return unsupportedCards(list, catalog, scope).reduce((total, card) => total + card.count, 0);

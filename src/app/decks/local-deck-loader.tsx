@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import type { CatalogCard } from "@/lib/sim/cards";
+import type { CatalogIndex } from "@/lib/sim/cards";
 import { DeckEditor } from "./deck-editor";
 import styles from "./decks.module.css";
 import { useLocalDecks } from "./local-deck";
 
 export interface LocalDeckLoaderProps {
   readonly id: string;
-  readonly catalog: readonly CatalogCard[];
+  readonly catalog: CatalogIndex;
   readonly justCreated?: boolean;
 }
 

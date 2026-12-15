@@ -22,6 +22,8 @@ const SIZES = "(max-width: 719px) 46vw, (max-width: 979px) 24vw, (max-width: 117
 
 export interface LibraryCardProps {
   readonly card: CatalogCard;
+  /** Above-the-fold LCP art: eager/high priority with a preload; the rest lazy. */
+  readonly priority?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface LibraryCardProps {
  * only the short facts below it (name, type, set, cost, domains, Might).
  * Rules text lives in the large preview, opened by hover, click/tap or long press.
  */
-export function LibraryCard({ card }: LibraryCardProps) {
+export function LibraryCard({ card, priority = false }: LibraryCardProps) {
   const tone = card.domains[0] ? `var(--color-domain-${card.domains[0]})` : "var(--color-border)";
   const typeLine = [card.supertype && capitalize(card.supertype), TYPE_NAMES[card.type]]
     .filter(Boolean)
@@ -67,6 +69,8 @@ export function LibraryCard({ card }: LibraryCardProps) {
         <CardImage
           src={card.imageUrl}
           sizes={SIZES}
+          priority={priority}
+          landscape={card.type === "battlefield"}
           frameClassName={card.type === "battlefield" ? styles.artWide : styles.artFrame}
           fallback={
             <span className={styles.artFallback} data-testid="card-art-fallback" aria-hidden="true">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -28,9 +29,8 @@ import {
   deckBreakdown,
   deckCounts,
   emptyDeckList,
-  filterByDomain,
-  filterCatalog,
   findLegend,
+  fromCatalogIndex,
   legendOptions,
   MIN_MAIN_DECK_SIZE,
   removeCard,
@@ -39,8 +39,9 @@ import {
   setLegend,
   unsupportedCardCount,
   validateDeck,
-  EMPTY_FILTERS,
   type CatalogCard,
+  type CatalogIndex,
+  type CatalogSummary,
   type DeckList,
   type DeckSlotKind,
   type DomainFilter,
@@ -61,6 +62,8 @@ import { deleteLocalDeck, isLocalDeckId, writeLocalDeck } from "./local-deck";
 import styles from "./deck-editor.module.css";
 
 const PAGE_SIZE = 40;
+/** The first row of art is eager so it can be the LCP; the rest load lazily. */
+const LCP_EAGER_COUNT = 6;
 const COSTS = Array.from({ length: CURVE_MAX_COST + 1 }, (_, i) => i);
 
 const SLOT_TABS: { slot: DeckSlotKind; label: string }[] = [
@@ -83,6 +86,34 @@ type SaveState =
   | { kind: "error"; message: string };
 
 const snapshot = (name: string, list: DeckList) => JSON.stringify([name.trim(), list]);
+
+function deckCatalogParams(
+  legendName: string,
+  slot: DeckSlotKind,
+  q: string,
+  type: CardType | null,
+  cost: number | null,
+  domain: DomainFilter | null,
+  offset: number,
+): URLSearchParams {
+  const params = new URLSearchParams({
+    legend: legendName,
+    slot,
+    q: q.trim(),
+    offset: String(offset),
+    limit: String(PAGE_SIZE),
+  });
+  if (slot === "main" && type !== null) params.set("type", type);
+  if (slot === "main" && cost !== null) params.set("cost", String(cost));
+  if (domain !== null) params.set("domain", domain);
+  return params;
+}
+
+interface CatalogPageState {
+  readonly key: string;
+  readonly cards: readonly CatalogCard[];
+  readonly total: number;
+}
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export interface DeckEditorInitial {
@@ -93,7 +124,8 @@ export interface DeckEditorInitial {
 
 export interface DeckEditorProps {
   readonly initial: SavedDeck | DeckEditorInitial | null;
-  readonly catalog: readonly CatalogCard[];
+  /** Compact catalog index: logic fields only; tile details come from the server page. */
+  readonly catalog: CatalogIndex;
   /** The deck was just created (`?saved=1`): open with the "Saved" message. */
   readonly justCreated?: boolean;
 }
@@ -101,6 +133,7 @@ export interface DeckEditorProps {
 /** The deck builder workspace: setup and validation, the filtered catalog, the deck panel. */
 export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditorProps) {
   const router = useRouter();
+  const summaries = useMemo(() => fromCatalogIndex(catalog), [catalog]);
   const [id, setId] = useState(initial?.id ?? null);
   const [name, setName] = useState(initial?.name ?? "");
   const [list, setList] = useState<DeckList>(initial?.list ?? emptyDeckList());
@@ -123,23 +156,25 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   const [type, setType] = useState<CardType | null>(null);
   const [cost, setCost] = useState<number | null>(null);
   const [domain, setDomain] = useState<DomainFilter | null>(null);
-  const [shown, setShown] = useState(PAGE_SIZE);
   const [pane, setPane] = useState<"cards" | "deck">(initial ? "deck" : "cards");
 
-  const legend = findLegend(list, catalog);
-  const legends = useMemo(() => legendOptions(catalog), [catalog]);
-  const champions = useMemo(() => championOptions(catalog, legend), [catalog, legend]);
+  const legend = findLegend(list, summaries);
+  const legends = useMemo(() => legendOptions(summaries), [summaries]);
+  const champions = useMemo(() => championOptions(summaries, legend), [summaries, legend]);
   const counts = deckCounts(list);
-  const curve = useMemo(() => costCurve(list, catalog), [list, catalog]);
+  const curve = useMemo(() => costCurve(list, summaries), [list, summaries]);
   const curveMax = Math.max(1, ...curve);
-  const average = useMemo(() => averageEnergyCost(list, catalog), [list, catalog]);
-  const breakdown = useMemo(() => deckBreakdown(list, catalog), [list, catalog]);
+  const average = useMemo(() => averageEnergyCost(list, summaries), [list, summaries]);
+  const breakdown = useMemo(() => deckBreakdown(list, summaries), [list, summaries]);
   const unsupportedMain = useMemo(
-    () => unsupportedCardCount(list, catalog, "main"),
-    [list, catalog],
+    () => unsupportedCardCount(list, summaries, "main"),
+    [list, summaries],
   );
   const ready = legend !== undefined && list.champion !== "";
-  const issues = useMemo(() => (ready ? validateDeck(list, catalog) : []), [ready, list, catalog]);
+  const issues = useMemo(
+    () => (ready ? validateDeck(list, summaries) : []),
+    [ready, list, summaries],
+  );
   const legal = ready && issues.length === 0;
   const dirty = snapshot(name, list) !== saved;
 
@@ -244,21 +279,127 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     clearDraft(id);
   };
 
-  const candidates = useMemo(() => candidatesFor(catalog, legend, slot), [catalog, legend, slot]);
-  const domainOptions = useMemo(() => catalogDomains(candidates, legend), [candidates, legend]);
-  const results = useMemo(
-    () =>
-      filterByDomain(
-        filterCatalog(candidates, {
-          ...EMPTY_FILTERS,
-          q: q.trim(),
-          type: slot === "main" ? type : null,
-          costs: slot === "main" && cost !== null ? [cost] : [],
-        }),
-        domain,
-      ),
-    [candidates, q, type, cost, slot, domain],
+  const candidates = useMemo(
+    () => candidatesFor(summaries, legend, slot),
+    [summaries, legend, slot],
   );
+  const domainOptions = useMemo(() => catalogDomains(candidates, legend), [candidates, legend]);
+
+  const legendName = legend?.name ?? null;
+  const championName = list.champion === "" ? null : list.champion;
+  const catalogKey = legendName
+    ? JSON.stringify([
+        legendName,
+        slot,
+        q.trim(),
+        slot === "main" ? type : null,
+        slot === "main" ? cost : null,
+        domain,
+      ])
+    : "";
+  const [catalogPage, setCatalogPage] = useState<CatalogPageState | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [catalogError, setCatalogError] = useState<{ key: string; message: string } | null>(null);
+  const [slotArt, setSlotArt] = useState<Readonly<Record<string, string | null>>>({});
+  const requestId = useRef(0);
+  const pendingScroll = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (pendingScroll.current === null) return;
+    const y = pendingScroll.current;
+    pendingScroll.current = null;
+    window.scrollTo(0, y);
+    const frame = requestAnimationFrame(() => window.scrollTo(0, y));
+    return () => cancelAnimationFrame(frame);
+  }, [catalogPage?.cards.length]);
+
+  useEffect(() => {
+    if (legendName === null) return;
+    const controller = new AbortController();
+    const id = ++requestId.current;
+    const query = deckCatalogParams(legendName, slot, q, type, cost, domain, 0);
+    fetch(`/api/decks/catalog?${query.toString()}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Couldn't load cards.");
+        return (await response.json()) as { total: number; cards: CatalogCard[] };
+      })
+      .then((result) => {
+        if (id !== requestId.current) return;
+        setCatalogError(null);
+        setCatalogPage({ key: catalogKey, cards: result.cards, total: result.total });
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted || id !== requestId.current) return;
+        setCatalogError({
+          key: catalogKey,
+          message: cause instanceof Error ? cause.message : "Couldn't load cards.",
+        });
+      });
+    return () => controller.abort();
+  }, [catalogKey, legendName, slot, q, type, cost, domain]);
+
+  const slotNames = [legendName, championName].filter((item): item is string => item !== null);
+  const slotKey = slotNames.join("\n");
+  useEffect(() => {
+    const names = slotKey === "" ? [] : slotKey.split("\n");
+    if (names.length === 0) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams();
+    for (const name of names) params.append("name", name);
+    fetch(`/api/cards/details?${params.toString()}`, { signal: controller.signal })
+      .then(async (response) => (response.ok ? response.json() : []))
+      .then((cards: CatalogCard[]) => {
+        if (controller.signal.aborted) return;
+        setSlotArt((previous) => {
+          const next = { ...previous };
+          for (const card of cards) next[card.name] = card.imageUrl;
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [slotKey]);
+
+  const loadingCatalog = legendName !== null && catalogPage?.key !== catalogKey;
+  const results = catalogPage?.key === catalogKey ? catalogPage : null;
+
+  async function showMore() {
+    if (loadingMore || legendName === null || results === null) return;
+    const id = requestId.current;
+    const scrollY = window.scrollY;
+    setLoadingMore(true);
+    try {
+      const query = deckCatalogParams(
+        legendName,
+        slot,
+        q,
+        type,
+        cost,
+        domain,
+        results.cards.length,
+      );
+      const response = await fetch(`/api/decks/catalog?${query.toString()}`);
+      if (!response.ok) throw new Error("Couldn't load cards.");
+      const next = (await response.json()) as { total: number; cards: CatalogCard[] };
+      if (id !== requestId.current) return;
+      setCatalogError(null);
+      pendingScroll.current = scrollY;
+      setCatalogPage((current) =>
+        current !== null && current.key === catalogKey
+          ? { key: current.key, cards: [...current.cards, ...next.cards], total: next.total }
+          : current,
+      );
+    } catch (cause: unknown) {
+      if (id === requestId.current) {
+        setCatalogError({
+          key: catalogKey,
+          message: cause instanceof Error ? cause.message : "Couldn't load cards.",
+        });
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   function edit(next: DeckList) {
     setList(next);
@@ -266,13 +407,13 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     setSave({ kind: "idle" });
   }
 
-  function add(card: CatalogCard, target: DeckSlotKind) {
-    const reason = addBlockReason(list, card, target, catalog);
+  function add(card: CatalogSummary, target: DeckSlotKind) {
+    const reason = addBlockReason(list, card, target, summaries);
     if (reason !== null) {
       setNotice({ kind: "error", message: reason });
       return;
     }
-    edit(addCard(list, card, target, catalog));
+    edit(addCard(list, card, target, summaries));
     if (!cardRulesSupport(card)) {
       setNotice({
         kind: "warning",
@@ -282,8 +423,10 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   }
 
   function addByName(cardName: string, target: DeckSlotKind) {
-    const card = catalog.find((entry) => entry.name === cardName);
+    const card = results?.cards.find((entry) => entry.name === cardName);
+    const summary = summaries.find((entry) => entry.name === cardName);
     if (card) add(card, target);
+    else if (summary) add(summary, target);
     else
       setNotice({
         kind: "error",
@@ -297,12 +440,10 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
     setType(null);
     setCost(null);
     setDomain(null);
-    setShown(PAGE_SIZE);
   }
 
   function pickDomain(next: DomainFilter | null) {
     setDomain(next);
-    setShown(PAGE_SIZE);
   }
 
   function saveLocal() {
@@ -404,8 +545,11 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
       : name.trim() === ""
         ? "Name the deck to save."
         : null;
-  const legendCard = legend;
-  const championCard = catalog.find((entry) => entry.name === list.champion);
+  const legendCard = legend ? { ...legend, imageUrl: slotArt[legend.name] ?? null } : undefined;
+  const championSummary = summaries.find((entry) => entry.name === list.champion);
+  const championCard = championSummary
+    ? { ...championSummary, imageUrl: slotArt[championSummary.name] ?? null }
+    : undefined;
   const domainRows = DOMAINS.filter((d) => legend?.domains.includes(d) || breakdown.domains[d] > 0);
   const showColorless = breakdown.domains.colorless > 0;
 
@@ -625,7 +769,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
             className={styles.input}
             data-testid="legend-select"
             value={list.legend}
-            onChange={(e) => edit(setLegend(list, e.target.value, catalog))}
+            onChange={(e) => edit(setLegend(list, e.target.value, summaries))}
           >
             <option value="" disabled>
               Choose a Legend
@@ -722,14 +866,15 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                       className={styles.input}
                       value={q}
                       placeholder="Name or card text"
-                      onChange={(e) => {
-                        setQ(e.target.value);
-                        setShown(PAGE_SIZE);
-                      }}
+                      onChange={(e) => setQ(e.target.value)}
                     />
                   </label>
                   <p role="status" className={styles.count} data-testid="catalog-count">
-                    {results.length === 1 ? "1 card" : `${results.length} cards`}
+                    {loadingCatalog
+                      ? "Loading cards…"
+                      : results?.total === 1
+                        ? "1 card"
+                        : `${results?.total ?? 0} cards`}
                   </p>
                 </div>
 
@@ -755,10 +900,7 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                         <select
                           className={styles.input}
                           value={type ?? ""}
-                          onChange={(e) => {
-                            setType((e.target.value || null) as CardType | null);
-                            setShown(PAGE_SIZE);
-                          }}
+                          onChange={(e) => setType((e.target.value || null) as CardType | null)}
                         >
                           <option value="">All types</option>
                           <option value="unit">Unit</option>
@@ -771,10 +913,9 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                         <select
                           className={styles.input}
                           value={cost ?? ""}
-                          onChange={(e) => {
-                            setCost(e.target.value === "" ? null : Number(e.target.value));
-                            setShown(PAGE_SIZE);
-                          }}
+                          onChange={(e) =>
+                            setCost(e.target.value === "" ? null : Number(e.target.value))
+                          }
                         >
                           <option value="">Any cost</option>
                           {COSTS.map((c) => (
@@ -827,7 +968,16 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                 )}
               </div>
 
-              {results.length === 0 ? (
+              {catalogError?.key === catalogKey && (
+                <p role="alert" className={styles.muted}>
+                  {catalogError.message}
+                </p>
+              )}
+              {loadingCatalog ? (
+                <p role="status" className={styles.muted}>
+                  Loading cards…
+                </p>
+              ) : results === null || results.total === 0 ? (
                 <div className={styles.empty} data-testid="catalog-no-results">
                   <p className={styles.emptyTitle}>No cards match.</p>
                   <p className={styles.muted}>Try a different search or clear the filters.</p>
@@ -846,11 +996,12 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                 </div>
               ) : (
                 <ul className={styles.grid}>
-                  {results.slice(0, shown).map((card) => (
+                  {results.cards.map((card, index) => (
                     <li key={card.name} className={styles.cell}>
                       <CardTile
                         card={card}
                         variant="grid"
+                        priority={index < LCP_EAGER_COUNT}
                         count={slotCount(list, card.name, slot)}
                         onArtClick={() => add(card, slot)}
                         actions={
@@ -867,14 +1018,15 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
                   ))}
                 </ul>
               )}
-              {results.length > shown && (
+              {results !== null && results.total > results.cards.length && (
                 <div className={styles.catalogFoot}>
                   <button
                     type="button"
                     className={styles.secondary}
-                    onClick={() => setShown(shown + PAGE_SIZE)}
+                    aria-busy={loadingMore}
+                    onClick={() => void showMore()}
                   >
-                    Show more ({results.length - shown} left)
+                    Show more ({results.total - results.cards.length} left)
                   </button>
                 </div>
               )}
@@ -1128,13 +1280,18 @@ function slotCount(list: DeckList, name: string, slot: DeckSlotKind): number {
   return list.battlefields.includes(name) ? 1 : 0;
 }
 
-function SlotCard(props: { label: string; card: CatalogCard | undefined; empty: string }) {
+function SlotCard(props: {
+  label: string;
+  card: (CatalogSummary & { imageUrl?: string | null }) | undefined;
+  empty: string;
+}) {
   return (
     <div className={styles.slot} data-empty={props.card === undefined}>
       {props.card && (
         <CardImage
           src={props.card.imageUrl}
           sizes="48px"
+          landscape={props.card.type === "battlefield"}
           frameClassName={props.card.type === "battlefield" ? styles.slotArtWide : styles.slotArt}
         />
       )}

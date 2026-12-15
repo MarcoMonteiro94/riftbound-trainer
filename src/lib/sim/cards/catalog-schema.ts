@@ -98,6 +98,22 @@ export const catalogCardSchema = z.strictObject({
 });
 export type CatalogCard = z.infer<typeof catalogCardSchema>;
 
+/**
+ * The catalog fields that deck construction, filtering menus and the editor's
+ * live legality need. Small enough to send to the client as a compact index;
+ * rules text, art and printings stay on the server until a tile needs them.
+ */
+export interface CatalogSummary {
+  readonly name: string;
+  readonly type: CatalogCard["type"];
+  readonly supertype: CatalogCard["supertype"];
+  readonly domains: readonly CatalogCard["domains"][number][];
+  readonly energyCost: number | null;
+  readonly tags: readonly string[];
+  /** Compact index only: the trainer has full rules support (script or vanilla). */
+  readonly supported?: boolean;
+}
+
 export const catalogSchema = z.array(catalogCardSchema);
 
 /**
