@@ -207,3 +207,65 @@ describe("base primitives", () => {
     }
   });
 });
+
+describe("theme contrast (WCAG AA)", () => {
+  const luminance = (hex: string) => {
+    const value = hex.replace("#", "");
+    const channels = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255);
+    const linear = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [la, lb] = [luminance(a), luminance(b)];
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const grounds = [
+    "--color-bg",
+    "--color-bg-deep",
+    "--color-bg-2",
+    "--color-surface",
+    "--color-surface-2",
+    "--color-surface-3",
+    "--color-fill-1",
+    "--color-fill-2",
+  ];
+
+  it.each([
+    ["dark", darkTokens],
+    ["light", lightTokens],
+  ] as const)(
+    "%s text, muted, placeholder and primary meet AA on every ground",
+    (_theme, tokens) => {
+      for (const fg of [
+        "--color-text",
+        "--color-text-muted",
+        "--color-text-placeholder",
+        "--color-primary",
+      ]) {
+        for (const bg of grounds) {
+          const ratio = contrast(tokens.get(fg)!, tokens.get(bg)!);
+          expect(ratio, `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+
+  it.each([
+    ["dark", darkTokens],
+    ["light", lightTokens],
+  ] as const)(
+    "%s status text and button label meet AA on the surface and primary",
+    (_theme, tokens) => {
+      for (const fg of ["--color-success-text", "--color-warn-text", "--color-danger-text"]) {
+        expect(
+          contrast(tokens.get(fg)!, tokens.get("--color-surface")!),
+          fg,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(
+        contrast(tokens.get("--color-on-primary")!, tokens.get("--color-primary")!),
+        "--color-on-primary on --color-primary",
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});

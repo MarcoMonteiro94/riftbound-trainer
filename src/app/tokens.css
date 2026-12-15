@@ -22,7 +22,7 @@
   /* text */
   --color-text: #e9e5da;
   --color-text-muted: #98a8aa;
-  --color-text-placeholder: #7d8f95;
+  --color-text-placeholder: #8fa2a7;
   --color-text-disabled: #5d6f76;
   --color-on-primary: #171208;
   /* grounds */
@@ -76,7 +76,7 @@
   color-scheme: light;
   --color-text: #1d272c;
   --color-text-muted: #56646a;
-  --color-text-placeholder: #6b767a;
+  --color-text-placeholder: #596468;
   --color-text-disabled: #9aa4a8;
   --color-on-primary: #ffffff;
   --color-bg: #f5f1e8;

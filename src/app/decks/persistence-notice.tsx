@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { DECKS_UNAVAILABLE_MESSAGE, DECKS_UNAVAILABLE_NOTE } from "./messages";
+import { DECKS_UNAVAILABLE_MESSAGE } from "./messages";
 import styles from "./decks.module.css";
 
 /** Honest unavailable state for saved decks when the local database is not connected. */
@@ -15,20 +15,21 @@ export function PersistenceNotice({ testId = "persistence-unavailable" }: { test
           Retry
         </button>
         <p className={styles.noticeNote}>
-          {DECKS_UNAVAILABLE_NOTE}{" "}
+          <span>See</span>
           <a
             href="https://github.com/MarcoMonteiro94/riftbound-trainer/blob/main/README.md"
             className={styles.noticeLink}
           >
             README
-          </a>{" "}
-          ·{" "}
+          </a>
+          <span>and</span>
           <a
             href="https://github.com/MarcoMonteiro94/riftbound-trainer/blob/main/.env.example"
             className={styles.noticeLink}
           >
             .env.example
           </a>
+          <span>to connect the local database.</span>
         </p>
       </div>
     </div>

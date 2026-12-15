@@ -257,7 +257,7 @@
 }
 
 .modeOnline .modeTitle h3 {
-  color: var(--color-text-disabled);
+  color: var(--color-text-muted);
 }
 
 .modeDesc {
