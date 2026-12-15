@@ -108,6 +108,7 @@ test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page
   expect(await page.evaluate(() => localStorage.getItem("riftbound.seenTips"))).toBeNull();
   await expect(page.getByTestId("onboarding-tip")).toBeVisible();
   await expect(page.getByTestId("onboarding-tip")).toContainText("Opening hand");
+  await openSetup(page);
   await expect(
     page.getByRole("group", { name: "Bot difficulty" }).getByRole("button", { name: "Easy" }),
   ).toHaveAttribute("aria-pressed", "true");
