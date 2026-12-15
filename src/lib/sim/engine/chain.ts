@@ -29,7 +29,7 @@ import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
 import type { DeathHook } from "./damage";
 import type { CostPayer, ExecutorFrame, StepHandler } from "./dsl/interpreter";
-import { delayedTriggers } from "./dsl/delayed";
+import { consumeOncePassives, delayedTriggers } from "./dsl/delayed";
 import type { FinalizationHooks } from "./finalize";
 import {
   flushTriggers,
@@ -524,8 +524,12 @@ export function settleChain(
   // A Delayed Trigger may be created on the way, so this is asked again each step.
   const printed = hasTriggeredAbilities(defs);
   const watching = () => printed || delayedTriggers(draft as GameState).length > 0;
-  if (prior !== undefined && (watching() || delayedTriggers(prior.before).length > 0)) {
-    queueTriggers(draft, unsettledEvents(prior.events), prior.before, ctx);
+  if (prior !== undefined) {
+    const priorEvents = unsettledEvents(prior.events);
+    consumeOncePassives(draft, priorEvents, defs, rules);
+    if (watching() || delayedTriggers(prior.before).length > 0) {
+      queueTriggers(draft, priorEvents, prior.before, ctx);
+    }
   }
   for (let iterations = 1; ; iterations += 1) {
     if (iterations > MAX_SETTLE_ITERATIONS) {
@@ -538,10 +542,10 @@ export function settleChain(
     const before = watchedBefore ? (current(draft) as GameState) : undefined;
     const from = events.length;
     const progressed = settleStep(draft, ctx);
+    const stepEvents = unsettledEvents(events.slice(from));
+    consumeOncePassives(draft, stepEvents, defs, rules);
     const triggered =
-      watchedBefore || watching()
-        ? queueTriggers(draft, unsettledEvents(events.slice(from)), before, ctx)
-        : 0;
+      watchedBefore || watching() ? queueTriggers(draft, stepEvents, before, ctx) : 0;
     if (!progressed && triggered === 0) break;
   }
   // Nobody has Priority while an item resolves (321, 335).

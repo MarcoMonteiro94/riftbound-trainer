@@ -34,7 +34,7 @@ import { killUnits, isOnBoard } from "./damage";
 import type { CostDiscount, CostModifierFields, PoolCostExpr } from "./dsl/effect-ops";
 import type { CostExpr } from "./dsl/cost";
 import type { FixedAmount } from "./dsl/amount";
-import { evaluateAmount, type EvalContext } from "./dsl/evaluate";
+import { evaluateAmount, matchesFilter, type EvalContext } from "./dsl/evaluate";
 import type { CostPayer, ExecutorFrame, StepEnv } from "./dsl/interpreter";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EngineRules } from "./chain";
@@ -405,6 +405,9 @@ function targetsLikeASpell(state: GameState, item: ChainItem, defs: CardDefiniti
 export function costEffectsFor(
   item: ChainItem,
   effects: readonly ContinuousEffect[],
+  state?: GameState,
+  defs?: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
 ): CostEffect[] {
   const scope =
     item.kind === "ability"
@@ -415,12 +418,30 @@ export function costEffectsFor(
           : "activated"
       : undefined;
   if (item.kind !== "card" && scope === undefined) return [];
+  const matchesScope = (effect: ContinuousEffect): boolean => {
+    if (effect.onlyCards === undefined) return true;
+    if (state === undefined || defs === undefined || item.sourceId === undefined) return false;
+    return matchesFilter(
+      state,
+      item.sourceId,
+      effect.onlyCards,
+      {
+        defs,
+        rules: { effectProviders: providers },
+        source: effect.sourceId,
+        controller: item.controller,
+        bindings: {},
+      },
+      { anyZone: true },
+    );
+  };
   return effects
     .filter(
       (effect): effect is CostEffect =>
         effect.op.kind === "modifyCost" &&
         effect.op.appliesTo === scope &&
-        (effect.target === item.sourceId || effect.target === item.controller),
+        (effect.target === item.sourceId || effect.target === item.controller) &&
+        matchesScope(effect),
     )
     .sort(byTimestamp);
 }
@@ -438,7 +459,13 @@ export function totalCost(
   context: CostContext,
 ): TotalCost {
   const equipTarget = context.equipTarget ?? item.frame?.targets.unit?.[0];
-  const mine = costEffectsFor(item, effects).flatMap((effect): CostEffect[] => {
+  const mine = costEffectsFor(
+    item,
+    effects,
+    state,
+    context.defs,
+    context.providers ?? EFFECT_PROVIDERS,
+  ).flatMap((effect): CostEffect[] => {
     if (!effect.op.discountByEquipTargetMight || !equipTarget) return [effect];
     const amount = mightForReference(state, context.defs, equipTarget, context.providers);
     if (amount === 0) return [effect];

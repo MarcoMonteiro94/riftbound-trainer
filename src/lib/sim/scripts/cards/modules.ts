@@ -158,6 +158,8 @@ import { TARIC_PROTECTOR } from "./taric-protector";
 import { TASTY_FAEFOLK } from "./tasty-faefolk";
 import { VIKTOR_HERALD_OF_THE_ARCANE } from "./viktor-herald-of-the-arcane";
 import { WHITEFLAME_PROTECTOR } from "./whiteflame-protector";
+import { RAGING_FIREBRAND } from "./raging-firebrand";
+import { RAVENBORN_TOME } from "./ravenborn-tome";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -319,4 +321,6 @@ export const CARD_SCRIPT_MODULES = [
   TASTY_FAEFOLK,
   VIKTOR_HERALD_OF_THE_ARCANE,
   WHITEFLAME_PROTECTOR,
+  RAGING_FIREBRAND,
+  RAVENBORN_TOME,
 ];

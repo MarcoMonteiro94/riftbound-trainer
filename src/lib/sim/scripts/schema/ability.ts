@@ -13,7 +13,7 @@ import { conditionSchema } from "./condition";
 import { costSchema } from "./cost";
 import { effectSpecSchema } from "./effect";
 import { keywordInstanceSchema } from "./keyword";
-import { replacementFilterSchema } from "./filter";
+import { objectFilterSchema, replacementFilterSchema } from "./filter";
 import { boundRefSchema, nameSchema } from "./primitives";
 import { stepSchema } from "./step";
 import { triggerConditionSchema } from "./trigger";
@@ -142,6 +142,7 @@ export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
       window: z.strictObject({
         duration: z.enum(DELAYED_DURATIONS),
         once: z.literal(true).optional(),
+        filter: objectFilterSchema.optional(),
       }),
       ability: abilitySchema,
     })
@@ -164,11 +165,18 @@ export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
           message: "a delayed trigger has no cost or limit",
         });
       }
-      if (window.once && ability.kind === "passive") {
+      if (window.filter !== undefined && !window.once) {
         ctx.addIssue({
           code: "custom",
-          path: ["window", "once"],
-          message: "A Delayed Passive Ability requires a duration",
+          path: ["window", "filter"],
+          message: "A window filter requires once",
+        });
+      }
+      if (window.filter !== undefined && ability.kind !== "passive") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["window", "filter"],
+          message: "Only a Delayed Passive uses a window filter",
         });
       }
     }),

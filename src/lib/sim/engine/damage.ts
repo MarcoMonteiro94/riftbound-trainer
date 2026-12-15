@@ -37,12 +37,15 @@
 import { castDraft, current, isDraft, type Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { InternalEngineError } from "./errors";
+import { matchesFilter } from "./dsl/evaluate";
+import { currentCardOf } from "./dsl/passives";
 import { allEffects, type EffectProvider } from "./layers";
 import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
 import { hasRestriction } from "./restrictions";
 import type {
   BoardPlace,
   CardDefinitionMap,
+  ContinuousEffect,
   CardInstanceId,
   DamageInfo,
   GameEvent,
@@ -217,10 +220,25 @@ export function bonusDamageOf(
   seat: Seat,
   providers: readonly EffectProvider[],
 ): number {
+  const resolving = resolvingSource(state);
+  const card = currentCardOf(state);
   const total = allEffects(state, defs, providers)
-    .filter((effect) => effect.target === seat && effect.op.kind === "bonusDamage")
+    .filter(
+      (effect) =>
+        effect.target === seat &&
+        effect.op.kind === "bonusDamage" &&
+        (effect.onlyFor === undefined || effect.onlyFor === resolving) &&
+        matchesOnlyCards(state, defs, effect, card, seat, providers),
+    )
     .reduce((sum, effect) => sum + (effect.op.kind === "bonusDamage" ? effect.op.amount : 0), 0);
   return Math.max(0, total);
+}
+
+/** The card of the Chain Item resolving now, for effects scoped to it (`onlyFor`). */
+function resolvingSource(state: GameState): CardInstanceId | undefined {
+  const id = state.chain.resolvingItem;
+  if (id === undefined) return undefined;
+  return state.chain.items.find((candidate) => candidate.id === id)?.sourceId;
 }
 
 /**
@@ -234,9 +252,44 @@ export function bonusDamageOnUnit(
   unit: CardInstanceId,
   providers: readonly EffectProvider[],
 ): number {
+  const resolving = resolvingSource(state);
+  const card = currentCardOf(state);
+  const controller = state.cards[unit]?.controller ?? state.turn.turnPlayer;
   return allEffects(state, defs, providers)
-    .filter((effect) => effect.target === unit && effect.op.kind === "bonusDamage")
+    .filter(
+      (effect) =>
+        effect.target === unit &&
+        effect.op.kind === "bonusDamage" &&
+        (effect.onlyFor === undefined || effect.onlyFor === resolving) &&
+        matchesOnlyCards(state, defs, effect, card, controller, providers),
+    )
     .reduce((sum, effect) => sum + (effect.op.kind === "bonusDamage" ? effect.op.amount : 0), 0);
+}
+
+/** 391.4: a `once` Delayed Passive's `window.filter` narrows the card it applies to. */
+function matchesOnlyCards(
+  state: GameState,
+  defs: CardDefinitionMap,
+  effect: ContinuousEffect,
+  card: CardInstanceId | undefined,
+  controller: Seat,
+  providers: readonly EffectProvider[],
+): boolean {
+  if (effect.onlyCards === undefined) return true;
+  if (card === undefined) return false;
+  return matchesFilter(
+    state,
+    card,
+    effect.onlyCards,
+    {
+      defs,
+      rules: { effectProviders: providers },
+      source: effect.sourceId,
+      controller,
+      bindings: {},
+    },
+    { anyZone: true },
+  );
 }
 
 /* ---------------------------------------------------------------- */

@@ -105,6 +105,11 @@ export interface DelayedAbility {
   readonly window: {
     readonly duration: DelayedDuration;
     readonly once?: true;
+    /**
+     * For a `once` Delayed Passive: the played card that consumes it ("the next
+     * spell you play this turn"); any card when absent.
+     */
+    readonly filter?: ObjectFilter;
   };
   readonly ability: Ability;
 }

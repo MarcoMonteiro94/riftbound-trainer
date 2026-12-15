@@ -36,6 +36,15 @@ describe("createDelayed schema (390–393)", () => {
     expect(delayedOk({ window: { duration: "thisTurn", once: true }, ability: trigger() })).toBe(
       true,
     );
+    expect(delayedOk({ window: { duration: "thisTurn", once: true }, ability: passive })).toBe(
+      true,
+    );
+    expect(
+      delayedOk({
+        window: { duration: "thisTurn", once: true, filter: { type: "spell" } },
+        ability: passive,
+      }),
+    ).toBe(true);
   });
 
   it("rejects a window that is not a span of turns", () => {
@@ -44,7 +53,7 @@ describe("createDelayed schema (390–393)", () => {
     }
   });
 
-  it("rejects what the accepts delayed replacements and rejects delayed trigger costs and limits and once passives", () => {
+  it("rejects what the accepts delayed replacements and rejects delayed trigger costs and limits", () => {
     const replacement = {
       id: "r",
       kind: "replacement",
@@ -63,9 +72,12 @@ describe("createDelayed schema (390–393)", () => {
         ability: trigger({ limit: { per: "turn", times: 1 } }),
       }),
     ).toBe(false);
-    expect(delayedOk({ window: { duration: "thisTurn", once: true }, ability: passive })).toBe(
-      false,
-    );
+    expect(
+      delayedOk({
+        window: { duration: "thisTurn", filter: { type: "spell" } },
+        ability: passive,
+      }),
+    ).toBe(false);
   });
 });
 
