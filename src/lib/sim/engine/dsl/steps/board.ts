@@ -107,6 +107,7 @@ export interface PreventStep {
  */
 export type MoveDestination =
   | "base"
+  | "here"
   | "chosen"
   | BoundRef
   | ObjectFilter
@@ -347,6 +348,16 @@ const prevent: StepHandler<PreventStep> = {
 /** The one Location `to` names, or null when it does not name exactly one. */
 function destinationOf(state: GameState, to: MoveDestination, env: StepEnv): Location | null {
   if (to === "base") return { kind: "base", seat: env.frame.controller };
+  if (to === "here") {
+    if (env.frame.source === null) return null;
+    const where = locateCard(state, env.frame.source);
+    if (where?.zone === "base") return { kind: "base", seat: where.seat };
+    if (where?.zone === "battlefield" || where?.zone === "battlefieldCard") {
+      const bf = state.battlefields[where.battlefield];
+      return bf ? { kind: "battlefield", id: bf.card } : null;
+    }
+    return null;
+  }
   if (to === "chosen") return null;
   if (typeof to === "object" && "baseOf" in to) {
     const first = boardObjects(state, to.baseOf, env)[0];

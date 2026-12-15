@@ -56,4 +56,11 @@ export interface TriggerCondition {
   readonly destination?: ObjectFilter;
   /** Checked right after the event (383.2.a.1, 383.2.c: "if you control a gear"). */
   readonly condition?: Condition;
+  /**
+   * For a Play Effect on a permanent ("when you play me to a battlefield"):
+   * the Location chosen for the play (355.2), read from the Chain Item because
+   * the card is still on the Chain when `cardPlayed` is matched. A spell has no
+   * Location and never matches.
+   */
+  readonly playedTo?: "base" | "battlefield";
 }

@@ -22,7 +22,7 @@ const LOT = [
   "Whiteflame Protector",
 ];
 
-const BLOCKED_BY_ENGINE_368 = [
+const UNLOCKED_BY_ENGINE_368 = [
   "Blitzcrank - Impassive",
   "Charm",
   "Last Stand",
@@ -48,10 +48,10 @@ describe("cards lot #315", () => {
     }
   });
 
-  it("leaves the cards that need engine gaps from #368 out of the lot", () => {
-    for (const name of BLOCKED_BY_ENGINE_368) {
-      expect(Object.hasOwn(CARD_SCRIPTS, name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+  it("now registers and supports the cards that were blocked by #368", () => {
+    for (const name of UNLOCKED_BY_ENGINE_368) {
+      expect(Object.hasOwn(CARD_SCRIPTS, name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 });

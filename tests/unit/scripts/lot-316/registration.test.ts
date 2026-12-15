@@ -30,18 +30,22 @@ const LOT = [
 const EXCLUDED = [
   "Ahri - Nine-Tailed Fox",
   "Fox-Fire",
-  "Ahri - Inquisitive",
-  "Blastcone Fae",
   "Ekko - Recurrent",
   "Garbage Grabber",
   "Gemcraft Seer",
   "Malzahar - Fanatic",
-  "Orb of Regret",
   "Retreat",
+  "Viktor - Innovator",
+];
+
+/** Cartas do lote que só dependiam do mínimo de Might de #368, agora suportadas. */
+const UNLOCKED_BY_368 = [
+  "Ahri - Inquisitive",
+  "Blastcone Fae",
+  "Orb of Regret",
   "Smoke Screen",
   "Stupefy",
   "Thousand-Tailed Watcher",
-  "Viktor - Innovator",
 ];
 
 describe("lot 6 (#316): registry and rules support", () => {
@@ -66,6 +70,13 @@ describe("lot 6 (#316): registry and rules support", () => {
     for (const name of EXCLUDED) {
       expect(hasRulesScript(name), name).toBe(false);
       expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+    }
+  });
+
+  it("marks the cards unlocked by #368 Trainer-ready", () => {
+    for (const name of UNLOCKED_BY_368) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 

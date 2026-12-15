@@ -102,7 +102,15 @@ export type EffectOp =
    * of either player, gets `amount` more damage on each of those units; it is
    * summed with the player's (714). A split Deal takes none of it (715.3).
    */
-  | { readonly kind: "bonusDamage"; readonly amount: number };
+  | { readonly kind: "bonusDamage"; readonly amount: number }
+  /**
+   * 703: "Buffs give an additional N Might to friendly units this turn". It
+   * affects a player (`affects: { player }`): every Buff on a unit that player
+   * controls is worth `1 + amount` Might instead of 1, read by `buffProvider`.
+   * A card target affects that unit only (a filter gives one effect per unit
+   * that matched when the effect was created).
+   */
+  | { readonly kind: "buffBonus"; readonly amount: number };
 
 /** The actions a `restriction` op can prohibit (see `EffectOp`). */
 export const RESTRICTION_ACTIONS = [

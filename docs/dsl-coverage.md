@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 100             | 100           |
-| gear        | 107   | 18              | 18            |
-| spell       | 233   | 57              | 57            |
+| unit        | 468   | 105             | 105           |
+| gear        | 107   | 19              | 19            |
+| spell       | 233   | 64              | 64            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
 | legend      | 49    | 11              | 11            |
@@ -55,6 +55,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `attach`
 - `banish`
 - `buff`
+- `buffBonus`
 - `burn`
 - `channel`
 - `choose`
@@ -115,7 +116,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Affectionate Poro                    | unit        | —                                       | —                    | No     | —          |
 | Against the Odds                     | spell       | Reaction                                | —                    | No     | —          |
 | Ahri - Alluring                      | unit        | —                                       | —                    | Yes    | Pass       |
-| Ahri - Inquisitive                   | unit        | —                                       | —                    | No     | —          |
+| Ahri - Inquisitive                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ahri - Nine-Tailed Fox               | legend      | —                                       | —                    | No     | —          |
 | Akali - Deadly Weapon                | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Akali - Rogue Assassin               | legend      | Empower                                 | —                    | No     | —          |
@@ -186,11 +187,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Blast Cone                           | gear        | —                                       | —                    | No     | —          |
 | Blast Corps Cadet                    | unit        | —                                       | —                    | No     | —          |
 | Blast of Power                       | spell       | Action                                  | —                    | Yes    | Pass       |
-| Blastcone Fae                        | unit        | Hidden                                  | —                    | No     | —          |
+| Blastcone Fae                        | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Blazing Scorcher                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Blighted Battleaxe                   | gear        | Equip                                   | —                    | No     | —          |
 | Blind Fury                           | spell       | Action                                  | —                    | No     | —          |
-| Blitzcrank - Impassive               | unit        | Tank                                    | —                    | No     | —          |
+| Blitzcrank - Impassive               | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Block                                | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Blood Money                          | spell       | Action                                  | —                    | No     | —          |
 | Blood Rose                           | gear        | —                                       | —                    | No     | —          |
@@ -228,7 +229,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Chakram Dancer                       | unit        | Ambush                                  | —                    | No     | —          |
 | Challenge                            | spell       | Action                                  | —                    | No     | —          |
 | Chaos Rune                           | rune        | —                                       | —                    | Yes    | Pass       |
-| Charm                                | spell       | —                                       | —                    | No     | —          |
+| Charm                                | spell       | —                                       | —                    | Yes    | Pass       |
 | Chemtech Cask                        | gear        | —                                       | —                    | No     | —          |
 | Chemtech Enforcer                    | unit        | Assault 2                               | —                    | Yes    | Pass       |
 | Cithria of Cloudfield                | unit        | —                                       | —                    | Yes    | Pass       |
@@ -535,14 +536,14 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lacerate                             | spell       | Flow                                    | —                    | No     | —          |
 | Last Breath                          | spell       | Action                                  | —                    | No     | —          |
 | Last Rites                           | gear        | Equip                                   | —                    | No     | —          |
-| Last Stand                           | spell       | Action                                  | —                    | No     | —          |
+| Last Stand                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Laurent Bladekeeper                  | unit        | —                                       | —                    | No     | —          |
 | Laurent Duelist                      | unit        | Assault 2                               | —                    | No     | —          |
 | LeBlanc - Deceiver                   | legend      | —                                       | —                    | No     | —          |
 | LeBlanc - Everywhere At Once         | unit        | Backline                                | —                    | No     | —          |
 | LeBlanc - Fragmented                 | unit        | Assault, Deathknell                     | —                    | No     | —          |
 | Lecturing Yordle                     | unit        | Tank                                    | —                    | Yes    | Pass       |
-| Lee Sin - Ascetic                    | unit        | Shield                                  | —                    | No     | —          |
+| Lee Sin - Ascetic                    | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Lee Sin - Blind Monk                 | legend      | —                                       | —                    | Yes    | Pass       |
 | Lee Sin - Centered                   | unit        | Accelerate                              | —                    | No     | —          |
 | Legion Marauder                      | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -646,7 +647,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ol' Poro                             | unit        | —                                       | —                    | No     | —          |
 | On the Hunt                          | spell       | —                                       | —                    | No     | —          |
 | Onslaught                            | spell       | Flow                                    | —                    | No     | —          |
-| Orb of Regret                        | gear        | —                                       | —                    | No     | —          |
+| Orb of Regret                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Order Rune                           | rune        | —                                       | —                    | Yes    | Pass       |
 | Ornn - Blacksmith                    | unit        | —                                       | —                    | No     | —          |
 | Ornn - Fire Below the Mountain       | legend      | —                                       | —                    | No     | —          |
@@ -824,7 +825,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Simian Ancestor                      | unit        | —                                       | —                    | No     | —          |
 | Singularity                          | spell       | —                                       | —                    | Yes    | Pass       |
 | Sinister Poro                        | unit        | —                                       | —                    | No     | —          |
-| Siphon Power                         | spell       | Reaction                                | —                    | No     | —          |
+| Siphon Power                         | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Siphoning Strike                     | spell       | —                                       | —                    | No     | —          |
 | Sivir - Ambitious                    | unit        | Deflect 2                               | —                    | No     | —          |
 | Sivir - Battle Mistress              | legend      | —                                       | —                    | No     | —          |
@@ -834,7 +835,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Skyfall of Areion                    | gear        | Equip                                   | —                    | No     | —          |
 | Skyward Strike                       | spell       | Level 6                                 | —                    | No     | —          |
 | Smite                                | spell       | Action                                  | —                    | No     | —          |
-| Smoke Screen                         | spell       | Reaction                                | —                    | No     | —          |
+| Smoke Screen                         | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Smoke and Mirrors                    | spell       | Hidden, Action                          | —                    | No     | —          |
 | Sneaky Deckhand                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Soaring Scout                        | unit        | Deathknell                              | —                    | Yes    | Pass       |
@@ -866,7 +867,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Stacked Deck                         | spell       | Action                                  | —                    | No     | —          |
 | Stalking Wolf                        | unit        | Ambush                                  | —                    | No     | —          |
 | Stalwart Poro                        | unit        | Shield                                  | —                    | Yes    | Pass       |
-| Stand United                         | spell       | Hidden, Action                          | —                    | No     | —          |
+| Stand United                         | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Star Spring                          | battlefield | —                                       | —                    | No     | —          |
 | Star-Crossed                         | spell       | Reaction                                | —                    | No     | —          |
 | Stare Down                           | spell       | —                                       | —                    | No     | —          |
@@ -880,7 +881,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Stormbringer                         | spell       | —                                       | —                    | No     | —          |
 | Stormclaw Ursine                     | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Strike Down                          | spell       | —                                       | —                    | No     | —          |
-| Stupefy                              | spell       | Reaction                                | —                    | No     | —          |
+| Stupefy                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Sudden Storm                         | spell       | Hidden, Action                          | —                    | No     | —          |
 | Sumpworks Map                        | gear        | Reaction, Temporary                     | —                    | No     | —          |
 | Sun Disc                             | gear        | —                                       | —                    | Yes    | Pass       |
@@ -916,7 +917,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | The Syren                            | gear        | —                                       | —                    | Yes    | Pass       |
 | The Zero Drive                       | gear        | Equip                                   | —                    | No     | —          |
 | Thermo Beam                          | spell       | Action                                  | —                    | Yes    | Pass       |
-| Thousand-Tailed Watcher              | unit        | Accelerate                              | —                    | No     | —          |
+| Thousand-Tailed Watcher              | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Threshold of the Gray                | battlefield | —                                       | —                    | No     | —          |
 | Thrill of the Hunt                   | spell       | Reaction                                | —                    | No     | —          |
 | Thwonk!                              | spell       | Action, Repeat                          | —                    | No     | —          |
@@ -1030,7 +1031,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Zed - From the Shadows               | unit        | —                                       | —                    | No     | —          |
 | Zed - Master of Shadows              | legend      | —                                       | —                    | No     | —          |
 | Zed - Without a Sound                | unit        | —                                       | —                    | No     | —          |
-| Zenith Blade                         | spell       | Action                                  | —                    | No     | —          |
+| Zenith Blade                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Zephyr Sage                          | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Zhonya's Hourglass                   | gear        | Hidden                                  | —                    | No     | —          |
 | Zilean - Time Mage                   | unit        | —                                       | —                    | No     | —          |

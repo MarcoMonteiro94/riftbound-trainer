@@ -19,6 +19,7 @@ export const cardScriptSchema = z.strictObject({
   effect: stepSchema.optional(),
   keywords: z.array(keywordInstanceSchema).min(1).optional(),
   additionalCosts: z.array(additionalCostSchema).min(1).optional(),
+  anyNumberOfBuffs: z.literal(true).optional(),
 });
 
 export type CardScript = z.infer<typeof cardScriptSchema>;
