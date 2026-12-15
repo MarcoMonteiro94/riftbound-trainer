@@ -239,38 +239,31 @@ export function MatchTable({
   return (
     <FeedbackContext.Provider value={feedback}>
       <HighlightContext.Provider value={highlighted}>
-      <main
-        className={styles.table}
-        data-testid="match-table"
-        data-seq={view.seq}
-        data-seat={seat}
-        data-playing={playing ? "true" : undefined}
-        data-decision={pending ? "pending" : undefined}
-        data-status={view.status.kind}
-      >
-        <MatchHeader
-          sourceLabel={sourceLabel}
-          sourceKind={sourceKind}
-          status={matchStatus(view, seat)}
-          seat={seat}
-          scoreFeedback={feedback.score}
-          botLevel={botLevel}
-          you={view.players[seat].points}
-          opponent={view.players[opponent].points}
-          victoryScore={view.victoryScore}
-          logOpen={logOpen}
-          helpOpen={helpOpen}
-          undoEnabled={undoEnabled}
-          onToggleLog={() => setLogOpen((open) => !open)}
-          onPlayLinkClick={protectPlayLink}
-          onOpenHelp={() => setHelpOpen(true)}
-        />
-        {leave && live && (
-          <AbandonConfirmation
-            confirmLabel={leave.confirmLabel}
-            onKeepPlaying={() => setLeave(null)}
-            onAbandon={abandon}
-
+        <main
+          className={styles.table}
+          data-testid="match-table"
+          data-seq={view.seq}
+          data-seat={seat}
+          data-playing={playing ? "true" : undefined}
+          data-decision={pending ? "pending" : undefined}
+          data-status={view.status.kind}
+        >
+          <MatchHeader
+            sourceLabel={sourceLabel}
+            sourceKind={sourceKind}
+            status={matchStatus(view, seat)}
+            seat={seat}
+            scoreFeedback={feedback.score}
+            botLevel={botLevel}
+            you={view.players[seat].points}
+            opponent={view.players[opponent].points}
+            victoryScore={view.victoryScore}
+            logOpen={logOpen}
+            helpOpen={helpOpen}
+            undoEnabled={undoEnabled}
+            onToggleLog={() => setLogOpen((open) => !open)}
+            onPlayLinkClick={protectPlayLink}
+            onOpenHelp={() => setHelpOpen(true)}
           />
           {leave && live && (
             <AbandonConfirmation
