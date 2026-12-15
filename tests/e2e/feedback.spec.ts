@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 
 // #269: feedback de jogada, avisos de turno/Showdown/pontuação e acessibilidade
 // no desktop e no celular. A garantia final é o CI (projetos desktop e mobile).
@@ -21,6 +22,7 @@ const controls = (page: Page) => page.getByRole("region", { name: "Practice" });
 
 /** Hot-seat by hand (#123): auto-switch off, then the screen plays `who`. */
 async function playAs(page: Page, who: "Player 1" | "Player 2") {
+  await openSetup(page);
   const auto = controls(page).getByLabel("Switch to the player who acts");
   if (await auto.isChecked()) await auto.uncheck();
   await controls(page).getByRole("button", { name: who }).click();
