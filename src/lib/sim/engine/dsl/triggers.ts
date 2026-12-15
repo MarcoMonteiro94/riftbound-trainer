@@ -768,9 +768,21 @@ export function collectTriggers(
       const evalCtx = delayedEvalContext(delayed, defs, rules);
       const source: Source = { id: delayed.sourceId, state };
       const { ability } = delayed;
-      if (triggersOn(ability, source, delayed.controller, event, state, evalCtx, lookBack) === null)
-        continue;
+      const subjects = triggersOn(
+        ability,
+        source,
+        delayed.controller,
+        event,
+        state,
+        evalCtx,
+        lookBack,
+      );
+      if (subjects === null) continue;
       counted.set(delayed.id, 1);
+      const bindings =
+        subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
+          ? delayed.bindings
+          : { ...delayed.bindings, [TRIGGER_SUBJECT_BINDING]: subjects };
       found.push({
         controller: delayed.controller,
         sourceId: delayed.sourceId,
@@ -783,7 +795,7 @@ export function collectTriggers(
           defId: delayed.defId,
           step: ability.effect,
           ...(ability.optional ? { may: true as const } : {}),
-          bindings: delayed.bindings,
+          bindings,
         },
       });
     }

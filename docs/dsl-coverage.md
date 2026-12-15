@@ -43,7 +43,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 113             | 113           |
 | gear        | 107   | 22              | 22            |
-| spell       | 233   | 66              | 66            |
+| spell       | 233   | 67              | 67            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 13              | 13            |
 | legend      | 49    | 12              | 12            |
@@ -470,7 +470,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Icevale Archer                       | unit        | —                                       | —                    | No     | —          |
 | Illaoi - Prophet of the Great Kraken | unit        | —                                       | —                    | No     | —          |
 | Immortal Phoenix                     | unit        | Assault 2                               | —                    | No     | —          |
-| Imperial Decree                      | spell       | Action                                  | —                    | No     | —          |
+| Imperial Decree                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Imposing Challenger                  | unit        | —                                       | —                    | No     | —          |
 | Incinerate                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Inferna                              | unit        | Ambush, Assault 2                       | —                    | No     | —          |

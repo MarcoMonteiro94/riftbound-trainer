@@ -227,6 +227,7 @@ import { TARGONS_PEAK } from "./targons-peak";
 import { TREASURE_HUNTER } from "./treasure-hunter";
 import { UPSTAGE_COMEDY } from "./upstage-comedy";
 import { ZAUN_WARRENS } from "./zaun-warrens";
+import { IMPERIAL_DECREE } from "./imperial-decree";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -456,4 +457,5 @@ export const CARD_SCRIPT_MODULES = [
   TREASURE_HUNTER,
   UPSTAGE_COMEDY,
   ZAUN_WARRENS,
+  IMPERIAL_DECREE,
 ];
