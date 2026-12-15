@@ -43,6 +43,8 @@ export type Condition =
    * the triggering event names (a Combat, a Score) is `whose`.
    */
   | { readonly kind: "controlEventBattlefield"; readonly whose: Whose }
+  /** The source's controller is the attacker of the Combat the event names (a `combatTie`). */
+  | { readonly kind: "attacker" }
   | { readonly kind: "xp"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A previous step bound `name` to something non-empty / non-zero. */
   | { readonly kind: "bound"; readonly bound: string }

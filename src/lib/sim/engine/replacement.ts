@@ -157,6 +157,18 @@ export type ReplaceableEvent =
     }
   | { readonly kind: "reveal"; readonly card: CardInstanceId; readonly seat: Seat }
   /**
+   * 468.3.d.1: a Combat at `battlefield` ends in a tie (No Result with units
+   * of both players still there). By default it Stages a Showdown and a
+   * Combat there again; a replacement can recall all units instead (Symbol of
+   * the Solari). The battlefield is the affected object (`event` binding).
+   */
+  | {
+      readonly kind: "combatTie";
+      readonly battlefield: CardInstanceId;
+      readonly attacker: Seat;
+      readonly defender: Seat;
+    }
+  /**
    * `card` enters the board at `location`, exhausted or ready. `created`: a
    * token an effect just created (440.2): it has no zone yet, so it is placed
    * rather than moved.
@@ -190,6 +202,7 @@ export const SCRIPT_REPLACEMENT_EVENTS = [
   "enterBoard",
   "reveal",
   "move",
+  "combatTie",
 ] as const;
 
 export type ScriptReplacementEvent = (typeof SCRIPT_REPLACEMENT_EVENTS)[number];
@@ -420,6 +433,8 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
     case "kill":
     case "move":
       return controller(event.unit);
+    case "combatTie":
+      return event.attacker;
   }
 }
 
@@ -571,6 +586,10 @@ function execute(
       });
       return { event, cards: [event.card] };
     }
+    case "combatTie":
+      // 468.3.d.1: the caller restages when the tie event executes; a
+      // replacement (mode "instead") skips that execution.
+      return { event, cards: [] };
     case "enterBoard": {
       const controller = event.controller ?? draft.cards[event.card]!.controller;
       const location = event.location;

@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 173             | 173           |
-| gear        | 107   | 51              | 51            |
-| spell       | 233   | 87              | 87            |
+| unit        | 468   | 174             | 174           |
+| gear        | 107   | 52              | 52            |
+| spell       | 233   | 88              | 88            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 16              | 16            |
 | legend      | 49    | 16              | 16            |
@@ -102,6 +102,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `spendXp`
 - `split`
 - `stun`
+- `swapMight`
 - `takeExtraTurn`
 - `weaponmaster`
 
@@ -480,7 +481,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Inviolus Vox                         | unit        | —                                       | —                    | No     | —          |
 | Irelia - Blade Dancer                | legend      | —                                       | —                    | Yes    | Pass       |
 | Irelia - Fervent                     | unit        | Deflect                                 | —                    | Yes    | Pass       |
-| Irelia - Graceful                    | unit        | —                                       | —                    | No     | —          |
+| Irelia - Graceful                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Iron Ballista                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Irresistible Faefolk                 | unit        | —                                       | —                    | No     | —          |
 | Isolate                              | spell       | —                                       | —                    | No     | —          |
@@ -891,8 +892,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Super Mega Death Rocket!             | spell       | —                                       | —                    | Yes    | Pass       |
 | Svellsongur                          | gear        | Equip                                   | —                    | No     | —          |
 | Swain - Visionary                    | unit        | Vision                                  | —                    | No     | —          |
-| Switcheroo                           | spell       | Hidden, Action                          | —                    | No     | —          |
-| Symbol of the Solari                 | gear        | —                                       | —                    | No     | —          |
+| Switcheroo                           | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
+| Symbol of the Solari                 | gear        | —                                       | —                    | Yes    | Pass       |
 | Syndra - Transcendent                | unit        | —                                       | —                    | No     | —          |
 | Tactical Retreat                     | spell       | Reaction                                | —                    | No     | —          |
 | Tail-Cloaked Matriarch               | unit        | Empower                                 | —                    | No     | —          |

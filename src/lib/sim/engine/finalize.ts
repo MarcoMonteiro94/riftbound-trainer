@@ -22,6 +22,7 @@
 
 import { current, produce, type Draft } from "immer";
 import { pushPending, type EngineRules, type NewChainItem } from "./chain";
+import { costModifierDependsOnTargets } from "./costs";
 import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
 import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
 import { payCost } from "./runes";
@@ -70,6 +71,8 @@ export interface FinalizationEnv {
   readonly choose?: Chooser;
   /** Step 2: where the hooks push their events (`targeted`, 383.4.b). Set by `runFinalization`. */
   readonly events?: GameEvent[];
+  /** Pricing before targets are chosen (`legalIntents`): read "choose me" discounts as possible. */
+  readonly assumeChoosesSource?: true;
 }
 
 /**
@@ -238,7 +241,9 @@ export function runFinalization(
       if (given !== undefined) {
         if (!answers(choice, given, draft as GameState, baseEnv.defs)) {
           const code =
-            choice.kind === "chooseMode" || choice.kind === "yesNo"
+            choice.kind === "chooseMode" ||
+            choice.kind === "yesNo" ||
+            choice.kind === "chooseCostComponent"
               ? "invalid_intent"
               : "invalid_target";
           return baseEnv.reject(code, `Not a legal choice for ${key}`);
@@ -260,7 +265,21 @@ export function runFinalization(
     hooks,
     env,
   );
-  const events = payTotal(draft, request.item.controller, cost, request, env);
+  // A choice still awaited that can change the total cost (a cost component,
+  // or a target a "choose me" discount reads) is paid once it is answered; the
+  // trial run is discarded anyway. Other awaits keep rejecting an unpayable
+  // play before the first question (358.5).
+  const affectsCost =
+    awaiting !== undefined &&
+    (awaiting.key.startsWith("cost:component:") ||
+      (awaiting.key.startsWith("target:") &&
+        costModifierDependsOnTargets(
+          draft as GameState,
+          itemOn(draft, itemId) as ChainItem,
+          baseEnv.defs,
+          baseEnv.rules?.effectProviders,
+        )));
+  const events = affectsCost ? [] : payTotal(draft, request.item.controller, cost, request, env);
   checkLegality(draft, itemId, request, env);
   const item = structuredItem(itemOn(draft, itemId));
   return {
@@ -294,6 +313,7 @@ function answers(
   defs: CardDefinitionMap,
 ): boolean {
   if (request.kind === "yesNo") return value === false || (value === true && request.yesViable);
+  if (request.kind === "chooseCostComponent") return value === "Energy" || value === "Power";
   if (!Array.isArray(value)) return false;
   const ids = value as unknown[];
   const strings = ids.every((id) => typeof id === "string");

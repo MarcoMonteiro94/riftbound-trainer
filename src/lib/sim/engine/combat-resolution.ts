@@ -36,6 +36,7 @@ import { combatRules, type CombatContext, type CombatHook } from "./combat";
 import { markCleanup, removeForeignHidden } from "./cleanup";
 import { InternalEngineError } from "./errors";
 import { expireThisCombatEffects } from "./layers";
+import { perform } from "./replacement";
 import { establishControl } from "./scoring";
 import {
   SEATS,
@@ -121,7 +122,25 @@ function determineResult(
     result = { winner, loser: winner === combat.attacker ? combat.defender : combat.attacker };
   }
   combat.result = result;
-  restage(draft, bf, ctx);
+  const tie = result === "noResult" && present.length === 2;
+  if (tie) {
+    // 468.3.d.1: the tie is a replaceable event; by default it Stages a
+    // Showdown and a Combat there again (`restage`); a replacement can
+    // recall all units instead (Symbol of the Solari).
+    const executed = perform(
+      draft,
+      {
+        kind: "combatTie",
+        battlefield,
+        attacker: combat.attacker,
+        defender: combat.defender,
+      },
+      { rules: ctx.rules, defs: ctx.defs, events: ctx.events },
+    );
+    if (executed.some(({ event }) => event.kind === "combatTie")) restage(draft, bf, ctx);
+  } else {
+    restage(draft, bf, ctx);
+  }
   queue(draft, "control", battlefield);
 }
 

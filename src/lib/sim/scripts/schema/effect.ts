@@ -23,6 +23,8 @@ const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
     appliesTo: z.enum(["equip", "activated"]).optional(),
+    choosesSource: z.literal(true).optional(),
+    sourceType: z.enum(["spell", "ability"]).optional(),
     discountByEquipTargetMight: z.literal(true).optional(),
     energy: z.number().int().optional(),
     power: z.array(powerSymbolSchema).min(1).optional(),
@@ -41,7 +43,7 @@ const modifyCostSchema = z
     increase: poolCostSchema.optional(),
     discount: z
       .strictObject({
-        component: z.enum(["energy", "power"]).optional(),
+        component: z.enum(["energy", "power", "either"]).optional(),
         amount: discountAmountSchema,
         min: z.union([z.number().int().nonnegative(), dynamicAmountSchema]).optional(),
       })

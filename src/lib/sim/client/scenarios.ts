@@ -73,6 +73,42 @@ const MAIN_TWO_DOMAINS: GameConfigInput = {
   },
 };
 
+/**
+ * p2's opening hand (seed 7, turn 2): Irelia - Graceful (played for free on
+ * board by the intent prefix) and a 2-Energy spell that chooses a unit, so
+ * playing the spell asks which cost component Irelia's discount reduces.
+ */
+const IRELIA_SCENARIO = {
+  ...toCardDefinition(findCatalogCard("Irelia - Graceful")!),
+  energyCost: 0,
+  powerCost: [],
+};
+const IRELIA_BOLT: CardDefinition = {
+  id: "a-irelia-bolt",
+  name: "a-irelia-bolt",
+  type: "spell",
+  domains: ["fury"],
+  energyCost: 2,
+  powerCost: [],
+  tags: [],
+  effect: {
+    kind: "sequence",
+    steps: [{ kind: "choose", filter: { type: "unit" }, count: { exact: 1 }, bind: "target" }],
+  },
+};
+const IRELIA_DISCOUNT: GameConfigInput = {
+  ...duelConfig(7),
+  players: {
+    p1: DECK_B,
+    p2: {
+      ...DECK_A,
+      mainDeck: Array.from({ length: 40 }, (_, index) =>
+        index % 2 === 0 ? IRELIA_SCENARIO.id : IRELIA_BOLT.id,
+      ),
+    },
+  },
+};
+
 const NOXUS_HOPEFUL = toCardDefinition(findCatalogCard("Noxus Hopeful")!);
 const LEGION_DISCOUNT: GameConfigInput = {
   ...MAIN_THREE_RUNES,
@@ -287,6 +323,7 @@ export const SCENARIO_IDS = [
   "decision-distribute",
   "decision-choose-location",
   "incinerate",
+  "irelia-discount",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -649,6 +686,23 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: DECK_DEFS,
     viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
+  },
+  "irelia-discount": {
+    description:
+      "Your Main Phase of turn 2: Irelia - Graceful is on your Base and a 2-Energy spell that chooses a unit is in hand.",
+    config: IRELIA_DISCOUNT,
+    defs: { ...DECK_DEFS, [IRELIA_SCENARIO.id]: IRELIA_SCENARIO, [IRELIA_BOLT.id]: IRELIA_BOLT },
+    viewer: "p2",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "endTurn", seat: "p1" },
+      {
+        type: "playCard",
+        seat: "p2",
+        cardId: "c94",
+        location: { kind: "base", seat: "p2" },
+      },
+    ],
   },
 };
 

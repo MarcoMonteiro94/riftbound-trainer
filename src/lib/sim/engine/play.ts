@@ -106,6 +106,7 @@ import {
   hasAdditionalCosts,
   payAdditionalCosts,
 } from "./additional-costs";
+import { hasCostComponentChoice } from "./costs";
 
 /* ---------------------------------------------------------------- */
 /*  Timing (152–155, 159.2, 310.1.a)                                */
@@ -678,6 +679,7 @@ export function prospectiveCost(
   defs: CardDefinitionMap,
   rules: EngineRules,
   source: PlaySource | null = playSourceOf(state, seat, cardId, def, defs, rules.effectProviders),
+  options: { readonly assumeChoosesSource?: boolean } = {},
 ): Cost | null {
   // 811.1.b: a card in a Facedown Zone is played ignoring its base cost. Its
   // text is hidden there, so what changes its own cost (366.2.a) only counts
@@ -715,6 +717,7 @@ export function prospectiveCost(
     return totalCostOf(priced, item, source?.baseCost ?? printedCost(def), rules.finalization, {
       defs,
       rules,
+      ...(options.assumeChoosesSource === true ? { assumeChoosesSource: true as const } : {}),
       reject: (code, message) => {
         throw new IllegalIntentError(code, message, null);
       },
@@ -909,6 +912,19 @@ function playWithAnswers(
   };
   const env = { defs, reject, rules };
 
+  const costChoice = hasCostComponentChoice(
+    draft as GameState,
+    {
+      id: chainItemId("prospective"),
+      kind: "card",
+      controller: seat,
+      status: "pending",
+      sourceId: intent.cardId,
+      payload: request.item.payload,
+    },
+    defs,
+    rules.effectProviders,
+  );
   const outcome = finalizeOrAsk(
     draft,
     request,
@@ -926,7 +942,8 @@ function playWithAnswers(
         defs,
         rules,
       ) ||
-      hasAdditionalCosts(def),
+      hasAdditionalCosts(def) ||
+      costChoice,
     {
       continuation: PLAY_CHOICES_CONTINUATION,
       saved: (key) => ({ intent, answers, key }) as unknown as DecisionValue,

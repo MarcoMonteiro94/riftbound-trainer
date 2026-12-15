@@ -41,7 +41,7 @@ import type { CostPayer, ExecutorFrame, StepEnv } from "./dsl/interpreter";
 import { locateCard } from "./zones";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EngineRules } from "./chain";
-import type { CostHook } from "./finalize";
+import type { ChooseHook, CostHook } from "./finalize";
 import { keywordValue } from "./keywords";
 import { mightForReference, type EffectProvider } from "./layers";
 import { keywordCostEffects } from "./optional-keywords";
@@ -78,6 +78,8 @@ export interface CostContext {
   readonly providers?: readonly EffectProvider[];
   /** Weaponmaster calculates Equip as if it chose this Unit, without targeting it. */
   readonly equipTarget?: CardInstanceId;
+  /** Pricing before the play chooses targets (`legalIntents`): read "choose me" as possible. */
+  readonly assumeChoosesSource?: boolean;
 }
 
 export type CostModifierKind =
@@ -248,6 +250,42 @@ function discountOf(op: CostModifierFields): CostDiscount | undefined {
   return undefined;
 }
 
+/** The key of a step-2 choice of the component an "either" discount reduces. */
+export function costComponentKey(effectId: string): string {
+  return `cost:component:${effectId}`;
+}
+
+/** Whether the play is a spell or an ability, as `sourceType` reads it. */
+function sourceTypeOf(
+  item: ChainItem,
+  state: GameState,
+  defs: CardDefinitionMap,
+): "spell" | "ability" | null {
+  if (item.kind === "ability") return "ability";
+  const defId = item.sourceId === undefined ? undefined : state.cards[item.sourceId]?.defId;
+  const def = defId === undefined ? undefined : defs[defId];
+  return def?.type === "spell" ? "spell" : null;
+}
+
+/** Whether a `modifyCost` op's "choose me" condition matches `item` now. */
+function choosesSourceMatches(
+  item: ChainItem,
+  sourceId: CardInstanceId | null,
+  op: CostModifierFields,
+  state: GameState,
+  defs: CardDefinitionMap,
+  assume: boolean,
+): boolean {
+  const { choosesSource, sourceType } = op;
+  if (sourceType !== undefined && sourceTypeOf(item, state, defs) !== sourceType) return false;
+  if (choosesSource !== true) return true;
+  if (sourceId === null) return false;
+  if (assume) return true;
+  const chosen = item.frame?.targets;
+  if (chosen === undefined) return false;
+  return Object.values(chosen).some((targets) => targets.includes(sourceId));
+}
+
 /* ---------------------------------------------------------------- */
 /*  The steps of 356                                                */
 /* ---------------------------------------------------------------- */
@@ -310,12 +348,28 @@ export function applyIncreases(work: Work, effects: readonly CostEffect[]): void
   }
 }
 
+/**
+ * The component an "either" discount reduces: the one the play's controller
+ * chose in step 2 (`payload.costComponents`), or, when pricing before the
+ * choice (prospective costs), Power if the cost has Power and Energy
+ * otherwise.
+ */
+function chosenComponentOf(item: ChainItem, effectId: string, cost: Cost): "energy" | "power" {
+  const raw = item.payload.costComponents;
+  if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
+    const chosen = (raw as Record<string, unknown>)[effectId];
+    if (chosen === "energy" || chosen === "power") return chosen;
+  }
+  return cost.power.length > 0 ? "power" : "energy";
+}
+
 /** 356.4: the discounts of a component (356.4.c), then the ones of the total (356.4.d). */
 export function applyDiscounts(
   state: GameState,
   work: Work,
   effects: readonly CostEffect[],
   context: CostContext,
+  item: ChainItem,
 ): void {
   const discounts = effects.filter((effect) => discountOf(effect.op) !== undefined);
   // The shorthand becomes a plain discount, so the resolver reads `op.discount`.
@@ -327,11 +381,15 @@ export function applyDiscounts(
     const discount = effect.op.discount!;
     const min =
       discount.min === undefined ? undefined : costAmountOf(state, effect, discount.min, context);
+    const component =
+      discount.component === "either"
+        ? chosenComponentOf(item, effect.id, work.cost)
+        : discount.component;
     return {
       effect,
       amount: costAmountOf(state, effect, discount.amount, context),
       ...(min === undefined ? {} : { min }),
-      ...(discount.component === undefined ? {} : { component: discount.component }),
+      ...(component === undefined ? {} : { component }),
     };
   });
   const component = resolved.filter((discount) => discount.component !== undefined);
@@ -411,6 +469,7 @@ export function costEffectsFor(
   state?: GameState,
   defs?: CardDefinitionMap,
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+  assumeChoosesSource = false,
 ): CostEffect[] {
   const scope =
     item.kind === "ability"
@@ -439,13 +498,21 @@ export function costEffectsFor(
     );
   };
   return effects
-    .filter(
-      (effect): effect is CostEffect =>
-        effect.op.kind === "modifyCost" &&
-        effect.op.appliesTo === scope &&
-        (effect.target === item.sourceId || effect.target === item.controller) &&
-        matchesScope(effect),
-    )
+    .filter((effect): effect is CostEffect => {
+      if (
+        effect.op.kind !== "modifyCost" ||
+        effect.op.appliesTo !== scope ||
+        (effect.target !== item.sourceId && effect.target !== item.controller) ||
+        !matchesScope(effect)
+      ) {
+        return false;
+      }
+      return (
+        state === undefined ||
+        defs === undefined ||
+        choosesSourceMatches(item, effect.sourceId, effect.op, state, defs, assumeChoosesSource)
+      );
+    })
     .sort(byTimestamp);
 }
 
@@ -468,6 +535,7 @@ export function totalCost(
     state,
     context.defs,
     context.providers ?? EFFECT_PROVIDERS,
+    context.assumeChoosesSource === true,
   ).flatMap((effect): CostEffect[] => {
     if (!effect.op.discountByEquipTargetMight || !equipTarget) return [effect];
     const amount = mightForReference(state, context.defs, equipTarget, context.providers);
@@ -492,7 +560,7 @@ export function totalCost(
   }
   applyAdditionalCosts(work, mine, choices.optionalPaid ?? [], deflectCosts(state, item, context));
   applyIncreases(work, mine);
-  applyDiscounts(state, work, mine, context);
+  applyDiscounts(state, work, mine, context, item);
   applyTotalModifications(work, mine);
   // 356.6.
   return {
@@ -547,6 +615,97 @@ function optionalPaidOf(item: ChainItem): string[] {
   return Array.isArray(chosen) ? chosen.filter((id): id is string => typeof id === "string") : [];
 }
 
+/** The cost effects of `item` now: passives, optional keywords and printed additional costs. */
+function costPoolFor(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): ContinuousEffect[] {
+  return [
+    ...activeEffects(state, defs, providers),
+    ...keywordCostEffects(state, item, defs, providers),
+    ...additionalCostEffects(state, item, defs),
+  ];
+}
+
+/**
+ * Step 2 (356.4.c): for each "cost [E] or [A] less" modifier that applies to
+ * the play, its controller chooses which component it reduces. The answer is
+ * kept in `payload.costComponents` for step 3 (`chosenComponentOf`).
+ */
+export const chooseCostComponents: ChooseHook = (draft, item, env) => {
+  if (item.origin === "triggered") return;
+  const state = draft as GameState;
+  const providers = env.rules?.effectProviders ?? EFFECT_PROVIDERS;
+  if (!env.choose) throw new InternalEngineError("chooseCostComponents needs a chooser");
+  const effects = costEffectsFor(
+    item as ChainItem,
+    costPoolFor(state, item as ChainItem, env.defs, providers),
+    state,
+    env.defs,
+    providers,
+  ).filter(
+    (effect) => effect.op.kind === "modifyCost" && discountOf(effect.op)?.component === "either",
+  );
+  const chosen: Record<string, "energy" | "power"> = {};
+  const previous = item.payload.costComponents;
+  if (previous !== null && typeof previous === "object" && !Array.isArray(previous)) {
+    for (const [id, component] of Object.entries(previous as Record<string, unknown>)) {
+      if (component === "energy" || component === "power") chosen[id] = component;
+    }
+  }
+  for (const effect of effects) {
+    if (chosen[effect.id] !== undefined) continue;
+    const answer = env.choose(costComponentKey(effect.id), item.controller, {
+      kind: "chooseCostComponent",
+    });
+    if (answer === undefined) return;
+    if (answer !== "Energy" && answer !== "Power") {
+      throw new InternalEngineError(`Unexpected cost component answer ${String(answer)}`);
+    }
+    chosen[effect.id] = answer === "Energy" ? "energy" : "power";
+    item.payload = { ...item.payload, costComponents: { ...chosen } };
+  }
+};
+
+/** Whether a cost modifier of `item` reads targets chosen in step 2 ("choose me"). */
+export function costModifierDependsOnTargets(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): boolean {
+  return costEffectsFor(
+    item,
+    costPoolFor(state, item, defs, providers),
+    state,
+    defs,
+    providers,
+    true,
+  ).some((effect) => effect.op.kind === "modifyCost" && effect.op.choosesSource === true);
+}
+
+/** Whether `item` has an "either" discount that will ask its component in step 2. */
+export function hasCostComponentChoice(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): boolean {
+  if (item.origin === "triggered") return false;
+  return costEffectsFor(
+    item,
+    costPoolFor(state, item, defs, providers),
+    state,
+    defs,
+    providers,
+    true,
+  ).some(
+    (effect) => effect.op.kind === "modifyCost" && discountOf(effect.op)?.component === "either",
+  );
+}
+
 /**
  * The built-in cost hook (step 3 of the pipeline, `finalize.ts`): `totalCost`
  * with the cost modifiers active now.
@@ -557,13 +716,12 @@ export const costModifiersHook: CostHook = (state, item, cost, env) => {
     state,
     item,
     { baseCost: cost, optionalPaid: optionalPaidOf(item) },
-    // 356.2.b: the optional additional costs of [Accelerate] and [Repeat] (`optional-keywords.ts`).
-    [
-      ...activeEffects(state, env.defs, providers),
-      ...keywordCostEffects(state, item, env.defs, providers),
-      ...additionalCostEffects(state, item, env.defs),
-    ],
-    { defs: env.defs, providers },
+    costPoolFor(state, item, env.defs, providers),
+    {
+      defs: env.defs,
+      providers,
+      ...(env.assumeChoosesSource === undefined ? {} : { assumeChoosesSource: true }),
+    },
   );
   return { energy: total.energy, power: total.power };
 };

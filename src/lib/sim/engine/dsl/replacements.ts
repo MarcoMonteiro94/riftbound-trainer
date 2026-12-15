@@ -25,6 +25,8 @@ function subject(event: ReplaceableEvent): CardInstanceId | undefined {
       return event.unit;
     case "dealDamage":
       return event.target;
+    case "combatTie":
+      return event.battlefield;
     default:
       return undefined;
   }
@@ -147,6 +149,9 @@ export const scriptReplacementKind: ReplacementKind = {
       source: effect.sourceId,
       controller: effect.controller,
       bindings: bindingsOf(event, effect),
+      ...(event.kind === "combatTie"
+        ? { eventAttacker: event.attacker, eventBattlefield: event.battlefield }
+        : {}),
     };
     if (ability.filter.from === "mainDeck" && locateCard(state, id)?.zone !== "mainDeck")
       return false;

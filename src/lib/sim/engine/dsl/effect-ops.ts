@@ -166,7 +166,11 @@ export interface PoolCostExpr {
  * discount alone cannot go below (356.4.e).
  */
 export interface CostDiscount {
-  readonly component?: "energy" | "power";
+  /**
+   * The component it reduces: Energy, Power or, with `"either"` ("cost [E]
+   * or [A] less"), the one the play's controller chooses when paying (356.4.c).
+   */
+  readonly component?: "energy" | "power" | "either";
   /** "cost [amount] less": a fixed amount or one read when the cost is paid ("for each…"). */
   readonly amount: FixedAmount;
   readonly min?: FixedAmount;
@@ -180,6 +184,13 @@ export interface CostModifierFields {
    * ability of the source or controller ("This ability costs [N] less").
    */
   readonly appliesTo?: "equip" | "activated";
+  /**
+   * 355.9, 383.4.b: "…that choose me": applies only when the play chose the
+   * modifier's source as a target. `sourceType` narrows it to spells or
+   * abilities ("your spells that choose me", Irelia - Graceful).
+   */
+  readonly choosesSource?: true;
+  readonly sourceType?: "spell" | "ability";
   /** An Equip Energy discount equal to the effective Might of the chosen Unit (206.1). */
   readonly discountByEquipTargetMight?: true;
   /** Shorthand: > 0 increases the Energy (356.3), < 0 discounts the total (356.4). */

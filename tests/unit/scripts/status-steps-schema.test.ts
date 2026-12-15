@@ -27,6 +27,7 @@ const VALID: readonly Step[] = [
   { kind: "grantKeyword", target: "self", keyword: "shield" },
   { kind: "grantKeyword", target: "self", keyword: "equip", value: { energy: 1 } },
   { kind: "double", attribute: "might", target: "self", duration: "thisTurn" },
+  { kind: "swapMight", target: { bound: "units" }, duration: "thisTurn" },
 ];
 
 describe("status step schemas", () => {
@@ -52,6 +53,7 @@ describe("status step schemas", () => {
     for (const duration of ["untilEndOfNextTurn", "untilYourNextTurn", "whileSourceOnBoard"]) {
       expect(accepts({ kind: "giveMight", target: "self", amount: 1, duration })).toBe(true);
       expect(accepts({ kind: "double", attribute: "might", target: "self", duration })).toBe(true);
+      expect(accepts({ kind: "swapMight", target: "self", duration })).toBe(true);
       expect(accepts({ kind: "grantKeyword", target: "self", keyword: "assault", duration })).toBe(
         true,
       );

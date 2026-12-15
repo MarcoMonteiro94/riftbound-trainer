@@ -563,6 +563,12 @@ describe("modifyCost in the script schema", () => {
       { kind: "modifyCost", additional: { cost: { power: ["A"] }, optional: true } },
       { kind: "modifyCost", increase: { energy: 1 } },
       { kind: "modifyCost", discount: { component: "power", amount: 1, min: 0 } },
+      {
+        kind: "modifyCost",
+        choosesSource: true,
+        sourceType: "spell",
+        discount: { component: "either", amount: 1 },
+      },
       { kind: "modifyCost", setTotal: {} },
       { kind: "modifyCost", energy: -2 },
       {

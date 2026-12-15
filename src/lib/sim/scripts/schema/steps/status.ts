@@ -151,6 +151,13 @@ export const doubleStepSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<StepKinds["double"]>;
 
+export const swapMightStepSchema = z.strictObject({
+  kind: z.literal("swapMight"),
+  target: objectRefSchema,
+  duration: effectDurationSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["swapMight"]>;
+
 export const STATUS_STEP_SCHEMAS = [
   targeted("kill"),
   targeted("heal"),
@@ -171,4 +178,5 @@ export const STATUS_STEP_SCHEMAS = [
   buffBonusStepSchema,
   grantKeywordStepSchema,
   doubleStepSchema,
+  swapMightStepSchema,
 ] as const;

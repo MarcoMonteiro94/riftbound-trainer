@@ -219,11 +219,11 @@ describe("order lot 4 (#314): registry and rules support", () => {
     }
   });
 
-  it("supports Imperial Decree (#366) and leaves Symbol of the Solari out until #367", () => {
+  it("supports Imperial Decree (#366) and Symbol of the Solari (#367)", () => {
     expect(hasRulesScript("Imperial Decree")).toBe(true);
     expect(cardRulesSupport(findCatalogCard("Imperial Decree")!)).toBe(true);
-    expect(hasRulesScript("Symbol of the Solari")).toBe(false);
-    expect(cardRulesSupport(findCatalogCard("Symbol of the Solari")!)).toBe(false);
+    expect(hasRulesScript("Symbol of the Solari")).toBe(true);
+    expect(cardRulesSupport(findCatalogCard("Symbol of the Solari")!)).toBe(true);
   });
 });
 

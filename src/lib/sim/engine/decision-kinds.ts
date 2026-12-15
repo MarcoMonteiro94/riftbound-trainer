@@ -17,6 +17,8 @@
  *   at least `minEach` each (355.14.e–355.14.h).
  * - `chooseLocation { options }`: choose a Location for a Move ("Move a
  *   friendly unit"): `"base"` or a battlefield id.
+ * - `chooseCostComponent`: choose which component an "either" cost discount
+ *   reduces (`"Energy"` or `"Power"`, 356.4.c).
  *
  * The options of a decision are the things chosen among (object ids, modes,
  * items, numbers, targets); the kind's other parameters (`min`, `max`,
@@ -508,6 +510,24 @@ export const distribute: DecisionKind<Distribution> = Object.freeze<DecisionKind
 });
 
 /* ---------------------------------------------------------------- */
+/*  chooseCostComponent (356.4.c)                                   */
+/* ---------------------------------------------------------------- */
+
+/** The component an "either" discount reduces: `"Energy"` or `"Power"`. */
+export const chooseCostComponent: DecisionKind<string> = Object.freeze<DecisionKind<string>>({
+  answerSchema: z.enum(["Energy", "Power"]),
+  validate: (decision) => {
+    const options = stringOptions(decision);
+    if (!("Energy" === options[0] && "Power" === options[1])) {
+      throw new InternalEngineError("chooseCostComponent offers Energy and Power");
+    }
+  },
+  isLegal: (_state, decision, answer) => decision.options.includes(answer),
+  candidates: (_state, decision) => stringOptions(decision),
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
 /*  chooseLocation (421)                                            */
 /* ---------------------------------------------------------------- */
 
@@ -560,6 +580,7 @@ export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.
   chooseNumber: chooseNumber as DecisionKind,
   distribute: distribute as DecisionKind,
   chooseLocation: chooseLocation as DecisionKind,
+  chooseCostComponent: chooseCostComponent as DecisionKind,
 });
 
 /** A request of one of the F3 kinds, as the DSL executor makes it. */
@@ -610,7 +631,8 @@ export type DecisionRequest =
       readonly targets: readonly string[];
       readonly minEach: number;
     }
-  | { readonly kind: "chooseLocation"; readonly options: readonly string[] };
+  | { readonly kind: "chooseLocation"; readonly options: readonly string[] }
+  | { readonly kind: "chooseCostComponent" };
 
 function optionsAndParams(request: DecisionRequest): {
   options: DecisionOption[];
@@ -679,6 +701,8 @@ function optionsAndParams(request: DecisionRequest): {
       };
     case "chooseLocation":
       return { options: [...request.options], params: {} };
+    case "chooseCostComponent":
+      return { options: ["Energy", "Power"], params: {} };
   }
 }
 
