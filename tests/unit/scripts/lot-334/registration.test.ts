@@ -6,7 +6,7 @@ import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
-/** VEN+JDG/mind+colorless lot 1 (#334): 10 of the 16 cards; the other 6 wait on engine gaps. */
+/** VEN+JDG/mind+colorless lot 1 (#334): 11 of the 16 cards; the other 5 wait on engine gaps. */
 const LOT = [
   "Iterative Design",
   "Mesmerize",
@@ -16,6 +16,7 @@ const LOT = [
   "Sky Cruiser",
   "Shock Blast",
   "Kinkou Temple",
+  "Mystic Vortex",
   "Protective Sands",
   "Shadow Temple",
 ];

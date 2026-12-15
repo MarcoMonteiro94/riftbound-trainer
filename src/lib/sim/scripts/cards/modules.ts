@@ -594,6 +594,7 @@ import { KINKOU_TEMPLE } from "./kinkou-temple";
 import { PROTECTIVE_SANDS } from "./protective-sands";
 import { SHADOW_TEMPLE } from "./shadow-temple";
 import { SHOCK_BLAST } from "./shock-blast";
+import { MYSTIC_VORTEX } from "./mystic-vortex";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1184,4 +1185,5 @@ export const CARD_SCRIPT_MODULES = [
   PROTECTIVE_SANDS,
   SHADOW_TEMPLE,
   SHOCK_BLAST,
+  MYSTIC_VORTEX,
 ];

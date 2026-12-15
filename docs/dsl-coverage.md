@@ -45,7 +45,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | gear        | 107   | 83              | 83            |
 | spell       | 233   | 144             | 144           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 37              | 37            |
+| battlefield | 64    | 38              | 38            |
 | legend      | 49    | 28              | 28            |
 
 ## Registered steps
@@ -627,7 +627,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mutated Mouser                       | unit        | Shield 2, Tank                          | —                    | Yes    | Pass       |
 | Mystic Poro                          | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Mystic Reversal                      | spell       | Reaction                                | —                    | No     | —          |
-| Mystic Vortex                        | battlefield | —                                       | —                    | No     | —          |
+| Mystic Vortex                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Nami - Headstrong                    | unit        | —                                       | —                    | No     | —          |
 | Nasus - Ascended                     | unit        | Deflect 2, Empower, Empowered           | —                    | Yes    | Pass       |
 | Nasus - Curator of the Sands         | legend      | —                                       | —                    | No     | —          |
