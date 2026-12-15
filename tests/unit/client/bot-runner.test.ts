@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { botInput, botRng, randomBot, type BotInput } from "@/lib/sim/ai";
+import { botInput, botRng, createBot, poolFromConfig, type BotInput } from "@/lib/sim/ai";
 import {
   createBotRunner,
   createMatchController,
@@ -58,7 +58,7 @@ function manualRunner() {
 describe("attachBot with the synchronous fallback (jsdom has no Worker)", () => {
   it("plays p2 after p1 ends the turn, until Priority comes back to p1", async () => {
     const controller = createMatchController(OPTIONS);
-    controller.attachBot("p2", createBotRunner("random", { defs: DECK_DEFS }), { botSeed: 1 });
+    controller.attachBot("p2", createBotRunner("facil", { defs: DECK_DEFS }), { botSeed: 1 });
     // Mulligan phase: p1 keeps its hand and p2 (the bot) answers.
     playP1UntilEndTurn(controller);
     await vi.waitFor(() => {
@@ -72,8 +72,8 @@ describe("attachBot with the synchronous fallback (jsdom has no Worker)", () => 
 
   it("works with both seats driven by bots", async () => {
     const controller = createMatchController(OPTIONS);
-    controller.attachBot("p1", createBotRunner("random"), { botSeed: 2 });
-    controller.attachBot("p2", createBotRunner("heuristic"), { botSeed: 3 });
+    controller.attachBot("p1", createBotRunner("facil"), { botSeed: 2 });
+    controller.attachBot("p2", createBotRunner("normal"), { botSeed: 3 });
     await vi.waitFor(() => expect(controller.getLog().length).toBeGreaterThan(30));
     expect(controller.getBotError()).toBeNull();
   });
@@ -185,7 +185,7 @@ describe("the worker protocol", () => {
     expect(
       controller.getState().players.p1.hand.map((id) => controller.getState().cards[id]!.defId),
     ).toContain(SECRET);
-    controller.attachBot("p2", createBotRunner("random", { defs, createWorker: () => worker }), {
+    controller.attachBot("p2", createBotRunner("facil", { defs, createWorker: () => worker }), {
       botSeed: 1,
     });
     playP1UntilEndTurn(controller);
@@ -212,7 +212,7 @@ describe("the worker protocol", () => {
     const state = createGame(OPTIONS.config, DECK_DEFS);
     const input = botInput(state, "p2", DECK_DEFS, { rng: botRng(1, "p2", state.seq) });
     const { worker, sent } = fakeWorker();
-    const runner = createBotRunner("random", { createWorker: () => worker });
+    const runner = createBotRunner("facil", { createWorker: () => worker });
     void runner.choose(input).catch(() => {});
     const request = sent[0]!;
     if (request.type !== "choose") throw new Error("expected choose");
@@ -226,7 +226,7 @@ describe("the worker protocol", () => {
 
   it("cancel terminates the worker and rejects the pending choose; the next one respawns", async () => {
     const created: ReturnType<typeof fakeWorker>[] = [];
-    const runner = createBotRunner("random", {
+    const runner = createBotRunner("facil", {
       createWorker: () => {
         const made = fakeWorker();
         created.push(made);
@@ -247,7 +247,40 @@ describe("the worker protocol", () => {
   it("the fallback gives the same move as calling the bot directly", async () => {
     const state = createGame(OPTIONS.config, DECK_DEFS);
     const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(5, "p1", state.seq) });
-    const viaRunner = await createBotRunner("random").choose(input);
-    expect(viaRunner).toEqual(randomBot.choose(input));
+    const viaRunner = await createBotRunner("facil").choose(input);
+    expect(viaRunner).toEqual(createBot("facil", 0).choose(input));
+  });
+
+  it.each(["facil", "normal", "dificil", "mestre"] as const)(
+    "the worker runs level %s with the same budget as createBot and the public pool",
+    async (level) => {
+      const config = duelConfigF2(5);
+      const pool = poolFromConfig(config);
+      const { worker, sent } = fakeWorker();
+      const runner = createBotRunner(level, {
+        defs: DECK_DEFS,
+        pool,
+        seed: 3,
+        createWorker: () => worker,
+      });
+      const state = createGame(config, DECK_DEFS);
+      const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(5, "p1", state.seq) });
+      const started = Date.now();
+      const intent = await runner.choose(input);
+      expect(intent).toEqual(createBot(level, 3, { pool, defs: DECK_DEFS }).choose(input));
+      // O orçamento do nível é respeitado no worker (documentado em levels.ts).
+      expect(Date.now() - started).toBeLessThan(10_000);
+      expect(sent[0]).toMatchObject({ type: "init", pool, seed: 3 });
+      runner.dispose();
+    },
+  );
+
+  it("a search level without a pool fails with the createBot message", async () => {
+    const { worker } = fakeWorker();
+    const runner = createBotRunner("dificil", { createWorker: () => worker });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(5, "p1", state.seq) });
+    await expect(runner.choose(input)).rejects.toThrow(/card pool/);
+    runner.dispose();
   });
 });

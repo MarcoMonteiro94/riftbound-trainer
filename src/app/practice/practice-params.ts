@@ -22,6 +22,7 @@ import {
   type SavedPracticeDeck,
   type ScenarioId,
 } from "@/lib/sim/client";
+import { BOT_LEVELS, isBotLevel, type BotLevel } from "@/lib/sim/ai";
 import type { Seat } from "@/lib/sim/engine";
 
 /** The engine reads the seed as an unsigned 32-bit integer (`seedRng`). */
@@ -38,6 +39,8 @@ export type PracticeSetup =
       readonly seed: number;
       /** Absent: the bot. */
       readonly vs?: PracticeOpponent;
+      /** The bot's difficulty; `normal` when absent. */
+      readonly level?: BotLevel;
       /** Each side's deck; `DEFAULT_PRACTICE_DECKS` when absent. */
       readonly decks?: PracticeDecks;
     }
@@ -46,7 +49,68 @@ export type PracticeSetup =
       readonly id: ScenarioId;
       /** Absent: hot-seat (scenarios are fixtures). */
       readonly vs?: PracticeOpponent;
+      /** The bot's difficulty; `normal` when absent. */
+      readonly level?: BotLevel;
     };
+
+/** The bot difficulty when neither the URL nor localStorage picks one. */
+export const DEFAULT_BOT_LEVEL: BotLevel = "normal";
+
+/** What the player sees for each level. The URL keeps the level id. */
+export const BOT_LEVEL_LABELS: Readonly<Record<BotLevel, string>> = {
+  facil: "Easy",
+  normal: "Normal",
+  dificil: "Hard",
+  mestre: "Master",
+};
+
+export const BOT_LEVEL_STORAGE_KEY = "riftbound.botLevel";
+export const BOT_LEVEL_CHANGE_EVENT = "riftbound-bot-level-change";
+
+export function botLevelLabel(level: BotLevel): string {
+  return BOT_LEVEL_LABELS[level];
+}
+
+/** Reads a level id from storage or a query string, or null when it is not one. */
+export function parseBotLevel(value: string | null | undefined): BotLevel | null {
+  return isBotLevel(value) ? value : null;
+}
+
+/** The level saved in localStorage, or null where storage is missing or blocked. */
+export function storedBotLevel(): BotLevel | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return parseBotLevel(window.localStorage.getItem(BOT_LEVEL_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers the level for the next match without a `?level=`. */
+export function storeBotLevel(level: BotLevel): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(BOT_LEVEL_STORAGE_KEY, level);
+  } catch {
+    // Storage blocked: the URL still carries the level.
+  }
+  try {
+    window.dispatchEvent(new Event(BOT_LEVEL_CHANGE_EVENT));
+  } catch {
+    // Sem DOM (testes): só o storage importa.
+  }
+}
+
+/** The effective level: the URL wins, then the stored one, then normal. */
+export function levelOf(setup: PracticeSetup, stored: BotLevel | null = null): BotLevel {
+  return setup.level ?? stored ?? DEFAULT_BOT_LEVEL;
+}
+
+/** Fills in the stored level when the setup came from a URL without `?level=`. */
+export function withStoredLevel(setup: PracticeSetup, stored: BotLevel | null): PracticeSetup {
+  if (setup.level !== undefined || stored === null) return setup;
+  return { ...setup, level: stored };
+}
 
 /** Who plays Player 2 in a setup: the bot for a seeded match, hot-seat for a scenario. */
 export function opponentOf(setup: PracticeSetup): PracticeOpponent {
@@ -69,13 +133,25 @@ export function parsePracticeParams(
       reason: `Unknown opponent "${rawVs}". Known opponents: ${PRACTICE_OPPONENTS.join(", ")}.`,
     };
   }
-  const explicitVs = rawVs === "bot" || rawVs === "hotseat" ? rawVs : null;
+  const explicitVs: PracticeOpponent | null = rawVs === "bot" || rawVs === "hotseat" ? rawVs : null;
+  const rawLevel = params.get("level");
+  if (rawLevel !== null && rawLevel !== "" && !isBotLevel(rawLevel)) {
+    return {
+      kind: "invalid",
+      reason: `Unknown bot level "${rawLevel}". Known levels: ${BOT_LEVELS.join(", ")}.`,
+    };
+  }
+  const level = parseBotLevel(rawLevel);
+  const explicitLevel = level ? ({ level } as const) : null;
   const scenario = params.get("scenario");
   if (scenario !== null) {
     if (isScenarioId(scenario)) {
-      return explicitVs
-        ? { kind: "scenario", id: scenario, vs: explicitVs }
-        : { kind: "scenario", id: scenario };
+      return {
+        kind: "scenario",
+        id: scenario,
+        ...(explicitVs ? { vs: explicitVs } : {}),
+        ...(explicitLevel ?? {}),
+      };
     }
     return {
       kind: "invalid",
@@ -105,9 +181,14 @@ export function parsePracticeParams(
     decks[seat] = deck;
     picked = true;
   }
-  const base = explicitVs ? ({ kind: "seed", seed: value, vs: explicitVs } as const) : null;
-  if (picked) return { kind: "seed", seed: value, ...(base ? { vs: base.vs } : {}), decks };
-  return base ?? { kind: "seed", seed: value };
+  const base: Extract<PracticeSetup, { kind: "seed" }> = {
+    kind: "seed",
+    seed: value,
+    ...(explicitVs ? { vs: explicitVs } : {}),
+    ...(explicitLevel ?? {}),
+  };
+  if (picked) return { ...base, decks };
+  return base;
 }
 
 /**
@@ -119,11 +200,27 @@ export function practiceHref(
   seed: number,
   decks: PracticeDecks = DEFAULT_PRACTICE_DECKS,
   vs: PracticeOpponent = "bot",
+  level: BotLevel = DEFAULT_BOT_LEVEL,
 ): string {
   const query = new URLSearchParams({ seed: String(seed) });
   if (vs !== "bot") query.set("vs", vs);
+  if (vs === "bot" && level !== DEFAULT_BOT_LEVEL) query.set("level", level);
   for (const seat of ["p1", "p2"] as const) {
     if (decks[seat] !== DEFAULT_PRACTICE_DECKS[seat]) query.set(seat, decks[seat]);
+  }
+  return `/practice?${query.toString()}`;
+}
+
+/** The link that replays a setup as-is (seed or scenario, opponent, level, decks). */
+export function practiceSetupHref(setup: PracticeSetup): string {
+  const vs = opponentOf(setup);
+  if (setup.kind === "seed") {
+    return practiceHref(setup.seed, setup.decks, vs, setup.level ?? DEFAULT_BOT_LEVEL);
+  }
+  const query = new URLSearchParams({ scenario: setup.id });
+  if (vs !== "hotseat") query.set("vs", vs);
+  if (vs === "bot" && setup.level && setup.level !== DEFAULT_BOT_LEVEL) {
+    query.set("level", setup.level);
   }
   return `/practice?${query.toString()}`;
 }

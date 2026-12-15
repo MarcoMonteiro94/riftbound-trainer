@@ -12,11 +12,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
+import type { BotLevel } from "@/lib/sim/ai";
 import { BotStatus } from "./bot-status";
 import { TurnLog, type LogCardRef } from "./turn-log";
 import { LogToast } from "./log-toast";
 import { HighlightContext } from "@/components/table/highlight";
-import type { PracticeOpponent } from "./practice-params";
+import { botLevelLabel, type PracticeOpponent } from "./practice-params";
 import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider } from "@/components/table/pick-interaction";
@@ -58,6 +59,9 @@ export interface MatchTableProps {
   /** Who plays Player 2 (the bot plays it unless this is `hotseat`). */
   readonly vs?: PracticeOpponent;
   readonly onVsChange?: (vs: PracticeOpponent) => void;
+  /** The bot's difficulty, shown on the table and chosen in the practice controls. */
+  readonly botLevel?: BotLevel;
+  readonly onLevelChange?: (level: BotLevel) => void;
   /** Restart with the same setup (same opening hands). */
   readonly onRematch?: () => void;
   /** Start over with a new seed. */
@@ -97,6 +101,8 @@ export function MatchTable({
   sourceLabel,
   vs = "hotseat",
   onVsChange,
+  botLevel,
+  onLevelChange,
   onRematch,
   onNewGame,
   seeded,
@@ -136,6 +142,7 @@ export function MatchTable({
           sourceLabel={sourceLabel}
           status={matchStatus(view, seat)}
           seat={seat}
+          botLevel={botLevel}
           logOpen={logOpen}
           undoEnabled={undoEnabled}
           onToggleLog={() => setLogOpen((open) => !open)}
@@ -157,6 +164,8 @@ export function MatchTable({
                 seat={seat}
                 vs={vs}
                 onVsChange={onVsChange}
+                level={botLevel}
+                onLevelChange={onLevelChange}
                 onSeatChange={setSeat}
                 prefs={prefs}
                 onPrefsChange={setPrefs}
@@ -201,6 +210,7 @@ function MatchHeader({
   sourceLabel,
   status,
   seat,
+  botLevel,
   logOpen,
   undoEnabled,
   onToggleLog,
@@ -208,6 +218,7 @@ function MatchHeader({
   sourceLabel: string;
   status: string;
   seat: Seat;
+  botLevel?: BotLevel;
   logOpen: boolean;
   undoEnabled: boolean;
   onToggleLog: () => void;
@@ -225,6 +236,11 @@ function MatchHeader({
         {status}
       </p>
       <span className={styles.source}>{sourceLabel}</span>
+      {botLevel && (
+        <span className={styles.level} data-testid="match-level">
+          Bot · {botLevelLabel(botLevel)}
+        </span>
+      )}
       <span className={styles.seat} data-testid="active-seat">
         {SEAT_NAMES[seat]}
       </span>

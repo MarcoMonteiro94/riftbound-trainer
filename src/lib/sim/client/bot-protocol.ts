@@ -6,16 +6,24 @@
  * projeção do assento, os intents legais e o rng do bot.
  */
 
-import { heuristicBot, randomBot, visibleDefs, type Bot, type BotInput } from "@/lib/sim/ai";
+import {
+  BOT_LEVELS,
+  createBot,
+  isBotLevel,
+  visibleDefs,
+  type Bot,
+  type BotInput,
+  type BotLevel,
+  type CreateBotOptions,
+  type DeterminizePool,
+} from "@/lib/sim/ai";
 import type { CardDefinitionMap, IntentInput, RngState, Seat, GameState } from "@/lib/sim/engine";
 
-/** Nível do bot: qual estratégia joga o assento. */
-export type BotLevel = "random" | "heuristic";
+export { BOT_LEVELS, isBotLevel, type BotLevel };
 
-export const BOT_LEVELS: readonly BotLevel[] = ["random", "heuristic"];
-
-export function botForLevel(level: BotLevel): Bot {
-  return level === "heuristic" ? heuristicBot : randomBot;
+/** O bot do nível pedido, com o seed e o contexto público de busca quando houver. */
+export function botForLevel(level: BotLevel, seed = 0, options: CreateBotOptions = {}): Bot {
+  return createBot(level, seed, options);
 }
 
 /** O `BotInput` na forma que viaja: sem `rules` e, com `init`, sem `defs`. */
@@ -29,7 +37,13 @@ export interface WireBotInput {
 }
 
 export type BotWorkerRequest =
-  | { readonly type: "init"; readonly defs: CardDefinitionMap }
+  | {
+      readonly type: "init";
+      readonly defs: CardDefinitionMap;
+      /** O pool público da partida: obrigatório nos níveis que buscam. */
+      readonly pool?: DeterminizePool;
+      readonly seed?: number;
+    }
   | {
       readonly type: "choose";
       readonly id: number;

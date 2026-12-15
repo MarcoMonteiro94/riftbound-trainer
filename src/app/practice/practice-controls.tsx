@@ -8,9 +8,10 @@
  */
 
 import { useState } from "react";
+import { BOT_LEVELS, type BotLevel } from "@/lib/sim/ai";
 import type { Seat } from "@/lib/sim/engine";
 import { PRACTICE_DECKS, type SavedPracticeDeck, type PracticeDecks } from "@/lib/sim/client";
-import { practiceHref, type PracticeOpponent } from "./practice-params";
+import { BOT_LEVEL_LABELS, practiceHref, type PracticeOpponent } from "./practice-params";
 import styles from "./practice-controls.module.css";
 
 export const SEAT_NAMES: Readonly<Record<Seat, string>> = {
@@ -39,6 +40,9 @@ export interface PracticeControlsProps {
   readonly vs?: PracticeOpponent;
   /** Switch the opponent: a new match with the same seed. */
   readonly onVsChange?: (vs: PracticeOpponent) => void;
+  /** The bot's difficulty, chosen before the match and on the rematch. */
+  readonly level?: BotLevel;
+  readonly onLevelChange?: (level: BotLevel) => void;
   readonly onSeatChange: (seat: Seat) => void;
   readonly prefs: HotSeatPrefs;
   readonly onPrefsChange: (prefs: HotSeatPrefs) => void;
@@ -72,6 +76,8 @@ export function PracticeControls({
   seat,
   vs = "hotseat",
   onVsChange,
+  level,
+  onLevelChange,
   onSeatChange,
   prefs,
   onPrefsChange,
@@ -85,7 +91,7 @@ export function PracticeControls({
 
   const copyLink = async () => {
     if (!seeded) return;
-    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks, vs)}`;
+    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks, vs, level)}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopy({ kind: "copied" });
@@ -120,6 +126,28 @@ export function PracticeControls({
                 onClick={() => vs !== option && onVsChange(option)}
               >
                 {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {bot && level && onLevelChange ? (
+        <div role="group" aria-label="Bot difficulty" className={styles.field}>
+          <span className={styles.label} aria-hidden="true">
+            Bot difficulty
+          </span>
+          <div className={styles.segmented}>
+            {BOT_LEVELS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={styles.segment}
+                aria-pressed={level === option}
+                data-level={option}
+                onClick={() => level !== option && onLevelChange(option)}
+              >
+                {BOT_LEVEL_LABELS[option]}
               </button>
             ))}
           </div>

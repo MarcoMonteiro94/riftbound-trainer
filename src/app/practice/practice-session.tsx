@@ -16,10 +16,12 @@ import {
   type PracticeDecks,
   type SavedPracticeDeck,
 } from "@/lib/sim/client";
+import type { BotLevel } from "@/lib/sim/ai";
 import { MatchTable } from "./match-table";
 import type { HotSeatPrefs } from "./practice-controls";
 import {
   createPracticeController,
+  levelOf,
   opponentOf,
   type PracticeOpponent,
   type PracticeSetup,
@@ -34,6 +36,8 @@ export interface PracticeSessionProps {
   readonly onDecksChange?: (decks: PracticeDecks) => void;
   /** Switch the opponent (bot or hot-seat): a new match with the same seed. */
   readonly onVsChange?: (vs: PracticeOpponent) => void;
+  /** Change the bot's difficulty (before the match or on the rematch). */
+  readonly onLevelChange?: (level: BotLevel) => void;
   readonly prefs?: HotSeatPrefs;
   readonly onPrefsChange?: (prefs: HotSeatPrefs) => void;
 }
@@ -45,10 +49,12 @@ export function PracticeSession({
   onNewGame,
   onDecksChange,
   onVsChange,
+  onLevelChange,
   prefs,
   onPrefsChange,
 }: PracticeSessionProps) {
   const vs = opponentOf(setup);
+  const level = levelOf(setup);
   // State, not a memo: the controller holds the match and must not be dropped.
   const [match, setMatch] = useState(() => ({
     round: 0,
@@ -66,6 +72,7 @@ export function PracticeSession({
         <BotPlayer
           controller={match.controller}
           seed={setup.kind === "seed" ? setup.seed : 0}
+          level={level}
           skip={prefs?.skipBotDelay ?? false}
         />
       )}
@@ -73,6 +80,8 @@ export function PracticeSession({
         sourceLabel={label}
         vs={vs}
         onVsChange={onVsChange}
+        botLevel={vs === "bot" ? level : undefined}
+        onLevelChange={onLevelChange}
         onRematch={rematch}
         onNewGame={onNewGame}
         seeded={
@@ -94,17 +103,19 @@ export function PracticeSession({
 }
 
 /**
- * Põe o bot heurístico (v1) no assento oposto ao do jogador, com pausa entre as
- * ações (`createPacedRunner`); "Skip animation" tira a pausa na hora. A seed
+ * Põe o bot do nível escolhido no assento oposto ao do jogador, com pausa entre
+ * as ações (`createPacedRunner`); "Skip animation" tira a pausa na hora. A seed
  * do bot sai da seed da partida: a mesma partida repete as mesmas jogadas.
  */
 function BotPlayer({
   controller,
   seed,
+  level,
   skip,
 }: {
   controller: MatchController;
   seed: number;
+  level: BotLevel;
   skip: boolean;
 }) {
   const skipRef = useRef(skip);
@@ -114,7 +125,10 @@ function BotPlayer({
     if (skip) flush.current?.();
   }, [skip]);
   useEffect(() => {
-    const inner = createBotRunner("heuristic", { defs: controller.defs });
+    const inner = createBotRunner(level, {
+      defs: controller.defs,
+      pool: controller.pool,
+    });
     const runner = createPacedRunner(inner, { skip: () => skipRef.current });
     flush.current = () => runner.flush();
     const seat = controller.viewer === "p1" ? "p2" : "p1";
@@ -124,6 +138,6 @@ function BotPlayer({
       flush.current = null;
       runner.dispose();
     };
-  }, [controller, seed]);
+  }, [controller, seed, level]);
   return null;
 }

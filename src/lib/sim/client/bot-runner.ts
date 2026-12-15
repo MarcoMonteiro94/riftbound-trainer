@@ -4,7 +4,7 @@
  * fallback síncrono no mesmo processo, com o `BotInput` completo.
  */
 
-import type { BotInput } from "@/lib/sim/ai";
+import type { BotInput, DeterminizePool } from "@/lib/sim/ai";
 import type { CardDefinitionMap, IntentInput } from "@/lib/sim/engine";
 import {
   botForLevel,
@@ -44,6 +44,10 @@ export interface BotRunnerOptions {
    * Sem isto, cada pedido leva as `defs` visíveis.
    */
   readonly defs?: CardDefinitionMap;
+  /** O pool público da partida: obrigatório nos níveis que buscam (`dificil`, `mestre`). */
+  readonly pool?: DeterminizePool;
+  /** Seed do bot entregue a `createBot`; padrão 0 (o `rng` do pedido já é seedado). */
+  readonly seed?: number;
   /** Cria o worker; o padrão é `bot-worker.ts` quando `Worker` existe, senão `null` (fallback). */
   readonly createWorker?: () => WorkerLike | null;
 }
@@ -85,7 +89,13 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
     created.onerror = (event) => {
       settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
     };
-    if (options.defs) created.postMessage({ type: "init", defs: options.defs });
+    if (options.defs)
+      created.postMessage({
+        type: "init",
+        defs: options.defs,
+        pool: options.pool,
+        seed: options.seed,
+      });
     worker = created;
     return created;
   };
@@ -106,7 +116,10 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
           void Promise.resolve().then(() => {
             if (pending?.id !== id) return;
             try {
-              const intent = botForLevel(level).choose(input);
+              const intent = botForLevel(level, options.seed ?? 0, {
+                pool: options.pool,
+                defs: options.defs ?? input.defs,
+              }).choose(input);
               settle((p) => p.resolve(intent));
             } catch (error) {
               settle((p) => p.reject(error instanceof Error ? error : new Error(String(error))));
