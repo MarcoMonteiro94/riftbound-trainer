@@ -276,6 +276,7 @@ function abilityMatches(
     filter.cost !== undefined ||
     filter.powerCost !== undefined ||
     filter.exhausted !== undefined ||
+    filter.empowered !== undefined ||
     filter.damaged !== undefined ||
     filter.token === true ||
     filter.battlefieldStatus !== undefined ||
@@ -530,6 +531,9 @@ export function matchesFilter(
     }
   }
   if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;
+  if (filter.empowered !== undefined && (instance.empowered === true) !== filter.empowered) {
+    return false;
+  }
   if (filter.damaged !== undefined) {
     if (def.type !== "unit") return false;
     if (instance.damage > 0 !== filter.damaged) return false;

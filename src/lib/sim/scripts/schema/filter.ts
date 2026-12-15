@@ -39,6 +39,7 @@ const filterFields = () => ({
   powerCostAtMostBound: boundRefSchema.optional(),
   costBelowPoints: z.enum(["you", "opponent"]).optional(),
   exhausted: z.boolean().optional(),
+  empowered: z.boolean().optional(),
   damaged: z.boolean().optional(),
   token: z.boolean().optional(),
   // No Contested: effects cannot read it (190.3.d); the strict object rejects it.

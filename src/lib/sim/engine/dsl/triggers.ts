@@ -58,7 +58,7 @@ import type { ResumeContext } from "../decisions";
 import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../errors";
 import type { FinalizationEnv } from "../finalize";
 import { keywordsOf } from "../keywords";
-import { allEffects } from "../layers";
+import { allEffects, getMight } from "../layers";
 import { canonicalPayment } from "../payment";
 import { payCost } from "../runes";
 import {
@@ -213,6 +213,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "becameEmpowered":
       return [event.card];
     case "stunned":
+    case "mightChanged":
       return [event.unit];
     case "unitKilled":
       return [event.unit];
@@ -292,6 +293,8 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
     case "countersChanged":
     case "becameEmpowered":
       return event.by;
+    case "mightChanged":
+      return after.cards[event.unit]?.controller ?? null;
     case "cardHidden":
       return event.seat;
     case "hiddenRemoved":
@@ -581,6 +584,10 @@ function triggersOn(
     if (trigger.counterChange === "added" && !(event.added > 0)) return null;
     if (trigger.counterChange === "removed" && !(event.added < 0)) return null;
     if (trigger.counterChange === "spent" && !(event.added < 0 && event.spent)) return null;
+  }
+  if (trigger.mightAtLeast !== undefined) {
+    if (event.kind !== "mightChanged") return null;
+    if (!(event.from < trigger.mightAtLeast && event.to >= trigger.mightAtLeast)) return null;
   }
   if (trigger.ability !== undefined) {
     if (event.kind !== "runeActivated" || event.ability !== trigger.ability) return null;
@@ -1036,6 +1043,43 @@ function enqueueMatches(
   }
 }
 
+/** Whether any definition can trigger on a Might change ("When my Might becomes N"). */
+function watchesMightChanges(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(watchesMightChanges);
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (record.event === "mightChanged" || "mightAtLeast" in record) return true;
+  return Object.values(record).some(watchesMightChanges);
+}
+
+/**
+ * Synthetic `mightChanged` events for units on the board in both `before` and
+ * `after` whose Effective Might changed. New units did not "become" a Might:
+ * they do not trigger threshold abilities on entering (conservative reading).
+ */
+function mightChangedEvents(
+  before: GameState,
+  after: GameState,
+  defs: CardDefinitionMap,
+  providers: EngineRules["effectProviders"],
+): GameEvent[] {
+  const events: GameEvent[] = [];
+  const isUnitLocation = (where: CardLocation | null): boolean =>
+    where?.zone === "base" || where?.zone === "battlefield";
+  for (const id of (Object.keys(after.cards) as CardInstanceId[]).sort()) {
+    const instance = after.cards[id]!;
+    const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
+    if (def?.type !== "unit" || !Object.hasOwn(before.cards, id)) continue;
+    if (!isUnitLocation(locateCard(before, id)) || !isUnitLocation(locateCard(after, id))) {
+      continue;
+    }
+    const from = getMight(before, defs, id, providers);
+    const to = getMight(after, defs, id, providers);
+    if (from !== to) events.push({ kind: "mightChanged", unit: id, from, to });
+  }
+  return events;
+}
+
 /**
  * Queue what triggers on `events` in `GameState.pendingTriggers` and record
  * the uses of limited abilities (386.3). Returns how many triggered.
@@ -1046,13 +1090,28 @@ export function queueTriggers(
   before: GameState | undefined,
   ctx: Pick<ChainContext, "defs" | "rules">,
 ): number {
-  if (events.length === 0 || draft.status.kind !== "playing") {
+  if (draft.status.kind !== "playing") {
     settleFreshDelayed(draft);
     return 0;
   }
 
   // The collection only reads the state: a plain snapshot spares a proxy trap per field (#126).
-  const found = collectTriggers(readable(draft) as GameState, events, ctx.defs, {
+  const state = readable(draft) as GameState;
+  const mightEvents =
+    before !== undefined && watchesMightChanges(ctx.defs)
+      ? mightChangedEvents(before, state, ctx.defs, ctx.rules.effectProviders)
+      : [];
+  const allEvents =
+    mightEvents.length === 0
+      ? events
+      : events.length === 0
+        ? mightEvents
+        : [...events, ...mightEvents];
+  if (allEvents.length === 0) {
+    settleFreshDelayed(draft);
+    return 0;
+  }
+  const found = collectTriggers(state, allEvents, ctx.defs, {
     ...(before === undefined ? {} : { before }),
     rules: ctx.rules,
   });

@@ -500,6 +500,11 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.by;
         text = `${card(event.unit, "a unit")} was stunned`;
         break;
+      case "mightChanged":
+        minor = true;
+        seat = context.view.cards[event.unit]?.controller ?? null;
+        text = `${card(event.unit, "a unit")}'s Might changed from ${event.from} to ${event.to}`;
+        break;
       case "countersChanged": {
         seat = event.by;
         const target = card(event.card, "a card");
