@@ -97,6 +97,8 @@ export interface ObjectFilter {
   /** "Energy cost less than the controller's points" (or the given player's). */
   readonly costBelowPoints?: Whose;
   readonly exhausted?: boolean;
+  /** 828: whether the object is Empowered (`false`: not Empowered). */
+  readonly empowered?: boolean;
   /** A unit with damage marked on it (`damaged: false`: none), 142.4. */
   readonly damaged?: boolean;
   /** 420.4.a: `true` only tokens, `false` cards (not tokens). */

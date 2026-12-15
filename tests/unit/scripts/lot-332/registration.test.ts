@@ -29,10 +29,10 @@ const LOT = [
   "Field Musicians",
   "Hand Hammer",
   "Helm of Suppression",
+  "Ambessa - Matriarch of War",
+  "Aurok General",
+  "Renekton - Brute",
 ];
-
-/** Cards blocked by engine gaps (issue #430). */
-const EXCLUDED = ["Ambessa - Matriarch of War", "Aurok General", "Renekton - Brute"];
 
 describe("VEN/body+order+calm+mind lot 2 (#332): registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -49,13 +49,6 @@ describe("VEN/body+order+calm+mind lot 2 (#332): registry and rules support", ()
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards blocked by engine gaps out until the engine issue is done", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

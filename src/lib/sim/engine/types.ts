@@ -1344,6 +1344,17 @@ export type GameEvent =
   | { readonly kind: "becameEmpowered"; readonly card: CardInstanceId; readonly by: Seat }
   | { readonly kind: "stunned"; readonly unit: CardInstanceId; readonly by: Seat }
   /**
+   * A unit's Might changed between two steps (`from` → `to`); used by threshold
+   * triggers ("When my Might becomes 10 or more"). Synthesized by the engine
+   * when matching triggers; not stored in the log.
+   */
+  | {
+      readonly kind: "mightChanged";
+      readonly unit: CardInstanceId;
+      readonly from: number;
+      readonly to: number;
+    }
+  /**
    * 741–749: counters of type `counter` were placed on `card` (`added` > 0) or
    * left it (`added` < 0); `spent` when they were spent (745). A Buff is the
    * `buff` counter (427, 701).

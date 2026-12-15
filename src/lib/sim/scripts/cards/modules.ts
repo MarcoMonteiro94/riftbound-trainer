@@ -571,6 +571,9 @@ import { FORSAKEN_BACCAI } from "./forsaken-baccai";
 import { OASIS_RAIDER } from "./oasis-raider";
 import { SHADOW_ASSASSIN } from "./shadow-assassin";
 import { ZED_MASTER_OF_SHADOWS } from "./zed-master-of-shadows";
+import { AMBESSA_MATRIARCH_OF_WAR } from "./ambessa-matriarch-of-war";
+import { AUROK_GENERAL } from "./aurok-general";
+import { RENEKTON_BRUTE } from "./renekton-brute";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1105,6 +1108,9 @@ export const CARD_SCRIPT_MODULES = [
   OASIS_RAIDER,
   SHADOW_ASSASSIN,
   ZED_MASTER_OF_SHADOWS,
+  AMBESSA_MATRIARCH_OF_WAR,
+  AUROK_GENERAL,
+  RENEKTON_BRUTE,
   JAYCE_HAMMER_IN_HAND,
   LEGION_MARAUDER,
   ONSLAUGHT,

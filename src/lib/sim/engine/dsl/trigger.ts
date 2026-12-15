@@ -67,6 +67,11 @@ export interface TriggerCondition {
   readonly counter?: string;
   readonly counterChange?: "added" | "removed" | "spent";
   /**
+   * `mightChanged` only: the unit's Might rose from below this value to at
+   * least it ("When my Might becomes 10 or more").
+   */
+  readonly mightAtLeast?: number;
+  /**
    * `runeActivated` only: the rune's Add ability (`"exhaust"` or `"recycle"`).
    */
   readonly ability?: RuneAbility;

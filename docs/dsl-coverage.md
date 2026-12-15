@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 285             | 285           |
+| unit        | 468   | 287             | 287           |
 | gear        | 107   | 81              | 81            |
 | spell       | 233   | 139             | 139           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 34              | 34            |
-| legend      | 49    | 26              | 26            |
+| legend      | 49    | 27              | 27            |
 
 ## Registered steps
 
@@ -134,7 +134,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Altar of Memories                    | gear        | —                                       | —                    | No     | —          |
 | Altar to Unity                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Amateur Recital                      | battlefield | —                                       | —                    | Yes    | Pass       |
-| Ambessa - Matriarch of War           | legend      | —                                       | —                    | No     | —          |
+| Ambessa - Matriarch of War           | legend      | —                                       | —                    | Yes    | Pass       |
 | Ambessa - Respected and Feared       | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Ambessa - The Wolf                   | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Ancient Henge                        | gear        | —                                       | —                    | No     | —          |
@@ -161,7 +161,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Assembly Rig                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Astral Heron                         | unit        | —                                       | —                    | No     | —          |
 | Atakhan                              | unit        | Ganking                                 | —                    | No     | —          |
-| Aurok General                        | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Aurok General                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Ava Achiever                         | unit        | —                                       | —                    | No     | —          |
 | Azir - Ascendant                     | unit        | —                                       | —                    | No     | —          |
 | Azir - Emperor of the Sands          | legend      | —                                       | —                    | No     | —          |
@@ -736,7 +736,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Renata Glasc - Chem-Baroness         | legend      | —                                       | —                    | No     | —          |
 | Renata Glasc - Industrialist         | unit        | —                                       | —                    | Yes    | Pass       |
 | Renata Glasc - Mastermind            | unit        | —                                       | —                    | Yes    | Pass       |
-| Renekton - Brute                     | unit        | Empowered                               | —                    | No     | —          |
+| Renekton - Brute                     | unit        | Empowered                               | —                    | Yes    | Pass       |
 | Renekton - Butcher of the Sands      | legend      | —                                       | —                    | No     | —          |
 | Renekton - Rage Fueled               | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Rengar - Pouncing                    | unit        | Reaction, Assault 2                     | —                    | Yes    | Pass       |
