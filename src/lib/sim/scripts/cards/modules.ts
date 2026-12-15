@@ -549,6 +549,19 @@ import { SHEN_EYE_OF_TWILIGHT } from "./shen-eye-of-twilight";
 import { FIELD_MUSICIANS } from "./field-musicians";
 import { HAND_HAMMER } from "./hand-hammer";
 import { HELM_OF_SUPPRESSION } from "./helm-of-suppression";
+import { NASUS_ASCENDED } from "./nasus-ascended";
+import { RESONATING_STRIKE } from "./resonating-strike";
+import { SERENE_ASCETIC } from "./serene-ascetic";
+import { STEEL_PAWS } from "./steel-paws";
+import { SIPHONING_STRIKE } from "./siphoning-strike";
+import { APPLIED_RESEARCHERS } from "./applied-researchers";
+import { APPRENTICE_MAGE } from "./apprentice-mage";
+import { BOTTLED_CONSTELLATION } from "./bottled-constellation";
+import { CLAIRVOYANCE } from "./clairvoyance";
+import { CLOUD_DRAKE } from "./cloud-drake";
+import { COVERT_INFORMANT } from "./covert-informant";
+import { DREDGE_UP } from "./dredge-up";
+import { HEXTECH_FORMULA } from "./hextech-formula";
 
 import { ABANDONED_HALL } from "./abandoned-hall";
 import { RIPPERS_BAY } from "./rippers-bay";
@@ -1113,4 +1126,17 @@ export const CARD_SCRIPT_MODULES = [
   FIELD_MUSICIANS,
   HAND_HAMMER,
   HELM_OF_SUPPRESSION,
+  NASUS_ASCENDED,
+  RESONATING_STRIKE,
+  SERENE_ASCETIC,
+  STEEL_PAWS,
+  SIPHONING_STRIKE,
+  APPLIED_RESEARCHERS,
+  APPRENTICE_MAGE,
+  BOTTLED_CONSTELLATION,
+  CLAIRVOYANCE,
+  CLOUD_DRAKE,
+  COVERT_INFORMANT,
+  DREDGE_UP,
+  HEXTECH_FORMULA,
 ];
