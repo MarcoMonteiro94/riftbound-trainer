@@ -942,7 +942,9 @@ function hasOptionalChoicesForPlay(
   rules: EngineRules,
 ): boolean {
   const providers = rules.effectProviders;
-  if (origin === "hand") return hasOptionalChoices(draft as GameState, defs, cardId, providers);
+  if (origin === "hand" && hasOptionalChoices(draft as GameState, defs, cardId, providers)) {
+    return true;
+  }
   const payload = playCardPayload(def, origin, facedown, source);
   let found = false;
   produce(current(draft) as GameState, (copy) => {

@@ -61,6 +61,8 @@ export interface EvalContext {
   readonly eventPlayer?: Seat;
   /** The attacker of the Combat a `combatTie` event names, read by `attacker`. */
   readonly eventAttacker?: Seat;
+  /** The Location kind an `enterBoard` event enters, read by `playedTo` in a replacement filter. */
+  readonly playedTo?: "base" | "battlefield";
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
   readonly paidAdditional?: readonly string[];
   /**
@@ -275,6 +277,9 @@ function abilityMatches(
     filter.battlefieldStatus !== undefined ||
     filter.domain !== undefined ||
     filter.inCombat !== undefined ||
+    filter.inShowdown !== undefined ||
+    filter.occupiedByUnits !== undefined ||
+    filter.playedTo !== undefined ||
     filter.attached !== undefined ||
     filter.attacking !== undefined ||
     filter.role !== undefined ||
@@ -416,6 +421,23 @@ export function matchesFilter(
     const inCombat = state.showdown?.combat?.designations[objectId] !== undefined;
     if (inCombat !== filter.inCombat) return false;
   }
+  if (filter.inShowdown !== undefined) {
+    const at =
+      where?.zone === "battlefieldCard"
+        ? { kind: "battlefield" as const, id: state.battlefields[where.battlefield]!.card }
+        : locationOf(state, objectId);
+    const inShowdown =
+      state.showdown !== null && at?.kind === "battlefield" && at.id === state.showdown.battlefield;
+    if (inShowdown !== filter.inShowdown) return false;
+  }
+  if (filter.occupiedByUnits !== undefined) {
+    if (where?.zone !== "battlefieldCard") return false;
+    const wanted =
+      filter.occupiedByUnits === "friendly" ? ctx.controller : opponentOf(ctx.controller);
+    const field = state.battlefields[where.battlefield]!;
+    if (!field.units.some((id) => state.cards[id]?.controller === wanted)) return false;
+  }
+  if (filter.playedTo !== undefined && ctx.playedTo !== filter.playedTo) return false;
   if (filter.attacking !== undefined) {
     const attacking = state.showdown?.combat?.designations[objectId] === "attacker";
     if (attacking !== filter.attacking) return false;

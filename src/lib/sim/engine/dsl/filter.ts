@@ -67,6 +67,8 @@ export interface ObjectFilter {
   readonly domain?: Domain;
   /** In a Combat (a designation of the ongoing Combat, 466.2.c). */
   readonly inCombat?: boolean;
+  /** At the battlefield of the ongoing Showdown (343), Combat or not ("while I'm in a showdown"). */
+  readonly inShowdown?: boolean;
   /** 466.2.c.3: designated Attacker in the ongoing Combat ("it's attacking"). */
   readonly attacking?: boolean;
   /** 466.2.c.3: the designation in the ongoing Combat ("an attacking unit", "a defending unit"). */
@@ -92,6 +94,10 @@ export interface ObjectFilter {
   readonly token?: boolean;
   /** For battlefields only (170.11). */
   readonly battlefieldStatus?: BattlefieldStatus;
+  /** For battlefields only: at least one unit controlled by `friendly` or `enemy` is there. */
+  readonly occupiedByUnits?: "friendly" | "enemy";
+  /** Replacement only: the kind of Location a permanent enters when played ("played to a battlefield"). */
+  readonly playedTo?: "base" | "battlefield";
   /** Attached to a unit (`true`) or detached (`false`), 718. */
   readonly attached?: boolean;
   /** For battlefields only: Conquered this turn by the filter's player (471.1). */

@@ -99,6 +99,19 @@ export function playSourceOf(
     if (baseCost !== undefined) return { zone, via: "flow", baseCost };
   }
 
+  // #412: a permission its own effect granted while it was on the Chain, kept
+  // by the new object it becomes in that zone (Death from Below).
+  const own = state.cards[cardId]?.grantedPlayFrom;
+  if (own !== undefined && own.zone === zone) {
+    return {
+      zone,
+      via: "permission",
+      ...(own.baseCost === undefined
+        ? {}
+        : { baseCost: { energy: own.baseCost.energy, power: [...own.baseCost.power] } }),
+    };
+  }
+
   const granted = (effects ?? activeEffects(state, defs, providers)).some(
     ({ op, target }) =>
       op.kind === "permission" &&
