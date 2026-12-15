@@ -16,6 +16,8 @@
  */
 
 import { assertPriority, turnState } from "./chain";
+import { activeEffects, definitionsMayHavePassiveOp } from "./dsl/passives";
+import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
 import { playTiming } from "./play";
 import { activatePayWith } from "./rune-abilities";
@@ -23,10 +25,39 @@ import { payCost } from "./runes";
 import { isIllegalIntentError } from "./errors";
 import type { Reducer } from "./reducers";
 import { locateCard, moveCard } from "./zones";
-import type { Cost, GameState } from "./types";
+import type { CardDefinitionMap, CardInstanceId, ContinuousEffect, Cost, GameState } from "./types";
 
 /** 811.1.a: the price of hiding a card, [A]. */
 export const HIDE_COST: Cost = Object.freeze({ energy: 0, power: Object.freeze(["A" as const]) });
+
+/**
+ * How many Hidden cards `battlefield` may hold: 1 (107.3.b), plus any
+ * `hideLimit` effects on it ("You may hide an additional card here", Bandle
+ * Tree).
+ */
+export function facedownLimitOf(
+  state: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+  battlefield: CardInstanceId,
+  effects?: readonly ContinuousEffect[],
+): number {
+  if (
+    effects === undefined &&
+    !definitionsMayHavePassiveOp(defs, "hideLimit") &&
+    !state.effects.some((effect) => effect.op.kind === "hideLimit") &&
+    state.delayed.length === 0
+  ) {
+    return 1;
+  }
+  let limit = 1;
+  for (const effect of effects ?? activeEffects(state, defs, providers)) {
+    if (effect.op.kind === "hideLimit" && effect.target === battlefield) {
+      limit += effect.op.amount;
+    }
+  }
+  return limit;
+}
 
 /**
  * 811.1.a, 422: the Turn Player hides a Hidden card from their hand or
@@ -70,8 +101,15 @@ export const hide: Reducer<"hide"> = (draft, intent, { defs, rules, reject }) =>
   if (bf.controller !== seat) {
     return reject("invalid_location", `${seat} does not control ${named}`);
   }
-  if (bf.facedown !== null) {
-    return reject("invalid_location", `${named} already has a facedown card`);
+  const hiddenCount = (bf.facedown === null ? 0 : 1) + (bf.facedownExtra?.length ?? 0);
+  const limit = facedownLimitOf(state, defs, rules.effectProviders, bf.card);
+  if (hiddenCount >= limit) {
+    return reject(
+      "invalid_location",
+      limit === 1
+        ? `${named} already has a facedown card`
+        : `${named} already has all its facedown cards`,
+    );
   }
   assertPriority(state, seat, reject);
 
@@ -86,7 +124,12 @@ export const hide: Reducer<"hide"> = (draft, intent, { defs, rules, reject }) =>
   if (isIllegalIntentError(paid)) return reject(paid.code, paid.message);
   draft.runePools[seat] = paid;
 
-  moveCard(draft, intent.cardId, { zone: "facedown", battlefield: index }, { controller: seat });
+  moveCard(
+    draft,
+    intent.cardId,
+    { zone: "facedown", battlefield: index },
+    { controller: seat, allowExtraFacedown: limit > 1 },
+  );
   events.push({ kind: "cardHidden", seat, battlefield: bf.card });
   return events;
 };

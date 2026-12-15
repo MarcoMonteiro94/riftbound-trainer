@@ -22,6 +22,7 @@ import type { Ability } from "./dsl/ability";
 import { KEYWORD_IDS, type KeywordId, type KeywordInstance } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
 import { collectEffects, effectsOn, type EffectProvider } from "./layers";
+import { hiddenOnTurnOf } from "./zones";
 import type {
   CardDefinitionMap,
   CardInstanceId,
@@ -155,8 +156,8 @@ export function isPlayableHidden(
   keywords: readonly KeywordInstance[],
 ): boolean {
   if (!keywords.some((keyword) => keyword.id === "hidden")) return false;
-  const bf = state.battlefields.find((candidate) => candidate.facedown === id);
-  return bf !== undefined && bf.hiddenOnTurn !== undefined && bf.hiddenOnTurn < state.turn.number;
+  const hiddenOnTurn = hiddenOnTurnOf(state, id);
+  return hiddenOnTurn !== undefined && hiddenOnTurn < state.turn.number;
 }
 
 /**

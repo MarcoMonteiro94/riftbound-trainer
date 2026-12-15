@@ -221,6 +221,7 @@ export const scriptReplacementKind: ReplacementKind = {
     }
     if (event.kind !== "enterBoard") return [event];
     let entry = event;
+    let addedBattlefield: typeof event.addedBattlefield;
     for (const step of ability.replaceWith) {
       if (step.kind !== "modifyEntry") continue;
       const battlefield = entryDestination(state, step.destination, {
@@ -230,12 +231,14 @@ export const scriptReplacementKind: ReplacementKind = {
         controller: effect.controller!,
         bindings: bindingsOf(event, effect),
       });
+      if (step.addBattlefield !== undefined) addedBattlefield = step.addBattlefield;
       entry = {
         ...entry,
         exhausted: step.exhausted ?? entry.exhausted,
         location: battlefield ? { kind: "battlefield", id: battlefield } : entry.location,
       };
     }
+    if (addedBattlefield !== undefined) entry = { ...entry, addedBattlefield };
     return [entry];
   },
 };

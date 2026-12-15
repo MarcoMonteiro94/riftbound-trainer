@@ -16,6 +16,7 @@ import {
   KEYWORD_STEP_HANDLERS,
   BOARD_STEP_HANDLERS,
   TURN_STEP_HANDLERS,
+  GAME_STEP_HANDLERS,
   DELAYED_STEP_HANDLERS,
   STATUS_STEP_HANDLERS,
   TARGET_STEP_HANDLERS,
@@ -151,6 +152,7 @@ describe("the executor's rules", () => {
       ...Object.keys(TOKEN_STEP_HANDLERS),
       ...Object.keys(BOARD_STEP_HANDLERS),
       ...Object.keys(TURN_STEP_HANDLERS),
+      ...Object.keys(GAME_STEP_HANDLERS),
     ]);
     expect(Object.hasOwn(DEFAULT_RULES.stepHandlers, "testCounter")).toBe(false);
   });

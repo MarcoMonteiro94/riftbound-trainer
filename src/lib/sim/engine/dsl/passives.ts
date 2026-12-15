@@ -51,12 +51,45 @@ import {
 } from "../types";
 import { locateCard, type CardLocation } from "../zones";
 import { attachedAbilities } from "./equipment";
-import type { AbilityZone, PassiveAbility } from "./ability";
+import type { Ability, AbilityZone, PassiveAbility } from "./ability";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { EffectSpec } from "./effect";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
 import { delayedEvalContext } from "./delayed";
 import { buffProvider } from "./steps/status";
+
+/** Whether `ability` (or a keyword ability it grants) has a passive effect `kind`. */
+function abilityHasPassiveOp(ability: Ability, kind: string): boolean {
+  if (
+    ability.keywords?.some(
+      (keyword) => keyword.ability && abilityHasPassiveOp(keyword.ability, kind),
+    )
+  ) {
+    return true;
+  }
+  if (ability.kind !== "passive") return false;
+  return ability.effects.some(
+    (effect) =>
+      effect.op.kind === kind ||
+      (effect.op.kind === "grantAbility" && abilityHasPassiveOp(effect.op.ability, kind)),
+  );
+}
+
+/**
+ * Whether any definition in `defs` mentions a passive effect operation `kind`.
+ * A pure fast guard for hot engine reads so they can skip deriving every
+ * passive when no card can carry the op; false positives only cost the full
+ * read.
+ */
+export function definitionsMayHavePassiveOp(defs: CardDefinitionMap, kind: string): boolean {
+  return Object.values(defs).some(
+    (def) =>
+      def.abilities?.some((ability) => abilityHasPassiveOp(ability, kind)) === true ||
+      def.keywords?.some(
+        (keyword) => keyword.ability !== undefined && abilityHasPassiveOp(keyword.ability, kind),
+      ) === true,
+  );
+}
 
 /** The timestamp of an object of the setup: older than any given one. */
 const SETUP_TIMESTAMP = -1;

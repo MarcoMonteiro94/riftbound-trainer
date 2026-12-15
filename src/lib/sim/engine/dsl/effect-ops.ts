@@ -4,7 +4,7 @@
  * adds. Kept in their own file so merging with #24 only touches this one.
  */
 
-import type { CardType } from "../types";
+import type { CardType, GameEvent } from "../types";
 import type { Ability } from "./ability";
 import type { FixedAmount } from "./amount";
 import type { CostExpr } from "./cost";
@@ -165,7 +165,31 @@ export type EffectOp =
    * Phase" (Sandstone Chimera). It affects a player: the cap on the runes they
    * channel in their Channel Phase; the turn walk reads the most restrictive.
    */
-  | { readonly kind: "channelLimit"; readonly amount: number };
+  | { readonly kind: "channelLimit"; readonly amount: number }
+  /**
+   * "Your hold effects for holding here trigger an additional time": each
+   * matching triggered ability of the affected player triggers `amount` extra
+   * times. `at: "here"` and `method` narrow it to the battlefields and Score
+   * methods the source applies to (Blue Sentinel).
+   */
+  | {
+      readonly kind: "additionalTrigger";
+      readonly event: GameEvent["kind"];
+      readonly method?: "conquer" | "hold";
+      readonly at?: "here";
+      readonly amount?: number;
+    }
+  /** How many extra cards may be hidden at the battlefield (`amount` each, 107.3.b). */
+  | { readonly kind: "hideLimit"; readonly amount: number }
+  /** Skip the affected player's Draw Phase (315.4, 414). */
+  | { readonly kind: "skipPhase"; readonly phase: "draw" }
+  /**
+   * A card that would go from anywhere other than the owner's Main Deck to
+   * the affected player's Trash is Banished instead (Endless Riches).
+   */
+  | { readonly kind: "replaceTrash" }
+  /** Increase the points needed to win the game by `amount` (194–196). */
+  | { readonly kind: "victoryScore"; readonly amount: number };
 
 /** The actions a `restriction` op can prohibit (see `EffectOp`). */
 export const RESTRICTION_ACTIONS = [

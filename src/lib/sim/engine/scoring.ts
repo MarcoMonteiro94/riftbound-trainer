@@ -18,7 +18,7 @@ import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
-import { gainPoints } from "./points";
+import { gainPoints, victoryScoreOf } from "./points";
 import { hasRestriction } from "./restrictions";
 import type {
   BattlefieldState,
@@ -99,7 +99,9 @@ export function score(
   if (method === "conquer") draft.conqueredThisTurn[seat].push(battlefield);
   ctx.events.push({ kind: "scored", seat, battlefield, method });
 
-  const finalPoint = draft.players[seat].points >= draft.victoryScore - 1;
+  const finalPoint =
+    draft.players[seat].points >=
+    victoryScoreOf(draft as GameState, ctx.defs, ctx.rules.effectProviders) - 1;
   const scoredEvery = draft.battlefields.every((bf) => scored.includes(bf.card));
   if (method === "conquer" && finalPoint && !scoredEvery) {
     ctx.events.push({ kind: "finalPointDenied", seat, battlefield });

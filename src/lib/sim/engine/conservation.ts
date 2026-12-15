@@ -45,7 +45,13 @@ export function assertConservation(state: GameState): void {
     visit(bf.card, `battlefields[${index}]`);
     for (const id of bf.units) visit(id, `battlefields[${index}].units`);
     for (const id of bf.gear) visit(id, `battlefields[${index}].gear`);
+    if (bf.replacedCard !== undefined) {
+      visit(bf.replacedCard, `battlefields[${index}].replacedCard`);
+    }
     if (bf.facedown !== null) visit(bf.facedown, `battlefields[${index}].facedown`);
+    for (const id of bf.facedownExtra ?? []) {
+      visit(id, `battlefields[${index}].facedownExtra`);
+    }
   });
   state.chain.items.forEach((item, index) => {
     // A card item's card sits in the chain zone; an ability's source stays where it is.

@@ -49,7 +49,8 @@ import { activeEffects, worksInZone } from "./dsl/passives";
 import { activatedAbilitiesOf, baseCostOptions } from "./dsl/activated";
 import { ambushLocations, validPlayLocations } from "./locations";
 import { locationOf } from "./query";
-import { locateCard } from "./zones";
+import { facedownCardsOf, locateCard } from "./zones";
+import { facedownLimitOf } from "./hide";
 import {
   type CardDefinition,
   type CardDefinitionMap,
@@ -180,7 +181,7 @@ function priorityCandidates(
   let effects: ContinuousEffect[] | undefined;
   // 811.1.b: a Hidden card in a Facedown Zone of a battlefield the seat controls is played from there.
   const facedown = state.battlefields.flatMap((bf) =>
-    bf.facedown !== null && state.cards[bf.facedown]?.controller === seat ? [bf.facedown] : [],
+    facedownCardsOf(bf).filter((id) => state.cards[id]?.controller === seat),
   );
   // 420.1.a: the Trash and the Banishment too, for the cards Flow or a permission lets be played from there.
   const outside = [...zones.trash, ...zones.banishment];
@@ -250,7 +251,15 @@ function priorityCandidates(
     }
   }
 
-  candidates.push(...hideCandidates(state, seat, defs, rules));
+  candidates.push(
+    ...hideCandidates(
+      state,
+      seat,
+      defs,
+      rules,
+      (effects ??= activeEffects(state, defs, rules.effectProviders)),
+    ),
+  );
   candidates.push(...activateAbilityCandidates(state, seat, defs, rules));
 
   for (const rune of runesOf(state, seat, defs)) {
@@ -272,9 +281,15 @@ function hideCandidates(
   seat: Seat,
   defs: CardDefinitionMap,
   rules: EngineRules,
+  effects: readonly ContinuousEffect[],
 ): IntentInput[] {
   if (state.turn.turnPlayer !== seat || state.chain.items.length > 0) return [];
-  const targets = state.battlefields.filter((bf) => bf.controller === seat && bf.facedown === null);
+  const targets = state.battlefields.filter(
+    (bf) =>
+      bf.controller === seat &&
+      facedownCardsOf(bf).length <
+        facedownLimitOf(state, defs, rules.effectProviders, bf.card, effects),
+  );
   if (targets.length === 0) return [];
   const payWith = canonicalPayment(state, seat, HIDE_COST, defs);
   if (payWith === null) return [];

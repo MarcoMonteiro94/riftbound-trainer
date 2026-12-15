@@ -78,6 +78,7 @@ import {
   type Seat,
 } from "../types";
 import { readable } from "../readable";
+import { trashZoneFor } from "../trash";
 import { locateCard, locatorOf, moveCard, type CardLocation } from "../zones";
 import { locationOf } from "../query";
 import type { TriggeredAbility } from "./ability";
@@ -105,7 +106,13 @@ import {
   TRIGGERED_KEYWORDS,
 } from "./keyword-triggers";
 import { delayedEvalContext, delayedTriggers, removeDelayed, settleFreshDelayed } from "./delayed";
-import { abilityUseKey, abilityUses, isInactive, markAbilityUsed } from "./passives";
+import {
+  abilityUseKey,
+  abilityUses,
+  definitionsMayHavePassiveOp,
+  isInactive,
+  markAbilityUsed,
+} from "./passives";
 import { pushCarriedTrigger } from "./reflexive";
 
 /** The `payload.type` of an ability item (`play.ts`'s `PLAY_ABILITY`). */
@@ -744,6 +751,43 @@ function triggersOn(
   return concerned;
 }
 
+/**
+ * How many extra times an ability of `controller` triggers on `event`
+ * (383.3.e, 386): the sum of the `additionalTrigger` effects in play for it
+ * (Blue Sentinel's "your hold effects for holding here trigger an additional
+ * time"). `at: "here"` limits it to the event's battlefield being the
+ * effect's source's Location.
+ */
+function additionalTriggerCount(
+  state: GameState,
+  effects: readonly ContinuousEffect[],
+  locate: Locate,
+  controller: Seat,
+  event: GameEvent,
+  named: CardInstanceId | null,
+): number {
+  let total = 0;
+  for (const effect of effects) {
+    if (effect.op.kind !== "additionalTrigger" || effect.target !== controller) continue;
+    const op = effect.op;
+    if (op.event !== event.kind) continue;
+    if (op.method !== undefined && (event.kind !== "scored" || event.method !== op.method)) {
+      continue;
+    }
+    if (op.at === "here") {
+      if (named === null) continue;
+      const where = locate(state, effect.sourceId);
+      const at =
+        where?.zone === "battlefield" || where?.zone === "battlefieldCard"
+          ? state.battlefields[where.battlefield]?.card
+          : undefined;
+      if (at !== named) continue;
+    }
+    total += op.amount ?? 1;
+  }
+  return total;
+}
+
 /** Whether a step program names `eventPlayer` in one of its values. */
 function readsEventPlayer(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(readsEventPlayer);
@@ -879,6 +923,10 @@ export function collectTriggers(
   // The continuous effects of a state are derived once per state, and the keywords of an object
   // once per state, not once per event and source: both are pure reads of a state that is not
   // changed during the collection.
+  const mayHaveAdditionalTriggers =
+    definitionsMayHavePassiveOp(defs, "additionalTrigger") ||
+    after.effects.some((effect) => effect.op.kind === "additionalTrigger") ||
+    after.delayed.length > 0;
   const memo = new Map<
     GameState,
     { effects?: ContinuousEffect[]; keywords: Map<CardInstanceId, readonly KeywordInstance[]> }
@@ -1045,41 +1093,54 @@ export function collectTriggers(
           }
           continue;
         }
-        if (ability.limit !== undefined) {
-          const key = abilityUseKey(source.id, ability.id, limitSeat);
-          counted.set(key, (counted.get(key) ?? 0) + 1);
+        const extra =
+          !mayHaveAdditionalTriggers || event.kind === "cardsDrawn" || event.kind === "cleanup"
+            ? 0
+            : additionalTriggerCount(state, effectsFor(state), locate, controller, event, named);
+        const occurrences = 1 + extra;
+        for (let occurrence = 0; occurrence < occurrences; occurrence += 1) {
+          if (
+            occurrence > 0 &&
+            !withinLimit(ability, source, controller, state, counted, limitSeat)
+          ) {
+            break;
+          }
+          if (ability.limit !== undefined) {
+            const key = abilityUseKey(source.id, ability.id, limitSeat);
+            counted.set(key, (counted.get(key) ?? 0) + 1);
+          }
+          const play = playBindings(state, source.playedAs, sourceKeywords);
+          const bindings =
+            subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
+              ? play.bindings
+              : { ...(play.bindings ?? {}), [TRIGGER_SUBJECT_BINDING]: subjects };
+          if (batchKey !== null && occurrence === 0) batches.set(batchKey, found.length);
+          // 124: a unit killed by the event is a new object in the Trash; its
+          // trigger reads the card there ("banish me", "recycle me").
+          const sourceId =
+            event.kind === "unitKilled" &&
+            source.id === event.unit &&
+            ability.linkSource !== undefined
+              ? event.trashId
+              : source.id;
+          found.push({
+            controller,
+            sourceId,
+            defId: instance.defId,
+            abilityId: ability.id,
+            ...(printed.includes(ability) ? {} : { ability }),
+            ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
+            ...(bindings === undefined ? {} : { bindings }),
+            ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
+            ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
+            ...(named === null ? {} : { eventBattlefield: named }),
+            ...((ability.actor === "eventPlayer" || readsEventPlayer(ability.effect)) &&
+            actor !== null
+              ? { eventPlayer: actor }
+              : {}),
+            ...(limitSeat === undefined ? {} : { limitSeat }),
+          });
         }
-        const play = playBindings(state, source.playedAs, sourceKeywords);
-        const bindings =
-          subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
-            ? play.bindings
-            : { ...(play.bindings ?? {}), [TRIGGER_SUBJECT_BINDING]: subjects };
-        if (batchKey !== null) batches.set(batchKey, found.length);
-        // 124: a unit killed by the event is a new object in the Trash; its
-        // trigger reads the card there ("banish me", "recycle me").
-        const sourceId =
-          event.kind === "unitKilled" &&
-          source.id === event.unit &&
-          ability.linkSource !== undefined
-            ? event.trashId
-            : source.id;
-        found.push({
-          controller,
-          sourceId,
-          defId: instance.defId,
-          abilityId: ability.id,
-          ...(printed.includes(ability) ? {} : { ability }),
-          ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
-          ...(bindings === undefined ? {} : { bindings }),
-          ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
-          ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
-          ...(named === null ? {} : { eventBattlefield: named }),
-          ...((ability.actor === "eventPlayer" || readsEventPlayer(ability.effect)) &&
-          actor !== null
-            ? { eventPlayer: actor }
-            : {}),
-          ...(limitSeat === undefined ? {} : { limitSeat }),
-        });
       }
     }
     // 391.2, 393: the Delayed Triggers, whether or not their source is still there.
@@ -1634,11 +1695,12 @@ function payTriggerCost(
     if (chosen.length < discard.count) {
       throw new InternalEngineError("A trigger cost discards without its chosen cards");
     }
+    const zone = trashZoneFor(draft as GameState, ctx.defs, ctx.rules.effectProviders, actor);
     const cards = chosen.slice(0, discard.count).map((id) => {
       if (!draft.players[actor].hand.includes(id)) {
         throw new InternalEngineError(`Cost discard ${id} is not in ${actor}'s hand`);
       }
-      return moveCard(draft, id, { zone: "trash", seat: actor });
+      return moveCard(draft, id, { zone, seat: actor });
     });
     ctx.events.push({ kind: "discarded", seat: actor, cards, random: false });
   }

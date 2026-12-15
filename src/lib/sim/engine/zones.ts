@@ -13,6 +13,7 @@ import { markCleanup } from "./cleanup";
 import { endAttachedEffects } from "./copies";
 import { ConservationError } from "./errors";
 import type {
+  BattlefieldState,
   CardInstance,
   CardInstanceId,
   ChainItemId,
@@ -141,12 +142,30 @@ export function locateCard(state: GameState, id: CardInstanceId): CardLocation |
     if (bf.card === id) return { zone: "battlefieldCard", battlefield };
     if (bf.units.includes(id)) return { zone: "battlefield", battlefield, slot: "units" };
     if (bf.gear.includes(id)) return { zone: "battlefield", battlefield, slot: "gear" };
-    if (bf.facedown === id) return { zone: "facedown", battlefield };
+    if (bf.facedown === id || bf.facedownExtra?.includes(id))
+      return { zone: "facedown", battlefield };
   }
   if (state.chain.items.some((item) => item.kind === "card" && item.sourceId === id)) {
     return { zone: "chain" };
   }
   return null;
+}
+
+/** The cards in the Facedown Zone of `bf`, primary first (107.3.b, Bandle Tree). */
+export function facedownCardsOf(
+  bf: Pick<BattlefieldState, "facedown" | "facedownExtra">,
+): CardInstanceId[] {
+  const extra = bf.facedownExtra ?? [];
+  return bf.facedown === null ? [...extra] : [bf.facedown, ...extra];
+}
+
+/** The turn `id` was put into its Facedown Zone, or undefined when it is not hidden. */
+export function hiddenOnTurnOf(state: GameState, id: CardInstanceId): number | undefined {
+  for (const bf of state.battlefields) {
+    if (bf.facedown === id) return bf.hiddenOnTurn;
+    if (bf.facedownExtra?.includes(id)) return state.cards[id]?.hiddenOnTurn;
+  }
+  return undefined;
 }
 
 /**
@@ -177,6 +196,7 @@ export function locatorOf(state: GameState): (id: CardInstanceId) => CardLocatio
       for (const id of bf.units) put(id, { zone: "battlefield", battlefield, slot: "units" });
       for (const id of bf.gear) put(id, { zone: "battlefield", battlefield, slot: "gear" });
       if (bf.facedown !== null) put(bf.facedown, { zone: "facedown", battlefield });
+      for (const id of bf.facedownExtra ?? []) put(id, { zone: "facedown", battlefield });
     }
     for (const item of state.chain.items) {
       if (item.kind === "card" && item.sourceId !== undefined)
@@ -244,6 +264,8 @@ export interface MoveOptions {
   readonly events?: GameEvent[];
   /** Observe arrival before a token ceases to exist (186.1). */
   readonly onArrival?: (id: CardInstanceId) => void;
+  /** A battlefield with room for more than one Hidden card (Bandle Tree). */
+  readonly allowExtraFacedown?: boolean;
 }
 
 /** Replace the Chain id `from` with `to` in the bound objects of a pending trigger. */
@@ -336,7 +358,12 @@ export function moveCard(
   if (to.zone === "battlefield" || to.zone === "facedown") {
     const bf = draft.battlefields[to.battlefield];
     if (!bf) throw new ConservationError(`moveCard: no battlefield ${to.battlefield}`);
-    if (to.zone === "facedown" && bf.facedown !== null && bf.facedown !== id) {
+    if (
+      to.zone === "facedown" &&
+      bf.facedown !== null &&
+      bf.facedown !== id &&
+      options.allowExtraFacedown !== true
+    ) {
       throw new ConservationError(
         `moveCard: facedown zone of battlefield ${to.battlefield} is occupied`,
       );
@@ -373,8 +400,24 @@ export function moveCard(
     removeFrom(draft.battlefields[from.battlefield]![from.slot], id);
   } else if (from.zone === "facedown") {
     const bf = draft.battlefields[from.battlefield]!;
-    bf.facedown = null;
-    delete bf.hiddenOnTurn;
+    if (bf.facedown === id) {
+      const extra = [...(bf.facedownExtra ?? [])];
+      const next = extra.shift();
+      if (next === undefined) {
+        bf.facedown = null;
+        delete bf.facedownExtra;
+        delete bf.hiddenOnTurn;
+      } else {
+        bf.facedown = next;
+        if (extra.length > 0) bf.facedownExtra = extra;
+        else delete bf.facedownExtra;
+        bf.hiddenOnTurn = draft.cards[next]?.hiddenOnTurn;
+      }
+    } else if (bf.facedownExtra !== undefined) {
+      const extra = bf.facedownExtra.filter((candidate) => candidate !== id);
+      if (extra.length > 0) bf.facedownExtra = extra;
+      else delete bf.facedownExtra;
+    }
   } else {
     removeFrom(draft.players[from.seat][from.zone], id);
   }
@@ -394,6 +437,9 @@ export function moveCard(
       controller,
       exhausted: false,
       ...(instance.token ? { token: true as const } : {}),
+      ...(instance.chosenChampion || from.zone === "championZone"
+        ? { chosenChampion: true as const }
+        : {}),
       damage: 0,
       damageBy: {},
       lastDamage: null,
@@ -472,11 +518,18 @@ export function moveCard(
     case "battlefield":
       draft.battlefields[to.battlefield]![to.slot].push(movedId);
       break;
-    case "facedown":
-      draft.battlefields[to.battlefield]!.facedown = movedId;
-      // 811.1.b: it can be played from the next turn on.
-      draft.battlefields[to.battlefield]!.hiddenOnTurn = draft.turn.number;
+    case "facedown": {
+      const bf = draft.battlefields[to.battlefield]!;
+      if (bf.facedown === null) {
+        bf.facedown = movedId;
+        // 811.1.b: it can be played from the next turn on.
+        bf.hiddenOnTurn = draft.turn.number;
+      } else {
+        bf.facedownExtra = [...(bf.facedownExtra ?? []), movedId];
+      }
+      draft.cards[movedId]!.hiddenOnTurn = draft.turn.number;
       break;
+    }
     case "mainDeck":
     case "runeDeck":
       if (to.position === "top") draft.players[to.seat][to.zone].unshift(movedId);

@@ -140,6 +140,8 @@ export interface ObjectFilter {
   readonly playOrigin?: PlayOrigin;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */
   readonly self?: boolean;
+  /** 112: the deck's Chosen Champion (Hallowed Tomb). */
+  readonly chosenChampion?: boolean;
   /** One of the objects a previous step bound. */
   readonly in?: BoundRef;
   /**

@@ -165,7 +165,7 @@ describe("smoke: bot play until victory (323.1, 474, 487)", () => {
       expect(hashState(replayed)).toBe(hashState(state));
       return hashState(state);
     });
-    expect(hashes).toEqual(["9e7273770dfcc830", "30ee71bf8dce75a3", "2752c320e23648b2"]);
+    expect(hashes).toEqual(["2260cbeed8d8a642", "45b3c413516a8e0b", "d875c0a4bf2d3bba"]);
   });
 });
 
