@@ -205,6 +205,7 @@ export function createGame(
     // 343.2: the match starts in a Neutral State; nothing is Staged or Scored.
     showdown: null,
     scoredThisTurn: { p1: [], p2: [] },
+    conqueredThisTurn: { p1: [], p2: [] },
     finalizedThisTurn: { p1: [], p2: [] },
     unitDeathsThisTurn: { p1: 0, p2: 0 },
     replacements: [],

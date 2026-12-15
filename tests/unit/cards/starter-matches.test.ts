@@ -14,9 +14,9 @@ import {
 
 // Recorded with match seeds 1–3 and the separate bot seed 0xb07.
 const PINNED: Readonly<Record<number, string>> = {
-  1: "0f7e4191e78d82d8",
-  2: "e118c28c10502e18",
-  3: "d2486aa930e26ee9",
+  1: "44d07dcc95ee4f96",
+  2: "02ee919ad102f002",
+  3: "a77442fe89de4aaf",
 };
 
 describe("starter matches: Annie × Garen with the real cards (#106)", () => {

@@ -27,8 +27,8 @@ const LOT = [
   "Skyfall of Areion",
 ];
 
-/** Cartas do lote que dependem de lacunas de engine (#391). */
-const EXCLUDED = ["Perched Grimwyrm", "Rek'Sai - Breacher", "Rengar - Pouncing", "Sudden Storm"];
+/** Cartas do lote cujas lacunas de engine foram fechadas na #391. */
+const LATER = ["Perched Grimwyrm", "Rek'Sai - Breacher", "Rengar - Pouncing", "Sudden Storm"];
 
 describe("lot #319: registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -48,10 +48,10 @@ describe("lot #319: registry and rules support", () => {
     }
   });
 
-  it("leaves the cards blocked by engine gaps out of the lot", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+  it("includes the cards unlocked by #391", () => {
+    for (const name of LATER) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 

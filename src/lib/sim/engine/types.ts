@@ -403,6 +403,9 @@ export interface ChainItem {
 /** How a card was played from outside the hand (`ChainItem.playedVia`). */
 export type PlayedVia = "flow" | "permission";
 
+/** The zone a card was played from (`ChainItem.payload.playedFrom`). */
+export type PlayOrigin = "hand" | "championZone" | "facedown" | "trash" | "banishment";
+
 /** 346.1: the ways an item gets on the chain that do not pass Focus when it closes. */
 export type ChainItemOrigin = "triggered" | "add";
 
@@ -848,6 +851,11 @@ export interface GameState {
    * per battlefield per turn per player (472). Public.
    */
   readonly scoredThisTurn: Readonly<Record<Seat, readonly CardInstanceId[]>>;
+  /**
+   * The battlefields (their card ids) each player Conquered this turn: a Score
+   * by Conquer, not by Hold (471.1, 472). Public, emptied when a turn starts.
+   */
+  readonly conqueredThisTurn: Readonly<Record<Seat, readonly CardInstanceId[]>>;
   /**
    * The cards each player Finalized on the chain this turn (329, 812.1.c), by
    * their current id: `moveCard` follows a card through its new ids (124), so

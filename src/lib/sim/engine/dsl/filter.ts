@@ -30,6 +30,7 @@ export const FILTER_ZONES = [
   "banishment",
   "championZone",
   "facedown",
+  "chain",
 ] as const;
 
 export type FilterZone = (typeof FILTER_ZONES)[number];
@@ -60,6 +61,8 @@ export interface ObjectFilter {
   readonly domain?: Domain;
   /** In a Combat (a designation of the ongoing Combat, 466.2.c). */
   readonly inCombat?: boolean;
+  /** 466.2.c.3: designated Attacker in the ongoing Combat ("it's attacking"). */
+  readonly attacking?: boolean;
   readonly keyword?: KeywordId;
   readonly might?: NumberComparison;
   /** 708: a unit with Might 5 or more (710 on the board, 711 its printed Might elsewhere). */
@@ -77,6 +80,13 @@ export interface ObjectFilter {
   readonly battlefieldStatus?: BattlefieldStatus;
   /** Attached to a unit (`true`) or detached (`false`), 718. */
   readonly attached?: boolean;
+  /** For battlefields only: Conquered this turn by the filter's player (471.1). */
+  readonly conqueredThisTurn?: boolean;
+  /**
+   * For a card on the chain: whether it was played from a player's hand
+   * (`true`) or from anywhere else (`false`). Matches nothing outside the chain.
+   */
+  readonly playedFromHand?: boolean;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */
   readonly self?: boolean;
   /** One of the objects a previous step bound. */

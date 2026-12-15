@@ -96,6 +96,7 @@ export function score(
   const scored = draft.scoredThisTurn[seat];
   if (scored.includes(battlefield)) return;
   scored.push(battlefield);
+  if (method === "conquer") draft.conqueredThisTurn[seat].push(battlefield);
   ctx.events.push({ kind: "scored", seat, battlefield, method });
 
   const finalPoint = draft.players[seat].points >= draft.victoryScore - 1;

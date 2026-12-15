@@ -1,3 +1,7 @@
+import { PERCHED_GRIMWYRM } from "./perched-grimwyrm";
+import { REKSAI_BREACHER } from "./reksai-breacher";
+import { RENGAR_POUNCING } from "./rengar-pouncing";
+import { SUDDEN_STORM } from "./sudden-storm";
 import { BASIC_RUNE_SCRIPTS } from "./basic-runes";
 import { BRAZEN_BUCCANEER } from "./brazen-buccaneer";
 import { CALL_TO_GLORY } from "./call-to-glory";
@@ -588,4 +592,8 @@ export const CARD_SCRIPT_MODULES = [
   WINDSINGER,
   JAE_MEDARDA,
   SPIRIT_WHEEL,
+  PERCHED_GRIMWYRM,
+  REKSAI_BREACHER,
+  RENGAR_POUNCING,
+  SUDDEN_STORM,
 ];

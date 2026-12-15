@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 145             | 145           |
+| unit        | 468   | 148             | 148           |
 | gear        | 107   | 38              | 38            |
-| spell       | 233   | 77              | 77            |
+| spell       | 233   | 78              | 78            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 16              | 16            |
 | legend      | 49    | 16              | 16            |
@@ -664,7 +664,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Patched Porobot                      | unit        | —                                       | —                    | No     | —          |
 | Peak Guardian                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Pendulum Blade                       | gear        | Equip                                   | —                    | No     | —          |
-| Perched Grimwyrm                     | unit        | —                                       | —                    | No     | —          |
+| Perched Grimwyrm                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Perfect Execution                    | spell       | Flow                                    | —                    | No     | —          |
 | Petal Pixie                          | unit        | —                                       | —                    | No     | —          |
 | Petricite Monument                   | gear        | Temporary                               | —                    | No     | —          |
@@ -724,7 +724,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Recurve Bow                          | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Red Brambleback                      | unit        | Accelerate                              | —                    | No     | —          |
 | Reinforce                            | spell       | —                                       | —                    | No     | —          |
-| Rek'Sai - Breacher                   | unit        | Accelerate, Assault                     | —                    | No     | —          |
+| Rek'Sai - Breacher                   | unit        | Accelerate, Assault                     | —                    | Yes    | Pass       |
 | Rek'Sai - Swarm Queen                | unit        | —                                       | —                    | No     | —          |
 | Rek'sai - Void Burrower              | legend      | —                                       | —                    | No     | —          |
 | Relentless Pursuit                   | spell       | Action                                  | —                    | No     | —          |
@@ -736,7 +736,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Renekton - Brute                     | unit        | Empowered                               | —                    | No     | —          |
 | Renekton - Butcher of the Sands      | legend      | —                                       | —                    | No     | —          |
 | Renekton - Rage Fueled               | unit        | Accelerate                              | —                    | No     | —          |
-| Rengar - Pouncing                    | unit        | Reaction, Assault 2                     | —                    | No     | —          |
+| Rengar - Pouncing                    | unit        | Reaction, Assault 2                     | —                    | Yes    | Pass       |
 | Rengar - Pridestalker                | legend      | —                                       | —                    | No     | —          |
 | Rengar - Trophy Hunter               | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Rengar - Unseen                      | unit        | Accelerate, Assault 2, Deflect, Ganking | —                    | No     | —          |
@@ -883,7 +883,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Stormclaw Ursine                     | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Strike Down                          | spell       | —                                       | —                    | No     | —          |
 | Stupefy                              | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Sudden Storm                         | spell       | Hidden, Action                          | —                    | No     | —          |
+| Sudden Storm                         | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Sumpworks Map                        | gear        | Reaction, Temporary                     | —                    | No     | —          |
 | Sun Disc                             | gear        | —                                       | —                    | Yes    | Pass       |
 | Sunken Temple                        | battlefield | —                                       | —                    | No     | —          |

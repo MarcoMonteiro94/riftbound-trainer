@@ -21,7 +21,7 @@
  *   banishment (108.6.e) and the Legend Zone. The Showdown State is public
  *   too: `showdown` (battlefield, kind, Focus, passes, the Combat with its
  *   Attacker, Defender and unit designations), each battlefield's `staged`
- *   marks and `scoredThisTurn`. They name only board cards, so the walk below
+ *   marks, `scoredThisTurn` and `conqueredThisTurn`. They name only board cards, so the walk below
  *   keeps them as they are. `finalizedThisTurn` is public too and never names
  *   a hidden card (`moveCard` turns it to `null`). Non-script replacements and continuous effects
  *   are public too; a `sourceId` naming a hidden

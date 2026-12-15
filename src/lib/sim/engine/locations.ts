@@ -78,15 +78,20 @@ export function ambushLocations(
   return found;
 }
 
-/** As Locations que uma permissão (355.2.b) concede a `seat` para esta carta. */
-function permittedLocations(
-  state: GameState,
+/** Um `permission` ativo sobre `cardId`, com a Location que ele concede. */
+interface PermissionEffect {
+  readonly sourceId: CardInstanceId;
+  readonly op: Extract<ContinuousEffect["op"], { kind: "permission" }>;
+}
+
+/** As permissões que valem para `seat` jogar `cardId` (355.2.b). */
+function permissionEffects(
   seat: Seat,
   cardId: CardInstanceId,
   def: CardDefinition,
   effects: readonly ContinuousEffect[],
-): Location[] {
-  const result: Location[] = [];
+): PermissionEffect[] {
+  const result: PermissionEffect[] = [];
   for (const effect of effects) {
     const { op } = effect;
     if (op.kind !== "permission" || op.toLocation === undefined) continue;
@@ -94,30 +99,78 @@ function permittedLocations(
     // Jogar de outra zona é outra permissão (fora do escopo): só a mão.
     if (op.fromZone !== undefined && op.fromZone !== "hand") continue;
     if (op.types !== undefined && !op.types.includes(def.type)) continue;
-    // 170.11.c: "an open battlefield" is read now, when the Location is chosen and again at step 5.
-    // "An occupied enemy battlefield" is controlled by the opponent and has a unit there.
-    const open = (id: CardInstanceId) => {
-      if (op.openOnly === true && !isOpen(state, id)) return false;
-      const bf = state.battlefields.find((candidate) => candidate.card === id);
-      if (bf === undefined) return false;
-      if (op.occupiedBy !== undefined) {
-        const wanted = op.occupiedBy === "friendly" ? seat : opponentOf(seat);
-        if (bf.controller !== wanted || bf.units.length === 0) return false;
-      }
-      if (op.occupiedByUnits !== undefined) {
-        const wanted = op.occupiedByUnits === "friendly" ? seat : opponentOf(seat);
-        if (!bf.units.some((unit) => state.cards[unit]?.controller === wanted)) return false;
-      }
-      return true;
-    };
-    if (op.toLocation === "base") result.push({ kind: "base", seat });
-    else if (op.toLocation === "battlefield") {
-      result.push(...battlefields(state, (index) => open(state.battlefields[index]!.card)));
-    } else {
-      const here = locationOf(state, effect.sourceId);
-      if (here?.kind === "battlefield" && open(here.id)) result.push(here);
-      else if (here?.kind === "base" && here.seat === seat) result.push(here);
-    }
+    result.push({ sourceId: effect.sourceId, op });
+  }
+  return result;
+}
+
+/**
+ * Whether the battlefield `id` satisfies the restriction of `op`: open
+ * (170.11.c), occupied by the wanted controller (170.11.b), occupied by units
+ * of the wanted controller (`occupiedByUnits`), conquered this turn (471.1)
+ * or the battlefield of the ongoing Combat where `seat` attacks (466.2.c.1).
+ * Read when the Location is chosen and again at step 5.
+ */
+function allowsBattlefield(
+  state: GameState,
+  seat: Seat,
+  op: PermissionEffect["op"],
+  id: CardInstanceId,
+): boolean {
+  if (op.openOnly === true && !isOpen(state, id)) return false;
+  const bf = state.battlefields.find((candidate) => candidate.card === id);
+  if (bf === undefined) return false;
+  if (op.occupiedBy !== undefined) {
+    const wanted = op.occupiedBy === "friendly" ? seat : opponentOf(seat);
+    if (bf.controller !== wanted || bf.units.length === 0) return false;
+  }
+  if (op.occupiedByUnits !== undefined) {
+    const wanted = op.occupiedByUnits === "friendly" ? seat : opponentOf(seat);
+    if (!bf.units.some((unit) => state.cards[unit]?.controller === wanted)) return false;
+  }
+  if (op.conqueredThisTurn === true && !state.conqueredThisTurn[seat].includes(id)) {
+    return false;
+  }
+  if (op.attackingBattlefield === true) {
+    const showdown = state.showdown;
+    if (showdown?.combat === null || showdown?.combat === undefined) return false;
+    if (showdown.combat.attacker !== seat || showdown.battlefield !== id) return false;
+  }
+  return true;
+}
+
+/** As Locations que uma permissão (355.2.b) concede a `seat` para esta carta. */
+function permittedLocations(
+  state: GameState,
+  seat: Seat,
+  sourceId: CardInstanceId,
+  op: PermissionEffect["op"],
+): Location[] {
+  const result: Location[] = [];
+  if (op.toLocation === "base") result.push({ kind: "base", seat });
+  else if (op.toLocation === "battlefield") {
+    result.push(
+      ...battlefields(state, (index) =>
+        allowsBattlefield(state, seat, op, state.battlefields[index]!.card),
+      ),
+    );
+  } else {
+    const here = locationOf(state, sourceId);
+    if (here?.kind === "battlefield" && allowsBattlefield(state, seat, op, here.id)) {
+      result.push(here);
+    } else if (here?.kind === "base" && here.seat === seat) result.push(here);
+  }
+  return result;
+}
+
+function locationsOfPermissions(
+  state: GameState,
+  seat: Seat,
+  permissions: readonly PermissionEffect[],
+): Location[] {
+  const result: Location[] = [];
+  for (const { sourceId, op } of permissions) {
+    result.push(...permittedLocations(state, seat, sourceId, op));
   }
   return result;
 }
@@ -128,6 +181,7 @@ function permittedLocations(
  * Uma unidade: a Base, os battlefields que controla (355.2.a), os de Ambush
  * (822.1.b) e os das permissões (355.2.b). Um gear: a Base; com Deploy, todos
  * os battlefields e não a Base (830.1.b); as permissões somam. Um spell: nenhuma.
+ * Uma permissão `only` substitui as Locations padrão ("Play me only to …").
  */
 export function validPlayLocations(
   state: GameState,
@@ -141,18 +195,22 @@ export function validPlayLocations(
   if (def === undefined || (def.type !== "unit" && def.type !== "gear")) return [];
   // `effects`: os `activeEffects` já calculados (quem consulta várias cartas os reusa).
   effects ??= activeEffects(state, defs, providers);
+  const permissions = permissionEffects(seat, cardId, def, effects);
+  const exclusive = permissions.filter(({ op }) => op.only === true);
   const found: Location[] = [];
-  if (def.type === "unit") {
+  if (exclusive.length > 0) {
+    found.push(...locationsOfPermissions(state, seat, exclusive));
+  } else if (def.type === "unit") {
     found.push({ kind: "base", seat });
     found.push(...battlefields(state, (index) => state.battlefields[index]!.controller === seat));
     found.push(...ambushLocations(state, seat, cardId, defs, providers));
-    found.push(...permittedLocations(state, seat, cardId, def, effects));
+    found.push(...locationsOfPermissions(state, seat, permissions));
   } else {
     const deploy = hasKeyword(state, defs, cardId, "deploy", providers);
     if (deploy) found.push(...battlefields(state, () => true));
     else found.push({ kind: "base", seat });
     // 830.1.b: "Play this only to a battlefield", whatever else permits.
-    const permitted = permittedLocations(state, seat, cardId, def, effects);
+    const permitted = locationsOfPermissions(state, seat, permissions);
     found.push(...(deploy ? permitted.filter((loc) => loc.kind === "battlefield") : permitted));
   }
   // Sem repetição (822.2), Base primeiro, battlefields na ordem do tabuleiro.

@@ -35,7 +35,7 @@ import {
   type Location,
   type Seat,
 } from "../types";
-import { locateCard, type CardLocation } from "../zones";
+import { locateCard, playOriginOf, type CardLocation } from "../zones";
 import type { Amount, BoundRef, NumberComparison } from "./amount";
 import type { Condition, PlayerExpr, Whose } from "./condition";
 import type { FilterZone, ObjectFilter } from "./filter";
@@ -273,6 +273,9 @@ function abilityMatches(
     filter.domain !== undefined ||
     filter.inCombat !== undefined ||
     filter.attached !== undefined ||
+    filter.attacking !== undefined ||
+    filter.conqueredThisTurn !== undefined ||
+    filter.playedFromHand !== undefined ||
     filter.self === true
   ) {
     return false;
@@ -379,6 +382,20 @@ export function matchesFilter(
   if (filter.inCombat !== undefined) {
     const inCombat = state.showdown?.combat?.designations[objectId] !== undefined;
     if (inCombat !== filter.inCombat) return false;
+  }
+  if (filter.attacking !== undefined) {
+    const attacking = state.showdown?.combat?.designations[objectId] === "attacker";
+    if (attacking !== filter.attacking) return false;
+  }
+  if (filter.conqueredThisTurn !== undefined) {
+    if (where?.zone !== "battlefieldCard") return false;
+    const conquered = state.conqueredThisTurn[ctx.controller].includes(objectId);
+    if (conquered !== filter.conqueredThisTurn) return false;
+  }
+  if (filter.playedFromHand !== undefined) {
+    const origin = playOriginOf(state, objectId);
+    if (origin === null) return false;
+    if ((origin === "hand") !== filter.playedFromHand) return false;
   }
   // Printed, granted and removed keywords (801.3, layer 3).
   if (
