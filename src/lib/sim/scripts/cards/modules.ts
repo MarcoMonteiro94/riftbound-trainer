@@ -297,6 +297,22 @@ import { OVERZEALOUS_FAN } from "./overzealous-fan";
 import { WINDSINGER } from "./windsinger";
 import { JAE_MEDARDA } from "./jae-medarda";
 import { SPIRIT_WHEEL } from "./spirit-wheel";
+import { ON_THE_HUNT } from "./on-the-hunt";
+import { DEFIANT_DANCE } from "./defiant-dance";
+import { BUHRU_CAPTAIN } from "./buhru-captain";
+import { COMBAT_CHEF } from "./combat-chef";
+import { DAUNTLESS_VANGUARD } from "./dauntless-vanguard";
+import { DIREWING } from "./direwing";
+import { HEXDRINKER } from "./hexdrinker";
+import { LAURENT_BLADEKEEPER } from "./laurent-bladekeeper";
+import { PETRICITE_MONUMENT } from "./petricite-monument";
+import { PUNCH_FIRST } from "./punch-first";
+import { TRINITY_FORCE } from "./trinity-force";
+import { VETERAN_PORO } from "./veteran-poro";
+import { WARMOGS_ARMOR } from "./warmogs-armor";
+import { YORDLE_EXPLORER } from "./yordle-explorer";
+import { AZIR_SOVEREIGN } from "./azir-sovereign";
+import { BF_SWORD } from "./bf-sword";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -596,4 +612,20 @@ export const CARD_SCRIPT_MODULES = [
   REKSAI_BREACHER,
   RENGAR_POUNCING,
   SUDDEN_STORM,
+  ON_THE_HUNT,
+  DEFIANT_DANCE,
+  BUHRU_CAPTAIN,
+  COMBAT_CHEF,
+  DAUNTLESS_VANGUARD,
+  DIREWING,
+  HEXDRINKER,
+  LAURENT_BLADEKEEPER,
+  PETRICITE_MONUMENT,
+  PUNCH_FIRST,
+  TRINITY_FORCE,
+  VETERAN_PORO,
+  WARMOGS_ARMOR,
+  YORDLE_EXPLORER,
+  AZIR_SOVEREIGN,
+  BF_SWORD,
 ];
