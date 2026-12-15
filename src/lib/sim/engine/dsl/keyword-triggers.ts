@@ -47,6 +47,7 @@ import type { CardDefinitionMap, CardInstanceId, GameEvent, GameState } from "..
 import type { TriggeredAbility } from "./ability";
 import type { StepHandler } from "./interpreter";
 import type { KeywordId, KeywordInstance } from "./keyword";
+import { evaluateCondition, type EvalContext } from "./evaluate";
 import { isInactive } from "./passives";
 import { locationOf } from "../query";
 
@@ -144,7 +145,15 @@ function deriveOne(instance: KeywordInstance, id: string, total: number): Trigge
       return {
         ...ability,
         id,
-        trigger: { event: "unitKilled", filter: { self: true } },
+        trigger: {
+          event: "unitKilled",
+          filter: { self: true },
+          // "If I was [Mighty]" (383.2.c.3): the condition is read while the
+          // unit is still on the board, in the death hook below.
+          ...(ability.trigger.condition === undefined
+            ? {}
+            : { condition: ability.trigger.condition }),
+        },
       };
     }
     case "vision":
@@ -277,6 +286,16 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
   );
   const sourceLocation = locationOf(state, unit);
   for (const ability of abilities) {
+    if (ability.trigger.condition !== undefined) {
+      const evalCtx: EvalContext = {
+        defs: ctx.defs,
+        rules: ctx.rules,
+        source: unit,
+        controller: card.controller,
+        bindings: {},
+      };
+      if (!evaluateCondition(state, ability.trigger.condition, evalCtx)) continue;
+    }
     const id = `tr${draft.nextInstance}`;
     draft.nextInstance += 1;
     draft.pendingTriggers.push({

@@ -535,6 +535,10 @@ function triggersOn(
     if (trigger.counter !== undefined && event.counter !== trigger.counter) return null;
     if (trigger.counterChange === "added" && !(event.added > 0)) return null;
     if (trigger.counterChange === "removed" && !(event.added < 0)) return null;
+    if (trigger.counterChange === "spent" && !(event.added < 0 && event.spent)) return null;
+  }
+  if (trigger.ability !== undefined) {
+    if (event.kind !== "runeActivated" || event.ability !== trigger.ability) return null;
   }
   if (trigger.here === true && !happenedHere(event, source)) return null;
   if (trigger.fromHere === true) {
@@ -714,6 +718,8 @@ export function collectTriggers(
   const rules = options.rules ?? { effectProviders: [] };
   const found: TriggerMatch[] = [];
   const counted = new Map<string, number>();
+  /** "one or more": the index in `found` of a batch trigger already queued. */
+  const batches = new Map<string, number>();
   // The continuous effects of a state are derived once per state, and the keywords of an object
   // once per state, not once per event and source: both are pure reads of a state that is not
   // changed during the collection.
@@ -815,7 +821,14 @@ export function collectTriggers(
           continue;
         }
         const limitSeat = ability.limit?.perPlayer === true ? (actor ?? controller) : undefined;
-        if (!withinLimit(ability, source, controller, state, counted, limitSeat)) continue;
+        const batchKey = ability.trigger.batch === true ? `${source.id}:${ability.id}` : null;
+        const alreadyBatched = batchKey !== null && batches.has(batchKey);
+        if (
+          !alreadyBatched &&
+          !withinLimit(ability, source, controller, state, counted, limitSeat)
+        ) {
+          continue;
+        }
         const subjects = triggersOn(
           ability,
           source,
@@ -826,6 +839,18 @@ export function collectTriggers(
           lookBack,
         );
         if (subjects === null) continue;
+        if (alreadyBatched) {
+          // "one or more": the same batch trigger already fired; add the subjects for "it".
+          if (subjects.length > 0 && readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)) {
+            const previous = found[batches.get(batchKey!)!]!;
+            const prior = previous.bindings?.[TRIGGER_SUBJECT_BINDING] ?? [];
+            (previous as { bindings?: Record<string, readonly CardInstanceId[]> }).bindings = {
+              ...previous.bindings,
+              [TRIGGER_SUBJECT_BINDING]: [...prior, ...subjects],
+            };
+          }
+          continue;
+        }
         if (ability.limit !== undefined) {
           const key = abilityUseKey(source.id, ability.id, limitSeat);
           counted.set(key, (counted.get(key) ?? 0) + 1);
@@ -835,6 +860,7 @@ export function collectTriggers(
           subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
             ? play.bindings
             : { ...(play.bindings ?? {}), [TRIGGER_SUBJECT_BINDING]: subjects };
+        if (batchKey !== null) batches.set(batchKey, found.length);
         found.push({
           controller,
           sourceId: source.id,

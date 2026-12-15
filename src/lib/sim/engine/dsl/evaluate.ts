@@ -272,6 +272,7 @@ function abilityMatches(
     filter.battlefieldStatus !== undefined ||
     filter.domain !== undefined ||
     filter.inCombat !== undefined ||
+    filter.attached !== undefined ||
     filter.self === true
   ) {
     return false;
@@ -420,6 +421,9 @@ export function matchesFilter(
     if (!status) return false;
   }
 
+  if (filter.attached !== undefined && (instance.attachedTo !== undefined) !== filter.attached) {
+    return false;
+  }
   if (filter.self !== undefined && (objectId === ctx.source) !== filter.self) return false;
   if (filter.in !== undefined && !boundObjects(ctx, filter.in).includes(objectId)) return false;
   if (filter.not !== undefined && matchesFilter(state, objectId, filter.not, ctx, options)) {

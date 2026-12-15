@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 134             | 134           |
+| unit        | 468   | 138             | 138           |
 | gear        | 107   | 33              | 33            |
 | spell       | 233   | 74              | 74            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 16              | 16            |
-| legend      | 49    | 13              | 13            |
+| legend      | 49    | 16              | 16            |
 
 ## Registered steps
 
@@ -359,7 +359,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Facebreaker                          | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Factory Recall                       | spell       | Action                                  | —                    | No     | —          |
 | Fading Memories                      | spell       | —                                       | —                    | Yes    | Pass       |
-| Fae Dragon                           | unit        | —                                       | —                    | No     | —          |
+| Fae Dragon                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Fae Porter                           | unit        | —                                       | —                    | No     | —          |
 | Faithful Manufactor                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Fallen Feline                        | unit        | —                                       | —                    | No     | —          |
@@ -478,7 +478,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Insightful Investigator              | unit        | —                                       | —                    | No     | —          |
 | Invert Timelines                     | spell       | —                                       | —                    | No     | —          |
 | Inviolus Vox                         | unit        | —                                       | —                    | No     | —          |
-| Irelia - Blade Dancer                | legend      | —                                       | —                    | No     | —          |
+| Irelia - Blade Dancer                | legend      | —                                       | —                    | Yes    | Pass       |
 | Irelia - Fervent                     | unit        | Deflect                                 | —                    | No     | —          |
 | Irelia - Graceful                    | unit        | —                                       | —                    | No     | —          |
 | Iron Ballista                        | gear        | —                                       | —                    | Yes    | Pass       |
@@ -492,7 +492,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Jagged Cutlass                       | gear        | —                                       | —                    | No     | —          |
 | Janna - Savior                       | unit        | Reaction                                | —                    | No     | —          |
 | Jaull-Fish                           | unit        | Accelerate                              | —                    | No     | —          |
-| Jax - Grandmaster At Arms            | legend      | —                                       | —                    | No     | —          |
+| Jax - Grandmaster At Arms            | legend      | —                                       | —                    | Yes    | Pass       |
 | Jax - Unmatched                      | unit        | Deflect                                 | —                    | No     | —          |
 | Jax - Unrelenting                    | unit        | Weaponmaster                            | —                    | No     | —          |
 | Jayce - Brilliant Inventor           | unit        | —                                       | —                    | No     | —          |
@@ -556,7 +556,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lightning Rush                       | spell       | Flow                                    | —                    | No     | —          |
 | Lillia - Bashful Bloom               | legend      | —                                       | —                    | No     | —          |
 | Lillia - Fae Fawn                    | unit        | Accelerate                              | —                    | No     | —          |
-| Lillia - Protector of Dreams         | unit        | —                                       | —                    | No     | —          |
+| Lillia - Protector of Dreams         | unit        | —                                       | —                    | Yes    | Pass       |
 | Lilting Lullaby                      | spell       | Reaction                                | —                    | No     | —          |
 | Lonely Poro                          | unit        | Deathknell                              | —                    | No     | —          |
 | Long Sword                           | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
@@ -738,7 +738,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Renekton - Rage Fueled               | unit        | Accelerate                              | —                    | No     | —          |
 | Rengar - Pouncing                    | unit        | Reaction, Assault 2                     | —                    | No     | —          |
 | Rengar - Pridestalker                | legend      | —                                       | —                    | No     | —          |
-| Rengar - Trophy Hunter               | unit        | Ambush                                  | —                    | No     | —          |
+| Rengar - Trophy Hunter               | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Rengar - Unseen                      | unit        | Accelerate, Assault 2, Deflect, Ganking | —                    | No     | —          |
 | Repair Specialist                    | unit        | —                                       | —                    | No     | —          |
 | Repulse                              | spell       | Reaction                                | —                    | No     | —          |
@@ -829,7 +829,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Siphon Power                         | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Siphoning Strike                     | spell       | —                                       | —                    | No     | —          |
 | Sivir - Ambitious                    | unit        | Deflect 2                               | —                    | No     | —          |
-| Sivir - Battle Mistress              | legend      | —                                       | —                    | No     | —          |
+| Sivir - Battle Mistress              | legend      | —                                       | —                    | Yes    | Pass       |
 | Sivir - Mercenary                    | unit        | Accelerate                              | —                    | No     | —          |
 | Sky Cruiser                          | unit        | —                                       | —                    | No     | —          |
 | Sky Splitter                         | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -957,7 +957,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Undying Legion                       | unit        | Legion                                  | —                    | No     | —          |
 | Undying Loyalty                      | spell       | —                                       | —                    | No     | —          |
 | Unlicensed Armory                    | gear        | —                                       | —                    | No     | —          |
-| Unsung Hero                          | unit        | Deathknell                              | —                    | No     | —          |
+| Unsung Hero                          | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Unyielding Spirit                    | spell       | Reaction                                | —                    | No     | —          |
 | Up from the Deep                     | spell       | Flow                                    | —                    | No     | —          |
 | Upstage Comedy                       | spell       | Repeat                                  | —                    | Yes    | Pass       |

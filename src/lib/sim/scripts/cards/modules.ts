@@ -216,6 +216,13 @@ import { SOUL_SWORD } from "./soul-sword";
 import { STELLACORN_HERDER } from "./stellacorn-herder";
 import { YUUMI_MAGICAL_CAT } from "./yuumi-magical-cat";
 import { CLOTH_ARMOR } from "./cloth-armor";
+import { SIVIR_BATTLE_MISTRESS } from "./sivir-battle-mistress";
+import { IRELIA_BLADE_DANCER } from "./irelia-blade-dancer";
+import { FAE_DRAGON } from "./fae-dragon";
+import { JAX_GRANDMASTER_AT_ARMS } from "./jax-grandmaster-at-arms";
+import { UNSUNG_HERO } from "./unsung-hero";
+import { LILLIA_PROTECTOR_OF_DREAMS } from "./lillia-protector-of-dreams";
+import { RENGAR_TROPHY_HUNTER } from "./rengar-trophy-hunter";
 import { DOWNSTAGE_DRAMATICS } from "./downstage-dramatics";
 
 import { ZENITH_BLADE } from "./zenith-blade";
@@ -544,4 +551,11 @@ export const CARD_SCRIPT_MODULES = [
   HARPOON_SQUAD,
   RECKONERS_ARENA,
   THE_DREAMING_TREE,
+  SIVIR_BATTLE_MISTRESS,
+  IRELIA_BLADE_DANCER,
+  FAE_DRAGON,
+  JAX_GRANDMASTER_AT_ARMS,
+  UNSUNG_HERO,
+  LILLIA_PROTECTOR_OF_DREAMS,
+  RENGAR_TROPHY_HUNTER,
 ];

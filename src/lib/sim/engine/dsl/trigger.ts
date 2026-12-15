@@ -3,7 +3,7 @@
  * replaces (367): an engine event kind, plus who it must concern.
  */
 
-import type { GameEvent, GamePhase, TurnStep } from "../types";
+import type { GameEvent, GamePhase, RuneAbility, TurnStep } from "../types";
 import type { Condition, Whose } from "./condition";
 import type { ObjectFilter } from "./filter";
 
@@ -53,10 +53,20 @@ export interface TriggerCondition {
   readonly step?: TurnStep;
   /**
    * `countersChanged` only: the counter type ("buff", …) and whether counters
-   * were placed (`"added"`) or removed (`"removed"`).
+   * were placed (`"added"`), removed (`"removed"`) or spent (`"spent"`, 745).
    */
   readonly counter?: string;
-  readonly counterChange?: "added" | "removed";
+  readonly counterChange?: "added" | "removed" | "spent";
+  /**
+   * `runeActivated` only: the rune's Add ability (`"exhaust"` or `"recycle"`).
+   */
+  readonly ability?: RuneAbility;
+  /**
+   * "one or more": the ability triggers once for all the matching events of
+   * the same batch (one step/resolution), with every matching subject under
+   * the implicit "it" binding.
+   */
+  readonly batch?: true;
   /**
    * `unitMoved` only: the Destination must be a battlefield matching this
    * filter ("to a battlefield other than mine"; Bases never match).
