@@ -85,6 +85,7 @@ import { TRIGGER_SUBJECT_BINDING, type TriggerCondition } from "./trigger";
 import type { KeywordInstance } from "./keyword";
 import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
+import { grantedAbilitiesFrom } from "./granted";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
@@ -753,13 +754,17 @@ export function collectTriggers(
     if (of === undefined) locators.set(state, (of = locatorOf(state)));
     return of(id);
   };
+  const effectsFor = (state: GameState): ContinuousEffect[] => {
+    let ofState = memo.get(state);
+    if (ofState === undefined) memo.set(state, (ofState = { keywords: new Map() }));
+    return (ofState.effects ??= allEffects(state, defs, rules.effectProviders));
+  };
   const keywordsFor = (state: GameState, id: CardInstanceId): readonly KeywordInstance[] => {
     let ofState = memo.get(state);
     if (ofState === undefined) memo.set(state, (ofState = { keywords: new Map() }));
     let keywords = ofState.keywords.get(id);
     if (keywords === undefined) {
-      ofState.effects ??= allEffects(state, defs, rules.effectProviders);
-      keywords = keywordsOf(state, defs, id, rules.effectProviders, ofState.effects);
+      keywords = keywordsOf(state, defs, id, rules.effectProviders, effectsFor(state));
       ofState.keywords.set(id, keywords);
     }
     return keywords;
@@ -833,7 +838,17 @@ export function collectTriggers(
             (ability) => ability.kind === "triggered",
           )
         : [];
-      for (const ability of [...printed, ...derived, ...dependent, ...attached, ...equipment]) {
+      const granted = grantedAbilitiesFrom(effectsFor(source.state), source.id).filter(
+        (ability): ability is TriggeredAbility => ability.kind === "triggered",
+      );
+      for (const ability of [
+        ...printed,
+        ...derived,
+        ...dependent,
+        ...attached,
+        ...granted,
+        ...equipment,
+      ]) {
         if (source.playedAs !== undefined) {
           if (!isPlayEffect(ability)) continue;
         } else if (!worksAt(where, ability)) {

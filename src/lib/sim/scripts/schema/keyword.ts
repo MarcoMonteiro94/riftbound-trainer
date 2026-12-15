@@ -79,10 +79,11 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       { message: "[Accelerate] takes no value: its cost is {1}[C] (805.1.b)", path: ["value"] },
     )
     .refine(
-      // 820.1.d: "[Repeat] [Cost]": the Energy and Power of the additional cost.
+      // 820.1.d: "[Repeat] [Cost]": an additional cost of Energy/Power or objects.
       (keyword) =>
-        keyword.id !== "repeat" || (typeof keyword.value === "object" && isPoolCost(keyword.value)),
-      { message: "[Repeat] needs a cost of Energy and Power", path: ["value"] },
+        keyword.id !== "repeat" ||
+        (typeof keyword.value === "object" && isRepeatCost(keyword.value)),
+      { message: "[Repeat] needs an additional cost", path: ["value"] },
     )
     .refine((keyword) => (keyword.id === "showOff") === (keyword.showOff !== undefined), {
       message: "[Show Off] needs what it reveals or picks, and only it takes one",
@@ -90,10 +91,23 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
     }),
 );
 
-/** A cost made only of Energy and Power: what an additional cost of the pool is. */
-function isPoolCost(cost: CostExpr): boolean {
-  const { energy, power, ...rest } = cost;
-  void energy;
-  void power;
-  return Object.values(rest).every((part) => part === undefined);
+const REPEAT_COST_KEYS = [
+  "energy",
+  "power",
+  "spendXp",
+  "discard",
+  "kill",
+  "exhaust",
+  "recycle",
+  "returnToHand",
+  "spendBuff",
+] as const;
+
+/** A [Repeat] cost is a non-empty additional cost: Energy/Power, cards, objects, XP or buffs. */
+function isRepeatCost(cost: CostExpr): boolean {
+  const record = cost as Record<string, unknown>;
+  const keys = Object.keys(record).filter((key) => record[key] !== undefined);
+  return (
+    keys.length > 0 && keys.every((key) => (REPEAT_COST_KEYS as readonly string[]).includes(key))
+  );
 }

@@ -303,13 +303,19 @@ function derivePassives(
     const where = locateCard(state, id);
     if (where === null || where.zone === "facedown") continue;
 
+    // 190.2, 378.1: a battlefield's text belongs to whoever controls it; the
+    // card's own `controller` field is only its owner.
+    const controller =
+      where.zone === "battlefieldCard"
+        ? (state.battlefields[where.battlefield]!.controller ?? instance.controller)
+        : instance.controller;
     // The stored effects only, and the Buffs: see the module header (481.2).
     // `buffProvider` reads counters only, never a passive, so it cannot loop.
     const ctx: EvalContext = {
       defs,
       rules: { effectProviders: [buffProvider] },
       source: id,
-      controller: instance.controller,
+      controller,
       bindings: {},
     };
     for (const { ability, index } of passives) {

@@ -8,6 +8,7 @@ import { dynamicAmountSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
 import { keywordIdSchema, keywordInstanceSchema } from "./keyword";
 import { boundRefSchema } from "./primitives";
+import { abilitySchema } from "./ability";
 
 /** An Energy and Power cost of a cost modifier (`PoolCostExpr`). */
 const poolCostSchema = z.strictObject({
@@ -22,7 +23,8 @@ const discountAmountSchema = z.union([z.number().int().positive(), dynamicAmount
 const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
-    appliesTo: z.enum(["equip", "activated"]).optional(),
+    appliesTo: z.enum(["equip", "activated", "repeat"]).optional(),
+    firstPlayedThisTurn: objectFilterSchema.optional(),
     choosesSource: z.literal(true).optional(),
     sourceType: z.enum(["spell", "ability"]).optional(),
     discountByEquipTargetMight: z.literal(true).optional(),
@@ -55,6 +57,9 @@ const modifyCostSchema = z
   })
   .refine((op) => !op.discountByEquipTargetMight || op.appliesTo === "equip", {
     message: "The target's Might can discount only an Equip cost",
+  })
+  .refine((op) => op.firstPlayedThisTurn === undefined || op.appliesTo === undefined, {
+    message: "firstPlayedThisTurn applies to playing a card",
   });
 
 export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
@@ -68,6 +73,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     }),
     z.strictObject({ kind: z.literal("grantKeyword"), keyword: keywordInstanceSchema }),
     z.strictObject({ kind: z.literal("removeKeyword"), keyword: keywordIdSchema }),
+    z.strictObject({ kind: z.literal("grantAbility"), ability: z.lazy(() => abilitySchema) }),
     modifyCostSchema,
     z.strictObject({
       kind: z.literal("permission"),

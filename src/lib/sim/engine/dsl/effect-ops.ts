@@ -5,9 +5,10 @@
  */
 
 import type { CardType } from "../types";
+import type { Ability } from "./ability";
 import type { FixedAmount } from "./amount";
 import type { CostExpr } from "./cost";
-import type { FilterLocation } from "./filter";
+import type { FilterLocation, ObjectFilter } from "./filter";
 import type { KeywordInstance } from "./keyword";
 
 export type EffectOp =
@@ -26,6 +27,11 @@ export type EffectOp =
   /** Layer 3. */
   | { readonly kind: "grantKeyword"; readonly keyword: KeywordInstance }
   | { readonly kind: "removeKeyword"; readonly keyword: KeywordInstance["id"] }
+  /**
+   * 479.3: the target card gains the given Ability (an activated or triggered
+   * ability, granted by a passive such as a battlefield's).
+   */
+  | { readonly kind: "grantAbility"; readonly ability: Ability }
   /**
    * A change to the total cost of playing the object (356, `costs.ts`). Each
    * field is one modifier, applied in its step of 356:
@@ -181,9 +187,16 @@ export interface CostModifierFields {
   /**
    * By default a modifier applies to playing a card. `equip` applies to an
    * Equip ability (and through Weaponmaster); `activated` to any activated
-   * ability of the source or controller ("This ability costs [N] less").
+   * ability of the source or controller ("This ability costs [N] less");
+   * `repeat` to the additional cost of a card's [Repeat] (820.1.d) only.
    */
-  readonly appliesTo?: "equip" | "activated";
+  readonly appliesTo?: "equip" | "activated" | "repeat";
+  /**
+   * "The first friendly card of this kind played each turn": the modifier
+   * applies only to a card matching `filter` when no card matching it was
+   * finalized by the same player this turn yet.
+   */
+  readonly firstPlayedThisTurn?: ObjectFilter;
   /**
    * 355.9, 383.4.b: "…that choose me": applies only when the play chose the
    * modifier's source as a target. `sourceType` narrows it to spells or

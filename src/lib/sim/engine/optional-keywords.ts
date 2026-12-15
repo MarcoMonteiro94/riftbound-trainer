@@ -35,16 +35,25 @@
  */
 
 import type { Draft } from "immer";
-import type { ChainContext } from "./chain";
+import type { ChainContext, EngineRules } from "./chain";
 import { DELAYED_STEP_HANDLERS } from "./dsl/delayed";
 import type { CostExpr } from "./dsl/cost";
 import type { PoolCostExpr } from "./dsl/effect-ops";
 import { objectsMatching, type BoundValue, type EvalContext } from "./dsl/evaluate";
+import type { ObjectFilter } from "./dsl/filter";
 import type { ExecutorFrame, StepEnv } from "./dsl/interpreter";
 import { SHOW_OFF_BINDING, type KeywordId, type ShowOffSpec } from "./dsl/keyword";
 import type { CreateDelayedStep } from "./dsl/step";
+import {
+  OBJECT_COST_KINDS,
+  objectCostBinding,
+  objectCostOptions,
+  objectCostParts,
+  type CostObjectKind,
+  type ObjectCostPart,
+} from "./dsl/object-costs";
 import { frameOfItem } from "./dsl/targets";
-import { InternalEngineError } from "./errors";
+import { InternalEngineError, type Reject } from "./errors";
 import { totalCostOf, type ChooseHook } from "./finalize";
 import { keywordsOf } from "./keywords";
 import type { EffectProvider } from "./layers";
@@ -52,6 +61,7 @@ import { activeEffects } from "./dsl/passives";
 import { costEffectsFor } from "./costs";
 import { decisionPayment } from "./payment";
 import { perform } from "./replacement";
+import { canSpendXp } from "./dsl/steps/status";
 import {
   type CardDefinition,
   type CardDefinitionMap,
@@ -59,9 +69,11 @@ import {
   type ChainItem,
   type ContinuousEffect,
   type Cost,
+  type GameEvent,
   type GameState,
+  type Seat,
 } from "./types";
-import { locateCard } from "./zones";
+import { locateCard, moveCard } from "./zones";
 
 /** The keywords of this module. */
 export type OptionalKeywordId = Extract<KeywordId, "accelerate" | "repeat" | "showOff">;
@@ -77,7 +89,7 @@ export interface OptionalChoice {
   readonly choiceKey?: string;
   readonly keyword?: OptionalKeywordId;
   /** The additional cost it adds when taken (Accelerate, Repeat). */
-  readonly cost?: PoolCostExpr;
+  readonly cost?: CostExpr;
   /** What it picks when taken (Show Off). */
   readonly showOff?: ShowOffSpec;
 }
@@ -87,15 +99,15 @@ export function showOffBinding(index: number): string {
   return index === 0 ? SHOW_OFF_BINDING : `${SHOW_OFF_BINDING}${index + 1}`;
 }
 
-function poolCostOf(cost: CostExpr, keyword: string): PoolCostExpr {
-  const { energy, power, ...rest } = cost;
-  if (Object.values(rest).some((part) => part !== undefined)) {
-    throw new InternalEngineError(`[${keyword}] takes a cost of Energy and Power only`);
-  }
+function poolCostOf(cost: CostExpr): PoolCostExpr {
   return {
-    ...(energy === undefined ? {} : { energy }),
-    ...(power === undefined ? {} : { power }),
+    ...(cost.energy === undefined ? {} : { energy: cost.energy }),
+    ...(cost.power === undefined ? {} : { power: cost.power }),
   };
+}
+
+function hasPoolPart(cost: CostExpr): boolean {
+  return (cost.energy ?? 0) > 0 || (cost.power ?? []).length > 0;
 }
 
 /**
@@ -130,7 +142,7 @@ function keywordChoicesOf(
         out.push({
           id: `kw:repeat:${index}`,
           keyword: "repeat",
-          cost: poolCostOf(keyword.value, "repeat"),
+          cost: keyword.value as CostExpr,
         });
       }
     } else if (keyword.showOff !== undefined) {
@@ -183,7 +195,7 @@ export function keywordCostEffects(
   if (item.kind !== "card" || item.sourceId === undefined) return [];
   const source = item.sourceId;
   return keywordChoicesOf(state, defs, source, providers)
-    .filter((choice) => choice.cost !== undefined)
+    .filter((choice) => choice.cost !== undefined && hasPoolPart(choice.cost))
     .map((choice): ContinuousEffect => ({
       id: choice.id,
       timestamp: 0,
@@ -191,7 +203,10 @@ export function keywordCostEffects(
       target: source,
       layer: null,
       duration: "thisTurn",
-      op: { kind: "modifyCost", additional: { cost: choice.cost!, optional: true } },
+      op: {
+        kind: "modifyCost",
+        additional: { cost: poolCostOf(choice.cost!), optional: true },
+      },
     }));
 }
 
@@ -265,6 +280,236 @@ function satisfiable(
   return names.size >= spec.count;
 }
 
+/* ---------------------------------------------------------------- */
+/*  Non-pool parts of an optional keyword cost (820.1.d)            */
+/* ---------------------------------------------------------------- */
+
+type CostChoiceMap = Record<string, Record<string, CardInstanceId[]>>;
+
+function costChoiceMapOf(item: Pick<ChainItem, "payload">): CostChoiceMap {
+  const raw = item.payload.additionalChoices;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: CostChoiceMap = {};
+  for (const [id, parts] of Object.entries(raw as Record<string, unknown>)) {
+    if (parts === null || typeof parts !== "object" || Array.isArray(parts)) continue;
+    const byPart: Record<string, CardInstanceId[]> = {};
+    for (const [part, ids] of Object.entries(parts as Record<string, unknown>)) {
+      if (!Array.isArray(ids)) continue;
+      byPart[part] = ids
+        .filter((value): value is string => typeof value === "string")
+        .map((id) => id as CardInstanceId);
+    }
+    out[id] = byPart;
+  }
+  return out;
+}
+
+function chosenIdsOf(item: Pick<ChainItem, "payload">, id: string, kind: string): CardInstanceId[] {
+  return costChoiceMapOf(item)[id]?.[kind] ?? [];
+}
+
+interface KeywordCostPart {
+  readonly kind: "discard" | CostObjectKind;
+  readonly count: number;
+  readonly filter?: ObjectFilter;
+  readonly object?: ObjectCostPart;
+}
+
+function keywordCostParts(cost: CostExpr): KeywordCostPart[] {
+  const parts: KeywordCostPart[] = [];
+  if (cost.discard !== undefined) {
+    parts.push({ kind: "discard", count: cost.discard.count, filter: cost.discard.filter });
+  }
+  for (const part of objectCostParts(cost)) {
+    parts.push({ kind: part.kind, count: part.count, filter: part.filter, object: part });
+  }
+  return parts;
+}
+
+function partOptions(
+  state: GameState,
+  seat: Seat,
+  sourceId: CardInstanceId | undefined,
+  defs: CardDefinitionMap,
+  rules: Pick<EngineRules, "effectProviders"> | undefined,
+  part: KeywordCostPart,
+  exclude: ReadonlySet<CardInstanceId>,
+): CardInstanceId[] {
+  const ctx: EvalContext = {
+    defs,
+    rules: { effectProviders: rules?.effectProviders ?? [] },
+    source: sourceId ?? null,
+    controller: seat,
+    bindings: {},
+  };
+  if (part.kind === "discard") {
+    const filter =
+      part.filter === undefined
+        ? { zone: "hand" as const }
+        : { ...part.filter, zone: "hand" as const };
+    return objectsMatching(state, filter, ctx).filter(
+      (id) => state.players[seat].hand.includes(id) && !exclude.has(id),
+    );
+  }
+  const objectPart: ObjectCostPart = part.object ?? {
+    kind: part.kind as CostObjectKind,
+    count: part.count,
+    filter: part.filter ?? {},
+  };
+  return objectCostOptions(state, objectPart, seat, ctx).filter((id) => !exclude.has(id));
+}
+
+function canPayKeywordCost(
+  state: GameState,
+  seat: Seat,
+  sourceId: CardInstanceId | undefined,
+  defs: CardDefinitionMap,
+  rules: Pick<EngineRules, "effectProviders"> | undefined,
+  cost: CostExpr,
+): boolean {
+  const parts = keywordCostParts(cost);
+  if (parts.length === 0 && (cost.spendXp ?? 0) === 0) return true;
+  const used = new Set<CardInstanceId>();
+  for (const part of parts) {
+    const options = partOptions(state, seat, sourceId, defs, rules, part, used);
+    if (options.length < part.count) return false;
+    for (const id of options.slice(0, part.count)) used.add(id);
+  }
+  const xp = cost.spendXp ?? 0;
+  return xp === 0 || canSpendXp(state, seat, xp);
+}
+
+function selectKeywordCostParts(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  choiceId: string,
+  cost: CostExpr,
+  seat: Seat,
+  sourceId: CardInstanceId,
+  env: Parameters<ChooseHook>[2],
+  takenIds: readonly string[],
+): "done" | "waiting" {
+  const parts = keywordCostParts(cost);
+  if (parts.length === 0) return "done";
+  const { rules, choose } = env;
+  if (!rules || !choose) {
+    throw new InternalEngineError("chooseOptionalKeywords needs the rules and a chooser");
+  }
+  const state = draft as GameState;
+  const choices = costChoiceMapOf(item as ChainItem);
+  const used = new Set<CardInstanceId>();
+  // Two accepted Repeat costs cannot pay with the same card or object.
+  for (const taken of takenIds) {
+    for (const ids of Object.values(choices[taken] ?? {})) {
+      for (const id of ids) used.add(id);
+    }
+  }
+  const choice: Record<string, CardInstanceId[]> = { ...(choices[choiceId] ?? {}) };
+  for (const [index, part] of parts.entries()) {
+    const options = partOptions(state, seat, sourceId, env.defs, rules, part, used);
+    const chosen = choose(`optionalcost:${choiceId}:${part.kind}:${index}`, seat, {
+      kind: "chooseObjects",
+      options,
+      min: part.count,
+      max: part.count,
+    });
+    if (chosen === undefined) return "waiting";
+    const picked = (chosen as string[]).map((id) => id as CardInstanceId);
+    choice[part.kind] = picked;
+    for (const id of picked) used.add(id);
+    choices[choiceId] = choice;
+    item.payload = { ...item.payload, additionalChoices: { ...choices } };
+  }
+  return "done";
+}
+
+/**
+ * Step 4 (357.2): pays the non-pool parts of the optional keyword costs the
+ * play took (a [Repeat] paid with "Discard 1", a unit, XP…). The Energy and
+ * Power part is already in the total (`keywordCostEffects`).
+ */
+export function payOptionalKeywordCosts(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  seat: Seat,
+  env: { defs: CardDefinitionMap; rules: ChainContext["rules"] },
+  reject: Reject,
+): GameEvent[] {
+  if (item.kind !== "card" || item.sourceId === undefined) return [];
+  const paid = optionalCostsOf(item).filter((id) => id.startsWith("kw:repeat:"));
+  if (paid.length === 0) return [];
+  const state = draft as GameState;
+  const choices = keywordChoicesOf(state, env.defs, item.sourceId, env.rules.effectProviders);
+  const events: GameEvent[] = [];
+  for (const id of paid) {
+    const choice = choices.find((candidate) => candidate.id === id);
+    const cost = choice?.cost;
+    if (cost === undefined) continue;
+    if (cost.discard !== undefined) {
+      const ids = chosenIdsOf(item, id, "discard");
+      if (ids.length !== cost.discard.count) {
+        return reject("cannot_pay_cost", `The [Repeat] cost chose no cards to discard (203.3)`);
+      }
+      const moved: CardInstanceId[] = [];
+      for (const cardId of ids) {
+        if (!draft.players[seat].hand.includes(cardId)) {
+          return reject("cannot_pay_cost", `The card to discard is not in hand (203.3)`);
+        }
+        moved.push(moveCard(draft, cardId, { zone: "trash", seat }));
+      }
+      events.push({ kind: "discarded", seat, cards: moved, random: false });
+    }
+    const objectParts = objectCostParts(cost);
+    for (const part of objectParts) {
+      const count = chosenIdsOf(item, id, part.kind).length;
+      if (count !== part.count) {
+        return reject("cannot_pay_cost", `The [Repeat] cost chose no objects to pay with (203.3)`);
+      }
+    }
+    const xp = cost.spendXp ?? 0;
+    if (!canSpendXp(state, seat, xp)) {
+      return reject("cannot_pay_cost", `Not enough XP to pay the [Repeat] cost (203.3)`);
+    }
+    if (objectParts.length === 0 && xp === 0) continue;
+    const payerCost: CostExpr = {
+      ...(xp === 0 ? {} : { spendXp: xp }),
+      ...Object.fromEntries(
+        OBJECT_COST_KINDS.filter((kind) => cost[kind] !== undefined).map((kind) => [
+          kind,
+          cost[kind],
+        ]),
+      ),
+    };
+    const baseFrame = item.frame ?? (frameOfItem(item as ChainItem) as Draft<ExecutorFrame>);
+    const bindings = { ...baseFrame.bindings } as Record<string, BoundValue>;
+    for (const part of objectParts) {
+      bindings[objectCostBinding(part.kind)] = chosenIdsOf(item, id, part.kind);
+    }
+    const frame = {
+      ...baseFrame,
+      source: item.sourceId,
+      controller: seat,
+      bindings,
+    } as ExecutorFrame;
+    const stepEnv: StepEnv = {
+      frame,
+      evalCtx: {
+        defs: env.defs,
+        rules: env.rules,
+        source: item.sourceId,
+        controller: seat,
+        bindings,
+      },
+      ctx: { defs: env.defs, rules: env.rules, events },
+    };
+    if (!env.rules.costPayer.canPay(state, payerCost, seat, stepEnv)) {
+      return reject("cannot_pay_cost", `The [Repeat] cost cannot be paid (203.3)`);
+    }
+    env.rules.costPayer.pay(draft, payerCost, seat, stepEnv);
+  }
+  return events;
+}
+
 /**
  * Step 2 (355.1.a): the yes/no of every optional keyword of the card played,
  * then what a [Show Off] taken picks. A cost that cannot be paid (public:
@@ -302,6 +547,9 @@ export function chooseOptionalKeywords(
     for (const choice of choices) {
       const request = (() => {
         if (choice.cost !== undefined) {
+          if (!canPayKeywordCost(state, seat, item.sourceId, env.defs, rules, choice.cost)) {
+            return null;
+          }
           // What "yes" pays: the total with this one, in `yesNo`'s `pays` (383.3.b).
           const total = totalCostOf(
             state,
@@ -333,11 +581,35 @@ export function chooseOptionalKeywords(
         };
       })();
       if (request === null) continue;
+      // The objects a non-pool cost pays with are chosen before the yes/no,
+      // so "yes" completes the play (as printed additional costs do).
+      if (
+        choice.cost !== undefined &&
+        item.sourceId !== undefined &&
+        selectKeywordCostParts(
+          draft,
+          item,
+          choice.id,
+          choice.cost,
+          seat,
+          item.sourceId,
+          env,
+          taken,
+        ) === "waiting"
+      ) {
+        break;
+      }
       const yes = choose(optionalChoiceKey(choice.choiceKey ?? choice.id), seat, request);
       // Awaiting the answer: the questions after it are asked once it is known.
       if (yes === undefined) break;
       if (yes !== true) {
-        if (choice.keyword === "showOff") {
+        if (choice.cost !== undefined) {
+          const choices = costChoiceMapOf(item as ChainItem);
+          if (choices[choice.id] !== undefined) {
+            delete choices[choice.id];
+            item.payload = { ...item.payload, additionalChoices: { ...choices } };
+          }
+        } else if (choice.keyword === "showOff") {
           recordShowOff(draft, item, showOffBinding(showOffs), [], env);
           showOffs += 1;
         }

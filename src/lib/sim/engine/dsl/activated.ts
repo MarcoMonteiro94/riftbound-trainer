@@ -71,6 +71,7 @@ import { locateCard, moveCard, type CardLocation } from "../zones";
 import type { Ability, ActivatedAbility } from "./ability";
 import { attachedAbilities, equipAbilities } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
+import { grantedAbilitiesOf } from "./granted";
 import type { CostExpr } from "./cost";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
 import type { ExecutorFrame, StepEnv } from "./interpreter";
@@ -322,6 +323,7 @@ export function derivedActivatedAbilities(
     ...attachedAbilities(state, defs, sourceId),
     ...equipAbilities(keywords),
     ...dependentKeywordAbilities(keywords),
+    ...grantedAbilitiesOf(state, defs, sourceId, providers, effects),
   ];
 }
 
@@ -624,7 +626,7 @@ function activateWithAnswers(
         payload: {
           type: PLAY_ABILITY,
           defId: def.id,
-          ...(ability.id.startsWith("kw:") ? { ability } : {}),
+          ...(ability.id.startsWith("kw:") || ability.id.startsWith("grant:") ? { ability } : {}),
         } satisfies PlayAbilityPayload,
         abilityId: ability.id,
         frame,

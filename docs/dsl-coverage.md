@@ -42,10 +42,10 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 220             | 220           |
-| gear        | 107   | 66              | 66            |
-| spell       | 233   | 108             | 108           |
+| gear        | 107   | 67              | 67            |
+| spell       | 233   | 109             | 109           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 23              | 23            |
+| battlefield | 64    | 26              | 26            |
 | legend      | 49    | 19              | 19            |
 
 ## Registered steps
@@ -387,7 +387,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Flurry of Feathers                   | spell       | Reaction                                | —                    | No     | —          |
 | Forbidding Waste                     | battlefield | —                                       | —                    | No     | —          |
 | Forecaster                           | unit        | —                                       | —                    | Yes    | Pass       |
-| Forge of the Fluft                   | battlefield | —                                       | —                    | No     | —          |
+| Forge of the Fluft                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Forge of the Future                  | gear        | —                                       | —                    | Yes    | Pass       |
 | Forgefire Cape                       | gear        | Unique, Equip                           | —                    | Yes    | Pass       |
 | Forgotten Library                    | battlefield | —                                       | —                    | No     | —          |
@@ -397,7 +397,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Forsaken Baccai                      | unit        | —                                       | —                    | No     | —          |
 | Fortified Position                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Fox-Fire                             | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
-| Fresh Beans                          | gear        | —                                       | —                    | No     | —          |
+| Fresh Beans                          | gear        | —                                       | —                    | Yes    | Pass       |
 | Fretful Feline                       | unit        | —                                       | —                    | No     | —          |
 | Friendship                           | spell       | Reaction                                | —                    | No     | —          |
 | Frigid Jewel                         | gear        | —                                       | —                    | No     | —          |
@@ -580,7 +580,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mageseeker Warden                    | unit        | —                                       | —                    | No     | —          |
 | Magma Wurm                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Malzahar - Fanatic                   | unit        | —                                       | —                    | Yes    | Pass       |
-| Marai Spire                          | battlefield | —                                       | —                    | No     | —          |
+| Marai Spire                          | battlefield | —                                       | —                    | Yes    | Pass       |
 | Marching Orders                      | spell       | Action, Repeat                          | —                    | No     | —          |
 | Masa, Crashing Thunder               | unit        | —                                       | —                    | No     | —          |
 | Mask Mother                          | unit        | —                                       | —                    | No     | —          |
@@ -655,7 +655,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ornn - Blacksmith                    | unit        | —                                       | —                    | No     | —          |
 | Ornn - Fire Below the Mountain       | legend      | —                                       | —                    | No     | —          |
 | Ornn - Forge God                     | unit        | Deflect 2, Weaponmaster                 | —                    | No     | —          |
-| Ornn's Forge                         | battlefield | —                                       | —                    | No     | —          |
+| Ornn's Forge                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Otterpus                             | unit        | —                                       | —                    | No     | —          |
 | Overt Operation                      | spell       | Action                                  | —                    | No     | —          |
 | Overzealous Fan                      | unit        | —                                       | —                    | Yes    | Pass       |
@@ -866,7 +866,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sprite Fountain                      | gear        | Temporary, Deathknell                   | —                    | No     | —          |
 | Sprite Mother                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Sprite Queen                         | unit        | —                                       | —                    | No     | —          |
-| Square Up                            | spell       | Repeat                                  | —                    | No     | —          |
+| Square Up                            | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Stacked Deck                         | spell       | Action                                  | —                    | No     | —          |
 | Stalking Wolf                        | unit        | Ambush                                  | —                    | No     | —          |
 | Stalwart Poro                        | unit        | Shield                                  | —                    | Yes    | Pass       |
