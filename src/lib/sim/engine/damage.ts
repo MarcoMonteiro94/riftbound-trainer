@@ -449,6 +449,9 @@ export function executeKill(
   onDeath: readonly DeathHook[] = ctx.rules.onDeath ?? ON_DEATH_HOOKS,
 ): CardInstanceId[] {
   if (!isOnBoard(draft, death.unit)) return [];
+  // "A unit has died this turn" reads the controller the unit had when it died.
+  const victimController = draft.cards[death.unit]!.controller;
+  draft.unitDeathsThisTurn[victimController] += 1;
   for (const hook of onDeath) hook(draft, death, events, ctx);
   if (!isOnBoard(draft, death.unit)) {
     throw new InternalEngineError(`executeKill: a death hook moved ${death.unit}`);

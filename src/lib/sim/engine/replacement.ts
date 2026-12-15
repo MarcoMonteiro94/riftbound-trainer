@@ -152,6 +152,8 @@ export type ReplaceableEvent =
       readonly unit: CardInstanceId;
       readonly destination: Location;
       readonly cause: MoveCause;
+      /** Who caused the Move, kept through replacements. */
+      readonly by?: Seat;
     }
   | { readonly kind: "reveal"; readonly card: CardInstanceId; readonly seat: Seat }
   /**
@@ -555,7 +557,7 @@ function execute(
       ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
       return { event, cards: [] };
     case "move": {
-      const result = executeMove(draft, event.unit, event.destination, ctx.events);
+      const result = executeMove(draft, event.unit, event.destination, ctx.events, event.by);
       return { event, cards: result.moved, recalled: result.recalled };
     }
     case "reveal": {

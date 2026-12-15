@@ -627,6 +627,7 @@ describe("events of #22, forged", () => {
         unit,
         from: { kind: "base", seat: "p1" },
         to: { kind: "base", seat: "p1" },
+        by: "p1",
       }),
     ],
   ])("%s concerns its unit: a self trigger matches it", (kind, event) => {

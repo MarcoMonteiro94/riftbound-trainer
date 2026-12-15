@@ -69,6 +69,8 @@ export interface ObjectFilter {
   /** 206: the card's printed Power count (any domain). */
   readonly powerCost?: NumberComparison;
   readonly exhausted?: boolean;
+  /** A unit with damage marked on it (`damaged: false`: none), 142.4. */
+  readonly damaged?: boolean;
   /** For battlefields only (170.11). */
   readonly battlefieldStatus?: BattlefieldStatus;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */

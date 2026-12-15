@@ -112,6 +112,7 @@ describe("standardMove: accepted (144.2–144.4)", () => {
       unit,
       from: BASE("p1"),
       to: atBf(state, 1),
+      by: "p1",
     });
   });
 

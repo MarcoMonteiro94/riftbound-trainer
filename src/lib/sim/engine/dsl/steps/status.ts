@@ -44,7 +44,7 @@ import {
 import { locateCard } from "../../zones";
 import type { Amount, BoundRef } from "../amount";
 import type { Whose } from "../condition";
-import type { CostExpr } from "../cost";
+import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "../cost";
 import { EFFECT_DURATIONS, type EffectDuration } from "../duration";
 import { evaluateAmount, objectsMatching } from "../evaluate";
 import type { ObjectFilter } from "../filter";
@@ -375,6 +375,59 @@ export function withXpCosts(base: CostPayer): CostPayer {
       canSpendXp(state, payer, cost.spendXp ?? 0) && base.canPay(state, rest(cost), payer, env),
     pay: (draft, cost, payer, env) => {
       spendXp(draft, payer, cost.spendXp ?? 0, env);
+      return base.pay(draft, rest(cost), payer, env);
+    },
+    ...(base.maxAny ? { maxAny: base.maxAny.bind(base) } : {}),
+  });
+}
+
+/**
+ * `base` that also pays `spendBuff` (745): takes one Buff counter off each
+ * chosen unit matching the cost's filter (recorded in the frame under
+ * `COST_SPEND_BUFF_BINDING`, or the first matching ones when none is).
+ */
+export function withSpendBuffCosts(base: CostPayer): CostPayer {
+  const rest = (cost: CostExpr): CostExpr =>
+    Object.fromEntries(Object.entries(cost).filter(([key]) => key !== "spendBuff")) as CostExpr;
+  return Object.freeze<CostPayer>({
+    canPay: (state, cost, payer, env) => {
+      const spec = cost.spendBuff;
+      if (spec !== undefined) {
+        const count = spec.count ?? 1;
+        if (spendBuffChoices(state, cost, payer, env.evalCtx).length < count) return false;
+      }
+      return base.canPay(state, rest(cost), payer, env);
+    },
+    pay: (draft, cost, payer, env) => {
+      const spec = cost.spendBuff;
+      if (spec !== undefined) {
+        const count = spec.count ?? 1;
+        const options = spendBuffChoices(draft as GameState, cost, payer, env.evalCtx);
+        const bound = env.frame.bindings[COST_SPEND_BUFF_BINDING];
+        const chosen = Array.isArray(bound) ? bound.filter((id) => options.includes(id)) : null;
+        const ids = (chosen ?? options).slice(0, count);
+        if (ids.length < count) {
+          throw new InternalEngineError(`${payer} has no buff to spend (203.3)`);
+        }
+        for (const id of ids) {
+          const card = draft.cards[id]!;
+          const next = counterCount(card as CardInstance, BUFF_COUNTER) - 1;
+          const counters = { ...card.counters };
+          if (next === 0) delete counters[BUFF_COUNTER];
+          else counters[BUFF_COUNTER] = next;
+          if (Object.keys(counters).length === 0) delete card.counters;
+          else card.counters = counters;
+          env.ctx.events.push({
+            kind: "countersChanged",
+            card: id,
+            counter: BUFF_COUNTER,
+            added: -1,
+            spent: true,
+            by: payer,
+          });
+        }
+        markCleanup(draft, "effectsChanged");
+      }
       return base.pay(draft, rest(cost), payer, env);
     },
     ...(base.maxAny ? { maxAny: base.maxAny.bind(base) } : {}),

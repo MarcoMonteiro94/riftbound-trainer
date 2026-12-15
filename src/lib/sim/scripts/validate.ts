@@ -15,7 +15,14 @@
  * issues that add actions need no change here.
  */
 
-import { layerOf, type Ability, type CostExpr, type EffectSpec, type Step } from "@/lib/sim/engine";
+import {
+  layerOf,
+  TRIGGER_SUBJECT_BINDING,
+  type Ability,
+  type CostExpr,
+  type EffectSpec,
+  type Step,
+} from "@/lib/sim/engine";
 
 import type { CardScript } from "./schema";
 
@@ -138,7 +145,9 @@ class Checker {
       }
       case "triggered":
         this.reads(scope, ability.trigger, `${path}.trigger`);
-        this.step(scope, ability.effect, `${path}.effect`, { inEffect: true });
+        this.step(with_(scope, TRIGGER_SUBJECT_BINDING), ability.effect, `${path}.effect`, {
+          inEffect: true,
+        });
         return;
     }
   }

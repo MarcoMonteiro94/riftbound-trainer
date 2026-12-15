@@ -21,6 +21,12 @@ export const costSchema = z.strictObject({
     })
     .optional(),
   payAny: z.strictObject({ of: z.enum(["energy", "power"]), bind: nameSchema }).optional(),
+  spendBuff: z
+    .strictObject({
+      count: z.number().int().positive().optional(),
+      filter: z.lazy(() => objectFilterSchema),
+    })
+    .optional(),
 }) satisfies z.ZodType<CostExpr>;
 
 /** An object cost part of a printed additional cost (kill, exhaust, recycle…). */

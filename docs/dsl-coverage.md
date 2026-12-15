@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 95              | 95            |
-| gear        | 107   | 16              | 16            |
-| spell       | 233   | 56              | 56            |
+| unit        | 468   | 100             | 100           |
+| gear        | 107   | 18              | 18            |
+| spell       | 233   | 57              | 57            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
 | legend      | 49    | 11              | 11            |
@@ -274,7 +274,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Darius - Trifarian                   | unit        | —                                       | —                    | No     | —          |
 | Dauntless Vanguard                   | unit        | —                                       | —                    | No     | —          |
 | Dazzling Aurora                      | gear        | —                                       | —                    | No     | —          |
-| Deadbloom Predator                   | unit        | Deflect                                 | —                    | No     | —          |
+| Deadbloom Predator                   | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Deadly Flourish                      | spell       | —                                       | —                    | No     | —          |
 | Death Mark                           | spell       | Flow                                    | —                    | No     | —          |
 | Death from Below                     | spell       | —                                       | —                    | No     | —          |
@@ -606,7 +606,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Miss Fortune - Buccaneer             | unit        | —                                       | —                    | Yes    | Pass       |
 | Miss Fortune - Captain               | unit        | Accelerate, Ganking                     | —                    | No     | —          |
 | Mister Root                          | unit        | Accelerate                              | —                    | No     | —          |
-| Mistfall                             | gear        | —                                       | —                    | No     | —          |
+| Mistfall                             | gear        | —                                       | —                    | Yes    | Pass       |
 | Mobilize                             | spell       | —                                       | —                    | Yes    | Pass       |
 | Monastery of Hirana                  | battlefield | —                                       | —                    | No     | —          |
 | Monch                                | unit        | —                                       | —                    | No     | —          |
@@ -670,7 +670,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Pickpocket                           | unit        | —                                       | —                    | No     | —          |
 | Piercing Light                       | spell       | Repeat                                  | —                    | No     | —          |
 | Piltovan Forge                       | battlefield | —                                       | —                    | No     | —          |
-| Pirate's Haven                       | gear        | —                                       | —                    | No     | —          |
+| Pirate's Haven                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Pit Crew                             | unit        | —                                       | —                    | Yes    | Pass       |
 | Pit Rookie                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Platewyrm Egg                        | gear        | Empower                                 | —                    | No     | —          |
@@ -792,7 +792,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sentinel Adept                       | unit        | Weaponmaster                            | —                    | No     | —          |
 | Serene Ascetic                       | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Serrated Dirk                        | gear        | Equip                                   | —                    | No     | —          |
-| Sett - Brawler                       | unit        | —                                       | —                    | No     | —          |
+| Sett - Brawler                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Sett - Kingpin                       | unit        | Tank                                    | —                    | No     | —          |
 | Sett - The Boss                      | legend      | —                                       | —                    | No     | —          |
 | Shadow                               | unit        | —                                       | —                    | No     | —          |
@@ -855,7 +855,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Spinning Axe                         | gear        | Quick-Draw, Equip, Temporary            | —                    | No     | —          |
 | Spirit Wheel                         | gear        | —                                       | —                    | No     | —          |
 | Spirit's Refuge                      | gear        | —                                       | —                    | No     | —          |
-| Spoils of War                        | spell       | Reaction                                | —                    | No     | —          |
+| Spoils of War                        | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Sprite // Buff                       | unit        | Temporary                               | —                    | No     | —          |
 | Sprite Burst                         | spell       | —                                       | —                    | No     | —          |
 | Sprite Call                          | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
@@ -992,20 +992,20 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Void Rush                            | spell       | —                                       | —                    | No     | —          |
 | Void Seeker                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Volibear - Furious                   | unit        | Deflect 2                               | —                    | Yes    | Pass       |
-| Volibear - Imposing                  | unit        | Shield 3, Tank                          | —                    | No     | —          |
+| Volibear - Imposing                  | unit        | Shield 3, Tank                          | —                    | Yes    | Pass       |
 | Volibear - Relentless Storm          | legend      | —                                       | —                    | Yes    | Pass       |
 | Voracious Gromp                      | unit        | Hunt 3                                  | —                    | No     | —          |
 | Wages of Pain                        | spell       | Hidden, Action                          | —                    | No     | —          |
 | Walking Roost                        | unit        | Deflect                                 | —                    | No     | —          |
 | Wallop                               | spell       | Action                                  | —                    | No     | —          |
 | Warmog's Armor                       | gear        | Equip                                   | —                    | No     | —          |
-| Warwick - Hunter                     | unit        | —                                       | —                    | No     | —          |
+| Warwick - Hunter                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Watchful Sentry                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Whirlwind                            | spell       | —                                       | —                    | No     | —          |
 | Whiteflame Protector                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Wielder of Water                     | unit        | —                                       | —                    | No     | —          |
 | Wild Claw                            | spell       | —                                       | —                    | No     | —          |
-| Wildclaw Shaman                      | unit        | —                                       | —                    | No     | —          |
+| Wildclaw Shaman                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Wily Newtfish                        | unit        | —                                       | —                    | No     | —          |
 | Wind Wall                            | spell       | Reaction                                | —                    | No     | —          |
 | Wind and Ghosts                      | spell       | Action                                  | —                    | No     | —          |

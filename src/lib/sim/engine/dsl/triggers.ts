@@ -81,11 +81,11 @@ import { locateCard, locatorOf, type CardLocation } from "../zones";
 import { locationOf } from "../query";
 import type { Location } from "../types";
 import type { TriggeredAbility } from "./ability";
-import type { TriggerCondition } from "./trigger";
+import { TRIGGER_SUBJECT_BINDING, type TriggerCondition } from "./trigger";
 import type { KeywordInstance } from "./keyword";
 import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
-import type { CostExpr } from "./cost";
+import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "./cost";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
 import { SHOW_OFF_BINDING } from "./keyword";
@@ -102,6 +102,9 @@ export const TRIGGER_ORDER_CONTINUATION = "triggerOrder";
 
 /** The decision continuation of a trigger's "you may" and cost (383.3.a–b). */
 export const TRIGGER_COST_CONTINUATION = "triggerCost";
+
+/** The decision continuation choosing the buffed object(s) a trigger's cost spends. */
+export const TRIGGER_COST_BUFF_CONTINUATION = "triggerCostBuff";
 
 /** An ability that triggered, before it gets its `PendingTrigger` id. */
 export type TriggerMatch = Omit<PendingTrigger, "id">;
@@ -274,7 +277,7 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
     case "damageDealt":
       return event.responsible;
     case "unitMoved":
-      return after.cards[event.unit]?.controller ?? null;
+      return event.by;
     case "controllerChanged":
       return event.to;
     default:
@@ -460,7 +463,10 @@ function namesEvent(trigger: TriggerCondition, kind: GameEvent["kind"]): boolean
   return kind === "unitDesignated" && named === "combatStarted" && trigger.role !== undefined;
 }
 
-/** Whether `ability` of `source` triggers on `event` (383.1–383.2). */
+/**
+ * Whether `ability` of `source` triggers on `event` (383.1–383.2), and the
+ * objects of the event it concerns (bound as "it" for its effect), or null.
+ */
 function triggersOn(
   ability: TriggeredAbility,
   source: Source,
@@ -469,51 +475,76 @@ function triggersOn(
   after: GameState,
   evalCtx: EvalContext,
   before?: GameState,
-): boolean {
+): CardInstanceId[] | null {
   const { trigger } = ability;
-  if (!namesEvent(trigger, event.kind)) return false;
+  if (!namesEvent(trigger, event.kind)) return null;
   if (trigger.player !== undefined) {
     const player = playerOf(event, after, before);
     const wanted = trigger.player === "you" ? controller : opponentOf(controller);
-    if (player !== wanted) return false;
+    if (player !== wanted) return null;
   }
   // 315.2.a.1, 317.1.a: the moment of the turn a phase or step start names.
   if (trigger.phase !== undefined) {
-    if (event.kind !== "phaseStarted" && event.kind !== "stepStarted") return false;
-    if (event.phase !== trigger.phase) return false;
+    if (event.kind !== "phaseStarted" && event.kind !== "stepStarted") return null;
+    if (event.phase !== trigger.phase) return null;
   }
   if (trigger.step !== undefined) {
-    if (event.kind !== "stepStarted" || event.step !== trigger.step) return false;
+    if (event.kind !== "stepStarted" || event.step !== trigger.step) return null;
   }
   if (trigger.method !== undefined) {
-    if (event.kind !== "scored" || event.method !== trigger.method) return false;
+    if (event.kind !== "scored" || event.method !== trigger.method) return null;
   }
-  if (trigger.here === true && !happenedHere(event, source)) return false;
+  if (trigger.counter !== undefined || trigger.counterChange !== undefined) {
+    if (event.kind !== "countersChanged") return null;
+    if (trigger.counter !== undefined && event.counter !== trigger.counter) return null;
+    if (trigger.counterChange === "added" && !(event.added > 0)) return null;
+    if (trigger.counterChange === "removed" && !(event.added < 0)) return null;
+  }
+  if (trigger.here === true && !happenedHere(event, source)) return null;
   if (trigger.fromHere === true) {
-    if (event.kind !== "unitMoved") return false;
+    if (event.kind !== "unitMoved") return null;
     const originState = before ?? source.state;
     const origin = Object.hasOwn(originState.cards, source.id)
       ? locationOf(originState, source.id)
       : null;
-    if (origin === null || !sameLocation(origin, event.from)) return false;
+    if (origin === null || !sameLocation(origin, event.from)) return null;
   }
-  if (trigger.filter !== undefined || trigger.role !== undefined) {
-    const concerned = subjectsOf(event, after).some((id) => {
-      const state = stateOfSubject(id, after, before);
-      if (state === null) return false;
-      if (trigger.role !== undefined && designationOf(id, after, before) !== trigger.role) {
-        return false;
-      }
-      return (
-        trigger.filter === undefined ||
-        matchesFilter(state, id, trigger.filter, evalCtx, { anyZone: true })
-      );
-    });
-    if (!concerned) return false;
+  if (trigger.destination !== undefined) {
+    if (event.kind !== "unitMoved" || event.to.kind !== "battlefield") return null;
+    if (!matchesFilter(after, event.to.id, trigger.destination, evalCtx, { anyZone: true })) {
+      return null;
+    }
+  }
+  const concerned = subjectsOf(event, after).filter((id) => {
+    const state = stateOfSubject(id, after, before);
+    if (state === null) return false;
+    if (trigger.role !== undefined && designationOf(id, after, before) !== trigger.role) {
+      return false;
+    }
+    return (
+      trigger.filter === undefined ||
+      matchesFilter(state, id, trigger.filter, evalCtx, { anyZone: true })
+    );
+  });
+  if ((trigger.filter !== undefined || trigger.role !== undefined) && concerned.length === 0) {
+    return null;
   }
   // 383.2.a.1, 383.2.c: the additional condition, read right after the event.
-  return (
-    trigger.condition === undefined || evaluateCondition(source.state, trigger.condition, evalCtx)
+  if (
+    trigger.condition !== undefined &&
+    !evaluateCondition(source.state, trigger.condition, evalCtx)
+  ) {
+    return null;
+  }
+  return concerned;
+}
+
+/** Whether a step program reads a `{ bound }` named `name`. */
+function readsBinding(value: unknown, name: string): boolean {
+  if (Array.isArray(value)) return value.some((child) => readsBinding(child, name));
+  if (typeof value !== "object" || value === null) return false;
+  return Object.entries(value).some(([key, child]) =>
+    key === "bound" && typeof child === "string" ? child === name : readsBinding(child, name),
   );
 }
 
@@ -677,22 +708,25 @@ export function collectTriggers(
           continue;
         }
         if (!withinLimit(ability, source, controller, state, counted)) continue;
-        if (
-          !triggersOn(
-            ability,
-            source,
-            controller,
-            event,
-            state,
-            source.playedAs === undefined ? evalCtx : abilityEvalCtx,
-            lookBack,
-          )
-        )
-          continue;
+        const subjects = triggersOn(
+          ability,
+          source,
+          controller,
+          event,
+          state,
+          source.playedAs === undefined ? evalCtx : abilityEvalCtx,
+          lookBack,
+        );
+        if (subjects === null) continue;
         if (ability.limit !== undefined) {
           const key = `${source.id}:${ability.id}`;
           counted.set(key, (counted.get(key) ?? 0) + 1);
         }
+        const play = playBindings(state, source.playedAs, keywordsFor(source.state, source.id));
+        const bindings =
+          subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
+            ? play.bindings
+            : { ...(play.bindings ?? {}), [TRIGGER_SUBJECT_BINDING]: subjects };
         found.push({
           controller,
           sourceId: source.id,
@@ -700,7 +734,8 @@ export function collectTriggers(
           abilityId: ability.id,
           ...(printed.includes(ability) ? {} : { ability }),
           ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
-          ...playBindings(state, source.playedAs, keywordsFor(source.state, source.id)),
+          ...(bindings === undefined ? {} : { bindings }),
+          ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
           ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
         });
       }
@@ -711,7 +746,7 @@ export function collectTriggers(
       const evalCtx = delayedEvalContext(delayed, defs, rules);
       const source: Source = { id: delayed.sourceId, state };
       const { ability } = delayed;
-      if (!triggersOn(ability, source, delayed.controller, event, state, evalCtx, lookBack))
+      if (triggersOn(ability, source, delayed.controller, event, state, evalCtx, lookBack) === null)
         continue;
       counted.set(delayed.id, 1);
       found.push({
@@ -1019,26 +1054,14 @@ export function prepareTrigger(
   return "waiting";
 }
 
-/**
- * "Yes": pay the cost and let it finalize; "no": remove it (405.2, not a
- * Counter). The runes of `decide`'s `payWith` were activated just before
- * (430.3); a "yes" whose pool still cannot pay is rejected (383.3.b.1).
- */
-function resumeCost(
+/** Pays the trigger's cost once any buffed object it spends is known. */
+function payTriggerCost(
   draft: Draft<GameState>,
-  answer: DecisionValue,
-  frame: DecisionValue,
+  item: Draft<ChainItem>,
+  payload: TriggerPayload,
+  ability: TriggeredAbility,
   ctx: ResumeContext,
 ): void {
-  const itemId = (frame as { item?: unknown }).item;
-  const item = draft.chain.items.find((candidate) => candidate.id === itemId);
-  if (!item) throw new InternalEngineError(`No trigger item ${String(itemId)} on the chain`);
-  if (answer !== true) {
-    removeFromChain(draft, item.id, ctx);
-    return;
-  }
-  const payload = item.payload as unknown as TriggerPayload;
-  const ability = abilityOfItem(ctx.defs, item as ChainItem);
   const { pool, rest } = splitCost(ability.cost ?? {});
   const def = ctx.defs[payload.defId]!;
   const paid = payCost(draft.runePools[item.controller], pool, def.domains);
@@ -1056,8 +1079,86 @@ function resumeCost(
   item.payload = { ...payload, decided: true };
 }
 
+/**
+ * "Yes": pay the cost and let it finalize; "no": remove it (405.2, not a
+ * Counter). The runes of `decide`'s `payWith` were activated just before
+ * (430.3); a "yes" whose pool still cannot pay is rejected (383.3.b.1). A
+ * `spendBuff` cost with more matching units than it spends asks which first.
+ */
+function resumeCost(
+  draft: Draft<GameState>,
+  answer: DecisionValue,
+  frame: DecisionValue,
+  ctx: ResumeContext,
+): void {
+  const itemId = (frame as { item?: unknown }).item;
+  const item = draft.chain.items.find((candidate) => candidate.id === itemId);
+  if (!item) throw new InternalEngineError(`No trigger item ${String(itemId)} on the chain`);
+  if (answer !== true) {
+    removeFromChain(draft, item.id, ctx);
+    return;
+  }
+  const payload = item.payload as unknown as TriggerPayload;
+  const ability = abilityOfItem(ctx.defs, item as ChainItem);
+  const { rest } = splitCost(ability.cost ?? {});
+  if (rest.spendBuff !== undefined) {
+    const count = rest.spendBuff.count ?? 1;
+    const options = spendBuffChoices(
+      draft as GameState,
+      rest,
+      item.controller,
+      stepEnvFor(item as ChainItem, ctx).evalCtx,
+    );
+    if (options.length > count) {
+      askDecision(
+        draft,
+        item.controller,
+        { kind: "chooseObjects", options, min: count, max: count },
+        TRIGGER_COST_BUFF_CONTINUATION,
+        { item: item.id },
+        ctx,
+      );
+      return;
+    }
+    if (options.length === 0) {
+      throw new InternalEngineError("A trigger cost spends a buff with none to spend");
+    }
+    if (item.frame === undefined) {
+      throw new InternalEngineError("A trigger cost choice needs the item's frame");
+    }
+    item.frame.bindings = {
+      ...item.frame.bindings,
+      [COST_SPEND_BUFF_BINDING]: options.slice(0, count),
+    };
+  }
+  payTriggerCost(draft, item, payload, ability, ctx);
+}
+
+/** Records the buffed object(s) a trigger's cost spends, then pays it. */
+function resumeCostBuff(
+  draft: Draft<GameState>,
+  answer: DecisionValue,
+  frame: DecisionValue,
+  ctx: ResumeContext,
+): void {
+  const itemId = (frame as { item?: unknown }).item;
+  const item = draft.chain.items.find((candidate) => candidate.id === itemId);
+  if (!item) throw new InternalEngineError(`No trigger item ${String(itemId)} on the chain`);
+  const payload = item.payload as unknown as TriggerPayload;
+  const ability = abilityOfItem(ctx.defs, item as ChainItem);
+  if (item.frame === undefined) {
+    throw new InternalEngineError("A trigger cost choice needs the item's frame");
+  }
+  item.frame.bindings = {
+    ...item.frame.bindings,
+    [COST_SPEND_BUFF_BINDING]: answer as CardInstanceId[],
+  };
+  payTriggerCost(draft, item, payload, ability, ctx);
+}
+
 /** The built-in decision continuations of triggers. */
 export const TRIGGER_CONTINUATIONS = Object.freeze({
   [TRIGGER_ORDER_CONTINUATION]: resumeOrder,
   [TRIGGER_COST_CONTINUATION]: resumeCost,
+  [TRIGGER_COST_BUFF_CONTINUATION]: resumeCostBuff,
 });

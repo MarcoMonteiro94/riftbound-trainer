@@ -9,6 +9,9 @@ import type { ObjectFilter } from "./filter";
 
 export type GameEventKind = GameEvent["kind"];
 
+/** The implicit binding of a Triggered Ability's effect: the object(s) the event concerned as "it". */
+export const TRIGGER_SUBJECT_BINDING = "it";
+
 export interface TriggerCondition {
   readonly event: GameEventKind;
   /** The object the event concerns must match (`{ self: true }`: "when I …"). */
@@ -40,6 +43,17 @@ export interface TriggerCondition {
    */
   readonly phase?: GamePhase;
   readonly step?: TurnStep;
+  /**
+   * `countersChanged` only: the counter type ("buff", …) and whether counters
+   * were placed (`"added"`) or removed (`"removed"`).
+   */
+  readonly counter?: string;
+  readonly counterChange?: "added" | "removed";
+  /**
+   * `unitMoved` only: the Destination must be a battlefield matching this
+   * filter ("to a battlefield other than mine"; Bases never match).
+   */
+  readonly destination?: ObjectFilter;
   /** Checked right after the event (383.2.a.1, 383.2.c: "if you control a gear"). */
   readonly condition?: Condition;
 }

@@ -444,7 +444,7 @@ function moveUnitsTo(
     draft,
     units,
     destination,
-    { cause: "effect", rules: env.ctx.rules, defs: env.ctx.defs },
+    { cause: "effect", by: env.frame.controller, rules: env.ctx.rules, defs: env.ctx.defs },
     env.ctx.events,
   );
   return { ...done(result.moved), ...locations };
