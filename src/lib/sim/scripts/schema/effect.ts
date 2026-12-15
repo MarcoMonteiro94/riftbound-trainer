@@ -99,6 +99,11 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       at: z.literal("here").optional(),
     }),
     z.strictObject({ kind: z.literal("ignoreTank"), at: z.literal("here").optional() }),
+    z.strictObject({
+      kind: z.literal("suppressTrigger"),
+      keyword: keywordIdSchema.optional(),
+      at: z.literal("here").optional(),
+    }),
     z.strictObject({ kind: z.literal("assignedLast") }),
     z.strictObject({ kind: z.literal("anyDamageKills") }),
     // 714.1: Bonus Damage is a positive value.

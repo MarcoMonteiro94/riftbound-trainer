@@ -22,7 +22,14 @@ interface TokenInstruction {
    * picks the Location of each token in turn (420.2), among the Base and the battlefields
    * they control.
    */
-  readonly location: Location | "base" | "here" | "chosen" | "eventBattlefield";
+  readonly location:
+    | Location
+    | "base"
+    | "here"
+    | "chosen"
+    | "eventBattlefield"
+    /** The origin/destination of the `unitMoved` event that triggered the effect ("there"). */
+    | { readonly eventLocation: "from" | "to" };
   readonly exhausted?: boolean;
   readonly copyFrom?: ObjectRef;
   readonly keywords?: readonly KeywordInstance[];
@@ -64,6 +71,12 @@ function destination(state: GameState, step: TokenInstruction, env: StepEnv): Lo
     const battlefield = env.frame.eventBattlefield ?? env.evalCtx.eventBattlefield;
     return battlefield === undefined ? null : { kind: "battlefield", id: battlefield };
   }
+  if (typeof step.location === "object" && "eventLocation" in step.location) {
+    return (
+      (step.location.eventLocation === "from" ? env.frame.eventFrom : env.frame.eventTo) ?? null
+    );
+  }
+  if (typeof step.location === "object") return step.location;
   if (step.location !== "here") return step.location;
   const from = source === null ? null : locateCard(state, source);
   if (from?.zone === "base") return { kind: "base", seat: controller };

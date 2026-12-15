@@ -73,6 +73,12 @@ class Checker {
     if (effect.op.kind === "bonusDamage" && (typeof affects !== "object" || "bound" in affects)) {
       this.report(`${path}.op`, "bonusDamage must affect a player or the units a filter matches");
     }
+    if (
+      effect.op.kind === "suppressTrigger" &&
+      (typeof affects !== "object" || !("player" in affects))
+    ) {
+      this.report(`${path}.op`, "suppressTrigger must affect a player");
+    }
   }
 
   /** Reports every `{ bound }` inside `value` that `scope` does not define. */

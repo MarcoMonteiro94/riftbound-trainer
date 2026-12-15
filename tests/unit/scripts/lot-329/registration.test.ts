@@ -6,7 +6,7 @@ import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { def, defsOf, free, makeGame, resolveAll } from "./helpers";
 
-/** UNL/calm+mind lot 4 (#329): 18 cards expressible in the current DSL. */
+/** UNL/calm+mind lot 4 (#329): 20 cards, the last two unlocked by #421. */
 const LOT = [
   "Vex - Mocking",
   "Wuju Apprentice",
@@ -26,10 +26,9 @@ const LOT = [
   "Sprite Queen",
   "Sumpworks Map",
   "Turn to Dust",
+  "LeBlanc - Everywhere At Once",
+  "Lillia - Fae Fawn",
 ];
-
-/** Cards of the lot blocked by the engine gaps of #421. */
-const EXCLUDED = ["LeBlanc - Everywhere At Once", "Lillia - Fae Fawn"];
 
 describe("lot #329: registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -46,13 +45,6 @@ describe("lot #329: registry and rules support", () => {
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards blocked by engine gaps out until #421 is done", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

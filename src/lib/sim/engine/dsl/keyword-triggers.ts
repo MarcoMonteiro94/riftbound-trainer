@@ -50,6 +50,7 @@ import type { KeywordId, KeywordInstance } from "./keyword";
 import { evaluateCondition, type EvalContext } from "./evaluate";
 import { isInactive } from "./passives";
 import { locationOf } from "../query";
+import { isKeywordTriggerSuppressed } from "../restrictions";
 
 /* ---------------------------------------------------------------- */
 /*  The step Temporary kills with                                   */
@@ -119,6 +120,13 @@ export const KEYWORD_TRIGGER_EVENTS: ReadonlySet<GameEvent["kind"]> = new Set([
 /** The id of the `index`-th derived ability of `keyword` (stable while the keywords are). */
 function derivedId(keyword: TriggeredKeyword, index: number): string {
   return `kw:${keyword}:${index}`;
+}
+
+/** The keyword a derived ability id names (`kw:<keyword>:<n>`), or null for any other id. */
+export function derivedKeywordOf(id: string): TriggeredKeyword | null {
+  if (!id.startsWith("kw:")) return null;
+  const keyword = id.split(":")[1] ?? "";
+  return isTriggeredKeyword(keyword as KeywordId) ? (keyword as TriggeredKeyword) : null;
 }
 
 function isTriggeredKeyword(id: KeywordId): id is TriggeredKeyword {
@@ -285,6 +293,19 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
     (ability) => ability.trigger.event === "unitKilled",
   );
   const sourceLocation = locationOf(state, unit);
+  if (
+    abilities.length > 0 &&
+    isKeywordTriggerSuppressed(
+      state,
+      ctx.defs,
+      card.controller,
+      sourceLocation,
+      "deathknell",
+      ctx.rules.effectProviders,
+    )
+  ) {
+    return;
+  }
   for (const ability of abilities) {
     if (ability.trigger.condition !== undefined) {
       const evalCtx: EvalContext = {
