@@ -1,0 +1,79 @@
+/**
+ * The decks the `/play` hub presents: the two real starters (#124/#106) plus
+ * the saved decks that convert legally. Pure data for the server page; the
+ * client component only renders it.
+ */
+
+import { findCatalogCard, STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
+import type { Domain } from "@/lib/sim/engine";
+
+export type PlayDeckKind = "starter" | "saved";
+
+export interface PlayDeckView {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: PlayDeckKind;
+  readonly legendName: string;
+  readonly domains: readonly Domain[];
+  /** Legend and Chosen Champion art, stacked as the deck cover. */
+  readonly artUrls: readonly (string | null)[];
+  readonly mainCount: number;
+  readonly runeCount: number;
+  readonly battlefieldCount: number;
+  readonly unscriptedCount: number;
+  /** Saved decks only: the deck editor. */
+  readonly editHref?: string;
+}
+
+export interface SavedPlayDeckInput {
+  readonly id: string;
+  readonly name: string;
+  readonly legend: string;
+  readonly champion: string;
+  readonly list: DeckList;
+  readonly unscriptedCount: number;
+}
+
+function artOf(name: string): string | null {
+  return findCatalogCard(name)?.imageUrl ?? null;
+}
+
+function domainsOf(name: string): readonly Domain[] {
+  return findCatalogCard(name)?.domains ?? [];
+}
+
+const sumCounts = (entries: readonly { count: number }[]) =>
+  entries.reduce((total, entry) => total + entry.count, 0);
+
+/** The two starters in their canonical order. */
+export function playStarterDecks(): readonly PlayDeckView[] {
+  return STARTER_DECKS.map((deck) => ({
+    id: deck.id,
+    name: deck.name,
+    kind: "starter" as const,
+    legendName: deck.legend,
+    domains: domainsOf(deck.legend),
+    artUrls: [artOf(deck.legend), artOf(deck.champion)],
+    // The starter list already counts its 40 Main Deck cards, champion included.
+    mainCount: sumCounts(deck.mainDeck),
+    runeCount: sumCounts(deck.runes),
+    battlefieldCount: deck.battlefields.length,
+    unscriptedCount: 0,
+  }));
+}
+
+export function savedPlayDeck(input: SavedPlayDeckInput): PlayDeckView {
+  return {
+    id: input.id,
+    name: input.name,
+    kind: "saved",
+    legendName: input.legend,
+    domains: domainsOf(input.legend),
+    artUrls: [artOf(input.legend), artOf(input.champion)],
+    mainCount: sumCounts(input.list.mainDeck) + 1,
+    runeCount: sumCounts(input.list.runes),
+    battlefieldCount: input.list.battlefields.length,
+    unscriptedCount: input.unscriptedCount,
+    editHref: `/decks/${input.id}`,
+  };
+}

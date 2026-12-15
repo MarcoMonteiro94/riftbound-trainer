@@ -1,44 +1,34 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import styles from "./play.module.css";
+import { getDb } from "@/lib/db";
+import { listSavedDecks } from "@/lib/db/decks";
+import { DeckLegalityError, deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
+import { PlayHub } from "./play-hub";
+import { playStarterDecks, savedPlayDeck, type PlayDeckView } from "./play-decks";
 
 export const metadata: Metadata = { title: "Play · Riftbound Trainer" };
+export const dynamic = "force-dynamic";
 
-const OPTIONS = [
-  {
-    href: "/practice?vs=bot",
-    title: "Against the bot",
-    description: "Practice a match at your pace against the computer opponent.",
-  },
-  {
-    href: "/practice?vs=hotseat",
-    title: "Hot-seat",
-    description: "Play both sides locally on one screen and learn the flow of a full match.",
-  },
-] as const;
-
-/** `/play`: choose how to start a match; the table itself lives at `/practice`. */
-export default function PlayPage() {
+/** `/play`: "Choose your mode" hub; the table itself lives at `/practice`. */
+export default async function PlayPage() {
+  const catalog = getCardCatalog();
+  const savedDecks: PlayDeckView[] = [];
+  let savedDecksUnavailable = false;
+  try {
+    for (const { id, name, legend, champion, list } of await listSavedDecks(getDb())) {
+      try {
+        const { unscriptedCount } = deckListToConfig(list, catalog);
+        savedDecks.push(savedPlayDeck({ id, name, legend, champion, list, unscriptedCount }));
+      } catch (error) {
+        if (!(error instanceof DeckLegalityError)) throw error;
+      }
+    }
+  } catch {
+    savedDecksUnavailable = true;
+  }
   return (
-    <main>
-      <h1>Play</h1>
-      <p className={styles.lead}>
-        Matches run locally in your browser. Pick a mode to start a practice game.
-      </p>
-      <ul className={styles.options}>
-        {OPTIONS.map((option) => (
-          <li key={option.href}>
-            <Link href={option.href} className={styles.option}>
-              <span className={styles.optionTitle}>{option.title}</span>
-              <span className={styles.optionText}>{option.description}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <p className={styles.note}>
-        Want to bring your own list? <Link href="/decks">Build a deck</Link> first, then pick it in
-        the practice table.
-      </p>
-    </main>
+    <PlayHub
+      decks={[...playStarterDecks(), ...savedDecks]}
+      savedDecksUnavailable={savedDecksUnavailable}
+    />
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_PRACTICE_DECKS, type SavedPracticeDeck } from "@/lib/sim/client";
+import { writeEquippedDeck } from "@/app/play/equipped-deck";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { PracticeSession } from "./practice-session";
 import {
@@ -72,7 +73,10 @@ function PracticeTable({
       onNewGame={() => router.push(practiceHref(randomSeed(), decks, opponentOf(setup)))}
       onDecksChange={
         setup.kind === "seed"
-          ? (next) => router.push(practiceHref(setup.seed, next, opponentOf(setup)))
+          ? (next) => {
+              if (next.p1 !== decks.p1) writeEquippedDeck(next.p1);
+              router.push(practiceHref(setup.seed, next, opponentOf(setup)));
+            }
           : undefined
       }
       onVsChange={(vs) => router.push(vsHref(setup, vs))}
