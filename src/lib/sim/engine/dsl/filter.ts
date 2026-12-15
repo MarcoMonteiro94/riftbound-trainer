@@ -64,6 +64,8 @@ export interface ObjectFilter {
   readonly inCombat?: boolean;
   /** 466.2.c.3: designated Attacker in the ongoing Combat ("it's attacking"). */
   readonly attacking?: boolean;
+  /** 466.2.c.3: the designation in the ongoing Combat ("an attacking unit", "a defending unit"). */
+  readonly role?: "attacker" | "defender";
   readonly keyword?: KeywordId;
   readonly might?: NumberComparison;
   /** 708: a unit with Might 5 or more (710 on the board, 711 its printed Might elsewhere). */

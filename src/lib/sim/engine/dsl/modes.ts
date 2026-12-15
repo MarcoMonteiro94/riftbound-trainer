@@ -19,11 +19,11 @@
  */
 
 import type { Draft } from "immer";
-import type { ChainContext } from "../chain";
+import { removeFromChain, type ChainContext } from "../chain";
 import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
 import { InternalEngineError } from "../errors";
 import type { ChooseHook, FinalizationEnv } from "../finalize";
-import type { ChainItem, ChainItemId, DecisionValue, GameState } from "../types";
+import type { CardInstanceId, ChainItem, ChainItemId, DecisionValue, GameState } from "../types";
 import type { ExecutorFrame } from "./interpreter";
 import type { ChooseModeStep, Step } from "./step";
 import { effectOfItem, frameOfItem, type FinalizeOutcome } from "./targets";
@@ -64,9 +64,58 @@ export function modeStepOf(program: Step | undefined): ChooseModeStep | undefine
   return program ? walk(program) : undefined;
 }
 
-/** The `chooseMode` decision of `step`: its modes by index, exactly `count` of them. */
-export function modeRequest(step: ChooseModeStep): DecisionRequest {
-  return { kind: "chooseMode", modes: step.modes.map((_, i) => String(i)), pick: step.count };
+/** The key of a mode already chosen this turn, in `GameState.abilityUses`. */
+export function chosenModeKey(
+  sourceId: CardInstanceId,
+  abilityId: string | undefined,
+  mode: number,
+): string {
+  return `${sourceId}:${abilityId ?? ""}:chosenMode:${mode}`;
+}
+
+/** Whether mode `mode` of the ability was already chosen this turn. */
+export function modeChosenThisTurn(
+  state: GameState,
+  sourceId: CardInstanceId,
+  abilityId: string | undefined,
+  mode: number,
+): boolean {
+  return Object.hasOwn(state.abilityUses, chosenModeKey(sourceId, abilityId, mode));
+}
+
+/**
+ * Record that mode `mode` was chosen this turn. Kept in `GameState.abilityUses`,
+ * which the turn start empties and the projection filters by its source's visibility.
+ */
+export function markModeChosen(
+  draft: Draft<GameState>,
+  sourceId: CardInstanceId,
+  abilityId: string | undefined,
+  mode: number,
+): void {
+  draft.abilityUses[chosenModeKey(sourceId, abilityId, mode)] = 1;
+}
+
+/** The modes of `step` still available now (all of them unless `excludeChosenThisTurn`). */
+function availableModes(step: ChooseModeStep, item: ChainItem, state: GameState): string[] {
+  return step.modes
+    .map((_, i) => i)
+    .filter(
+      (mode) =>
+        step.excludeChosenThisTurn !== true ||
+        item.sourceId === undefined ||
+        !modeChosenThisTurn(state, item.sourceId, item.abilityId, mode),
+    )
+    .map(String);
+}
+
+/** The `chooseMode` decision of `step`: its available modes by index, exactly `count` of them. */
+export function modeRequest(
+  step: ChooseModeStep,
+  item: ChainItem,
+  state: GameState,
+): Extract<DecisionRequest, { kind: "chooseMode" }> {
+  return { kind: "chooseMode", modes: availableModes(step, item, state), pick: step.count };
 }
 
 /** The chosen mode indices of an answer, as they are written (355.3). */
@@ -76,9 +125,17 @@ function modeIndices(answer: DecisionValue): number[] {
 }
 
 /** Write the chosen `modes` into the item's frame, creating the frame if needed. */
-function recordModes(item: Draft<ChainItem>, modes: readonly number[]): void {
+function recordModes(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  modes: readonly number[],
+  step: ChooseModeStep | undefined,
+): void {
   item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
   (item.frame as { modes: number[] }).modes = [...modes];
+  if (step?.excludeChosenThisTurn === true && item.sourceId !== undefined) {
+    for (const mode of modes) markModeChosen(draft, item.sourceId, item.abilityId, mode);
+  }
 }
 
 /** Whether the item still has to choose the modes of `step`. */
@@ -95,9 +152,13 @@ export const chooseModes: ChooseHook = (draft, item, env: FinalizationEnv) => {
   const step = modeStepOf(effectOfItem(draft as GameState, item as ChainItem, env.defs));
   if (!unchosen(item as ChainItem, step)) return;
   if (!env.choose) throw new InternalEngineError("chooseModes needs a chooser");
-  const answer = env.choose(MODES_CHOICE_KEY, item.controller, modeRequest(step));
+  const request = modeRequest(step, item as ChainItem, draft as GameState);
+  if (request.modes.length < step.count) {
+    env.reject("no_legal_targets", "No legal mode to choose (355.3)");
+  }
+  const answer = env.choose(MODES_CHOICE_KEY, item.controller, request);
   // Awaited: the play is redone with the answer.
-  if (answer !== undefined) recordModes(item, modeIndices(answer));
+  if (answer !== undefined) recordModes(draft, item, modeIndices(answer), step);
 };
 
 /**
@@ -110,12 +171,21 @@ export function finalizeModes(
   item: Draft<ChainItem>,
   ctx: ChainContext,
 ): FinalizeOutcome {
-  const step = modeStepOf(effectOfItem(draft as GameState, item as ChainItem, ctx.defs));
+  const state = draft as GameState;
+  const step = modeStepOf(effectOfItem(state, item as ChainItem, ctx.defs));
   if (!unchosen(item as ChainItem, step)) return;
+  const request = modeRequest(step, item as ChainItem, state);
+  if (request.modes.length < step.count) {
+    // 403.4: no legal mode to choose, so the item leaves the chain (not a Counter).
+    const seat = item.controller;
+    removeFromChain(draft, item.id, ctx);
+    ctx.events.push({ kind: "chainItemRemoved", seat, item: item.id, reason: "noLegalTargets" });
+    return "removed";
+  }
   const asked = askDecision(
     draft,
     item.controller,
-    modeRequest(step),
+    request,
     TRIGGER_MODES_CONTINUATION,
     { item: item.id } as unknown as DecisionValue,
     ctx,
@@ -124,11 +194,12 @@ export function finalizeModes(
 }
 
 /** Records the answer to a triggered item's mode decision. */
-export const resumeTriggerModes: DecisionContinuation = (draft, answer, saved) => {
+export const resumeTriggerModes: DecisionContinuation = (draft, answer, saved, ctx) => {
   const id = (saved as { item?: ChainItemId }).item;
   const item = draft.chain.items.find((candidate) => candidate.id === id);
   if (!item || item.status !== "pending") {
     throw new InternalEngineError(`No Pending item ${String(id)} to choose modes for`);
   }
-  recordModes(item, modeIndices(answer));
+  const step = modeStepOf(effectOfItem(draft as GameState, item as ChainItem, ctx.defs));
+  recordModes(draft, item, modeIndices(answer), step);
 };

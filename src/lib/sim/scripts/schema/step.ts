@@ -23,6 +23,7 @@ export const stepSchema: z.ZodType<Step> = z.lazy(() =>
       kind: z.literal("chooseMode"),
       count: z.number().int().positive(),
       modes: z.array(stepSchema).min(2),
+      excludeChosenThisTurn: z.literal(true).optional(),
     }),
     z.strictObject({ kind: z.literal("repeat"), times: amountSchema, step: stepSchema }),
     z.strictObject({ kind: z.literal("payToDo"), cost: costSchema, step: stepSchema }),

@@ -6,7 +6,7 @@ import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { buildScriptMap } from "@/lib/sim/scripts";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
-/** Lote SFD/order lote 3 (#322): 17 cartas expressáveis na DSL atual. */
+/** Lote SFD/order lote 3 (#322): 18 cartas expressáveis na DSL atual. */
 const LOT = [
   "Blade of the Ruined King",
   "Blood Money",
@@ -24,6 +24,7 @@ const LOT = [
   "Undertitan",
   "Vanguard Armory",
   "Xin Zhao - Vigilant",
+  "Rally the Troops",
 ];
 
 describe("lot #322: registry and rules support", () => {

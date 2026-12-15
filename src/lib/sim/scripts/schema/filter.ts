@@ -24,6 +24,7 @@ const filterFields = () => ({
   domain: z.enum(DOMAINS).optional(),
   inCombat: z.boolean().optional(),
   attacking: z.boolean().optional(),
+  role: z.enum(["attacker", "defender"]).optional(),
   keyword: z.enum(KEYWORD_IDS).optional(),
   might: numberComparisonSchema.optional(),
   mighty: z.boolean().optional(),

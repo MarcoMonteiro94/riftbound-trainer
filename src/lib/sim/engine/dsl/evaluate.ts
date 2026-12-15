@@ -276,6 +276,7 @@ function abilityMatches(
     filter.inCombat !== undefined ||
     filter.attached !== undefined ||
     filter.attacking !== undefined ||
+    filter.role !== undefined ||
     filter.conqueredThisTurn !== undefined ||
     filter.playedFromHand !== undefined ||
     filter.self === true
@@ -405,6 +406,9 @@ export function matchesFilter(
   if (filter.attacking !== undefined) {
     const attacking = state.showdown?.combat?.designations[objectId] === "attacker";
     if (attacking !== filter.attacking) return false;
+  }
+  if (filter.role !== undefined) {
+    if (state.showdown?.combat?.designations[objectId] !== filter.role) return false;
   }
   if (filter.conqueredThisTurn !== undefined) {
     if (where?.zone !== "battlefieldCard") return false;

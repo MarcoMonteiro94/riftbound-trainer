@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 191             | 191           |
+| unit        | 468   | 192             | 192           |
 | gear        | 107   | 58              | 58            |
-| spell       | 233   | 96              | 96            |
+| spell       | 233   | 98              | 98            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 16              | 16            |
 | legend      | 49    | 16              | 16            |
@@ -144,7 +144,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Annie - Dark Child                   | legend      | —                                       | —                    | Yes    | Pass       |
 | Annie - Fiery                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Annie - Stubborn                     | unit        | —                                       | —                    | Yes    | Pass       |
-| Aphelios - Exalted                   | unit        | —                                       | —                    | No     | —          |
+| Aphelios - Exalted                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Applied Researchers                  | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Apprentice Mage                      | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Apprentice Smith                     | unit        | —                                       | —                    | No     | —          |
@@ -711,7 +711,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rage Amplifier                       | gear        | Empower                                 | —                    | No     | —          |
 | Raging Firebrand                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Raging Soul                          | unit        | —                                       | —                    | No     | —          |
-| Rally the Troops                     | spell       | Action                                  | —                    | No     | —          |
+| Rally the Troops                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Rampage                              | spell       | —                                       | —                    | No     | —          |
 | Ravenbloom Conservatory              | battlefield | —                                       | —                    | No     | —          |
 | Ravenbloom Prefect                   | unit        | —                                       | —                    | No     | —          |
@@ -923,7 +923,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Thousand-Tailed Watcher              | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Threshold of the Gray                | battlefield | —                                       | —                    | No     | —          |
 | Thrill of the Hunt                   | spell       | Reaction                                | —                    | No     | —          |
-| Thwonk!                              | spell       | Action, Repeat                          | —                    | No     | —          |
+| Thwonk!                              | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Tianna Crownguard                    | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Tibbers                              | unit        | —                                       | —                    | Yes    | Pass       |
 | Tideturner                           | unit        | Hidden                                  | —                    | Yes    | Pass       |

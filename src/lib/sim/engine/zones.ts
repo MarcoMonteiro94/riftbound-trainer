@@ -245,6 +245,21 @@ export interface MoveOptions {
   readonly onArrival?: (id: CardInstanceId) => void;
 }
 
+/** Replace the Chain id `from` with `to` in the bound objects of a pending trigger. */
+function remapBoundCard(
+  bindings: Readonly<Record<string, unknown>> | undefined,
+  from: CardInstanceId,
+  to: CardInstanceId,
+): void {
+  if (bindings === undefined) return;
+  const mutable = bindings as Record<string, unknown>;
+  for (const [name, value] of Object.entries(mutable)) {
+    if (Array.isArray(value) && value.some((id) => id === from)) {
+      mutable[name] = value.map((id) => (id === from ? to : id));
+    }
+  }
+}
+
 /** 436: remove both references without changing either card's Location. */
 export function detachCard(draft: Draft<GameState>, id: CardInstanceId): boolean {
   const card = draft.cards[id];
@@ -385,6 +400,10 @@ export function moveCard(
     if (playedAs !== undefined && (to.zone === "base" || to.zone === "battlefield")) {
       for (const trigger of draft.pendingTriggers) {
         if (trigger.afterItem === playedAs) trigger.sourceId = movedId;
+        // 383.4.a: a trigger on `cardPlayed` bound the card as it was on the
+        // Chain; the permanent that entered the board is the new object (124).
+        remapBoundCard(trigger.bindings, id, movedId);
+        remapBoundCard(trigger.delayed?.bindings, id, movedId);
       }
     }
     // The same card, as far as "played this turn" goes (812.1.c). Into a
