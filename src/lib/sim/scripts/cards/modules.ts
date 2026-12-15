@@ -584,6 +584,16 @@ import { AMBESSA_MATRIARCH_OF_WAR } from "./ambessa-matriarch-of-war";
 import { AUROK_GENERAL } from "./aurok-general";
 import { RENEKTON_BRUTE } from "./renekton-brute";
 
+import { ITERATIVE_DESIGN } from "./iterative-design";
+import { MESMERIZE } from "./mesmerize";
+import { NASUS_GUARDIAN_OF_KNOWLEDGE } from "./nasus-guardian-of-knowledge";
+import { PATCHED_POROBOT } from "./patched-porobot";
+import { QUESTIONABLE_TOME } from "./questionable-tome";
+import { SKY_CRUISER } from "./sky-cruiser";
+import { KINKOU_TEMPLE } from "./kinkou-temple";
+import { PROTECTIVE_SANDS } from "./protective-sands";
+import { SHADOW_TEMPLE } from "./shadow-temple";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -1163,4 +1173,13 @@ export const CARD_SCRIPT_MODULES = [
   GUTTURAL_ROAR,
   ZED_WITHOUT_A_SOUND,
   REBUTTAL,
+  ITERATIVE_DESIGN,
+  MESMERIZE,
+  NASUS_GUARDIAN_OF_KNOWLEDGE,
+  PATCHED_POROBOT,
+  QUESTIONABLE_TOME,
+  SKY_CRUISER,
+  KINKOU_TEMPLE,
+  PROTECTIVE_SANDS,
+  SHADOW_TEMPLE,
 ];

@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 289             | 289           |
-| gear        | 107   | 82              | 82            |
-| spell       | 233   | 141             | 141           |
+| unit        | 468   | 292             | 292           |
+| gear        | 107   | 83              | 83            |
+| spell       | 233   | 143             | 143           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 34              | 34            |
+| battlefield | 64    | 37              | 37            |
 | legend      | 49    | 28              | 28            |
 
 ## Registered steps
@@ -487,7 +487,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Iron Ballista                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Irresistible Faefolk                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Isolate                              | spell       | —                                       | —                    | No     | —          |
-| Iterative Design                     | spell       | Flow                                    | —                    | No     | —          |
+| Iterative Design                     | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Ivern - Friend to All                | unit        | —                                       | —                    | No     | —          |
 | Ivern - Green Father                 | legend      | —                                       | —                    | No     | —          |
 | Ivern - Nurturer                     | unit        | —                                       | —                    | No     | —          |
@@ -534,7 +534,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kinkou Initiate                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Kinkou Lifeblade                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Kinkou Monk                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Kinkou Temple                        | battlefield | —                                       | —                    | No     | —          |
+| Kinkou Temple                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Kog'Maw - Caustic                    | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Kraken Hunter                        | unit        | Accelerate, Assault                     | —                    | No     | —          |
 | Lacerate                             | spell       | Flow                                    | —                    | Yes    | Pass       |
@@ -599,7 +599,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mel - Defiant Soul                   | unit        | Empower                                 | —                    | Yes    | Pass       |
 | Mel - Newly Awakened                 | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Mel - Soul's Reflection              | legend      | —                                       | —                    | Yes    | Pass       |
-| Mesmerize                            | spell       | Reaction                                | —                    | No     | —          |
+| Mesmerize                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Minah Swiftfoot                      | unit        | —                                       | —                    | No     | —          |
 | Mind Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Mindsplitter                         | unit        | —                                       | —                    | No     | —          |
@@ -631,7 +631,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Nami - Headstrong                    | unit        | —                                       | —                    | No     | —          |
 | Nasus - Ascended                     | unit        | Deflect 2, Empower, Empowered           | —                    | Yes    | Pass       |
 | Nasus - Curator of the Sands         | legend      | —                                       | —                    | No     | —          |
-| Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | No     | —          |
+| Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | Yes    | Pass       |
 | Navori Fighting Pit                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Navori Scout                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Needlessly Large Yordle              | unit        | Shield 5, Tank                          | —                    | No     | —          |
@@ -664,7 +664,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Pakaa Cub                            | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Pakaa Protector                      | unit        | —                                       | —                    | No     | —          |
 | Party Favors                         | spell       | —                                       | —                    | No     | —          |
-| Patched Porobot                      | unit        | —                                       | —                    | No     | —          |
+| Patched Porobot                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Peak Guardian                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Pendulum Blade                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Perched Grimwyrm                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -699,7 +699,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Profiteer                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Progress Day                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Promising Future                     | spell       | —                                       | —                    | No     | —          |
-| Protective Sands                     | battlefield | —                                       | —                    | No     | —          |
+| Protective Sands                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Public Execution                     | spell       | Flow                                    | —                    | No     | —          |
 | Punch First                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Punching Poro                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
@@ -707,7 +707,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Pyke - Dockside Butcher              | unit        | Hidden, Ganking                         | —                    | No     | —          |
 | Pyke - Returned                      | unit        | Hidden, Backline                        | —                    | Yes    | Pass       |
 | Qiyana - Victorious                  | unit        | Deflect                                 | —                    | Yes    | Pass       |
-| Questionable Tome                    | gear        | Empower                                 | —                    | No     | —          |
+| Questionable Tome                    | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Rabadon's Deathcrown                 | gear        | Unique, Equip                           | —                    | Yes    | Pass       |
 | Rage Amplifier                       | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Raging Firebrand                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -805,7 +805,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Shadow Dash                          | spell       | Flow                                    | —                    | No     | —          |
 | Shadow Fiend                         | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Shadow Order Disciple                | unit        | —                                       | —                    | Yes    | Pass       |
-| Shadow Temple                        | battlefield | —                                       | —                    | No     | —          |
+| Shadow Temple                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Shadow Watcher                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow's Call                        | spell       | —                                       | —                    | Yes    | Pass       |
 | Shadowblade Lurker                   | unit        | —                                       | —                    | No     | —          |
@@ -834,7 +834,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sivir - Ambitious                    | unit        | Deflect 2                               | —                    | No     | —          |
 | Sivir - Battle Mistress              | legend      | —                                       | —                    | Yes    | Pass       |
 | Sivir - Mercenary                    | unit        | Accelerate                              | —                    | No     | —          |
-| Sky Cruiser                          | unit        | —                                       | —                    | No     | —          |
+| Sky Cruiser                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Sky Splitter                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Skyfall of Areion                    | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Skyward Strike                       | spell       | Level 6                                 | —                    | Yes    | Pass       |
