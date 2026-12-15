@@ -90,6 +90,27 @@ import { PRIMAL_STRENGTH } from "./primal-strength";
 import { QIYANA_VICTORIOUS } from "./qiyana-victorious";
 import { SEAL_OF_STRENGTH } from "./seal-of-strength";
 import { STORMCLAW_URSINE } from "./stormclaw-ursine";
+import { SHOWSTOPPER } from "./showstopper";
+import { LEE_SIN_BLIND_MONK } from "./lee-sin-blind-monk";
+import { DARIUS_EXECUTIONER } from "./darius-executioner";
+import { FACEBREAKER } from "./facebreaker";
+import { FIORA_VICTORIOUS } from "./fiora-victorious";
+import { FORGE_OF_THE_FUTURE } from "./forge-of-the-future";
+import { GRAND_STRATEGEM } from "./grand-strategem";
+import { HARNESSED_DRAGON } from "./harnessed-dragon";
+import { HIDDEN_BLADE } from "./hidden-blade";
+import { KARMA_CHANNELER } from "./karma-channeler";
+import { LEONA_DETERMINED } from "./leona-determined";
+import { MACHINE_EVANGEL } from "./machine-evangel";
+import { PEAK_GUARDIAN } from "./peak-guardian";
+import { SALVAGE } from "./salvage";
+import { SEAL_OF_UNITY } from "./seal-of-unity";
+import { SHEN_KINKOU } from "./shen-kinkou";
+import { SOARING_SCOUT } from "./soaring-scout";
+import { TRIFARIAN_GLORYSEEKER } from "./trifarian-gloryseeker";
+import { VANGUARD_CAPTAIN } from "./vanguard-captain";
+import { VENGEANCE } from "./vengeance";
+import { VIKTOR_LEADER } from "./viktor-leader";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -184,4 +205,25 @@ export const CARD_SCRIPT_MODULES = [
   QIYANA_VICTORIOUS,
   SEAL_OF_STRENGTH,
   STORMCLAW_URSINE,
+  SHOWSTOPPER,
+  LEE_SIN_BLIND_MONK,
+  DARIUS_EXECUTIONER,
+  FACEBREAKER,
+  FIORA_VICTORIOUS,
+  FORGE_OF_THE_FUTURE,
+  GRAND_STRATEGEM,
+  HARNESSED_DRAGON,
+  HIDDEN_BLADE,
+  KARMA_CHANNELER,
+  LEONA_DETERMINED,
+  MACHINE_EVANGEL,
+  PEAK_GUARDIAN,
+  SALVAGE,
+  SEAL_OF_UNITY,
+  SHEN_KINKOU,
+  SOARING_SCOUT,
+  TRIFARIAN_GLORYSEEKER,
+  VANGUARD_CAPTAIN,
+  VENGEANCE,
+  VIKTOR_LEADER,
 ];
