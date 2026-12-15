@@ -217,6 +217,8 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
       return [event.card];
     case "runeActivated":
       return [event.rune];
+    case "abilityActivated":
+      return event.source === null ? [] : [event.source];
     case "unitsHealed":
       return event.units;
     case "scored":
@@ -878,9 +880,17 @@ export function collectTriggers(
             ? play.bindings
             : { ...(play.bindings ?? {}), [TRIGGER_SUBJECT_BINDING]: subjects };
         if (batchKey !== null) batches.set(batchKey, found.length);
+        // 124: a unit killed by the event is a new object in the Trash; its
+        // trigger reads the card there ("banish me", "recycle me").
+        const sourceId =
+          event.kind === "unitKilled" &&
+          source.id === event.unit &&
+          ability.linkSource !== undefined
+            ? event.trashId
+            : source.id;
         found.push({
           controller,
-          sourceId: source.id,
+          sourceId,
           defId: instance.defId,
           abilityId: ability.id,
           ...(printed.includes(ability) ? {} : { ability }),
@@ -1106,6 +1116,9 @@ function putTriggerOnChain(
     ...(trigger.eventFrom === undefined ? {} : { eventFrom: trigger.eventFrom }),
     ...(trigger.eventTo === undefined ? {} : { eventTo: trigger.eventTo }),
     ...(trigger.eventPlayer === undefined ? {} : { eventPlayer: trigger.eventPlayer }),
+    ...(trigger.ability?.linkSource === undefined
+      ? {}
+      : { linkSource: trigger.ability.linkSource }),
   };
   const id = pushPending(draft, {
     kind: "ability",

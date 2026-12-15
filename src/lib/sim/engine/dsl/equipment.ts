@@ -37,6 +37,7 @@ export function attachedAbilities(
     return (def?.effectText ?? []).map((ability) => ({
       ...ability,
       id: `kw:effectText:${attachment}:${ability.id}`,
+      linkSource: attachment,
     }));
   });
 }

@@ -18,6 +18,7 @@ export const costSchema = z.strictObject({
   power: z.array(powerSymbolSchema).min(1).optional(),
   exhaustSelf: z.literal(true).optional(),
   recycleSelf: z.literal(true).optional(),
+  banishSelf: z.literal(true).optional(),
   killSelf: z.literal(true).optional(),
   spendXp: z.number().int().positive().optional(),
   discard: z

@@ -397,6 +397,16 @@ export function moveCard(
     draft.nextTimestamp += 1;
     delete draft.cards[id];
     draft.cards[movedId] = castDraft(renewed);
+    // Linked Abilities (394–398): the set belongs to the card, so its keys
+    // follow the card to its new id ("Banish this: play the units banished
+    // with this" still finds them after the source is banished as a cost).
+    const linked = draft.linked as Record<string, readonly CardInstanceId[]>;
+    const prefix = `${id}:`;
+    for (const key of Object.keys(linked)) {
+      if (!key.startsWith(prefix)) continue;
+      linked[`${movedId}:${key.slice(prefix.length)}`] = linked[key]!;
+      delete linked[key];
+    }
     if (playedAs !== undefined && (to.zone === "base" || to.zone === "battlefield")) {
       for (const trigger of draft.pendingTriggers) {
         if (trigger.afterItem === playedAs) trigger.sourceId = movedId;

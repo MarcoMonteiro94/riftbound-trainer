@@ -122,9 +122,14 @@ function boundIds(env: Parameters<StepHandler["run"]>[2], ref: BoundRef): CardIn
   return [...value];
 }
 
+/** The object whose linked set is read: the granting object for attached Effect Text (395). */
+function linkedSource(env: Parameters<StepHandler["run"]>[2]): CardInstanceId | null {
+  return env.frame.linkSource ?? env.frame.source;
+}
+
 const linkObjects: StepHandler<LinkObjectsStep> = {
   run: (draft, step, env) => {
-    const source = env.frame.source;
+    const source = linkedSource(env);
     if (source === null) throw new InternalEngineError("linkObjects needs a source");
     const ids = boundIds(env, step.target).filter((id) => Object.hasOwn(draft.cards, id));
     if (ids.length === 0) return { did: false, value: [] };
@@ -137,7 +142,7 @@ const linkObjects: StepHandler<LinkObjectsStep> = {
 
 const readLinked: StepHandler<ReadLinkedStep> = {
   run: (draft, step, env) => {
-    const source = env.frame.source;
+    const source = linkedSource(env);
     if (source === null) throw new InternalEngineError("readLinked needs a source");
     const ids = linkedObjects(draft as GameState, source, step.linkId);
     return { did: ids.length > 0, value: ids };

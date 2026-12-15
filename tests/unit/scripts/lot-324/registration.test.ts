@@ -25,10 +25,10 @@ const LOT = [
   "Rocket Barrage",
   "Rumble - Scrapper",
   "Wages of Pain",
+  "Bellows Breath",
+  "Prize of Progress",
+  "The Zero Drive",
 ];
-
-/** Cards blocked by engine gaps (issue #406). */
-const EXCLUDED = ["Bellows Breath", "Prize of Progress", "The Zero Drive"];
 
 describe("SFD/calm+mind lot 5 (#324): registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -48,10 +48,10 @@ describe("SFD/calm+mind lot 5 (#324): registry and rules support", () => {
     }
   });
 
-  it("leaves the cards blocked by engine gaps out until #406 is done", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+  it("includes the cards formerly blocked by #406 as Trainer-ready", () => {
+    for (const name of ["Bellows Breath", "Prize of Progress", "The Zero Drive"]) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 

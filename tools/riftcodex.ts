@@ -286,10 +286,16 @@ function imageUrlOf(primary: RiftcodexCard, cards: readonly RiftcodexCard[]): st
   return null;
 }
 
-function toCatalogCard(name: string, primary: RiftcodexCard, cards: RiftcodexCard[]): CatalogCard {
+function toCatalogCard(
+  name: string,
+  primary: RiftcodexCard,
+  cards: RiftcodexCard[],
+  textOverride?: readonly string[],
+): CatalogCard {
   const domains = domainsOf(primary);
   const powerCount = primary.attributes.power ?? 0;
-  const rulesText = parseRulesText(primary.text.rich);
+  const rulesText =
+    textOverride === undefined ? parseRulesText(primary.text.rich) : [...textOverride];
   const tags = [...new Set([primary, ...cards].flatMap((card) => card.tags ?? []))];
   // One print per riftbound_id: the API repeats some rows with different flags.
   const prints = new Map<string, CardPrint>();
@@ -389,7 +395,7 @@ export interface CatalogBuild {
  */
 export function buildCatalog(
   items: readonly RiftcodexCard[],
-  overrides: Pick<CardOverrides, "textSource">,
+  overrides: Pick<CardOverrides, "textSource"> & Partial<Pick<CardOverrides, "rulesText">>,
 ): CatalogBuild {
   const groups = groupPrintings(items);
 
@@ -419,11 +425,23 @@ export function buildCatalog(
     } else {
       primary = primaryPrint(group);
     }
-    cards.push(toCatalogCard(name, primary, group));
+    cards.push(
+      toCatalogCard(
+        name,
+        primary,
+        group,
+        overrides.rulesText !== undefined && Object.hasOwn(overrides.rulesText, name)
+          ? overrides.rulesText[name]
+          : undefined,
+      ),
+    );
   }
 
   for (const name of Object.keys(overrides.textSource)) {
     if (!groups.has(name)) errors.push(`${name}: textSource names a card that is not in the data`);
+  }
+  for (const name of Object.keys(overrides.rulesText ?? {})) {
+    if (!groups.has(name)) errors.push(`${name}: rulesText names a card that is not in the data`);
   }
 
   cards.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

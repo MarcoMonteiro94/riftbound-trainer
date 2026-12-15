@@ -262,6 +262,7 @@ function abilityMatches(
     filter.location !== undefined ||
     filter.atEventBattlefield !== undefined ||
     filter.at !== undefined ||
+    filter.atLocationOf !== undefined ||
     filter.tags !== undefined ||
     filter.keyword !== undefined ||
     filter.might !== undefined ||
@@ -393,6 +394,18 @@ export function matchesFilter(
     if (!boundObjects(ctx, filter.at).some((field) => String(field) === String(at.id))) {
       return false;
     }
+  }
+
+  if (filter.atLocationOf !== undefined) {
+    const at =
+      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+    if (at === null) return false;
+    const matches = boundObjects(ctx, filter.atLocationOf).some((ref) => {
+      if (!Object.hasOwn(state.cards, ref)) return false;
+      const other = locationOf(state, ref);
+      return other !== null && sameLocation(at, other);
+    });
+    if (!matches) return false;
   }
 
   if (filter.tags !== undefined && !filter.tags.every((tag) => def.tags.includes(tag))) {
