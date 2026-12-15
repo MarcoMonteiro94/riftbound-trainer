@@ -23,6 +23,7 @@ describe("parseCatalogFilters", () => {
       costs: [1, 7],
       keyword: "Action",
       set: "OGN",
+      playable: false,
     });
   });
 
@@ -34,10 +35,17 @@ describe("parseCatalogFilters", () => {
     });
   });
 
+  it("reads the trainer-ready toggle only as playable=1", () => {
+    expect(parse("playable=1").playable).toBe(true);
+    expect(parse("playable=true").playable).toBe(false);
+    expect(parse("").playable).toBe(false);
+  });
+
   it("round-trips through the query string and omits empty filters", () => {
     expect(catalogFiltersToParams(EMPTY_FILTERS).toString()).toBe("");
-    const f = parse("type=spell&domain=fury&cost=2&q=incinerate");
+    const f = parse("type=spell&domain=fury&cost=2&q=incinerate&playable=1");
     expect(parse(catalogFiltersToParams(f).toString())).toEqual(f);
+    expect(catalogFiltersToParams(f).get("playable")).toBe("1");
   });
 });
 
@@ -86,6 +94,16 @@ describe("filterCatalog", () => {
     for (const card of filterCatalog(cards, parse("cost=0"))) expect(card.energyCost).toBe(0);
   });
 
+  it("playable=1 keeps only cards the trainer fully supports", () => {
+    const found = filterCatalog(cards, parse("playable=1"));
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.length).toBeLessThan(cards.length);
+    const names = found.map((c) => c.name);
+    expect(names).toContain("Incinerate");
+    expect(names).toContain("Vanguard Sergeant");
+    expect(names).not.toContain("Abandon");
+  });
+
   it("filters by keyword and set", () => {
     for (const card of filterCatalog(cards, parse("keyword=Tank"))) {
       expect(card.printedKeywords.some((k) => k.name === "Tank")).toBe(true);
@@ -111,8 +129,8 @@ describe("activeFilterCount", () => {
     expect(activeFilterCount(parse("q=deal"))).toBe(0);
     expect(
       activeFilterCount(
-        parse("q=deal&domain=fury,calm&type=spell&cost=2,3&keyword=Assault&set=OGN"),
+        parse("q=deal&domain=fury,calm&type=spell&cost=2,3&keyword=Assault&set=OGN&playable=1"),
       ),
-    ).toBe(7);
+    ).toBe(8);
   });
 });

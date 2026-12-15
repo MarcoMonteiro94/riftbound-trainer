@@ -22,6 +22,17 @@ describe("CardTile", () => {
     expect(el.textContent).toContain("Deal 2 to a unit at a battlefield.");
     expect(el.textContent).not.toContain(":rb_");
     expect(el.querySelector("footer button")?.textContent).toBe("Add");
+    expect(el.querySelector('[data-testid="rules-support"]')?.textContent).toBe("Trainer-ready");
+  });
+
+  it("shows the No rules script badge for an unsupported card", () => {
+    const card = findCatalogCard("Abandon")!;
+    const el = document.createElement("div");
+    act(() => createRoot(el).render(<CardTile card={card} variant="grid" />));
+    expect(el.querySelector('[data-testid="rules-support"]')?.textContent).toBe("No rules script");
+    expect(el.querySelector('[data-testid="card-tile"]')?.getAttribute("data-rules-support")).toBe(
+      "none",
+    );
   });
 
   it("renders symbols with a text alternative and shows Might", () => {

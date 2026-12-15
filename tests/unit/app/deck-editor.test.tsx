@@ -148,6 +148,31 @@ describe("DeckEditor workspace", () => {
     expect(byId("deck-notice").textContent).toContain("at most 3 copies");
   });
 
+  it("warns without blocking when adding a card with no rules script and summarizes support", async () => {
+    render(<DeckEditor initial={null} catalog={catalog} />);
+    chooseLegendAndChampion();
+    await type(host.querySelector('input[type="search"]') as HTMLInputElement, "Abandon");
+    const abandon = tile("Abandon")!;
+    expect(abandon.querySelector('[data-testid="rules-support"]')?.textContent).toBe(
+      "No rules script",
+    );
+    expect(byId("support-summary").textContent).toBe("Full rules support");
+    await click(abandon.querySelector('[aria-label="Add Abandon"]') as HTMLElement);
+    expect(byId("deck-notice").getAttribute("data-tone")).toBe("warning");
+    expect(byId("deck-notice").textContent).toContain("Abandon has no rules script");
+    expect(byId("support-summary").textContent).toBe("1 of 40 cards lack full rules support");
+    expect(byId("counter-main").textContent).toBe("2/40");
+
+    await type(host.querySelector('input[type="search"]') as HTMLInputElement, "Incinerate");
+    await click(tile("Incinerate")!.querySelector('[aria-label="Add Incinerate"]') as HTMLElement);
+    expect(byId("deck-notice").textContent).toBe("");
+    expect(byId("support-summary").textContent).toBe("1 of 40 cards lack full rules support");
+    const incinerate = tile("Incinerate")!;
+    expect(incinerate.querySelector('[data-testid="rules-support"]')?.textContent).toBe(
+      "Trainer-ready",
+    );
+  });
+
   it("renders the saved legal deck as legal, with Play in practice and the breakdown", () => {
     render(
       <DeckEditor

@@ -62,6 +62,18 @@ describe("LibraryCard", () => {
     expect(art?.getAttribute("sizes")).toContain("vw");
     const button = tile.querySelector('button[aria-label="Preview Incinerate"]');
     expect(button).not.toBeNull();
+    expect(tile.getAttribute("data-rules-support")).toBe("ready");
+    expect(tile.querySelector('[data-testid="rules-support"]')?.textContent).toBe("Trainer-ready");
+  });
+
+  it("marks a card without a rules script", () => {
+    const card = findCatalogCard("Abandon")!;
+    const el = render(<LibraryCard card={card} />);
+    const tile = el.querySelector('[data-testid="card-tile"]')!;
+    expect(tile.getAttribute("data-rules-support")).toBe("none");
+    expect(tile.querySelector('[data-testid="rules-support"]')?.textContent).toBe(
+      "No rules script",
+    );
   });
 
   it("shows Might on units and keeps the long-name slot stable", () => {

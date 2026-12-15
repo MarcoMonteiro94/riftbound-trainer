@@ -10,6 +10,7 @@ import type { CatalogCard } from "./catalog-schema";
 import { deckCounts, type DeckCounts } from "./deck-editor";
 import { validateDeck, type DeckIssue, type DeckList } from "./deck-list";
 import { parseDeckText, type DeckTextWarning } from "./deck-text";
+import { unsupportedCards, type UnsupportedCard } from "./rules-support";
 
 export interface DeckImportPreview {
   readonly list: DeckList;
@@ -18,6 +19,8 @@ export interface DeckImportPreview {
   /** Problemas de legalidade; só existem quando há Legend e Chosen Champion. */
   readonly issues: readonly DeckIssue[];
   readonly counts: DeckCounts;
+  /** Cartas sem script de regras, para avisar antes de salvar (não bloqueia). */
+  readonly unsupported: readonly UnsupportedCard[];
   /** Há Legend e Chosen Champion: dá para salvar (ilegal vira rascunho). */
   readonly ready: boolean;
   /** O texto é só espaço: nada a mostrar. */
@@ -35,6 +38,7 @@ export function previewDeckImport(
     warnings,
     issues: ready ? validateDeck(list, catalog) : [],
     counts: deckCounts(list),
+    unsupported: unsupportedCards(list, catalog),
     ready,
     empty: text.trim() === "",
   };

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { setName, type CatalogCard } from "@/lib/sim/cards";
+import { cardRulesSupport, setName, type CatalogCard } from "@/lib/sim/cards";
 import { CardImage } from "./CardImage";
 import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
 import { RulesText } from "./RulesText";
@@ -52,6 +52,7 @@ export function CardTile({
     landscape: card.type === "battlefield",
   });
   const grid = variant === "grid";
+  const ready = cardRulesSupport(card);
   return (
     <article
       className={grid ? `${styles.tile} ${styles.tileGrid}` : styles.tile}
@@ -60,6 +61,7 @@ export function CardTile({
       data-card-name={card.name}
       data-card-type={card.type}
       data-card-domains={card.domains.join(" ")}
+      data-rules-support={ready ? "ready" : "none"}
     >
       <div className={grid ? styles.tileArtWrap : undefined}>
         <CardImage
@@ -130,6 +132,13 @@ export function CardTile({
             </span>
           )}
         </p>
+        <span
+          className={styles.support}
+          data-testid="rules-support"
+          data-support={ready ? "ready" : "none"}
+        >
+          {ready ? "Trainer-ready" : "No rules script"}
+        </span>
         {card.domains.length > 0 && (
           <ul className={styles.chips} aria-label="Domains">
             {card.domains.map((d) => (

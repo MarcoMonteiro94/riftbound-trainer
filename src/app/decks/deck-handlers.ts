@@ -9,14 +9,21 @@ import {
   createDeck,
   deleteDeck,
   getDeck,
-  listDecks,
+  listSavedDecks,
   updateDeck,
   type DecksDb,
   type DeckSummary,
   type SavedDeck,
 } from "@/lib/db/decks";
 import { DECK_CARD_COUNT_MAX } from "@/lib/db/schema";
-import { deckListSchema, validateDeck, type DeckIssue, type DeckList } from "@/lib/sim/cards";
+import {
+  deckListSchema,
+  getCardCatalog,
+  unsupportedCardCount,
+  validateDeck,
+  type DeckIssue,
+  type DeckList,
+} from "@/lib/sim/cards";
 import { DECKS_UNAVAILABLE_MESSAGE } from "./messages";
 
 export const DECK_NAME_MAX = 80;
@@ -151,9 +158,22 @@ export async function getDeckHandler(
   }
 }
 
-export async function listDecksHandler(getDb: GetDb): Promise<DeckActionResult<DeckSummary[]>> {
+export interface DeckListItem extends DeckSummary {
+  /** Main Deck copies without full rules support (#271). */
+  readonly unsupportedCount: number;
+}
+
+export async function listDecksHandler(getDb: GetDb): Promise<DeckActionResult<DeckListItem[]>> {
   try {
-    return { ok: true, value: await listDecks(getDb()) };
+    const catalog = getCardCatalog();
+    const decks = await listSavedDecks(getDb());
+    return {
+      ok: true,
+      value: decks.map(({ list, ...summary }) => ({
+        ...summary,
+        unsupportedCount: unsupportedCardCount(list, catalog, "main"),
+      })),
+    };
   } catch {
     return unavailable();
   }

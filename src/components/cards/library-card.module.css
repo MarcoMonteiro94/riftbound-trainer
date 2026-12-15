@@ -220,3 +220,23 @@
   height: 12px;
   color: var(--color-text-muted);
 }
+
+.support {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.support[data-support="none"] {
+  border-color: transparent;
+  background-color: var(--color-warn-bg);
+  color: var(--color-warn-text);
+}

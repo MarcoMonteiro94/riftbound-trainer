@@ -329,8 +329,32 @@
   line-height: var(--leading-small);
 }
 
+.notice[data-tone="warning"] {
+  background-color: var(--color-warn-bg);
+  color: var(--color-warn-text);
+}
+
 .noticeEmpty {
   display: none;
+}
+
+.supportOk,
+.supportWarning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.supportOk {
+  background-color: var(--color-fill-1);
+  color: var(--color-text-muted);
+}
+
+.supportWarning {
+  background-color: var(--color-warn-bg);
+  color: var(--color-warn-text);
 }
 
 .saveStatus {

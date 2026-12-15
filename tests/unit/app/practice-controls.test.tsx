@@ -61,3 +61,46 @@ describe("PracticeControls saved-deck availability", () => {
     expect(host.textContent).not.toContain("Saved decks are unavailable");
   });
 });
+
+describe("PracticeControls deck support warning (#271)", () => {
+  it("shows no warning for 100% supported starter decks", () => {
+    render(controls({ p1: "annie", p2: "garen" }, false));
+    expect(host.querySelectorAll('[data-testid="deck-support-warning"]')).toHaveLength(0);
+  });
+
+  it("warns in the deck selector before the match starts for a saved unsupported deck", () => {
+    render(
+      <PracticeControls
+        seat="p1"
+        onSeatChange={() => {}}
+        prefs={DEFAULT_HOT_SEAT_PREFS}
+        onPrefsChange={() => {}}
+        onDecksChange={() => {}}
+        seeded={{
+          seed: 1,
+          decks: { p1: "saved-1", p2: "garen" },
+          savedDecks: [
+            {
+              id: "saved-1",
+              name: "My Annie",
+              list: {
+                legend: "annie-dark-child",
+                champion: "annie-fiery",
+                mainDeck: [],
+                runeDeck: [],
+                battlefields: [],
+              },
+              defs: {},
+              unscriptedCount: 2,
+            },
+          ],
+          savedDecksUnavailable: false,
+        }}
+      />,
+    );
+    const warning = host.querySelector('[data-testid="deck-support-warning"]');
+    expect(warning?.textContent).toBe(
+      "2 cards have no rules scripts and will play without rules text.",
+    );
+  });
+});

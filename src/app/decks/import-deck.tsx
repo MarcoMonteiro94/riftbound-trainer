@@ -29,7 +29,8 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
   const [pending, startTransition] = useTransition();
 
   const preview = useMemo(() => previewDeckImport(text, catalog), [text, catalog]);
-  const { list, warnings, issues, counts } = preview;
+  const { list, warnings, issues, counts, unsupported } = preview;
+  const unsupportedCopies = unsupported.reduce((total, card) => total + card.count, 0);
   const legal = preview.ready && issues.length === 0;
 
   const saveBlocked = !preview.ready || name.trim() === "" || pending;
@@ -164,6 +165,24 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
                     {warnings.map((w, i) => (
                       <li key={i} data-line={w.line ?? undefined}>
                         {w.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {unsupported.length > 0 && (
+                <div className={styles.group}>
+                  <h2 className={styles.sectionTitle}>Rules support</h2>
+                  <p className={styles.muted} data-testid="import-unsupported-summary">
+                    {unsupportedCopies === 1
+                      ? "1 card has no rules script and will play without rules text."
+                      : `${unsupportedCopies} cards have no rules scripts and will play without rules text.`}
+                  </p>
+                  <ul className={styles.unsupported} data-testid="import-unsupported">
+                    {unsupported.map((card) => (
+                      <li key={card.name} data-card-name={card.name}>
+                        {card.count > 1 ? `${card.name} ×${card.count}` : card.name}
                       </li>
                     ))}
                   </ul>

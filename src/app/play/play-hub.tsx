@@ -319,10 +319,10 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
                       {domainList(deck.domains)} · {deckCounts(deck)}
                     </p>
                     {deck.unscriptedCount > 0 && (
-                      <p className={styles.deckWarning}>
+                      <p className={styles.deckWarning} data-testid="deck-support-warning">
                         {deck.unscriptedCount === 1
-                          ? "1 card without a script plays without rules text."
-                          : `${deck.unscriptedCount} cards without scripts play without rules text.`}
+                          ? "1 card has no rules script and will play without rules text."
+                          : `${deck.unscriptedCount} cards have no rules scripts and will play without rules text.`}
                       </p>
                     )}
                   </div>

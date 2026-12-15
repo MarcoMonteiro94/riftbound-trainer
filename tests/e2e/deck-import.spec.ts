@@ -61,6 +61,7 @@ test("pasting a starter list imports a legal deck with the same cards", async ({
   await page.goto("/decks");
   const row = page.getByTestId("deck-row").filter({ hasText: name });
   await expect(row.getByTestId("deck-status")).toHaveText("Legal");
+  await expect(row.getByTestId("deck-support")).toHaveText("Full support");
 });
 
 test("a misspelled card is a warning with its line number and the rest still imports", async ({
