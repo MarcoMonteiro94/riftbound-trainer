@@ -383,6 +383,29 @@ import { IRELIA_GRACEFUL } from "./irelia-graceful";
 import { SWITCHEROO } from "./switcheroo";
 import { SYMBOL_OF_THE_SOLARI } from "./symbol-of-the-solari";
 
+import { EMPERORS_DAIS } from "./emperors-dais";
+import { GOLD_BUFF } from "./gold-buff";
+import { HALL_OF_LEGENDS } from "./hall-of-legends";
+import { POWER_NEXUS } from "./power-nexus";
+import { SUNKEN_TEMPLE } from "./sunken-temple";
+import { THE_PAPERTREE } from "./the-papertree";
+import { TREASURE_HOARD } from "./treasure-hoard";
+import { VEILED_TEMPLE } from "./veiled-temple";
+import { BLIGHTED_BATTLEAXE } from "./blighted-battleaxe";
+import { GRIM_APOTHECARY } from "./grim-apothecary";
+import { INFERNA } from "./inferna";
+import { INVIOLUS_VOX } from "./inviolus-vox";
+import { JHIN_MURDEROUS_ARTIST } from "./jhin-murderous-artist";
+import { LORD_BROADMANE } from "./lord-broadmane";
+import { MISCHIEVOUS_MARAI } from "./mischievous-marai";
+import { RENGAR_UNSEEN } from "./rengar-unseen";
+import { SHARKLING } from "./sharkling";
+import { TOWERING_PAIROFANT } from "./towering-pairofant";
+import { UNDYING_LEGION } from "./undying-legion";
+import { VAULT_BREAKER } from "./vault-breaker";
+import { VI_HOTHEADED } from "./vi-hotheaded";
+import { XERATH_FREED } from "./xerath-freed";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -765,4 +788,26 @@ export const CARD_SCRIPT_MODULES = [
   APHELIOS_EXALTED,
   THWONK,
   RALLY_THE_TROOPS,
+  EMPERORS_DAIS,
+  GOLD_BUFF,
+  HALL_OF_LEGENDS,
+  POWER_NEXUS,
+  SUNKEN_TEMPLE,
+  THE_PAPERTREE,
+  TREASURE_HOARD,
+  VEILED_TEMPLE,
+  BLIGHTED_BATTLEAXE,
+  GRIM_APOTHECARY,
+  INFERNA,
+  INVIOLUS_VOX,
+  JHIN_MURDEROUS_ARTIST,
+  LORD_BROADMANE,
+  MISCHIEVOUS_MARAI,
+  RENGAR_UNSEEN,
+  SHARKLING,
+  TOWERING_PAIROFANT,
+  UNDYING_LEGION,
+  VAULT_BREAKER,
+  VI_HOTHEADED,
+  XERATH_FREED,
 ];
