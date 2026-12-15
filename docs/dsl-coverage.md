@@ -41,8 +41,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 292             | 292           |
-| gear        | 107   | 83              | 83            |
+| unit        | 468   | 293             | 293           |
+| gear        | 107   | 85              | 85            |
 | spell       | 233   | 144             | 144           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 38              | 38            |
@@ -60,6 +60,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `burn`
 - `channel`
 - `choose`
+- `copyRulesText`
 - `copyTraits`
 - `counter`
 - `createDelayed`
@@ -810,7 +811,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Shadow's Call                        | spell       | —                                       | —                    | Yes    | Pass       |
 | Shadowblade Lurker                   | unit        | —                                       | —                    | No     | —          |
 | Shadows of the Past                  | spell       | —                                       | —                    | Yes    | Pass       |
-| Shady Spectacles                     | gear        | Equip                                   | —                    | No     | —          |
+| Shady Spectacles                     | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Shakedown                            | spell       | Reaction                                | —                    | No     | —          |
 | Shard of Undoing                     | gear        | —                                       | —                    | No     | —          |
 | Sharkling                            | unit        | Accelerate, Assault 4                   | —                    | Yes    | Pass       |
@@ -892,7 +893,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sunken Temple                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Sunlit Guardian                      | unit        | Shield, Tank                            | —                    | Yes    | Pass       |
 | Super Mega Death Rocket!             | spell       | —                                       | —                    | Yes    | Pass       |
-| Svellsongur                          | gear        | Equip                                   | —                    | No     | —          |
+| Svellsongur                          | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Swain - Visionary                    | unit        | Vision                                  | —                    | No     | —          |
 | Switcheroo                           | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Symbol of the Solari                 | gear        | —                                       | —                    | Yes    | Pass       |
@@ -1038,4 +1039,4 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Zenith Blade                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Zephyr Sage                          | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Zhonya's Hourglass                   | gear        | Hidden                                  | —                    | No     | —          |
-| Zilean - Time Mage                   | unit        | —                                       | —                    | No     | —          |
+| Zilean - Time Mage                   | unit        | —                                       | —                    | Yes    | Pass       |
