@@ -61,7 +61,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 
 - `interpreter.ts`: executor de steps (máquina de pilha, estado em dados puros).
 - `step.ts`, `src/lib/sim/engine/dsl/steps/`: tipos e handlers dos steps (chain, resources, status, zones, tokens, board); `token.ts`: nomes e ids dos tokens e keywords dados ao token. `src/lib/sim/engine/dsl/steps/turns.ts`: `takeExtraTurn`. `src/lib/sim/engine/dsl/steps/board.ts` é a ponte DSL ↔ F2: `deal` (com `bindLethal`: as unidades cujo dano deste Deal ficou letal, lido pela condição `dealtLethal`, "If this kills it"), `prevent`, `move`, `gainControl` (com `duration`, guarda um efeito `control` que `layers.ts` desfaz ao expirar), `gainPoint` (`kill`, `heal`, `recall` ficam em `src/lib/sim/engine/dsl/steps/status.ts`).
-- `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `duration.ts`: partes da AST.
+- `effect.ts`, `effect-ops.ts`, `amount.ts`, `condition.ts`, `filter.ts`, `cost.ts`, `object-costs.ts`, `duration.ts`: partes da AST e custos de objeto pagos pelo `costPayer`.
 - `ability.ts`, `activated.ts`, `trigger.ts`, `triggers.ts`, `keyword-triggers.ts` (Deathknell, Vision, Temporary, Deploy, Hunt, Disarm), `passives.ts`, `reflexive.ts`, `delayed.ts`, `replacements.ts`, `modes.ts`, `targets.ts`: tipos de habilidade e seus runtimes.
 - `equipment.ts`, `src/lib/sim/engine/dsl/steps/attachments.ts`: Equip, Quick-Draw, Weaponmaster e ações de Attachment; os anexos acompanham a unidade em `moveUnits` e no recall (`moveAttachmentsWith`, `src/lib/sim/engine/zones.ts`).
 - `evaluate.ts`: avalia amounts/condições/filtros.

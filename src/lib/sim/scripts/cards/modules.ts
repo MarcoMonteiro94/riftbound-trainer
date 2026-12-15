@@ -159,6 +159,13 @@ import { TIME_WARP } from "./time-warp";
 import { UNCHECKED_POWER } from "./unchecked-power";
 import { WATCHFUL_SENTRY } from "./watchful-sentry";
 import { GARBAGE_GRABBER } from "./garbage-grabber";
+import { AHRI_NINE_TAILED_FOX } from "./ahri-nine-tailed-fox";
+import { EKKO_RECURRENT } from "./ekko-recurrent";
+import { FOX_FIRE } from "./fox-fire";
+import { GEMCRAFT_SEER } from "./gemcraft-seer";
+import { MALZAHAR_FANATIC } from "./malzahar-fanatic";
+import { RETREAT } from "./retreat";
+import { VIKTOR_INNOVATOR } from "./viktor-innovator";
 
 import { ADAPTATRON } from "./adaptatron";
 import { AHRI_ALLURING } from "./ahri-alluring";
@@ -490,4 +497,11 @@ export const CARD_SCRIPT_MODULES = [
   YUUMI_MAGICAL_CAT,
   CLOTH_ARMOR,
   DOWNSTAGE_DRAMATICS,
+  AHRI_NINE_TAILED_FOX,
+  EKKO_RECURRENT,
+  FOX_FIRE,
+  GEMCRAFT_SEER,
+  MALZAHAR_FANATIC,
+  RETREAT,
+  VIKTOR_INNOVATOR,
 ];

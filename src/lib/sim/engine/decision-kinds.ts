@@ -228,6 +228,44 @@ function objectBounds(decision: PendingDecision): { min: number; max: number } {
   return { min, max: Math.min(max, decision.options.length) };
 }
 
+/** The public Might cap of a `chooseObjects` ("… with total Might 4 or less"). */
+function totalMightLimit(
+  decision: PendingDecision,
+): { readonly max: number; readonly mights: readonly number[] } | undefined {
+  const raw = decision.params.totalMight;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new InternalEngineError("chooseObjects totalMight must hold max and mights");
+  }
+  const max = (raw as { max?: unknown }).max;
+  const mights = (raw as { mights?: unknown }).mights;
+  if (typeof max !== "number" || !Number.isInteger(max) || max < 0) {
+    throw new InternalEngineError("chooseObjects totalMight.max must be a non-negative integer");
+  }
+  if (
+    !Array.isArray(mights) ||
+    mights.length !== decision.options.length ||
+    !mights.every((value) => typeof value === "number" && Number.isInteger(value) && value >= 0)
+  ) {
+    throw new InternalEngineError("chooseObjects totalMight.mights must match the options");
+  }
+  return { max, mights: mights as number[] };
+}
+
+/** Whether the objects `answer` names add up to at most the Might cap. */
+function withinTotalMight(decision: PendingDecision, answer: readonly string[]): boolean {
+  const limit = totalMightLimit(decision);
+  if (limit === undefined) return true;
+  const options = stringOptions(decision);
+  let sum = 0;
+  for (const id of answer) {
+    const index = options.indexOf(id);
+    if (index < 0) return false;
+    sum += limit.mights[index]!;
+  }
+  return sum <= limit.max;
+}
+
 /**
  * Choose between `min` and `max` distinct options. With one legal choice
  * (take every option, or none when `max` is 0) the engine makes it.
@@ -243,22 +281,32 @@ export const chooseObjects: DecisionKind<string[]> = Object.freeze<DecisionKind<
         `chooseObjects needs 0 <= min <= max and min <= ${decision.options.length} options`,
       );
     }
+    totalMightLimit(decision);
   },
   isLegal: (_state, decision, answer) => {
     const { min, max } = objectBounds(decision);
-    return answer.length >= min && answer.length <= max && distinctOptions(decision, answer);
+    return (
+      answer.length >= min &&
+      answer.length <= max &&
+      distinctOptions(decision, answer) &&
+      withinTotalMight(decision, answer)
+    );
   },
   soleAnswer: (_state, options, decision) => {
     const { min, max } = objectBounds(decision);
     if (max === 0) return [];
-    return min === options.length ? (stringOptions(decision) as string[]) : undefined;
+    const all = stringOptions(decision);
+    return min === options.length && withinTotalMight(decision, all) ? all : undefined;
   },
   candidates: (state, decision, defs) => {
     const { min, max } = objectBounds(decision);
-    // "With different names" (`distinctNames`): only the sets the play would accept.
+    // "With different names" (`distinctNames`) and the total Might cap: only accepted sets.
+    const distinct = decision.params.distinctNames === true && defs !== undefined;
+    const limit = totalMightLimit(decision);
     const accept =
-      decision.params.distinctNames === true && defs !== undefined
-        ? (pick: readonly string[]) => haveDistinctNames(state, defs, pick)
+      distinct || limit !== undefined
+        ? (pick: readonly string[]) =>
+            (!distinct || haveDistinctNames(state, defs!, pick)) && withinTotalMight(decision, pick)
         : undefined;
     const out: string[][] = [];
     for (let size = min; size <= max && out.length < MAX_DECISION_CANDIDATES; size += 1) {
@@ -535,6 +583,8 @@ export type DecisionRequest =
       readonly max: number;
       /** The objects chosen must all have different names ([Show Off]). */
       readonly distinctNames?: true;
+      /** The chosen objects' Might must add up to at most `max` ("total Might 4 or less"). */
+      readonly totalMight?: { readonly max: number; readonly mights: readonly number[] };
     }
   | {
       readonly kind: "chooseMode";
@@ -589,6 +639,14 @@ function optionsAndParams(request: DecisionRequest): {
           min: request.min,
           max: request.max,
           ...(request.distinctNames ? { distinctNames: true } : {}),
+          ...(request.totalMight
+            ? {
+                totalMight: {
+                  max: request.totalMight.max,
+                  mights: [...request.totalMight.mights],
+                },
+              }
+            : {}),
         },
       };
     case "chooseMode":

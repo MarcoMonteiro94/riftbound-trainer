@@ -570,6 +570,48 @@ function readsBinding(value: unknown, name: string): boolean {
   );
 }
 
+/**
+ * The state a played permanent will be in once it enters the board: its
+ * Play Effects read keywords granted by passives ("other friendly units have
+ * [Vision]") while the card is still on the Chain (383.4.a).
+ */
+function playedOnBoardState(state: GameState, cardId: CardInstanceId): GameState {
+  if (!Object.hasOwn(state.cards, cardId)) return state;
+  const item = state.chain.items.find(
+    (candidate) => candidate.kind === "card" && candidate.sourceId === cardId,
+  );
+  if (item === undefined) return state;
+  const payload = item.payload as { readonly type?: unknown; readonly location?: unknown };
+  const location = payload.location as Location | undefined;
+  if (location === undefined || location === null) return state;
+  if (location.kind === "base") {
+    if (state.players[location.seat].base.includes(cardId)) return state;
+    return {
+      ...state,
+      players: {
+        ...state.players,
+        [location.seat]: {
+          ...state.players[location.seat],
+          base: [...state.players[location.seat].base, cardId],
+        },
+      },
+    };
+  }
+  if (location.kind !== "battlefield") return state;
+  const index = state.battlefields.findIndex((bf) => bf.card === location.id);
+  if (index < 0) return state;
+  const battlefield = state.battlefields[index]!;
+  if (battlefield.units.includes(cardId) || battlefield.gear.includes(cardId)) return state;
+  const unit = payload.type === "playUnit";
+  const battlefields = state.battlefields.map((candidate, at) => {
+    if (at !== index) return candidate;
+    return unit
+      ? { ...candidate, units: [...candidate.units, cardId] }
+      : { ...candidate, gear: [...candidate.gear, cardId] };
+  });
+  return { ...state, battlefields };
+}
+
 /** A Play Effect: "when you play me" (383.4.a). */
 function isPlayEffect(ability: TriggeredAbility): boolean {
   return ability.trigger.event === "cardPlayed" && ability.trigger.filter?.self === true;
@@ -703,10 +745,17 @@ export function collectTriggers(
                 : { paidAdditional: playedFrame.paidAdditional }),
             };
       // Vision and Temporary: the abilities of its keywords that name this event.
+      // A played permanent reads keywords as it will be on the board (a passive
+      // like "other friendly units have [Vision]" reaches it while still on the Chain).
+      const keywordState =
+        event.kind === "cardPlayed" && source.playedAs !== undefined
+          ? playedOnBoardState(source.state, source.id)
+          : source.state;
+      const sourceKeywords = keywordsFor(keywordState, source.id);
       const derived =
         keywordCandidate(event, source.state, source.id, locate) &&
         Object.hasOwn(defs, instance.defId)
-          ? derivedAbilities(keywordsFor(source.state, source.id)).filter((ability) =>
+          ? derivedAbilities(sourceKeywords).filter((ability) =>
               namesEvent(ability.trigger, event.kind),
             )
           : [];
@@ -716,10 +765,10 @@ export function collectTriggers(
       );
       const equipment =
         event.kind === "cardPlayed" && source.playedAs !== undefined
-          ? equipmentPlayEffects(keywordsFor(source.state, source.id))
+          ? equipmentPlayEffects(sourceKeywords)
           : [];
       const dependent = Object.hasOwn(defs, instance.defId)
-        ? dependentKeywordAbilities(keywordsFor(source.state, source.id)).filter(
+        ? dependentKeywordAbilities(sourceKeywords).filter(
             (ability) => ability.kind === "triggered",
           )
         : [];
@@ -744,7 +793,7 @@ export function collectTriggers(
           const key = `${source.id}:${ability.id}`;
           counted.set(key, (counted.get(key) ?? 0) + 1);
         }
-        const play = playBindings(state, source.playedAs, keywordsFor(source.state, source.id));
+        const play = playBindings(state, source.playedAs, sourceKeywords);
         const bindings =
           subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
             ? play.bindings

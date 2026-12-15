@@ -37,6 +37,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ kind: z.literal("sourceEmpowered") }),
     z.strictObject({ kind: z.literal("sourceBuffed") }),
     z.strictObject({ kind: z.literal("unitDiedThisTurn"), whose: whoseSchema }),
+    z.strictObject({ kind: z.literal("controlEventBattlefield"), whose: whoseSchema }),
     z.strictObject({ kind: z.literal("xp"), whose: whoseSchema, compare: numberComparisonSchema }),
     z.strictObject({
       kind: z.literal("movedTimesThisTurn"),

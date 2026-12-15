@@ -335,7 +335,14 @@ export function projectState(state: GameState, viewer: Seat): GameState {
             state.pendingDecision.seat !== viewer &&
             state.pendingDecision.params.replacement === true
               ? { replacement: true }
-              : state.pendingDecision.params,
+              : state.pendingDecision.seat !== viewer &&
+                  "totalMight" in state.pendingDecision.params
+                ? Object.fromEntries(
+                    Object.entries(state.pendingDecision.params).filter(
+                      ([key]) => key !== "totalMight",
+                    ),
+                  )
+                : state.pendingDecision.params,
           resume: {},
         };
 

@@ -33,7 +33,6 @@ import {
 } from "../../layers";
 import { channel } from "../../runes";
 import {
-  opponentOf,
   type CardInstance,
   type CardInstanceId,
   type ContinuousEffect,
@@ -43,10 +42,10 @@ import {
 } from "../../types";
 import { locateCard } from "../../zones";
 import type { Amount, BoundRef } from "../amount";
-import type { Whose } from "../condition";
+import type { PlayerExpr } from "../condition";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "../cost";
 import { EFFECT_DURATIONS, type EffectDuration } from "../duration";
-import { evaluateAmount, objectsMatching } from "../evaluate";
+import { evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { CostPayer, StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import type { KeywordId, KeywordInstance } from "../keyword";
@@ -132,7 +131,7 @@ export interface SpendCounterStep extends TargetStep {
 export interface GainXpStep {
   readonly kind: "gainXp";
   readonly amount: Amount;
-  readonly player?: Whose;
+  readonly player?: PlayerExpr;
   readonly bind?: string;
 }
 
@@ -151,7 +150,7 @@ export interface ChannelStep {
   readonly kind: "channel";
   readonly amount: Amount;
   readonly exhausted?: boolean;
-  readonly player?: Whose;
+  readonly player?: PlayerExpr;
   readonly bind?: string;
 }
 
@@ -280,8 +279,10 @@ function wholeAmount(state: GameState, amount: Amount, env: StepEnv, what: strin
   return value;
 }
 
-function seatOf(env: StepEnv, whose: Whose | undefined): Seat {
-  return whose === "opponent" ? opponentOf(env.frame.controller) : env.frame.controller;
+function seatOf(state: GameState, env: StepEnv, player: PlayerExpr | undefined): Seat {
+  return player === undefined
+    ? env.frame.controller
+    : seatOfPlayer(state, env.evalCtx, player, env.ctx.events);
 }
 
 const done = (changed: readonly CardInstanceId[]): StepOutcome => ({
@@ -663,7 +664,7 @@ const spendCounter: StepHandler<SpendCounterStep> = {
 const gainXpStep: StepHandler<GainXpStep> = {
   run: (draft, step, env) => {
     const amount = wholeAmount(draft as GameState, step.amount, env, "gainXp");
-    gainXp(draft, seatOf(env, step.player), amount, env);
+    gainXp(draft, seatOf(draft as GameState, env, step.player), amount, env);
     return { did: amount > 0, value: amount };
   },
 };
@@ -683,7 +684,7 @@ const spendXpStep: StepHandler<SpendXpStep> = {
 const channelStep: StepHandler<ChannelStep> = {
   run: (draft, step, env) => {
     const amount = wholeAmount(draft as GameState, step.amount, env, "channel");
-    const seat = seatOf(env, step.player);
+    const seat = seatOf(draft as GameState, env, step.player);
     const runes = channel(draft, seat, amount, { exhausted: step.exhausted === true });
     if (runes.length > 0) {
       env.ctx.events.push({ kind: "runesChanneled", seat, runes });

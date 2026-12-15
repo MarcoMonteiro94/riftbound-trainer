@@ -469,6 +469,12 @@ export function executeKill(
         events?.push({ kind: "unitKilled", owner, trashId: id, ...death, ...lookBack }),
     },
   );
+  // 124: the card is a new object in the Trash. Triggers queued by the death hook
+  // (Deathknell) follow it, so `self` in their effect reads the card there.
+  for (const trigger of draft.pendingTriggers) {
+    if (trigger.sourceId !== death.unit) continue;
+    trigger.sourceId = trashId;
+  }
   return [trashId];
 }
 

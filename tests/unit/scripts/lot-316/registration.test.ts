@@ -27,8 +27,8 @@ const LOT = [
   "Watchful Sentry",
 ];
 
-/** Cartas do lote que dependem de lacunas de engine (issues #368 e #376). */
-const EXCLUDED = [
+/** Cartas que o #376 desbloqueou (lacunas de DSL cobertas). */
+const NOW_SUPPORTED = [
   "Ahri - Nine-Tailed Fox",
   "Fox-Fire",
   "Ekko - Recurrent",
@@ -48,6 +48,9 @@ const UNLOCKED_BY_368 = [
   "Thousand-Tailed Watcher",
 ];
 
+/** Carta desbloqueada pelo custo "Recycle N from your trash" (#354). */
+const UNLOCKED_BY_354 = ["Garbage Grabber"];
+
 describe("lot 6 (#316): registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
     const modules = CARD_SCRIPT_MODULES.filter((module) =>
@@ -66,15 +69,15 @@ describe("lot 6 (#316): registry and rules support", () => {
     }
   });
 
-  it("leaves the cards blocked by engine gaps out until the engine supports them", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+  it("marks the cards unblocked by #376 Trainer-ready", () => {
+    for (const name of NOW_SUPPORTED) {
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 
-  it("marks the cards unlocked by #368 Trainer-ready", () => {
-    for (const name of UNLOCKED_BY_368) {
+  it("marks the cards unlocked by #368 and #354 Trainer-ready", () => {
+    for (const name of [...UNLOCKED_BY_368, ...UNLOCKED_BY_354]) {
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
