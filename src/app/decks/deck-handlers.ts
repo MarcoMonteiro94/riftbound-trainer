@@ -163,9 +163,7 @@ export interface DeckListItem extends DeckSummary {
   readonly unsupportedCount: number;
 }
 
-export async function listDecksHandler(
-  getDb: GetDb,
-): Promise<DeckActionResult<DeckListItem[]>> {
+export async function listDecksHandler(getDb: GetDb): Promise<DeckActionResult<DeckListItem[]>> {
   try {
     const catalog = getCardCatalog();
     const decks = await listSavedDecks(getDb());

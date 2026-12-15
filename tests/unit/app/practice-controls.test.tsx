@@ -75,6 +75,7 @@ describe("PracticeControls deck support warning (#271)", () => {
         onSeatChange={() => {}}
         prefs={DEFAULT_HOT_SEAT_PREFS}
         onPrefsChange={() => {}}
+        onDecksChange={() => {}}
         seeded={{
           seed: 1,
           decks: { p1: "saved-1", p2: "garen" },
