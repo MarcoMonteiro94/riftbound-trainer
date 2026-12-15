@@ -153,6 +153,7 @@ test("/practice keeps the shell off the board and offers the way back to /play",
   await expect(back).toBeVisible();
   await expect(back).toHaveAttribute("href", "/play");
   await back.click();
+  await page.getByRole("button", { name: "Leave match" }).click();
   await expect(page).toHaveURL(/\/play$/);
   await expect(page.getByTestId("site-footer")).toBeVisible();
 });

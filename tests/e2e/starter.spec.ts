@@ -62,6 +62,7 @@ test("/practice?seed=1 deals the Annie and Garen starters in the hands", async (
   const controls = page.getByRole("region", { name: "Practice" });
   await page.getByRole("button", { name: "Keep hand" }).click();
   await controls.getByRole("button", { name: "Hot-seat" }).click();
+  await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
   while (await page.getByRole("button", { name: "Keep hand" }).isVisible()) {
     await page.getByRole("button", { name: "Keep hand" }).click();

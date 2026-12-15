@@ -74,6 +74,7 @@ test("equipping a deck is remembered and carried into /practice", async ({ page 
   await expect(page.getByLabel("Player 1 deck")).toHaveValue("garen");
 
   await page.getByLabel("Player 1 deck").selectOption("annie");
+  await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page.getByLabel("Player 1 deck")).toHaveValue("annie");
   await page.goto("/play");
   await expect(page.getByRole("link", { name: "Play vs Bot" })).toHaveAttribute("href", /p1=annie/);
@@ -85,6 +86,7 @@ test("/practice has a way back to /play", async ({ page }) => {
   await expect(back).toBeVisible();
   await expect(back).toHaveAttribute("href", "/play");
   await back.click();
+  await page.getByRole("button", { name: "Leave match" }).click();
   await expect(page).toHaveURL(/\/play$/);
   await expect(page.getByRole("heading", { level: 1, name: "Choose your mode" })).toBeVisible();
 });

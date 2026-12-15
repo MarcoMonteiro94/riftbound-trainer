@@ -9,7 +9,7 @@
  */
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PlayTable } from "@/components/table/PlayTable";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import type { BotLevel } from "@/lib/sim/ai";
@@ -32,6 +32,7 @@ import {
   type HotSeatPrefs,
   type PracticeControlsProps,
 } from "./practice-controls";
+import { useLeaveGuard } from "@/components/use-leave-guard";
 import styles from "./match-table.module.css";
 
 const PHASES: Readonly<Record<GamePhase, string>> = {
@@ -129,6 +130,63 @@ export function MatchTable({
   );
   // Phone: the log is a sheet opened from the header.
   const [logOpen, setLogOpen] = useState(false);
+  // A live match (mulligan included) is worth protecting: destructive actions
+  // ask inline before remounting or leaving (#273).
+  const live = view.status.kind !== "finished";
+  type PendingLeave =
+    | { readonly kind: "action"; readonly confirmLabel: string; readonly run: () => void }
+    | { readonly kind: "link"; readonly confirmLabel: string; readonly href: string }
+    | { readonly kind: "back"; readonly confirmLabel: string };
+  const [leave, setLeave] = useState<PendingLeave | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const wasAsking = useRef(false);
+  const ask = (next: PendingLeave) => {
+    if (!wasAsking.current && document.activeElement instanceof HTMLElement) {
+      opener.current = document.activeElement;
+    }
+    setLeave(next);
+  };
+  useEffect(() => {
+    if (leave && !wasAsking.current) wasAsking.current = true;
+    if (!leave && wasAsking.current) {
+      wasAsking.current = false;
+      opener.current?.focus();
+      opener.current = null;
+    }
+  }, [leave]);
+  const guard = (run: () => void) => {
+    if (live) ask({ kind: "action", confirmLabel: "Abandon match", run });
+    else run();
+  };
+  const leaveGuard = useLeaveGuard({
+    active: live,
+    fallbackHref: "/play",
+    onAttempt: () => ask({ kind: "back", confirmLabel: "Leave match" }),
+  });
+  const abandon = () => {
+    const current = leave;
+    setLeave(null);
+    if (!current) return;
+    if (current.kind === "action") current.run();
+    else if (current.kind === "link") leaveGuard.leaveTo(current.href);
+    else leaveGuard.leaveBack();
+  };
+  const guardedVsChange = onVsChange
+    ? (next: PracticeOpponent) => guard(() => onVsChange(next))
+    : undefined;
+  const guardedDecksChange = onDecksChange
+    ? (next: PracticeDecks) => guard(() => onDecksChange(next))
+    : undefined;
+  const guardedRematch = onRematch ? () => guard(onRematch) : undefined;
+  const guardedNewGame = onNewGame ? () => guard(onNewGame) : undefined;
+  const protectPlayLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!live) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    ask({ kind: "link", confirmLabel: "Leave match", href: "/play" });
+  };
   return (
     <HighlightContext.Provider value={highlighted}>
       <main
@@ -146,13 +204,21 @@ export function MatchTable({
           logOpen={logOpen}
           undoEnabled={undoEnabled}
           onToggleLog={() => setLogOpen((open) => !open)}
+          onPlayLinkClick={protectPlayLink}
         />
+        {leave && live && (
+          <AbandonConfirmation
+            confirmLabel={leave.confirmLabel}
+            onKeepPlaying={() => setLeave(null)}
+            onAbandon={abandon}
+          />
+        )}
         {bot && <BotStatus viewer={seat} bot={botSeat} />}
         <MatchLifecycle
           seat={seat}
           botSeat={bot ? botSeat : undefined}
-          onRematch={onRematch}
-          onNewGame={onNewGame}
+          onRematch={guardedRematch}
+          onNewGame={guardedNewGame}
         />
         <PickProvider seat={seat}>
           <div className={styles.body}>
@@ -163,16 +229,16 @@ export function MatchTable({
               <PracticeControls
                 seat={seat}
                 vs={vs}
-                onVsChange={onVsChange}
+                onVsChange={guardedVsChange}
                 level={botLevel}
                 onLevelChange={onLevelChange}
                 onSeatChange={setSeat}
                 prefs={prefs}
                 onPrefsChange={setPrefs}
                 seeded={seeded}
-                onDecksChange={onDecksChange}
-                onRestart={onRematch}
-                onNewSeed={seeded ? onNewGame : undefined}
+                onDecksChange={guardedDecksChange}
+                onRestart={guardedRematch}
+                onNewSeed={seeded ? guardedNewGame : undefined}
               />
               <ChainPanel key={seat} seat={seat} defs={defs} />
               <DecisionSection seat={seat} />
@@ -206,6 +272,50 @@ export function MatchTable({
   );
 }
 
+function AbandonConfirmation({
+  confirmLabel,
+  onKeepPlaying,
+  onAbandon,
+}: {
+  confirmLabel: string;
+  onKeepPlaying: () => void;
+  onAbandon: () => void;
+}) {
+  const keepPlaying = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    keepPlaying.current?.focus();
+  }, []);
+  return (
+    <div
+      role="group"
+      aria-label="Confirm abandon match"
+      className={styles.confirm}
+      data-testid="abandon-confirm"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onKeepPlaying();
+        }
+      }}
+    >
+      <p>Abandon current match?</p>
+      <div className={styles.confirmActions}>
+        <button
+          type="button"
+          ref={keepPlaying}
+          className={styles.confirmButton}
+          onClick={onKeepPlaying}
+        >
+          Keep playing
+        </button>
+        <button type="button" className={styles.abandonButton} onClick={onAbandon}>
+          {confirmLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function MatchHeader({
   sourceLabel,
   status,
@@ -214,6 +324,7 @@ function MatchHeader({
   logOpen,
   undoEnabled,
   onToggleLog,
+  onPlayLinkClick,
 }: {
   sourceLabel: string;
   status: string;
@@ -222,10 +333,11 @@ function MatchHeader({
   logOpen: boolean;
   undoEnabled: boolean;
   onToggleLog: () => void;
+  onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
     <header className={styles.header} data-testid="match-header">
-      <Link href="/play" className={styles.back}>
+      <Link href="/play" className={styles.back} onClick={onPlayLinkClick}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
           <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
