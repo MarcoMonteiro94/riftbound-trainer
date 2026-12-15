@@ -208,6 +208,25 @@ import { SMOKE_SCREEN } from "./smoke-screen";
 import { STUPEFY } from "./stupefy";
 import { THOUSAND_TAILED_WATCHER } from "./thousand-tailed-watcher";
 import { AHRI_INQUISITIVE } from "./ahri-inquisitive";
+import { ARENA_KINGPIN } from "./arena-kingpin";
+import { DORANS_RING } from "./dorans-ring";
+import { FORTIFIED_POSITION } from "./fortified-position";
+import { GEM_JAMMER } from "./gem-jammer";
+import { LUNAR_BOON } from "./lunar-boon";
+import { MISTER_ROOT } from "./mister-root";
+import { MONASTERY_OF_HIRANA } from "./monastery-of-hirana";
+import { REAVERS_ROW } from "./reavers-row";
+import { RUMBLE_MECHANIZED_MENACE } from "./rumble-mechanized-menace";
+import { SCORCHCLAW } from "./scorchclaw";
+import { SERRATED_DIRK } from "./serrated-dirk";
+import { SIGIL_OF_THE_STORM } from "./sigil-of-the-storm";
+import { SINISTER_PORO } from "./sinister-poro";
+import { SPRITE_BUFF } from "./sprite-buff";
+import { STARTIPPED_PEAK } from "./startipped-peak";
+import { TARGONS_PEAK } from "./targons-peak";
+import { TREASURE_HUNTER } from "./treasure-hunter";
+import { UPSTAGE_COMEDY } from "./upstage-comedy";
+import { ZAUN_WARRENS } from "./zaun-warrens";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -418,4 +437,23 @@ export const CARD_SCRIPT_MODULES = [
   STUPEFY,
   THOUSAND_TAILED_WATCHER,
   AHRI_INQUISITIVE,
+  ARENA_KINGPIN,
+  DORANS_RING,
+  FORTIFIED_POSITION,
+  GEM_JAMMER,
+  LUNAR_BOON,
+  MISTER_ROOT,
+  MONASTERY_OF_HIRANA,
+  REAVERS_ROW,
+  RUMBLE_MECHANIZED_MENACE,
+  SCORCHCLAW,
+  SERRATED_DIRK,
+  SIGIL_OF_THE_STORM,
+  SINISTER_PORO,
+  SPRITE_BUFF,
+  STARTIPPED_PEAK,
+  TARGONS_PEAK,
+  TREASURE_HUNTER,
+  UPSTAGE_COMEDY,
+  ZAUN_WARRENS,
 ];
