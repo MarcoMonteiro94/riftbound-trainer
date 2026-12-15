@@ -4,7 +4,7 @@
    you at the bottom, corners with Legend/Champion/runes/piles, hands fanned. */
 
 .table {
-  --tcard-w: clamp(44px, 6.8dvh, 62px);
+  --tcard-w: clamp(44px, 6dvh, 58px);
   --tcard-h: calc(var(--tcard-w) * 7 / 5);
   --thand-w: clamp(46px, 7.3dvh, 68px);
   --thand-h: calc(var(--thand-w) * 7 / 5);
@@ -258,6 +258,22 @@
 .baseBand .fan,
 .areaChampion .fan {
   --thand-w: var(--tcard-w);
+}
+.baseBand .fan {
+  padding-inline: 0;
+  --tcard-w: clamp(44px, 5.4dvh, 54px);
+  --tcard-h: calc(var(--tcard-w) * 7 / 5);
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .baseBand .fan {
+    --tcard-w: clamp(48px, 7dvh, 64px);
+    --tcard-h: calc(var(--tcard-w) * 7 / 5);
+  }
+}
+.baseBand .fan > .cardSlot + .cardSlot,
+.areaChampion .fan > .cardSlot + .cardSlot {
+  margin-left: min(0px, calc((100% - var(--tcard-w)) / (var(--hand-count) - 1) - var(--tcard-w)));
 }
 
 /* ---------- card lists ---------- */

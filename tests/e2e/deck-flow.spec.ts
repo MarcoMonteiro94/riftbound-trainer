@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
+import { openSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const annieList = {
@@ -61,6 +62,7 @@ test("cards → add to deck → editor count → Save & play → practice with t
   await cta.click();
   await expect(page).toHaveURL(new RegExp(`/practice\\?seed=\\d+&p1=${id}`));
   await expect(page.getByTestId("match-source")).toContainText(name);
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(id);
 
   // The dirty deck was saved before the match started.
@@ -96,6 +98,7 @@ test("direct Play, deep link and result Change deck keep the saved deck context"
   await playLink.click();
   await expect(page).toHaveURL(new RegExp(`/practice\\?seed=\\d+&p1=${id}`));
   await expect(page.getByTestId("match-source")).toContainText(name);
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(id);
 
   await page.getByRole("button", { name: "Concede", exact: true }).click();
@@ -107,5 +110,6 @@ test("direct Play, deep link and result Change deck keep the saved deck context"
 
   await page.goto(`/practice?seed=4&p1=${id}`);
   await expect(page.getByTestId("match-source")).toContainText(name);
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(id);
 });
