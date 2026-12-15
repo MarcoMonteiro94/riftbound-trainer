@@ -54,6 +54,7 @@ import { SEAL_OF_RAGE } from "./seal-of-rage";
 import { SUN_DISC } from "./sun-disc";
 import { THERMO_BEAM } from "./thermo-beam";
 import { VAYNE_HUNTER } from "./vayne-hunter";
+import { VI_DESTRUCTIVE } from "./vi-destructive";
 import { VOID_SEEKER } from "./void-seeker";
 import { VOLIBEAR_FURIOUS } from "./volibear-furious";
 import { MASTER_YI_HONED } from "./master-yi-honed";
@@ -157,6 +158,7 @@ import { SPRITE_MOTHER } from "./sprite-mother";
 import { TIME_WARP } from "./time-warp";
 import { UNCHECKED_POWER } from "./unchecked-power";
 import { WATCHFUL_SENTRY } from "./watchful-sentry";
+import { GARBAGE_GRABBER } from "./garbage-grabber";
 
 import { ADAPTATRON } from "./adaptatron";
 import { AHRI_ALLURING } from "./ahri-alluring";
@@ -264,6 +266,7 @@ export const CARD_SCRIPT_MODULES = [
   SUN_DISC,
   THERMO_BEAM,
   VAYNE_HUNTER,
+  VI_DESTRUCTIVE,
   VOID_SEEKER,
   VOLIBEAR_FURIOUS,
   MASTER_YI_HONED,
@@ -385,6 +388,7 @@ export const CARD_SCRIPT_MODULES = [
   TIME_WARP,
   UNCHECKED_POWER,
   WATCHFUL_SENTRY,
+  GARBAGE_GRABBER,
   VOLIBEAR_RELENTLESS_STORM,
   PACK_OF_WONDERS,
   KOG_MAW_CAUSTIC,
