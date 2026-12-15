@@ -292,6 +292,7 @@ export function MatchTable({
           data-playing={playing ? "true" : undefined}
           data-decision={pending ? "pending" : undefined}
           data-status={view.status.kind}
+          data-tip-muted={view.turn.number > 1 ? "true" : undefined}
         >
           <MatchHeader
             sourceLabel={sourceLabel}

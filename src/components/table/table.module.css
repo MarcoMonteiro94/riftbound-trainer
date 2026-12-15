@@ -768,6 +768,7 @@
   min-height: 0;
 }
 .battlefield {
+  container-type: size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1260,6 +1261,12 @@
   border-style: dashed;
 }
 
+@media (max-width: 379.98px) and (min-height: 501px) {
+  .handOpponent {
+    display: none;
+  }
+}
+
 @media (max-width: 899.98px) {
   .zoneHint {
     display: none;
@@ -1302,6 +1309,50 @@
   .areaRunes .runeDeck > .runeFallback {
     width: 24px;
     height: 34px;
+  }
+}
+
+/* Phone/tablet portrait: battlefield art fills the zone width (height-aware),
+   with opponent units above and yours below. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .bfSide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: center;
+    gap: 2px;
+  }
+  .bfUnits,
+  .bfUnitsYou {
+    position: static;
+    flex-direction: column;
+    max-width: 100%;
+  }
+  .bfUnits {
+    align-items: flex-start;
+    justify-self: start;
+  }
+  .bfUnitsYou {
+    align-items: flex-end;
+    justify-self: end;
+  }
+  .bfUnits .cards {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+  .bfUnitsYou .cards {
+    justify-content: flex-end;
+  }
+  .bfUnits .card,
+  .bfUnitsYou .card,
+  .bfUnits .boardCard,
+  .bfUnitsYou .boardCard {
+    width: 34px;
+    height: 48px;
+  }
+  .bfArtWrap .bfArt {
+    width: min(88%, max(64px, calc((100cqh - 134px) * 7 / 5)));
   }
 }
 

@@ -385,6 +385,9 @@
   .table {
     --chain-dock: 44px;
   }
+  .tipOverlay {
+    display: none;
+  }
   .header {
     display: flex;
     flex-wrap: nowrap;
@@ -950,14 +953,17 @@
     padding-left: var(--space-1);
     padding-right: var(--space-1);
   }
-  /* Compact first-match tip: a small corner toast instead of a full overlay. */
+  /* Compact first-match tip: a slim row under the header that never covers the board. */
   .tipOverlay {
-    top: calc(var(--header-height, 48px) + 4px);
-    right: var(--space-2);
+    position: static;
+    flex: none;
+    top: auto;
+    right: auto;
     left: auto;
-    width: min(248px, calc(100vw - 2 * var(--space-2)));
+    width: auto;
+    padding: 0 var(--space-2) 2px;
     transform: none;
-    z-index: 24;
+    z-index: auto;
   }
   .tipOverlay > aside {
     flex-wrap: nowrap;
@@ -1000,9 +1006,6 @@
     padding: 0 var(--space-2);
     font-size: var(--text-caption);
   }
-  .table:has([data-testid="bot-status"]) .tipOverlay {
-    top: calc(var(--header-height, 48px) + 60px);
-  }
   .header > [data-testid="bot-status"] {
     position: fixed;
     top: calc(var(--header-height, 48px) + 4px);
@@ -1019,6 +1022,12 @@
   .runeDeckCount {
     right: 0;
     bottom: 0;
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table[data-tip-muted="true"] .tipOverlay {
+    display: none;
   }
 }
 

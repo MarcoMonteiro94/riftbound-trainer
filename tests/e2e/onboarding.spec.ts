@@ -102,7 +102,7 @@ test("help opens from the header, lists the glossary and turn flow, closes with 
 test("Replay tips clears the seen state and brings the tip back in the current match", async ({
   page,
 }) => {
-  await page.goto("/practice?scenario=main-three-runes");
+  await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
   await expect(tip(page)).toBeVisible();
   await tip(page).getByRole("button", { name: "Dismiss tip" }).click();
