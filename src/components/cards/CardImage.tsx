@@ -4,6 +4,10 @@ import Image from "next/image";
 import { useState, type HTMLAttributes, type ReactNode } from "react";
 import styles from "./cards.module.css";
 
+/** Printed proportions: cards are 5:7 portrait; Battlefields are 7:5 landscape. */
+const PORTRAIT = { width: 500, height: 700 };
+const LANDSCAPE = { width: 700, height: 500 };
+
 export interface CardImageProps {
   /** Official art (catalog `imageUrl`); null or a failed load renders `fallback`. */
   readonly src: string | null | undefined;
@@ -11,6 +15,10 @@ export interface CardImageProps {
   readonly alt?: string;
   /** The `sizes` hint: the width the art really takes in this context. */
   readonly sizes: string;
+  /** Above-the-fold LCP art: eager/high priority with a preload; the rest lazy. */
+  readonly priority?: boolean;
+  /** Battlefield art is landscape (7:5); everything else is 5:7 portrait. */
+  readonly landscape?: boolean;
   /** What shows when there is no image or it fails to load. */
   readonly fallback?: ReactNode;
   /** Class of the frame that holds the art: it sets the size (position and 5:7 are here). */
@@ -20,14 +28,18 @@ export interface CardImageProps {
 }
 
 /**
- * Card art that fills its positioned parent (a card is 5:7). Lazy by default;
- * the parent sets the size. On a missing URL or a load error it renders the
- * fallback (the text tile), never a broken image.
+ * Card art that fills its positioned parent (a card is 5:7). Eager only when
+ * `priority`; lazy by default. The parent sets the size and the image carries
+ * explicit intrinsic dimensions so the frame reserves its space before load.
+ * On a missing URL or a load error it renders the fallback (the text tile),
+ * never a broken image.
  */
 export function CardImage({
   src,
   alt = "",
   sizes,
+  priority = false,
+  landscape = false,
   fallback = null,
   frameClassName,
   frameProps,
@@ -35,6 +47,7 @@ export function CardImage({
   // The URL that failed, so a new `src` gets a fresh try.
   const [failed, setFailed] = useState<string | null>(null);
   if (!src || failed === src) return <>{fallback}</>;
+  const dimensions = landscape ? LANDSCAPE : PORTRAIT;
   return (
     <span
       {...frameProps}
@@ -44,9 +57,12 @@ export function CardImage({
       <Image
         src={src}
         alt={alt}
-        fill
+        width={dimensions.width}
+        height={dimensions.height}
         sizes={sizes}
-        loading="lazy"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        preload={priority}
         className={styles.art}
         data-testid="card-art"
         onError={() => setFailed(src)}

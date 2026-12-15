@@ -43,9 +43,9 @@ test("library badges and the Playable in trainer filter persist across reload", 
   await expect(page.getByTestId("active-filters")).toContainText("Playable in trainer");
   await expect
     .poll(async () => Number(await page.getByTestId("result-count").textContent()))
-    .toBeGreaterThan(0);
+    .toBeLessThan(927);
   const filtered = Number(await page.getByTestId("result-count").textContent());
-  expect(filtered).toBeLessThan(927);
+  expect(filtered).toBeGreaterThan(0);
   await expect
     .poll(() =>
       tiles(page).evaluateAll((els) =>

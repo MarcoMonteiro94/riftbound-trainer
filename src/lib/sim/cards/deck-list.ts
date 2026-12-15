@@ -17,7 +17,7 @@
 
 import { z } from "zod";
 import { DUEL_BATTLEFIELDS_PER_PLAYER, RUNE_DECK_SIZE, type Domain } from "@/lib/sim/engine";
-import type { CatalogCard } from "./catalog-schema";
+import type { CatalogSummary } from "./catalog-schema";
 import { getCardCatalog } from "./catalog";
 
 export const deckListEntrySchema = z.strictObject({
@@ -102,7 +102,7 @@ export interface ValidateDeckOptions {
   readonly battlefields?: number;
 }
 
-const MAIN_DECK_TYPES: ReadonlySet<CatalogCard["type"]> = new Set(["unit", "gear", "spell"]);
+const MAIN_DECK_TYPES: ReadonlySet<CatalogSummary["type"]> = new Set(["unit", "gear", "spell"]);
 
 const DOMAIN_NAMES: Readonly<Record<Domain, string>> = {
   fury: "Fury",
@@ -124,17 +124,17 @@ const normalize = (text: string) => text.trim().toLocaleLowerCase("en-US");
  * one naming the champion: the legend's name before " - ". Falls back to every
  * tag when none matches.
  */
-export function legendChampionTags(legend: Pick<CatalogCard, "name" | "tags">): string[] {
+export function legendChampionTags(legend: Pick<CatalogSummary, "name" | "tags">): string[] {
   const champion = normalize(legend.name.split(" - ")[0] ?? legend.name);
   const named = legend.tags.filter((tag) => normalize(tag) === champion);
   return named.length > 0 ? named : [...legend.tags];
 }
 
 /** A card fits a domain identity when all its domains are in it; colorless fits any (103.2.b.3–5). */
-const inIdentity = (card: CatalogCard, identity: ReadonlySet<Domain>) =>
+const inIdentity = (card: CatalogSummary, identity: ReadonlySet<Domain>) =>
   card.domains.every((domain) => identity.has(domain));
 
-const hasTag = (card: CatalogCard, tags: readonly string[]) =>
+const hasTag = (card: CatalogSummary, tags: readonly string[]) =>
   card.tags.some((tag) => tags.includes(tag));
 
 const sum = (entries: readonly DeckListEntry[]) =>
@@ -155,7 +155,7 @@ const distinct = (names: readonly string[]) => [...new Set(names)];
  */
 export function validateDeck(
   list: DeckList,
-  catalog: readonly CatalogCard[] = getCardCatalog(),
+  catalog: readonly CatalogSummary[] = getCardCatalog(),
   options: ValidateDeckOptions = {},
 ): DeckIssue[] {
   const byName = new Map(catalog.map((card) => [card.name, card]));
@@ -330,7 +330,7 @@ export function validateDeck(
 /** Whether the list follows every deck construction rule (103) under the bundled catalog. */
 export function isLegal(
   list: DeckList,
-  catalog: readonly CatalogCard[] = getCardCatalog(),
+  catalog: readonly CatalogSummary[] = getCardCatalog(),
   options: ValidateDeckOptions = {},
 ): boolean {
   return validateDeck(list, catalog, options).length === 0;

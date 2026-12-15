@@ -131,11 +131,13 @@ export function filterCatalog(
   });
 }
 
+export interface CatalogFacets {
+  readonly keywords: string[];
+  readonly sets: string[];
+}
+
 /** The keywords and sets that exist in the catalog, for the filter menus. */
-export function catalogFacets(cards: readonly CatalogCard[]): {
-  keywords: string[];
-  sets: string[];
-} {
+export function catalogFacets(cards: readonly CatalogCard[]): CatalogFacets {
   const keywords = new Set<string>();
   const sets = new Set<string>();
   for (const card of cards) {

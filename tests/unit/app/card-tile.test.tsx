@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { CardTile, DomainGlyph } from "@/components/cards";
 import { DOMAINS } from "@/lib/sim/engine";
-import { findCatalogCard, setName } from "@/lib/sim/cards";
+import { findCatalogCard, getCardCatalog, setName } from "@/lib/sim/cards";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -79,16 +79,36 @@ describe("CardTile", () => {
     }
   });
 
-  it("shows the official art, lazy, and keeps the text beside it", () => {
+  it("shows the official art, lazy with explicit dimensions, and keeps the text beside it", () => {
     const card = findCatalogCard("Incinerate")!;
     const el = document.createElement("div");
     act(() => createRoot(el).render(<CardTile card={card} />));
     const art = el.querySelector<HTMLImageElement>('[data-testid="card-art"]');
     expect(art).not.toBeNull();
     expect(art?.getAttribute("loading")).toBe("lazy");
+    expect(art?.getAttribute("width")).toBe("500");
+    expect(art?.getAttribute("height")).toBe("700");
     expect(art?.getAttribute("alt")).toBe("");
     expect(art?.getAttribute("src")).toContain(encodeURIComponent(card.imageUrl!));
     expect(el.querySelector("h3")?.textContent).toBe("Incinerate");
+  });
+
+  it("marks above-the-fold art eager and high priority, with landscape sizes for Battlefields", () => {
+    const card = findCatalogCard("Incinerate")!;
+    const el = document.createElement("div");
+    act(() => createRoot(el).render(<CardTile card={card} priority />));
+    const art = el.querySelector<HTMLImageElement>('[data-testid="card-art"]');
+    expect(art?.getAttribute("loading")).toBe("eager");
+    expect(art?.getAttribute("fetchpriority")).toBe("high");
+    expect(art?.getAttribute("width")).toBe("500");
+    expect(art?.getAttribute("height")).toBe("700");
+
+    const battlefield = getCardCatalog().find((c) => c.type === "battlefield")!;
+    const wide = document.createElement("div");
+    act(() => createRoot(wide).render(<CardTile card={battlefield} />));
+    const wideArt = wide.querySelector<HTMLImageElement>('[data-testid="card-art"]');
+    expect(wideArt?.getAttribute("width")).toBe("700");
+    expect(wideArt?.getAttribute("height")).toBe("500");
   });
 
   it("falls back to the text tile when the image fails to load", () => {

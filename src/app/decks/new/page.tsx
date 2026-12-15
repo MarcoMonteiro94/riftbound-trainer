@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getCardCatalog } from "@/lib/sim/cards";
+import { getCardCatalog, toCatalogIndex } from "@/lib/sim/cards";
 import { DeckEditor } from "../deck-editor";
 
 export const metadata: Metadata = { title: "New deck · Riftbound Trainer" };
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "New deck · Riftbound Trainer" };
 export default function NewDeckPage() {
   return (
     <main>
-      <DeckEditor initial={null} catalog={getCardCatalog()} />
+      <DeckEditor initial={null} catalog={toCatalogIndex(getCardCatalog())} />
     </main>
   );
 }

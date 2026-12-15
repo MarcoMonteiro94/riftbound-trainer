@@ -32,7 +32,11 @@ test("catalog shows real art, filters by domain and updates counts and curve liv
   await expect(catalog.getByTestId("card-tile").first()).toBeVisible();
   const art = catalog.getByTestId("card-art").first();
   await expect(art).toBeVisible();
-  await expect(art).toHaveAttribute("loading", "lazy");
+  await expect(art).toHaveAttribute("loading", "eager");
+  await expect(art).toHaveAttribute("width", "500");
+  await expect(art).toHaveAttribute("height", "700");
+  const later = catalog.getByTestId("card-art").nth(10);
+  await expect(later).toHaveAttribute("loading", "lazy");
 
   const fury = catalog.getByRole("button", { name: "Fury", exact: true });
   await fury.click();

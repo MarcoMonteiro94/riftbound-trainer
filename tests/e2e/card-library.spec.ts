@@ -37,8 +37,9 @@ test("the library is an art-first shelf with short facts and a live count", asyn
   const first = tiles(page).first();
   await expect(first).toBeVisible();
   await expect(first.getByTestId("card-art")).toBeVisible();
-  await expect(first.getByTestId("card-art")).toHaveAttribute("loading", "lazy");
+  await expect(first.getByTestId("card-art")).toHaveAttribute("loading", "eager");
   await expect(first.getByTestId("card-art")).toHaveAttribute("sizes", /vw/);
+  await expect(tiles(page).nth(10).getByTestId("card-art")).toHaveAttribute("loading", "lazy");
   await expect(first.locator("h3")).not.toBeEmpty();
   await expect(first.getByTestId("card-type")).toBeVisible();
   await expect(first.getByTestId("card-sets")).toBeVisible();
