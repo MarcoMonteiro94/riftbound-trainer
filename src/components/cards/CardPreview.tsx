@@ -36,7 +36,7 @@ const CLOSE_GUARD_MS = 350;
 const MOVE_TOLERANCE = 10;
 
 interface Open {
-  readonly mode: "hover" | "touch";
+  readonly mode: "hover" | "touch" | "dialog";
   readonly rect: DOMRect;
 }
 
@@ -49,6 +49,12 @@ export interface CardPreviewBind {
   readonly onPointerCancel: () => void;
   readonly onContextMenu: (e: MouseEvent<HTMLElement>) => void;
   readonly onClickCapture: (e: MouseEvent<HTMLElement>) => void;
+  readonly onClick: (e: MouseEvent<HTMLElement>) => void;
+}
+
+export interface CardPreviewOptions {
+  /** Click or keyboard activation opens the preview as a dialog (catalog tiles). */
+  readonly clickToOpen?: boolean;
 }
 
 /**
@@ -57,7 +63,10 @@ export interface CardPreviewBind {
  * `card` null (a hidden or Facedown card) turns it all off: no handler acts
  * and nothing about the card is ever put in the DOM.
  */
-export function useCardPreview(card: PreviewCard | null): {
+export function useCardPreview(
+  card: PreviewCard | null,
+  options: CardPreviewOptions = {},
+): {
   readonly bind: CardPreviewBind;
   readonly portal: ReactNode;
 } {
@@ -84,6 +93,10 @@ export function useCardPreview(card: PreviewCard | null): {
       if (mode === "touch") swallowClick.current = true;
       setOpen({ mode, rect: target.getBoundingClientRect() });
     }, ms);
+  };
+  const openDialog = (target: HTMLElement) => {
+    clear();
+    setOpen({ mode: "dialog", rect: target.getBoundingClientRect() });
   };
 
   const bind: CardPreviewBind = {
@@ -125,6 +138,10 @@ export function useCardPreview(card: PreviewCard | null): {
       e.stopPropagation();
       e.preventDefault();
     },
+    onClick: (e) => {
+      if (card === null || !options.clickToOpen) return;
+      openDialog(e.currentTarget);
+    },
   };
 
   const portal =
@@ -148,10 +165,11 @@ function PreviewLayer({
   readonly open: Open;
   readonly onClose: () => void;
 }) {
+  const modal = open.mode !== "hover";
   const touch = open.mode === "touch";
   const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (touch || frame.current === null) return;
+    if (modal || frame.current === null) return;
     const element = frame.current;
     const fit = () => {
       const desiredTop = open.rect.top + open.rect.height / 2 - 160;
@@ -169,23 +187,24 @@ function PreviewLayer({
       observer?.disconnect();
       window.removeEventListener("resize", fit);
     };
-  }, [open, touch]);
+  }, [open, modal, touch]);
   // The layer is a portal, but React bubbles its events to the card (and the
   // button around it): a tap on the backdrop must never play or select it.
   const contain = (e: { stopPropagation: () => void }) => e.stopPropagation();
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (!touch) return;
-    const id = setTimeout(() => setReady(true), CLOSE_GUARD_MS);
+    if (!modal) return;
+    // A touch long press must ignore the finger lifting right after it; a click or key press is ready at once.
+    const id = touch ? setTimeout(() => setReady(true), CLOSE_GUARD_MS) : null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => {
-      clearTimeout(id);
+      if (id !== null) clearTimeout(id);
       document.removeEventListener("keydown", onKey);
     };
-  }, [touch, onClose]);
+  }, [modal, touch, onClose]);
 
   const body = (
     <div
@@ -193,8 +212,8 @@ function PreviewLayer({
       className={styles.preview}
       data-testid="card-preview"
       data-mode={open.mode}
-      aria-hidden={touch ? undefined : true}
-      style={touch ? undefined : placement(open.rect)}
+      aria-hidden={modal ? undefined : true}
+      style={modal ? undefined : placement(open.rect)}
     >
       <CardImage
         src={card.imageUrl}
@@ -210,7 +229,7 @@ function PreviewLayer({
     </div>
   );
 
-  if (!touch) return body;
+  if (!modal) return body;
   return (
     <div
       className={styles.backdrop}
@@ -222,7 +241,7 @@ function PreviewLayer({
       onPointerUp={contain}
       onClick={(e) => {
         contain(e);
-        if (ready) onClose();
+        if (!touch || ready) onClose();
       }}
     >
       {body}
