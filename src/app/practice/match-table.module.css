@@ -486,6 +486,10 @@
   .panelSection.sheet {
     border-top: 1px solid var(--color-border);
   }
+
+  .sheet[data-modal="true"] .panelTitle:focus {
+    outline: none;
+  }
 }
 
 @media (max-width: 899.98px) {

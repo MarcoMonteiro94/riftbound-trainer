@@ -1,6 +1,6 @@
 "use client";
 
-import { CardImage, RulesText } from "@/components/cards";
+import { CardImage, RulesText, useCardPreview } from "@/components/cards";
 import type { CardView } from "@/lib/sim/client";
 import styles from "./help.module.css";
 
@@ -23,6 +23,16 @@ export interface CardDetailProps {
 /** Why an unplayable card cannot be played now, with its preview (#268). */
 export function CardDetail({ card, reason, nextStep, onClose }: CardDetailProps) {
   const type = card.type === null ? null : (TYPE_NAMES[card.type] ?? card.type);
+  const { bind, portal } = useCardPreview(
+    {
+      name: card.name,
+      typeLine: type,
+      imageUrl: card.imageUrl,
+      rulesText: card.rulesText,
+      landscape: card.type === "battlefield",
+    },
+    { clickToOpen: true, hover: false, notice: `Can't play: ${reason}` },
+  );
   return (
     <aside
       className={styles.detail}
@@ -37,15 +47,21 @@ export function CardDetail({ card, reason, nextStep, onClose }: CardDetailProps)
             {card.name}
           </h2>
         </div>
-        <button
-          type="button"
-          className={styles.closeButton}
-          aria-label="Close card details"
-          onClick={onClose}
-        >
-          Close
-        </button>
+        <div className={styles.detailActions}>
+          <button type="button" className={styles.closeButton} aria-haspopup="dialog" {...bind}>
+            View card
+          </button>
+          <button
+            type="button"
+            className={styles.closeButton}
+            aria-label="Close card details"
+            onClick={onClose}
+          >
+            Close
+          </button>
+        </div>
       </div>
+      {portal}
       <div className={styles.detailBody}>
         <div className={styles.detailPreview} data-testid="card-detail-preview">
           <CardImage

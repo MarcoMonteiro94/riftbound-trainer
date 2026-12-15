@@ -45,6 +45,9 @@ export function UnplayableSummary({
 
 export const PlayContext = createContext<PlayInteraction | null>(null);
 
+/** Why the card inside a `HandCard` cannot be played now, for its preview. */
+export const UnplayableReasonContext = createContext<string | null>(null);
+
 /** A card the viewer may play: from the hand or the Champion Zone (108.3.d). */
 export function HandCard({
   card,
@@ -62,16 +65,17 @@ export function HandCard({
     <div className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""}`}>
       <button
         type="button"
-        aria-label={`Select ${card.label}`}
+        aria-label={`Select ${card.label}, ${reason === null ? "playable" : "unplayable"}`}
         aria-pressed={play.selected === card.id}
         aria-disabled={reason !== null || undefined}
         aria-describedby={reason ? `unplayable-${card.id}` : undefined}
         title={reason ?? card.label}
         className={styles.cardButton}
+        data-playable={reason === null ? "true" : "false"}
         draggable={reason === null}
         onClick={() => (reason === null ? play.select(card.id) : play.explain(card.id))}
-        onFocus={() => {
-          if (reason !== null) play.explain(card.id);
+        onFocus={(event) => {
+          if (reason !== null && event.target === event.currentTarget) play.explain(card.id);
         }}
         onDragStart={(event) => {
           event.dataTransfer.setData("application/x-riftbound-card", card.id);
@@ -80,13 +84,19 @@ export function HandCard({
         }}
         onDragEnd={play.cancel}
       >
-        {children}
+        <UnplayableReasonContext.Provider value={reason}>
+          {children}
+        </UnplayableReasonContext.Provider>
       </button>
-      {reason ? (
+      {reason === null ? (
+        <span className={styles.playBadge} aria-hidden="true" data-testid="play-badge">
+          Play
+        </span>
+      ) : (
         <span className={styles.srOnly} id={`unplayable-${card.id}`}>
           {reason}
         </span>
-      ) : null}
+      )}
     </div>
   );
 }

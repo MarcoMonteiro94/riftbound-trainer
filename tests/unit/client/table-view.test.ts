@@ -23,6 +23,8 @@ describe("cardLabel", () => {
     expect(
       cardLabel({
         name: "Annie - Fiery",
+        type: "unit",
+        energyCost: 5,
         might: { printed: 4, effective: 4 },
         exhausted: true,
         damage: 0,
@@ -30,10 +32,12 @@ describe("cardLabel", () => {
         stunned: false,
         keywords: [],
       }),
-    ).toBe("Annie - Fiery, 4 Might, exhausted");
+    ).toBe("Annie - Fiery, unit, cost 5, 4 Might, exhausted");
     expect(
       cardLabel({
         name: "Sai Scout",
+        type: "unit",
+        energyCost: 6,
         might: { printed: 5, effective: 6 },
         exhausted: false,
         damage: 2,
@@ -41,13 +45,15 @@ describe("cardLabel", () => {
         stunned: true,
         keywords: ["Assault 2", "Tank"],
       }),
-    ).toBe("Sai Scout, 6 Might, 2 damage, buffed, stunned, Assault 2, Tank");
+    ).toBe("Sai Scout, unit, cost 6, 6 Might, ready, 2 damage, buffed, stunned, Assault 2, Tank");
   });
 
   it("leaves Might out of a card that is not a unit", () => {
     expect(
       cardLabel({
         name: "Incinerate",
+        type: "spell",
+        energyCost: 2,
         might: null,
         exhausted: false,
         damage: 0,
@@ -55,7 +61,7 @@ describe("cardLabel", () => {
         stunned: false,
         keywords: [],
       }),
-    ).toBe("Incinerate");
+    ).toBe("Incinerate, spell, cost 2, ready");
   });
 });
 
@@ -73,29 +79,29 @@ describe("full-board preview", () => {
     expect(held!.statusText).toBe("Controlled by you");
     // The held battlefield is the Windswept Hillock (#105): its units have [Ganking].
     expect(byName(held!.yourUnits, "Annie - Fiery").label).toBe(
-      "Annie - Fiery, 4 Might, exhausted, Ganking",
+      "Annie - Fiery, unit, cost 5, 4 Might, exhausted, Ganking",
     );
     expect(byName(held!.yourUnits, "Sai Scout").label).toBe(
-      "Sai Scout, 5 Might, 2 damage, Vision, Ganking",
+      "Sai Scout, unit, cost 6, 5 Might, ready, 2 damage, Vision, Ganking",
     );
     // Buff (+1, layer 4) and a granted keyword plus +2 this turn (layers 3 and 4).
     expect(byName(held!.yourUnits, "Pouty Poro").might).toEqual({ printed: 2, effective: 3 });
     expect(byName(held!.yourUnits, "Pouty Poro").label).toBe(
-      "Pouty Poro, 3 Might, buffed, Deflect 1, Ganking",
+      "Pouty Poro, unit, cost 2, 3 Might, ready, buffed, Deflect 1, Ganking",
     );
     expect(byName(held!.yourUnits, "Mystic Poro").label).toBe(
-      "Mystic Poro, 4 Might, Vision, Ganking, Assault 2",
+      "Mystic Poro, unit, cost 2, 4 Might, ready, Vision, Ganking, Assault 2",
     );
     expect(held!.opponentUnits).toEqual([]);
 
     expect(contested!.status).toBe("contested");
     expect(contested!.statusText).toBe("Contested by you · Controlled by the opponent");
     expect(contested!.yourUnits.map((u) => u.label)).toEqual([
-      "Maddened Marauder, 4 Might, 1 damage, Tank",
+      "Maddened Marauder, unit, cost 5, 4 Might, ready, 1 damage, Tank",
     ]);
     expect(contested!.opponentUnits.map((u) => u.label)).toEqual([
-      "Garen - Rugged, 5 Might, Assault 2, Shield 2",
-      "Vanguard Sergeant, 4 Might, exhausted",
+      "Garen - Rugged, unit, cost 6, 5 Might, ready, Assault 2, Shield 2",
+      "Vanguard Sergeant, unit, cost 4, 4 Might, exhausted",
     ]);
   });
 
@@ -110,7 +116,7 @@ describe("full-board preview", () => {
     // Your own facedown card is visible to you and says so.
     const own = view.battlefields[0]!.facedown;
     expect(own?.hidden).toBe(false);
-    expect(own?.label).toBe("Gust, Reaction, facedown");
+    expect(own?.label).toBe("Gust, spell, cost 1, ready, Reaction, facedown");
     expect(JSON.stringify(view.opponent.hand)).not.toContain("garen");
   });
 
@@ -150,7 +156,7 @@ describe("full-board preview", () => {
     expect(view.you.mainDeckCount).toBeGreaterThan(0);
     expect(view.you.runeDeckCount).toBe(7);
     expect(byName(view.opponent.base, "Petty Officer").label).toBe(
-      "Petty Officer, 5 Might, stunned, Assault 1",
+      "Petty Officer, unit, cost 5, 5 Might, ready, stunned, Assault 1",
     );
     expect(byName(view.opponent.base, "Dune Drake").might).toEqual({ printed: 5, effective: 3 });
     expect(view.turnText).toBe("Turn 6 · Your turn · Main Phase");

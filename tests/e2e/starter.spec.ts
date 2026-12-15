@@ -119,7 +119,7 @@ test("Incinerate: play the spell, choose the enemy unit at a battlefield, deal 2
   const choice = page.getByRole("button", { name: /^Choose First Mate/ });
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
-  const decision = page.getByRole("region", { name: "Decision", exact: true });
+  const decision = page.getByTestId("decision");
   await decision.getByRole("button", { name: "Confirm" }).click();
   await expect(decision).toContainText("No decision pending.");
 

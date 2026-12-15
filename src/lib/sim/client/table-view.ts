@@ -63,7 +63,7 @@ export interface CardView {
   readonly imageUrl: string | null;
   /** Printed rules text of the card (catalog), for the large preview; empty when hidden. */
   readonly rulesText: readonly string[];
-  /** Accessible name: "Annie - Fiery, 4 Might, exhausted". */
+  /** Accessible name: "Annie - Fiery, unit, cost 5, 4 Might, ready". */
   readonly label: string;
 }
 
@@ -163,9 +163,11 @@ function keywordLabel(keyword: KeywordInstance): string {
   return typeof keyword.value === "number" ? `${name} ${keyword.value}` : name;
 }
 
-/** The accessible name of a visible card: name, Might, then its states. */
+/** The accessible name of a visible card: name, type, cost, Might and its states. */
 export function cardLabel(card: {
   readonly name: string;
+  readonly type: CardType | null;
+  readonly energyCost: number | null;
   readonly might: MightView | null;
   readonly exhausted: boolean;
   readonly damage: number;
@@ -174,8 +176,10 @@ export function cardLabel(card: {
   readonly keywords: readonly string[];
 }): string {
   const parts = [card.name];
+  if (card.type !== null) parts.push(card.type);
+  if (card.energyCost !== null) parts.push(`cost ${card.energyCost}`);
   if (card.might !== null) parts.push(`${card.might.effective} Might`);
-  if (card.exhausted) parts.push("exhausted");
+  parts.push(card.exhausted ? "exhausted" : "ready");
   if (card.damage > 0) parts.push(`${card.damage} damage`);
   if (card.buffs === 1) parts.push("buffed");
   else if (card.buffs > 1) parts.push(`${card.buffs} buffs`);
@@ -232,6 +236,8 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
   const printed = findCatalogCard(def.name);
   const base = {
     name: def.name,
+    type: def.type,
+    energyCost: def.energyCost,
     might,
     exhausted: instance.exhausted,
     damage: instance.damage,

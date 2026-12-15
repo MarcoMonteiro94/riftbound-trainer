@@ -12,7 +12,7 @@ import {
   type RuneActivation,
   type Seat,
 } from "@/lib/sim/engine";
-import { autoPay, buildTableView } from "@/lib/sim/client";
+import { autoPay, buildTableView, type CardView, type TableView } from "@/lib/sim/client";
 import {
   groupMoveDestinations,
   legalLocationsFor,
@@ -25,6 +25,8 @@ import {
   useMatchController,
   useView,
 } from "@/lib/sim/client/react";
+import { useCardPreview } from "@/components/cards";
+import { previewOf } from "./Card";
 import { PlayContext } from "./play-interaction";
 import { CardDetail } from "./help/CardDetail";
 import { unplayableNextStep } from "./help/unplayable-help";
@@ -41,6 +43,30 @@ export interface PlayTableProps {
    * and Main Deck show. Plays still use `seat`'s projection.
    */
   readonly reveal?: boolean;
+}
+
+function findCard(table: TableView, id: string): CardView | null {
+  const groups: readonly CardView[] = [
+    ...table.you.hand,
+    ...table.you.champion,
+    ...table.you.base,
+    ...table.you.trash,
+    ...table.you.banishment,
+    ...(table.you.legend ? [table.you.legend] : []),
+    ...table.opponent.hand,
+    ...table.opponent.champion,
+    ...table.opponent.base,
+    ...table.opponent.trash,
+    ...table.opponent.banishment,
+    ...(table.opponent.legend ? [table.opponent.legend] : []),
+    ...table.battlefields.flatMap((b) => [
+      ...b.yourUnits,
+      ...b.opponentUnits,
+      ...b.gear,
+      ...(b.facedown ? [b.facedown] : []),
+    ]),
+  ];
+  return groups.find((card) => card.id === id) ?? null;
 }
 
 /** Interaction layer over the read-only table; only the driver commits a play. */
@@ -248,6 +274,11 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     );
   };
   const cardName = selected ? defs[view.cards[cardInstanceId(selected)]!.defId]?.name : null;
+  const selectedCard = selected === null ? null : findCard(table, selected);
+  const viewCard = useCardPreview(selectedCard === null ? null : previewOf(selectedCard), {
+    clickToOpen: true,
+    hover: false,
+  });
   const noLocation =
     selected !== null && playIntentFor(intents, cardInstanceId(selected)) !== undefined;
   const onlyLocation = selected ? legalLocationsFor(intents, cardInstanceId(selected)) : [];
@@ -329,6 +360,11 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
                       </div>
                     ) : null}
                     <div className={styles.promptActions}>
+                      {selectedCard !== null && previewOf(selectedCard) !== null ? (
+                        <button type="button" aria-haspopup="dialog" {...viewCard.bind}>
+                          View card
+                        </button>
+                      ) : null}
                       {(chosen ? canConfirm : noLocation) ? (
                         <button
                           type="button"
@@ -401,6 +437,7 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
                 onClose={() => setDetail(null)}
               />
             ) : null}
+            {viewCard.portal}
           </div>
         </MoveContext.Provider>
       </RuneContext.Provider>

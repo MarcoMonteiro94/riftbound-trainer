@@ -137,7 +137,7 @@ test("a whole game against a human who only ends the turn ends with the bot winn
   await openSetup(page);
   await page.getByLabel("Skip animation").check();
   const result = page.getByTestId("game-result");
-  const decision = page.getByRole("region", { name: "Decision", exact: true });
+  const decision = page.getByTestId("decision");
   for (let i = 0; i < 400 && !(await result.isVisible()); i++) {
     const next = action(page);
     if (await next.isEnabled()) await next.click({ timeout: 2_000 }).catch(() => {});

@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlayerArea } from "@/components/table/PlayerArea";
 import { Card } from "@/components/table/Card";
 import { CardTile } from "@/components/cards";
+import { PlayTable } from "@/components/table/PlayTable";
+import { MatchProvider } from "@/lib/sim/client/react";
+import { createScenarioController } from "@/lib/sim/client";
 import { findCatalogCard } from "@/lib/sim/cards";
 import type { CardView } from "@/lib/sim/client";
 
@@ -261,5 +264,58 @@ describe("card preview: Trash", () => {
     pointer(trash!.querySelector('[role="img"]')!, "pointerover", "mouse");
     advance(400);
     expect(preview()!.textContent).toContain("Deal 3 to a unit.");
+  });
+});
+
+describe("card preview: unplayable hand card on touch (#275)", () => {
+  it("long-pressing an unplayable card opens the preview with its reason and never plays it", () => {
+    const controller = createScenarioController("main-three-runes");
+    const before = controller.getState();
+    const el = render(
+      <MatchProvider controller={controller}>
+        <PlayTable />
+      </MatchProvider>,
+    );
+    const unplayable = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
+      button.getAttribute("aria-label")?.startsWith("Select a-unit-6"),
+    )!;
+    expect(unplayable.getAttribute("aria-disabled")).toBe("true");
+    expect(unplayable.disabled).toBe(false);
+    const card = unplayable.querySelector('[role="img"]')!;
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(700);
+    const dialog = preview()!.closest('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(preview()!.querySelector('[data-testid="preview-notice"]')?.textContent).toBe(
+      "Can't play: Insufficient runes",
+    );
+    expect(controller.getState()).toBe(before);
+  });
+});
+
+describe("card preview: modal focus (#275)", () => {
+  it("focuses the close button, traps Tab, closes with X and returns focus to the card", () => {
+    const el = render(<Card card={view()} />);
+    const card = el.querySelector('[role="img"]')!;
+    expect(card.getAttribute("tabindex")).toBe("-1");
+    act(() => (card as HTMLElement).focus());
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(700);
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')!;
+    expect(close).not.toBeNull();
+    expect(document.activeElement).toBe(close);
+    // Only the close button is focusable here: Tab and Shift+Tab stay inside.
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" })));
+    expect(document.activeElement).toBe(close);
+    act(
+      () =>
+        void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true })),
+    );
+    expect(document.activeElement).toBe(close);
+    advance(400);
+    act(() => close.click());
+    expect(preview()).toBeNull();
+    expect(document.activeElement).toBe(card);
   });
 });
