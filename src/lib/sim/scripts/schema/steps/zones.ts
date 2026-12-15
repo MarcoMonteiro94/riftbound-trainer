@@ -3,19 +3,24 @@ import { z } from "zod";
 import type {
   BanishStep,
   BurnStep,
+  ChooseFromLookedStep,
   DiscardStep,
   DrawStep,
   LookStep,
+  MoveLookedStep,
   ObjectRef,
   PredictStep,
+  PutOnDeckStep,
   RecycleStep,
   ReturnToHandStep,
   RevealStep,
+  RevealUntilStep,
 } from "@/lib/sim/engine";
 
 import { amountSchema } from "../amount";
 import { objectFilterSchema } from "../filter";
 import { boundRefSchema, nameSchema } from "../primitives";
+import { targetCountSchema } from "./targets";
 
 const whoSchema = z.union([
   z.enum(["you", "opponent", "eventPlayer"]),
@@ -115,6 +120,41 @@ const burnSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<BurnStep>;
 
+const chooseFromLookedSchema = z.strictObject({
+  kind: z.literal("chooseFromLooked"),
+  from: boundRefSchema.optional(),
+  who: whoSchema.optional(),
+  chooser: whoSchema.optional(),
+  filter: z.lazy(() => objectFilterSchema).optional(),
+  count: targetCountSchema.optional(),
+  bind: nameSchema,
+}) satisfies z.ZodType<ChooseFromLookedStep>;
+
+const moveLookedSchema = z.strictObject({
+  kind: z.literal("moveLooked"),
+  target: objectRefSchema,
+  to: z.enum(["hand", "top", "bottom"]),
+  reveal: z.literal(true).optional(),
+  bind,
+}) satisfies z.ZodType<MoveLookedStep>;
+
+const putOnDeckSchema = z.strictObject({
+  kind: z.literal("putOnDeck"),
+  target: objectRefSchema,
+  amount: amount.optional(),
+  position: z.enum(["top", "bottom", "chosen"]).optional(),
+  chooser: whoSchema.optional(),
+  bind,
+}) satisfies z.ZodType<PutOnDeckStep>;
+
+const revealUntilSchema = z.strictObject({
+  kind: z.literal("revealUntil"),
+  who: whoSchema.optional(),
+  filter: z.lazy(() => objectFilterSchema),
+  rest: z.enum(["leave", "recycle", "shuffle", "trash"]).optional(),
+  bind,
+}) satisfies z.ZodType<RevealUntilStep>;
+
 /** The zone step schemas (#49), appended to `ACTION_STEP_SCHEMAS`. */
 export const ZONE_STEP_SCHEMAS = [
   drawSchema,
@@ -126,4 +166,8 @@ export const ZONE_STEP_SCHEMAS = [
   lookSchema,
   predictSchema,
   burnSchema,
+  chooseFromLookedSchema,
+  moveLookedSchema,
+  putOnDeckSchema,
+  revealUntilSchema,
 ] as const;

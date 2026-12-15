@@ -18,24 +18,31 @@
  * and clears its observations (124).
  */
 
-import type { Draft } from "immer";
-import { markSeen } from "../../zones";
+import { current, type Draft } from "immer";
+import { locateCard, markSeen } from "../../zones";
 import { isOnBoard } from "../../damage";
 import { drawCards, recycleInOrder } from "../../deck";
 import { InternalEngineError } from "../../errors";
 import { removeEffectsOffBoard } from "../../layers";
 import { markCleanup } from "../../cleanup";
 import { perform } from "../../replacement";
-import { nextInt } from "../../rng";
+import { nextInt, shuffle } from "../../rng";
 import type { CardInstanceId, DecisionValue, GameEvent, GameState, Seat } from "../../types";
 import { cardInstanceId } from "../../types";
 import { moveCard } from "../../zones";
-import type { Amount } from "../amount";
+import type { Amount, BoundRef } from "../amount";
 import type { PlayerExpr } from "../condition";
-import { evaluateAmount, objectsMatching, seatOfPlayer, type EvalContext } from "../evaluate";
+import {
+  evaluateAmount,
+  matchesFilter,
+  objectsMatching,
+  seatOfPlayer,
+  type EvalContext,
+} from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import type { ObjectRef } from "./status";
+import type { TargetCount } from "../targets";
 
 /* ---------------------------------------------------------------- */
 /*  The steps (AST)                                                 */
@@ -149,6 +156,68 @@ export interface BurnStep {
   readonly bind?: string;
 }
 
+/**
+ * Choose cards among those the controller has looked at (`look`,
+ * `revealUntil`), respecting the projection: only cards seen by the chooser
+ * are offered. `from` is the binding written by `look` (or omitted to read the
+ * cards of `who`'s Main Deck the chooser has seen). The chosen cards stay in
+ * the deck until moved by `moveLooked` or played by `playCardFrom`.
+ */
+export interface ChooseFromLookedStep {
+  readonly kind: "chooseFromLooked";
+  readonly from?: BoundRef;
+  readonly who?: PlayerExpr;
+  readonly chooser?: PlayerExpr;
+  readonly filter?: ObjectFilter;
+  readonly count?: TargetCount;
+  readonly bind: string;
+}
+
+/**
+ * Move looked cards to a hand or to the top/bottom of their owner's Main Deck
+ * (417.5.a: when several go in an order, their owner chooses it). Only cards
+ * the controller has seen in a Main Deck are eligible; moving renews the
+ * objects (124). `reveal` makes the moved cards public before they leave the
+ * deck (Fate Weaver, Rift Herald); moving to hand emits `drew`.
+ */
+export interface MoveLookedStep {
+  readonly kind: "moveLooked";
+  readonly target: ObjectRef;
+  readonly to: "hand" | "top" | "bottom";
+  readonly reveal?: boolean;
+  readonly bind?: string;
+}
+
+/**
+ * Put a card (or cards) on the top or bottom of its owner's Main Deck (Keeper's
+ * Verdict, Altar of Memories). With `amount`, the chooser picks among the
+ * matching cards; with `position: "chosen"`, the chooser picks the top or the
+ * bottom. Multiple cards go in their owner's order (417.5.a).
+ */
+export interface PutOnDeckStep {
+  readonly kind: "putOnDeck";
+  readonly target: ObjectRef;
+  readonly amount?: Amount;
+  readonly position?: "top" | "bottom" | "chosen";
+  readonly chooser?: PlayerExpr;
+  readonly bind?: string;
+}
+
+/**
+ * 425: reveal cards from the top of `who`'s Main Deck until one matches
+ * `filter` (the rest are revealed too when none matches). `bind` names the
+ * matching card; `rest` says what happens to the others (`leave` keeps them
+ * on top, `recycle` puts them on the bottom in their owner's order, `shuffle`
+ * shuffles them back into the deck, `trash` puts them in the trash).
+ */
+export interface RevealUntilStep {
+  readonly kind: "revealUntil";
+  readonly who?: PlayerExpr;
+  readonly filter: ObjectFilter;
+  readonly rest?: "leave" | "recycle" | "shuffle" | "trash";
+  readonly bind?: string;
+}
+
 declare module "../step" {
   interface StepKinds {
     draw: DrawStep;
@@ -160,6 +229,10 @@ declare module "../step" {
     look: LookStep;
     predict: PredictStep;
     burn: BurnStep;
+    chooseFromLooked: ChooseFromLookedStep;
+    moveLooked: MoveLookedStep;
+    putOnDeck: PutOnDeckStep;
+    revealUntil: RevealUntilStep;
   }
 }
 
@@ -607,6 +680,345 @@ const predict: StepHandler<PredictStep> = {
   },
 };
 
+/* ---------------------------------------------------------------- */
+/*  looked cards: choose, move, put on deck, reveal until (E8, #300) */
+/* ---------------------------------------------------------------- */
+
+function boundObjects(env: StepEnv, name: string): CardInstanceId[] {
+  const value = env.evalCtx.bindings[name];
+  if (value === undefined) throw new InternalEngineError(`${name} is not bound`);
+  if (typeof value === "number" || typeof value === "string") {
+    throw new InternalEngineError(`${name} is not bound to objects`);
+  }
+  return [...value];
+}
+
+function choiceRange(count: TargetCount, available: number): { min: number; max: number } {
+  if (count === "anyNumber") return { min: 0, max: available };
+  if ("upTo" in count) return { min: 0, max: Math.min(count.upTo, available) };
+  const exact = Math.min(count.exact, available);
+  return { min: exact, max: exact };
+}
+
+const chooseFromLooked: StepHandler<ChooseFromLookedStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const owner = seatOf(draft as GameState, env, step.who ?? "you");
+    const chooser = seatOf(draft as GameState, env, step.chooser ?? "you");
+    let pool: CardInstanceId[];
+    if (step.from !== undefined) {
+      pool = boundObjects(env, step.from.bound);
+    } else {
+      pool = state.players[owner].mainDeck.filter(
+        (id) => state.cards[id]?.seenBy?.includes(chooser) === true,
+      );
+    }
+    const options = pool.filter((id) => {
+      const card = Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
+      if (!card) return false;
+      const where = locateCard(state, id);
+      if (where === null || where.zone !== "mainDeck" || where.seat !== owner) return false;
+      // Privacy: only what the chooser has seen can be chosen.
+      if (card.seenBy?.includes(chooser) !== true) return false;
+      if (step.filter === undefined) return true;
+      return matchesFilter(state, id, step.filter, env.evalCtx, { anyZone: true });
+    });
+    const { min, max } = choiceRange(step.count ?? { exact: 1 }, options.length);
+    if (options.length === 0 || max === 0) return { did: false, value: [] };
+    return { ask: { kind: "chooseObjects", options, min, max }, seat: chooser };
+  },
+  resume: (_draft, _step, answer) => {
+    const chosen = ids(answer);
+    return { did: chosen.length > 0, value: chosen };
+  },
+};
+
+function revealCards(
+  draft: Draft<GameState>,
+  cards: readonly CardInstanceId[],
+  seat: Seat,
+  events: GameEvent[],
+): void {
+  if (cards.length === 0) return;
+  for (const viewer of ["p1", "p2"] as const) markSeen(draft, cards, viewer);
+  events.push({
+    kind: "revealed",
+    seat,
+    cards,
+    defIds: cards.map((id) => draft.cards[id]!.defId),
+  });
+}
+
+function sameOwner(draft: Draft<GameState>, cards: readonly CardInstanceId[]): Seat {
+  const owner = draft.cards[cards[0]!]!.owner;
+  for (const id of cards) {
+    if (draft.cards[id]!.owner !== owner) {
+      throw new InternalEngineError("A deck step needs cards of one owner");
+    }
+  }
+  return owner;
+}
+
+function placeOnDeck(
+  draft: Draft<GameState>,
+  cards: readonly CardInstanceId[],
+  position: "top" | "bottom",
+  env: StepEnv,
+): StepOutcome {
+  const owner = sameOwner(draft, cards);
+  const order = position === "top" ? [...cards].reverse() : [...cards];
+  const moved: CardInstanceId[] = [];
+  for (const id of order) {
+    if (!Object.hasOwn(draft.cards, id)) continue;
+    moved.push(
+      moveCard(draft, id, { zone: "mainDeck", seat: owner, position }, { events: env.ctx.events }),
+    );
+  }
+  return doneMoved(draft, moved);
+}
+
+interface MoveLookedMemo {
+  readonly stage: "order" | "move";
+  readonly cards: readonly CardInstanceId[];
+  readonly to: "top" | "bottom";
+  readonly reveal?: boolean;
+}
+
+function moveLookedCards(
+  draft: Draft<GameState>,
+  cards: readonly CardInstanceId[],
+  to: "hand" | "top" | "bottom",
+  env: StepEnv,
+  reveal = false,
+): StepOutcome {
+  if (cards.length === 0) return { did: false, value: [] };
+  const owner = sameOwner(draft, cards);
+  if (reveal) revealCards(draft, cards, env.frame.controller, env.ctx.events);
+  if (to === "hand") {
+    const moved: CardInstanceId[] = [];
+    for (const id of cards) {
+      if (!Object.hasOwn(draft.cards, id)) continue;
+      moved.push(moveCard(draft, id, { zone: "hand", seat: owner }, { events: env.ctx.events }));
+    }
+    if (moved.length > 0) env.ctx.events.push({ kind: "drew", seat: owner, cards: moved });
+    return doneMoved(draft, moved);
+  }
+  return placeOnDeck(draft, cards, to, env);
+}
+
+const moveLooked: StepHandler<MoveLookedStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const cards = selected(state, step.target, env).filter((id) => {
+      const card = Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
+      if (!card) return false;
+      const where = locateCard(state, id);
+      return (
+        where !== null &&
+        where.zone === "mainDeck" &&
+        card.seenBy?.includes(env.frame.controller) === true
+      );
+    });
+    if (cards.length === 0) return { did: false, value: [] };
+    if (step.to !== "hand" && cards.length > 1) {
+      sameOwner(draft, cards);
+      const owner = draft.cards[cards[0]!]!.owner;
+      return {
+        ask: { kind: "orderItems", items: cards },
+        seat: owner,
+        memo: {
+          stage: "order",
+          cards,
+          to: step.to,
+          ...(step.reveal === true ? { reveal: true } : {}),
+        } as unknown as DecisionValue,
+      };
+    }
+    return moveLookedCards(draft, cards, step.to, env, step.reveal === true);
+  },
+  resume: (draft, step, answer, env, memo) => {
+    const saved = memo as unknown as MoveLookedMemo;
+    if (saved.stage === "order") {
+      if (saved.reveal === true) {
+        revealCards(draft, saved.cards, env.frame.controller, env.ctx.events);
+      }
+      return placeOnDeck(draft, ids(answer), saved.to, env);
+    }
+    return moveLookedCards(draft, ids(answer), step.to, env, step.reveal === true);
+  },
+};
+
+interface PutOnDeckMemo {
+  readonly stage: "select" | "position" | "order";
+  readonly cards?: readonly CardInstanceId[];
+  readonly position?: "top" | "bottom";
+}
+
+function putOnDeckAdvance(
+  draft: Draft<GameState>,
+  step: PutOnDeckStep,
+  env: StepEnv,
+  memo: PutOnDeckMemo,
+): StepOutcome {
+  const state = current(draft) as GameState;
+  const chooser = seatOf(state, env, step.chooser ?? "you");
+  const cards = memo.cards ?? [];
+  const stage = memo.stage;
+  if (stage === "select") {
+    const candidates = selected(state, step.target, env);
+    const amount = step.amount ?? 1;
+    const { min, max } = chooseRange(state, amount, env.evalCtx, candidates.length);
+    if (candidates.length === 0 || max === 0) return { did: false, value: [] };
+    return {
+      ask: { kind: "chooseObjects", options: candidates, min, max },
+      seat: chooser,
+      memo: { stage: "select" } as unknown as DecisionValue,
+    };
+  }
+  if (stage === "position") {
+    const position = step.position ?? "top";
+    if (position === "chosen") {
+      return {
+        ask: { kind: "chooseTopOrBottom" },
+        seat: chooser,
+        memo: { stage: "position", cards } as unknown as DecisionValue,
+      };
+    }
+    return putOnDeckAdvance(draft, step, env, { stage: "order", cards, position });
+  }
+  if (stage === "order") {
+    const position = memo.position ?? "top";
+    if (cards.length > 1) {
+      sameOwner(draft, cards);
+      const owner = draft.cards[cards[0]!]!.owner;
+      return {
+        ask: { kind: "orderItems", items: cards },
+        seat: owner,
+        memo: { stage: "order", cards, position } as unknown as DecisionValue,
+      };
+    }
+    const fromBoard = cards.some((id) => isOnBoard(draft as GameState, id));
+    const outcome = placeOnDeck(draft, cards, position, env);
+    leftBoard(draft, fromBoard);
+    return outcome;
+  }
+  // Unreachable: stages are finite.
+  return { did: false, value: [] };
+}
+
+const putOnDeck: StepHandler<PutOnDeckStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    if (step.amount !== undefined) {
+      return putOnDeckAdvance(draft, step, env, { stage: "select" });
+    }
+    const cards = selected(state, step.target, env);
+    if (cards.length === 0) return { did: false, value: [] };
+    return putOnDeckAdvance(draft, step, env, { stage: "position", cards });
+  },
+  resume: (draft, step, answer, env, memo) => {
+    const saved = memo as unknown as PutOnDeckMemo;
+    if (saved.stage === "select") {
+      const cards = ids(answer);
+      if (cards.length === 0) return { did: false, value: [] };
+      return putOnDeckAdvance(draft, step, env, { stage: "position", cards });
+    }
+    if (saved.stage === "position") {
+      const position = answer === "Bottom" ? "bottom" : "top";
+      return putOnDeckAdvance(draft, step, env, {
+        stage: "order",
+        cards: saved.cards ?? [],
+        position,
+      });
+    }
+    if (saved.stage === "order") {
+      const ordered = ids(answer);
+      const position = saved.position ?? "top";
+      const fromBoard = ordered.some((id) => isOnBoard(draft as GameState, id));
+      const outcome = placeOnDeck(draft, ordered, position, env);
+      leftBoard(draft, fromBoard);
+      return outcome;
+    }
+    return { did: false, value: [] };
+  },
+};
+
+interface RevealUntilMemo {
+  readonly stage: "order";
+  readonly match: readonly CardInstanceId[];
+  readonly rest: readonly CardInstanceId[];
+}
+
+function recycleRest(
+  draft: Draft<GameState>,
+  cards: readonly CardInstanceId[],
+  env: StepEnv,
+): void {
+  if (cards.length === 0) return;
+  const owner = sameOwner(draft, cards);
+  const moved = recycleInOrder(draft, owner, cards, env.ctx.defs, env.ctx.events);
+  env.ctx.events.push({ kind: "recycled", seat: owner, count: moved.length });
+}
+
+const revealUntil: StepHandler<RevealUntilStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const owner = seatOf(state, env, step.who ?? "you");
+    const deck = state.players[owner].mainDeck;
+    let matchIndex = -1;
+    for (let i = 0; i < deck.length; i += 1) {
+      if (matchesFilter(state, deck[i]!, step.filter, env.evalCtx, { anyZone: true })) {
+        matchIndex = i;
+        break;
+      }
+    }
+    const revealed = matchIndex >= 0 ? deck.slice(0, matchIndex + 1) : [...deck];
+    const match = matchIndex >= 0 ? [deck[matchIndex]!] : [];
+    const rest = matchIndex >= 0 ? deck.slice(0, matchIndex) : [...deck];
+    revealCards(draft, revealed, env.frame.controller, env.ctx.events);
+    const restMode = step.rest ?? "leave";
+    if (rest.length === 0 || restMode === "leave") return done(match);
+    if (restMode === "recycle") {
+      if (rest.length > 1) {
+        return {
+          ask: { kind: "orderItems", items: rest },
+          seat: owner,
+          memo: { stage: "order", match, rest } as unknown as DecisionValue,
+        };
+      }
+      recycleRest(draft, rest, env);
+      return done(match);
+    }
+    if (restMode === "shuffle") {
+      const restSet = new Set(rest);
+      const remaining = draft.players[owner].mainDeck.filter((id) => !restSet.has(id));
+      const shuffled = shuffle(draft.rng, [...remaining, ...rest]);
+      draft.rng = shuffled.rng;
+      draft.players[owner].mainDeck.splice(
+        0,
+        draft.players[owner].mainDeck.length,
+        ...shuffled.items,
+      );
+      return done(match);
+    }
+    // "trash": the revealed cards that did not match go to their owner's trash.
+    const moved: CardInstanceId[] = [];
+    for (const id of rest) {
+      if (!Object.hasOwn(draft.cards, id)) continue;
+      moved.push(moveCard(draft, id, { zone: "trash", seat: owner }, { events: env.ctx.events }));
+    }
+    if (moved.length > 0)
+      env.ctx.events.push({ kind: "discarded", seat: owner, cards: moved, random: false });
+    return done(match);
+  },
+  resume: (draft, _step, answer, env, memo) => {
+    const saved = memo as unknown as RevealUntilMemo;
+    if (saved.stage !== "order") return { did: false, value: [] };
+    recycleRest(draft, ids(answer), env);
+    return done(saved.match);
+  },
+};
+
 /** The zone step handlers, built into `STEP_HANDLERS`. */
 export const ZONE_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   draw: draw as StepHandler,
@@ -618,4 +1030,8 @@ export const ZONE_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.
   look: look as StepHandler,
   predict: predict as StepHandler,
   burn: burn as StepHandler,
+  chooseFromLooked: chooseFromLooked as StepHandler,
+  moveLooked: moveLooked as StepHandler,
+  putOnDeck: putOnDeck as StepHandler,
+  revealUntil: revealUntil as StepHandler,
 });
