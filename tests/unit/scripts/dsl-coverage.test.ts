@@ -27,7 +27,8 @@ it("writes card, keyword, type and step coverage to Markdown", async () => {
     const report = (await readFile(file, "utf8")).replace(/ +/g, " ");
     expect(report).toMatch(/\| Stalwart Poro \| unit \| Shield \| — \| Yes \| Pass \|/);
     expect(report).toMatch(/\| Unsung Hero \| unit \| Deathknell \| — \| Yes \| Pass \|/);
-    expect(report).toMatch(/\| Undertitan \| unit \| — \| — \| No \| — \|/);
+    expect(report).toMatch(/\| Undertitan \| unit \| — \| — \| Yes \| Pass \|/);
+    expect(report).toMatch(/\| Abandon \| spell \| Reaction \| — \| No \| — \|/);
     expect(report).toMatch(/\| Shield \| shield \| Yes \| [1-9]\d* \|/);
     expect(report).toMatch(/\| unit \| [1-9]\d* \| [1-9]\d* \| [1-9]\d* \|/);
     expect(report).toContain("- `add`");
