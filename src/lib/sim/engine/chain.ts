@@ -313,6 +313,13 @@ export function finalizeOldest(draft: Draft<GameState>, ctx: ChainContext): Chai
   if (item.kind === "card" && draft.cards[item.sourceId!]?.token !== true) {
     draft.finalizedThisTurn[item.controller].push(item.sourceId!);
   }
+  // An activated ability (not a triggered or reflexive one) Finalized this turn.
+  if (item.kind === "ability" && item.origin !== "triggered" && item.abilityId !== undefined) {
+    draft.activatedAbilitiesThisTurn[item.controller].push({
+      sourceId: item.sourceId ?? null,
+      abilityId: item.abilityId,
+    });
+  }
   markCleanup(draft, "chainItemFinalized");
   const finalized = snapshot(item);
 

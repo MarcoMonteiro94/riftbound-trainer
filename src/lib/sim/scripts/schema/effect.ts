@@ -24,9 +24,11 @@ const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
     appliesTo: z.enum(["equip", "activated", "repeat"]).optional(),
+    abilityKeyword: keywordIdSchema.optional(),
     onlyCards: objectFilterSchema.optional(),
     firstPlayedThisTurn: objectFilterSchema.optional(),
     choosesSource: z.literal(true).optional(),
+    choosesTarget: objectFilterSchema.optional(),
     sourceType: z.enum(["spell", "ability"]).optional(),
     discountByEquipTargetMight: z.literal(true).optional(),
     energy: z.number().int().optional(),
@@ -59,9 +61,23 @@ const modifyCostSchema = z
   .refine((op) => !op.discountByEquipTargetMight || op.appliesTo === "equip", {
     message: "The target's Might can discount only an Equip cost",
   })
-  .refine((op) => op.firstPlayedThisTurn === undefined || op.appliesTo === undefined, {
-    message: "firstPlayedThisTurn applies to playing a card",
-  });
+  .refine(
+    (op) =>
+      op.firstPlayedThisTurn === undefined ||
+      op.appliesTo === undefined ||
+      op.appliesTo === "activated" ||
+      op.appliesTo === "equip",
+    {
+      message: "firstPlayedThisTurn applies to playing a card or an activated/equip ability",
+    },
+  )
+  .refine(
+    (op) =>
+      op.abilityKeyword === undefined || op.appliesTo === "activated" || op.appliesTo === "equip",
+    {
+      message: "abilityKeyword narrows an activated or equip ability",
+    },
+  );
 
 export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
   z.discriminatedUnion("kind", [
@@ -75,6 +91,11 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     z.strictObject({ kind: z.literal("grantKeyword"), keyword: keywordInstanceSchema }),
     z.strictObject({ kind: z.literal("removeKeyword"), keyword: keywordIdSchema }),
     z.strictObject({ kind: z.literal("grantAbility"), ability: z.lazy(() => abilitySchema) }),
+    z.strictObject({
+      kind: z.literal("grantActivatedAbilities"),
+      from: objectFilterSchema,
+      exhaust: z.literal(true).optional(),
+    }),
     modifyCostSchema,
     z.strictObject({
       kind: z.literal("permission"),

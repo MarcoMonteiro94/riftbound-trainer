@@ -606,6 +606,11 @@ import { PROTECTIVE_SANDS } from "./protective-sands";
 import { SHADOW_TEMPLE } from "./shadow-temple";
 import { SHOCK_BLAST } from "./shock-blast";
 import { MYSTIC_VORTEX } from "./mystic-vortex";
+import { PILTOVAN_FORGE } from "./piltovan-forge";
+import { RISEN_ALTAR } from "./risen-altar";
+import { SANDSWEPT_TOMB } from "./sandswept-tomb";
+import { THRESHOLD_OF_THE_GRAY } from "./threshold-of-the-gray";
+import { HEIMERDINGER_INVENTOR } from "./heimerdinger-inventor";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1208,4 +1213,9 @@ export const CARD_SCRIPT_MODULES = [
   SANDSTONE_CHIMERA,
   SANCTION,
   TOMB_RAIDER_BARBARA,
+  PILTOVAN_FORGE,
+  RISEN_ALTAR,
+  SANDSWEPT_TOMB,
+  THRESHOLD_OF_THE_GRAY,
+  HEIMERDINGER_INVENTOR,
 ];

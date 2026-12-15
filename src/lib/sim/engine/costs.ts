@@ -286,7 +286,7 @@ function sourceTypeOf(
   return def?.type === "spell" ? "spell" : null;
 }
 
-/** Whether a `modifyCost` op's "choose me" condition matches `item` now. */
+/** Whether a `modifyCost` op's "choose me" / "choose a matching target" condition matches `item` now. */
 function choosesSourceMatches(
   item: ChainItem,
   sourceId: CardInstanceId | null,
@@ -294,15 +294,34 @@ function choosesSourceMatches(
   state: GameState,
   defs: CardDefinitionMap,
   assume: boolean,
+  providers: readonly EffectProvider[],
 ): boolean {
-  const { choosesSource, sourceType } = op;
+  const { choosesSource, choosesTarget, sourceType } = op;
   if (sourceType !== undefined && sourceTypeOf(item, state, defs) !== sourceType) return false;
-  if (choosesSource !== true) return true;
-  if (sourceId === null) return false;
+  if (choosesSource !== true && choosesTarget === undefined) return true;
   if (assume) return true;
   const chosen = item.frame?.targets;
   if (chosen === undefined) return false;
-  return Object.values(chosen).some((targets) => targets.includes(sourceId));
+  const targets = Object.values(chosen).flat();
+  if (choosesSource === true) {
+    if (sourceId === null || !targets.includes(sourceId)) return false;
+  }
+  if (choosesTarget !== undefined) {
+    if (sourceId === null) return false;
+    const ctx: EvalContext = {
+      defs,
+      rules: { effectProviders: providers },
+      source: sourceId,
+      controller: item.controller,
+      bindings: {},
+    };
+    if (
+      !targets.some((target) => matchesFilter(state, target, choosesTarget, ctx, { anyZone: true }))
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /* ---------------------------------------------------------------- */
@@ -491,7 +510,7 @@ function firstPlayedThisTurnMatches(
   providers: readonly EffectProvider[],
 ): boolean {
   if (filter === undefined) return true;
-  if (item.kind !== "card" || item.sourceId === undefined) return false;
+  if (item.sourceId === undefined) return false;
   const ctx: EvalContext = {
     defs,
     rules: { effectProviders: providers },
@@ -500,11 +519,23 @@ function firstPlayedThisTurnMatches(
     bindings: {},
   };
   if (!matchesFilter(state, item.sourceId, filter, ctx, { anyZone: true })) return false;
-  const finalized = state.finalizedThisTurn[item.controller];
-  for (let index = 0; index < finalized.length; index += 1) {
-    const id = finalized[index] ?? state.hiddenFinalizedCards?.[item.controller]?.[index] ?? null;
-    if (id === null || !Object.hasOwn(state.cards, id)) continue;
-    if (matchesFilter(state, id, filter, ctx, { anyZone: true })) return false;
+  if (item.kind === "card") {
+    const finalized = state.finalizedThisTurn[item.controller];
+    for (let index = 0; index < finalized.length; index += 1) {
+      const id = finalized[index] ?? state.hiddenFinalizedCards?.[item.controller]?.[index] ?? null;
+      if (id === null || !Object.hasOwn(state.cards, id)) continue;
+      if (matchesFilter(state, id, filter, ctx, { anyZone: true })) return false;
+    }
+    return true;
+  }
+  if (item.kind !== "ability" || item.origin === "triggered") return false;
+  const history = state.activatedAbilitiesThisTurn[item.controller] ?? [];
+  for (const record of history) {
+    // A source that went to a hidden zone is no longer named (128.3–128.5):
+    // it may have been a matching card, so conservatively it already counts.
+    if (record.sourceId === null) return false;
+    if (!Object.hasOwn(state.cards, record.sourceId)) continue;
+    if (matchesFilter(state, record.sourceId, filter, ctx, { anyZone: true })) return false;
   }
   return true;
 }
@@ -562,8 +593,13 @@ export function costEffectsFor(
         item.kind === "card"
           ? appliesTo === undefined || appliesTo === "repeat"
           : appliesTo === scope;
+      const keyword = effect.op.abilityKeyword;
       if (
         !inScope ||
+        (keyword !== undefined &&
+          (item.kind !== "ability" ||
+            item.abilityId === undefined ||
+            !item.abilityId.startsWith(`kw:${keyword}:`))) ||
         (effect.target !== item.sourceId && effect.target !== item.controller) ||
         !matchesScope(effect)
       ) {
@@ -587,7 +623,15 @@ export function costEffectsFor(
       return (
         state === undefined ||
         defs === undefined ||
-        choosesSourceMatches(item, effect.sourceId, effect.op, state, defs, assumeChoosesSource)
+        choosesSourceMatches(
+          item,
+          effect.sourceId,
+          effect.op,
+          state,
+          defs,
+          assumeChoosesSource,
+          providers,
+        )
       );
     })
     .sort(byTimestamp);
@@ -834,7 +878,11 @@ export function costModifierDependsOnTargets(
     defs,
     providers,
     true,
-  ).some((effect) => effect.op.kind === "modifyCost" && effect.op.choosesSource === true);
+  ).some(
+    (effect) =>
+      effect.op.kind === "modifyCost" &&
+      (effect.op.choosesSource === true || effect.op.choosesTarget !== undefined),
+  );
 }
 
 /** Whether `item` has an "either" discount that will ask its component in step 2. */

@@ -249,6 +249,7 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     draft.conqueredThisTurn = { p1: [], p2: [] };
     // 812.1.c: "this turn" starts over.
     draft.finalizedThisTurn = { p1: [], p2: [] };
+    draft.activatedAbilitiesThisTurn = { p1: [], p2: [] };
     draft.unitDeathsThisTurn = { p1: 0, p2: 0 };
     draft.unitDeathsDuringBeginningThisTurn = { p1: 0, p2: 0 };
     delete draft.hiddenFinalizedCards;

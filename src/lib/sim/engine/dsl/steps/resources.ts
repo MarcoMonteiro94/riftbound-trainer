@@ -18,7 +18,8 @@ import type { Draft } from "immer";
 import { InternalEngineError } from "../../errors";
 import type { CardDefinition, Domain, GameState, PowerSymbol, RunePool, Seat } from "../../types";
 import type { Amount } from "../amount";
-import { evaluateAmount } from "../evaluate";
+import type { PlayerExpr } from "../condition";
+import { evaluateAmount, seatOfPlayer } from "../evaluate";
 import { isIllegalIntentError } from "../../errors";
 import { payCost } from "../../runes";
 import type { CostExpr } from "../cost";
@@ -32,6 +33,8 @@ export interface AddStep {
   readonly power?: readonly PowerSymbol[];
   /** Universal Power ([A]) by amount: "Add that much [A]". */
   readonly universal?: Amount;
+  /** Whose Rune Pool receives the Add ("you" by default, the acting player). */
+  readonly player?: PlayerExpr;
   readonly bind?: string;
 }
 
@@ -105,7 +108,11 @@ const add: StepHandler<AddStep> = {
     const state = draft as GameState;
     const energy = wholeAmount(state, step.energy, env);
     const universal = wholeAmount(state, step.universal, env);
-    const pool = draft.runePools[env.frame.controller];
+    const seat =
+      step.player === undefined
+        ? env.frame.controller
+        : seatOfPlayer(state, env.evalCtx, step.player, env.ctx.events);
+    const pool = draft.runePools[seat];
     pool.energy += energy;
     pool.universal += universal;
     for (const symbol of step.power ?? []) {

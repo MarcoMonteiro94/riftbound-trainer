@@ -172,6 +172,16 @@ export interface CardInstance {
   readonly grantedPlayFrom?: GrantedPlayFrom;
 }
 
+/**
+ * An activated ability a player Finalized this turn, by the source's current
+ * id (or null once the source went to a hidden zone). Read by
+ * `firstPlayedThisTurn` cost modifiers with `appliesTo: "activated"`.
+ */
+export interface ActivatedAbilityRecord {
+  readonly sourceId: CardInstanceId | null;
+  readonly abilityId: string;
+}
+
 /** A permission granted by a card's own effect to play it from another zone (#412). */
 export interface GrantedPlayFrom {
   readonly zone: "trash" | "banishment";
@@ -908,6 +918,13 @@ export interface GameState {
    * turn starts. Public.
    */
   readonly finalizedThisTurn: Readonly<Record<Seat, readonly (CardInstanceId | null)[]>>;
+  /**
+   * The activated abilities each player Finalized on the chain this turn, by
+   * the source's current id (`moveCard` follows it; `null` once hidden).
+   * Read by the "first friendly gear activated ability each turn" modifiers.
+   * Emptied when a turn starts. Public.
+   */
+  readonly activatedAbilitiesThisTurn: Readonly<Record<Seat, readonly ActivatedAbilityRecord[]>>;
   /**
    * How many units each player controlled when they died this turn. Emptied
    * when a turn starts. Public. Read by the "a unit has died this turn" condition.

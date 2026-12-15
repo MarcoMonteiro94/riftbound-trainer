@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 299             | 299           |
+| unit        | 468   | 300             | 300           |
 | gear        | 107   | 85              | 85            |
 | spell       | 233   | 148             | 148           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 38              | 38            |
+| battlefield | 64    | 42              | 42            |
 | legend      | 49    | 29              | 29            |
 
 ## Registered steps
@@ -452,7 +452,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Harpoon Squad                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Heart of Dark Ice                    | gear        | —                                       | —                    | Yes    | Pass       |
 | Heedless Resurrection                | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Heimerdinger - Inventor              | unit        | —                                       | —                    | No     | —          |
+| Heimerdinger - Inventor              | unit        | —                                       | —                    | Yes    | Pass       |
 | Heisho, Shell of the World           | battlefield | —                                       | —                    | No     | —          |
 | Helm of Suppression                  | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Herald of Scales                     | unit        | —                                       | —                    | No     | —          |
@@ -679,7 +679,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Petty Officer                        | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Pickpocket                           | unit        | —                                       | —                    | No     | —          |
 | Piercing Light                       | spell       | Repeat                                  | —                    | Yes    | Pass       |
-| Piltovan Forge                       | battlefield | —                                       | —                    | No     | —          |
+| Piltovan Forge                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Pirate's Haven                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Pit Crew                             | unit        | —                                       | —                    | Yes    | Pass       |
 | Pit Rookie                           | unit        | —                                       | —                    | Yes    | Pass       |
@@ -761,7 +761,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Riposte                              | spell       | Reaction                                | —                    | No     | —          |
 | Ripper's Bay                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Riptide Rex                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Risen Altar                          | battlefield | Empower                                 | —                    | No     | —          |
+| Risen Altar                          | battlefield | Empower                                 | —                    | Yes    | Pass       |
 | Riven - Shattered                    | unit        | Weaponmaster                            | —                    | No     | —          |
 | Rocket Barrage                       | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Rockfall Path                        | battlefield | —                                       | —                    | No     | —          |
@@ -784,7 +784,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sanction                             | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Sandshifter                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Sandstone Chimera                    | unit        | —                                       | —                    | Yes    | Pass       |
-| Sandswept Tomb                       | battlefield | —                                       | —                    | No     | —          |
+| Sandswept Tomb                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Scorchclaw                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
 | Scrapheap                            | gear        | —                                       | —                    | Yes    | Pass       |
 | Scrapyard Champion                   | unit        | Legion                                  | —                    | Yes    | Pass       |
@@ -927,7 +927,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | The Zero Drive                       | gear        | Equip, Deathknell                       | —                    | Yes    | Pass       |
 | Thermo Beam                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Thousand-Tailed Watcher              | unit        | Accelerate                              | —                    | Yes    | Pass       |
-| Threshold of the Gray                | battlefield | —                                       | —                    | No     | —          |
+| Threshold of the Gray                | battlefield | —                                       | —                    | Yes    | Pass       |
 | Thrill of the Hunt                   | spell       | Reaction                                | —                    | No     | —          |
 | Thwonk!                              | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Tianna Crownguard                    | unit        | Deflect                                 | —                    | Yes    | Pass       |

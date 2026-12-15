@@ -448,6 +448,10 @@ export function moveCard(
           draft.hiddenFinalizedCards[seat][i] = movedId;
         }
       });
+      const activated = draft.activatedAbilitiesThisTurn[seat];
+      activated.forEach((record, i) => {
+        if (record.sourceId === id) activated[i] = { ...record, sourceId: follow };
+      });
     }
   } else {
     instance.controller = controller;

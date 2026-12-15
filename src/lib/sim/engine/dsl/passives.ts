@@ -329,6 +329,38 @@ function derivePassives(
         )
           return;
         for (const target of targetsOf(state, spec, ctx, order)) {
+          if (spec.op.kind === "grantActivatedAbilities") {
+            const { from, exhaust } = spec.op;
+            if (target === "p1" || target === "p2") continue;
+            const targetId = target as CardInstanceId;
+            const sources = objectsMatching(state, from, ctx).sort(order);
+            for (const sourceCard of sources) {
+              if (sourceCard === targetId) continue;
+              const sourceCardInstance = state.cards[sourceCard];
+              if (!sourceCardInstance || !Object.hasOwn(defs, sourceCardInstance.defId)) continue;
+              const sourceDef = defs[sourceCardInstance.defId]!;
+              (sourceDef.abilities ?? []).forEach((candidate, abilityIndex) => {
+                if (candidate.kind !== "activated") return;
+                if (
+                  exhaust === true &&
+                  candidate.cost.exhaustSelf !== true &&
+                  !(candidate.alternativeCosts?.some((cost) => cost.exhaustSelf === true) ?? false)
+                ) {
+                  return;
+                }
+                effects.push({
+                  id: `passive:${id}:${pad(index)}:${pad(effectIndex)}:${targetId}:from:${sourceCard}:${pad(abilityIndex)}`,
+                  timestamp: timestampOf(id),
+                  sourceId: id,
+                  target: targetId,
+                  layer: 3,
+                  op: { kind: "grantAbility", ability: candidate },
+                  duration: "whileActive",
+                });
+              });
+            }
+            continue;
+          }
           effects.push({
             id: `passive:${id}:${pad(index)}:${pad(effectIndex)}:${target}`,
             timestamp: timestampOf(id),
