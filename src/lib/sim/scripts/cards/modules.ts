@@ -251,6 +251,22 @@ import { TREASURE_HUNTER } from "./treasure-hunter";
 import { UPSTAGE_COMEDY } from "./upstage-comedy";
 import { ZAUN_WARRENS } from "./zaun-warrens";
 import { IMPERIAL_DECREE } from "./imperial-decree";
+import { GUSTWALKER } from "./gustwalker";
+import { ICEVALE_ARCHER } from "./icevale-archer";
+import { WORLD_ATLAS } from "./world-atlas";
+import { ARMED_ASSAILANT } from "./armed-assailant";
+import { ASSEMBLY_RIG } from "./assembly-rig";
+import { BLOOD_RUSH } from "./blood-rush";
+import { BUSHWHACK } from "./bushwhack";
+import { DETONATE } from "./detonate";
+import { DUNEBREAKER } from "./dunebreaker";
+import { EAGER_DRAKEHOUND } from "./eager-drakehound";
+import { FERROUS_FORERUNNER } from "./ferrous-forerunner";
+import { LONG_SWORD } from "./long-sword";
+import { PIERCING_LIGHT } from "./piercing-light";
+import { RECURVE_BOW } from "./recurve-bow";
+import { SENTINEL_ADEPT } from "./sentinel-adept";
+import { SKYFALL_OF_AREION } from "./skyfall-of-areion";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -504,4 +520,20 @@ export const CARD_SCRIPT_MODULES = [
   MALZAHAR_FANATIC,
   RETREAT,
   VIKTOR_INNOVATOR,
+  GUSTWALKER,
+  ICEVALE_ARCHER,
+  WORLD_ATLAS,
+  ARMED_ASSAILANT,
+  ASSEMBLY_RIG,
+  BLOOD_RUSH,
+  BUSHWHACK,
+  DETONATE,
+  DUNEBREAKER,
+  EAGER_DRAKEHOUND,
+  FERROUS_FORERUNNER,
+  LONG_SWORD,
+  PIERCING_LIGHT,
+  RECURVE_BOW,
+  SENTINEL_ADEPT,
+  SKYFALL_OF_AREION,
 ];
