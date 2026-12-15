@@ -424,6 +424,22 @@ import { VOID_ASSAULT } from "./void-assault";
 import { VEX_GLOOMIST } from "./vex-gloomist";
 import { BLOOD_ROSE } from "./blood-rose";
 import { CROWD_FAVORITE } from "./crowd-favorite";
+import { SHADOW_S_CALL } from "./shadow-s-call";
+import { SHEPHERD_S_HEIRLOOM } from "./shepherd-s-heirloom";
+import { SOUL_HARVEST } from "./soul-harvest";
+import { STARHOUND } from "./starhound";
+import { THE_RUINATION } from "./the-ruination";
+import { VI_PEACEKEEPER } from "./vi-peacekeeper";
+import { MIRROR_IMAGE } from "./mirror-image";
+import { ALLAY_EAGER_ADMIRER } from "./allay-eager-admirer";
+import { COMBAT_EXPERIENCE } from "./combat-experience";
+import { ENTHUSIASTIC_PROMOTER } from "./enthusiastic-promoter";
+import { FRISKY_HUNTER } from "./frisky-hunter";
+import { HERALD_OF_SPRING } from "./herald-of-spring";
+import { HONEYFRUIT } from "./honeyfruit";
+import { IASCILLA } from "./iascylla";
+import { SKYWARD_STRIKE } from "./skyward-strike";
+import { TREVOR_SNOOZEBOTTOM } from "./trevor-snoozebottom";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -847,4 +863,20 @@ export const CARD_SCRIPT_MODULES = [
   VEX_GLOOMIST,
   BLOOD_ROSE,
   CROWD_FAVORITE,
+  SHADOW_S_CALL,
+  SHEPHERD_S_HEIRLOOM,
+  SOUL_HARVEST,
+  STARHOUND,
+  THE_RUINATION,
+  VI_PEACEKEEPER,
+  MIRROR_IMAGE,
+  ALLAY_EAGER_ADMIRER,
+  COMBAT_EXPERIENCE,
+  ENTHUSIASTIC_PROMOTER,
+  FRISKY_HUNTER,
+  HERALD_OF_SPRING,
+  HONEYFRUIT,
+  IASCILLA,
+  SKYWARD_STRIKE,
+  TREVOR_SNOOZEBOTTOM,
 ];
