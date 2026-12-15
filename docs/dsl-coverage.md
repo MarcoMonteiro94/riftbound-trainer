@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 28              | 28            |
+| unit        | 468   | 36              | 36            |
 | gear        | 107   | 3               | 3             |
-| spell       | 233   | 13              | 13            |
+| spell       | 233   | 19              | 19            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
-| legend      | 49    | 2               | 2             |
+| legend      | 49    | 3               | 3             |
 
 ## Registered steps
 
@@ -185,9 +185,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Blade of the Ruined King             | gear        | Equip                                   | —                    | No     | —          |
 | Blast Cone                           | gear        | —                                       | —                    | No     | —          |
 | Blast Corps Cadet                    | unit        | —                                       | —                    | No     | —          |
-| Blast of Power                       | spell       | Action                                  | —                    | No     | —          |
+| Blast of Power                       | spell       | Action                                  | —                    | Yes    | Pass       |
 | Blastcone Fae                        | unit        | Hidden                                  | —                    | No     | —          |
-| Blazing Scorcher                     | unit        | Accelerate                              | —                    | No     | —          |
+| Blazing Scorcher                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Blighted Battleaxe                   | gear        | Equip                                   | —                    | No     | —          |
 | Blind Fury                           | spell       | Action                                  | —                    | No     | —          |
 | Blitzcrank - Impassive               | unit        | Tank                                    | —                    | No     | —          |
@@ -218,7 +218,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Called Shot                          | spell       | Action, Repeat                          | —                    | No     | —          |
 | Calm Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Cannon Barrage                       | spell       | Reaction                                | —                    | No     | —          |
-| Captain Farron                       | unit        | —                                       | —                    | No     | —          |
+| Captain Farron                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Card Sharp                           | unit        | —                                       | —                    | No     | —          |
 | Carnivorous Snapvine                 | unit        | —                                       | —                    | No     | —          |
 | Carrion Dredger                      | unit        | Deathknell                              | —                    | No     | —          |
@@ -230,11 +230,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Chaos Rune                           | rune        | —                                       | —                    | Yes    | Pass       |
 | Charm                                | spell       | —                                       | —                    | No     | —          |
 | Chemtech Cask                        | gear        | —                                       | —                    | No     | —          |
-| Chemtech Enforcer                    | unit        | Assault 2                               | —                    | No     | —          |
+| Chemtech Enforcer                    | unit        | Assault 2                               | —                    | Yes    | Pass       |
 | Cithria of Cloudfield                | unit        | —                                       | —                    | No     | —          |
 | Clairvoyance                         | spell       | Reaction                                | —                    | No     | —          |
 | Clash of Giants                      | spell       | —                                       | —                    | No     | —          |
-| Cleave                               | spell       | Action                                  | —                    | No     | —          |
+| Cleave                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Clockwork Keeper                     | unit        | —                                       | —                    | No     | —          |
 | Cloth Armor                          | gear        | Quick-Draw, Equip                       | —                    | No     | —          |
 | Cloud Drake                          | unit        | —                                       | —                    | No     | —          |
@@ -267,7 +267,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dame the Despoiler                   | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Dancing Grenade                      | spell       | —                                       | —                    | No     | —          |
 | Danger Zone                          | spell       | Reaction, Repeat                        | —                    | No     | —          |
-| Dangerous Duo                        | unit        | Legion                                  | —                    | No     | —          |
+| Dangerous Duo                        | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Daring Poro                          | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Darius - Executioner                 | unit        | Legion                                  | —                    | No     | —          |
 | Darius - Hand of Noxus               | legend      | —                                       | —                    | No     | —          |
@@ -362,13 +362,13 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Faithful Manufactor                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Fallen Feline                        | unit        | —                                       | —                    | No     | —          |
 | Falling Comet                        | spell       | Action                                  | —                    | No     | —          |
-| Falling Star                         | spell       | —                                       | —                    | No     | —          |
+| Falling Star                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Fate Weaver                          | unit        | —                                       | —                    | No     | —          |
 | Feral Strength                       | spell       | Reaction, Repeat                        | —                    | No     | —          |
 | Ferrous Forerunner                   | unit        | Deathknell                              | —                    | No     | —          |
 | Field Musicians                      | unit        | —                                       | —                    | No     | —          |
 | Fight or Flight                      | spell       | Hidden, Action                          | —                    | No     | —          |
-| Final Spark                          | spell       | Action                                  | —                    | No     | —          |
+| Final Spark                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Find Your Center                     | spell       | Action                                  | —                    | No     | —          |
 | Fiora - Grand Duelist                | legend      | —                                       | —                    | No     | —          |
 | Fiora - Peerless                     | unit        | —                                       | —                    | No     | —          |
@@ -454,9 +454,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Hextech Disc                         | gear        | Empower                                 | —                    | No     | —          |
 | Hextech Formula                      | gear        | —                                       | —                    | No     | —          |
 | Hextech Gauntlets                    | gear        | Equip                                   | —                    | No     | —          |
-| Hextech Ray                          | spell       | Action                                  | —                    | No     | —          |
+| Hextech Ray                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Hidden Blade                         | spell       | Hidden, Action                          | —                    | No     | —          |
-| Highlander                           | spell       | Reaction                                | —                    | No     | —          |
+| Highlander                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Honest Broker                        | unit        | Deathknell                              | —                    | No     | —          |
 | Honeyfruit                           | gear        | Level 6                                 | —                    | No     | —          |
 | Horns of the Dragon                  | unit        | Tank                                    | —                    | No     | —          |
@@ -567,8 +567,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lucian - Purifier                    | legend      | —                                       | —                    | No     | —          |
 | Lunar Boon                           | spell       | Reaction                                | —                    | No     | —          |
 | Lux - Crownguard                     | unit        | —                                       | —                    | No     | —          |
-| Lux - Illuminated                    | unit        | —                                       | —                    | No     | —          |
-| Lux - Lady of Luminosity             | legend      | —                                       | —                    | No     | —          |
+| Lux - Illuminated                    | unit        | —                                       | —                    | Yes    | Pass       |
+| Lux - Lady of Luminosity             | legend      | —                                       | —                    | Yes    | Pass       |
 | Machine Evangel                      | unit        | Deathknell                              | —                    | No     | —          |
 | Maddened Marauder                    | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Maduli the Gatekeeper                | unit        | —                                       | —                    | No     | —          |
@@ -582,8 +582,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mask Mother                          | unit        | —                                       | —                    | No     | —          |
 | Mask of Foresight                    | gear        | —                                       | —                    | No     | —          |
 | Master Bingwen                       | unit        | Weaponmaster                            | —                    | No     | —          |
-| Master Yi - Honed                    | unit        | Ganking                                 | —                    | No     | —          |
-| Master Yi - Meditative               | unit        | —                                       | —                    | No     | —          |
+| Master Yi - Honed                    | unit        | Ganking                                 | —                    | Yes    | Pass       |
+| Master Yi - Meditative               | unit        | —                                       | —                    | Yes    | Pass       |
 | Master Yi - Tempered                 | unit        | Hunt 2, Level 6                         | —                    | No     | —          |
 | Master Yi - Unstoppable              | unit        | Level 3, Level 6, Level 11, Level 16    | —                    | No     | —          |
 | Master Yi - Wuju Bladesman           | legend      | —                                       | —                    | No     | —          |
@@ -1031,6 +1031,6 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Zed - Master of Shadows              | legend      | —                                       | —                    | No     | —          |
 | Zed - Without a Sound                | unit        | —                                       | —                    | No     | —          |
 | Zenith Blade                         | spell       | Action                                  | —                    | No     | —          |
-| Zephyr Sage                          | unit        | Shield                                  | —                    | No     | —          |
+| Zephyr Sage                          | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Zhonya's Hourglass                   | gear        | Hidden                                  | —                    | No     | —          |
 | Zilean - Time Mage                   | unit        | —                                       | —                    | No     | —          |
