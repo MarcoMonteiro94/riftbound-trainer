@@ -75,6 +75,21 @@ import { FROSTCOAT_MOTHER } from "./frostcoat-mother";
 import { PRODUCTION_SURGE } from "./production-surge";
 import { DEFY } from "./defy";
 import { CONCENTRATE } from "./concentrate";
+import { MISS_FORTUNE_BOUNTY_HUNTER } from "./miss-fortune-bounty-hunter";
+import { YASUO_UNFORGIVEN } from "./yasuo-unforgiven";
+import { ANIVIA_PRIMAL } from "./anivia-primal";
+import { ARENA_BAR } from "./arena-bar";
+import { CATALYST_OF_AEONS } from "./catalyst-of-aeons";
+import { CITHRIA_OF_CLOUDFIELD } from "./cithria-of-cloudfield";
+import { FLURRY_OF_BLADES } from "./flurry-of-blades";
+import { KINKOU_MONK } from "./kinkou-monk";
+import { MOBILIZE } from "./mobilize";
+import { PAKAA_CUB } from "./pakaa-cub";
+import { PIT_ROOKIE } from "./pit-rookie";
+import { PRIMAL_STRENGTH } from "./primal-strength";
+import { QIYANA_VICTORIOUS } from "./qiyana-victorious";
+import { SEAL_OF_STRENGTH } from "./seal-of-strength";
+import { STORMCLAW_URSINE } from "./stormclaw-ursine";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -154,4 +169,19 @@ export const CARD_SCRIPT_MODULES = [
   PRODUCTION_SURGE,
   DEFY,
   CONCENTRATE,
+  MISS_FORTUNE_BOUNTY_HUNTER,
+  YASUO_UNFORGIVEN,
+  ANIVIA_PRIMAL,
+  ARENA_BAR,
+  CATALYST_OF_AEONS,
+  CITHRIA_OF_CLOUDFIELD,
+  FLURRY_OF_BLADES,
+  KINKOU_MONK,
+  MOBILIZE,
+  PAKAA_CUB,
+  PIT_ROOKIE,
+  PRIMAL_STRENGTH,
+  QIYANA_VICTORIOUS,
+  SEAL_OF_STRENGTH,
+  STORMCLAW_URSINE,
 ];
