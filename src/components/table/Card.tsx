@@ -2,6 +2,7 @@
 
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
+import { useCardFeedback } from "./feedback";
 import { HandCard } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
 import { PickCard } from "./pick-interaction";
@@ -60,6 +61,7 @@ function previewOf(card: CardView): PreviewCard | null {
 /** One card, read-only. Its accessible name carries every state shown. */
 export function Card({ card, size = "board" }: CardProps) {
   const highlight = useLogHighlight<HTMLDivElement>(card.id);
+  const feedback = useCardFeedback(card.id);
   const preview = previewOf(card);
   const { bind, portal } = useCardPreview(preview);
   const sizeClass = size === "hand" ? styles.cardHand : "";
@@ -97,6 +99,7 @@ export function Card({ card, size = "board" }: CardProps) {
         data-damage={card.damage || undefined}
         data-stunned={card.stunned || undefined}
         data-buff={card.buffs > 0 ? card.buffs : undefined}
+        data-feedback={feedback?.kind}
         data-card-type={card.type ?? undefined}
         {...highlight}
         {...bind}
@@ -143,6 +146,14 @@ export function Card({ card, size = "board" }: CardProps) {
               {card.might.effective}
             </span>
           </span>
+        ) : null}
+        {feedback ? (
+          <span
+            key={feedback.nonce}
+            className={`${styles.cardFx} ${styles[`fx_${feedback.kind}`]}`}
+            data-feedback-layer={feedback.kind}
+            aria-hidden="true"
+          />
         ) : null}
       </div>
       {portal}

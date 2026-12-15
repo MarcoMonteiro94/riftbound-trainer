@@ -16,8 +16,11 @@ import type { BotLevel } from "@/lib/sim/ai";
 import { BotStatus } from "./bot-status";
 import { TurnLog, type LogCardRef } from "./turn-log";
 import { LogToast } from "./log-toast";
+import { MatchNotice, useMatchFeedback } from "./match-feedback";
 import { HighlightContext } from "@/components/table/highlight";
+import { FeedbackContext } from "@/components/table/feedback";
 import { botLevelLabel, type PracticeOpponent } from "./practice-params";
+import type { ScoreFeedback } from "@/lib/sim/client/feedback";
 import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider } from "@/components/table/pick-interaction";
@@ -152,6 +155,7 @@ export function MatchTable({
   // Against the bot the screen is always the human's seat.
   const seat = bot ? viewer : handSeat;
   const view = useView(seat);
+  const feedback = useMatchFeedback(seat);
   const pending = usePendingDecision(seat) !== null;
   const finished = view.status.kind === "finished";
   const [pointed, setPointed] = useState<LogCardRef | null>(null);
@@ -233,7 +237,8 @@ export function MatchTable({
   }, []);
   const opponent = seat === "p1" ? "p2" : "p1";
   return (
-    <HighlightContext.Provider value={highlighted}>
+    <FeedbackContext.Provider value={feedback}>
+      <HighlightContext.Provider value={highlighted}>
       <main
         className={styles.table}
         data-testid="match-table"
@@ -248,6 +253,7 @@ export function MatchTable({
           sourceKind={sourceKind}
           status={matchStatus(view, seat)}
           seat={seat}
+          scoreFeedback={feedback.score}
           botLevel={botLevel}
           you={view.players[seat].points}
           opponent={view.players[opponent].points}
@@ -349,12 +355,21 @@ export function MatchTable({
             </aside>
           </div>
         </PickProvider>
-        {bot && (
-          <LogToast viewer={seat} bot={botSeat} logOpen={logOpen} onOpen={() => setLogOpen(true)} />
-        )}
+        <div className={styles.toasts} data-testid="match-toasts">
+          <MatchNotice notices={feedback.notices} />
+          {bot && (
+            <LogToast
+              viewer={seat}
+              bot={botSeat}
+              logOpen={logOpen}
+              onOpen={() => setLogOpen(true)}
+            />
+          )}
+        </div>
         {helpOpen ? <HelpDrawer onClose={closeHelp} onReplayTips={replay} /> : null}
       </main>
-    </HighlightContext.Provider>
+      </HighlightContext.Provider>
+    </FeedbackContext.Provider>
   );
 }
 
@@ -411,6 +426,7 @@ function MatchHeader({
   you,
   opponent,
   victoryScore,
+  scoreFeedback,
   logOpen,
   helpOpen,
   undoEnabled,
@@ -426,6 +442,7 @@ function MatchHeader({
   you: number;
   opponent: number;
   victoryScore: number;
+  scoreFeedback?: ScoreFeedback | null;
   logOpen: boolean;
   helpOpen: boolean;
   undoEnabled: boolean;
@@ -433,6 +450,8 @@ function MatchHeader({
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
 }) {
+  const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
+  const newlyScored = (who: Seat) => scoreFeedback?.seat === who;
   return (
     <header className={styles.header} data-testid="match-header" data-source-kind={sourceKind}>
       <Link href="/play" className={styles.back} onClick={onPlayLinkClick}>
@@ -447,9 +466,11 @@ function MatchHeader({
       </p>
       <div className={styles.score} aria-label="Score">
         <span
-          className={`${styles.scoreSide} ${you > opponent ? styles.scoreLeading : ""}`}
+          key={newlyScored(seat) ? scoreFeedback!.nonce : "you"}
+          className={`${styles.scoreSide} ${you > opponent ? styles.scoreLeading : ""} ${newlyScored(seat) ? styles.scoreGain : ""}`}
           role="group"
           aria-label={`You: ${you} of ${victoryScore} points`}
+          data-feedback={newlyScored(seat) ? "score" : undefined}
         >
           <span className={styles.scoreWho}>You</span>
           <b className={styles.scoreValue}>{you}</b>
@@ -458,9 +479,11 @@ function MatchHeader({
           –
         </span>
         <span
-          className={`${styles.scoreSide} ${opponent > you ? styles.scoreLeading : ""}`}
+          key={newlyScored(opponentSeat) ? scoreFeedback!.nonce : "opponent"}
+          className={`${styles.scoreSide} ${opponent > you ? styles.scoreLeading : ""} ${newlyScored(opponentSeat) ? styles.scoreGain : ""}`}
           role="group"
           aria-label={`Opponent: ${opponent} of ${victoryScore} points`}
+          data-feedback={newlyScored(opponentSeat) ? "score" : undefined}
         >
           <b className={styles.scoreValue}>{opponent}</b>
           <span className={styles.scoreWho}>Opponent</span>
