@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 246             | 246           |
-| gear        | 107   | 72              | 72            |
-| spell       | 233   | 120             | 120           |
+| unit        | 468   | 252             | 252           |
+| gear        | 107   | 74              | 74            |
+| spell       | 233   | 123             | 123           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 26              | 26            |
+| battlefield | 64    | 31              | 31            |
 | legend      | 49    | 22              | 22            |
 
 ## Registered steps
@@ -133,7 +133,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Altar of Blood                       | battlefield | —                                       | —                    | No     | —          |
 | Altar of Memories                    | gear        | —                                       | —                    | No     | —          |
 | Altar to Unity                       | battlefield | —                                       | —                    | Yes    | Pass       |
-| Amateur Recital                      | battlefield | —                                       | —                    | No     | —          |
+| Amateur Recital                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Ambessa - Matriarch of War           | legend      | —                                       | —                    | No     | —          |
 | Ambessa - Respected and Feared       | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Ambessa - The Wolf                   | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -167,7 +167,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Azir - Emperor of the Sands          | legend      | —                                       | —                    | No     | —          |
 | Azir - Sovereign                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | B.F. Sword                           | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Baccai Reaper                        | unit        | —                                       | —                    | No     | —          |
+| Baccai Reaper                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Baccai Sandspinner                   | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Baccai Witherclaw                    | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Back Off                             | spell       | Hidden, Action                          | —                    | No     | —          |
@@ -183,7 +183,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Bellows Breath                       | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Bewitching Spirit                    | unit        | —                                       | —                    | No     | —          |
 | Bilgewater Bully                     | unit        | —                                       | —                    | No     | —          |
-| Black Flame Altar                    | battlefield | —                                       | —                    | No     | —          |
+| Black Flame Altar                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | Black Market Broker                  | unit        | —                                       | —                    | No     | —          |
 | Black Rose Dignitary                 | unit        | Assault, Deathknell                     | —                    | Yes    | Pass       |
 | Blade Twirler                        | unit        | —                                       | —                    | No     | —          |
@@ -209,7 +209,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Bottled Constellation                | gear        | —                                       | —                    | No     | —          |
 | Brazen Buccaneer                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Breakneck Mech                       | unit        | —                                       | —                    | Yes    | Pass       |
-| Brittle Steel                        | spell       | Flow                                    | —                    | No     | —          |
+| Brittle Steel                        | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Brutal Hunter                        | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Brutalizer                           | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Brynhir Thundersong                  | unit        | —                                       | —                    | Yes    | Pass       |
@@ -281,7 +281,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dazzling Aurora                      | gear        | —                                       | —                    | No     | —          |
 | Deadbloom Predator                   | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Deadly Flourish                      | spell       | —                                       | —                    | Yes    | Pass       |
-| Death Mark                           | spell       | Flow                                    | —                    | No     | —          |
+| Death Mark                           | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Death from Below                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Deathgrip                            | spell       | Reaction                                | —                    | No     | —          |
 | Decisive Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -331,11 +331,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dune Drake                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Dune Surfer                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Dunebreaker                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Dusk Rose Lab                        | battlefield | —                                       | —                    | No     | —          |
+| Dusk Rose Lab                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Eager Apprentice                     | unit        | —                                       | —                    | No     | —          |
 | Eager Drakehound                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Eclipse                              | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Eclipse Dragon                       | unit        | Accelerate                              | —                    | No     | —          |
+| Eclipse Dragon                       | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Eclipse Herald                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Edge of Night                        | gear        | Hidden, Equip                           | —                    | No     | —          |
 | Ekko - Recurrent                     | unit        | Accelerate, Deathknell                  | —                    | Yes    | Pass       |
@@ -411,7 +411,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Galio - Indefatigable                | unit        | Deflect, Tank                           | —                    | No     | —          |
 | Gangplank - Naval                    | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Garbage Grabber                      | gear        | —                                       | —                    | Yes    | Pass       |
-| Gardens of Becoming                  | battlefield | —                                       | —                    | No     | —          |
+| Gardens of Becoming                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Garen - Commander                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Garen - Might of Demacia             | legend      | —                                       | —                    | Yes    | Pass       |
 | Garen - Rugged                       | unit        | Assault 2, Shield 2                     | —                    | Yes    | Pass       |
@@ -666,9 +666,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Party Favors                         | spell       | —                                       | —                    | No     | —          |
 | Patched Porobot                      | unit        | —                                       | —                    | No     | —          |
 | Peak Guardian                        | unit        | —                                       | —                    | Yes    | Pass       |
-| Pendulum Blade                       | gear        | Equip                                   | —                    | No     | —          |
+| Pendulum Blade                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Perched Grimwyrm                     | unit        | —                                       | —                    | Yes    | Pass       |
-| Perfect Execution                    | spell       | Flow                                    | —                    | No     | —          |
+| Perfect Execution                    | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Petal Pixie                          | unit        | —                                       | —                    | No     | —          |
 | Petricite Monument                   | gear        | Temporary                               | —                    | Yes    | Pass       |
 | Petty Officer                        | unit        | Assault                                 | —                    | Yes    | Pass       |
@@ -702,14 +702,14 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Protective Sands                     | battlefield | —                                       | —                    | No     | —          |
 | Public Execution                     | spell       | Flow                                    | —                    | No     | —          |
 | Punch First                          | spell       | Action                                  | —                    | Yes    | Pass       |
-| Punching Poro                        | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Punching Poro                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Pyke - Bloodharbor Ripper            | legend      | —                                       | —                    | Yes    | Pass       |
 | Pyke - Dockside Butcher              | unit        | Hidden, Ganking                         | —                    | No     | —          |
 | Pyke - Returned                      | unit        | Hidden, Backline                        | —                    | Yes    | Pass       |
 | Qiyana - Victorious                  | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Questionable Tome                    | gear        | Empower                                 | —                    | No     | —          |
 | Rabadon's Deathcrown                 | gear        | Unique, Equip                           | —                    | Yes    | Pass       |
-| Rage Amplifier                       | gear        | Empower                                 | —                    | No     | —          |
+| Rage Amplifier                       | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Raging Firebrand                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Raging Soul                          | unit        | —                                       | —                    | No     | —          |
 | Rally the Troops                     | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -738,7 +738,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Renata Glasc - Mastermind            | unit        | —                                       | —                    | Yes    | Pass       |
 | Renekton - Brute                     | unit        | Empowered                               | —                    | No     | —          |
 | Renekton - Butcher of the Sands      | legend      | —                                       | —                    | No     | —          |
-| Renekton - Rage Fueled               | unit        | Accelerate                              | —                    | No     | —          |
+| Renekton - Rage Fueled               | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Rengar - Pouncing                    | unit        | Reaction, Assault 2                     | —                    | Yes    | Pass       |
 | Rengar - Pridestalker                | legend      | —                                       | —                    | Yes    | Pass       |
 | Rengar - Trophy Hunter               | unit        | Ambush                                  | —                    | Yes    | Pass       |
@@ -803,7 +803,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Shadow                               | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow Assassin                      | unit        | —                                       | —                    | No     | —          |
 | Shadow Dash                          | spell       | Flow                                    | —                    | No     | —          |
-| Shadow Fiend                         | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Shadow Fiend                         | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Shadow Order Disciple                | unit        | —                                       | —                    | No     | —          |
 | Shadow Temple                        | battlefield | —                                       | —                    | No     | —          |
 | Shadow Watcher                       | unit        | —                                       | —                    | Yes    | Pass       |
@@ -948,7 +948,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Trusty Ramhound                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Tryndamere - Barbarian               | unit        | —                                       | —                    | No     | —          |
 | Turn to Dust                         | spell       | —                                       | —                    | Yes    | Pass       |
-| Twilight Reveler                     | unit        | —                                       | —                    | No     | —          |
+| Twilight Reveler                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Twilight Shroud                      | spell       | Flow                                    | —                    | No     | —          |
 | Twilight Step                        | spell       | Flow                                    | —                    | No     | —          |
 | Twisted Fate - Gambler               | unit        | —                                       | —                    | No     | —          |
@@ -971,7 +971,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vanguard Helm                        | gear        | —                                       | —                    | No     | —          |
 | Vanguard Sergeant                    | unit        | —                                       | —                    | No     | —          |
 | Vault Breaker                        | spell       | Action                                  | —                    | Yes    | Pass       |
-| Vaults of Helia                      | battlefield | —                                       | —                    | No     | —          |
+| Vaults of Helia                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Vayne - Hunter                       | unit        | Assault 3                               | —                    | Yes    | Pass       |
 | Veiled Temple                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Vengeance                            | spell       | —                                       | —                    | Yes    | Pass       |

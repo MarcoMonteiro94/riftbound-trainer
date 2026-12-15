@@ -491,6 +491,23 @@ import { SPRITE_QUEEN } from "./sprite-queen";
 import { SUMPWORKS_MAP } from "./sumpworks-map";
 import { TURN_TO_DUST } from "./turn-to-dust";
 
+import { AMATEUR_RECITAL } from "./amateur-recital";
+import { BLACK_FLAME_ALTAR } from "./black-flame-altar";
+import { DUSK_ROSE_LAB } from "./dusk-rose-lab";
+import { GARDENS_OF_BECOMING } from "./gardens-of-becoming";
+import { VAULTS_OF_HELIA } from "./vaults-of-helia";
+import { BACCAI_REAPER } from "./baccai-reaper";
+import { BRITTLE_STEEL } from "./brittle-steel";
+import { ECLIPSE_DRAGON } from "./eclipse-dragon";
+import { PENDULUM_BLADE } from "./pendulum-blade";
+import { PERFECT_EXECUTION } from "./perfect-execution";
+import { PUNCHING_PORO } from "./punching-poro";
+import { RAGE_AMPLIFIER } from "./rage-amplifier";
+import { RENEKTON_RAGE_FUELED } from "./renekton-rage-fueled";
+import { SHADOW_FIEND } from "./shadow-fiend";
+import { TWILIGHT_REVELER } from "./twilight-reveler";
+import { DEATH_MARK } from "./death-mark";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BRAZEN_BUCCANEER,
@@ -979,4 +996,20 @@ export const CARD_SCRIPT_MODULES = [
   SPRITE_QUEEN,
   SUMPWORKS_MAP,
   TURN_TO_DUST,
+  AMATEUR_RECITAL,
+  BLACK_FLAME_ALTAR,
+  DUSK_ROSE_LAB,
+  GARDENS_OF_BECOMING,
+  VAULTS_OF_HELIA,
+  BACCAI_REAPER,
+  BRITTLE_STEEL,
+  ECLIPSE_DRAGON,
+  PENDULUM_BLADE,
+  PERFECT_EXECUTION,
+  PUNCHING_PORO,
+  RAGE_AMPLIFIER,
+  RENEKTON_RAGE_FUELED,
+  SHADOW_FIEND,
+  TWILIGHT_REVELER,
+  DEATH_MARK,
 ];
