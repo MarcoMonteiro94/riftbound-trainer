@@ -252,6 +252,7 @@ describe("card preview: Trash", () => {
           mainDeckCount: 0,
           mainDeck: null,
           runeDeckCount: 0,
+          runeDeckCard: null,
           trash: [view(), view({ id: "c2", name: "Second card" })],
           banishmentCount: 0,
           banishment: [],

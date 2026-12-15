@@ -81,13 +81,15 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
           {open ? "Hide chain" : "Show chain"}
         </button>
       </div>
-      <p className={styles.state} aria-live="polite" data-testid="chain-state">
-        {count > 0 ? "Closed" : "Open"} · {view.showdown ? "Showdown" : "Neutral"}
-      </p>
-      <p className={styles.state} aria-live="polite" data-testid="chain-priority">
-        Priority: {over ? "None" : who(view.chain.priority)}
-        {view.showdown && !over && <> · Focus: {who(view.showdown.focus)}</>}
-      </p>
+      <div className={styles.states}>
+        <p className={styles.state} aria-live="polite" data-testid="chain-state">
+          {count > 0 ? "Closed" : "Open"} · {view.showdown ? "Showdown" : "Neutral"}
+        </p>
+        <p className={styles.state} aria-live="polite" data-testid="chain-priority">
+          Priority: {over ? "None" : who(view.chain.priority)}
+          {view.showdown && !over && <> · Focus: {who(view.showdown.focus)}</>}
+        </p>
+      </div>
       <div id={sheetId} className={styles.sheet}>
         {count > 0 ? (
           <ol aria-label="Chain items" className={styles.items}>

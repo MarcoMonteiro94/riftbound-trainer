@@ -1,0 +1,273 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// #386: the match board never scrolls, adapts to every viewport and keeps
+// runes, battlefields and the hand readable. Desktop and mobile projects.
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/_next/image*", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+  );
+});
+
+const TABLE = '[data-testid="match-table"]';
+
+const VIEWPORTS = [
+  { width: 1920, height: 1080 },
+  { width: 1440, height: 900 },
+  { width: 1366, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+  { width: 844, height: 390 },
+  { width: 390, height: 844 },
+  { width: 360, height: 740 },
+  { width: 768, height: 1024 },
+] as const;
+
+type StateName = "mulligan" | "player" | "bot" | "chain" | "showdown" | "decision" | "result";
+
+async function enterState(page: Page, state: StateName): Promise<boolean> {
+  switch (state) {
+    case "mulligan":
+      await page.goto("/practice?seed=1&vs=hotseat");
+      await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
+      return true;
+    case "player":
+      await page.goto("/practice?scenario=incinerate");
+      await expect(page.locator(TABLE)).toBeVisible();
+      return true;
+    case "bot":
+      await page.goto("/practice?scenario=opponent-turn&vs=bot&level=mestre");
+      await expect(page.locator(TABLE)).toBeVisible();
+      return true;
+    case "chain":
+      await page.goto("/practice?scenario=spell-on-chain");
+      await expect(page.locator(TABLE)).toBeVisible();
+      return true;
+    case "showdown":
+      await page.goto("/practice?scenario=showdown");
+      await expect(page.locator(TABLE)).toBeVisible();
+      return true;
+    case "decision":
+      await page.goto("/practice?scenario=decision-yes-no");
+      await expect(page.locator(TABLE)).toBeVisible();
+      return true;
+    case "result":
+      await page.goto("/practice?seed=1&vs=hotseat");
+      await page.getByRole("button", { name: "Concede", exact: true }).click();
+      await page.getByRole("button", { name: "Concede game" }).click();
+      await expect(page.getByTestId("game-result")).toBeVisible();
+      return false;
+  }
+}
+
+async function boardMetrics(page: Page) {
+  return page.evaluate((TABLE) => {
+    const root = document.querySelector(TABLE) as HTMLElement;
+    const scrolling = document.scrollingElement!;
+    const scrollableZones: string[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>("*")) {
+      if (
+        el.closest(
+          '[data-testid="log-section"], [data-testid="help-drawer"], [data-testid="history-timeline"], [data-testid="card-preview"]',
+        )
+      )
+        continue;
+      const style = getComputedStyle(el);
+      const scrollY = ["auto", "scroll"].includes(style.overflowY);
+      const scrollX = ["auto", "scroll"].includes(style.overflowX);
+      const overY = scrollY && el.scrollHeight > el.clientHeight + 2;
+      const overX = scrollX && el.scrollWidth > el.clientWidth + 2;
+      if (overY || overX) {
+        scrollableZones.push(
+          `${el.tagName}.${String(el.className).slice(0, 40)} ${el.scrollWidth}x${el.scrollHeight} vs ${el.clientWidth}x${el.clientHeight}`,
+        );
+      }
+    }
+    const hand = root.querySelector<HTMLElement>('[data-area="hand"] ul');
+    const handScroll = hand === null ? null : { sw: hand.scrollWidth, cw: hand.clientWidth };
+    const battlefields = [...root.querySelectorAll<HTMLElement>('[data-area="battlefield"]')].map(
+      (el) => {
+        const box = el.getBoundingClientRect();
+        return {
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          right: box.right,
+          bottom: box.bottom,
+          name: el.querySelector("h3")?.textContent ?? "",
+          status: el.querySelector('[data-testid="battlefield-status"]')?.textContent ?? "",
+        };
+      },
+    );
+    return {
+      docHeight: scrolling.scrollHeight,
+      docWidth: scrolling.scrollWidth,
+      innerHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
+      scrollableZones,
+      handScroll,
+      battlefields,
+    };
+  }, TABLE);
+}
+
+test("zero scroll and no scrollable board zone in every viewport and match state", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "all viewports run in one pass");
+  test.setTimeout(180_000);
+  const states: StateName[] = [
+    "mulligan",
+    "player",
+    "bot",
+    "chain",
+    "showdown",
+    "decision",
+    "result",
+  ];
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    for (const state of states) {
+      const hasTable = await enterState(page, state);
+      await page.waitForTimeout(30);
+      const metrics = await boardMetrics(page);
+      const label = `${viewport.width}x${viewport.height} ${state}`;
+      expect(metrics.docHeight, `${label}: vertical page scroll`).toBeLessThanOrEqual(
+        metrics.innerHeight,
+      );
+      expect(metrics.docWidth, `${label}: horizontal page scroll`).toBeLessThanOrEqual(
+        metrics.innerWidth,
+      );
+      expect(metrics.scrollableZones, `${label}: scrollable board zone`).toEqual([]);
+      if (metrics.handScroll !== null) {
+        expect(
+          metrics.handScroll.sw,
+          `${label}: hand must overlap instead of scrolling`,
+        ).toBeLessThanOrEqual(metrics.handScroll.cw + 1);
+      }
+      if (hasTable) {
+        expect(metrics.battlefields, `${label}: two battlefields`).toHaveLength(2);
+        const [first, second] = metrics.battlefields;
+        expect(first!.width, `${label}: battlefield width`).toBeGreaterThan(70);
+        expect(first!.height, `${label}: battlefield height`).toBeGreaterThan(30);
+        expect(second!.x, `${label}: battlefields side by side`).toBeGreaterThanOrEqual(
+          first!.x + first!.width - 1,
+        );
+        expect(Math.abs(second!.y - first!.y), `${label}: battlefields aligned`).toBeLessThan(4);
+        expect(first!.name, `${label}: battlefield name`).not.toBe("");
+        expect(first!.status, `${label}: battlefield status`).not.toBe("");
+      }
+    }
+  }
+});
+
+test("mobile portrait: the hand is a fixed overlapping band, actions stay reachable and targets are 44px", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "phone layout");
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 360, height: 740 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/practice?scenario=incinerate");
+    await expect(page.locator(TABLE)).toBeVisible();
+    const hand = page.locator('[data-area="hand"]');
+    const handBox = (await hand.boundingBox())!;
+    expect(handBox.y + handBox.height).toBeLessThanOrEqual(viewport.height);
+    expect(handBox.y).toBeGreaterThan(viewport.height * 0.65);
+    const chainAction = page.getByTestId("chain-action");
+    const chainBox = (await chainAction.boundingBox())!;
+    expect(chainBox.y + chainBox.height).toBeLessThanOrEqual(viewport.height + 1);
+    expect(handBox.y + handBox.height).toBeLessThanOrEqual(chainBox.y + 1);
+    expect(await hand.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
+
+    const targets = page.locator(
+      `${TABLE} button:not([disabled]), ${TABLE} a[href], ${TABLE} summary`,
+    );
+    const count = await targets.count();
+    for (let i = 0; i < count; i++) {
+      const target = targets.nth(i);
+      if (!(await target.isVisible())) continue;
+      if (await target.evaluate((el) => Boolean(el.closest('[aria-hidden="true"]')))) continue;
+      const box = (await target.boundingBox())!;
+      const name = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
+      expect(box.height, `${viewport.width}x${viewport.height} ${name}`).toBeGreaterThanOrEqual(
+        43.5,
+      );
+      expect(box.width, `${viewport.width}x${viewport.height} ${name}`).toBeGreaterThanOrEqual(
+        43.5,
+      );
+    }
+  }
+});
+
+test("landscape phone: its own layout keeps the hand beside a narrow rail", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewport pass");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const hand = (await page.locator('[data-area="hand"]').boundingBox())!;
+  const panel = (await page.locator('[data-area="panel"]').boundingBox())!;
+  expect(hand.x + hand.width).toBeLessThanOrEqual(panel.x + 1);
+  expect(hand.y + hand.height).toBeLessThanOrEqual(391);
+  expect(panel.width).toBeLessThan(260);
+  const battlefields = await page.locator('[data-area="battlefield"]').all();
+  expect(battlefields).toHaveLength(2);
+  for (const battlefield of battlefields) {
+    const box = (await battlefield.boundingBox())!;
+    expect(box.width).toBeGreaterThan(200);
+  }
+});
+
+test("runes show the real rune card art, ready/exhausted state and the Rune Deck art", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const runes = page.getByRole("region", { name: /: Runes$/ }).last();
+  const art = runes.locator('[data-testid="card-art-frame"]');
+  await expect(art.first()).toBeVisible();
+  expect(await art.count()).toBeGreaterThanOrEqual(2);
+  const deck = runes.getByRole("img", { name: /: Rune Deck, \d+ cards?/ });
+  await expect(deck).toBeVisible();
+  await expect(deck.getByTestId("card-art-frame")).toBeVisible();
+  await expect(runes).toContainText(/ready · \d+ exhausted/);
+  await expect(runes.getByRole("group", { name: /: Rune Pool$/ })).toContainText("Energy");
+  await expect(runes.getByRole("group", { name: /: Rune Pool$/ })).toContainText("Power");
+
+  const ready = runes.getByRole("button", { name: /^Exhaust .*ready$/ }).first();
+  await ready.click();
+  const exhausted = runes.getByRole("img", { name: /Rune, exhausted$/ }).first();
+  await expect(exhausted).toBeVisible();
+  expect(await exhausted.evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
+});
+
+test("battlefields show name, controller, status and landscape art, and open the large preview", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  for (const name of ["Windswept Hillock", "Trifarian War Camp"]) {
+    const region = page.getByRole("region", { name: `Battlefield ${name}` });
+    await expect(region.getByRole("heading", { name })).toBeVisible();
+    await expect(region.getByTestId("battlefield-status")).toBeVisible();
+    const preview = region.getByRole("button", { name: `Preview ${name}` });
+    const art = preview.getByTestId("card-art-frame");
+    await expect(art).toBeVisible();
+    const box = (await art.boundingBox())!;
+    expect(box.width).toBeGreaterThan(box.height);
+    await preview.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByTestId("card-preview")).toContainText(name);
+    await page.getByRole("button", { name: "Close preview" }).click();
+    await expect(page.getByTestId("card-preview")).toHaveCount(0);
+  }
+});

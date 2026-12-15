@@ -21,6 +21,7 @@ async function stayAsPlayer1(page: Page) {
   const controls = page.getByRole("region", { name: "Practice" });
   await controls.getByLabel("Switch to the player who acts").uncheck();
   await controls.getByRole("button", { name: "Player 1" }).click();
+  await page.getByTestId("setup-toggle").click();
 }
 
 test("a mulligan of 2 replaces exactly those 2 cards", async ({ page }) => {

@@ -80,34 +80,22 @@ test.describe("/dev/table full board", () => {
     expect(await chipColor(contested)).not.toBe(await chipColor(held));
   });
 
-  test("the page never scrolls sideways; the hand scrolls inside its band", async ({
+  test("the page never scrolls sideways and the hand overlaps without scrolling", async ({
     page,
-  }, testInfo) => {
+  }) => {
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
 
-    const strip = page.getByRole("region", { name: "Your hand" }).getByRole("list");
-    await expect(strip.getByRole("img")).toHaveCount(12);
-    await expect(strip).toHaveCSS("overflow-x", "auto");
-    await expect(strip).toHaveAttribute("tabindex", "0");
-    if (testInfo.project.name === "mobile") {
-      const { scrollWidth, clientWidth } = await strip.evaluate((el) => ({
-        scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth,
-      }));
-      expect(scrollWidth).toBeGreaterThan(clientWidth);
-      await strip.evaluate((el) => el.scrollBy({ left: 200 }));
-      await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          ),
-        )
-        .toBeLessThanOrEqual(0);
-    }
+    const hand = page.getByRole("region", { name: "Your hand" }).getByRole("list");
+    await expect(hand.getByRole("img")).toHaveCount(12);
+    await expect(hand).toHaveCSS("overflow-x", "visible");
+    const { scrollWidth, clientWidth } = await hand.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1);
   });
 });
 

@@ -43,7 +43,13 @@ function renderSession(): Spies {
       />,
     ),
   );
+  openSetup();
   return spies;
+}
+
+function openSetup() {
+  const setup = container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]');
+  if (setup && setup.getAttribute("aria-expanded") !== "true") act(() => setup.click());
 }
 
 const button = (name: string) =>
@@ -130,6 +136,7 @@ describe("PracticeSession abandonment guards", () => {
 
     click(button("Keep hand")!);
     const mid = seq();
+    openSetup();
     click(button("New seed")!);
     expect(confirmBox()).not.toBeNull();
     expect(spies.onNewGame).not.toHaveBeenCalled();

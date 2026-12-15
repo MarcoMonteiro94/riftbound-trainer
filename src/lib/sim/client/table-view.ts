@@ -73,6 +73,15 @@ export interface RuneView {
   readonly domain: Domain | null;
   readonly exhausted: boolean;
   readonly label: string;
+  /** Printed name of the rune card ("Fury Rune"). */
+  readonly name: string;
+  /** Official rune card art from the catalog; null when the deck uses a synthetic rune. */
+  readonly imageUrl: string | null;
+}
+
+export interface RuneDeckView {
+  readonly name: string;
+  readonly imageUrl: string | null;
 }
 
 export interface PlayerView {
@@ -96,6 +105,8 @@ export interface PlayerView {
    */
   readonly mainDeck: readonly CardView[] | null;
   readonly runeDeckCount: number;
+  /** The rune printed on the Rune Deck (for its art and name); null without a catalog rune. */
+  readonly runeDeckCard: RuneDeckView | null;
   readonly trash: readonly CardView[];
   readonly banishmentCount: number;
   /** The Banishment is public: its cards, so a playable one can be offered (420.1.a). */
@@ -269,7 +280,35 @@ function runeView(ctx: Ctx, id: CardInstanceId): RuneView {
     domain: card.domains[0] ?? null,
     exhausted: card.exhausted,
     label: `${card.name}${card.exhausted ? ", exhausted" : ", ready"}`,
+    name: card.name,
+    imageUrl: card.imageUrl,
   };
+}
+
+/** The catalog art for a rune definition: its printed name, else the rune whose domain matches. */
+function runeDeckCard(
+  ctx: Ctx,
+  runes: readonly RuneView[],
+  legend: CardView | null,
+  chosenName: string | undefined,
+): RuneDeckView | null {
+  if (chosenName !== undefined) {
+    const printed = findCatalogCard(chosenName);
+    return printed?.imageUrl ? { name: chosenName, imageUrl: printed.imageUrl } : null;
+  }
+  const channeled = runes.find((rune) => rune.imageUrl !== null);
+  if (channeled) return { name: channeled.name, imageUrl: channeled.imageUrl };
+  const runeDefs = Object.values(ctx.defs).filter((def) => def.type === "rune");
+  const domains = new Set<Domain>(legend?.domains ?? []);
+  const ordered = [
+    ...runeDefs.filter((def) => def.domains.some((domain) => domains.has(domain))),
+    ...runeDefs,
+  ];
+  for (const def of ordered) {
+    const printed = findCatalogCard(def.name);
+    if (printed?.imageUrl) return { name: def.name, imageUrl: printed.imageUrl };
+  }
+  return null;
 }
 
 /** A card in a Facedown Zone: the viewer sees it only because they control it (107.3.f). */
@@ -281,7 +320,13 @@ function facedownView(card: CardView): CardView {
 
 const whose = (seat: Seat, viewer: Seat) => (seat === viewer ? "you" : "the opponent");
 
-function playerView(ctx: Ctx, seat: Seat, viewer: Seat, revealDeck = false): PlayerView {
+function playerView(
+  ctx: Ctx,
+  seat: Seat,
+  viewer: Seat,
+  revealDeck = false,
+  runeDeckNames?: Partial<Record<Seat, string>>,
+): PlayerView {
   const zones = ctx.state.players[seat];
   const view = (id: CardInstanceId) => cardView(ctx, id);
   const isRune = (id: CardInstanceId) => {
@@ -289,20 +334,23 @@ function playerView(ctx: Ctx, seat: Seat, viewer: Seat, revealDeck = false): Pla
     return card !== undefined && ctx.defs[card.defId]?.type === "rune";
   };
   const legendId = zones.legendZone[0];
+  const legend = legendId === undefined ? null : view(legendId);
+  const runes = zones.base.filter(isRune).map((id) => runeView(ctx, id));
   return {
     seat,
     isViewer: seat === viewer,
     title: seat === viewer ? "You" : "Opponent",
     points: zones.points,
-    legend: legendId === undefined ? null : view(legendId),
+    legend,
     champion: zones.championZone.map(view),
     base: zones.base.filter((id) => !isRune(id)).map(view),
-    runes: zones.base.filter(isRune).map((id) => runeView(ctx, id)),
+    runes,
     pool: ctx.state.runePools[seat],
     hand: zones.hand.map(view),
     mainDeckCount: zones.mainDeck.length,
     mainDeck: revealDeck ? zones.mainDeck.map(view) : null,
     runeDeckCount: zones.runeDeck.length,
+    runeDeckCard: runeDeckCard(ctx, runes, legend, runeDeckNames?.[seat]),
     trash: zones.trash.map(view),
     banishmentCount: zones.banishment.length,
     banishment: zones.banishment.map(view),
@@ -315,6 +363,8 @@ export interface TableViewOptions {
    * with the full state: the practice mode's "reveal" (#123).
    */
   readonly revealOpponentDeck?: boolean;
+  /** Prompted rune deck names per seat (from the match config), for the Rune Deck art. */
+  readonly runeDeckNames?: Partial<Record<Seat, string>>;
 }
 
 /**
@@ -390,8 +440,14 @@ export function buildTableView(
         ? PHASE_NAMES[turn.phase]
         : `Turn ${turn.number} · ${turnWhose} · ${PHASE_NAMES[turn.phase]}`,
     victoryScore: victoryScoreOf(state, defs, providers),
-    you: playerView(ctx, viewer, viewer),
-    opponent: playerView(ctx, opponentOf(viewer), viewer, options.revealOpponentDeck === true),
+    you: playerView(ctx, viewer, viewer, false, options.runeDeckNames),
+    opponent: playerView(
+      ctx,
+      opponentOf(viewer),
+      viewer,
+      options.revealOpponentDeck === true,
+      options.runeDeckNames,
+    ),
     battlefields,
   };
 }

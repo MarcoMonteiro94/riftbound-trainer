@@ -28,10 +28,12 @@ test("choosing Hard shows the level on the table and in the URL, and a reload ke
   await difficulty(page).getByRole("button", { name: "Hard" }).click();
   await expect(page).toHaveURL(/[?&]level=dificil(&|$)/);
   await expect(levelChip(page)).toContainText("Hard");
+  await openSetup(page);
   await expect(difficulty(page).getByRole("button", { name: "Hard" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+  await page.getByTestId("setup-toggle").click();
   await startMatch(page);
   await expect(levelChip(page)).toContainText("Hard");
   await expect(page).toHaveURL(/[?&]level=dificil(&|$)/);

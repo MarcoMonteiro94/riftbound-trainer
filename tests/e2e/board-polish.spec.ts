@@ -142,30 +142,29 @@ test("the combat damage decision and the turn log stay usable on screen", async 
 
   await page.goto("/practice?scenario=incinerate");
   const log = page.getByTestId("log-section");
-  if (isMobile) {
-    await expect(log).toBeHidden();
-    await page.getByRole("button", { name: "Log", exact: true }).click();
-    await expect(log).toHaveAttribute("data-open", "true");
-    await expect(page.getByRole("button", { name: "Close log" })).toBeVisible();
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await page.getByRole("button", { name: "Close log" }).click();
-    await expect(log).not.toHaveAttribute("data-open", "true");
-  } else {
-    await expect(log).toBeVisible();
-  }
+  await expect(log).toBeHidden();
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  await expect(log).toHaveAttribute("data-open", "true");
+  await expect(page.getByRole("button", { name: "Close log" })).toBeVisible();
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Close log" }).click();
+  await expect(log).not.toHaveAttribute("data-open", "true");
 });
 
-test("the board and the panel sit side by side on desktop and stack on mobile", async ({
+test("the board and the panel sit side by side on desktop; on mobile the board owns the viewport", async ({
   page,
   isMobile,
 }) => {
   await page.goto("/practice?scenario=incinerate");
   const panel = (await page.locator('[data-area="panel"]').boundingBox())!;
   const battlefield = (await page.locator('[data-area="battlefields"]').boundingBox())!;
-  if (isMobile) {
-    expect(panel.y).toBeGreaterThanOrEqual(battlefield.y + battlefield.height);
-  } else {
+  if (!isMobile) {
     expect(panel.x).toBeGreaterThanOrEqual(battlefield.x + battlefield.width - 1);
   }
+  const doc = await page.evaluate(() => ({
+    sh: document.scrollingElement!.scrollHeight,
+    ih: window.innerHeight,
+  }));
+  expect(doc.sh).toBeLessThanOrEqual(doc.ih);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

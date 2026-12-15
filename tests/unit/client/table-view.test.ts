@@ -136,6 +136,24 @@ describe("full-board preview", () => {
     expect(view.battlefields[1]!.facedown?.imageUrl).toBeNull();
   });
 
+  it("carries rune art and the Rune Deck card from the catalog", () => {
+    const view = full();
+    expect(view.you.runes.every((rune) => rune.name.length > 0)).toBe(true);
+    expect(view.you.runes.some((rune) => rune.imageUrl?.startsWith("https:"))).toBe(true);
+    expect(view.you.runeDeckCard?.imageUrl).toMatch(/^https:/);
+    expect(view.you.runeDeckCard?.name).toMatch(/Rune$/);
+  });
+
+  it("uses the prompted Rune Deck name when the match config provides it", () => {
+    const { state, defs, viewer } = projectedPreview("main-phase");
+    const named = buildTableView(state, defs, viewer, undefined, {
+      runeDeckNames: { p1: "Fury Rune", p2: "Calm Rune" },
+    });
+    expect(named.you.runeDeckCard?.name).toBe("Fury Rune");
+    expect(named.you.runeDeckCard?.imageUrl).toMatch(/^https:/);
+    expect(named.opponent.runeDeckCard?.name).toBe("Calm Rune");
+  });
+
   it("shows runes, pool, counters, legend, champion zone and points", () => {
     const view = full();
     expect(view.you.runes).toHaveLength(5);

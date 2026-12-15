@@ -96,13 +96,11 @@
    motor ficam sempre no viewport, sobre a mão/safe-area no celular. */
 .actionBar {
   position: fixed;
+  top: calc(var(--header-height, 95px) + var(--space-1));
   right: var(--space-3);
-  bottom: calc(
-    var(--chain-dock, 0px) + var(--hand-dock-height, 0px) + var(--space-2) +
-      env(safe-area-inset-bottom)
-  );
+  bottom: auto;
   left: var(--space-3);
-  z-index: 3;
+  z-index: 26;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -207,10 +205,35 @@
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .actionBar {
-    right: calc(var(--rail) + var(--space-6) + var(--space-4));
-    bottom: var(--space-6);
-    left: var(--space-6);
+    right: calc(var(--rail) + var(--space-4));
+    left: var(--space-3);
+  }
+}
+
+@media (max-height: 500px) {
+  .cardButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+  .handCard {
+    min-width: var(--touch-min);
+    align-items: center;
+  }
+  .boardCard {
+    min-width: var(--touch-min);
+    display: flex;
+    justify-content: center;
+  }
+  .actionBar {
+    top: calc(var(--header-height, 47px) + var(--space-1));
+    right: calc(216px + var(--space-2));
+    bottom: auto;
+    left: var(--space-2);
+    max-height: calc(100dvh - var(--header-height, 47px) - var(--hand-dock-height, 50px) - 16px);
   }
 }

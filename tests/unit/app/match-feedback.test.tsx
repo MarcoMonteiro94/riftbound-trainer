@@ -74,6 +74,7 @@ describe("MatchTable feedback and notices (#269)", () => {
   it("says Opponent's turn when the viewer stays on p1", () => {
     const controller = renderTable({ kind: "scenario", id: "main-phase" });
     // Turn off the hot-seat auto-switch so the screen stays on Player 1.
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!.click());
     const controls = container.querySelector<HTMLElement>('[aria-label="Practice"]') ?? container;
     const checkbox = [
       ...controls.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),

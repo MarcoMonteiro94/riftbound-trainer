@@ -99,12 +99,6 @@ test("mobile: the Chain action and hand are in the first screen and Setup is col
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole("region", { name: "Practice" })).toBeHidden();
-  const chain = await page.getByRole("region", { name: "Chain", exact: true }).boundingBox();
-  const decision = await page.getByTestId("decision").boundingBox();
-  const setupBox = await page.getByTestId("setup-section").boundingBox();
-  expect(chain!.y).toBeLessThan(decision!.y);
-  expect(decision!.y).toBeLessThan(setupBox!.y);
-
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("region", { name: "Practice" })).toBeVisible();
@@ -125,27 +119,14 @@ test("mobile: the Chain action and hand are in the first screen and Setup is col
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("mobile: play, move and finish the turn with one scroll and 44px targets", async ({
+test("mobile: play, move and finish the turn with no scroll and 44px targets", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "phone flow");
   await page.goto("/practice?scenario=two-units");
   await expect(table(page)).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
-
-  // One scroll brings the Base between the header and the hand.
-  await page.evaluate(() => {
-    (window as unknown as { __wheels: number }).__wheels = 0;
-    window.addEventListener(
-      "wheel",
-      () => {
-        (window as unknown as { __wheels: number }).__wheels += 1;
-      },
-      { passive: true },
-    );
-  });
-  await page.mouse.wheel(0, 1000);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(800);
+  const scrollBefore = await page.evaluate(() => window.scrollY);
 
   const base = page.getByRole("region", { name: "Your Base" });
   await withinViewport(page, base);
@@ -179,7 +160,6 @@ test("mobile: play, move and finish the turn with one scroll and 44px targets", 
   await chainAction(page).click();
   await expect(page.getByTestId("match-header")).toContainText("Turn 6");
 
-  // Everything above was done with that single scroll gesture.
-  expect(await page.evaluate(() => (window as unknown as { __wheels: number }).__wheels)).toBe(1);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

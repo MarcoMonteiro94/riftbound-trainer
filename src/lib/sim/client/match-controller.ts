@@ -115,6 +115,8 @@ export interface AttachBotOptions {
 
 export interface MatchController {
   readonly viewer: Seat;
+  /** The match config the controller was created with, for UI hints such as the Rune Deck art. */
+  readonly config?: GameConfigInput;
   /** The card definitions and rules the match runs with, for UI previews (cost, payment). */
   readonly defs: CardDefinitionMap;
   /** O pool público da partida (listas conhecidas) para os bots de busca. */
@@ -343,6 +345,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
 
   const controller: MatchController = {
     viewer,
+    config,
     defs,
     pool: poolFromConfig(config),
     rules,

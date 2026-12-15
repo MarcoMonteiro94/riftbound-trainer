@@ -62,10 +62,12 @@ test("reveal off shows p2's hand face down; on, it shows the names", async ({ pa
   const shown = await names(page, hand);
   expect(shown).toHaveLength(hidden.length);
   for (const name of shown) expect(name).toMatch(/^b-/);
+  await page.getByTestId("setup-toggle").click();
   await page.getByText("Main Deck, top first").click();
   await expect(
     page.getByRole("list", { name: "Opponent: Main Deck, top first" }).getByRole("listitem"),
   ).not.toHaveCount(0);
+  await page.getByTestId("setup-toggle").click();
   await reveal(page).uncheck();
   expect(new Set(await names(page, hand))).toEqual(new Set(["Hidden card"]));
 });

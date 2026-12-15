@@ -174,22 +174,22 @@ export function CardList({
   cards,
   size,
   strip = false,
+  fan = false,
   label,
   playable = size === "hand",
 }: {
   readonly cards: readonly CardView[];
   readonly size?: "board" | "hand";
   readonly strip?: boolean;
+  /** A hand fan: overlapping cards that always fit their band without scrolling. */
+  readonly fan?: boolean;
   readonly label?: string;
   readonly playable?: boolean;
 }) {
+  const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
+  const style = fan ? ({ "--hand-count": Math.max(cards.length, 1) } as CSSProperties) : undefined;
   return (
-    <ul
-      className={strip ? styles.strip : styles.cards}
-      aria-label={label}
-      // A scrolling strip must be reachable with the keyboard to scroll it.
-      tabIndex={strip ? 0 : undefined}
-    >
+    <ul className={className} aria-label={label} style={style} tabIndex={strip ? 0 : undefined}>
       {cards.map((card) => (
         <li key={card.id} className={styles.cardSlot}>
           <PickCard

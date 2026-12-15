@@ -2,6 +2,7 @@
    header help drawer. Tokens only; phone first. */
 
 .tip {
+  pointer-events: none;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -63,6 +64,7 @@
 
 .tipDismiss {
   flex: none;
+  pointer-events: auto;
 }
 
 .tipDismiss:active,

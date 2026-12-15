@@ -41,6 +41,8 @@ function mount(
       />,
     ),
   );
+  const setup = container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]');
+  if (setup && setup.getAttribute("aria-expanded") !== "true") act(() => setup.click());
 }
 
 it("against the bot the screen stays on Player 1 and has no hot-seat controls", async () => {
