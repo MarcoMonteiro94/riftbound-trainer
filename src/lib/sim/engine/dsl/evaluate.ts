@@ -57,6 +57,8 @@ export interface EvalContext {
   readonly bindings: Readonly<Record<string, BoundValue>>;
   /** The battlefield the triggering event names, read by `atEventBattlefield` (a trigger's condition). */
   readonly eventBattlefield?: CardInstanceId;
+  /** The player the triggering event is about ("they draw 1"), read by `eventPlayer`. */
+  readonly eventPlayer?: Seat;
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
   readonly paidAdditional?: readonly string[];
   /**
@@ -504,6 +506,12 @@ export function seatOfPlayer(
   ref: PlayerExpr,
   events?: readonly GameEvent[],
 ): Seat {
+  if (ref === "eventPlayer") {
+    if (ctx.eventPlayer === undefined) {
+      throw new InternalEngineError("No event player for this effect");
+    }
+    return ctx.eventPlayer;
+  }
   if (ref === "you" || ref === "opponent") return seatOf(ctx, ref);
   const value = bound(ctx, ref.ownerOf);
   if (typeof value === "number") {

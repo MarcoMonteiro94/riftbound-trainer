@@ -245,6 +245,7 @@ function evalCtxOf(
     // Earlier targets can restrict later ones (`in: { bound }`).
     bindings: { ...targets, ...frame.bindings },
     ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
+    ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
   } satisfies EvalContext;
 }
 
@@ -362,6 +363,7 @@ export function targetedEvent(item: ChainItem, targets: readonly CardInstanceId[
     seat: item.controller,
     item: item.id,
     source: item.sourceId ?? null,
+    sourceType: item.kind === "card" ? "spell" : "ability",
     targets: [...targets],
   };
 }

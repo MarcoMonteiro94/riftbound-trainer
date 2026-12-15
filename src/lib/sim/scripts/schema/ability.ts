@@ -21,6 +21,7 @@ import { triggerConditionSchema } from "./trigger";
 export const abilityLimitSchema = z.strictObject({
   per: z.enum(["turn", "yourTurn"]),
   times: z.number().int().positive(),
+  perPlayer: z.literal(true).optional(),
 }) satisfies z.ZodType<AbilityLimit>;
 
 const abilityZoneSchema = z.enum([

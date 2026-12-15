@@ -121,6 +121,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     seat: "p1",
     item: chainItemId("i1"),
     source: id("c901"),
+    sourceType: "spell",
     targets: [id("c903"), id("c909")],
   },
   countered: {

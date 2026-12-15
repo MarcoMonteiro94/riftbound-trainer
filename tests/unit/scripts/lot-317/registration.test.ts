@@ -50,10 +50,10 @@ describe("lot #317: registry and rules support", () => {
     }
   });
 
-  it("leaves the cards blocked by engine gaps out until #383 is done", () => {
+  it("now supports the four cards unblocked by #383", () => {
     for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
     }
   });
 

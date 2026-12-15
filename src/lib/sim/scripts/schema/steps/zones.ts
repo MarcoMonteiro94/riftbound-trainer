@@ -18,7 +18,7 @@ import { objectFilterSchema } from "../filter";
 import { boundRefSchema, nameSchema } from "../primitives";
 
 const whoSchema = z.union([
-  z.enum(["you", "opponent"]),
+  z.enum(["you", "opponent", "eventPlayer"]),
   z.strictObject({ ownerOf: boundRefSchema }),
 ]);
 

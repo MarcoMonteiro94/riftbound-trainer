@@ -86,6 +86,8 @@ export const triggerConditionSchema = z.strictObject({
   method: z.enum(["conquer", "hold"]).optional(),
   here: z.literal(true).optional(),
   fromHere: z.literal(true).optional(),
+  from: z.enum(["base", "battlefield"]).optional(),
+  sourceType: z.enum(["spell", "ability"]).optional(),
   counter: z.string().min(1).optional(),
   counterChange: z.enum(["added", "removed"]).optional(),
   destination: z.lazy(() => objectFilterSchema).optional(),

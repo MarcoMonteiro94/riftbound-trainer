@@ -102,6 +102,8 @@ export interface ExecutorFrame {
   /** The origin and destination of a `unitMoved` event that triggered the effect. */
   readonly eventFrom?: Location;
   readonly eventTo?: Location;
+  /** The player the triggering event is about ("they draw 1"). */
+  readonly eventPlayer?: Seat;
 }
 
 /** The minimum an action step looks like: a kind, and a name for its result. */
@@ -280,6 +282,7 @@ export interface ExecutorRun {
     sourceLocation?: Location;
     eventFrom?: Location;
     eventTo?: Location;
+    eventPlayer?: Seat;
   };
   /** The effect's steps, as one `sequence`. */
   program: Step;
@@ -310,6 +313,7 @@ const runSchema = z.object({
     sourceLocation: locationSchema.optional(),
     eventFrom: locationSchema.optional(),
     eventTo: locationSchema.optional(),
+    eventPlayer: z.enum(["p1", "p2"]).optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
   stack: z.array(
@@ -366,6 +370,7 @@ function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
       bindings: { ...frame.targets, ...frame.bindings },
       ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
       ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
+      ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
     },
     ctx,
   };

@@ -945,6 +945,8 @@ export interface PendingTrigger {
   /** The origin and destination of a `unitMoved` event that triggered this ability. */
   readonly eventFrom?: Location;
   readonly eventTo?: Location;
+  /** The player the triggering event is about ("they draw 1"): the chooser of a `targeted` event. */
+  readonly eventPlayer?: Seat;
 }
 
 /* ---------------------------------------------------------------- */
@@ -1059,6 +1061,8 @@ export type GameEvent =
       readonly seat: Seat;
       readonly item: ChainItemId;
       readonly source: CardInstanceId | null;
+      /** Whether the item is a spell or an ability ("with a spell"). */
+      readonly sourceType: "spell" | "ability";
       readonly targets: readonly CardInstanceId[];
     }
   /**
