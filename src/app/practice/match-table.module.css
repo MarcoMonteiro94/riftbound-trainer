@@ -105,7 +105,8 @@
   line-height: var(--leading-small);
 }
 
-.source {
+.source,
+.level {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-full);
   background-color: var(--color-fill-2);

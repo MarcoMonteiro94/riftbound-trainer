@@ -28,7 +28,7 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function botMatch(seed: number) {
   const { config, defs, rules } = practiceMatchSetup(seed, DEFAULT_PRACTICE_DECKS);
   const controller = createMatchController({ config, defs, rules, viewer: "p1" });
-  const runner = createPacedRunner(createBotRunner("heuristic", { defs }), {
+  const runner = createPacedRunner(createBotRunner("normal", { defs }), {
     skip: () => true,
   });
   const detach = controller.attachBot("p2", runner, { botSeed: seed });

@@ -4,12 +4,16 @@ import { hashState } from "@/lib/sim/engine";
 import { createMatchController, createScenarioController } from "@/lib/sim/client";
 import {
   MAX_SEED,
+  botLevelLabel,
   createPracticeController,
+  levelOf,
   opponentOf,
   parsePracticeParams,
   type PracticeSetup,
   practiceHref,
+  practiceSetupHref,
   randomSeed,
+  withStoredLevel,
 } from "@/app/practice/practice-params";
 
 const params = (query: string) => parsePracticeParams(new URLSearchParams(query));
@@ -37,6 +41,57 @@ describe("vs", () => {
   it("practiceHref leaves the default bot out and keeps hot-seat", () => {
     expect(practiceHref(3, undefined, "bot")).toBe("/practice?seed=3");
     expect(practiceHref(3, undefined, "hotseat")).toBe("/practice?seed=3&vs=hotseat");
+  });
+});
+
+describe("bot level in the query string", () => {
+  it("reads ?level= for a seeded match or a scenario", () => {
+    expect(params("seed=1&level=dificil")).toEqual({ kind: "seed", seed: 1, level: "dificil" });
+    expect(params("scenario=opponent-turn&vs=bot&level=facil")).toEqual({
+      kind: "scenario",
+      id: "opponent-turn",
+      vs: "bot",
+      level: "facil",
+    });
+  });
+
+  it("normal is the default and the stored level fills in a URL without one", () => {
+    const plain = params("seed=1") as PracticeSetup;
+    expect(levelOf(plain)).toBe("normal");
+    expect(levelOf(withStoredLevel(plain, "mestre"))).toBe("mestre");
+    expect(levelOf(params("seed=1&level=facil") as PracticeSetup, "mestre")).toBe("facil");
+  });
+
+  it("rejects an unknown level, naming the known ones", () => {
+    const setup = params("seed=1&level=expert");
+    expect(setup).toMatchObject({ kind: "invalid" });
+    if (setup.kind === "invalid") {
+      expect(setup.reason).toContain("expert");
+      expect(setup.reason).toContain("facil");
+    }
+  });
+
+  it("shows an English label for each level", () => {
+    expect(botLevelLabel("facil")).toBe("Easy");
+    expect(botLevelLabel("dificil")).toBe("Hard");
+  });
+
+  it("practiceHref keeps the default level out and puts a chosen one against the bot", () => {
+    expect(practiceHref(3, undefined, "bot", "normal")).toBe("/practice?seed=3");
+    expect(practiceHref(3, undefined, "bot", "dificil")).toBe("/practice?seed=3&level=dificil");
+    expect(practiceHref(3, undefined, "hotseat", "dificil")).toBe("/practice?seed=3&vs=hotseat");
+  });
+
+  it("practiceSetupHref round-trips the level for a seed or a scenario", () => {
+    expect(practiceSetupHref({ kind: "seed", seed: 3, level: "mestre" })).toBe(
+      "/practice?seed=3&level=mestre",
+    );
+    expect(
+      practiceSetupHref({ kind: "scenario", id: "opponent-turn", vs: "bot", level: "facil" }),
+    ).toBe("/practice?scenario=opponent-turn&vs=bot&level=facil");
+    expect(practiceSetupHref({ kind: "scenario", id: "opponent-turn", level: "facil" })).toBe(
+      "/practice?scenario=opponent-turn",
+    );
   });
 });
 

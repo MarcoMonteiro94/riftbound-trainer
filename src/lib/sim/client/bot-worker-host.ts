@@ -4,6 +4,7 @@
  * direto. Pode ler o relógio (o orçamento de tempo mora aqui, não em `ai`).
  */
 
+import type { DeterminizePool } from "@/lib/sim/ai";
 import { DEFAULT_RULES, type CardDefinitionMap } from "@/lib/sim/engine";
 import {
   botForLevel,
@@ -19,15 +20,25 @@ export interface BotWorkerHost {
 
 export function createBotWorkerHost(): BotWorkerHost {
   let defs: CardDefinitionMap | null = null;
+  let pool: DeterminizePool | undefined;
+  let seed = 0;
   return {
     handle(request) {
       if (request.type === "init") {
         defs = request.defs;
+        pool = request.pool;
+        seed = request.seed ?? 0;
         return null;
       }
       try {
-        const bot = botForLevel(request.level);
-        const intent = bot.choose(fromWireInput(request.input, defs, DEFAULT_RULES));
+        const input = fromWireInput(request.input, defs, DEFAULT_RULES);
+        // Cada nível roda com o orçamento definido em `createBot` (iterações);
+        // os níveis de busca recebem o pool público e as definições completas.
+        const bot = botForLevel(request.level, seed, {
+          pool,
+          defs: defs ?? input.defs,
+        });
+        const intent = bot.choose(input);
         return { type: "intent", id: request.id, intent };
       } catch (error) {
         return {

@@ -16,7 +16,13 @@
  * a lost position is a training tool, giving up is not a move.
  */
 
-import { botInput, botRng, type BotInput } from "@/lib/sim/ai";
+import {
+  botInput,
+  botRng,
+  poolFromConfig,
+  type BotInput,
+  type DeterminizePool,
+} from "@/lib/sim/ai";
 import {
   applyIntent,
   checkIntent,
@@ -84,6 +90,8 @@ export interface MatchController {
   readonly viewer: Seat;
   /** The card definitions and rules the match runs with, for UI previews (cost, payment). */
   readonly defs: CardDefinitionMap;
+  /** O pool público da partida (listas conhecidas) para os bots de busca. */
+  readonly pool: DeterminizePool;
   readonly rules: EngineRules;
   /** The full state, hidden cards included: for the local host only. */
   getState(): GameState;
@@ -245,6 +253,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   const controller: MatchController = {
     viewer,
     defs,
+    pool: poolFromConfig(config),
     rules,
     getState: () => state,
     getView(seat) {

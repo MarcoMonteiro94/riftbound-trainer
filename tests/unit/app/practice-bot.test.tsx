@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PracticeSession } from "@/app/practice/practice-session";
 import { DEFAULT_HOT_SEAT_PREFS } from "@/app/practice/practice-controls";
 
@@ -25,12 +25,17 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
-function mount(vs: "bot" | "hotseat") {
+function mount(
+  vs: "bot" | "hotseat",
+  level?: "facil" | "normal" | "dificil" | "mestre",
+  onLevelChange?: (next: "facil" | "normal" | "dificil" | "mestre") => void,
+) {
   act(() =>
     root.render(
       <PracticeSession
-        setup={{ kind: "seed", seed: 1, vs }}
+        setup={{ kind: "seed", seed: 1, vs, ...(level ? { level } : {}) }}
         onNewGame={() => {}}
+        onLevelChange={onLevelChange}
         prefs={{ ...DEFAULT_HOT_SEAT_PREFS, skipBotDelay: true }}
         onPrefsChange={() => {}}
       />,
@@ -56,6 +61,19 @@ it("never shows the bot's mulligan hand", async () => {
   // the only hand on screen with card buttons is the human's.
   const section = container.querySelector<HTMLElement>("section[data-mulligan-seat]");
   if (section) expect(section.dataset.mulliganSeat).toBe("p1");
+});
+
+it("shows the bot's level on the table and lets the player change it", async () => {
+  const onLevelChange = vi.fn();
+  mount("bot", "dificil", onLevelChange);
+  await settle();
+  expect(container.querySelector('[data-testid="match-level"]')?.textContent).toContain("Hard");
+  const group = container.querySelector<HTMLElement>('[aria-label="Bot difficulty"]')!;
+  const buttons = [...group.querySelectorAll("button")];
+  expect(buttons.map((b) => b.textContent)).toEqual(["Easy", "Normal", "Hard", "Master"]);
+  expect(buttons.find((b) => b.textContent === "Hard")?.getAttribute("aria-pressed")).toBe("true");
+  act(() => buttons.find((b) => b.textContent === "Easy")!.click());
+  expect(onLevelChange).toHaveBeenCalledWith("facil");
 });
 
 it("hot-seat keeps the seat controls", () => {
