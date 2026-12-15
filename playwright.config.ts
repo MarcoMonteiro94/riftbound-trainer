@@ -8,6 +8,9 @@ import { defineConfig, devices } from "@playwright/test";
 const customBaseURL = process.env.E2E_BASE_URL;
 const port = 3100;
 const baseURL = customBaseURL ?? `http://localhost:${port}`;
+const noDbPort = 3101;
+const noDbBaseURL = process.env.E2E_NO_DB_BASE_URL ?? `http://localhost:${noDbPort}`;
+const noDbSpec = /decks-unavailable\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -25,24 +28,49 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
+      testIgnore: noDbSpec,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {
       name: "mobile",
+      testIgnore: noDbSpec,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },
       },
     },
+    ...(customBaseURL
+      ? []
+      : [
+          {
+            name: "no-db",
+            testMatch: noDbSpec,
+            use: {
+              ...devices["Desktop Chrome"],
+              baseURL: noDbBaseURL,
+              viewport: { width: 1440, height: 900 },
+            },
+          },
+        ]),
   ],
   webServer: customBaseURL
     ? undefined
-    : {
-        command: `pnpm start --port ${port}`,
-        url: baseURL,
-        reuseExistingServer: !process.env.CI,
-        timeout: 60_000,
-        // Turns on the dev-only pages (/dev/table) the specs render, read per request.
-        env: { NEXT_PUBLIC_E2E: "1" },
-      },
+    : [
+        {
+          command: `pnpm start --port ${port}`,
+          url: baseURL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 60_000,
+          // Turns on the dev-only pages (/dev/table) the specs render, read per request.
+          env: { NEXT_PUBLIC_E2E: "1" },
+        },
+        {
+          command: `pnpm start --port ${noDbPort}`,
+          url: noDbBaseURL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 60_000,
+          // A second server without a database, for the honest persistence states.
+          env: { NEXT_PUBLIC_E2E: "1", DATABASE_URL: "" },
+        },
+      ],
 });

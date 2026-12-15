@@ -1,0 +1,94 @@
+import { expect, test, type Page } from "@playwright/test";
+import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
+
+const annie = STARTER_DECKS[0]!;
+const unavailableCopy =
+  "Saved decks are unavailable — the local database isn't connected. Built-in starters still work.";
+
+const noGenericRetry = async (page: Page) => {
+  await expect(page.getByText("Try again")).toHaveCount(0);
+  await expect(page.getByText("Couldn't load your decks.")).toHaveCount(0);
+  await expect(page.getByText("Couldn't load all saved decks.")).toHaveCount(0);
+};
+
+test("/decks and /decks/[id] show the unavailable state with Retry and README link", async ({
+  page,
+}) => {
+  await page.goto("/decks");
+  await expect(page.getByTestId("decks-unavailable")).toContainText(unavailableCopy);
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "README" })).toBeVisible();
+  await expect(page.getByRole("link", { name: ".env.example" })).toBeVisible();
+  await noGenericRetry(page);
+
+  await page.goto("/decks/00000000-0000-4000-8000-000000000000");
+  await expect(page.getByTestId("deck-load-error")).toContainText(unavailableCopy);
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByTestId("deck-not-found")).toHaveCount(0);
+  await noGenericRetry(page);
+});
+
+test("/decks/new saves a local draft that reopens after reload", async ({ page }) => {
+  await page.goto("/decks/new");
+  await page.getByLabel("Deck name").fill("Offline draft");
+  await page.getByTestId("legend-select").selectOption(annie.legend);
+  await page.getByTestId("champion-select").selectOption(annie.champion);
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await expect(page.getByTestId("save-status")).toContainText(unavailableCopy);
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await noGenericRetry(page);
+
+  await page.getByRole("button", { name: "Save draft locally" }).click();
+  await expect(page).toHaveURL(/\/decks\/local\/local-/);
+  await expect(page.getByTestId("save-status")).toHaveText("Saved as a local draft.");
+  const localPath = new URL(page.url()).pathname;
+
+  await page.reload();
+  await expect(page.getByLabel("Deck name")).toHaveValue("Offline draft");
+  await expect(page.getByTestId("legend-select")).toHaveValue(annie.legend);
+  await expect(page.getByTestId("champion-select")).toHaveValue(annie.champion);
+
+  await page.goto("/decks");
+  const row = page.getByTestId("local-row").filter({ hasText: "Offline draft" });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page).toHaveURL(new RegExp(`${localPath}$`));
+});
+
+test("/decks/import can save a legal local draft and play it in practice", async ({ page }) => {
+  await page.goto("/decks/import");
+  await page.getByTestId("import-text").fill(formatDeckText(annie));
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+  await page.getByLabel("Deck name").fill("Local Annie");
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await expect(page.getByTestId("import-unavailable")).toContainText(unavailableCopy);
+  await noGenericRetry(page);
+
+  await page.getByRole("button", { name: "Save draft locally" }).click();
+  await expect(page).toHaveURL(/\/decks\/local\/local-/);
+  await expect(page.getByTestId("save-status")).toHaveText("Saved as a legal local draft.");
+  const localId = new URL(page.url()).pathname.split("/").at(-1)!;
+
+  await page.reload();
+  await expect(page.getByTestId("legality")).toHaveAttribute("data-legal", "true");
+  await page.getByRole("link", { name: "Play in practice" }).click();
+  await expect(page).toHaveURL(new RegExp(`/practice\\?seed=\\d+&p1=${localId}`));
+  await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(localId);
+  const opening = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  await expect(opening).toHaveCount(4);
+  await noGenericRetry(page);
+});
+
+test("/practice stays quiet with starters and explains a missing saved deck", async ({ page }) => {
+  await page.goto("/practice?seed=1");
+  await expect(page.getByRole("list", { name: "Opening hand" }).getByRole("button")).toHaveCount(4);
+  await expect(page.getByText("Couldn't load all saved decks.")).toHaveCount(0);
+  await expect(page.getByText(unavailableCopy)).toHaveCount(0);
+  await noGenericRetry(page);
+
+  await page.goto("/practice?seed=1&p1=00000000-0000-4000-8000-000000000000");
+  await expect(page.getByTestId("practice-decks-unavailable")).toContainText(unavailableCopy);
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByText(/Unknown deck/)).toHaveCount(0);
+  await noGenericRetry(page);
+});

@@ -3,6 +3,7 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDeckText, getCardCatalog, STARTER_DECKS } from "@/lib/sim/cards";
+import { readLocalDecks } from "@/app/decks/local-deck";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -51,6 +52,7 @@ const annie = STARTER_DECKS[0]!;
 beforeEach(() => {
   push.mockReset();
   createDeckAction.mockReset();
+  window.localStorage.clear();
 });
 afterEach(() => {
   act(() => root?.unmount());
@@ -100,13 +102,36 @@ describe("ImportDeck", () => {
   });
 
   it("reports a save error and stays on the page", async () => {
-    createDeckAction.mockResolvedValue({ ok: false, error: "Invalid deck data." });
+    createDeckAction.mockResolvedValue({ ok: false, code: "invalid", error: "Invalid deck data." });
     render(<ImportDeck catalog={getCardCatalog()} />);
     paste(formatDeckText(annie));
     nameDeck("Mine");
     await click(button("Save deck"));
     expect(byId("import-error").textContent).toContain("Invalid deck data.");
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("offers a local draft when the database is unavailable", async () => {
+    createDeckAction.mockResolvedValue({
+      ok: false,
+      code: "unavailable",
+      error:
+        "Saved decks are unavailable — the local database isn't connected. Built-in starters still work.",
+    });
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    paste(formatDeckText(annie));
+    nameDeck("Offline Annie");
+    await click(button("Save deck"));
+    expect(byId("import-unavailable").textContent).toContain(
+      "Saved decks are unavailable — the local database isn't connected. Built-in starters still work.",
+    );
+    expect(host.textContent).not.toContain("Try again");
+
+    await click(button("Save draft locally"));
+    const drafts = readLocalDecks();
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ name: "Offline Annie", isLegal: true });
+    expect(push).toHaveBeenCalledWith(`/decks/local/${drafts[0]!.id}?saved=1`);
   });
 });
 
