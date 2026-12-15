@@ -86,12 +86,12 @@ export default function HomePage() {
                 </span>
               ))}
             </span>
-            <span className={styles.overline} data-testid="landing-overline">
+            <span className="overline" data-testid="landing-overline">
               Riftbound TCG · Trainer &amp; Archive
             </span>
           </p>
           <h1 id="landing-title" className={styles.title}>
-            <span className={styles.brandLine}>Riftbound Trainer</span>
+            <span className={styles.srOnly}>Riftbound Trainer</span>
             <span className={styles.titleLine}>Study every card.</span>
             <span className={styles.titleLine}>Build the deck.</span>
             <span className={styles.titleAccent}>Take the board.</span>
@@ -105,26 +105,33 @@ export default function HomePage() {
             <label htmlFor="landing-search" className={styles.srOnly}>
               Search cards
             </label>
-            <Search className={styles.searchIcon} size={18} strokeWidth={1.8} aria-hidden="true" />
-            <input
-              id="landing-search"
-              type="search"
-              name="q"
-              className={styles.searchInput}
-              placeholder={`Search ${stats.cards} cards…`}
-              autoComplete="off"
-            />
-            <button type="submit" className={styles.searchButton}>
+            <span className={styles.searchField}>
+              <Search
+                className={styles.searchIcon}
+                size={18}
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+              <input
+                id="landing-search"
+                type="search"
+                name="q"
+                className={`input ${styles.searchInput}`}
+                placeholder={`Search ${stats.cards} cards…`}
+                autoComplete="off"
+              />
+            </span>
+            <button type="submit" className="btn btn-icon">
               <Search size={18} strokeWidth={1.8} aria-hidden="true" />
               <span className={styles.srOnly}>Search cards</span>
             </button>
           </form>
           <div className={styles.heroCta}>
-            <Link href="/play" className={styles.primary} data-testid="landing-primary-cta">
+            <Link href="/play" className="btn btn-primary" data-testid="landing-primary-cta">
               <Play size={16} strokeWidth={1.9} aria-hidden="true" />
               Play now
             </Link>
-            <Link href="/cards" className={styles.secondary} data-testid="landing-secondary-cta">
+            <Link href="/cards" className="btn btn-secondary" data-testid="landing-secondary-cta">
               <LibraryBig size={16} strokeWidth={1.8} aria-hidden="true" />
               Browse cards
             </Link>
@@ -164,13 +171,13 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className={styles.panel}>
-            <div className={styles.panelHead}>
+          <div className={`panel ${styles.panel}`}>
+            <div className="panel-header">
               <div>
-                <p className={styles.overline}>Starting point</p>
-                <h2 className={styles.panelTitle}>Starter decks</h2>
+                <p className="overline">Starting point</p>
+                <h2 className="panel-title">Starter decks</h2>
               </div>
-              <span className={styles.chipOk}>
+              <span className="chip chip-ok">
                 <Check size={12} strokeWidth={2.2} aria-hidden="true" />
                 Valid
               </span>
@@ -237,17 +244,17 @@ export default function HomePage() {
       <section className={styles.bands} aria-labelledby="workspace-title">
         <div className={styles.sectHead}>
           <div>
-            <p className={styles.overline}>The workspace</p>
+            <p className="overline">The workspace</p>
             <h2 id="workspace-title" className={styles.sectTitle}>
               One tool for the whole match, from lookup to final turn
             </h2>
           </div>
-          <span className={styles.chipMuted}>Fan-made · not affiliated with Riot Games</span>
+          <span className="chip chip-muted">Fan-made · not affiliated with Riot Games</span>
         </div>
 
         <article className={styles.band}>
           <div className={styles.bandText}>
-            <p className={styles.overline}>01 — Library</p>
+            <p className="overline">01 — Library</p>
             <h2 className={styles.bandTitle}>All {stats.cards} cards, one search away.</h2>
             <p data-testid="landing-band-text">
               Filter by domain, type, energy cost and set. Every card shows its real art, rules text
@@ -295,7 +302,7 @@ export default function HomePage() {
 
         <article className={styles.band}>
           <div className={styles.bandText}>
-            <p className={styles.overline}>02 — Deck builder</p>
+            <p className="overline">02 — Deck builder</p>
             <h2 className={styles.bandTitle}>Build a legal deck in minutes.</h2>
             <p data-testid="landing-band-text">
               Catalog on one side, deck on the other. Copy limits, domain identity, slot counters
@@ -358,7 +365,7 @@ export default function HomePage() {
 
         <article className={`${styles.band} ${styles.bandLast}`}>
           <div className={styles.bandText}>
-            <p className={styles.overline}>03 — Play</p>
+            <p className="overline">03 — Play</p>
             <h2 className={styles.bandTitle}>Practice, play the bot, or pass the phone.</h2>
             <p data-testid="landing-band-text">
               A full rules engine with Chain, Showdown, Focus and a turn log that stays beside the
@@ -369,7 +376,7 @@ export default function HomePage() {
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </Link>
             <p className={styles.onlineTeaser} data-testid="landing-online-teaser">
-              Online multiplayer <span className={styles.soon}>Coming soon</span>
+              Online multiplayer <span className="chip chip-dashed">Coming soon</span>
             </p>
           </div>
           <div className={styles.bandViz} aria-hidden="true">
@@ -383,8 +390,8 @@ export default function HomePage() {
               <div className={styles.playField}>
                 <div className={styles.playFieldHead}>
                   <b>Void Gate</b>
-                  <span className={styles.chipGold}>Contested</span>
-                  <span className={styles.chipMuted}>First to 8</span>
+                  <span className="chip chip-gold">Contested</span>
+                  <span className={`chip chip-muted ${styles.playFieldMeta}`}>First to 8</span>
                 </div>
                 <div className={styles.playUnits}>
                   {library.slice(0, 2).map((card) => (
@@ -409,7 +416,7 @@ export default function HomePage() {
       <section className={styles.archive} aria-labelledby="archive-title">
         <div className={styles.sectHead}>
           <div>
-            <p className={styles.overline}>From the archive</p>
+            <p className="overline">From the archive</p>
             <h2 id="archive-title" className={styles.sectTitle}>
               The cards behind the starter decks
             </h2>
@@ -452,7 +459,7 @@ export default function HomePage() {
             data-card-name={spotlight.name}
             aria-labelledby="spotlight-title"
           >
-            <p className={styles.overline}>Card of the day</p>
+            <p className="overline">Card of the day</p>
             <div className={styles.spotlightArt}>
               <CardArt
                 card={spotlight}
@@ -484,7 +491,7 @@ export default function HomePage() {
       <section className={styles.playBlock} aria-labelledby="play-title">
         <div className={styles.sectHead}>
           <div>
-            <p className={styles.overline}>Ready to play</p>
+            <p className="overline">Ready to play</p>
             <h2 id="play-title" className={styles.sectTitle}>
               Don&apos;t just collect: play
             </h2>
@@ -540,11 +547,11 @@ export default function HomePage() {
           </p>
         </div>
         <div className={styles.ctaActions}>
-          <Link href="/play" className={styles.goldline}>
+          <Link href="/play" className="btn btn-outline">
             <Play size={16} strokeWidth={1.9} aria-hidden="true" />
             Play now
           </Link>
-          <Link href="/cards" className={styles.outline}>
+          <Link href="/cards" className="btn btn-secondary">
             Browse cards
           </Link>
         </div>
