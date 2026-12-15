@@ -249,6 +249,10 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     // 812.1.c: "this turn" starts over.
     draft.finalizedThisTurn = { p1: [], p2: [] };
     delete draft.hiddenFinalizedCards;
+    // Per-turn Move counts ("the third time I move in a turn") start over.
+    for (const card of Object.values(draft.cards)) {
+      if (card.movesThisTurn !== undefined) delete card.movesThisTurn;
+    }
     ctx.events.push({
       kind: "turnStarted",
       number: turn.number,

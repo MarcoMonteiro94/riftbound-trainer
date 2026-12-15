@@ -285,6 +285,7 @@ export const SCENARIO_IDS = [
   "decision-choose-objects",
   "decision-order-items",
   "decision-distribute",
+  "decision-choose-location",
   "incinerate",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
@@ -526,6 +527,19 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       ...OPPONENT_HOLDS_A_BATTLEFIELD,
       { type: "playCard", seat: "p1", cardId: "c73" },
       { type: "decide", seat: "p1", decisionId: "dc107", answer: ["c90", "c93"] },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "decision-choose-location": {
+    description:
+      "p1's spell moves a friendly unit and resolves asking where to move it (chooseLocation).",
+    config: spellsConfig("p1", "a-move-friend"),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [
+      ...OPPONENT_HOLDS_A_BATTLEFIELD,
+      { type: "playCard", seat: "p1", cardId: "c73" },
       { type: "passPriority", seat: "p1" },
       { type: "passPriority", seat: "p2" },
     ],

@@ -58,6 +58,11 @@ export interface EvalContext {
   readonly eventBattlefield?: CardInstanceId;
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
   readonly paidAdditional?: readonly string[];
+  /**
+   * The source's Location when it triggered or left the board: `here` falls
+   * back to it when the source is no longer on the board (Deathknell, 383.2.c.3).
+   */
+  readonly sourceLocation?: Location;
 }
 
 /** 708: Mighty is Might 5 or more. */
@@ -160,12 +165,15 @@ function controllerOfObject(
  * the source is one. Null when the source is nowhere on the board.
  */
 function hereOf(state: GameState, ctx: EvalContext): Location | null {
-  if (ctx.source === null || !instanceOf(state, ctx.source)) return null;
-  const where = locateCard(state, ctx.source);
-  if (where?.zone === "battlefieldCard") {
-    return { kind: "battlefield", id: state.battlefields[where.battlefield]!.card };
+  if (ctx.source !== null && instanceOf(state, ctx.source)) {
+    const where = locateCard(state, ctx.source);
+    if (where?.zone === "battlefieldCard") {
+      return { kind: "battlefield", id: state.battlefields[where.battlefield]!.card };
+    }
+    const here = locationOf(state, ctx.source);
+    if (here !== null) return here;
   }
-  return locationOf(state, ctx.source);
+  return ctx.sourceLocation ?? null;
 }
 
 /**
@@ -296,6 +304,10 @@ export function matchesFilter(
   if (types !== null && !types.includes(def.type)) return false;
   if (filter.zone !== undefined) {
     if (!inZone(where, filter.zone)) return false;
+  } else if (!options.anyZone && filter.type === undefined && filter.anyOf !== undefined) {
+    // The branches of `anyOf` name their own types/zones: each branch applies
+    // the usual zone of 355.9.a (a facedown card can match a branch with an
+    // explicit `zone: "facedown"` even though its type is `unit`).
   } else if (!options.anyZone && !inDefaultZone(state, objectId, def.type, where)) {
     return false;
   }
@@ -314,6 +326,11 @@ export function matchesFilter(
     if (filter.location === "here") {
       const here = hereOf(state, ctx);
       if (here === null || !sameLocation(at, here)) return false;
+    } else if (filter.location === "hereBattlefield") {
+      const here = hereOf(state, ctx);
+      if (here?.kind !== "battlefield" || at.kind !== "battlefield" || at.id !== here.id) {
+        return false;
+      }
     } else if (at.kind !== filter.location) {
       return false;
     }
@@ -501,6 +518,13 @@ export function evaluateCondition(
         (id, index) =>
           (id ?? state.hiddenFinalizedCards?.[ctx.controller][index] ?? null) !== ctx.source,
       );
+    case "movedTimesThisTurn": {
+      const count =
+        ctx.source !== null && Object.hasOwn(state.cards, ctx.source)
+          ? (state.cards[ctx.source]!.movesThisTurn ?? 0)
+          : 0;
+      return compare(count, condition.compare);
+    }
   }
 }
 

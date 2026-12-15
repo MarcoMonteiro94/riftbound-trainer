@@ -48,6 +48,7 @@ import type { TriggeredAbility } from "./ability";
 import type { StepHandler } from "./interpreter";
 import type { KeywordId, KeywordInstance } from "./keyword";
 import { isInactive } from "./passives";
+import { locationOf } from "../query";
 
 /* ---------------------------------------------------------------- */
 /*  The step Temporary kills with                                   */
@@ -274,6 +275,7 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
   const abilities = keywordAbilitiesOf(state, ctx.defs, unit, ctx.rules.effectProviders).filter(
     (ability) => ability.trigger.event === "unitKilled",
   );
+  const sourceLocation = locationOf(state, unit);
   for (const ability of abilities) {
     const id = `tr${draft.nextInstance}`;
     draft.nextInstance += 1;
@@ -284,6 +286,7 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
       defId: card.defId,
       abilityId: ability.id,
       ability,
+      ...(sourceLocation === null ? {} : { sourceLocation }),
     } as Draft<GameState["pendingTriggers"][number]>);
   }
 };

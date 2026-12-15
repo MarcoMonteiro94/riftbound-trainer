@@ -30,6 +30,7 @@ import {
   objectsCounter,
   objectsInstruction,
   objectsProblem,
+  locationLabel,
   modeBounds,
   modeInstruction,
   modeProblem,
@@ -346,6 +347,41 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   );
 }
 
+/** `chooseLocation`: a Move destination (Base or a battlefield). */
+export function ChooseLocationPanel({ seat, decision, defs }: DecisionPanelProps) {
+  const { accepts, send, error } = useDecide(seat, decision);
+  const view = useView(seat);
+  const battlefields = view.battlefields.map((bf) => ({
+    id: bf.card,
+    name: defs[view.cards[bf.card]?.defId ?? ""]?.name ?? "Battlefield",
+  }));
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  return (
+    <div className={styles.panel} role="group" aria-label="Choose a location">
+      <p className={styles.lead}>Choose a location.</p>
+      <ul className={styles.options}>
+        {options.map((option) => {
+          const label = locationLabel(option, battlefields);
+          const canChoose = accepts(option);
+          return (
+            <li key={option}>
+              <button
+                type="button"
+                className={styles.secondary}
+                disabled={!canChoose}
+                onClick={() => send(option)}
+              >
+                {label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
+
 /** `orderItems` (triggers, cards to the bottom of the deck): a list to rearrange. */
 export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
@@ -571,5 +607,6 @@ export const decisionPanels: Readonly<Record<string, DecisionPanel>> = Object.fr
   chooseObjects: ChooseObjectsPanel,
   orderItems: OrderItemsPanel,
   distribute: DistributePanel,
+  chooseLocation: ChooseLocationPanel,
   [ASSIGN_COMBAT_DAMAGE]: CombatDamageDecision,
 });

@@ -249,6 +249,7 @@ describe("activateRune", () => {
           ability: "recycle",
           added: { power: "fury", amount: 1 },
         },
+        { kind: "leftBoard", card: "p1rune", owner: "p1" },
         { kind: "cleanup", special: null, reasons: ["boardChange"] },
       ]);
     });

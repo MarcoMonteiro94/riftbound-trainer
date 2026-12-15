@@ -29,6 +29,11 @@ export interface TriggerCondition {
    */
   readonly here?: true;
   /**
+   * A `unitMoved` trigger: the unit Moved from the source's Location ("from my
+   * location"). Read on the state before the Move.
+   */
+  readonly fromHere?: true;
+  /**
    * The moment of the turn a `phaseStarted` or `stepStarted` names: "at the
    * end of turn" is the Ending Step (317.1.a, `step: "ending"`), "at the start
    * of the Beginning Phase" its Beginning Step (315.2.a.1).

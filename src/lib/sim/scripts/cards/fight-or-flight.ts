@@ -14,7 +14,7 @@ export const FIGHT_OR_FLIGHT: CardScript = {
         count: { exact: 1 },
         bind: "unit",
       },
-      { kind: "move", units: { bound: "unit" }, to: "base" },
+      { kind: "move", units: { bound: "unit" }, to: { baseOf: { bound: "unit" } } },
     ],
   },
 };

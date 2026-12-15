@@ -91,6 +91,11 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
       kind: "sequence",
       steps: [{ kind: "split", filter: { type: "unit" }, total: 3, upTo: 2, bind: "t" }],
     }),
+    decisionSpell("a-move-friend", "fury", {
+      kind: "move",
+      units: { type: "unit", controller: "friendly" },
+      to: "chosen",
+    }),
     rune("b-rune-body", "body"),
     card("b-bf-1", "battlefield", []),
     card("b-bf-2", "battlefield", []),

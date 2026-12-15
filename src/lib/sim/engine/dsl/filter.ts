@@ -10,10 +10,11 @@ import type { KeywordId } from "./keyword";
 
 /**
  * Where the object is, relative to the source: `here` is the source's location
- * (its battlefield or its controller's base), `battlefield` any battlefield,
- * `base` a base.
+ * (its battlefield or its controller's base), `hereBattlefield` the battlefield
+ * at the source's location (nothing when the source is at a base), `battlefield`
+ * any battlefield, `base` a base.
  */
-export type FilterLocation = "here" | "battlefield" | "base";
+export type FilterLocation = "here" | "hereBattlefield" | "battlefield" | "base";
 
 /**
  * Where the object must be, when a script says so ("a unit in your trash",

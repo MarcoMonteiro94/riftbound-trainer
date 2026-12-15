@@ -16,7 +16,7 @@ const cardTypeSchema = z.enum([...CARD_TYPES, "ability"]);
 const filterFields = () => ({
   type: z.union([cardTypeSchema, z.array(cardTypeSchema).min(1)]).optional(),
   controller: z.enum(["friendly", "enemy"]).optional(),
-  location: z.enum(["here", "battlefield", "base"]).optional(),
+  location: z.enum(["here", "hereBattlefield", "battlefield", "base"]).optional(),
   atEventBattlefield: z.literal(true).optional(),
   at: boundRefSchema.optional(),
   zone: z.enum(FILTER_ZONES).optional(),

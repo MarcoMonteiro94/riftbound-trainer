@@ -98,15 +98,30 @@ export interface PreventStep {
 /**
  * Where a `move` takes its units: `"base"` is the Base of the controller of
  * the effect ("to your Base"); a bound object or a filter names the battlefield
- * (exactly one) to Move to.
+ * (exactly one) to Move to. `"chosen"` asks the controller to choose a Base or
+ * battlefield. `baseOf` is the Base of the controller of the referenced
+ * object(s) ("its base"), `locationOf` the current Location of a referenced
+ * object ("to its location"), `boundLocation` a Location a previous step bound
+ * (`bindFrom`), and `eventLocation` the origin/destination of a `unitMoved`
+ * trigger ("moved with it").
  */
-export type MoveDestination = "base" | BoundRef | ObjectFilter;
+export type MoveDestination =
+  | "base"
+  | "chosen"
+  | BoundRef
+  | ObjectFilter
+  | { readonly baseOf: ObjectRef }
+  | { readonly locationOf: ObjectRef }
+  | { readonly boundLocation: string }
+  | { readonly eventLocation: "from" | "to" };
 
 /** 421: Move the units `units` names to `to`, as an effect (not a Standard Move). */
 export interface MoveStep {
   readonly kind: "move";
   readonly units: ObjectRef;
   readonly to: MoveDestination;
+  /** Bind the first moved unit's origin as a Location (for `boundLocation`). */
+  readonly bindFrom?: string;
   /** The units that Moved (not the ones recalled instead, 449.2.c). */
   readonly bind?: string;
 }
@@ -332,14 +347,32 @@ const prevent: StepHandler<PreventStep> = {
 /** The one Location `to` names, or null when it does not name exactly one. */
 function destinationOf(state: GameState, to: MoveDestination, env: StepEnv): Location | null {
   if (to === "base") return { kind: "base", seat: env.frame.controller };
-  let candidates: readonly CardInstanceId[];
+  if (to === "chosen") return null;
+  if (typeof to === "object" && "baseOf" in to) {
+    const first = boardObjects(state, to.baseOf, env)[0];
+    if (first === undefined) return null;
+    return { kind: "base", seat: state.cards[first]!.controller };
+  }
+  if (typeof to === "object" && "locationOf" in to) {
+    const first = boardObjects(state, to.locationOf, env)[0];
+    return first === undefined ? null : locationOf(state, first);
+  }
+  if (typeof to === "object" && "boundLocation" in to) {
+    return env.frame.locations?.[to.boundLocation] ?? null;
+  }
+  if (typeof to === "object" && "eventLocation" in to) {
+    return (to.eventLocation === "from" ? env.frame.eventFrom : env.frame.eventTo) ?? null;
+  }
   if ("bound" in to) {
     const value = env.evalCtx.bindings[to.bound];
     if (value === undefined) throw new InternalEngineError(`"${to.bound}" is not bound`);
-    candidates = typeof value === "number" ? [] : value;
-  } else {
-    candidates = objectsMatching(state, { ...to, type: "battlefield" }, env.evalCtx);
+    const candidates = typeof value === "number" ? [] : value;
+    const battlefields = candidates.filter(
+      (id) => Object.hasOwn(state.cards, id) && locateCard(state, id)?.zone === "battlefieldCard",
+    );
+    return battlefields.length === 1 ? { kind: "battlefield", id: battlefields[0]! } : null;
   }
+  const candidates = objectsMatching(state, { ...to, type: "battlefield" }, env.evalCtx);
   const battlefields = candidates.filter(
     (id) => Object.hasOwn(state.cards, id) && locateCard(state, id)?.zone === "battlefieldCard",
   );
@@ -352,36 +385,101 @@ function sameLocation(a: Location, b: Location): boolean {
     : b.kind === "battlefield" && a.id === b.id;
 }
 
+/** The locations `chosen` offers the controller: their units' Base or a battlefield. */
+function chosenLocations(state: GameState, step: MoveStep, env: StepEnv) {
+  const units = boardUnits(state, step.units, env);
+  if (units.length === 0) return null;
+  const baseSeat = state.cards[units[0]!]!.controller;
+  const candidates = [
+    { token: "base", walk: { kind: "base", seat: baseSeat } as Location },
+    ...state.battlefields.map((bf) => ({
+      token: String(bf.card),
+      walk: { kind: "battlefield", id: bf.card } as Location,
+    })),
+  ].filter(({ walk }) => {
+    // Do not offer a location every unit is already at (a Move goes elsewhere, 447).
+    return !units.every((id) => {
+      const from = locationOf(state, id);
+      return from !== null && sameLocation(from, walk);
+    });
+  });
+  return { units, options: candidates.map(({ token }) => token), locations: candidates };
+}
+
+function moveUnitsTo(
+  draft: Draft<GameState>,
+  step: MoveStep,
+  destination: Location | null,
+  env: StepEnv,
+): StepOutcome {
+  const state = draft as GameState;
+  const candidates = boardUnits(state, step.units, env);
+  const boundFrom =
+    step.bindFrom !== undefined && candidates[0] !== undefined
+      ? locationOf(state, candidates[0])
+      : null;
+  const locations =
+    step.bindFrom !== undefined && boundFrom !== null
+      ? { locations: { [step.bindFrom]: boundFrom } }
+      : {};
+  if (destination === null) return { did: false, value: [], ...locations };
+  // Units on the board, at a Location other than the destination: a Move goes elsewhere (447).
+  const providers = env.ctx.rules.effectProviders;
+  const units = candidates.filter((id) => {
+    const where = locateCard(state, id);
+    const from = locationOf(state, id);
+    const onBoardUnit =
+      where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "units");
+    if (
+      hasRestriction(state, env.ctx.defs, id, "move", providers) ||
+      (destination.kind === "base" &&
+        hasRestriction(state, env.ctx.defs, id, "moveToBase", providers))
+    ) {
+      return false;
+    }
+    return onBoardUnit && from !== null && !sameLocation(from, destination);
+  });
+  if (units.length === 0) return { did: false, value: [], ...locations };
+  const result = moveUnits(
+    draft,
+    units,
+    destination,
+    { cause: "effect", rules: env.ctx.rules, defs: env.ctx.defs },
+    env.ctx.events,
+  );
+  return { ...done(result.moved), ...locations };
+}
+
 const move: StepHandler<MoveStep> = {
   run: (draft, step, env) => {
     const state = draft as GameState;
-    const destination = destinationOf(state, step.to, env);
-    if (destination === null) return { did: false, value: [] };
-    // Units on the board, at a Location other than the destination: a Move goes elsewhere (447).
-    const providers = env.ctx.rules.effectProviders;
-    const units = boardUnits(state, step.units, env).filter((id) => {
-      const where = locateCard(state, id);
-      const from = locationOf(state, id);
-      const onBoardUnit =
-        where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "units");
-      if (
-        hasRestriction(state, env.ctx.defs, id, "move", providers) ||
-        (destination.kind === "base" &&
-          hasRestriction(state, env.ctx.defs, id, "moveToBase", providers))
-      ) {
-        return false;
-      }
-      return onBoardUnit && from !== null && !sameLocation(from, destination);
-    });
-    if (units.length === 0) return { did: false, value: [] };
-    const result = moveUnits(
-      draft,
-      units,
-      destination,
-      { cause: "effect", rules: env.ctx.rules, defs: env.ctx.defs },
-      env.ctx.events,
-    );
-    return done(result.moved);
+    if (step.to === "chosen") {
+      const chosen = chosenLocations(state, step, env);
+      if (chosen === null || chosen.options.length === 0) return { did: false, value: [] };
+      return {
+        ask: { kind: "chooseLocation", options: chosen.options },
+        memo: { stage: "destination" },
+      };
+    }
+    return moveUnitsTo(draft, step, destinationOf(state, step.to, env), env);
+  },
+  resume: (draft, step, answer, env) => {
+    if (typeof answer !== "string") {
+      throw new InternalEngineError("chooseLocation answers a location token");
+    }
+    const state = draft as GameState;
+    let destination: Location | null;
+    if (answer === "base") {
+      const first = boardUnits(state, step.units, env)[0];
+      destination = {
+        kind: "base",
+        seat: first ? state.cards[first]!.controller : env.frame.controller,
+      };
+    } else {
+      const battlefield = state.battlefields.find((bf) => bf.card === answer);
+      destination = battlefield ? { kind: "battlefield", id: battlefield.card } : null;
+    }
+    return moveUnitsTo(draft, step, destination, env);
   },
 };
 

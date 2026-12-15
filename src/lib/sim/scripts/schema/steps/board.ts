@@ -71,10 +71,22 @@ export const preventStepSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<StepKinds["prevent"]>;
 
+const moveDestinationSchema = z.union([
+  z.literal("base"),
+  z.literal("chosen"),
+  boundRefSchema,
+  z.lazy(() => objectFilterSchema),
+  z.strictObject({ baseOf: objectRefSchema }),
+  z.strictObject({ locationOf: objectRefSchema }),
+  z.strictObject({ boundLocation: nameSchema }),
+  z.strictObject({ eventLocation: z.enum(["from", "to"]) }),
+]);
+
 export const moveStepSchema = z.strictObject({
   kind: z.literal("move"),
   units: objectRefSchema,
-  to: z.union([z.literal("base"), boundRefSchema, z.lazy(() => objectFilterSchema)]),
+  to: moveDestinationSchema,
+  bindFrom: nameSchema.optional(),
   bind,
 }) satisfies z.ZodType<StepKinds["move"]>;
 

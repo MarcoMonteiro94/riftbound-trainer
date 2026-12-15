@@ -170,6 +170,7 @@ describe("decision kinds in EngineRules (#79)", () => {
     expect(Object.keys(DECISION_KINDS).sort()).toEqual([
       "assignCombatDamage",
       "chooseBattlefield",
+      "chooseLocation",
       "chooseMode",
       "chooseNumber",
       "chooseObjects",

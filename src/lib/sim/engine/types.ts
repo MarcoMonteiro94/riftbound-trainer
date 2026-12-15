@@ -156,6 +156,8 @@ export interface CardInstance {
    * object has none (705, 748), so absent means none.
    */
   readonly counters?: Readonly<Record<string, number>>;
+  /** How many times this unit Moved this turn (`unitMoved` events); reset when a turn starts. */
+  readonly movesThisTurn?: number;
 }
 
 /** Who and what dealt one instance of damage (418.6). */
@@ -928,6 +930,11 @@ export interface PendingTrigger {
   readonly paidAdditional?: readonly string[];
   /** A Delayed Trigger (391.2): what it runs, since no printed ability names it. */
   readonly delayed?: DelayedTriggerData;
+  /** The source's Location when it triggered, for a source that already left the board (383.2.c.3). */
+  readonly sourceLocation?: Location;
+  /** The origin and destination of a `unitMoved` event that triggered this ability. */
+  readonly eventFrom?: Location;
+  readonly eventTo?: Location;
 }
 
 /* ---------------------------------------------------------------- */
@@ -1331,4 +1338,9 @@ export type GameEvent =
       readonly recycled: number;
     }
   /** 441: `seat` burned `cards` from the top of their Main Deck (their ids when they hit the trash). */
-  | { readonly kind: "burned"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] };
+  | { readonly kind: "burned"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] }
+  /**
+   * A permanent left the board (killed, returned, banished, recycled...): `card`
+   * is its id on the board before it left (124), read from the state before the event.
+   */
+  | { readonly kind: "leftBoard"; readonly card: CardInstanceId; readonly owner: Seat };

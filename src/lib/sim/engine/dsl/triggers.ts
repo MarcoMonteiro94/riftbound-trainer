@@ -78,6 +78,8 @@ import {
 } from "../types";
 import { readable } from "../readable";
 import { locateCard, locatorOf, type CardLocation } from "../zones";
+import { locationOf } from "../query";
+import type { Location } from "../types";
 import type { TriggeredAbility } from "./ability";
 import type { TriggerCondition } from "./trigger";
 import type { KeywordInstance } from "./keyword";
@@ -136,6 +138,7 @@ const LEAVES_BOARD: ReadonlySet<GameEvent["kind"]> = new Set([
   "unitKilled",
   "banished",
   "returnedToHand",
+  "leftBoard",
 ]);
 
 /** The units at `battlefield` and the battlefield itself. */
@@ -187,6 +190,8 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
       return [event.unit];
     case "unitKilled":
       return [event.unit];
+    case "leftBoard":
+      return [event.card];
     case "damageDealt":
       return [event.target];
     case "unitMoved":
@@ -245,6 +250,8 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
       return event.winner;
     case "unitKilled":
       return before?.cards[event.unit]?.controller ?? event.owner;
+    case "leftBoard":
+      return before?.cards[event.card]?.controller ?? event.owner;
     case "banished":
     case "returnedToHand":
       return before?.cards[event.card]?.controller ?? event.owner;
@@ -315,6 +322,12 @@ function battlefieldOf(event: GameEvent): CardInstanceId | null {
 }
 
 /** "… here": the event's battlefield is the source's Location or the source itself. */
+function sameLocation(a: Location, b: Location): boolean {
+  return a.kind === "base"
+    ? b.kind === "base" && a.seat === b.seat
+    : b.kind === "battlefield" && a.id === b.id;
+}
+
 function happenedHere(event: GameEvent, source: Source): boolean {
   const battlefield = battlefieldOf(event);
   if (battlefield === null) return false;
@@ -476,6 +489,14 @@ function triggersOn(
     if (event.kind !== "scored" || event.method !== trigger.method) return false;
   }
   if (trigger.here === true && !happenedHere(event, source)) return false;
+  if (trigger.fromHere === true) {
+    if (event.kind !== "unitMoved") return false;
+    const originState = before ?? source.state;
+    const origin = Object.hasOwn(originState.cards, source.id)
+      ? locationOf(originState, source.id)
+      : null;
+    if (origin === null || !sameLocation(origin, event.from)) return false;
+  }
   if (trigger.filter !== undefined || trigger.role !== undefined) {
     const concerned = subjectsOf(event, after).some((id) => {
       const state = stateOfSubject(id, after, before);
@@ -680,6 +701,7 @@ export function collectTriggers(
           ...(printed.includes(ability) ? {} : { ability }),
           ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
           ...playBindings(state, source.playedAs, keywordsFor(source.state, source.id)),
+          ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
         });
       }
     }
@@ -698,6 +720,7 @@ export function collectTriggers(
         // A PendingTrigger names a definition; a Delayed Trigger may have none.
         defId: delayed.defId ?? "",
         abilityId: ability.id,
+        ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
         delayed: {
           id: delayed.id,
           defId: delayed.defId,
@@ -829,6 +852,9 @@ function putTriggerOnChain(
     ...(trigger.paidAdditional === undefined
       ? {}
       : { paidAdditional: [...trigger.paidAdditional] }),
+    ...(trigger.sourceLocation === undefined ? {} : { sourceLocation: trigger.sourceLocation }),
+    ...(trigger.eventFrom === undefined ? {} : { eventFrom: trigger.eventFrom }),
+    ...(trigger.eventTo === undefined ? {} : { eventTo: trigger.eventTo }),
   };
   const id = pushPending(draft, {
     kind: "ability",
@@ -935,6 +961,7 @@ function stepEnvFor(item: ChainItem, ctx: ChainContext | ResumeContext): StepEnv
       source: frame.source,
       controller: frame.controller,
       bindings: frame.bindings,
+      ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
     },
     ctx: { defs: ctx.defs, events: ctx.events, rules: ctx.rules },
   };

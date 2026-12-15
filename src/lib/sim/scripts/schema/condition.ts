@@ -36,5 +36,9 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ kind: z.literal("youPlayedAnotherCardThisTurn") }),
     z.strictObject({ kind: z.literal("sourceEmpowered") }),
     z.strictObject({ kind: z.literal("xp"), whose: whoseSchema, compare: numberComparisonSchema }),
+    z.strictObject({
+      kind: z.literal("movedTimesThisTurn"),
+      compare: numberComparisonSchema,
+    }),
   ]),
 );

@@ -15,6 +15,8 @@
  *   "any amount").
  * - `distribute { total, targets, minEach }`: split `total` among the targets,
  *   at least `minEach` each (355.14.e–355.14.h).
+ * - `chooseLocation { options }`: choose a Location for a Move ("Move a
+ *   friendly unit"): `"base"` or a battlefield id.
  *
  * The options of a decision are the things chosen among (object ids, modes,
  * items, numbers, targets); the kind's other parameters (`min`, `max`,
@@ -458,6 +460,21 @@ export const distribute: DecisionKind<Distribution> = Object.freeze<DecisionKind
 });
 
 /* ---------------------------------------------------------------- */
+/*  chooseLocation (421)                                            */
+/* ---------------------------------------------------------------- */
+
+/** A chosen Move destination: `"base"` (the moving unit's controller's Base) or a battlefield id. */
+export const chooseLocation: DecisionKind<string> = Object.freeze<DecisionKind<string>>({
+  answerSchema: z.string(),
+  validate: (decision) => {
+    stringOptions(decision);
+  },
+  isLegal: (_state, decision, answer) => distinctOptions(decision, [answer]),
+  candidates: (_state, decision) => stringOptions(decision),
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
 /*  A decision that pays a cost (383.3.b, 430.3)                    */
 /* ---------------------------------------------------------------- */
 
@@ -494,6 +511,7 @@ export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.
   orderItems: orderItems as DecisionKind,
   chooseNumber: chooseNumber as DecisionKind,
   distribute: distribute as DecisionKind,
+  chooseLocation: chooseLocation as DecisionKind,
 });
 
 /** A request of one of the F3 kinds, as the DSL executor makes it. */
@@ -541,7 +559,8 @@ export type DecisionRequest =
       readonly total: number;
       readonly targets: readonly string[];
       readonly minEach: number;
-    };
+    }
+  | { readonly kind: "chooseLocation"; readonly options: readonly string[] };
 
 function optionsAndParams(request: DecisionRequest): {
   options: DecisionOption[];
@@ -600,6 +619,8 @@ function optionsAndParams(request: DecisionRequest): {
         options: [...request.targets],
         params: { total: request.total, minEach: request.minEach },
       };
+    case "chooseLocation":
+      return { options: [...request.options], params: {} };
   }
 }
 

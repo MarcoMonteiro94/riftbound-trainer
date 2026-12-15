@@ -160,3 +160,16 @@ test("Repeat asks for a new mode after its optional cost is paid", async ({ page
     "Nothing on the chain.",
   );
 });
+
+test("chooseLocation: lists the destination names and sends decide", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-choose-location");
+  await expect(decision(page)).toContainText("Choose a location.");
+  const buttons = decision(page).getByRole("button");
+  const count = await buttons.count();
+  expect(count).toBeGreaterThan(0);
+  const label = (await buttons.first().textContent())?.trim() ?? "";
+  expect(label).not.toBe("");
+  expect(label).not.toMatch(/^Mode \d$/);
+  await buttons.first().click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});

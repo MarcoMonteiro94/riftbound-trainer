@@ -410,6 +410,9 @@ export function moveCard(
     default:
       draft.players[to.seat][to.zone].push(movedId);
   }
+  if (options.events && isBoardZone(from.zone) && !isBoardZone(to.zone)) {
+    options.events.push({ kind: "leftBoard", card: id, owner: instance.owner });
+  }
   options.onArrival?.(movedId);
   if (instance.token && !isBoardZone(to.zone) && to.zone !== "chain") {
     if ("seat" in to) removeFrom(draft.players[to.seat][to.zone], movedId);

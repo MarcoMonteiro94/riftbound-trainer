@@ -168,6 +168,9 @@ function executeMovePlan(
     );
     // 718.5.c: the Attached cards go with the unit.
     moveAttachmentsWith(draft, unit);
+    // How many times this unit Moved in the current turn (Yasuo - Windrider).
+    const movedCard = draft.cards[unit]!;
+    movedCard.movesThisTurn = (movedCard.movesThisTurn ?? 0) + 1;
     events?.push({ kind: "unitMoved", unit, from, to: destination });
     moved.push(unit);
   }
