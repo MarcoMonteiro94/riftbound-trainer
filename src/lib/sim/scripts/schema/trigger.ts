@@ -8,6 +8,7 @@ import {
 } from "@/lib/sim/engine";
 
 import { conditionSchema } from "./condition";
+import { numberComparisonSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
 
 /**
@@ -102,6 +103,7 @@ export const triggerConditionSchema = z.strictObject({
   counterChange: z.enum(["added", "removed", "spent"]).optional(),
   mightAtLeast: z.number().int().optional(),
   ability: z.enum(["exhaust", "recycle"] satisfies RuneAbility[]).optional(),
+  abilityCost: numberComparisonSchema.optional(),
   batch: z.literal(true).optional(),
   destination: z.lazy(() => objectFilterSchema).optional(),
   phase: z.enum(GAME_PHASES).optional(),

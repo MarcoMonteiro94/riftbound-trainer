@@ -353,6 +353,8 @@ export interface PlayAbilityPayload {
    * from a keyword (`derivedAbilities`), which may be gone with its source.
    */
   readonly ability?: TriggeredAbility | ActivatedAbility;
+  /** The chosen Base Cost of an activated ability (204.1.b), as paid from the pool. */
+  readonly baseCost?: Cost;
 }
 
 /**
@@ -375,7 +377,7 @@ const abilityHandler: ChainItemHandler = {
   // 383.3.a–b: a trigger's "you may" and cost, when it is finalized.
   prepare: (draft, item, ctx) => prepareTrigger(draft, item, ctx),
   resolve: (draft, item, ctx) => {
-    const { defId, ability: carried } = item.payload as unknown as PlayAbilityPayload;
+    const { defId, ability: carried, baseCost } = item.payload as unknown as PlayAbilityPayload;
     const ability =
       carried ??
       definitionOf(ctx, defId).abilities?.find((candidate) => candidate.id === item.abilityId);
@@ -392,6 +394,7 @@ const abilityHandler: ChainItemHandler = {
         source: item.sourceId ?? null,
         defId,
         abilityId: ability.id,
+        ...(baseCost === undefined ? {} : { energyCost: baseCost.energy }),
         item: item.id,
       });
     }

@@ -79,6 +79,12 @@ class Checker {
     ) {
       this.report(`${path}.op`, "suppressTrigger must affect a player");
     }
+    if (
+      effect.op.kind === "channelLimit" &&
+      (typeof affects !== "object" || !("player" in affects))
+    ) {
+      this.report(`${path}.op`, "channelLimit must affect a player");
+    }
   }
 
   /** Reports every `{ bound }` inside `value` that `scope` does not define. */

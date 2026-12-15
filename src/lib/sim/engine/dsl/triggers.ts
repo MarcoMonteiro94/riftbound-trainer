@@ -87,7 +87,13 @@ import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import { grantedAbilitiesFrom } from "./granted";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "./cost";
-import { evaluateCondition, matchesFilter, objectsMatching, type EvalContext } from "./evaluate";
+import {
+  compare,
+  evaluateCondition,
+  matchesFilter,
+  objectsMatching,
+  type EvalContext,
+} from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
 import { isKeywordTriggerSuppressed } from "../restrictions";
 import { SHOW_OFF_BINDING } from "./keyword";
@@ -533,6 +539,37 @@ function namesEvent(trigger: TriggerCondition, kind: GameEvent["kind"]): boolean
   return kind === "unitDesignated" && named === "combatStarted" && trigger.role !== undefined;
 }
 
+/** The Energy cost of the ability an `abilityActivated` event names. */
+function activatedAbilityEnergyCost(
+  event: Extract<GameEvent, { kind: "abilityActivated" }>,
+  state: GameState,
+  defs: CardDefinitionMap,
+): number | null {
+  if (typeof event.energyCost === "number") return event.energyCost;
+  const item =
+    event.item === null ? undefined : state.chain.items.find((entry) => entry.id === event.item);
+  const payload = item?.payload as
+    { readonly ability?: unknown; readonly baseCost?: { readonly energy?: number } } | undefined;
+  if (typeof payload?.baseCost?.energy === "number") return payload.baseCost.energy;
+  const carried = payload?.ability;
+  if (
+    typeof carried === "object" &&
+    carried !== null &&
+    "kind" in carried &&
+    (carried as { kind: unknown }).kind === "activated" &&
+    "cost" in carried
+  ) {
+    const cost = (carried as { cost: { readonly energy?: number } }).cost;
+    return cost.energy ?? 0;
+  }
+  const def = Object.hasOwn(defs, event.defId) ? defs[event.defId] : undefined;
+  const ability = def?.abilities?.find(
+    (candidate) => candidate.id === event.abilityId && candidate.kind === "activated",
+  );
+  if (ability?.kind !== "activated") return null;
+  return ability.cost.energy ?? 0;
+}
+
 /**
  * Whether `ability` of `source` triggers on `event` (383.1–383.2), and the
  * objects of the event it concerns (bound as "it" for its effect), or null.
@@ -591,6 +628,11 @@ function triggersOn(
   }
   if (trigger.ability !== undefined) {
     if (event.kind !== "runeActivated" || event.ability !== trigger.ability) return null;
+  }
+  if (trigger.abilityCost !== undefined) {
+    if (event.kind !== "abilityActivated") return null;
+    const energy = activatedAbilityEnergyCost(event, after, evalCtx.defs);
+    if (energy === null || !compare(energy, trigger.abilityCost)) return null;
   }
   if (trigger.here === true && !happenedHere(event, source)) return null;
   if (trigger.fromHere === true) {

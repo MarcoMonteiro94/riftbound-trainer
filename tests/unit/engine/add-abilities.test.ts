@@ -336,6 +336,7 @@ describe("payWith with a gear's '[Reaction] [E]: Add [A]'", () => {
       source: gearId,
       defId: "universalGear",
       abilityId: "add",
+      energyCost: 0,
       item: null,
     });
   });

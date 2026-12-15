@@ -628,6 +628,7 @@ function activateWithAnswers(
           type: PLAY_ABILITY,
           defId: def.id,
           ...(ability.id.startsWith("kw:") || ability.id.startsWith("grant:") ? { ability } : {}),
+          baseCost: poolCost(baseCost),
         } satisfies PlayAbilityPayload,
         abilityId: ability.id,
         frame,

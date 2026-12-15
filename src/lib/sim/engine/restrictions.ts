@@ -140,6 +140,25 @@ export function anyDamageKills(
   );
 }
 
+/**
+ * 315.3.b: the most runes `seat` may channel in their Channel Phase ("players
+ * only channel 1 rune at the start of their Channel Phase"), or undefined when
+ * no effect caps it. Several caps: the most restrictive.
+ */
+export function channelPhaseLimit(
+  state: GameState,
+  defs: CardDefinitionMap,
+  seat: Seat,
+  providers: readonly EffectProvider[],
+): number | undefined {
+  let limit: number | undefined;
+  for (const effect of effectsFor(state, defs, providers)) {
+    if (effect.target !== seat || effect.op.kind !== "channelLimit") continue;
+    limit = limit === undefined ? effect.op.amount : Math.min(limit, effect.op.amount);
+  }
+  return limit;
+}
+
 /** Whether any seat's active rule makes `unit` die from the damage marked on it. */
 export function anyDamageLethal(
   state: GameState,

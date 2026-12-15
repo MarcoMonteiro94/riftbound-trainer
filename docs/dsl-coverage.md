@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 293             | 293           |
+| unit        | 468   | 299             | 299           |
 | gear        | 107   | 85              | 85            |
-| spell       | 233   | 144             | 144           |
+| spell       | 233   | 148             | 148           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 38              | 38            |
-| legend      | 49    | 28              | 28            |
+| legend      | 49    | 29              | 29            |
 
 ## Registered steps
 
@@ -60,6 +60,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `burn`
 - `channel`
 - `choose`
+- `chooseFromHand`
+- `choosePlayer`
 - `copyRulesText`
 - `copyTraits`
 - `counter`
@@ -100,6 +102,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `removeCounter`
 - `returnToHand`
 - `reveal`
+- `revealHand`
+- `seeFacedown`
 - `skip`
 - `spendCounter`
 - `spendXp`
@@ -156,7 +160,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Arena Kingpin                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Arise!                               | spell       | —                                       | —                    | No     | —          |
 | Armed Assailant                      | unit        | Accelerate, Weaponmaster                | —                    | Yes    | Pass       |
-| Ashe - Focused                       | unit        | —                                       | —                    | No     | —          |
+| Ashe - Focused                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Aspirant's Climb                     | battlefield | —                                       | —                    | No     | —          |
 | Aspiring Engineer                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Assembly Rig                         | gear        | —                                       | —                    | Yes    | Pass       |
@@ -204,7 +208,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Blue Sentinel                        | unit        | Shield 2                                | —                    | No     | —          |
 | Body Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Bonds of Strength                    | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
-| Bone Skewer                          | spell       | Hidden                                  | —                    | No     | —          |
+| Bone Skewer                          | spell       | Hidden                                  | —                    | Yes    | Pass       |
 | Boneshiver                           | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Boots of Swiftness                   | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Bottled Constellation                | gear        | —                                       | —                    | Yes    | Pass       |
@@ -290,7 +294,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Decree of Focus                      | spell       | Reaction                                | —                    | No     | —          |
 | Decree of Insight                    | spell       | Reaction                                | —                    | No     | —          |
 | Decree of Rage                       | spell       | Action                                  | —                    | Yes    | Pass       |
-| Decree of Strength                   | spell       | —                                       | —                    | No     | —          |
+| Decree of Strength                   | spell       | —                                       | —                    | Yes    | Pass       |
 | Decree of Unity                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Defiant Dance                        | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Defy                                 | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -479,7 +483,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Imposing Challenger                  | unit        | —                                       | —                    | No     | —          |
 | Incinerate                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Inferna                              | unit        | Ambush, Assault 2                       | —                    | Yes    | Pass       |
-| Insightful Investigator              | unit        | —                                       | —                    | No     | —          |
+| Insightful Investigator              | unit        | —                                       | —                    | Yes    | Pass       |
 | Invert Timelines                     | spell       | —                                       | —                    | No     | —          |
 | Inviolus Vox                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Irelia - Blade Dancer                | legend      | —                                       | —                    | Yes    | Pass       |
@@ -603,7 +607,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mesmerize                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Minah Swiftfoot                      | unit        | —                                       | —                    | No     | —          |
 | Mind Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
-| Mindsplitter                         | unit        | —                                       | —                    | No     | —          |
+| Mindsplitter                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Minefield                            | battlefield | —                                       | —                    | No     | —          |
 | Minotaur Reckoner                    | unit        | —                                       | —                    | No     | —          |
 | Mirror Image                         | spell       | —                                       | —                    | Yes    | Pass       |
@@ -631,7 +635,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mystic Vortex                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Nami - Headstrong                    | unit        | —                                       | —                    | No     | —          |
 | Nasus - Ascended                     | unit        | Deflect 2, Empower, Empowered           | —                    | Yes    | Pass       |
-| Nasus - Curator of the Sands         | legend      | —                                       | —                    | No     | —          |
+| Nasus - Curator of the Sands         | legend      | —                                       | —                    | Yes    | Pass       |
 | Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | Yes    | Pass       |
 | Navori Fighting Pit                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Navori Scout                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
@@ -770,23 +774,23 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rumble - Scrapper                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Rune Prison                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Ruthless Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
-| Sabotage                             | spell       | —                                       | —                    | No     | —          |
+| Sabotage                             | spell       | —                                       | —                    | Yes    | Pass       |
 | Sacred Protector                     | unit        | —                                       | —                    | No     | —          |
 | Sacred Shears                        | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Sacrifice                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Safety Inspector                     | unit        | —                                       | —                    | No     | —          |
 | Sai Scout                            | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Salvage                              | spell       | Action                                  | —                    | Yes    | Pass       |
-| Sanction                             | spell       | Reaction                                | —                    | No     | —          |
+| Sanction                             | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Sandshifter                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Sandstone Chimera                    | unit        | —                                       | —                    | No     | —          |
+| Sandstone Chimera                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Sandswept Tomb                       | battlefield | —                                       | —                    | No     | —          |
 | Scorchclaw                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
 | Scrapheap                            | gear        | —                                       | —                    | Yes    | Pass       |
 | Scrapyard Champion                   | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Scrutinizing Sergeant                | unit        | —                                       | —                    | No     | —          |
 | Scryer's Bloom                       | gear        | —                                       | —                    | Yes    | Pass       |
-| Scuttle Crab                         | unit        | Deathknell                              | —                    | No     | —          |
+| Scuttle Crab                         | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Sea Monkey                           | unit        | —                                       | —                    | No     | —          |
 | Seal of Discord                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Seal of Focus                        | gear        | —                                       | —                    | Yes    | Pass       |
@@ -930,7 +934,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Tibbers                              | unit        | —                                       | —                    | Yes    | Pass       |
 | Tideturner                           | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Time Warp                            | spell       | —                                       | —                    | Yes    | Pass       |
-| Tomb-Raider Barbara                  | unit        | —                                       | —                    | No     | —          |
+| Tomb-Raider Barbara                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Tools of Empire                      | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Tornado Warrior                      | unit        | Hidden                                  | —                    | No     | —          |
 | Towering Combatant                   | unit        | Shield 2, Tank                          | —                    | Yes    | Pass       |

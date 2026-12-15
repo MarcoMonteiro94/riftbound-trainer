@@ -38,7 +38,7 @@ import { InternalEngineError } from "./errors";
 import { queuePosition } from "./extra-turns";
 import { resetReplacementUses } from "./replacement";
 import { channel, emptyRunePools } from "./runes";
-import { hasRestriction } from "./restrictions";
+import { channelPhaseLimit, hasRestriction } from "./restrictions";
 import { holdControlledBattlefields } from "./scoring";
 import {
   opponentOf,
@@ -283,7 +283,7 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
   channelPhase: (draft, walk, ctx) => {
     setPhase(draft, "channel", ctx);
     walk.next = "drawPhase";
-    channelPhase(draft, draft.turn.turnPlayer);
+    channelPhase(draft, draft.turn.turnPlayer, ctx);
   },
   // 315.4: Draw Phase.
   drawPhase: (draft, walk, ctx) => {
@@ -383,11 +383,14 @@ function awaken(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void {
 /**
  * 315.3.b: channel 2 runes, or as many as the Rune Deck holds (315.3.b.1). In
  * a Duel the player going second channels one more in their first Channel
- * Phase (487.7). The runes enter the board (319.6).
+ * Phase (487.7). A continuous effect may cap the count ("only channel 1 rune",
+ * Sandstone Chimera). The runes enter the board (319.6).
  */
-function channelPhase(draft: Draft<GameState>, seat: Seat): void {
+function channelPhase(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): void {
   const firstChannelOfSecond =
     seat !== draft.turn.firstPlayer && draft.turn.turnsStarted[seat] === 1;
-  const count = RUNES_PER_CHANNEL_PHASE + (firstChannelOfSecond ? SECOND_PLAYER_EXTRA_RUNES : 0);
+  const base = RUNES_PER_CHANNEL_PHASE + (firstChannelOfSecond ? SECOND_PLAYER_EXTRA_RUNES : 0);
+  const limit = channelPhaseLimit(draft as GameState, ctx.defs, seat, ctx.rules.effectProviders);
+  const count = limit === undefined ? base : Math.min(base, limit);
   if (channel(draft, seat, count).length > 0) markCleanup(draft, "boardChange");
 }
