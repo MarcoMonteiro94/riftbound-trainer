@@ -193,6 +193,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
       return event.runes;
     case "banished":
     case "returnedToHand":
+      return [event.card];
     case "exhausted":
     case "readied":
     case "countersChanged":

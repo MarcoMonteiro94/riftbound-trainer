@@ -194,7 +194,9 @@ export function finalizeReflexive(
   item: Draft<ChainItem>,
   ctx: ChainContext,
 ): FinalizeOutcome {
-  if (finalizeModes(draft, item, ctx) === "waiting") return "waiting";
+  const modes = finalizeModes(draft, item, ctx);
+  if (modes === "waiting") return "waiting";
+  if (modes === "removed") return "removed";
   return finalizeTriggerTargets(draft, item, ctx);
 }
 

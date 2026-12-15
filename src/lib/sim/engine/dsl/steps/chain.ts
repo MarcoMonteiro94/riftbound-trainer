@@ -28,7 +28,7 @@ import { hasRestriction } from "../../restrictions";
 import { moveCard } from "../../zones";
 import type { BoundRef } from "../amount";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
-import { modeRequest, modeStepOf } from "../modes";
+import { markModeChosen, modeRequest, modeStepOf } from "../modes";
 import {
   effectOfItem,
   recordNewTargets,
@@ -259,7 +259,7 @@ const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
     const item = resolvingItem(state);
     if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
     const mode = modeStepOf(effectOfItem(state, item, env.ctx.defs));
-    if (mode) return { ask: modeRequest(mode), seat: item.controller, memo: "modes" };
+    if (mode) return { ask: modeRequest(mode, item, state), seat: item.controller, memo: "modes" };
     return remakeOwn(state, { ...item, frame: env.frame }, 0, {}, env);
   },
   resume(draft, _step, answer, env, memo): StepOutcome {
@@ -268,6 +268,10 @@ const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
     if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
     if (memo === "modes") {
       const modes = (answer as string[]).map(Number).sort((a, b) => a - b);
+      const step = modeStepOf(effectOfItem(state, item, env.ctx.defs));
+      if (step?.excludeChosenThisTurn === true && item.sourceId !== undefined) {
+        for (const mode of modes) markModeChosen(draft, item.sourceId, item.abilityId, mode);
+      }
       return remakeOwn(state, { ...item, frame: { ...env.frame, modes } }, 0, {}, env);
     }
     const saved = memo as unknown as RemakeMemo;

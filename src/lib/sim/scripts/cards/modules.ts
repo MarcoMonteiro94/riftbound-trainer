@@ -375,6 +375,9 @@ import { RENATA_GLASC_MASTERMIND } from "./renata-glasc-mastermind";
 import { ROCKET_BARRAGE } from "./rocket-barrage";
 import { RUMBLE_SCRAPPER } from "./rumble-scrapper";
 import { WAGES_OF_PAIN } from "./wages-of-pain";
+import { APHELIOS_EXALTED } from "./aphelios-exalted";
+import { THWONK } from "./thwonk";
+import { RALLY_THE_TROOPS } from "./rally-the-troops";
 
 import { IRELIA_GRACEFUL } from "./irelia-graceful";
 import { SWITCHEROO } from "./switcheroo";
@@ -759,4 +762,7 @@ export const CARD_SCRIPT_MODULES = [
   ROCKET_BARRAGE,
   RUMBLE_SCRAPPER,
   WAGES_OF_PAIN,
+  APHELIOS_EXALTED,
+  THWONK,
+  RALLY_THE_TROOPS,
 ];

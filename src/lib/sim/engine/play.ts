@@ -365,7 +365,9 @@ const abilityHandler: ChainItemHandler = {
   // 402, 403.2: a triggered ability chooses its modes, then its targets.
   finalize: (draft, item, ctx) => {
     if (item.origin !== "triggered") return undefined;
-    if (finalizeModes(draft, item, ctx) === "waiting") return "waiting";
+    const modes = finalizeModes(draft, item, ctx);
+    if (modes === "waiting") return "waiting";
+    if (modes === "removed") return "removed";
     return finalizeTriggerTargets(draft, item, ctx);
   },
   resolvesImmediately: (_state, item) => item.origin === "add",

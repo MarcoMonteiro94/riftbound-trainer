@@ -44,6 +44,12 @@ export interface ChooseModeStep {
   readonly kind: "chooseMode";
   readonly count: number;
   readonly modes: readonly Step[];
+  /**
+   * "that hasn't been chosen this turn": each mode of this ability can be
+   * chosen at most once per turn; the modes already chosen are not offered
+   * (`modes.ts`, kept in `GameState.abilityUses`).
+   */
+  readonly excludeChosenThisTurn?: true;
 }
 
 /** Do `step` `times` times. */
