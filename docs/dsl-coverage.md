@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 66              | 66            |
-| gear        | 107   | 7               | 7             |
-| spell       | 233   | 34              | 34            |
+| unit        | 468   | 73              | 73            |
+| gear        | 107   | 10              | 10            |
+| spell       | 233   | 45              | 45            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
-| legend      | 49    | 6               | 6             |
+| legend      | 49    | 8               | 8             |
 
 ## Registered steps
 
@@ -202,7 +202,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Boneshiver                           | gear        | Equip                                   | —                    | No     | —          |
 | Boots of Swiftness                   | gear        | Equip                                   | —                    | No     | —          |
 | Bottled Constellation                | gear        | —                                       | —                    | No     | —          |
-| Brazen Buccaneer                     | unit        | —                                       | —                    | No     | —          |
+| Brazen Buccaneer                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Breakneck Mech                       | unit        | —                                       | —                    | No     | —          |
 | Brittle Steel                        | spell       | Flow                                    | —                    | No     | —          |
 | Brutal Hunter                        | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -214,7 +214,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Bushwhack                            | spell       | Hidden                                  | —                    | No     | —          |
 | Caitlyn - Patrolling                 | unit        | —                                       | —                    | No     | —          |
 | Call to Battle                       | spell       | —                                       | —                    | No     | —          |
-| Call to Glory                        | spell       | Reaction                                | —                    | No     | —          |
+| Call to Glory                        | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Called Shot                          | spell       | Action, Repeat                          | —                    | No     | —          |
 | Calm Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Cannon Barrage                       | spell       | Reaction                                | —                    | No     | —          |
@@ -224,7 +224,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Carrion Dredger                      | unit        | Deathknell                              | —                    | No     | —          |
 | Cataclysmic Duel                     | spell       | —                                       | —                    | No     | —          |
 | Catalyst of Aeons                    | spell       | —                                       | —                    | Yes    | Pass       |
-| Cemetery Attendant                   | unit        | —                                       | —                    | No     | —          |
+| Cemetery Attendant                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Chakram Dancer                       | unit        | Ambush                                  | —                    | No     | —          |
 | Challenge                            | spell       | Action                                  | —                    | No     | —          |
 | Chaos Rune                           | rune        | —                                       | —                    | Yes    | Pass       |
@@ -243,7 +243,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Commander Ledros                     | unit        | Deflect, Ganking                        | —                    | No     | —          |
 | Concentrate                          | spell       | Level 6, Level 11                       | —                    | Yes    | Pass       |
 | Confront                             | spell       | Action                                  | —                    | Yes    | Pass       |
-| Conscription                         | spell       | —                                       | —                    | No     | —          |
+| Conscription                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Consult the Past                     | spell       | Hidden, Reaction                        | —                    | No     | —          |
 | Consuming Curse                      | spell       | Action                                  | —                    | No     | —          |
 | Convergent Mutation                  | spell       | Reaction                                | —                    | No     | —          |
@@ -270,7 +270,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dangerous Duo                        | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Daring Poro                          | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Darius - Executioner                 | unit        | Legion                                  | —                    | Yes    | Pass       |
-| Darius - Hand of Noxus               | legend      | —                                       | —                    | No     | —          |
+| Darius - Hand of Noxus               | legend      | —                                       | —                    | Yes    | Pass       |
 | Darius - Trifarian                   | unit        | —                                       | —                    | No     | —          |
 | Dauntless Vanguard                   | unit        | —                                       | —                    | No     | —          |
 | Dazzling Aurora                      | gear        | —                                       | —                    | No     | —          |
@@ -356,7 +356,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ezreal - Prodigy                     | unit        | —                                       | —                    | No     | —          |
 | Facebreaker                          | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Factory Recall                       | spell       | Action                                  | —                    | No     | —          |
-| Fading Memories                      | spell       | —                                       | —                    | No     | —          |
+| Fading Memories                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Fae Dragon                           | unit        | —                                       | —                    | No     | —          |
 | Fae Porter                           | unit        | —                                       | —                    | No     | —          |
 | Faithful Manufactor                  | unit        | —                                       | —                    | Yes    | Pass       |
@@ -367,7 +367,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Feral Strength                       | spell       | Reaction, Repeat                        | —                    | No     | —          |
 | Ferrous Forerunner                   | unit        | Deathknell                              | —                    | No     | —          |
 | Field Musicians                      | unit        | —                                       | —                    | No     | —          |
-| Fight or Flight                      | spell       | Hidden, Action                          | —                    | No     | —          |
+| Fight or Flight                      | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Final Spark                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Find Your Center                     | spell       | Action                                  | —                    | No     | —          |
 | Fiora - Grand Duelist                | legend      | —                                       | —                    | No     | —          |
@@ -465,7 +465,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Hunter's Machete                     | gear        | Equip                                   | —                    | No     | —          |
 | Hwei - Brooding Painter              | unit        | —                                       | —                    | No     | —          |
 | Iascylla                             | unit        | —                                       | —                    | No     | —          |
-| Icathian Rain                        | spell       | —                                       | —                    | No     | —          |
+| Icathian Rain                        | spell       | —                                       | —                    | Yes    | Pass       |
 | Icevale Archer                       | unit        | —                                       | —                    | No     | —          |
 | Illaoi - Prophet of the Great Kraken | unit        | —                                       | —                    | No     | —          |
 | Immortal Phoenix                     | unit        | Assault 2                               | —                    | No     | —          |
@@ -502,8 +502,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Jhin - Murderous Artist              | unit        | Deflect, Ganking                        | —                    | No     | —          |
 | Jhin - Virtuoso                      | legend      | —                                       | —                    | No     | —          |
 | Jinx - Demolitionist                 | unit        | Accelerate, Assault 2                   | —                    | Yes    | Pass       |
-| Jinx - Loose Cannon                  | legend      | —                                       | —                    | No     | —          |
-| Jinx - Rebel                         | unit        | —                                       | —                    | No     | —          |
+| Jinx - Loose Cannon                  | legend      | —                                       | —                    | Yes    | Pass       |
+| Jinx - Rebel                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Kadregrin the Infernal               | unit        | —                                       | —                    | No     | —          |
 | Kai'Sa - Daughter of the Void        | legend      | —                                       | —                    | No     | —          |
 | Kai'Sa - Evolutionary                | unit        | Ganking                                 | —                    | No     | —          |
@@ -603,7 +603,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mirror Image                         | spell       | —                                       | —                    | No     | —          |
 | Mischievous Marai                    | unit        | Hidden                                  | —                    | No     | —          |
 | Miss Fortune - Bounty Hunter         | legend      | —                                       | —                    | Yes    | Pass       |
-| Miss Fortune - Buccaneer             | unit        | —                                       | —                    | No     | —          |
+| Miss Fortune - Buccaneer             | unit        | —                                       | —                    | Yes    | Pass       |
 | Miss Fortune - Captain               | unit        | Accelerate, Ganking                     | —                    | No     | —          |
 | Mister Root                          | unit        | Accelerate                              | —                    | No     | —          |
 | Mistfall                             | gear        | —                                       | —                    | No     | —          |
@@ -637,7 +637,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Noxian Demolitionist                 | unit        | —                                       | —                    | No     | —          |
 | Noxian Drummer                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Noxian Emissary                      | unit        | Empower, Empowered                      | —                    | No     | —          |
-| Noxian Guillotine                    | spell       | Action, Legion                          | —                    | No     | —          |
+| Noxian Guillotine                    | spell       | Action, Legion                          | —                    | Yes    | Pass       |
 | Noxus Hopeful                        | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Noxus Saboteur                       | unit        | —                                       | —                    | No     | —          |
 | Oasis Raider                         | unit        | —                                       | —                    | No     | —          |
@@ -683,7 +683,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Poro Herder                          | unit        | —                                       | —                    | No     | —          |
 | Poro Snax                            | gear        | —                                       | —                    | No     | —          |
 | Portal Rescue                        | spell       | Action                                  | —                    | No     | —          |
-| Possession                           | spell       | Action                                  | —                    | No     | —          |
+| Possession                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Pouty Poro                           | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Power Nexus                          | battlefield | —                                       | —                    | No     | —          |
 | Premonition                          | spell       | Reaction                                | —                    | No     | —          |
@@ -714,7 +714,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ravenbloom Student                   | unit        | —                                       | —                    | No     | —          |
 | Ravenborn Tome                       | gear        | —                                       | —                    | No     | —          |
 | Reaver's Row                         | battlefield | —                                       | —                    | No     | —          |
-| Rebuke                               | spell       | Action                                  | —                    | No     | —          |
+| Rebuke                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Rebuttal                             | spell       | Reaction                                | —                    | No     | —          |
 | Reckoner's Arena                     | battlefield | —                                       | —                    | No     | —          |
 | Recruit // Buff                      | unit        | —                                       | —                    | No     | —          |
@@ -763,11 +763,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rumble - Mechanized Menace           | legend      | —                                       | —                    | No     | —          |
 | Rumble - Scrapper                    | unit        | —                                       | —                    | No     | —          |
 | Rune Prison                          | spell       | Action                                  | —                    | No     | —          |
-| Ruthless Strike                      | spell       | Action                                  | —                    | No     | —          |
+| Ruthless Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Sabotage                             | spell       | —                                       | —                    | No     | —          |
 | Sacred Protector                     | unit        | —                                       | —                    | No     | —          |
 | Sacred Shears                        | gear        | Equip                                   | —                    | No     | —          |
-| Sacrifice                            | spell       | Reaction                                | —                    | No     | —          |
+| Sacrifice                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Safety Inspector                     | unit        | —                                       | —                    | No     | —          |
 | Sai Scout                            | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Salvage                              | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -776,13 +776,13 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sandstone Chimera                    | unit        | —                                       | —                    | No     | —          |
 | Sandswept Tomb                       | battlefield | —                                       | —                    | No     | —          |
 | Scorchclaw                           | unit        | Hunt 2, Level 3                         | —                    | No     | —          |
-| Scrapheap                            | gear        | —                                       | —                    | No     | —          |
+| Scrapheap                            | gear        | —                                       | —                    | Yes    | Pass       |
 | Scrapyard Champion                   | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Scrutinizing Sergeant                | unit        | —                                       | —                    | No     | —          |
 | Scryer's Bloom                       | gear        | —                                       | —                    | No     | —          |
 | Scuttle Crab                         | unit        | Deathknell                              | —                    | No     | —          |
 | Sea Monkey                           | unit        | —                                       | —                    | No     | —          |
-| Seal of Discord                      | gear        | —                                       | —                    | No     | —          |
+| Seal of Discord                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Seal of Focus                        | gear        | —                                       | —                    | No     | —          |
 | Seal of Insight                      | gear        | —                                       | —                    | No     | —          |
 | Seal of Rage                         | gear        | —                                       | —                    | Yes    | Pass       |
@@ -886,7 +886,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sun Disc                             | gear        | —                                       | —                    | Yes    | Pass       |
 | Sunken Temple                        | battlefield | —                                       | —                    | No     | —          |
 | Sunlit Guardian                      | unit        | Shield, Tank                            | —                    | No     | —          |
-| Super Mega Death Rocket!             | spell       | —                                       | —                    | No     | —          |
+| Super Mega Death Rocket!             | spell       | —                                       | —                    | Yes    | Pass       |
 | Svellsongur                          | gear        | Equip                                   | —                    | No     | —          |
 | Swain - Visionary                    | unit        | Vision                                  | —                    | No     | —          |
 | Switcheroo                           | spell       | Hidden, Action                          | —                    | No     | —          |
@@ -898,7 +898,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Targonian Visionary                  | unit        | Level 11                                | —                    | No     | —          |
 | Taric - Protector                    | unit        | Shield, Tank                            | —                    | No     | —          |
 | Tasty Faefolk                        | unit        | Accelerate, Deathknell                  | —                    | No     | —          |
-| Teemo - Scout                        | unit        | Hidden                                  | —                    | No     | —          |
+| Teemo - Scout                        | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Teemo - Strategist                   | unit        | Hidden                                  | —                    | No     | —          |
 | Teemo - Swift Scout                  | legend      | —                                       | —                    | No     | —          |
 | Temporal Breach                      | spell       | Hidden                                  | —                    | No     | —          |
@@ -913,7 +913,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | The List                             | gear        | —                                       | —                    | No     | —          |
 | The Papertree                        | battlefield | —                                       | —                    | No     | —          |
 | The Ruination                        | spell       | —                                       | —                    | No     | —          |
-| The Syren                            | gear        | —                                       | —                    | No     | —          |
+| The Syren                            | gear        | —                                       | —                    | Yes    | Pass       |
 | The Zero Drive                       | gear        | Equip                                   | —                    | No     | —          |
 | Thermo Beam                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Thousand-Tailed Watcher              | unit        | Accelerate                              | —                    | No     | —          |
@@ -950,7 +950,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Udyr - Wildman                       | unit        | —                                       | —                    | No     | —          |
 | Ultrasoft Poro                       | unit        | —                                       | —                    | No     | —          |
 | Unchecked Power                      | spell       | —                                       | —                    | No     | —          |
-| Undercover Agent                     | unit        | Deathknell                              | —                    | No     | —          |
+| Undercover Agent                     | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Undertitan                           | unit        | —                                       | —                    | No     | —          |
 | Undying Legion                       | unit        | Legion                                  | —                    | No     | —          |
 | Undying Loyalty                      | spell       | —                                       | —                    | No     | —          |
@@ -1026,7 +1026,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Yuumi - Magical Cat                  | unit        | —                                       | —                    | No     | —          |
 | Zaun Punk                            | unit        | —                                       | —                    | No     | —          |
 | Zaun Warrens                         | battlefield | —                                       | —                    | No     | —          |
-| Zaunite Bouncer                      | unit        | —                                       | —                    | No     | —          |
+| Zaunite Bouncer                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Zed - From the Shadows               | unit        | —                                       | —                    | No     | —          |
 | Zed - Master of Shadows              | legend      | —                                       | —                    | No     | —          |
 | Zed - Without a Sound                | unit        | —                                       | —                    | No     | —          |
