@@ -25,6 +25,8 @@
  * raiz, no máximo `rolloutDepth` intents (descida, expansão e rollout). Sem
  * vitória até lá, `evaluate` pontua o assento do bot em [0, 1] por pontos,
  * battlefields controlados e Might no board. Uma vitória vale 1, uma derrota 0.
+ * A busca usa o caminho rápido de `legalIntents`/`applyIntent` (`trusted`, #126):
+ * os intents vêm do próprio engine e a semântica é a mesma do caminho normal.
  *
  * ## Limites
  *
@@ -143,7 +145,7 @@ export function evaluate(
   const margin =
     (state.players[seat].points - state.players[foe].points) / goal +
     0.15 * (held(seat) - held(foe)) +
-    0.02 * (might(seat) - might(foe));
+    0.04 * (might(seat) - might(foe));
   // Logística: 0.5 sem vantagem, perto de 0 e 1 só com folga clara.
   return 1 / (1 + Math.exp(-3 * margin));
 }
@@ -172,6 +174,8 @@ export function mctsBot(options: MctsBotOptions): Bot {
       if (options.length === 1) return options[0]!;
       // O resume da decisão pendente é privado e a projeção o esvazia.
       if (input.view.pendingDecision !== null) return heuristicBot.choose(input);
+      // Um horizonte curto não chega ao resultado de trocar a mão inicial.
+      if (options.some((intent) => intent.type === "mulligan")) return heuristicBot.choose(input);
 
       const rootKeys = new Map(options.map((intent) => [intentKey(intent), intent]));
       const root = makeNode();
