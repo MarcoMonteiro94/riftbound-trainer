@@ -287,12 +287,6 @@
   outline-offset: 2px;
 }
 
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-
 /* Who plays at this screen now (hot-seat, #123). */
 .seat {
   padding: var(--space-1) var(--space-2);
