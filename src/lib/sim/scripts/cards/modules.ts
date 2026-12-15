@@ -123,6 +123,24 @@ import { DETERMINED_SENTRY } from "./determined-sentry";
 import { TIANNA_CROWNGUARD } from "./tianna-crownguard";
 import { DUNE_SURFER } from "./dune-surfer";
 import { DECREE_OF_RAGE } from "./decree-of-rage";
+import { JINX_LOOSE_CANNON } from "./jinx-loose-cannon";
+import { SUPER_MEGA_DEATH_ROCKET } from "./super-mega-death-rocket";
+import { DARIUS_HAND_OF_NOXUS } from "./darius-hand-of-noxus";
+import { NOXIAN_GUILLOTINE } from "./noxian-guillotine";
+import { ICATHIAN_RAIN } from "./icathian-rain";
+import { CEMETERY_ATTENDANT } from "./cemetery-attendant";
+import { FADING_MEMORIES } from "./fading-memories";
+import { FIGHT_OR_FLIGHT } from "./fight-or-flight";
+import { JINX_REBEL } from "./jinx-rebel";
+import { MISS_FORTUNE_BUCCANEER } from "./miss-fortune-buccaneer";
+import { POSSESSION } from "./possession";
+import { REBUKE } from "./rebuke";
+import { SCRAPHEAP } from "./scrapheap";
+import { SEAL_OF_DISCORD } from "./seal-of-discord";
+import { TEEMO_SCOUT } from "./teemo-scout";
+import { THE_SYREN } from "./the-syren";
+import { UNDERCOVER_AGENT } from "./undercover-agent";
+import { ZAUNITE_BOUNCER } from "./zaunite-bouncer";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -250,4 +268,22 @@ export const CARD_SCRIPT_MODULES = [
   TIANNA_CROWNGUARD,
   DUNE_SURFER,
   DECREE_OF_RAGE,
+  JINX_LOOSE_CANNON,
+  SUPER_MEGA_DEATH_ROCKET,
+  DARIUS_HAND_OF_NOXUS,
+  NOXIAN_GUILLOTINE,
+  ICATHIAN_RAIN,
+  CEMETERY_ATTENDANT,
+  FADING_MEMORIES,
+  FIGHT_OR_FLIGHT,
+  JINX_REBEL,
+  MISS_FORTUNE_BUCCANEER,
+  POSSESSION,
+  REBUKE,
+  SCRAPHEAP,
+  SEAL_OF_DISCORD,
+  TEEMO_SCOUT,
+  THE_SYREN,
+  UNDERCOVER_AGENT,
+  ZAUNITE_BOUNCER,
 ];

@@ -47,7 +47,7 @@ describe("toCardDefinition", () => {
   it("pays the Power of a single-domain unit with its domain", () => {
     const jinx = catalogCard("Jinx - Rebel");
     expect(jinx.powerCount).toBe(1);
-    expect(toCardDefinition(jinx)).toEqual({
+    expect(toCardDefinition(jinx, NO_OVERRIDES, {})).toEqual({
       id: "jinx-rebel",
       name: "Jinx - Rebel",
       type: "unit",
