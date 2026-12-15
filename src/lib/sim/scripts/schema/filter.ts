@@ -23,6 +23,8 @@ const filterFields = () => ({
   at: boundRefSchema.optional(),
   atLocationOf: boundRefSchema.optional(),
   zone: z.enum(FILTER_ZONES).optional(),
+  name: nameSchema.optional(),
+  defId: nameSchema.optional(),
   tags: z.array(nameSchema).min(1).optional(),
   domain: z.enum(DOMAINS).optional(),
   inCombat: z.boolean().optional(),
@@ -49,6 +51,9 @@ const filterFields = () => ({
   attached: z.boolean().optional(),
   conqueredThisTurn: z.boolean().optional(),
   playedFromHand: z.boolean().optional(),
+  playedFrom: z
+    .enum(["hand", "championZone", "facedown", "trash", "banishment", "mainDeck"])
+    .optional(),
   self: z.boolean().optional(),
   in: boundRefSchema.optional(),
   not: objectFilterSchema.optional(),

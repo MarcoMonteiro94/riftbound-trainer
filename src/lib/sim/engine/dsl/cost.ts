@@ -17,6 +17,7 @@ export interface CostExpr {
   /** Banish the source (:rb_banish:): "Banish this: …". */
   readonly banishSelf?: true;
   readonly killSelf?: true;
+  /** Disempower the source ("Disempower this/me"): it must be Empowered. */
   readonly disempowerSelf?: true;
   readonly spendXp?: number;
   /** Discard cards from hand. */

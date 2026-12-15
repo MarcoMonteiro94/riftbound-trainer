@@ -290,6 +290,9 @@ function abilityMatches(
     filter.role !== undefined ||
     filter.conqueredThisTurn !== undefined ||
     filter.playedFromHand !== undefined ||
+    filter.playedFrom !== undefined ||
+    filter.name !== undefined ||
+    filter.defId !== undefined ||
     filter.self === true ||
     filter.owner !== undefined ||
     filter.sameName === true
@@ -353,6 +356,8 @@ export function matchesFilter(
         ? [filter.type]
         : filter.type;
   if (types !== null && !types.includes(def.type)) return false;
+  if (filter.name !== undefined && def.name !== filter.name) return false;
+  if (filter.defId !== undefined && instance.defId !== filter.defId) return false;
   if (filter.zone !== undefined) {
     if (!inZone(where, filter.zone)) return false;
   } else if (!options.anyZone && filter.type === undefined && filter.anyOf !== undefined) {
@@ -490,6 +495,10 @@ export function matchesFilter(
     const origin = playOriginOf(state, objectId);
     if (origin === null) return false;
     if ((origin === "hand") !== filter.playedFromHand) return false;
+  }
+  if (filter.playedFrom !== undefined) {
+    const origin = playOriginOf(state, objectId);
+    if (origin === null || origin !== filter.playedFrom) return false;
   }
   // Printed, granted and removed keywords (801.3, layer 3).
   if (
@@ -732,6 +741,13 @@ export function evaluateCondition(
     }
     case "sourceEmpowered":
       return ctx.source !== null && state.cards[ctx.source]?.empowered === true;
+    case "boundEmpowered": {
+      const value = bound(ctx, condition);
+      if (typeof value === "number") {
+        throw new InternalEngineError(`"${condition.bound}" is a number, not a set of objects`);
+      }
+      return value.some((id) => state.cards[id]?.empowered === true);
+    }
     case "sourceBuffed":
       return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;
     case "unitDiedThisTurn": {

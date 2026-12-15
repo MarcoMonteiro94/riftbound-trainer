@@ -532,20 +532,26 @@ export function costEffectsFor(
       : undefined;
   if (item.kind !== "card" && scope === undefined) return [];
   const matchesScope = (effect: ContinuousEffect): boolean => {
-    if (effect.onlyCards === undefined) return true;
-    if (state === undefined || defs === undefined || item.sourceId === undefined) return false;
-    return matchesFilter(
-      state,
-      item.sourceId,
+    const filters = [
       effect.onlyCards,
-      {
-        defs,
-        rules: { effectProviders: providers },
-        source: effect.sourceId,
-        controller: item.controller,
-        bindings: {},
-      },
-      { anyZone: true },
+      effect.op.kind === "modifyCost" ? effect.op.onlyCards : undefined,
+    ].filter((filter): filter is NonNullable<typeof filter> => filter !== undefined);
+    if (filters.length === 0) return true;
+    if (state === undefined || defs === undefined || item.sourceId === undefined) return false;
+    return filters.every((filter) =>
+      matchesFilter(
+        state,
+        item.sourceId!,
+        filter,
+        {
+          defs,
+          rules: { effectProviders: providers },
+          source: effect.sourceId,
+          controller: item.controller,
+          bindings: {},
+        },
+        { anyZone: true },
+      ),
     );
   };
   return effects

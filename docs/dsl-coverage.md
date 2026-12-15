@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 287             | 287           |
-| gear        | 107   | 81              | 81            |
-| spell       | 233   | 139             | 139           |
+| unit        | 468   | 289             | 289           |
+| gear        | 107   | 82              | 82            |
+| spell       | 233   | 141             | 141           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 34              | 34            |
-| legend      | 49    | 27              | 27            |
+| legend      | 49    | 28              | 28            |
 
 ## Registered steps
 
@@ -438,7 +438,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Gust Monk                            | unit        | —                                       | —                    | No     | —          |
 | Gustwalker                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
 | Gutter Palace                        | gear        | —                                       | —                    | No     | —          |
-| Guttural Roar                        | spell       | Action                                  | —                    | No     | —          |
+| Guttural Roar                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Hall of Legends                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Hallowed Tomb                        | battlefield | —                                       | —                    | No     | —          |
 | Hand Hammer                          | gear        | Equip                                   | —                    | Yes    | Pass       |
@@ -456,7 +456,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Heroic Charge                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Hexdrinker                           | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Hextech Anomaly                      | gear        | —                                       | —                    | No     | —          |
-| Hextech Disc                         | gear        | Empower                                 | —                    | No     | —          |
+| Hextech Disc                         | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Hextech Formula                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Hextech Gauntlets                    | gear        | Equip                                   | —                    | No     | —          |
 | Hextech Ray                          | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -598,7 +598,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Megatusk                             | unit        | —                                       | —                    | Yes    | Pass       |
 | Mel - Defiant Soul                   | unit        | Empower                                 | —                    | Yes    | Pass       |
 | Mel - Newly Awakened                 | unit        | Empower, Empowered                      | —                    | No     | —          |
-| Mel - Soul's Reflection              | legend      | —                                       | —                    | No     | —          |
+| Mel - Soul's Reflection              | legend      | —                                       | —                    | Yes    | Pass       |
 | Mesmerize                            | spell       | Reaction                                | —                    | No     | —          |
 | Minah Swiftfoot                      | unit        | —                                       | —                    | No     | —          |
 | Mind Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
@@ -720,7 +720,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ravenborn Tome                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Reaver's Row                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Rebuke                               | spell       | Action                                  | —                    | Yes    | Pass       |
-| Rebuttal                             | spell       | Reaction                                | —                    | No     | —          |
+| Rebuttal                             | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Reckoner's Arena                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Recruit // Buff                      | unit        | —                                       | —                    | No     | —          |
 | Recruit the Vanguard                 | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -875,7 +875,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Star Spring                          | battlefield | —                                       | —                    | No     | —          |
 | Star-Crossed                         | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Stare Down                           | spell       | —                                       | —                    | No     | —          |
-| Stargazer                            | unit        | —                                       | —                    | No     | —          |
+| Stargazer                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Starhound                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Startipped Peak                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Stealthy Pursuer                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -1034,7 +1034,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Zaunite Bouncer                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Zed - From the Shadows               | unit        | —                                       | —                    | No     | —          |
 | Zed - Master of Shadows              | legend      | —                                       | —                    | Yes    | Pass       |
-| Zed - Without a Sound                | unit        | —                                       | —                    | No     | —          |
+| Zed - Without a Sound                | unit        | —                                       | —                    | Yes    | Pass       |
 | Zenith Blade                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Zephyr Sage                          | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Zhonya's Hourglass                   | gear        | Hidden                                  | —                    | No     | —          |

@@ -204,6 +204,12 @@ export interface CostModifierFields {
    */
   readonly appliesTo?: "equip" | "activated" | "repeat";
   /**
+   * Limit the modifier to cards matching this filter ("spells with [Flow] you
+   * play from your trash"). Read against the card being played, like
+   * `ContinuousEffect.onlyCards` (a delayed or once window).
+   */
+  readonly onlyCards?: ObjectFilter;
+  /**
    * "The first friendly card of this kind played each turn": the modifier
    * applies only to a card matching `filter` when no card matching it was
    * finalized by the same player this turn yet.
