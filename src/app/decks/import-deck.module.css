@@ -186,6 +186,7 @@
 }
 
 .warnings,
+.unsupported,
 .issues {
   display: flex;
   flex-direction: column;
@@ -197,7 +198,8 @@
   overflow-wrap: anywhere;
 }
 
-.warnings {
+.warnings,
+.unsupported {
   color: var(--color-warn-text);
 }
 

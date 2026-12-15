@@ -29,19 +29,27 @@ describe("deckListToConfig", () => {
     );
   });
 
-  it("counts copies without scripts across the setup and leaves them without rules text", () => {
+  it("counts copies without full rules support across the setup", () => {
     // Annie's whole setup is scripted (#101 to #105).
     expect(deckListToConfig(annie, catalog).unscriptedCount).toBe(0);
-    // Garen's only card without a script is Vanguard Sergeant (3 copies).
+    // Garen's Vanguard Sergeant has no script, but it is a vanilla unit (no rules text).
     const garenDeck = STARTER_DECKS[1]!;
     const garen = {
       ...garenDeck,
       mainDeck: garenDeck.mainDeck.filter(({ name }) => name !== garenDeck.champion),
     };
     const { defs, unscriptedCount } = deckListToConfig(garen, catalog);
-    expect(unscriptedCount).toBe(3);
+    expect(unscriptedCount).toBe(0);
     expect(defs["vanguard-sergeant"]).toMatchObject({ name: "Vanguard Sergeant", type: "unit" });
     expect(defs["vanguard-sergeant"]?.keywords).toBeUndefined();
     expect(defs["vanguard-sergeant"]?.abilities).toBeUndefined();
+  });
+
+  it("reports a real card without a script and strips its keywords", () => {
+    const withAbandon = { ...annie, mainDeck: [...annie.mainDeck, { name: "Abandon", count: 2 }] };
+    const { defs, unscriptedCount } = deckListToConfig(withAbandon, catalog);
+    expect(unscriptedCount).toBe(2);
+    expect(defs["abandon"]).toMatchObject({ name: "Abandon", type: "spell" });
+    expect(defs["abandon"]?.keywords).toBeUndefined();
   });
 });

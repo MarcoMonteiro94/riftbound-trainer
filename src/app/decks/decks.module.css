@@ -102,15 +102,25 @@
   line-height: var(--leading-small);
 }
 
-.legal,
-.draft {
+.badges {
   grid-column: 2;
   grid-row: 1;
   align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.legal,
+.draft,
+.supported,
+.unsupported {
   padding: 2px var(--space-2);
   border-radius: var(--radius-full);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
+  white-space: nowrap;
 }
 
 .legal {
@@ -119,6 +129,16 @@
 }
 
 .draft {
+  background-color: var(--color-warn-bg);
+  color: var(--color-warn-text);
+}
+
+.supported {
+  background-color: var(--color-fill-2);
+  color: var(--color-text-muted);
+}
+
+.unsupported {
   background-color: var(--color-warn-bg);
   color: var(--color-warn-text);
 }

@@ -4,12 +4,14 @@
  *
  * Query: `q` (words, all must match name or rules text), `domain` (comma list,
  * a card matches any of them), `type`, `cost` (comma list of printed Energy
- * costs; 7 means 7 or more), `keyword`, `set`. Invalid values are ignored.
+ * costs; 7 means 7 or more), `keyword`, `set`, `playable` (`1`: only cards the
+ * trainer has full rules support for). Invalid values are ignored.
  */
 
 import { CARD_TYPES, DOMAINS, type CardType, type Domain } from "@/lib/sim/engine";
 import type { CatalogCard } from "./catalog-schema";
 import { rulesLineToPlain } from "./rules-text";
+import { cardRulesSupport } from "./rules-support";
 
 export const MAX_COST_FILTER = 7;
 
@@ -20,6 +22,7 @@ export interface CatalogFilters {
   readonly costs: readonly number[];
   readonly keyword: string | null;
   readonly set: string | null;
+  readonly playable: boolean;
 }
 
 export const EMPTY_FILTERS: CatalogFilters = {
@@ -29,6 +32,7 @@ export const EMPTY_FILTERS: CatalogFilters = {
   costs: [],
   keyword: null,
   set: null,
+  playable: false,
 };
 
 interface ParamsReader {
@@ -56,6 +60,7 @@ export function parseCatalogFilters(params: ParamsReader): CatalogFilters {
     costs,
     keyword: params.get("keyword") || null,
     set: params.get("set") || null,
+    playable: params.get("playable") === "1",
   };
 }
 
@@ -67,6 +72,7 @@ export function catalogFiltersToParams(filters: CatalogFilters): URLSearchParams
   if (filters.costs.length) params.set("cost", filters.costs.join(","));
   if (filters.keyword) params.set("keyword", filters.keyword);
   if (filters.set) params.set("set", filters.set);
+  if (filters.playable) params.set("playable", "1");
   return params;
 }
 
@@ -81,7 +87,8 @@ export function activeFilterCount(filters: CatalogFilters): number {
     filters.costs.length +
     (filters.type ? 1 : 0) +
     (filters.keyword ? 1 : 0) +
-    (filters.set ? 1 : 0)
+    (filters.set ? 1 : 0) +
+    (filters.playable ? 1 : 0)
   );
 }
 
@@ -115,6 +122,7 @@ export function filterCatalog(
       return false;
     }
     if (filters.set && !card.prints.some((p) => p.set === filters.set)) return false;
+    if (filters.playable && !cardRulesSupport(card)) return false;
     if (words.length) {
       const text = haystack(card);
       if (!words.every((w) => text.includes(w))) return false;

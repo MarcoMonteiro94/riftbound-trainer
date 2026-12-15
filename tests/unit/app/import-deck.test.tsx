@@ -94,6 +94,23 @@ describe("ImportDeck", () => {
     expect(sent.list.legend).toBe(annie.legend);
   });
 
+  it("lists unsupported cards in the preview without blocking a draft save", async () => {
+    render(<ImportDeck catalog={getCardCatalog()} />);
+    const lines = formatDeckText(annie).split("\n");
+    const at = lines.indexOf("Main Deck:") + 1;
+    lines.splice(at, 0, "1 Abandon");
+    paste(lines.join("\n"));
+    expect(byId("import-status").textContent).toBe("Legal deck");
+    expect(byId("import-unsupported").textContent).toContain("Abandon");
+    expect(byId("import-unsupported-summary").textContent).toContain("no rules script");
+    expect(byId("import-warnings")).toBeNull();
+
+    createDeckAction.mockResolvedValue({ ok: true, value: { deck: { id: "abc" }, issues: [] } });
+    nameDeck("Mine");
+    await click(button("Save deck"));
+    expect(push).toHaveBeenCalledWith("/decks/abc?saved=1");
+  });
+
   it("shows the legality issues of an incomplete list and saves it as a draft", () => {
     render(<ImportDeck catalog={getCardCatalog()} />);
     paste(`Legend:\n1 ${annie.legend}\n\nChampion:\n1 ${annie.champion}\n`);

@@ -87,6 +87,13 @@ function ActiveFilters({ filters }: { readonly filters: CatalogFilters }) {
       </li>,
     );
   }
+  if (filters.playable) {
+    chips.push(
+      <li key="playable" className={styles.activeChip}>
+        Playable in trainer
+      </li>,
+    );
+  }
   if (chips.length === 0) return null;
   return (
     <ul className={styles.activeList} aria-label="Active filters" data-testid="active-filters">
@@ -155,6 +162,7 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
       costs: [],
       keyword: null,
       set: null,
+      playable: false,
     });
   }
 
@@ -307,6 +315,20 @@ export function CatalogBrowser({ cards }: { cards: readonly CatalogCard[] }) {
                     {capitalize(d)}
                   </button>
                 ))}
+              </div>
+            </fieldset>
+
+            <fieldset className={styles.group}>
+              <legend className={styles.label}>Rules support</legend>
+              <div className={styles.toggles}>
+                <button
+                  type="button"
+                  className={styles.toggle}
+                  aria-pressed={filters.playable}
+                  onClick={() => commit({ ...latest.current, playable: !latest.current.playable })}
+                >
+                  Playable in trainer
+                </button>
               </div>
             </fieldset>
 

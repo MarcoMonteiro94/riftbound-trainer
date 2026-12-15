@@ -24,6 +24,18 @@ describe("previewDeckImport", () => {
     expect(sorted(preview.list.runes)).toEqual(sorted(annie.runes));
     expect(preview.list.battlefields).toEqual(annie.battlefields);
     expect(preview.counts).toEqual({ main: 41, runes: 12, battlefields: 3 });
+    expect(preview.unsupported).toEqual([]);
+  });
+
+  it("lists cards without a rules script but keeps the list importable", () => {
+    const lines = formatDeckText(annie).split("\n");
+    const at = lines.indexOf("Main Deck:") + 1;
+    lines.splice(at, 0, "2 Abandon");
+    const preview = previewDeckImport(lines.join("\n"));
+    expect(preview.unsupported).toEqual([{ name: "Abandon", count: 2 }]);
+    expect(preview.ready).toBe(true);
+    expect(preview.issues).toEqual([]);
+    expect(preview.warnings).toEqual([]);
   });
 
   it("keeps a bad line as a warning with its number and imports the rest", () => {

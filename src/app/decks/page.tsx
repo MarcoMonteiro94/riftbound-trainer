@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { DeckSummary } from "@/lib/db/decks";
+import type { DeckListItem } from "./deck-handlers";
 import { listDecksAction } from "./actions";
 import { LocalDeckList } from "./local-deck-list";
 import { PersistenceNotice } from "./persistence-notice";
@@ -14,7 +14,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZ
 
 /** `/decks`: the saved decks, newest first, each marked Legal or Draft. */
 export default async function DecksPage() {
-  let decks: DeckSummary[] | null = null;
+  let decks: DeckListItem[] | null = null;
   try {
     const result = await listDecksAction();
     decks = result.ok ? result.value : null;
@@ -51,11 +51,19 @@ export default async function DecksPage() {
                   {deck.legend} · {deck.champion}
                 </span>
                 <span className={styles.meta}>Updated {dateFormat.format(deck.updatedAt)}</span>
-                <span
-                  className={deck.isLegal ? styles.legal : styles.draft}
-                  data-testid="deck-status"
-                >
-                  {deck.isLegal ? "Legal" : "Draft"}
+                <span className={styles.badges}>
+                  <span
+                    className={deck.isLegal ? styles.legal : styles.draft}
+                    data-testid="deck-status"
+                  >
+                    {deck.isLegal ? "Legal" : "Draft"}
+                  </span>
+                  <span
+                    className={deck.unsupportedCount > 0 ? styles.unsupported : styles.supported}
+                    data-testid="deck-support"
+                  >
+                    {deck.unsupportedCount > 0 ? "No full support" : "Full support"}
+                  </span>
                 </span>
               </Link>
             </li>

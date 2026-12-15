@@ -9,6 +9,7 @@ import {
   addBlockReason,
   addCard,
   averageEnergyCost,
+  cardRulesSupport,
   BATTLEFIELD_COUNT,
   candidatesFor,
   catalogDomains,
@@ -27,6 +28,7 @@ import {
   RUNE_COUNT,
   setChampion,
   setLegend,
+  unsupportedCardCount,
   validateDeck,
   EMPTY_FILTERS,
   type CatalogCard,
@@ -89,7 +91,10 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   const [save, setSave] = useState<SaveState>(
     justCreated ? { kind: "saved", local: isLocalDeckId(initial?.id ?? "") } : { kind: "idle" },
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    readonly kind: "error" | "warning";
+    readonly message: string;
+  } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -110,6 +115,10 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   const curveMax = Math.max(1, ...curve);
   const average = useMemo(() => averageEnergyCost(list, catalog), [list, catalog]);
   const breakdown = useMemo(() => deckBreakdown(list, catalog), [list, catalog]);
+  const unsupportedMain = useMemo(
+    () => unsupportedCardCount(list, catalog, "main"),
+    [list, catalog],
+  );
   const ready = legend !== undefined && list.champion !== "";
   const issues = useMemo(() => (ready ? validateDeck(list, catalog) : []), [ready, list, catalog]);
   const legal = ready && issues.length === 0;
@@ -140,16 +149,26 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
   function add(card: CatalogCard, target: DeckSlotKind) {
     const reason = addBlockReason(list, card, target, catalog);
     if (reason !== null) {
-      setNotice(reason);
+      setNotice({ kind: "error", message: reason });
       return;
     }
     edit(addCard(list, card, target, catalog));
+    if (!cardRulesSupport(card)) {
+      setNotice({
+        kind: "warning",
+        message: `${card.name} has no rules script yet: it will play without rules text.`,
+      });
+    }
   }
 
   function addByName(cardName: string, target: DeckSlotKind) {
     const card = catalog.find((entry) => entry.name === cardName);
     if (card) add(card, target);
-    else setNotice(`${cardName} is missing from the catalog. Remove it from the deck.`);
+    else
+      setNotice({
+        kind: "error",
+        message: `${cardName} is missing from the catalog. Remove it from the deck.`,
+      });
   }
 
   function resetFilters(next: DeckSlotKind) {
@@ -360,8 +379,9 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
             role="status"
             className={notice ? styles.notice : styles.noticeEmpty}
             data-testid="deck-notice"
+            data-tone={notice?.kind}
           >
-            {notice}
+            {notice?.message}
           </p>
           {save.kind === "unavailable" ? (
             <>
@@ -716,6 +736,17 @@ export function DeckEditor({ initial, catalog, justCreated = false }: DeckEditor
               <SlotCard label="Legend" card={legendCard} empty="No Legend selected" />
               <SlotCard label="Chosen Champion" card={championCard} empty="No Chosen Champion" />
             </section>
+
+            <p
+              className={unsupportedMain > 0 ? styles.supportWarning : styles.supportOk}
+              data-testid="support-summary"
+              data-unsupported={unsupportedMain}
+              role="status"
+            >
+              {unsupportedMain > 0
+                ? `${unsupportedMain} of ${MIN_MAIN_DECK_SIZE} cards lack full rules support`
+                : "Full rules support"}
+            </p>
 
             <section
               className={styles.panelCard}

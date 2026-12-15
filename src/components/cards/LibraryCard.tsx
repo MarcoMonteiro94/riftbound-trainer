@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { setLabel, type CatalogCard } from "@/lib/sim/cards";
+import { cardRulesSupport, setLabel, type CatalogCard } from "@/lib/sim/cards";
 import { CardImage } from "./CardImage";
 import { useCardPreview } from "./CardPreview";
 import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
@@ -35,6 +35,7 @@ export function LibraryCard({ card }: LibraryCardProps) {
     .filter(Boolean)
     .join(" ");
   const sets = [...new Set(card.prints.map((p) => setLabel(p.set)))];
+  const ready = cardRulesSupport(card);
   const { bind, portal } = useCardPreview(
     {
       name: card.name,
@@ -55,6 +56,7 @@ export function LibraryCard({ card }: LibraryCardProps) {
       data-card-type={card.type}
       data-card-domains={card.domains.join(" ")}
       data-card-cost={card.energyCost ?? ""}
+      data-rules-support={ready ? "ready" : "none"}
     >
       <button
         type="button"
@@ -132,6 +134,13 @@ export function LibraryCard({ card }: LibraryCardProps) {
             )}
           </div>
         )}
+        <span
+          className={styles.support}
+          data-testid="rules-support"
+          data-support={ready ? "ready" : "none"}
+        >
+          {ready ? "Trainer-ready" : "No rules script"}
+        </span>
       </div>
     </article>
   );

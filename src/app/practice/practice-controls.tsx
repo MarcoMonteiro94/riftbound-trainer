@@ -263,10 +263,10 @@ export function PracticeControls({
                   </p>
                 )}
                 {count > 0 && (
-                  <p className={styles.warning} id={warningId}>
+                  <p className={styles.warning} id={warningId} data-testid="deck-support-warning">
                     {count === 1
-                      ? "1 card without a script plays without rules text."
-                      : `${count} cards without scripts play without rules text.`}
+                      ? "1 card has no rules script and will play without rules text."
+                      : `${count} cards have no rules scripts and will play without rules text.`}
                   </p>
                 )}
               </div>

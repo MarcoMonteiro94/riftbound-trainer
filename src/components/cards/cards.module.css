@@ -109,6 +109,25 @@
   line-height: var(--leading-small);
 }
 
+.support {
+  align-self: flex-start;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.support[data-support="none"] {
+  border-color: transparent;
+  background-color: var(--color-warn-bg);
+  color: var(--color-warn-text);
+}
+
 .might {
   font-family: var(--font-display);
   color: var(--color-text);
