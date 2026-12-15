@@ -540,7 +540,10 @@
    controls collapse behind "Setup", after Chain and Decision (#272). */
 @media (max-width: 899.98px) {
   .table[data-playing="true"] {
-    padding-bottom: calc(var(--chain-dock) + 170px + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      var(--chain-dock) + var(--hand-dock-height, 170px) + var(--space-4) +
+        env(safe-area-inset-bottom)
+    );
   }
 
   .table[data-playing="true"][data-decision="pending"] {

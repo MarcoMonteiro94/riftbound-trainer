@@ -66,11 +66,11 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     const scope = root.closest('[data-testid="match-table"]') ?? root.ownerDocument;
     const hand = scope.querySelector<HTMLElement>('[data-area="hand"]');
     if (!hand) return;
+    const holder = root.closest<HTMLElement>('[data-testid="match-table"]');
     const update = () => {
-      root.style.setProperty(
-        "--hand-dock-height",
-        `${Math.round(hand.getBoundingClientRect().height)}px`,
-      );
+      const value = `${Math.round(hand.getBoundingClientRect().height)}px`;
+      root.style.setProperty("--hand-dock-height", value);
+      holder?.style.setProperty("--hand-dock-height", value);
     };
     update();
     if (typeof ResizeObserver === "undefined") return;
@@ -240,12 +240,20 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
       ].find((card) => card.id === detailId) ?? null)
     : null;
   const detailReason = detailId ? reason(detailId) : null;
+  const locationName = (location: PlayLocation | Location): string => {
+    if (location.kind === "base") return location.seat === me ? "Your Base" : "Opponent's Base";
+    return (
+      table.battlefields.find((battlefield) => battlefield.id === String(location.id))?.name ??
+      "Battlefield"
+    );
+  };
   const cardName = selected ? defs[view.cards[cardInstanceId(selected)]!.defId]?.name : null;
   const noLocation =
     selected !== null && playIntentFor(intents, cardInstanceId(selected)) !== undefined;
   const onlyLocation = selected ? legalLocationsFor(intents, cardInstanceId(selected)) : [];
   // Choosing runes: Confirm plays where it can only be played; otherwise tap a destination.
   const canConfirm = noLocation || onlyLocation.length === 1;
+  const showDestinations = selected !== null && !noLocation && !canConfirm;
   return (
     <PlayContext.Provider
       value={{
@@ -303,6 +311,23 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
                           ? `Play ${cardName}?`
                           : `${cardName}: choose a highlighted location to play.`}
                     </p>
+                    {showDestinations ? (
+                      <div className={styles.destinationRow}>
+                        {onlyLocation.map((location) => (
+                          <button
+                            key={
+                              location.kind === "base"
+                                ? `base-${location.seat}`
+                                : `battlefield-${location.id}`
+                            }
+                            type="button"
+                            onClick={() => play(location)}
+                          >
+                            Play at {locationName(location)}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className={styles.promptActions}>
                       {(chosen ? canConfirm : noLocation) ? (
                         <button
@@ -332,6 +357,23 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
                         ? "These units can't move to the same place. Deselect one."
                         : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a highlighted destination or another ready unit.`}
                     </p>
+                    {destinations.length > 0 ? (
+                      <div className={styles.destinationRow}>
+                        {destinations.map((destination) => (
+                          <button
+                            key={
+                              destination.kind === "base"
+                                ? `base-${destination.seat}`
+                                : `battlefield-${destination.id}`
+                            }
+                            type="button"
+                            onClick={() => moveInteraction.moveTo(destination)}
+                          >
+                            Move to {locationName(destination)}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className={styles.promptActions}>
                       <button type="button" onClick={cancelMove}>
                         Cancel

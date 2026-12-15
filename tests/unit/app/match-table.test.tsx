@@ -128,7 +128,9 @@ describe("always-in-view actions (#272)", () => {
 
   it("renders the play prompt inside the action bar", () => {
     renderTable({ kind: "scenario", id: "main-three-runes" }, "Scenario main-three-runes");
-    const card = container.querySelector<HTMLButtonElement>('button[aria-label^="Select a-unit-2"]')!;
+    const card = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Select a-unit-2"]',
+    )!;
     act(() => card.click());
     const bar = container.querySelector('[data-testid="play-action"]');
     expect(bar?.querySelector('[role="status"]')?.textContent).toBe(

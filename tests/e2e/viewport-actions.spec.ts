@@ -38,6 +38,9 @@ test("desktop and mobile: the prompt, destination text and actions stay in the v
   await withinViewport(page, bar.getByRole("status"));
   await withinViewport(page, bar.getByRole("button", { name: "Choose runes" }));
   await withinViewport(page, bar.getByRole("button", { name: "Cancel" }));
+  for (const button of await bar.getByRole("button").all()) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
 
   await bar.getByRole("button", { name: "Choose runes" }).click();
   await expect(bar.getByRole("status")).toContainText("the chosen runes cover the cost.");
@@ -94,6 +97,7 @@ test("mobile: the Chain action and hand are in the first screen and Setup is col
 
   const toggle = page.getByTestId("setup-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole("region", { name: "Practice" })).toBeHidden();
   const chain = await page.getByRole("region", { name: "Chain", exact: true }).boundingBox();
   const decision = await page.getByTestId("decision").boundingBox();
@@ -129,7 +133,7 @@ test("mobile: play, move and finish the turn with one scroll and 44px targets", 
   await expect(table(page)).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-  // One scroll brings the battlefields and Base between the header and the hand.
+  // One scroll brings the Base between the header and the hand.
   await page.evaluate(() => {
     (window as unknown as { __wheels: number }).__wheels = 0;
     window.addEventListener(
@@ -140,8 +144,8 @@ test("mobile: play, move and finish the turn with one scroll and 44px targets", 
       { passive: true },
     );
   });
-  await page.mouse.wheel(0, 700);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await page.mouse.wheel(0, 1000);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(800);
 
   const base = page.getByRole("region", { name: "Your Base" });
   await withinViewport(page, base);
@@ -156,9 +160,10 @@ test("mobile: play, move and finish the turn with one scroll and 44px targets", 
   await withinViewport(page, unit);
   await unit.click();
   await withinViewport(page, actionBar(page));
-  const moveHere = page.getByRole("button", { name: "Move here: a-bf-2" });
-  await withinViewport(page, moveHere);
-  await moveHere.click();
+  const moveTo = actionBar(page).getByRole("button", { name: "Move to a-bf-2" });
+  await withinViewport(page, moveTo);
+  expect((await moveTo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await moveTo.click();
 
   // The chain primary action is always reachable; finish the turn from it.
   await withinViewport(page, chainAction(page));
