@@ -441,7 +441,14 @@ export const buffProvider: EffectProvider = (state) => {
 function exhaustOrReady(exhausted: boolean): StepHandler<ExhaustStep | ReadyStep> {
   return {
     run: (draft, step, env) => {
-      const changed = boardObjects(draft as GameState, step.target, env).filter(
+      // Legends live in the Legend Zone, outside `isOnBoard`; they can be exhausted/readied too.
+      const state = draft as GameState;
+      const targets = referencedObjects(state, step.target, env).filter((id) => {
+        if (onBoard(state, id)) return true;
+        const where = locateCard(state, id);
+        return where?.zone === "legendZone";
+      });
+      const changed = targets.filter(
         (id) =>
           draft.cards[id]!.exhausted !== exhausted &&
           (exhausted ||

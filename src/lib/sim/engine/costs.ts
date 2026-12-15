@@ -30,12 +30,15 @@
  */
 
 import type { Draft } from "immer";
+import { markCleanup } from "./cleanup";
 import { killUnits, isOnBoard } from "./damage";
+import { InternalEngineError } from "./errors";
 import type { CostDiscount, CostModifierFields, PoolCostExpr } from "./dsl/effect-ops";
 import type { CostExpr } from "./dsl/cost";
 import type { FixedAmount } from "./dsl/amount";
 import { evaluateAmount, matchesFilter, type EvalContext } from "./dsl/evaluate";
 import type { CostPayer, ExecutorFrame, StepEnv } from "./dsl/interpreter";
+import { locateCard } from "./zones";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EngineRules } from "./chain";
 import type { CostHook } from "./finalize";
@@ -599,6 +602,43 @@ export function withKillSelfCosts(base: CostPayer, canDie: CanDie = ON_BOARD_CAN
           { cause: "instruction", attributedTo: source, rules: env.ctx.rules },
           env.ctx.events,
         );
+      }
+      return base.pay(draft, rest(cost), payer, env);
+    },
+    ...(base.maxAny ? { maxAny: base.maxAny.bind(base) } : {}),
+  });
+}
+
+/**
+ * `base` that also pays "exhaust this" (`exhaustSelf`, 135.2.e.2, 203.1):
+ * the source must be ready on the board (or a legend in the Legend Zone, or a
+ * rune in a Base), and is exhausted. The rest of the cost goes to `base`.
+ */
+export function withExhaustSelfCosts(base: CostPayer): CostPayer {
+  const rest = (cost: CostExpr): CostExpr =>
+    Object.fromEntries(Object.entries(cost).filter(([key]) => key !== "exhaustSelf")) as CostExpr;
+  const exhaustable = (state: GameState, env: StepEnv): boolean => {
+    const source = env.frame.source;
+    if (source === null || !Object.hasOwn(state.cards, source)) return false;
+    const where = locateCard(state, source);
+    const zone = where?.zone;
+    return (
+      (zone === "base" || zone === "battlefield" || zone === "legendZone") &&
+      state.cards[source]!.exhausted !== true
+    );
+  };
+  return Object.freeze<CostPayer>({
+    canPay: (state, cost, payer, env) =>
+      (!cost.exhaustSelf || exhaustable(state, env)) && base.canPay(state, rest(cost), payer, env),
+    pay: (draft, cost, payer, env) => {
+      if (cost.exhaustSelf) {
+        const source = env.frame.source;
+        if (source === null || !exhaustable(draft as GameState, env)) {
+          throw new InternalEngineError("The object to exhaust is not ready on the board");
+        }
+        draft.cards[source]!.exhausted = true;
+        env.ctx.events.push({ kind: "exhausted", card: source, by: payer });
+        markCleanup(draft, "statusChange");
       }
       return base.pay(draft, rest(cost), payer, env);
     },

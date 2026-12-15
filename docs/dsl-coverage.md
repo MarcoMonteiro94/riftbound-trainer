@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 91              | 91            |
-| gear        | 107   | 14              | 14            |
-| spell       | 233   | 55              | 55            |
+| unit        | 468   | 95              | 95            |
+| gear        | 107   | 16              | 16            |
+| spell       | 233   | 56              | 56            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
-| legend      | 49    | 10              | 10            |
+| legend      | 49    | 11              | 11            |
 
 ## Registered steps
 
@@ -530,7 +530,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kinkou Lifeblade                     | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Kinkou Monk                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Kinkou Temple                        | battlefield | —                                       | —                    | No     | —          |
-| Kog'Maw - Caustic                    | unit        | Deathknell                              | —                    | No     | —          |
+| Kog'Maw - Caustic                    | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Kraken Hunter                        | unit        | Accelerate, Assault                     | —                    | No     | —          |
 | Lacerate                             | spell       | Flow                                    | —                    | No     | —          |
 | Last Breath                          | spell       | Action                                  | —                    | No     | —          |
@@ -655,7 +655,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Otterpus                             | unit        | —                                       | —                    | No     | —          |
 | Overt Operation                      | spell       | Action                                  | —                    | No     | —          |
 | Overzealous Fan                      | unit        | —                                       | —                    | No     | —          |
-| Pack of Wonders                      | gear        | —                                       | —                    | No     | —          |
+| Pack of Wonders                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Pakaa Cub                            | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Pakaa Protector                      | unit        | —                                       | —                    | No     | —          |
 | Party Favors                         | spell       | —                                       | —                    | No     | —          |
@@ -745,7 +745,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Revna the Lorekeeper                 | unit        | Ganking                                 | —                    | No     | —          |
 | Rhasa the Sunderer                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ribbon Dancer                        | unit        | —                                       | —                    | No     | —          |
-| Ride The Wind                        | spell       | Action                                  | —                    | No     | —          |
+| Ride The Wind                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Rift Herald                          | unit        | Deathknell                              | —                    | No     | —          |
 | Right of Conquest                    | spell       | —                                       | —                    | No     | —          |
 | Riposte                              | spell       | Reaction                                | —                    | No     | —          |
@@ -873,7 +873,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Stargazer                            | unit        | —                                       | —                    | No     | —          |
 | Starhound                            | unit        | —                                       | —                    | No     | —          |
 | Startipped Peak                      | battlefield | —                                       | —                    | No     | —          |
-| Stealthy Pursuer                     | unit        | —                                       | —                    | No     | —          |
+| Stealthy Pursuer                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Steel Paws                           | unit        | Deflect, Empower, Empowered             | —                    | No     | —          |
 | Stellacorn Herder                    | unit        | —                                       | —                    | No     | —          |
 | Sterak's Gage                        | gear        | Quick-Draw, Equip                       | —                    | No     | —          |
@@ -922,7 +922,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Thwonk!                              | spell       | Action, Repeat                          | —                    | No     | —          |
 | Tianna Crownguard                    | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Tibbers                              | unit        | —                                       | —                    | Yes    | Pass       |
-| Tideturner                           | unit        | Hidden                                  | —                    | No     | —          |
+| Tideturner                           | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Time Warp                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Tomb-Raider Barbara                  | unit        | —                                       | —                    | No     | —          |
 | Tools of Empire                      | gear        | Empower                                 | —                    | No     | —          |
@@ -933,7 +933,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Traveling Merchant                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Treasure Hoard                       | battlefield | —                                       | —                    | No     | —          |
 | Treasure Hunter                      | unit        | —                                       | —                    | No     | —          |
-| Treasure Trove                       | gear        | —                                       | —                    | No     | —          |
+| Treasure Trove                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Trevor Snoozebottom                  | unit        | Shield                                  | —                    | No     | —          |
 | Tricksy Tentacles                    | spell       | —                                       | —                    | No     | —          |
 | Trifarian Gloryseeker                | unit        | Legion                                  | —                    | Yes    | Pass       |
@@ -993,7 +993,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Void Seeker                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Volibear - Furious                   | unit        | Deflect 2                               | —                    | Yes    | Pass       |
 | Volibear - Imposing                  | unit        | Shield 3, Tank                          | —                    | No     | —          |
-| Volibear - Relentless Storm          | legend      | —                                       | —                    | No     | —          |
+| Volibear - Relentless Storm          | legend      | —                                       | —                    | Yes    | Pass       |
 | Voracious Gromp                      | unit        | Hunt 3                                  | —                    | No     | —          |
 | Wages of Pain                        | spell       | Hidden, Action                          | —                    | No     | —          |
 | Walking Roost                        | unit        | Deflect                                 | —                    | No     | —          |
@@ -1019,7 +1019,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Xin Zhao - Vigilant                  | unit        | Tank                                    | —                    | No     | —          |
 | Yasuo - Remorseful                   | unit        | —                                       | —                    | No     | —          |
 | Yasuo - Unforgiven                   | legend      | —                                       | —                    | Yes    | Pass       |
-| Yasuo - Windrider                    | unit        | Ganking                                 | —                    | No     | —          |
+| Yasuo - Windrider                    | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Yeti Brawler                         | unit        | —                                       | —                    | No     | —          |
 | Yone - Blademaster                   | unit        | Weaponmaster                            | —                    | No     | —          |
 | Yordle Explorer                      | unit        | —                                       | —                    | No     | —          |

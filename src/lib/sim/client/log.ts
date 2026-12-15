@@ -204,8 +204,17 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
     return { refs, refNames, card };
   };
 
+  // `leftBoard` underlies a kill, banishment or return that already has its own line.
+  const coveredByLeave = new Set<CardInstanceId>();
+  for (const event of events) {
+    if (event.kind === "unitKilled") coveredByLeave.add(event.unit);
+    else if (event.kind === "banished" || event.kind === "returnedToHand") {
+      coveredByLeave.add(event.card);
+    }
+  }
   const entries: LogEntry[] = [];
   for (const event of events) {
+    if (event.kind === "leftBoard" && coveredByLeave.has(event.card)) continue;
     if (event.kind === "turnStarted") turn = event.number;
     const { refs, refNames, card } = refsOf();
     const bf = (cardId: CardInstanceId) => card(cardId, "a Battlefield");
@@ -341,6 +350,11 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         text = name === "" ? "A token ceased to exist" : `${name} token ceased to exist`;
         break;
       }
+      case "leftBoard":
+        // The permanent's next zone logs the move itself; nothing extra to say.
+        minor = true;
+        text = `${card(event.card, "A card")} left the board`;
+        break;
       case "unitKilled": {
         seat = event.owner;
         // Refer to the trash card: the unit's board id is retired (124).

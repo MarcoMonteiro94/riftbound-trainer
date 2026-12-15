@@ -73,6 +73,8 @@ class Checker {
     for (const [key, child] of Object.entries(value)) {
       if (key === "bound" && typeof child === "string") {
         if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
+      } else if (key === "boundLocation" && typeof child === "string") {
+        if (!scope.has(child)) this.report(path, `"${child}" is used before it is bound`);
       } else {
         this.reads(scope, child, `${path}.${key}`);
       }
@@ -247,21 +249,28 @@ class Checker {
 
 /** The names an action defines: `bind`, and the `bindLethal` of a `deal` (#148). */
 function bindsOf(step: Step): (string | undefined)[] {
-  const { bind, bindLethal } = step as { bind?: unknown; bindLethal?: unknown };
-  return [bind, bindLethal].map((name) => (typeof name === "string" ? name : undefined));
+  const { bind, bindLethal, bindFrom } = step as {
+    bind?: unknown;
+    bindLethal?: unknown;
+    bindFrom?: unknown;
+  };
+  return [bind, bindLethal, bindFrom].map((name) => (typeof name === "string" ? name : undefined));
 }
 
 function withoutBind(step: Step): Record<string, unknown> {
   const {
     bind: _bind,
     bindLethal: _lethal,
+    bindFrom: _from,
     ...rest
   } = step as Step & {
     bind?: unknown;
     bindLethal?: unknown;
+    bindFrom?: unknown;
   };
   void _bind;
   void _lethal;
+  void _from;
   return rest;
 }
 

@@ -195,7 +195,7 @@ function payAddCost(
 ): void {
   const { cost } = act.ability;
   if (cost.exhaustSelf) exhaustSource(draft, act, reject);
-  if (cost.recycleSelf) frame.source = recycleSource(draft, act, defs);
+  if (cost.recycleSelf) frame.source = recycleSource(draft, act, defs, events);
   const fromPool = poolCost(cost);
   if (fromPool.energy > 0 || fromPool.power.length > 0) {
     const left = payCost(draft.runePools[seat] as RunePool, fromPool, act.def.domains);

@@ -204,6 +204,15 @@ export function describeAnswer(
 /*  chooseObjects, orderItems, distribute (#119)                    */
 /* ---------------------------------------------------------------- */
 
+/** A Move destination token (`"base"` or a battlefield id) in player words. */
+export function locationLabel(
+  option: string,
+  battlefields: readonly { readonly id: string; readonly name: string }[],
+): string {
+  if (option === "base") return "Base";
+  return battlefields.find((bf) => bf.id === option)?.name ?? "Battlefield";
+}
+
 export interface ObjectBounds {
   readonly min: number;
   readonly max: number;

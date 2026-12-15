@@ -411,6 +411,7 @@ describe("reducers mark a Cleanup (319)", () => {
     expect(events.map((event) => event.kind)).toEqual([
       "runeActivated",
       "cleanup",
+      "leftBoard",
       "unitKilled",
       "cleanup",
     ]);

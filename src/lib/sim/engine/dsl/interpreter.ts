@@ -29,6 +29,7 @@ import type {
   DecisionValue,
   GameEvent,
   GameState,
+  Location,
   PendingDecision,
   Seat,
 } from "../types";
@@ -94,6 +95,13 @@ export interface ExecutorFrame {
   readonly splits?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
   readonly paidAdditional?: readonly string[];
+  /** Locations bound by steps (`bindFrom`, `captureLocation`), for move destinations. */
+  readonly locations?: Readonly<Record<string, Location>>;
+  /** The source's Location when it triggered or left the board (`here` fallback). */
+  readonly sourceLocation?: Location;
+  /** The origin and destination of a `unitMoved` event that triggered the effect. */
+  readonly eventFrom?: Location;
+  readonly eventTo?: Location;
 }
 
 /** The minimum an action step looks like: a kind, and a name for its result. */
@@ -122,6 +130,8 @@ export type StepOutcome =
       readonly binds?: Readonly<Record<string, BoundValue>>;
       /** A division of an amount among objects (355.14.e), kept in `frame.splits[bind]`. */
       readonly split?: Readonly<Record<string, number>>;
+      /** Locations a step binds (`bindFrom` of a move). */
+      readonly locations?: Readonly<Record<string, Location>>;
       /**
        * New targets for the effect's `choose`/`split` steps (820.2: a [Repeat]
        * makes its choices again): they replace `frame.targets`, and what was
@@ -266,6 +276,10 @@ export interface ExecutorRun {
     invalid?: string[];
     splits?: Record<string, Record<string, number>>;
     paidAdditional?: string[];
+    locations?: Record<string, Location>;
+    sourceLocation?: Location;
+    eventFrom?: Location;
+    eventTo?: Location;
   };
   /** The effect's steps, as one `sequence`. */
   program: Step;
@@ -277,6 +291,10 @@ export interface ExecutorRun {
 
 const pathSchema = z.array(z.union([z.string(), z.number().int().nonnegative()]));
 const idsSchema = z.array(z.string());
+const locationSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("base"), seat: z.enum(["p1", "p2"]) }),
+  z.object({ kind: z.literal("battlefield"), id: z.string() }),
+]);
 const runSchema = z.object({
   frame: z.object({
     source: z.string().nullable(),
@@ -288,6 +306,10 @@ const runSchema = z.object({
     invalid: z.array(z.string()).optional(),
     splits: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
     paidAdditional: z.array(z.string()).optional(),
+    locations: z.record(z.string(), locationSchema).optional(),
+    sourceLocation: locationSchema.optional(),
+    eventFrom: locationSchema.optional(),
+    eventTo: locationSchema.optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
   stack: z.array(
@@ -343,6 +365,7 @@ function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
       // Targets are read like bindings; a step's own binding wins.
       bindings: { ...frame.targets, ...frame.bindings },
       ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
+      ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
     },
     ctx,
   };
@@ -435,6 +458,9 @@ function settle(
   }
   for (const [name, value] of Object.entries(outcome.binds ?? {})) {
     run.frame.bindings[name] = copyValue(value);
+  }
+  if (outcome.locations !== undefined) {
+    run.frame.locations = { ...run.frame.locations, ...outcome.locations };
   }
   if (step.bind !== undefined) {
     // An impossible or partial step still binds what it did (359.3.e.11).

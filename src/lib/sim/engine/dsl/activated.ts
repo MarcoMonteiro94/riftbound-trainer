@@ -309,8 +309,9 @@ export function recycleSource(
   draft: Draft<GameState>,
   act: Activation,
   defs: Readonly<Record<string, CardDefinition>>,
+  events?: GameEvent[],
 ): CardInstanceId {
-  const [id] = recycleInOrder(draft, act.source.owner, [act.source.id], defs);
+  const [id] = recycleInOrder(draft, act.source.owner, [act.source.id], defs, events);
   markCleanup(draft, "boardChange");
   return id!;
 }
@@ -503,16 +504,18 @@ function activateWithAnswers(
               candidate.abilityId === ability.id,
           )!;
         if (baseCost.exhaustSelf) exhaustSource(d, act, reject);
+        const recycleEvents: GameEvent[] = [];
         if (baseCost.recycleSelf) {
           // The effect reads the source where it went (an Add [C] its domain).
           const frame = item().frame!;
-          frame.source = recycleSource(d, act, defs);
+          frame.source = recycleSource(d, act, defs, recycleEvents);
         }
         const added = activatePayWith(d, seat, intent.payWith ?? [], timing, {
           defs,
           rules,
           reject,
         });
+        added.push(...recycleEvents);
         if (baseCost.discard) added.push(...payCostDiscards(d, item(), seat));
         const others = otherCost(baseCost);
         if (Object.keys(others).length > 0) {

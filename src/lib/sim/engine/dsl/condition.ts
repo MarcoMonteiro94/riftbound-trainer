@@ -41,4 +41,9 @@ export type Condition =
    * "If you paid the additional cost" (356.2): the play paid the additional
    * cost `id`, or any of them when `id` is absent.
    */
-  | { readonly kind: "paidAdditional"; readonly id?: string };
+  | { readonly kind: "paidAdditional"; readonly id?: string }
+  /**
+   * How many times the source itself Moved this turn ("the third time I move
+   * in a turn"); 0 for a source that is not a card.
+   */
+  | { readonly kind: "movedTimesThisTurn"; readonly compare: NumberComparison };

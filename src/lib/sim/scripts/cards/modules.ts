@@ -176,6 +176,14 @@ import { VIKTOR_HERALD_OF_THE_ARCANE } from "./viktor-herald-of-the-arcane";
 import { WHITEFLAME_PROTECTOR } from "./whiteflame-protector";
 import { RAGING_FIREBRAND } from "./raging-firebrand";
 import { RAVENBORN_TOME } from "./ravenborn-tome";
+import { VOLIBEAR_RELENTLESS_STORM } from "./volibear-relentless-storm";
+import { PACK_OF_WONDERS } from "./pack-of-wonders";
+import { KOG_MAW_CAUSTIC } from "./kog-maw-caustic";
+import { RIDE_THE_WIND } from "./ride-the-wind";
+import { STEALTHY_PURSUER } from "./stealthy-pursuer";
+import { TIDETURNER } from "./tideturner";
+import { TREASURE_TROVE } from "./treasure-trove";
+import { YASUO_WINDRIDER } from "./yasuo-windrider";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -355,4 +363,12 @@ export const CARD_SCRIPT_MODULES = [
   TIME_WARP,
   UNCHECKED_POWER,
   WATCHFUL_SENTRY,
+  VOLIBEAR_RELENTLESS_STORM,
+  PACK_OF_WONDERS,
+  KOG_MAW_CAUSTIC,
+  RIDE_THE_WIND,
+  STEALTHY_PURSUER,
+  TIDETURNER,
+  TREASURE_TROVE,
+  YASUO_WINDRIDER,
 ];
