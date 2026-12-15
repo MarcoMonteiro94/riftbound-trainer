@@ -141,6 +141,22 @@ import { TEEMO_SCOUT } from "./teemo-scout";
 import { THE_SYREN } from "./the-syren";
 import { UNDERCOVER_AGENT } from "./undercover-agent";
 import { ZAUNITE_BOUNCER } from "./zaunite-bouncer";
+import { CONSULT_THE_PAST } from "./consult-the-past";
+import { ENERGY_CONDUIT } from "./energy-conduit";
+import { FALLING_COMET } from "./falling-comet";
+import { JEWELED_COLOSSUS } from "./jeweled-colossus";
+import { LECTURING_YORDLE } from "./lecturing-yordle";
+import { PIT_CREW } from "./pit-crew";
+import { PROGRESS_DAY } from "./progress-day";
+import { RAVENBLOOM_STUDENT } from "./ravenbloom-student";
+import { RIPTIDE_REX } from "./riptide-rex";
+import { SEAL_OF_INSIGHT } from "./seal-of-insight";
+import { SINGULARITY } from "./singularity";
+import { SPRITE_CALL } from "./sprite-call";
+import { SPRITE_MOTHER } from "./sprite-mother";
+import { TIME_WARP } from "./time-warp";
+import { UNCHECKED_POWER } from "./unchecked-power";
+import { WATCHFUL_SENTRY } from "./watchful-sentry";
 
 import { ADAPTATRON } from "./adaptatron";
 import { AHRI_ALLURING } from "./ahri-alluring";
@@ -323,4 +339,20 @@ export const CARD_SCRIPT_MODULES = [
   WHITEFLAME_PROTECTOR,
   RAGING_FIREBRAND,
   RAVENBORN_TOME,
+  CONSULT_THE_PAST,
+  ENERGY_CONDUIT,
+  FALLING_COMET,
+  JEWELED_COLOSSUS,
+  LECTURING_YORDLE,
+  PIT_CREW,
+  PROGRESS_DAY,
+  RAVENBLOOM_STUDENT,
+  RIPTIDE_REX,
+  SEAL_OF_INSIGHT,
+  SINGULARITY,
+  SPRITE_CALL,
+  SPRITE_MOTHER,
+  TIME_WARP,
+  UNCHECKED_POWER,
+  WATCHFUL_SENTRY,
 ];
