@@ -7,6 +7,7 @@
  * confirmação. Durante o jogo `MatchLifecycle` não renderiza nada.
  */
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
@@ -255,24 +256,45 @@ function GameResult({
       : `${endReason(view, log)}.`;
   return (
     <section
-      className={`${styles.lifecycle} ${styles.result}`}
+      className={`${styles.lifecycle} ${styles.result} ${won ? styles.resultWin : styles.resultLoss}`}
       aria-labelledby="result-title"
       data-testid="game-result"
+      data-outcome={won ? "win" : "loss"}
     >
-      <h2 id="result-title" className={styles.title} ref={heading} tabIndex={-1}>
-        {won ? "You win" : "Opponent wins"}
-      </h2>
-      <p className={styles.muted}>{reason}</p>
-      <dl className={styles.score} aria-label="Final score">
+      <div className={styles.resultHead}>
+        <span className={styles.resultMark} aria-hidden="true" />
         <div>
-          <dt>You</dt>
-          <dd>{view.players[viewer].points}</dd>
+          <p className={styles.resultOverline}>
+            {won ? "Match complete · Victory" : "Match complete · Defeat"}
+          </p>
+          <h2 id="result-title" className={styles.title} ref={heading} tabIndex={-1}>
+            {won ? "You win" : "Opponent wins"}
+          </h2>
         </div>
-        <div>
-          <dt>Opponent</dt>
-          <dd>{view.players[opponent].points}</dd>
-        </div>
-      </dl>
+      </div>
+      <p className={styles.resultReason}>{reason}</p>
+      <div className={styles.resultBody}>
+        <dl className={styles.score} aria-label="Final score">
+          <div>
+            <dt>You</dt>
+            <dd>{view.players[viewer].points}</dd>
+          </div>
+          <div>
+            <dt>Opponent</dt>
+            <dd>{view.players[opponent].points}</dd>
+          </div>
+        </dl>
+        <dl className={styles.summary} aria-label="Match summary">
+          <div>
+            <dt>Victory Score</dt>
+            <dd>{view.victoryScore}</dd>
+          </div>
+          <div>
+            <dt>Turns played</dt>
+            <dd>{view.turn.number}</dd>
+          </div>
+        </dl>
+      </div>
       <div className={styles.actions}>
         {onRematch && (
           <button type="button" className={styles.primary} onClick={onRematch}>
@@ -284,6 +306,9 @@ function GameResult({
             Play again
           </button>
         )}
+        <Link href="/play" className={styles.backToPlay}>
+          Back to Play
+        </Link>
       </div>
     </section>
   );

@@ -28,8 +28,9 @@
 .label {
   margin-right: var(--space-1);
   color: var(--color-primary);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }

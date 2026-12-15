@@ -16,14 +16,20 @@
 
 .lead {
   font-weight: 600;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
 }
 
 .muted {
   color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 
 .problem {
   color: var(--color-danger-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 
 .options {
@@ -43,6 +49,7 @@
   padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-fill-1) 55%, transparent);
 }
 
 .name {
@@ -72,7 +79,7 @@
 }
 
 .primary {
-  border: 1px solid transparent;
+  border: 1px solid var(--color-primary);
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
@@ -94,6 +101,7 @@
   background: var(--color-tint-selected);
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
+  font-weight: 600;
 }
 
 .primary:disabled,
@@ -125,9 +133,10 @@
   min-height: var(--touch-min);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--color-bg);
   color: var(--color-text);
   font: inherit;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -199,6 +208,7 @@
   display: inline-block;
   min-width: 1.5em;
   color: var(--color-text-muted);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 

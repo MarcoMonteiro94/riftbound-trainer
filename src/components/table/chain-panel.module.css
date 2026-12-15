@@ -8,6 +8,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   font-size: var(--text-small);
+  line-height: var(--leading-small);
   overflow-wrap: anywhere;
   border-bottom: 1px solid var(--color-divider);
 }
@@ -21,21 +22,24 @@
 
 .heading {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-  font-weight: 400;
-  line-height: var(--leading-title);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: var(--leading-caption);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
 .count {
   display: inline-block;
   min-width: 1.5em;
+  margin-left: var(--space-1);
   padding-inline: var(--space-1);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--color-fill-1);
-  color: var(--color-text-muted);
-  font-family: var(--font-text);
-  font-size: var(--text-small);
+  color: var(--color-text);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: center;
   vertical-align: middle;
@@ -46,7 +50,7 @@
   padding-inline: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-fill-1);
+  background-color: var(--color-fill-1);
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
@@ -54,6 +58,9 @@
 
 .state {
   margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
 }
 
 .panel[data-open="false"] .sheet {
@@ -74,18 +81,23 @@
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-text-muted);
 }
 
 .top {
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .source {
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -96,16 +108,18 @@
 
 .action {
   min-height: var(--touch-min);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease);
 }
 
 .action:disabled {
+  border-color: transparent;
   background: var(--color-fill-2);
   color: var(--color-text-disabled);
   cursor: default;

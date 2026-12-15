@@ -150,6 +150,7 @@ export function MatchTable({
   const seat = bot ? viewer : handSeat;
   const view = useView(seat);
   const pending = usePendingDecision(seat) !== null;
+  const finished = view.status.kind === "finished";
   const [pointed, setPointed] = useState<LogCardRef | null>(null);
   const highlighted = useMemo(
     () => new Set(pointed && visibleCards(view, seat).has(pointed.ref) ? [pointed.ref] : []),
@@ -223,6 +224,7 @@ export function MatchTable({
     replayTips();
     setHelpOpen(false);
   }, []);
+  const opponent = seat === "p1" ? "p2" : "p1";
   return (
     <HighlightContext.Provider value={highlighted}>
       <main
@@ -231,12 +233,16 @@ export function MatchTable({
         data-seq={view.seq}
         data-seat={seat}
         data-decision={pending ? "pending" : undefined}
+        data-status={view.status.kind}
       >
         <MatchHeader
           sourceLabel={sourceLabel}
           status={matchStatus(view, seat)}
           seat={seat}
           botLevel={botLevel}
+          you={view.players[seat].points}
+          opponent={view.players[opponent].points}
+          victoryScore={view.victoryScore}
           logOpen={logOpen}
           helpOpen={helpOpen}
           undoEnabled={undoEnabled}
@@ -264,7 +270,7 @@ export function MatchTable({
         <PickProvider seat={seat}>
           <div className={styles.body}>
             <div className={styles.field}>
-              <PlayTable seat={seat} reveal={prefs.reveal} />
+              {finished ? null : <PlayTable seat={seat} reveal={prefs.reveal} />}
             </div>
             <aside className={styles.panel} aria-label="Match panel" data-area="panel">
               <PracticeControls
@@ -363,6 +369,9 @@ function MatchHeader({
   status,
   seat,
   botLevel,
+  you,
+  opponent,
+  victoryScore,
   logOpen,
   helpOpen,
   undoEnabled,
@@ -374,6 +383,9 @@ function MatchHeader({
   status: string;
   seat: Seat;
   botLevel?: BotLevel;
+  you: number;
+  opponent: number;
+  victoryScore: number;
   logOpen: boolean;
   helpOpen: boolean;
   undoEnabled: boolean;
@@ -393,6 +405,28 @@ function MatchHeader({
       <p className={styles.status} aria-live="polite">
         {status}
       </p>
+      <div className={styles.score} aria-label="Score">
+        <span
+          className={`${styles.scoreSide} ${you > opponent ? styles.scoreLeading : ""}`}
+          role="group"
+          aria-label={`You: ${you} of ${victoryScore} points`}
+        >
+          <span className={styles.scoreWho}>You</span>
+          <b className={styles.scoreValue}>{you}</b>
+        </span>
+        <span className={styles.scoreSep} aria-hidden="true">
+          –
+        </span>
+        <span
+          className={`${styles.scoreSide} ${opponent > you ? styles.scoreLeading : ""}`}
+          role="group"
+          aria-label={`Opponent: ${opponent} of ${victoryScore} points`}
+        >
+          <b className={styles.scoreValue}>{opponent}</b>
+          <span className={styles.scoreWho}>Opponent</span>
+        </span>
+        <span className={styles.victory}>First to {victoryScore}</span>
+      </div>
       <span className={styles.source}>{sourceLabel}</span>
       {botLevel && (
         <span className={styles.level} data-testid="match-level">
@@ -402,29 +436,31 @@ function MatchHeader({
       <span className={styles.seat} data-testid="active-seat">
         {SEAT_NAMES[seat]}
       </span>
-      <UndoRedoControls enabled={undoEnabled} />
-      <button
-        type="button"
-        className={styles.helpToggle}
-        aria-label="Help"
-        aria-haspopup="dialog"
-        aria-expanded={helpOpen}
-        onClick={onOpenHelp}
-      >
-        <span aria-hidden="true" className={styles.helpMark}>
-          ?
-        </span>{" "}
-        Help
-      </button>
-      <button
-        type="button"
-        className={styles.logToggle}
-        aria-expanded={logOpen}
-        aria-controls="practice-turn-log"
-        onClick={onToggleLog}
-      >
-        Log
-      </button>
+      <div className={styles.headerActions}>
+        <UndoRedoControls enabled={undoEnabled} />
+        <button
+          type="button"
+          className={styles.helpToggle}
+          aria-label="Help"
+          aria-haspopup="dialog"
+          aria-expanded={helpOpen}
+          onClick={onOpenHelp}
+        >
+          <span aria-hidden="true" className={styles.helpMark}>
+            ?
+          </span>{" "}
+          Help
+        </button>
+        <button
+          type="button"
+          className={styles.logToggle}
+          aria-expanded={logOpen}
+          aria-controls="practice-turn-log"
+          onClick={onToggleLog}
+        >
+          Log
+        </button>
+      </div>
       {/* Keyed by seat: a confirmation never carries over to the other player. */}
       <ConcedeControl key={seat} seat={seat} />
     </header>

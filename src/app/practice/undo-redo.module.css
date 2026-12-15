@@ -1,5 +1,5 @@
-/* Desfazer/refazer no cabeçalho da mesa (#122). Botões secundários: o primário
-   dourado fica com a ação da chain. Só tokens. */
+/* Undo/redo in the match header (#122). Secondary buttons: the gold primary
+   stays with the chain's action. Tokens only. */
 
 .group {
   display: inline-flex;
@@ -20,6 +20,9 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
 }
 
 .button:active:not(:disabled) {
@@ -27,9 +30,10 @@
 }
 
 .button:disabled {
-  color: var(--color-text-muted);
+  color: var(--color-text-disabled);
   cursor: not-allowed;
-  opacity: 0.55;
+  border-color: transparent;
+  background: transparent;
 }
 
 @media (hover: hover) {

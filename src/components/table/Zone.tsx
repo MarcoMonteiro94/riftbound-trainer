@@ -14,6 +14,8 @@ export interface ZoneProps {
   readonly name?: string;
   /** Shown next to the label ("Hand · 12"). */
   readonly count?: number;
+  /** One muted line under the label explaining the zone, when it helps. */
+  readonly hint?: string;
   /** Nothing in it: shows "Empty" instead of the children. */
   readonly empty?: boolean;
   readonly grow?: boolean;
@@ -28,6 +30,7 @@ export function Zone({
   label,
   name,
   count,
+  hint,
   empty = false,
   grow = false,
   className,
@@ -47,6 +50,7 @@ export function Zone({
         {label}
         {count !== undefined ? <span className={styles.zoneCount}> · {count}</span> : null}
       </h3>
+      {hint !== undefined ? <p className={styles.zoneHint}>{hint}</p> : null}
       {empty ? <p className={styles.empty}>Empty</p> : children}
     </section>
   );

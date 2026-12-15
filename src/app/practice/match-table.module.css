@@ -1,11 +1,12 @@
-/* The match table. Phone first: the areas stack in reading order (opponent,
-   battlefields, you, hand, panel) and the page scrolls vertically. From 900px
-   the board fills the viewport with the panel beside it (DESIGN.md: the turn
-   log always visible beside the board). Tokens only. */
+/* The match table shell. Phone first: the areas stack in reading order
+   (opponent, battlefields, you, hand, panel) and the page scrolls vertically.
+   From 900px the board fills the viewport with the rail beside it (DESIGN.md:
+   the turn log always visible beside the board). Tokens only. */
 
 .table {
   /* Phone decision sheet: at most this tall. */
   --sheet-max: 45dvh;
+  --rail: 320px;
   max-width: none;
   margin: 0;
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -14,6 +15,13 @@
   gap: var(--space-3);
   min-height: 100dvh;
   box-sizing: border-box;
+  background:
+    radial-gradient(
+      90% 70% at 50% 42%,
+      color-mix(in srgb, var(--color-fill-1) 42%, var(--color-bg)) 0%,
+      var(--color-bg) 68%
+    ),
+    var(--color-bg);
 }
 
 .header {
@@ -21,6 +29,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 
 /* Phone: the header sticks to the top so Undo/Redo, Log and Concede stay in
@@ -32,27 +46,55 @@
     z-index: 1;
     margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1) 0;
     padding: var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--color-divider);
-    background-color: var(--color-bg);
-    gap: var(--space-1) var(--space-2);
-  }
-
-  /* Two compact rows: Home, Undo/Redo, Log; then status, seat, Concede. */
-  .header > * {
-    order: 4;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-bg);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "back status seat"
+      "score score score"
+      "actions actions concede";
+    gap: 2px var(--space-2);
   }
 
   .header > .back {
-    order: 1;
+    grid-area: back;
   }
 
-  .header > [data-testid="undo-redo"] {
-    order: 2;
+  .header > .status {
+    grid-area: status;
+    align-self: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .header > .helpToggle,
-  .header > .logToggle {
-    order: 3;
+  .header > .score {
+    grid-area: score;
+    justify-self: center;
+    min-height: 22px;
+    padding: 0 var(--space-2);
+  }
+
+  .header > .seat {
+    grid-area: seat;
+    align-self: center;
+  }
+
+  .header > .headerActions {
+    grid-area: actions;
+  }
+
+  .header > :last-child {
+    grid-area: concede;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .header > [role="group"][aria-label="Confirm concede"] {
+    grid-column: 1 / -1;
   }
 
   /* The heading stays for screen readers; the seed is in the controls. */
@@ -67,6 +109,20 @@
 
   .header > .source {
     display: none;
+  }
+
+  .header:has(> .level) {
+    grid-template-areas:
+      "back status seat"
+      "score score score"
+      "actions actions concede"
+      "level level level";
+  }
+
+  .header > .level {
+    grid-area: level;
+    justify-self: center;
+    align-self: center;
   }
 }
 
@@ -94,23 +150,72 @@
 
 .title {
   margin: 0;
-  font-size: var(--text-heading);
-  line-height: var(--leading-heading);
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
 }
 
 .status {
   flex: 1 1 auto;
   min-width: 0;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--text-small);
   line-height: var(--leading-small);
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  white-space: nowrap;
+}
+.scoreSide {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+}
+.scoreLeading {
+  background: var(--color-primary-soft);
+}
+.scoreWho {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.scoreValue {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.scoreLeading .scoreValue {
+  color: var(--color-primary);
+}
+.scoreSep {
+  color: var(--color-text-placeholder);
+}
+.victory {
+  margin-left: var(--space-1);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-divider);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
 }
 
 .source,
 .level {
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-full);
-  background-color: var(--color-fill-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-fill-1);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-caption);
@@ -187,6 +292,31 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+
+/* Who plays at this screen now (hot-seat, #123). */
+.seat {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-fill-2);
+  color: var(--color-text);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .field {
@@ -196,75 +326,6 @@
   min-width: 0;
 }
 
-/* A player's row: their Base beside their runes. */
-.side {
-  display: flex;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.zone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-}
-
-.grow {
-  flex: 1 1 0;
-}
-
-.label {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-text);
-  font-size: var(--text-caption);
-  font-weight: 500;
-  line-height: var(--leading-caption);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.empty {
-  color: var(--color-text-placeholder);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.battlefields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-.battlefield {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: calc(var(--card-h-phone) + var(--space-12));
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-fill-1);
-}
-
-.battlefieldName {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-  font-weight: 400;
-  line-height: var(--leading-title);
-}
-
-.hand {
-  min-height: calc(var(--card-h-phone) + var(--space-8));
-}
-
 .panel {
   display: flex;
   flex-direction: column;
@@ -272,6 +333,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
+  overflow: hidden;
 }
 
 .panelSection {
@@ -287,94 +349,17 @@
 
 .panelTitle {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-  font-weight: 400;
-  line-height: var(--leading-title);
-}
-
-/* Phone: a pending decision is a bottom sheet, capped so the board stays in
-   view; the page gets the same room at its end, so nothing stays under it. */
-@media (max-width: 899.98px) {
-  .table[data-decision="pending"] {
-    padding-bottom: calc(var(--sheet-max) + var(--space-4));
-  }
-
-  .sheet {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 2;
-    max-height: var(--sheet-max);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-border);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-
-  .panelSection.sheet {
-    border-top: 1px solid var(--color-border);
-  }
-}
-
-@media (min-width: 900px) {
-  .table {
-    height: 100dvh;
-    padding: var(--space-4) var(--space-6) var(--space-6);
-    gap: var(--space-4);
-  }
-
-  .body {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--log-panel);
-    gap: var(--space-4);
-  }
-
-  /* A short window scrolls the board, not the page. */
-  .field {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  .battlefields {
-    flex: 1 1 auto;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  }
-
-  .battlefield {
-    min-height: calc(var(--card-h) + var(--space-12));
-  }
-
-  .side .zone {
-    min-height: calc(var(--card-h) + var(--space-8));
-  }
-
-  .hand {
-    min-height: calc(var(--card-h) + var(--space-8));
-  }
-
-  .panel {
-    min-height: 0;
-    overflow-y: auto;
-  }
-}
-
-/* Who plays at this screen now (hot-seat, #123). */
-.seat {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-full);
-  background-color: var(--color-fill-2);
-  color: var(--color-text);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
+  font-weight: 600;
   line-height: var(--leading-caption);
-  white-space: nowrap;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.grow {
+  flex: 1 1 0;
 }
 
 /* Match help (#268): visible on both layouts; opens the glossary drawer. */
@@ -418,10 +403,10 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-min);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-fill-1);
+  background: var(--color-fill-1);
   color: var(--color-text);
   font: inherit;
   font-weight: 600;
@@ -430,6 +415,7 @@
 
 .logToggle[aria-expanded="true"] {
   border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .logToggle:active {
@@ -464,6 +450,34 @@
   background-color: var(--color-tint-pressed);
 }
 
+/* Phone: a pending decision is a bottom sheet, capped so the board stays in
+   view; the page gets the same room at its end, so nothing stays under it. */
+@media (max-width: 899.98px) {
+  .table[data-decision="pending"] {
+    padding-bottom: calc(var(--sheet-max) + var(--space-4));
+  }
+
+  .sheet {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    max-height: var(--sheet-max);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  .panelSection.sheet {
+    border-top: 1px solid var(--color-border);
+  }
+}
+
 @media (max-width: 899.98px) {
   .table:has(.logSection[data-open]) {
     --log-sheet-space: var(--sheet-max);
@@ -490,6 +504,36 @@
 }
 
 @media (min-width: 900px) {
+  .table {
+    height: 100dvh;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    gap: var(--space-4);
+  }
+
+  .header {
+    flex-wrap: nowrap;
+  }
+
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+    gap: var(--space-4);
+  }
+
+  /* A short window scrolls the board, not the page. */
+  .field {
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--space-1);
+  }
+
+  .panel {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
   .logToggle,
   .logClose {
     display: none;

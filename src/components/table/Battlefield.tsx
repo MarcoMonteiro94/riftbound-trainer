@@ -4,6 +4,8 @@ import { PlayDestination } from "./play-interaction";
 import { MoveDestination } from "./move-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
 import type { BattlefieldView } from "@/lib/sim/client";
+import { findCatalogCard } from "@/lib/sim/cards";
+import { CardImage } from "@/components/cards";
 import { Card, CardList } from "./Card";
 import { useLogHighlight } from "./highlight";
 import styles from "./table.module.css";
@@ -15,6 +17,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
+  const printed = findCatalogCard(name);
   return (
     <section
       aria-label={`Battlefield ${name}`}
@@ -32,15 +35,19 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
         label={name}
       />
       <header className={styles.bfHead}>
-        <h3 className={styles.bfName}>{name}</h3>
-        <span
-          className={`${styles.chip} ${status === "contested" ? styles.chipPrimary : ""}`}
-          data-testid="battlefield-status"
-        >
-          {statusText}
-        </span>
+        <div className={styles.bfTitle}>
+          <h3 className={styles.bfName}>{name}</h3>
+          <span
+            className={`${styles.chip} ${status === "contested" ? styles.chipPrimary : ""}`}
+            data-testid="battlefield-status"
+          >
+            {statusText}
+          </span>
+        </div>
         {showdown !== null ? (
-          <span className={`${styles.chip} ${styles.chipPrimary}`}>{showdown}</span>
+          <span className={`${styles.chip} ${styles.chipPrimary} ${styles.chipShowdown}`}>
+            {showdown}
+          </span>
         ) : null}
       </header>
       {battlefield.showdownDetail !== null ? (
@@ -49,16 +56,27 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
         </p>
       ) : null}
       <div className={styles.bfBody}>
-        <div className={styles.bfSides}>
+        <div className={styles.bfSide}>
           {opponentUnits.length > 0 ? (
-            <div className={styles.bfSide}>
-              {bothSides ? <span className={styles.zoneLabel}>Opponent</span> : null}
+            <div className={styles.bfUnits}>
+              {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
               <CardList cards={opponentUnits} label={`Opponent's units at ${name}`} />
             </div>
           ) : null}
+          {printed?.imageUrl ? (
+            <div className={styles.bfArtWrap} aria-hidden="true">
+              <CardImage
+                src={printed.imageUrl}
+                sizes="(min-width: 900px) 160px, 120px"
+                frameClassName={styles.bfArt}
+              />
+            </div>
+          ) : (
+            <span className={styles.bfRune} aria-hidden="true" />
+          )}
           {yourUnits.length > 0 ? (
-            <div className={styles.bfSide}>
-              {bothSides ? <span className={styles.zoneLabel}>You</span> : null}
+            <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
+              {bothSides ? <span className={styles.unitOwner}>You</span> : null}
               <CardList cards={yourUnits} label={`Your units at ${name}`} />
             </div>
           ) : null}

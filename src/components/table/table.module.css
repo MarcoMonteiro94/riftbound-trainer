@@ -1,11 +1,14 @@
-/* Mesa (#113): só papéis de tokens.css, nunca hex. Mobile-first: cartas no
-   tamanho de telefone por padrão, tamanho de desktop a partir de 720px. */
+/* Mesa: grammar of the Archive Workspace match field. Tokens only (the
+   foundations in tokens.css own the palette and type scale; when the
+   foundation updates, the board follows). Phone first: Cards read as real
+   cards, states stay legible without opening them, the page never scrolls
+   sideways. */
 
 .table {
-  --tcard-w: var(--card-w-phone);
-  --tcard-h: var(--card-h-phone);
-  --thand-w: var(--card-w-phone);
-  --thand-h: var(--card-h-phone);
+  --tcard-w: 62px;
+  --tcard-h: 87px;
+  --thand-w: 84px;
+  --thand-h: 118px;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -14,14 +17,15 @@
 
 @media (min-width: 720px) {
   .table {
-    --tcard-w: var(--card-w);
-    --tcard-h: var(--card-h);
-    --thand-w: 80px;
-    --thand-h: 112px;
+    --tcard-w: 80px;
+    --tcard-h: 112px;
+    --thand-w: 104px;
+    --thand-h: 146px;
+    gap: var(--space-4);
   }
 }
 
-/* ---------- scoreboard ---------- */
+/* ---------- scoreboard (kept for standalone renders) ---------- */
 .scoreboard {
   display: flex;
   flex-wrap: wrap;
@@ -78,7 +82,7 @@
   color: var(--color-text-muted);
 }
 
-/* ---------- zones ---------- */
+/* ---------- player sides ---------- */
 .player {
   display: flex;
   flex-direction: column;
@@ -110,21 +114,25 @@
 .areaPiles {
   grid-area: piles;
 }
-@media (min-width: 720px) {
+
+@media (min-width: 900px) {
   .playerRow {
-    display: flex;
-    flex-wrap: wrap;
+    grid-template-columns: auto auto minmax(0, 1fr) minmax(9rem, auto) minmax(9rem, auto);
+    grid-template-areas: "legend champion base runes piles";
+    align-items: stretch;
   }
 }
+
 .zone {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  transition: border-color var(--dur-fast) var(--ease);
 }
 .grow {
   flex: 1 1 240px;
@@ -134,22 +142,60 @@
   font-family: var(--font-text);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
 .zoneCount {
   letter-spacing: 0;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  color: var(--color-text-placeholder);
+}
+.zoneHint {
+  margin: calc(var(--space-2) * -1 + 2px) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
 }
 .empty {
   font-size: var(--text-small);
   line-height: var(--leading-small);
   color: var(--color-text-placeholder);
 }
+
+/* The Base reads as a wide band between the corners and the battlefields. */
+.baseBand {
+  position: relative;
+  min-height: calc(var(--tcard-h) + var(--space-8));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-fill-1) 55%, var(--color-surface)),
+    var(--color-surface)
+  );
+  border-color: var(--color-border);
+}
+.playerYou .baseBand {
+  border-color: color-mix(in srgb, var(--color-border-hover) 80%, var(--color-border));
+}
+.baseBand .cards {
+  justify-content: center;
+}
+.cornerZone {
+  padding: var(--space-2);
+}
+.cornerZone .card {
+  margin-inline: auto;
+}
 .handZone {
   min-width: 0;
+  padding: var(--space-2) var(--space-1);
+  background: transparent;
+  border-color: transparent;
+}
+.handYou {
+  padding-bottom: var(--space-3);
 }
 
 /* ---------- card lists ---------- */
@@ -165,13 +211,18 @@
 }
 .cards {
   flex-wrap: wrap;
+  align-items: flex-end;
 }
 /* The hand scrolls inside its own band; the page never scrolls sideways. */
 .strip {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  padding-block: var(--space-1);
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-1);
   scrollbar-width: thin;
 }
 .strip:focus-visible {
@@ -185,7 +236,7 @@
   flex: none;
 }
 
-/* ---------- card ---------- */
+/* ---------- cards ---------- */
 .card {
   position: relative;
   display: flex;
@@ -194,17 +245,21 @@
   box-sizing: border-box;
   width: var(--tcard-w);
   height: var(--tcard-h);
-  padding: var(--space-1);
+  padding: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-hover);
   border-radius: var(--radius-card);
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--card-tone) 70%, var(--color-surface)) 0%,
-    color-mix(in srgb, var(--card-tone-2) 25%, var(--color-surface)) 100%
+    color-mix(in srgb, var(--card-tone, var(--color-fill-1)) 62%, var(--color-surface)) 0%,
+    color-mix(in srgb, var(--card-tone-2, var(--color-surface)) 24%, var(--color-bg)) 100%
   );
   color: var(--color-text);
-  transition: transform var(--dur-fast) var(--ease);
+  box-shadow: 0 4px 12px -10px var(--color-bg);
+  transition:
+    transform var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 .cardHand {
   width: var(--thand-w);
@@ -216,11 +271,14 @@
     var(--color-fill-1) 0 6px,
     var(--color-fill-2) 6px 12px
   );
+  border-color: var(--color-border-hover);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--color-bg) 70%, transparent);
 }
-/* Exhausted: turned and dimmed, like the approved reference. */
+/* Exhausted: turned 7° and dimmed, readable at a glance without opening it. */
 .exhausted {
-  transform: rotate(8deg);
-  opacity: 0.6;
+  transform: rotate(7deg);
+  opacity: 0.68;
+  filter: saturate(0.8);
 }
 .stunned {
   outline: 2px dashed var(--color-warn);
@@ -235,47 +293,42 @@
     transition: none;
   }
 }
-/* Official art fills the card; the cost, damage and Might chips stay on top.
-   The name and keywords are in the accessible name (and the art itself). */
+
+/* Official art fills the card; the cost, damage, name and Might stay on top. */
 .cardArt {
   position: absolute;
   inset: 0;
   aspect-ratio: auto;
   border-radius: 0;
 }
-.card:has(> .cardArt) {
-  padding: 0;
-}
-.card:has(> .cardArt) > .cardTop,
-.card:has(> .cardArt) > .cardBottom {
-  position: relative;
-  padding: var(--space-1);
-}
-.card:has(> .cardArt) > .cardName,
-.card:has(> .cardArt) > .cardKeywords {
-  display: none;
-}
 .cardTop,
 .cardBottom {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 2px;
+  padding: var(--space-1);
+  pointer-events: none;
 }
 .cardBottom {
   margin-top: auto;
+  padding-top: 0;
 }
 .cost {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
+  gap: 3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
   box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-border-hover) 90%, transparent);
   border-radius: var(--radius-full);
-  background: var(--color-bg);
-  font-family: var(--font-display);
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -284,28 +337,40 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-text) 40%, transparent);
 }
 .damage {
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   box-sizing: border-box;
-  border-radius: var(--radius-full);
-  background: var(--color-danger);
-  color: var(--color-on-primary);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 84%, transparent);
+  color: var(--color-danger-text);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
-  font-weight: 600;
-  line-height: 16px;
+  font-weight: 700;
+  line-height: 18px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .cardName {
-  font-size: var(--text-caption);
-  line-height: 14px;
-  font-weight: 500;
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 2px 4px 0;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--color-bg) 88%, transparent) 42%
+  );
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 600;
   display: -webkit-box;
   overflow: hidden;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   hyphens: auto;
 }
@@ -313,50 +378,53 @@
   display: none;
 }
 .might {
-  min-width: 18px;
-  padding: 2px 4px;
+  min-width: 20px;
+  padding: 2px 5px;
   box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-border-hover) 80%, transparent);
   border-radius: var(--radius-sm);
-  background: var(--color-bg);
+  background: color-mix(in srgb, var(--color-bg) 84%, transparent);
   font-family: var(--font-display);
   font-size: var(--text-small);
-  line-height: 1;
+  line-height: 1.1;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .mightUp {
   color: var(--color-success-text);
+  border-color: var(--color-success);
 }
 .mightDown {
   color: var(--color-danger-text);
+  border-color: var(--color-danger);
 }
 .buff {
-  padding: 1px 3px;
+  padding: 2px 5px;
+  border: 1px solid var(--color-success);
   border-radius: var(--radius-sm);
-  background: var(--color-success-bg);
+  background: color-mix(in srgb, var(--color-bg) 84%, transparent);
   color: var(--color-success-text);
+  font-family: var(--font-mono);
   font-size: var(--text-caption);
+  font-weight: 700;
   line-height: 1;
 }
-/* On a phone the card is too small for text: name and keywords live in the
-   accessible name and the tooltip; desktop shows them on the card. */
-@media (max-width: 719px) {
-  .cardName {
-    display: none;
-  }
-  .buff {
-    display: none;
-  }
-}
 @media (min-width: 720px) {
+  .cardName {
+    font-size: 10.5px;
+  }
   .cardKeywords {
     display: block;
+    position: relative;
+    z-index: 2;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: var(--text-caption);
-    line-height: 14px;
+    padding: 0 4px;
+    font-size: 9px;
+    line-height: 12px;
     color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
   }
 }
 
@@ -364,61 +432,108 @@
 .battlefields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
-@media (min-width: 720px) {
+@media (min-width: 900px) {
   .battlefields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 }
 .battlefield {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+  min-height: calc(var(--tcard-h) * 2 + var(--space-12));
   padding: var(--space-3);
-  background: var(--color-fill-1);
+  background: radial-gradient(
+    120% 90% at 50% 46%,
+    color-mix(in srgb, var(--color-fill-1) 60%, var(--color-surface)),
+    var(--color-surface)
+  );
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
 }
 .contested {
   border-color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px var(--color-primary);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-primary) 10%, var(--color-surface)) 0%,
+    var(--color-surface) 46%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent);
+  animation: contestedPulse var(--dur-moment) var(--ease);
+}
+@keyframes contestedPulse {
+  0% {
+    box-shadow:
+      inset 0 0 0 1px var(--color-primary),
+      0 0 0 0 color-mix(in srgb, var(--color-primary) 34%, transparent);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent),
+      0 0 0 10px transparent;
+  }
 }
 .bfHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-1) var(--space-2);
+  position: relative;
+  z-index: 2;
+}
+.bfTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
 }
 .bfShowdown {
   margin: 0;
   color: var(--color-primary);
   font-size: var(--text-small);
   line-height: var(--leading-small);
+  font-weight: 600;
 }
 .bfName {
-  margin: 0 auto 0 0;
+  margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-title);
   line-height: var(--leading-title);
   font-weight: 400;
 }
 .chip {
+  display: inline-flex;
+  align-items: center;
   padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-fill-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
+  white-space: nowrap;
 }
 .chipPrimary {
+  border-color: var(--color-primary);
   background: var(--color-primary-soft);
   color: var(--color-primary);
 }
+.chipShowdown {
+  font-weight: 600;
+}
 .bfBody {
   display: flex;
+  flex: 1;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -431,13 +546,58 @@
 }
 .bfSide {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.bfUnits {
+  display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
 }
-.bfSide + .bfSide {
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-divider);
+.bfUnits .cards {
+  justify-content: flex-start;
+}
+.bfUnitsYou {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.bfUnitsYou .cards {
+  justify-content: flex-end;
+}
+.unitOwner {
+  color: var(--color-text-placeholder);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.bfArtWrap {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-1) 0;
+}
+.bfArtWrap .bfArt {
+  width: min(164px, 62%);
+  aspect-ratio: 7 / 5;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.contested .bfArtWrap .bfArt {
+  border-color: var(--color-primary);
+}
+.bfRune {
+  display: block;
+  align-self: center;
+  width: 64px;
+  height: 44px;
+  border: 1px dashed var(--color-border-hover);
+  border-radius: var(--radius-sm);
 }
 .facedown {
   display: flex;
@@ -454,28 +614,48 @@
 }
 .rune {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 38px;
   box-sizing: border-box;
-  border-radius: 50%;
-  background: var(--rune-tone);
-  border: 2px solid var(--color-surface);
-  box-shadow: 0 0 0 1px var(--color-border);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--rune-tone, var(--color-fill-2)) 75%, var(--color-surface)),
+    color-mix(in srgb, var(--rune-tone, var(--color-fill-2)) 30%, var(--color-bg))
+  );
+  border: 1px solid var(--color-border-hover);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-bg) 45%, transparent);
+  transition:
+    transform var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+@media (max-width: 719px) {
+  .rune {
+    width: 22px;
+    height: 30px;
+  }
 }
 .runeExhausted {
-  opacity: 0.35;
+  opacity: 0.42;
+  transform: rotate(7deg);
 }
 .pool {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
   color: var(--color-text-muted);
 }
 .pool b {
-  color: var(--color-text);
-  font-weight: 500;
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .piles {
@@ -483,8 +663,8 @@
   grid-template-columns: repeat(2, auto);
   gap: 2px var(--space-3);
   margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
 }
 .piles > div {
   display: flex;
@@ -498,6 +678,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  color: var(--color-text);
 }
 .trashTop {
   max-width: 24ch;
@@ -547,17 +728,19 @@
 }
 .runeButton {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: var(--touch-min);
   min-height: var(--touch-min);
-  padding: 0 var(--space-1);
-  background: transparent;
+  padding: 2px var(--space-1);
+  background: color-mix(in srgb, var(--color-fill-1) 70%, transparent);
   color: var(--color-text);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: var(--text-caption);
+  font-size: 10px;
+  line-height: 1.1;
   cursor: pointer;
 }
 .runeButton:disabled {
@@ -569,6 +752,7 @@
   border-color: var(--color-primary);
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
+  background: var(--color-primary-soft);
 }
 .runeButton:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -594,4 +778,13 @@
   max-width: 100%;
   min-width: 12rem;
   border-style: dashed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contested {
+    animation: none;
+  }
+  .rune {
+    transition: none;
+  }
 }
