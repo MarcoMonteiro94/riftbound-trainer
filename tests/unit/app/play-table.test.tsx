@@ -125,9 +125,29 @@ it("shows a rejected engine play without mutating the state", () => {
   click("Select a-unit-2");
   click("Play here: Your Base");
   expect(c.getState()).toBe(before);
-  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/\S/);
+  const alert = container.querySelector('[role="alert"]');
+  expect(alert?.textContent).toMatch(/\S/);
+  expect(alert?.closest('[data-testid="play-action"]')).not.toBeNull();
   click("Dismiss");
   expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector('[data-testid="play-action"]')).toBeNull();
+});
+
+it("keeps the prompt and its actions in the fixed action bar and cancels with Escape", () => {
+  render();
+  click("Select a-unit-2");
+  const bar = container.querySelector('[data-testid="play-action"]');
+  expect(bar).not.toBeNull();
+  expect(bar?.querySelector('[role="status"]')?.textContent).toBe(
+    "a-unit-2: choose a highlighted location to play.",
+  );
+  expect(bar?.textContent).toContain("Choose runes");
+  expect(bar?.textContent).toContain("Cancel");
+  act(() => {
+    bar!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(container.querySelector('[data-testid="play-action"]')).toBeNull();
+  expect(container.querySelectorAll('[aria-label^="Play here:"]')).toHaveLength(0);
 });
 
 it("a drag that starts from an already selected card still drops at the Base", () => {

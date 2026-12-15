@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 
 /** The opening hand of the mulligan on screen, as card ids. */
 const mulliganCards = (page: Page) =>
@@ -16,6 +17,7 @@ const mulliganSeat = (page: Page) =>
 
 /** Turn off the hot-seat auto-switch (#123) so this screen stays Player 1. */
 async function stayAsPlayer1(page: Page) {
+  await openSetup(page);
   const controls = page.getByRole("region", { name: "Practice" });
   await controls.getByLabel("Switch to the player who acts").uncheck();
   await controls.getByRole("button", { name: "Player 1" }).click();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
@@ -131,6 +132,7 @@ test("practice deck selector warns before play for unsupported decks, not for st
   test.setTimeout(60_000);
   // Starters are 100% supported: no warning in the deck selector.
   await page.goto("/practice?seed=1");
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toBeVisible();
   await expect(page.getByTestId("deck-support-warning")).toHaveCount(0);
 
@@ -152,6 +154,7 @@ test("practice deck selector warns before play for unsupported decks, not for st
   await row.click();
   await page.getByRole("link", { name: "Play in practice" }).click();
   await expect(page).toHaveURL(/\/practice\?.*p1=/);
+  await openSetup(page);
 
   const warning = page.getByTestId("deck-support-warning");
   await expect(warning).toBeVisible();
@@ -161,5 +164,6 @@ test("practice deck selector warns before play for unsupported decks, not for st
   // Switching back to a starter clears the warning after the live-match guard confirms.
   await page.getByLabel("Player 1 deck", { exact: true }).selectOption("annie");
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await openSetup(page);
   await expect(page.getByTestId("deck-support-warning")).toHaveCount(0);
 });

@@ -98,6 +98,50 @@ it("connects the practice hand to the table's legal play controls", () => {
   expect(container.querySelector('button[aria-label^="Select a-unit-2"]')).not.toBeNull();
 });
 
+describe("always-in-view actions (#272)", () => {
+  it("puts Chain and Decision before a collapsed Setup section", () => {
+    renderTable({ kind: "scenario", id: "main-three-runes" }, "Scenario main-three-runes");
+    const panel = container.querySelector('[data-area="panel"]')!;
+    const chain = panel.querySelector('[aria-label="Chain"]')!;
+    const decision = panel.querySelector('[aria-label="Decision"]')!;
+    const setup = panel.querySelector('[data-testid="setup-section"]')!;
+    expect(chain.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(decision.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const toggle = panel.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!;
+    expect(toggle.getAttribute("aria-label")).toBe("Setup");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.querySelector("#practice-setup")).not.toBeNull();
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("marks the playing board so the phone fixes the hand and the Chain action", () => {
+    renderTable({ kind: "scenario", id: "main-three-runes" }, "Scenario main-three-runes");
+    expect(table()?.dataset.playing).toBe("true");
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    expect(table()?.dataset.playing).toBeUndefined();
+  });
+
+  it("renders the play prompt inside the action bar", () => {
+    renderTable({ kind: "scenario", id: "main-three-runes" }, "Scenario main-three-runes");
+    const card = container.querySelector<HTMLButtonElement>('button[aria-label^="Select a-unit-2"]')!;
+    act(() => card.click());
+    const bar = container.querySelector('[data-testid="play-action"]');
+    expect(bar?.querySelector('[role="status"]')?.textContent).toBe(
+      "a-unit-2: choose a highlighted location to play.",
+    );
+    expect(bar?.textContent).toContain("Cancel");
+    act(() => {
+      bar!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="play-action"]')).toBeNull();
+  });
+});
+
 describe("hot-seat (#123)", () => {
   const button = (name: string) =>
     [...container.querySelectorAll("button")].find((b) => b.textContent === name);

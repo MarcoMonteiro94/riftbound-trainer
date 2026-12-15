@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 
 // Practice against the bot (#132): /practice?seed=1&vs=bot. Player 2 is the
 // heuristic bot; the screen is always Player 1. Desktop and mobile projects.
@@ -120,6 +121,7 @@ test("undo after the bot's turn goes back to before the human's last move", asyn
 test("skip animation plays the bot without pauses", async ({ page }) => {
   await openGame(page);
   const first = await firstTurn(page);
+  await openSetup(page);
   await page.getByLabel("Skip animation").check();
   const started = Date.now();
   await action(page).click();
@@ -132,6 +134,7 @@ test("a whole game against a human who only ends the turn ends with the bot winn
 }) => {
   test.setTimeout(240_000);
   await openGame(page);
+  await openSetup(page);
   await page.getByLabel("Skip animation").check();
   const result = page.getByTestId("game-result");
   const decision = page.getByRole("region", { name: "Decision", exact: true });

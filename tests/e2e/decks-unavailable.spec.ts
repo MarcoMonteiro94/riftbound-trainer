@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
+import { openSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const unavailableCopy =
@@ -73,6 +74,7 @@ test("/decks/import can save a legal local draft and play it in practice", async
   await expect(page.getByTestId("legality")).toHaveAttribute("data-legal", "true");
   await page.getByRole("link", { name: "Play in practice" }).click();
   await expect(page).toHaveURL(new RegExp(`/practice\\?seed=\\d+&p1=${localId}`));
+  await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(localId);
   const opening = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
   await expect(opening).toHaveCount(4);

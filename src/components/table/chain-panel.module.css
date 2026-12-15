@@ -106,6 +106,32 @@
   color: var(--color-text-muted);
 }
 
+.actionDock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* No celular a ação primária da Chain fica fixa na base do viewport (#272),
+   sempre alcançável; a folha de decisão e o log continuam por cima. */
+@media (max-width: 899.98px) {
+  [data-playing="true"] .actionDock {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  [data-playing="true"] .actionDock .action {
+    width: 100%;
+  }
+}
+
 .action {
   min-height: var(--touch-min);
   border: 1px solid var(--color-primary);
@@ -123,6 +149,12 @@
   background: var(--color-fill-2);
   color: var(--color-text-disabled);
   cursor: default;
+}
+
+.action:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .toggle:active {

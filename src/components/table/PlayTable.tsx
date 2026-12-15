@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   cardInstanceId,
   coversPlayCost,
@@ -46,6 +46,7 @@ export interface PlayTableProps {
 /** Interaction layer over the read-only table; only the driver commits a play. */
 export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
   const controller = useMatchController();
+  const rootRef = useRef<HTMLDivElement>(null);
   const { defs, rules } = controller;
   const me = seat ?? controller.viewer;
   const view = useView(me);
@@ -58,6 +59,25 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     payWith?: readonly RuneActivation[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Altura da mão fixa no celular: a barra de ação senta-se por cima dela (#272).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const scope = root.closest('[data-testid="match-table"]') ?? root.ownerDocument;
+    const hand = scope.querySelector<HTMLElement>('[data-area="hand"]');
+    if (!hand) return;
+    const update = () => {
+      root.style.setProperty(
+        "--hand-dock-height",
+        `${Math.round(hand.getBoundingClientRect().height)}px`,
+      );
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(hand);
+    return () => observer.disconnect();
+  }, []);
   const selected = selection?.view === view ? selection.id : null;
   // A card that cannot be played now: its detail surface shows the card, the
   // engine reason and the next step (#268). State-change bounded like selection.
@@ -255,63 +275,80 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
       <RuneContext.Provider value={runeInteraction}>
         <MoveContext.Provider value={moveInteraction}>
           <div
+            ref={rootRef}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
+                setError(null);
                 cancel();
                 cancelMove();
               }
             }}
           >
             <Table table={table} />
-            {selected ? (
-              <div className={styles.prompt}>
-                <p role="status">
-                  {chosen
-                    ? covers
-                      ? `${cardName}: the chosen runes cover the cost.${canConfirm ? "" : " Choose a highlighted location to play."}`
-                      : `${cardName}: choose runes to cover the cost.`
-                    : noLocation
-                      ? `Play ${cardName}?`
-                      : `${cardName}: choose a highlighted location to play.`}
-                </p>
-                {(chosen ? canConfirm : noLocation) ? (
-                  <button
-                    type="button"
-                    className={styles.confirm}
-                    disabled={chosen !== null && !covers}
-                    onClick={() => play(noLocation ? undefined : onlyLocation[0])}
-                  >
-                    Confirm play
-                  </button>
+            {selected || group.length > 0 || error ? (
+              <div
+                className={styles.actionBar}
+                data-testid="play-action"
+                role="region"
+                aria-label="Play action"
+              >
+                {selected ? (
+                  <div className={styles.prompt}>
+                    <p role="status">
+                      {chosen
+                        ? covers
+                          ? `${cardName}: the chosen runes cover the cost.${canConfirm ? "" : " Choose a highlighted location to play."}`
+                          : `${cardName}: choose runes to cover the cost.`
+                        : noLocation
+                          ? `Play ${cardName}?`
+                          : `${cardName}: choose a highlighted location to play.`}
+                    </p>
+                    <div className={styles.promptActions}>
+                      {(chosen ? canConfirm : noLocation) ? (
+                        <button
+                          type="button"
+                          className={styles.confirm}
+                          disabled={chosen !== null && !covers}
+                          onClick={() => play(noLocation ? undefined : onlyLocation[0])}
+                        >
+                          Confirm play
+                        </button>
+                      ) : null}
+                      {chosen ? null : (
+                        <button type="button" onClick={startChoosing}>
+                          Choose runes
+                        </button>
+                      )}
+                      <button type="button" onClick={cancel}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
                 ) : null}
-                {chosen ? null : (
-                  <button type="button" onClick={startChoosing}>
-                    Choose runes
-                  </button>
-                )}
-                <button type="button" onClick={cancel}>
-                  Cancel
-                </button>
-              </div>
-            ) : null}
-            {group.length > 0 ? (
-              <div className={styles.prompt}>
-                <p role="status">
-                  {destinations.length === 0
-                    ? "These units can't move to the same place. Deselect one."
-                    : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a highlighted destination or another ready unit.`}
-                </p>
-                <button type="button" onClick={cancelMove}>
-                  Cancel
-                </button>
-              </div>
-            ) : null}
-            {error ? (
-              <div className={styles.notice} role="alert">
-                <p>{error}</p>
-                <button type="button" onClick={() => setError(null)}>
-                  Dismiss
-                </button>
+                {group.length > 0 ? (
+                  <div className={styles.prompt}>
+                    <p role="status">
+                      {destinations.length === 0
+                        ? "These units can't move to the same place. Deselect one."
+                        : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a highlighted destination or another ready unit.`}
+                    </p>
+                    <div className={styles.promptActions}>
+                      <button type="button" onClick={cancelMove}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                {error ? (
+                  <div className={styles.notice} role="alert">
+                    <p>{error}</p>
+                    <div className={styles.promptActions}>
+                      <button type="button" onClick={() => setError(null)}>
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
             {detailCard && detailReason ? (

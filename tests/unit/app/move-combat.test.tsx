@@ -47,6 +47,9 @@ describe("moving units", () => {
       "true",
     ]);
     expect(container.textContent).toContain("2 units selected");
+    const bar = container.querySelector('[data-testid="play-action"]');
+    expect(bar?.querySelector('[role="status"]')?.textContent).toContain("2 units selected");
+    expect(bar?.textContent).toContain("Cancel");
     expect(buttons("Move here:").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Move here: a-bf-2",
       "Move here: b-bf-3",

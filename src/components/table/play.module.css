@@ -73,29 +73,58 @@
   font-size: var(--text-caption);
   font-weight: 600;
 }
+/* Barra de ação fixa (#272): o prompt, o destino legal, os botões e o erro do
+   motor ficam sempre no viewport, sobre a mão/safe-area no celular. */
+.actionBar {
+  position: fixed;
+  right: var(--space-3);
+  bottom: calc(
+    var(--chain-dock, 0px) + var(--hand-dock-height, 0px) + var(--space-2) +
+      env(safe-area-inset-bottom)
+  );
+  left: var(--space-3);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-strong);
+}
 .prompt,
 .notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  margin-top: var(--space-2);
+  margin: 0;
+  padding: 0;
   color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  background: transparent;
+  border: 0;
 }
 .notice {
-  border-color: var(--color-danger);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
   background: var(--color-danger-bg);
 }
 .prompt p,
 .notice p {
-  flex: 1;
+  flex: 1 1 10rem;
   min-width: 0;
+  margin: 0;
   font-size: var(--text-small);
   line-height: var(--leading-small);
+}
+.promptActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 .prompt button,
 .notice button {
@@ -150,5 +179,13 @@
 @media (prefers-reduced-motion: reduce) {
   .cardButton {
     transition: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .actionBar {
+    right: calc(var(--rail) + var(--space-6) + var(--space-4));
+    bottom: var(--space-6);
+    left: var(--space-6);
   }
 }

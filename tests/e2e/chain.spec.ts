@@ -1,10 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const action = (page: Page) => page.getByTestId("chain-action");
 const items = (page: Page) => chain(page).getByRole("list", { name: "Chain items" });
 /** Turn off the hot-seat auto-switch (#123) and play as `seat`. */
 async function stayAs(page: Page, seat: "Player 1" | "Player 2") {
+  await openSetup(page);
   const controls = page.getByRole("region", { name: "Practice" });
   await controls.getByLabel("Switch to the player who acts").uncheck();
   await controls.getByRole("button", { name: seat }).click();

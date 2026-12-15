@@ -113,24 +113,26 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
           <p className={styles.muted}>Nothing on the chain.</p>
         )}
       </div>
-      <button
-        type="button"
-        className={styles.action}
-        data-testid="chain-action"
-        disabled={!intent}
-        onClick={() => {
-          if (!intent) return;
-          const result = dispatch(intent);
-          setError(result.ok ? null : result.error.message);
-        }}
-      >
-        {LABELS[kind]}
-      </button>
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
+      <div className={styles.actionDock} data-testid="chain-dock">
+        <button
+          type="button"
+          className={styles.action}
+          data-testid="chain-action"
+          disabled={!intent}
+          onClick={() => {
+            if (!intent) return;
+            const result = dispatch(intent);
+            setError(result.ok ? null : result.error.message);
+          }}
+        >
+          {LABELS[kind]}
+        </button>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

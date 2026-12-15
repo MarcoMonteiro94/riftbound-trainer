@@ -140,3 +140,21 @@ it("offers Pass for a turn-walk trigger in the Beginning Phase (#163)", () => {
   expect(container.textContent).toContain("Triggered ability");
   expect(button("Pass").disabled).toBe(false);
 });
+
+it("keeps the chain action and its engine error in the action dock", () => {
+  const controller = createScenarioController("main-phase");
+  render({
+    ...controller,
+    dispatch: () => ({
+      ok: false,
+      error: { code: "invalid_phase", message: "Cannot do that now." },
+    }),
+  });
+  stayOnSeat();
+  const dock = container.querySelector('[data-testid="chain-dock"]');
+  expect(dock).not.toBeNull();
+  expect(dock?.contains(button("End Turn"))).toBe(true);
+  act(() => button("End Turn").click());
+  const alert = dock?.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBe("Cannot do that now.");
+});

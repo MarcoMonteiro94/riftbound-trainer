@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSetup } from "./helpers";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
@@ -100,6 +101,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   }
   await play.click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&p1=/);
+  await openSetup(page);
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
   const p2 = page.getByLabel("Player 2 deck", { exact: true });
   await expect(p1).toHaveValue(savedId);
@@ -119,14 +121,18 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   await practice.getByRole("button", { name: "Hot-seat" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/vs=hotseat/);
+  await openSetup(page);
   await p1.selectOption("annie");
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await openSetup(page);
   await expect(p1).toHaveValue("annie");
   await p2.selectOption({ label: name });
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await openSetup(page);
   await expect(p2).toHaveValue(savedId);
   await expect(page.getByText(/without scripts? plays? without rules text/)).toHaveCount(0);
   await page.reload();
+  await openSetup(page);
   await expect(p2).toHaveValue(savedId);
   const mulligan = page.locator("[data-mulligan-seat]");
   if ((await mulligan.getAttribute("data-mulligan-seat")) === "p1")

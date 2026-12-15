@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
+import { openSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const table = (page: Page) => page.getByTestId("match-table");
@@ -12,6 +13,7 @@ test("changing the deck mid-match asks first and cancel keeps the table", async 
   const seq = await table(page).getAttribute("data-seq");
   const hand = page.getByRole("list", { name: "Opening hand" });
   const beforeHand = await hand.textContent();
+  await openSetup(page);
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
 
   await p1.selectOption("garen");
