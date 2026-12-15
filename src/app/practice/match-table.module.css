@@ -87,6 +87,7 @@
 
   .header > .headerActions {
     grid-area: actions;
+    gap: var(--space-1);
   }
 
   .header > .concedeArea {

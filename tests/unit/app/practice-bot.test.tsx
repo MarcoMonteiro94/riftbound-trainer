@@ -92,6 +92,10 @@ it("the bot's actions reach the log under its label", async () => {
     else if (start) act(() => start.click());
     else if (container.querySelector('[data-seat="p2"]')) break;
   }
+  const showEarlier = [...container.querySelectorAll("button")].find(
+    (b) => b.textContent === "Show earlier turns",
+  );
+  if (showEarlier) act(() => showEarlier.click());
   const botLine = container.querySelector('[data-testid="turn-log"] [data-seat="p2"]');
   expect(botLine?.textContent).toContain("Bot");
 });

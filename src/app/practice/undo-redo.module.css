@@ -2,6 +2,7 @@
    stays with the chain's action. Tokens only. */
 
 .group {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -68,6 +69,189 @@
 
 @media (prefers-reduced-motion: reduce) {
   .button {
+    transition: none;
+  }
+}
+
+/* Timeline toggle (#281): the step counter is also the list's button. */
+.historyButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+.historyButton[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.historyButton:active {
+  background-color: var(--color-tint-pressed);
+}
+
+@media (hover: hover) {
+  .historyButton:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.position {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The compact timeline: a floating list below the controls (fixed sheet on
+   phones so it never widens the page). Tokens only. */
+.popover {
+  position: absolute;
+  top: calc(100% + var(--space-3));
+  right: 0;
+  z-index: 20;
+  width: min(20rem, calc(100vw - var(--space-4) * 2));
+  max-height: min(60dvh, 24rem);
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-strong);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--touch-min);
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+.step[data-state="future"] {
+  color: var(--color-text-muted);
+}
+
+.step[aria-current="step"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-tint-selected);
+}
+
+.step:active {
+  background-color: var(--color-tint-pressed);
+}
+
+@media (hover: hover) {
+  .step:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.stepHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.stepTitle {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: var(--leading-caption);
+  text-transform: uppercase;
+}
+
+.stepBadge {
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: var(--leading-caption);
+  text-transform: uppercase;
+}
+
+.stepSummary {
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+
+.stepDetail {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 899.98px) {
+  .popover {
+    position: fixed;
+    top: 9rem;
+    right: var(--space-4);
+    left: var(--space-4);
+    width: auto;
+    max-height: 55dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .historyButton,
+  .step {
     transition: none;
   }
 }

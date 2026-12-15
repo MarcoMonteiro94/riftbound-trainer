@@ -271,6 +271,104 @@ describe("undo / redo", () => {
   });
 });
 
+describe("history timeline", () => {
+  it("groups each viewer intent with the replies that follow and exposes its position", () => {
+    const controller = createMatchController(OPTIONS);
+    expect(controller.getHistory()).toEqual({ steps: [], position: 0, total: 0 });
+    step(controller, 3); // p1 keeps, p2 keeps, p1 starts
+    const history = controller.getHistory();
+    expect(history.total).toBe(2);
+    expect(history.position).toBe(2);
+    expect(history.steps[0]!.entries.map((entry) => entry.intent.seat)).toEqual(["p1", "p2"]);
+    expect(history.steps[1]!.entries.map((entry) => entry.intent.seat)).toEqual(["p1"]);
+    expect(history.steps.map((s) => s.applied)).toEqual([true, true]);
+    expect(history.steps.map((s) => s.current)).toEqual([false, true]);
+  });
+
+  it("rewinds and advances to any step with the same deterministic replay", () => {
+    const controller = createMatchController(OPTIONS);
+    step(controller, 8);
+    const history = controller.getHistory();
+    expect(history.total).toBeGreaterThan(2);
+    const finalHash = hashState(controller.getState());
+    const finalLog = controller.getLog();
+
+    expect(controller.goToStep(0)).toBe(true);
+    const first = controller.getHistory().steps[0]!;
+    expect(controller.getLog()).toEqual(first.entries);
+    const expectedFirst = replay(
+      OPTIONS.config,
+      first.entries.map((entry) => entry.intent),
+      DECK_DEFS,
+    );
+    expect(hashState(controller.getState())).toBe(hashState(expectedFirst.state));
+    expect(controller.getHistory().position).toBe(1);
+    expect(controller.getHistory().steps[0]!.current).toBe(true);
+    expect(controller.getHistory().steps[1]!.applied).toBe(false);
+    expect(controller.canRedo()).toBe(true);
+
+    expect(controller.goToStep(history.total - 1)).toBe(true);
+    expect(hashState(controller.getState())).toBe(finalHash);
+    expect(controller.getLog()).toEqual(finalLog);
+    expect(controller.getHistory().position).toBe(history.total);
+    expect(controller.canRedo()).toBe(false);
+    expect(controller.goToStep(history.total)).toBe(false);
+    expect(controller.goToStep(-1)).toBe(false);
+  });
+
+  it("keeps the scenario baseline out of the timeline", () => {
+    const prefix = [
+      { type: "mulligan", seat: "p1", cardIds: [] },
+      { type: "mulligan", seat: "p2", cardIds: [] },
+      { type: "startGame", seat: "p1" },
+    ] satisfies IntentInput[];
+    const controller = createMatchController({ ...OPTIONS, initialIntents: prefix });
+    const baselineHash = hashState(controller.getState());
+    expect(controller.getHistory().total).toBe(0);
+    step(controller, 1);
+    const history = controller.getHistory();
+    expect(history.total).toBe(1);
+    expect(history.steps[0]!.entries).toHaveLength(1);
+    expect(controller.getLog()).toHaveLength(4);
+    expect(controller.goToStep(0)).toBe(true);
+    expect(controller.getHistory().position).toBe(1);
+    controller.undo();
+    expect(controller.getLog()).toHaveLength(3);
+    expect(hashState(controller.getState())).toBe(baselineHash);
+    expect(controller.getHistory().position).toBe(0);
+  });
+
+  it("drops the future steps when a new intent is dispatched after a rewind", () => {
+    const controller = createMatchController(OPTIONS);
+    step(controller, 5);
+    const before = controller.getHistory();
+    expect(before.total).toBeGreaterThan(1);
+    controller.goToStep(0);
+    expect(controller.canRedo()).toBe(true);
+    step(controller, 1);
+    const after = controller.getHistory();
+    expect(controller.canRedo()).toBe(false);
+    expect(after.total).toBeLessThan(before.total);
+    expect(after.steps.every((s) => s.applied)).toBe(true);
+    const replayed = replay(
+      OPTIONS.config,
+      controller.getLog().map((entry) => entry.intent),
+      DECK_DEFS,
+    );
+    expect(hashState(controller.getState())).toBe(hashState(replayed.state));
+  });
+
+  it("a concession cannot be rewound through the timeline", () => {
+    const controller = createMatchController(OPTIONS);
+    step(controller, 3);
+    expect(controller.dispatch({ type: "concede", seat: "p1" })).toEqual({ ok: true });
+    const state = controller.getState();
+    expect(controller.goToStep(0)).toBe(false);
+    expect(controller.getState()).toBe(state);
+    expect(controller.canUndo()).toBe(false);
+  });
+});
+
 describe("getView", () => {
   it("getView(p2) contains no defId of a card in p1's hand", () => {
     const controller = createMatchController(OPTIONS);

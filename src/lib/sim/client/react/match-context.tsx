@@ -16,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import type { GameState, IntentInput, PendingDecision, Seat } from "@/lib/sim/engine";
-import type { DispatchResult, LogEntry, MatchController } from "../match-controller";
+import type { DispatchResult, LogEntry, MatchController, MatchHistory } from "../match-controller";
 
 /** The controller plus the caches its hooks share. */
 interface MatchStore {
@@ -153,6 +153,12 @@ export function useUndoRedo(): UndoRedo {
     }),
     [controller, canUndo, canRedo],
   );
+}
+
+/** The timeline steps after the baseline and the current applied position. */
+export function useHistory(): MatchHistory {
+  const { controller } = useStore();
+  return useMatchSnapshot(useCallback(() => controller.getHistory(), [controller]));
 }
 
 /**

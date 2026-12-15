@@ -14,7 +14,13 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CardInstanceId, Seat } from "@/lib/sim/engine";
 import { formatEvents, type LogEntry } from "@/lib/sim/client/log";
 import { useLog, useMatchController, useView } from "@/lib/sim/client/react";
-import { groupActionsByTurn, splitLine, type LoggedAction, type TurnChunk } from "./turn-log-model";
+import {
+  copyLogText,
+  groupActionsByTurn,
+  splitLine,
+  type LoggedAction,
+  type TurnChunk,
+} from "./turn-log-model";
 import styles from "./turn-log.module.css";
 
 export type { LoggedAction } from "./turn-log-model";
@@ -83,19 +89,49 @@ export function TurnLog({
 }) {
   const actions = useLoggedActions(viewer);
   const lastBot = lastBotAction(actions, bot);
-  const sections = useMemo(() => groupActionsByTurn(actions), [actions]);
-  const empty = sections.length === 0;
-  const lineCount = sections.reduce(
-    (total, section) =>
-      total + 1 + section.chunks.reduce((count, chunk) => count + chunk.lines.length, 0),
-    0,
+  const [keyEvents, setKeyEvents] = useState(true);
+  const sections = useMemo(
+    () => groupActionsByTurn(actions, { hideMinor: keyEvents }),
+    [actions, keyEvents],
   );
+  const empty = sections.length === 0;
+  const lastKey = sections.length > 0 ? `${sections.at(-1)!.turn}:${sections.at(-1)!.title}` : null;
+  // A new turn collapses the earlier ones again; the current turn is open by default.
+  const [collapsed, setCollapsed] = useState<{ key: string | null; showEarlier: boolean }>({
+    key: null,
+    showEarlier: false,
+  });
+  const showEarlier = collapsed.key === lastKey && collapsed.showEarlier;
+  if (collapsed.key !== lastKey) setCollapsed({ key: lastKey, showEarlier: false });
+  const visibleSections = showEarlier ? sections : sections.slice(-1);
+  const lastChunk = (() => {
+    for (let i = visibleSections.length - 1; i >= 0; i--) {
+      const chunk = visibleSections[i]!.chunks.at(-1);
+      if (chunk) return chunk;
+    }
+    return null;
+  })();
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const previousActions = useRef<number | null>(null);
   const [behind, setBehind] = useState(false);
   const [hover, setHover] = useState<LogCardRef | null>(null);
   const [pinned, setPinned] = useState<LogCardRef | null>(null);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const active = hover ?? pinned;
+
+  const labelOf = (seat: Seat) =>
+    bot !== null
+      ? seat === bot
+        ? "Bot"
+        : seat === viewer
+          ? "You"
+          : seat === "p1"
+            ? "Player 1"
+            : "Player 2"
+      : seat === "p1"
+        ? "Player 1"
+        : "Player 2";
 
   useEffect(() => {
     onHighlight?.(active);
@@ -104,9 +140,13 @@ export function TurnLog({
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
+    const count = actions.length;
+    const previous = previousActions.current;
+    previousActions.current = count;
+    if (previous !== null && count === previous) return;
     if (stick.current) el.scrollTop = el.scrollHeight;
-    else setBehind(true);
-  }, [lineCount]);
+    else if (previous !== null && count > previous) setBehind(true);
+  }, [actions.length]);
 
   // The phone sheet is hidden while closed (no layout, nothing to scroll): when it opens
   // and the player had not scrolled up, it opens on the newest line.
@@ -133,15 +173,49 @@ export function TurnLog({
     stick.current = true;
     setBehind(false);
   };
-
-  const labelOf = (seat: Seat) =>
-    bot !== null ? (seat === bot ? "Bot" : "You") : seat === "p1" ? "Player 1" : "Player 2";
+  const copyLog = async () => {
+    try {
+      await navigator.clipboard.writeText(copyLogText(sections, labelOf));
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+  };
 
   if (empty) return <p className={styles.empty}>No events yet.</p>;
   return (
     <div className={styles.wrap}>
+      <div className={styles.tools} role="toolbar" aria-label="Turn log controls">
+        {sections.length > 1 ? (
+          <button
+            type="button"
+            className={styles.tool}
+            aria-expanded={showEarlier}
+            onClick={() => setCollapsed({ key: lastKey, showEarlier: !showEarlier })}
+          >
+            {showEarlier ? "Hide earlier turns" : "Show earlier turns"}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={styles.tool}
+          aria-pressed={keyEvents}
+          onClick={() => setKeyEvents((value) => !value)}
+        >
+          Key events
+        </button>
+        <button type="button" className={styles.tool} onClick={() => void copyLog()}>
+          Copy log
+        </button>
+        <span
+          className={copyStatus === "failed" ? styles.copyFailed : styles.copyStatus}
+          aria-live="polite"
+        >
+          {copyStatus === "copied" ? "Copied." : copyStatus === "failed" ? "Couldn't copy." : ""}
+        </span>
+      </div>
       <div className={styles.scroller} ref={scroller} onScroll={onScroll} data-testid="turn-log">
-        {sections.map((section) => (
+        {visibleSections.map((section) => (
           <section
             key={`${section.turn}-${section.chunks[0]?.action.index ?? section.title}`}
             className={styles.turn}
@@ -155,6 +229,7 @@ export function TurnLog({
                   chunk={chunk}
                   labelOf={labelOf}
                   last={chunk.action === lastBot && isLastChunk(sections, chunk)}
+                  current={chunk === lastChunk}
                   active={active}
                   onHover={setHover}
                   onPin={(card) => setPinned((prev) => (prev?.ref === card.ref ? null : card))}
@@ -187,6 +262,7 @@ function ActionItem({
   chunk,
   labelOf,
   last,
+  current,
   active,
   pinned,
   onHover,
@@ -195,6 +271,7 @@ function ActionItem({
   chunk: TurnChunk;
   labelOf: (seat: Seat) => string;
   last: boolean;
+  current: boolean;
   active: LogCardRef | null;
   pinned: LogCardRef | null;
   onHover: (card: LogCardRef | null) => void;
@@ -205,8 +282,9 @@ function ActionItem({
       className={styles.action}
       data-seat={chunk.action.seat}
       data-last-bot-action={last ? "true" : undefined}
+      aria-current={current ? "step" : undefined}
     >
-      <span className={styles.who}>{labelOf(chunk.lines[0]?.seat ?? chunk.action.seat)}</span>
+      <span className={styles.who}>{labelOf(chunk.action.seat)}</span>
       <span className={styles.lines}>
         {chunk.lines.map((line, i) => (
           <span key={i} className={styles.line} data-kind={line.kind}>
