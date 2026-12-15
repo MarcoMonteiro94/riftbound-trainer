@@ -13,6 +13,11 @@ import { boundRefSchema, nameSchema } from "../primitives";
 /** A number known when the step runs: fixed or bound ("that much"). */
 const addAmountSchema = z.union([z.number().int().nonnegative(), boundRefSchema]);
 
+const addPlayerSchema = z.union([
+  z.enum(["you", "opponent", "eventPlayer"]),
+  z.strictObject({ ownerOf: boundRefSchema }),
+]);
+
 export const addStepSchema = z
   .strictObject({
     kind: z.literal("add"),
@@ -22,6 +27,7 @@ export const addStepSchema = z
       .min(1)
       .optional(),
     universal: addAmountSchema.optional(),
+    player: addPlayerSchema.optional(),
     bind: nameSchema.optional(),
   })
   .refine(

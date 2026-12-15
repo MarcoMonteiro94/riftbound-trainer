@@ -33,6 +33,16 @@ export type EffectOp =
    */
   | { readonly kind: "grantAbility"; readonly ability: Ability }
   /**
+   * 479.3: the target card gains every activated ability of the cards matching
+   * `from` ("I have all [E] abilities of all friendly legends, units, and
+   * gear"). With `exhaust`, only abilities whose Base Cost has [E].
+   */
+  | {
+      readonly kind: "grantActivatedAbilities";
+      readonly from: ObjectFilter;
+      readonly exhaust?: true;
+    }
+  /**
    * A change to the total cost of playing the object (356, `costs.ts`). Each
    * field is one modifier, applied in its step of 356:
    * - `replaceBase` (356.1.a, "for [Cost]") and `ignore` (356.1.b, "ignoring
@@ -216,15 +226,23 @@ export interface CostModifierFields {
    */
   readonly appliesTo?: "equip" | "activated" | "repeat";
   /**
+   * Limit an `activated` (or `equip`) modifier to abilities derived from this
+   * keyword ("[Empower] costs cost [1] less"): the ability id starts with
+   * `kw:<keyword>:`.
+   */
+  readonly abilityKeyword?: KeywordId;
+  /**
    * Limit the modifier to cards matching this filter ("spells with [Flow] you
    * play from your trash"). Read against the card being played, like
    * `ContinuousEffect.onlyCards` (a delayed or once window).
    */
   readonly onlyCards?: ObjectFilter;
   /**
-   * "The first friendly card of this kind played each turn": the modifier
-   * applies only to a card matching `filter` when no card matching it was
-   * finalized by the same player this turn yet.
+   * "The first friendly card (or activated ability of a card) of this kind
+   * played each turn": with `appliesTo: "activated"` it reads the source card's
+   * filter against the activated abilities played this turn
+   * (`activatedAbilitiesThisTurn`); otherwise against the cards played this
+   * turn (`finalizedThisTurn`).
    */
   readonly firstPlayedThisTurn?: ObjectFilter;
   /**
@@ -233,6 +251,12 @@ export interface CostModifierFields {
    * abilities ("your spells that choose me", Irelia - Graceful).
    */
   readonly choosesSource?: true;
+  /**
+   * "…that choose one or more <filter>": applies only when the play chose at
+   * least one target matching `filter`, read relative to the play's controller
+   * and the modifier's source ("units here that are friendly to it").
+   */
+  readonly choosesTarget?: ObjectFilter;
   readonly sourceType?: "spell" | "ability";
   /** An Equip Energy discount equal to the effective Might of the chosen Unit (206.1). */
   readonly discountByEquipTargetMight?: true;
