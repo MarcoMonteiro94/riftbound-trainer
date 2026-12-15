@@ -593,6 +593,7 @@ import { SKY_CRUISER } from "./sky-cruiser";
 import { KINKOU_TEMPLE } from "./kinkou-temple";
 import { PROTECTIVE_SANDS } from "./protective-sands";
 import { SHADOW_TEMPLE } from "./shadow-temple";
+import { SHOCK_BLAST } from "./shock-blast";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1182,4 +1183,5 @@ export const CARD_SCRIPT_MODULES = [
   KINKOU_TEMPLE,
   PROTECTIVE_SANDS,
   SHADOW_TEMPLE,
+  SHOCK_BLAST,
 ];

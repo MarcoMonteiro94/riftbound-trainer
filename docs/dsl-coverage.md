@@ -43,7 +43,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 292             | 292           |
 | gear        | 107   | 83              | 83            |
-| spell       | 233   | 143             | 143           |
+| spell       | 233   | 144             | 144           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 37              | 37            |
 | legend      | 49    | 28              | 28            |
@@ -820,7 +820,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Shen - Scourge of Shadows            | unit        | —                                       | —                    | No     | —          |
 | Shepherd's Heirloom                  | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Shipyard Skulker                     | unit        | —                                       | —                    | No     | —          |
-| Shock Blast                          | spell       | Action                                  | —                    | No     | —          |
+| Shock Blast                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Show of Strength                     | spell       | Reaction                                | —                    | No     | —          |
 | Showstopper                          | spell       | —                                       | —                    | Yes    | Pass       |
 | Shurelya's Requiem                   | gear        | Unique, Equip                           | —                    | Yes    | Pass       |
