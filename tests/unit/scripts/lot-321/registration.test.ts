@@ -24,10 +24,9 @@ const LOT = [
   "Yordle Explorer",
   "Azir - Sovereign",
   "B.F. Sword",
+  "Here to Help",
+  "Jax - Unrelenting",
 ];
-
-/** Cartas do lote bloqueadas por lacunas de engine (#399). */
-const EXCLUDED = ["Here to Help", "Jax - Unrelenting"];
 
 describe("lot #321: registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -44,13 +43,6 @@ describe("lot #321: registry and rules support", () => {
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards blocked by engine gaps out of the lot", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

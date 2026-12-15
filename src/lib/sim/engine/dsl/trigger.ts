@@ -16,6 +16,15 @@ export interface TriggerCondition {
   readonly event: GameEventKind;
   /** The object the event concerns must match (`{ self: true }`: "when I …"). */
   readonly filter?: ObjectFilter;
+  /**
+   * `attached` only: the Equipment attached must match this filter ("when you
+   * attach an Equipment to me"). The `filter` names the unit it is attached to.
+   */
+  readonly attachFilter?: ObjectFilter;
+  /** `unitKilled` only: who killed it, relative to the ability's controller ("you kill a unit"). */
+  readonly killer?: Whose;
+  /** `unitKilled` only: whether the killing source was a spell or an ability. */
+  readonly attributedTo?: "spell" | "ability";
   /** Attack and Defend Triggers (383.4.e–f): the object gained this designation. */
   readonly role?: "attacker" | "defender";
   /**

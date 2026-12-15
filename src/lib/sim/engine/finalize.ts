@@ -26,6 +26,8 @@ import { costModifierDependsOnTargets } from "./costs";
 import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
 import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
 import { payCost } from "./runes";
+import { canonicalPayment } from "./payment";
+import { activatePayWith } from "./rune-abilities";
 import type {
   CardDefinitionMap,
   ChainItem,
@@ -126,6 +128,13 @@ export interface FinalizationRequest {
   readonly choose?: ChooseHook;
   /** Payment confirmations after modes and targets establish the complete cost. */
   readonly confirmCosts?: ChooseHook;
+  /**
+   * Step 4: the player activates the canonical rune Add payment for what the
+   * pool lacks, as on an ordinary `playCard` (`payWith`). Used by a card
+   * played by an effect, where there is no `playCard` intent to carry it.
+   * The value is the timing before the card went on the chain.
+   */
+  readonly autoPay?: import("./play").PlayTiming;
   /** Step 2: the answers already given to the play's choices, by key (`AwaitedChoice.key`). */
   readonly answers?: Readonly<Record<string, DecisionValue>>;
   /** Step 5: the subject's own legality check, after paying (358). */
@@ -200,7 +209,30 @@ export function payTotal(
   request: FinalizationRequest,
   env: FinalizationEnv,
 ): GameEvent[] {
-  const events = request.prepay?.(draft) ?? [];
+  const events = [...(request.prepay?.(draft) ?? [])];
+  if (request.autoPay !== undefined) {
+    const payWith = canonicalPayment(
+      draft as GameState,
+      seat,
+      cost,
+      env.defs,
+      request.domains ?? [],
+    );
+    if (payWith === null) {
+      return env.reject(
+        "cannot_pay_cost",
+        `Not enough Energy and Power to pay ${cost.energy} Energy${cost.power.length > 0 ? ` and ${cost.power.length} Power` : ""}`,
+      );
+    }
+    if (env.rules === undefined) throw new InternalEngineError("autoPay needs the rules");
+    events.push(
+      ...activatePayWith(draft, seat, payWith, request.autoPay, {
+        defs: env.defs,
+        rules: env.rules,
+        reject: env.reject,
+      }),
+    );
+  }
   const pool = draft.runePools[seat] as GameState["runePools"][Seat];
   const paid = payCost(pool, cost, request.domains ?? []);
   if (isIllegalIntentError(paid)) return env.reject(paid.code, paid.message);

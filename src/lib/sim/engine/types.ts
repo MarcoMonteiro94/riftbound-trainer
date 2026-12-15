@@ -179,6 +179,8 @@ export interface DamageInfo {
   readonly responsible: Seat;
   /** Combat damage, dealt by the units in a Combat (418.6.c). */
   readonly combat: boolean;
+  /** The kind of source that dealt it, when an effect or a spell did. */
+  readonly sourceType?: "spell" | "ability";
 }
 
 /**
@@ -398,13 +400,19 @@ export interface ChainItem {
    * the Champion Zone or the Facedown Zone. Public, like the item.
    */
   readonly playedVia?: PlayedVia;
+  /**
+   * A card played by an effect ("Recycle that spell after you play it",
+   * "Banish it"): where it goes when it leaves the chain instead of the
+   * default Trash. Public, like the item.
+   */
+  readonly afterPlay?: "recycle" | "banish";
 }
 
 /** How a card was played from outside the hand (`ChainItem.playedVia`). */
 export type PlayedVia = "flow" | "permission";
 
 /** The zone a card was played from (`ChainItem.payload.playedFrom`). */
-export type PlayOrigin = "hand" | "championZone" | "facedown" | "trash" | "banishment";
+export type PlayOrigin = "hand" | "championZone" | "facedown" | "trash" | "banishment" | "mainDeck";
 
 /** 346.1: the ways an item gets on the chain that do not pass Focus when it closes. */
 export type ChainItemOrigin = "triggered" | "add";
@@ -1036,6 +1044,17 @@ export type GameEvent =
       readonly item: ChainItemId | null;
     }
   /**
+   * An Equipment was attached to a unit (Equip, Quick-Draw, Weaponmaster, an
+   * attach step): `card` is the attached gear, `unit` the unit it is attached
+   * to, `seat` that unit's controller. Public.
+   */
+  | {
+      readonly kind: "attached";
+      readonly card: CardInstanceId;
+      readonly unit: CardInstanceId;
+      readonly seat: Seat;
+    }
+  /**
    * 409: `seat` drew `cards` (their ids in its hand) in its Draw Phase
    * (316.1) or instead of a denied Final Point (473.1.b.1). The ids are
    * private to `seat` (108.7.c), the count public (108.7.e): a client must
@@ -1135,6 +1154,10 @@ export type GameEvent =
        * `attributedTo` is the first. Absent otherwise.
        */
       readonly attributedToAll?: readonly CardInstanceId[];
+      /** The player who controlled the spell or ability that killed it, when known. */
+      readonly attributedBy?: Seat;
+      /** Whether the killing source was a spell or an ability, when known. */
+      readonly attributedSourceType?: "spell" | "ability";
       /**
        * Only for a token, which ceases to exist as it arrives in the Trash
        * (186.1): what it was on the board right before it died, so a trigger

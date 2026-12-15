@@ -277,6 +277,7 @@ function dealHits(
     {
       source: env.frame.source,
       responsible: env.frame.controller,
+      ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
       rules: env.ctx.rules,
       defs: env.ctx.defs,
     },

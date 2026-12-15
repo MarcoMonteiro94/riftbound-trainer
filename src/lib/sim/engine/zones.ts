@@ -117,7 +117,8 @@ export function playOriginOf(state: GameState, id: CardInstanceId): PlayOrigin |
     value === "championZone" ||
     value === "facedown" ||
     value === "trash" ||
-    value === "banishment"
+    value === "banishment" ||
+    value === "mainDeck"
   ) {
     return value;
   }

@@ -6,6 +6,7 @@
 
 import type { CardType, Domain } from "../types";
 import type { BoundRef, NumberComparison } from "./amount";
+import type { Whose } from "./condition";
 import type { KeywordId } from "./keyword";
 
 /**
@@ -71,6 +72,12 @@ export interface ObjectFilter {
   readonly cost?: NumberComparison;
   /** 206: the card's printed Power count (any domain). */
   readonly powerCost?: NumberComparison;
+  /** "costs no more Energy than the object `bound`" (its printed Energy cost). */
+  readonly costAtMostBound?: BoundRef;
+  /** "costs no more Power than the object `bound`" (its printed Power count). */
+  readonly powerCostAtMostBound?: BoundRef;
+  /** "Energy cost less than the controller's points" (or the given player's). */
+  readonly costBelowPoints?: Whose;
   readonly exhausted?: boolean;
   /** A unit with damage marked on it (`damaged: false`: none), 142.4. */
   readonly damaged?: boolean;

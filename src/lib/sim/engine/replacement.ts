@@ -124,6 +124,7 @@ export type ReplaceableEvent =
       readonly sources?: readonly CardInstanceId[];
       readonly responsible: Seat;
       readonly combat: boolean;
+      readonly sourceType?: "spell" | "ability";
     }
   /** Kill `unit` (429), attributed to `attributedTo` (429.5). */
   | {
@@ -133,6 +134,8 @@ export type ReplaceableEvent =
       readonly attributedTo: CardInstanceId | null;
       /** Every object it is attributed to, when more than one (429.5.c.2). */
       readonly attributedToAll?: readonly CardInstanceId[];
+      readonly attributedBy?: Seat;
+      readonly attributedSourceType?: "spell" | "ability";
     }
   /** Recall `card` to its controller's Base (459.1); what "would die, recall instead" produces. */
   | { readonly kind: "recall"; readonly card: CardInstanceId }
@@ -547,8 +550,14 @@ function execute(
       burnOut(draft, event.seat, event.first, ctx);
       return { event, cards: [] };
     case "dealDamage": {
-      const { target, amount, source, sources, responsible, combat } = event;
-      const info = { source, ...(sources ? { sources } : {}), responsible, combat };
+      const { target, amount, source, sources, responsible, combat, sourceType } = event;
+      const info = {
+        source,
+        ...(sources ? { sources } : {}),
+        responsible,
+        combat,
+        ...(sourceType === undefined ? {} : { sourceType }),
+      };
       return { event, cards: markDamage(draft, target, amount, info, ctx.events) };
     }
     case "kill": {
@@ -559,6 +568,10 @@ function execute(
           cause: event.cause,
           attributedTo: event.attributedTo,
           ...(event.attributedToAll ? { attributedToAll: event.attributedToAll } : {}),
+          ...(event.attributedBy === undefined ? {} : { attributedBy: event.attributedBy }),
+          ...(event.attributedSourceType === undefined
+            ? {}
+            : { attributedSourceType: event.attributedSourceType }),
         },
         ctx.events,
         { rules: ctx.rules, ...(ctx.defs === undefined ? {} : { defs: ctx.defs }) },

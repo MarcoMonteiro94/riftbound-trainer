@@ -117,6 +117,10 @@ function payPart(
         {
           cause: "instruction",
           attributedTo: env.frame.source,
+          attributedBy: env.frame.controller,
+          ...(env.frame.sourceType === undefined
+            ? {}
+            : { attributedSourceType: env.frame.sourceType }),
           rules: env.ctx.rules,
           defs: env.ctx.defs,
         },

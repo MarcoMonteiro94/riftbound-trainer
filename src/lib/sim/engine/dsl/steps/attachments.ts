@@ -69,6 +69,12 @@ function attach(
     moveCard(draft, id, { zone: "battlefield", battlefield: to.battlefield, slot: "gear" });
   }
   markCleanup(draft, "effectsChanged");
+  env.ctx.events.push({
+    kind: "attached",
+    card: id,
+    unit: top,
+    seat: draft.cards[top]!.controller,
+  });
   return true;
 }
 

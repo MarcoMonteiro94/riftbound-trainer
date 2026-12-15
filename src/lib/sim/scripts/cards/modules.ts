@@ -1,3 +1,17 @@
+import { FIZZ_TRICKSTER } from "./fizz-trickster";
+import { GLASC_MIXOLOGIST } from "./glasc-mixologist";
+import { HEEDLESS_RESURRECTION } from "./heedless-resurrection";
+import { KAISA_EVOLUTIONARY } from "./kai-sa-evolutionary";
+import { RUMBLE_HOTHEADED } from "./rumble-hotheaded";
+import { SOULGORGER } from "./soulgorger";
+import { SPECTRAL_MATRON } from "./spectral-matron";
+import { THE_HARROWING } from "./the-harrowing";
+import { UNDYING_LOYALTY } from "./undying-loyalty";
+import { CURSED_SARCOPHAGUS } from "./cursed-sarcophagus";
+import { HERE_TO_HELP } from "./here-to-help";
+import { JAX_UNRELENTING } from "./jax-unrelenting";
+import { FLAME_CHOMPERS } from "./flame-chompers";
+import { IMMORTAL_PHOENIX } from "./immortal-phoenix";
 import { PERCHED_GRIMWYRM } from "./perched-grimwyrm";
 import { REKSAI_BREACHER } from "./reksai-breacher";
 import { RENGAR_POUNCING } from "./rengar-pouncing";
@@ -697,4 +711,18 @@ export const CARD_SCRIPT_MODULES = [
   IRELIA_GRACEFUL,
   SWITCHEROO,
   SYMBOL_OF_THE_SOLARI,
+  FIZZ_TRICKSTER,
+  GLASC_MIXOLOGIST,
+  HEEDLESS_RESURRECTION,
+  KAISA_EVOLUTIONARY,
+  RUMBLE_HOTHEADED,
+  SOULGORGER,
+  SPECTRAL_MATRON,
+  THE_HARROWING,
+  UNDYING_LOYALTY,
+  CURSED_SARCOPHAGUS,
+  HERE_TO_HELP,
+  JAX_UNRELENTING,
+  FLAME_CHOMPERS,
+  IMMORTAL_PHOENIX,
 ];

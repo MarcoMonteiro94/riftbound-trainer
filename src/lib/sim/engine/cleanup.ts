@@ -301,6 +301,8 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
         attributedTo,
         rules,
         defs,
+        ...(last?.responsible === undefined ? {} : { attributedBy: last.responsible }),
+        ...(last?.sourceType === undefined ? {} : { attributedSourceType: last.sourceType }),
         ...(plural ? { attributedToAll: [...last.sources!] } : {}),
       },
       events,

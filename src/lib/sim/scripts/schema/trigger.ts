@@ -22,6 +22,7 @@ const GAME_EVENT_KINDS = [
   "gameEnded",
   "runeActivated",
   "cardPlayed",
+  "attached",
   "abilityActivated",
   "cardsDrawn",
   "mulligan",
@@ -86,6 +87,9 @@ export const triggerConditionSchema = z.strictObject({
   event: gameEventKindSchema,
   // Lazy so this module never reads another schema while the import graph loads.
   filter: z.lazy(() => objectFilterSchema).optional(),
+  attachFilter: z.lazy(() => objectFilterSchema).optional(),
+  killer: z.enum(["you", "opponent"]).optional(),
+  attributedTo: z.enum(["spell", "ability"]).optional(),
   role: z.enum(["attacker", "defender"]).optional(),
   player: z.enum(["you", "opponent"]).optional(),
   method: z.enum(["conquer", "hold"]).optional(),

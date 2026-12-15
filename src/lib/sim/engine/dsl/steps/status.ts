@@ -870,7 +870,15 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
         killUnits(
           draft,
           targets,
-          { ...env.ctx, cause: "instruction", attributedTo: env.frame.source },
+          {
+            ...env.ctx,
+            cause: "instruction",
+            attributedTo: env.frame.source,
+            attributedBy: env.frame.controller,
+            ...(env.frame.sourceType === undefined
+              ? {}
+              : { attributedSourceType: env.frame.sourceType }),
+          },
           env.ctx.events,
         )
           .filter(({ event }) => event.kind === "kill")

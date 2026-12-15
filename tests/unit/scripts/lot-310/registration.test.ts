@@ -19,9 +19,9 @@ const LOT = [
   "Dangerous Duo",
   "Falling Star",
   "Hextech Ray",
+  "Flame Chompers",
+  "Immortal Phoenix",
 ];
-
-const BLOCKED_BY_ENGINE_308 = ["Flame Chompers", "Immortal Phoenix"];
 
 describe("cards lot #310", () => {
   it("registers every lot script in CARD_SCRIPTS by its canonical name", () => {
@@ -36,13 +36,6 @@ describe("cards lot #310", () => {
   it("marks every lot card Trainer-ready in rules-support", () => {
     for (const name of LOT) {
       expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards that need an engine play-from-zone effect out of the lot", () => {
-    for (const name of BLOCKED_BY_ENGINE_308) {
-      expect(Object.hasOwn(CARD_SCRIPTS, name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 });
