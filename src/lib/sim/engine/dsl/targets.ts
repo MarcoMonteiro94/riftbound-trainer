@@ -47,6 +47,7 @@ import {
   type GameState,
   type Seat,
 } from "../types";
+import { locateCard } from "../zones";
 import type { Amount } from "./amount";
 import type { Ability } from "./ability";
 import type { ChooserExpr, Condition, PlayerExpr, SeatOrder } from "./condition";
@@ -390,7 +391,37 @@ function tooFew(spec: TargetSpec, options: readonly CardInstanceId[]): boolean {
   );
 }
 
-export function targetedEvent(item: ChainItem, targets: readonly CardInstanceId[]): GameEvent {
+export function targetedEvent(
+  item: ChainItem,
+  targets: readonly CardInstanceId[],
+  state?: GameState,
+): GameEvent {
+  const snapshot =
+    state === undefined
+      ? undefined
+      : targets.flatMap((target) => {
+          const instance = state.cards[target];
+          if (instance === undefined) return [];
+          const where = locateCard(state, target);
+          const hidden =
+            where !== null &&
+            (where.zone === "hand" ||
+              where.zone === "mainDeck" ||
+              where.zone === "runeDeck" ||
+              where.zone === "facedown");
+          return [
+            {
+              target,
+              ...(hidden ? {} : { defId: instance.defId }),
+              owner: instance.owner,
+              controller: instance.controller,
+            },
+          ];
+        });
+  const sourceDefId =
+    state === undefined || item.sourceId === null || item.sourceId === undefined
+      ? undefined
+      : state.cards[item.sourceId]?.defId;
   return {
     kind: "targeted",
     seat: item.frame?.actor ?? item.controller,
@@ -398,6 +429,8 @@ export function targetedEvent(item: ChainItem, targets: readonly CardInstanceId[
     source: item.sourceId ?? null,
     sourceType: item.kind === "card" ? "spell" : "ability",
     targets: [...targets],
+    ...(snapshot === undefined ? {} : { snapshot }),
+    ...(sourceDefId === undefined ? {} : { sourceDefId }),
   };
 }
 
@@ -486,7 +519,9 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     const targets = answer as CardInstanceId[];
     known[spec.bind] = targets;
     recordTargets(item, spec.bind, targets);
-    if (targets.length > 0) env.events?.push(targetedEvent(item as ChainItem, targets));
+    if (targets.length > 0) {
+      env.events?.push(targetedEvent(item as ChainItem, targets, state));
+    }
   }
 };
 
@@ -588,7 +623,9 @@ export const resumeTriggerTargets: DecisionContinuation = (
   }
   const targets = answer as CardInstanceId[];
   recordTargets(item, bind, targets);
-  if (targets.length > 0) ctx.events.push(targetedEvent(item as ChainItem, targets));
+  if (targets.length > 0) {
+    ctx.events.push(targetedEvent(item as ChainItem, targets, draft as GameState));
+  }
 };
 
 /** 403.4: a Pending item leaves the chain without being Finalized (not a counter, 403.4.a). */
@@ -665,6 +702,7 @@ export function recordNewTargets(
   specs: readonly TargetSpec[],
   chosen: Readonly<Record<string, readonly CardInstanceId[]>>,
   events: GameEvent[],
+  state?: GameState,
 ): void {
   item.frame ??= frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
   item.frame.targets = {};
@@ -672,7 +710,7 @@ export function recordNewTargets(
   for (const spec of specs) {
     const targets = chosen[spec.bind] ?? [];
     recordTargets(item, spec.bind, targets);
-    if (targets.length > 0) events.push(targetedEvent(item as ChainItem, targets));
+    if (targets.length > 0) events.push(targetedEvent(item as ChainItem, targets, state));
   }
 }
 

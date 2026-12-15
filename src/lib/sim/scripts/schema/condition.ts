@@ -6,6 +6,15 @@ import { numberComparisonSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
 import { nameSchema } from "./primitives";
 
+const playOriginSchema = z.enum([
+  "hand",
+  "championZone",
+  "facedown",
+  "trash",
+  "banishment",
+  "mainDeck",
+]);
+
 const whoseSchema = z.enum(["you", "opponent"]);
 
 export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
@@ -70,6 +79,20 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({
       kind: z.literal("movedTimesThisTurn"),
       compare: numberComparisonSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("combatResult"),
+      result: z.enum(["win", "lose", "noResult"]),
+    }),
+    z.strictObject({
+      kind: z.literal("excessDamageAssigned"),
+      whose: whoseSchema,
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("playOrigin"),
+      origin: playOriginSchema,
+      different: z.literal(true).optional(),
     }),
   ]),
 );

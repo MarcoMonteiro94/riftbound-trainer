@@ -625,6 +625,13 @@ import { CATACLYSMIC_DUEL } from "./cataclysmic-duel";
 import { INVERT_TIMELINES } from "./invert-timelines";
 import { BEWITCHING_SPIRIT } from "./bewitching-spirit";
 import { PARTY_FAVORS } from "./party-favors";
+import { DRAVEN_GLORIOUS_EXECUTIONER } from "./draven-glorious-executioner";
+import { NIDALEE_CAT_FORM } from "./nidalee-cat-form";
+import { TRYNDAMERE_BARBARIAN } from "./tryndamere-barbarian";
+import { FIORA_GRAND_DUELIST } from "./fiora-grand-duelist";
+import { BACK_OFF } from "./back-off";
+import { KENNEN_HEART_OF_THE_TEMPEST } from "./kennen-heart-of-the-tempest";
+import { DECREE_OF_FOCUS } from "./decree-of-focus";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1246,4 +1253,11 @@ export const CARD_SCRIPT_MODULES = [
   INVERT_TIMELINES,
   BEWITCHING_SPIRIT,
   PARTY_FAVORS,
+  DRAVEN_GLORIOUS_EXECUTIONER,
+  NIDALEE_CAT_FORM,
+  TRYNDAMERE_BARBARIAN,
+  FIORA_GRAND_DUELIST,
+  BACK_OFF,
+  KENNEN_HEART_OF_THE_TEMPEST,
+  DECREE_OF_FOCUS,
 ];

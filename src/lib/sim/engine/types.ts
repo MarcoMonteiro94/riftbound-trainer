@@ -339,6 +339,11 @@ export interface CombatState {
   readonly recalled?: boolean;
   /** 468.3: the Combat Result, set by its Task in the Resolution Step. Absent until then. */
   readonly result?: CombatResult;
+  /**
+   * 468: Combat Damage assigned beyond lethal by each player in this Combat
+   * (`combatDamageAssigned.excess`), by seat. Absent until the first excess is assigned.
+   */
+  readonly excessDamage?: Readonly<Record<Seat, number>>;
 }
 
 /**
@@ -362,6 +367,19 @@ export interface ShowdownState {
   readonly focusPasses: readonly Seat[];
   /** Set exactly when `kind` is `combat`. */
   readonly combat: CombatState | null;
+}
+
+/**
+ * The last Combat that ended, kept after the Combat closes so triggers queued
+ * after its events can still read its result, attacker and excess damage.
+ * Public.
+ */
+export interface CombatSummary {
+  readonly battlefield: CardInstanceId;
+  readonly attacker: Seat;
+  readonly defender: Seat;
+  readonly result: CombatResult;
+  readonly excessDamage: Readonly<Record<Seat, number>>;
 }
 
 /** Id of one Chain Item, unique in the match (derived from `nextInstance`). */
@@ -976,6 +994,8 @@ export interface GameState {
    * new one (124) and is no longer among them. Public.
    */
   readonly linked: Readonly<Record<string, readonly CardInstanceId[]>>;
+  /** The last Combat that ended, for triggers queued after its events. Public. */
+  readonly lastCombat?: CombatSummary;
 }
 
 /**
@@ -1031,6 +1051,15 @@ export interface PendingTrigger {
 
 export type RuneAbility = "exhaust" | "recycle";
 
+/** What one target was when a spell or ability chose it (124). */
+export interface TargetedSnapshot {
+  readonly target: CardInstanceId;
+  /** The target's definition, omitted while it is in a hidden zone (107.3.f, 108.4.e). */
+  readonly defId?: string;
+  readonly owner: Seat;
+  readonly controller: Seat;
+}
+
 export type GameEvent =
   /** 317.3, 302: a turn began; `startGame` begins turn 1. */
   | {
@@ -1081,6 +1110,8 @@ export type GameEvent =
       readonly item: ChainItemId;
       /** Set when it was played from the Trash or the Banishment (`ChainItem.playedVia`). */
       readonly playedVia?: PlayedVia;
+      /** Where the card was played from (355.9.a, 811.1); absent for a token. */
+      readonly origin?: PlayOrigin;
     }
   | {
       /** The public Board object made when a played permanent resolves (124). */
@@ -1153,6 +1184,10 @@ export type GameEvent =
       /** Whether the item is a spell or an ability ("with a spell"). */
       readonly sourceType: "spell" | "ability";
       readonly targets: readonly CardInstanceId[];
+      /** What each target was when chosen (383.2.c.3 look-back, 124 new objects). */
+      readonly snapshot?: readonly TargetedSnapshot[];
+      /** The definition of the spell or the ability's source, when known. */
+      readonly sourceDefId?: string;
     }
   /**
    * 426: chain item `item` of `seat` (a spell, `itemKind: "card"`, or an
@@ -1331,7 +1366,11 @@ export type GameEvent =
       readonly assignments: readonly {
         readonly unit: CardInstanceId;
         readonly amount: number;
+        /** 468: damage assigned beyond lethal (`lethalRemaining`). */
+        readonly excess: number;
       }[];
+      /** Total excess damage assigned by this assignment (468). */
+      readonly excessDamage: number;
     }
   | {
       /** 438.3: `amount` of the damage to `target` was prevented (a Prevent used its value). */
@@ -1360,6 +1399,8 @@ export type GameEvent =
       readonly kind: "combatEnded";
       readonly battlefield: CardInstanceId;
       readonly result: CombatResult;
+      /** 468: excess damage each player assigned in this Combat, when any. */
+      readonly excessDamage?: Readonly<Record<Seat, number>>;
     }
   /** A unit Moved between Locations (197–200); `by` is who caused the Move. */
   | {
@@ -1390,6 +1431,16 @@ export type GameEvent =
    */
   | {
       readonly kind: "mightChanged";
+      readonly unit: CardInstanceId;
+      readonly from: number;
+      readonly to: number;
+    }
+  /**
+   * 708, 710: a unit's effective Might went from below 5 to 5 or more
+   * (`from` < 5 <= `to`). Synthesized by the engine like `mightChanged`.
+   */
+  | {
+      readonly kind: "becameMighty";
       readonly unit: CardInstanceId;
       readonly from: number;
       readonly to: number;

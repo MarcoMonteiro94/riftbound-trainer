@@ -42,6 +42,14 @@ export type FilterZone = (typeof FILTER_ZONES)[number];
  */
 export type BattlefieldStatus = "occupied" | "uncontrolled" | "open";
 
+/** "Being chosen by an enemy spell" (355.7): the chooser, kind and domain of the source. */
+export interface ChosenByFilter {
+  /** Relative to the source's controller. */
+  readonly controller?: "friendly" | "enemy";
+  readonly sourceType?: "spell" | "ability";
+  readonly domain?: Domain;
+}
+
 export interface ObjectFilter {
   readonly type?: CardType | "ability" | readonly (CardType | "ability")[];
   /** Relative to the source's controller (or the acting player). */
@@ -78,6 +86,10 @@ export interface ObjectFilter {
   readonly domain?: Domain;
   /** In a Combat (a designation of the ongoing Combat, 466.2.c). */
   readonly inCombat?: boolean;
+  /** In the ongoing Combat with another designated unit matching this filter ("in combat with an enemy Fury unit"). */
+  readonly inCombatWith?: ObjectFilter;
+  /** Chosen as a target by a spell or ability matching this (355.7, "being chosen by an enemy Fury spell"). */
+  readonly chosenBy?: ChosenByFilter;
   /** At the battlefield of the ongoing Showdown (343), Combat or not ("while I'm in a showdown"). */
   readonly inShowdown?: boolean;
   /** 466.2.c.3: designated Attacker in the ongoing Combat ("it's attacking"). */
@@ -124,6 +136,8 @@ export interface ObjectFilter {
   readonly playedFromHand?: boolean;
   /** For a card on the chain: the zone it was played from ("from your trash"). */
   readonly playedFrom?: PlayOrigin;
+  /** Alias of `playedFrom` ("played from your hand", 811.1). */
+  readonly playOrigin?: PlayOrigin;
   /** `true`: only the source itself; `false`: anything but the source ("other"). */
   readonly self?: boolean;
   /** One of the objects a previous step bound. */

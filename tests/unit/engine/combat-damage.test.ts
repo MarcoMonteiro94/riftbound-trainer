@@ -145,13 +145,15 @@ describe("Combat Damage Step: one unit each (467.2)", () => {
         kind: "combatDamageAssigned",
         battlefield: bf,
         seat: "p1",
-        assignments: [{ unit: defenders[0], amount: 3 }],
+        assignments: [{ unit: defenders[0], amount: 3, excess: 1 }],
+        excessDamage: 1,
       },
       {
         kind: "combatDamageAssigned",
         battlefield: bf,
         seat: "p2",
-        assignments: [{ unit: attackers[0], amount: 2 }],
+        assignments: [{ unit: attackers[0], amount: 2, excess: 0 }],
+        excessDamage: 0,
       },
     ]);
     // The lethal-damaged defender is still there: no FEPR or Cleanup ran (467.3).
@@ -247,9 +249,10 @@ describe("Combat Damage Step: assignment decisions (467.2.c)", () => {
         battlefield: bf,
         seat: "p1",
         assignments: [
-          { unit: d1, amount: 2 },
-          { unit: d2, amount: 3 },
+          { unit: d1, amount: 2, excess: 0 },
+          { unit: d2, amount: 3, excess: 0 },
         ],
+        excessDamage: 0,
       },
     ]);
     expect(ofKind(afterAttacker.events, "damageDealt")).toEqual([]);
@@ -322,7 +325,7 @@ describe("Combat Damage Step: Might sums (467.2.a–b, 143.2.c)", () => {
     const { state: next, events } = closeShowdown(state);
     // The Attacker's only target: assigned at once, 3 and not 2.
     expect(ofKind(events, "combatDamageAssigned")[0]!.assignments).toEqual([
-      { unit: defenders[0], amount: 3 },
+      { unit: defenders[0], amount: 3, excess: 0 },
     ]);
     // The Defender assigns 5 among a lethal 3 and a lethal 1 (Might -1: at least 1, 142.4.b).
     expect(next.pendingDecision?.options).toEqual([

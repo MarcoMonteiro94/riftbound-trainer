@@ -195,9 +195,10 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     battlefield: id("c906"),
     seat: "p1",
     assignments: [
-      { unit: id("c903"), amount: 2 },
-      { unit: id("c909"), amount: 1 },
+      { unit: id("c903"), amount: 2, excess: 0 },
+      { unit: id("c909"), amount: 1, excess: 0 },
     ],
+    excessDamage: 0,
   },
   damageDealt: {
     kind: "damageDealt",
@@ -239,6 +240,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
   exhausted: { kind: "exhausted", card: id("c905"), by: "p1" },
   readied: { kind: "readied", card: id("c905"), by: "p1" },
   stunned: { kind: "stunned", unit: id("c905"), by: "p2" },
+  becameMighty: { kind: "becameMighty", unit: id("c905"), from: 4, to: 5 },
   becameEmpowered: { kind: "becameEmpowered", card: id("c905"), by: "p1" },
   mightChanged: { kind: "mightChanged", unit: id("c905"), from: 4, to: 10 },
   countersChanged: {
@@ -399,6 +401,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   readied: "A card was readied",
   stunned: "A unit was stunned",
   becameEmpowered: "A card became Empowered",
+  becameMighty: "A unit became Mighty",
   mightChanged: "A unit's Might changed from 4 to 10",
   countersChanged: "A card spent 1 buff",
   xpChanged: "You gained 2 XP",

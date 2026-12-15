@@ -334,6 +334,8 @@ describe("choosing an enemy unit (355.7, 383.4.b)", () => {
         source: item.sourceId,
         sourceType: "spell",
         targets: [b],
+        snapshot: [{ target: b, defId: "unit", owner: "p2", controller: "p2" }],
+        sourceDefId: "exhaustOne",
       },
     ]);
     expect(chosen.events.some((event) => event.kind === "cardPlayed")).toBe(true);
@@ -371,6 +373,8 @@ describe("choosing an enemy unit (355.7, 383.4.b)", () => {
         source: item.sourceId,
         sourceType: "spell",
         targets: [enemy],
+        snapshot: [{ target: enemy, defId: "unit", owner: "p2", controller: "p2" }],
+        sourceDefId: "exhaustOne",
       },
     ]);
     expect(played.events.some((event) => event.kind === "decisionRequested")).toBe(false);
@@ -663,7 +667,16 @@ describe("a triggered ability's targets (403.2–403.4)", () => {
     expect(item.status).toBe("finalized");
     expect(item.frame?.targets).toEqual({ t: [a] });
     expect(targetedEvents(chosen.events)).toEqual([
-      { kind: "targeted", seat: "p1", item: item.id, source, sourceType: "ability", targets: [a] },
+      {
+        kind: "targeted",
+        seat: "p1",
+        item: item.id,
+        source,
+        sourceType: "ability",
+        targets: [a],
+        snapshot: [{ target: a, defId: "unit", owner: "p2", controller: "p2" }],
+        sourceDefId: "trigSource",
+      },
     ]);
     const resolved = resolveAll(chosen.state);
     expect(resolved.cards[a]!.exhausted).toBe(true);

@@ -1100,6 +1100,7 @@ function playWithAnswers(
       card: item.sourceId!,
       defId: def.id,
       item: itemId,
+      origin,
       ...(source === null ? {} : { playedVia: source.via }),
     },
     ...events,

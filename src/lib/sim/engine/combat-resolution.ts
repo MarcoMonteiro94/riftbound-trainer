@@ -219,8 +219,23 @@ function endCombat(draft: Draft<GameState>, battlefield: CardInstanceId, ctx: Co
   combat.designations = {};
   combatRules(ctx).end(draft, battlefield, ctx);
   if (draft.status.kind === "finished") return;
+  const excessDamage = combat.excessDamage
+    ? { p1: combat.excessDamage.p1, p2: combat.excessDamage.p2 }
+    : undefined;
+  draft.lastCombat = {
+    battlefield,
+    attacker: combat.attacker,
+    defender: combat.defender,
+    result,
+    excessDamage: excessDamage ?? { p1: 0, p2: 0 },
+  };
   expireThisCombatEffects(draft, ctx.events);
   draft.showdown = null;
-  ctx.events.push({ kind: "combatEnded", battlefield, result });
+  ctx.events.push({
+    kind: "combatEnded",
+    battlefield,
+    result,
+    ...(excessDamage === undefined ? {} : { excessDamage }),
+  });
   markCleanup(draft, "openClosedTransition");
 }
