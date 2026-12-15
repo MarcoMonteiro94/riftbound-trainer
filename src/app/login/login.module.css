@@ -1,6 +1,5 @@
 /* /login: full-bleed split screen from Proposta C ("The Archive Workspace").
-   Roles from tokens.css only; new C roles carry a fallback so the screen also
-   renders on the pre-#263 tokens. */
+   Roles from tokens.css only. */
 
 .page {
   display: grid;
@@ -43,7 +42,7 @@
     transparent 1px
   );
   background-size: 24px 24px;
-  mask-image: radial-gradient(80% 70% at 50% 45%, #000, transparent);
+  mask-image: radial-gradient(80% 70% at 50% 45%, black, transparent);
   pointer-events: none;
 }
 
