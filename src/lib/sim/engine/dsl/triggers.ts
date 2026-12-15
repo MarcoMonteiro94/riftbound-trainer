@@ -78,7 +78,7 @@ import {
   type Seat,
 } from "../types";
 import { readable } from "../readable";
-import { locateCard, locatorOf, type CardLocation } from "../zones";
+import { locateCard, locatorOf, moveCard, type CardLocation } from "../zones";
 import { locationOf } from "../query";
 import type { TriggeredAbility } from "./ability";
 import { TRIGGER_SUBJECT_BINDING, type TriggerCondition } from "./trigger";
@@ -87,7 +87,7 @@ import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import { grantedAbilitiesFrom } from "./granted";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "./cost";
-import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
+import { evaluateCondition, matchesFilter, objectsMatching, type EvalContext } from "./evaluate";
 import { isFreeCost, type ExecutorFrame, type StepEnv } from "./interpreter";
 import { SHOW_OFF_BINDING } from "./keyword";
 import { derivedAbilities, KEYWORD_TRIGGER_EVENTS, TRIGGERED_KEYWORDS } from "./keyword-triggers";
@@ -106,6 +106,12 @@ export const TRIGGER_COST_CONTINUATION = "triggerCost";
 
 /** The decision continuation choosing the buffed object(s) a trigger's cost spends. */
 export const TRIGGER_COST_BUFF_CONTINUATION = "triggerCostBuff";
+
+/** The frame binding of the cards a trigger's "discard" cost discards. */
+export const TRIGGER_COST_DISCARD_BINDING = "triggerCostDiscard";
+
+/** The decision continuation choosing the card(s) a trigger's cost discards. */
+export const TRIGGER_COST_DISCARD_CONTINUATION = "triggerCostDiscard";
 
 /** An ability that triggered, before it gets its `PendingTrigger` id. */
 export type TriggerMatch = Omit<PendingTrigger, "id"> & {
@@ -913,6 +919,7 @@ export function collectTriggers(
           ...(bindings === undefined ? {} : { bindings }),
           ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
           ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
+          ...(named === null ? {} : { eventBattlefield: named }),
           ...(readsEventPlayer(ability.effect) && actor !== null ? { eventPlayer: actor } : {}),
           ...(limitSeat === undefined ? {} : { limitSeat }),
         });
@@ -947,6 +954,7 @@ export function collectTriggers(
         defId: delayed.defId ?? "",
         abilityId: ability.id,
         ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
+        ...(named === null ? {} : { eventBattlefield: named }),
         ...(readsEventPlayer(ability.effect) && actor !== null ? { eventPlayer: actor } : {}),
         delayed: {
           id: delayed.id,
@@ -1131,6 +1139,9 @@ function putTriggerOnChain(
     ...(trigger.eventFrom === undefined ? {} : { eventFrom: trigger.eventFrom }),
     ...(trigger.eventTo === undefined ? {} : { eventTo: trigger.eventTo }),
     ...(trigger.eventPlayer === undefined ? {} : { eventPlayer: trigger.eventPlayer }),
+    ...(trigger.eventBattlefield === undefined
+      ? {}
+      : { eventBattlefield: trigger.eventBattlefield }),
     ...(trigger.ability?.linkSource === undefined
       ? {}
       : { linkSource: trigger.ability.linkSource }),
@@ -1242,9 +1253,27 @@ function stepEnvFor(item: ChainItem, ctx: ChainContext | ResumeContext): StepEnv
       bindings: frame.bindings,
       ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
       ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
+      ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
     },
     ctx: { defs: ctx.defs, events: ctx.events, rules: ctx.rules },
   };
+}
+
+/** The cards in the payer's hand a trigger's "discard" cost may discard. */
+function discardOptions(
+  state: GameState,
+  discard: NonNullable<CostExpr["discard"]>,
+  payer: Seat,
+  evalCtx: EvalContext,
+): CardInstanceId[] {
+  const hand = state.players[payer].hand;
+  return discard.filter === undefined
+    ? [...hand]
+    : objectsMatching(
+        state,
+        { ...discard.filter, zone: "hand" },
+        { ...evalCtx, controller: payer },
+      ).filter((id) => hand.includes(id));
 }
 
 /**
@@ -1261,9 +1290,14 @@ function canPay(
 ): boolean {
   const { pool, rest } = splitCost(cost);
   if (canonicalPayment(state, item.controller, pool, ctx.defs, domains) === null) return false;
+  const { discard, ...others } = rest;
+  if (discard !== undefined) {
+    const options = discardOptions(state, discard, item.controller, stepEnvFor(item, ctx).evalCtx);
+    if (options.length < discard.count) return false;
+  }
   return (
-    isFreeCost(rest) ||
-    ctx.rules.costPayer.canPay(state, rest, item.controller, stepEnvFor(item, ctx))
+    isFreeCost(others) ||
+    ctx.rules.costPayer.canPay(state, others, item.controller, stepEnvFor(item, ctx))
   );
 }
 
@@ -1299,6 +1333,49 @@ export function prepareTrigger(
   return "waiting";
 }
 
+/**
+ * Asks for the card(s) a trigger's "discard" cost discards, or records them
+ * directly when there is no choice. Returns true when it asked a decision.
+ */
+function chooseTriggerDiscard(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  ability: TriggeredAbility,
+  ctx: ResumeContext,
+): boolean {
+  const { rest } = splitCost(ability.cost ?? {});
+  if (rest.discard === undefined) return false;
+  const count = rest.discard.count;
+  const options = discardOptions(
+    draft as GameState,
+    rest.discard,
+    item.controller,
+    stepEnvFor(item as ChainItem, ctx).evalCtx,
+  );
+  if (options.length < count) {
+    throw new InternalEngineError("A trigger cost discards with too few cards in hand");
+  }
+  if (options.length > count) {
+    askDecision(
+      draft,
+      item.controller,
+      { kind: "chooseObjects", options, min: count, max: count },
+      TRIGGER_COST_DISCARD_CONTINUATION,
+      { item: item.id },
+      ctx,
+    );
+    return true;
+  }
+  if (item.frame === undefined) {
+    throw new InternalEngineError("A trigger cost choice needs the item's frame");
+  }
+  item.frame.bindings = {
+    ...item.frame.bindings,
+    [TRIGGER_COST_DISCARD_BINDING]: options.slice(0, count),
+  };
+  return false;
+}
+
 /** Pays the trigger's cost once any buffed object it spends is known. */
 function payTriggerCost(
   draft: Draft<GameState>,
@@ -1318,8 +1395,23 @@ function payTriggerCost(
     );
   }
   draft.runePools[item.controller] = paid;
-  if (!isFreeCost(rest)) {
-    ctx.rules.costPayer.pay(draft, rest, item.controller, stepEnvFor(item as ChainItem, ctx));
+  const { discard, ...others } = rest;
+  if (discard !== undefined) {
+    const bound = item.frame?.bindings[TRIGGER_COST_DISCARD_BINDING];
+    const chosen = Array.isArray(bound) ? bound : [];
+    if (chosen.length < discard.count) {
+      throw new InternalEngineError("A trigger cost discards without its chosen cards");
+    }
+    const cards = chosen.slice(0, discard.count).map((id) => {
+      if (!draft.players[item.controller].hand.includes(id)) {
+        throw new InternalEngineError(`Cost discard ${id} is not in ${item.controller}'s hand`);
+      }
+      return moveCard(draft, id, { zone: "trash", seat: item.controller });
+    });
+    ctx.events.push({ kind: "discarded", seat: item.controller, cards, random: false });
+  }
+  if (!isFreeCost(others)) {
+    ctx.rules.costPayer.pay(draft, others, item.controller, stepEnvFor(item as ChainItem, ctx));
   }
   item.payload = { ...payload, decided: true };
 }
@@ -1376,6 +1468,7 @@ function resumeCost(
       [COST_SPEND_BUFF_BINDING]: options.slice(0, count),
     };
   }
+  if (chooseTriggerDiscard(draft, item, ability, ctx)) return;
   payTriggerCost(draft, item, payload, ability, ctx);
 }
 
@@ -1398,6 +1491,29 @@ function resumeCostBuff(
     ...item.frame.bindings,
     [COST_SPEND_BUFF_BINDING]: answer as CardInstanceId[],
   };
+  if (chooseTriggerDiscard(draft, item, ability, ctx)) return;
+  payTriggerCost(draft, item, payload, ability, ctx);
+}
+
+/** Records the card(s) a trigger's cost discards, then pays it. */
+function resumeCostDiscard(
+  draft: Draft<GameState>,
+  answer: DecisionValue,
+  frame: DecisionValue,
+  ctx: ResumeContext,
+): void {
+  const itemId = (frame as { item?: unknown }).item;
+  const item = draft.chain.items.find((candidate) => candidate.id === itemId);
+  if (!item) throw new InternalEngineError(`No trigger item ${String(itemId)} on the chain`);
+  const payload = item.payload as unknown as TriggerPayload;
+  const ability = abilityOfItem(ctx.defs, item as ChainItem);
+  if (item.frame === undefined) {
+    throw new InternalEngineError("A trigger cost choice needs the item's frame");
+  }
+  item.frame.bindings = {
+    ...item.frame.bindings,
+    [TRIGGER_COST_DISCARD_BINDING]: answer as CardInstanceId[],
+  };
   payTriggerCost(draft, item, payload, ability, ctx);
 }
 
@@ -1406,4 +1522,5 @@ export const TRIGGER_CONTINUATIONS = Object.freeze({
   [TRIGGER_ORDER_CONTINUATION]: resumeOrder,
   [TRIGGER_COST_CONTINUATION]: resumeCost,
   [TRIGGER_COST_BUFF_CONTINUATION]: resumeCostBuff,
+  [TRIGGER_COST_DISCARD_CONTINUATION]: resumeCostDiscard,
 });

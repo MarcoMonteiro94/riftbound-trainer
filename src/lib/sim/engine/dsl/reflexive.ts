@@ -55,6 +55,7 @@ function carriedFrame(
   controller: Seat,
   known: Readonly<Record<string, BoundValue>>,
   program: Step,
+  eventBattlefield?: CardInstanceId,
 ): ExecutorFrame {
   const modes = modeStepOf(program)?.modes.map((_, i) => i) ?? [];
   const own = new Set(targetSpecsOf(program, modes).map((spec) => spec.bind));
@@ -62,7 +63,14 @@ function carriedFrame(
   for (const [name, value] of Object.entries(known)) {
     if (!own.has(name)) bindings[name] = typeof value === "number" ? value : [...value];
   }
-  return { source, controller, bindings, targets: {}, modes: [] };
+  return {
+    source,
+    controller,
+    bindings,
+    targets: {},
+    modes: [],
+    ...(eventBattlefield === undefined ? {} : { eventBattlefield }),
+  };
 }
 
 /** What a new item that carries its own steps (a reflexive or delayed trigger) needs. */
@@ -75,6 +83,8 @@ export interface CarriedTrigger {
   readonly may: boolean;
   /** What the creating effect had bound, readable by the steps (359.3.f.3.a). */
   readonly bindings: Readonly<Record<string, BoundValue>>;
+  /** The battlefield the creating effect's triggering event names, if any. */
+  readonly eventBattlefield?: CardInstanceId;
 }
 
 /**
@@ -95,7 +105,13 @@ export function pushCarriedTrigger(draft: Draft<GameState>, trigger: CarriedTrig
     ...(trigger.source === null ? {} : { sourceId: trigger.source }),
     payload: payload as unknown as ChainItem["payload"],
     origin: "triggered",
-    frame: carriedFrame(trigger.source, trigger.controller, trigger.bindings, trigger.step),
+    frame: carriedFrame(
+      trigger.source,
+      trigger.controller,
+      trigger.bindings,
+      trigger.step,
+      trigger.eventBattlefield,
+    ),
   });
 }
 
@@ -109,6 +125,9 @@ function createReflexive(draft: Draft<GameState>, env: StepEnv, step: Step, may:
     step,
     may,
     bindings: env.evalCtx.bindings,
+    ...(env.frame.eventBattlefield === undefined
+      ? {}
+      : { eventBattlefield: env.frame.eventBattlefield }),
   });
 }
 

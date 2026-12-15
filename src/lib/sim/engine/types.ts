@@ -878,6 +878,12 @@ export interface GameState {
    * when a turn starts. Public. Read by the "a unit has died this turn" condition.
    */
   readonly unitDeathsThisTurn: Readonly<Record<Seat, number>>;
+  /**
+   * How many units each player controlled when they died during that player's
+   * own Beginning Phase this turn (315.2.a). Emptied when a turn starts.
+   * Public. Read by the "died during your Beginning Phase this turn" condition.
+   */
+  readonly unitDeathsDuringBeginningThisTurn: Readonly<Record<Seat, number>>;
   /** Server-only: identities behind the null entries, by seat and index (Legion, 812.1.c). */
   readonly hiddenFinalizedCards?: Readonly<Record<Seat, Readonly<Record<number, CardInstanceId>>>>;
   /**
@@ -963,6 +969,8 @@ export interface PendingTrigger {
   readonly eventTo?: Location;
   /** The player the triggering event is about ("they draw 1"): the chooser of a `targeted` event. */
   readonly eventPlayer?: Seat;
+  /** The battlefield the triggering event names (a Score, a Combat, a Showdown). */
+  readonly eventBattlefield?: CardInstanceId;
 }
 
 /* ---------------------------------------------------------------- */

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Condition } from "@/lib/sim/engine";
+import { GAME_PHASES, type Condition } from "@/lib/sim/engine";
 
 import { numberComparisonSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
@@ -21,6 +21,11 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ kind: z.literal("source"), filter: objectFilterSchema }),
     z.strictObject({ kind: z.literal("showdown") }),
     z.strictObject({ kind: z.literal("turn"), whose: z.enum(["yours", "opponents"]) }),
+    z.strictObject({
+      kind: z.literal("phase"),
+      phase: z.enum(GAME_PHASES),
+      whose: whoseSchema.optional(),
+    }),
     z.strictObject({ kind: z.literal("bound"), bound: nameSchema }),
     z.strictObject({ kind: z.literal("dealtLethal"), bound: nameSchema }),
     z.strictObject({ kind: z.literal("paidAdditional"), id: nameSchema.optional() }),
@@ -37,7 +42,11 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ kind: z.literal("youPlayedAnotherCardThisTurn") }),
     z.strictObject({ kind: z.literal("sourceEmpowered") }),
     z.strictObject({ kind: z.literal("sourceBuffed") }),
-    z.strictObject({ kind: z.literal("unitDiedThisTurn"), whose: whoseSchema }),
+    z.strictObject({
+      kind: z.literal("unitDiedThisTurn"),
+      whose: whoseSchema,
+      during: z.literal("beginningPhase").optional(),
+    }),
     z.strictObject({ kind: z.literal("controlEventBattlefield"), whose: whoseSchema }),
     z.strictObject({ kind: z.literal("attacker") }),
     z.strictObject({ kind: z.literal("xp"), whose: whoseSchema, compare: numberComparisonSchema }),

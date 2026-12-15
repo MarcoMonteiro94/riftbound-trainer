@@ -17,6 +17,8 @@
 
 import {
   layerOf,
+  objectCostBinding,
+  objectCostParts,
   TRIGGER_SUBJECT_BINDING,
   type Ability,
   type CostExpr,
@@ -95,10 +97,20 @@ class Checker {
     }
   }
 
-  /** A cost; returns the scope with its `payAny` binding. */
-  private cost(scope: Scope, cost: CostExpr, path: string): Scope {
+  /**
+   * A cost; returns the scope with its `payAny` binding and, for an activated
+   * ability's base cost, the `cost:<kind>` bindings of the objects chosen in
+   * step 2 (`chooseCostObjects`).
+   */
+  private cost(scope: Scope, cost: CostExpr, path: string, objectBindings = false): Scope {
     this.reads(scope, cost, path);
-    return with_(scope, cost.payAny?.bind);
+    let next = with_(scope, cost.payAny?.bind);
+    if (objectBindings) {
+      for (const part of objectCostParts(cost)) {
+        next = with_(next, objectCostBinding(part.kind));
+      }
+    }
+    return next;
   }
 
   ability(ability: Ability, path: string, scope: Scope = EMPTY) {
@@ -139,7 +151,7 @@ class Checker {
       }
       case "activated": {
         this.reads(scope, ability.condition, `${path}.condition`);
-        const inner = this.cost(scope, ability.cost, `${path}.cost`);
+        const inner = this.cost(scope, ability.cost, `${path}.cost`, true);
         // 204.1.b: an alternative Base Cost may not bind what the effect reads,
         // since the effect is checked once, after `cost`.
         ability.alternativeCosts?.forEach((cost, i) => {
