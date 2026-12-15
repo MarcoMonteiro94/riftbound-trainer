@@ -18,6 +18,8 @@ export interface CostExpr {
   readonly spendXp?: number;
   /** Discard cards from hand. */
   readonly discard?: { readonly count: number; readonly filter?: ObjectFilter };
+  /** Recycle cards from the payer's trash to their owner's deck (417). */
+  readonly recycleFromTrash?: { readonly count: number; readonly filter?: ObjectFilter };
   /**
    * "Pay any amount of energy/power": the amount paid is bound under `bind`
    * for the effect to read.

@@ -6,11 +6,12 @@ import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { def, defsOf, free, makeGame, resolveAll } from "./helpers";
 
-/** Lote OGN/calm+mind lote 6 (#316): as 16 cartas expressáveis na DSL atual. */
+/** Lote OGN/calm+mind lote 6 (#316): as 17 cartas expressáveis na DSL atual. */
 const LOT = [
   "Consult the Past",
   "Energy Conduit",
   "Falling Comet",
+  "Garbage Grabber",
   "Jeweled Colossus",
   "Lecturing Yordle",
   "Pit Crew",
@@ -26,12 +27,11 @@ const LOT = [
   "Watchful Sentry",
 ];
 
-/** Cartas do lote que dependem de lacunas de engine (issues #354, #368 e a aberta pelo PR). */
+/** Cartas do lote que dependem de lacunas de engine (issues #368 e #376). */
 const EXCLUDED = [
   "Ahri - Nine-Tailed Fox",
   "Fox-Fire",
   "Ekko - Recurrent",
-  "Garbage Grabber",
   "Gemcraft Seer",
   "Malzahar - Fanatic",
   "Retreat",

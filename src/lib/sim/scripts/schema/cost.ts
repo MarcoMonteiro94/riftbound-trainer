@@ -20,6 +20,12 @@ export const costSchema = z.strictObject({
       filter: z.lazy(() => objectFilterSchema).optional(),
     })
     .optional(),
+  recycleFromTrash: z
+    .strictObject({
+      count: z.number().int().positive(),
+      filter: z.lazy(() => objectFilterSchema).optional(),
+    })
+    .optional(),
   payAny: z.strictObject({ of: z.enum(["energy", "power"]), bind: nameSchema }).optional(),
   spendBuff: z
     .strictObject({

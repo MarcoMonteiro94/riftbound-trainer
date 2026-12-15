@@ -114,7 +114,8 @@ export function poolCost(cost: CostExpr): Cost {
 
 /**
  * The part of a cost paid by the cost payer: everything but energy, power,
- * [E], "Recycle this" and the discards (chosen in step 2, `chooseCostDiscards`).
+ * [E], "Recycle this", the discards and the recycles from the trash (chosen in
+ * step 2, `chooseCostDiscards` and `chooseCostRecycles`).
  */
 export function otherCost(cost: CostExpr): CostExpr {
   return Object.fromEntries(
@@ -125,7 +126,8 @@ export function otherCost(cost: CostExpr): CostExpr {
         key !== "power" &&
         key !== "exhaustSelf" &&
         key !== "recycleSelf" &&
-        key !== "discard",
+        key !== "discard" &&
+        key !== "recycleFromTrash",
     ),
   ) as CostExpr;
 }
@@ -162,6 +164,44 @@ function chooseCostDiscards(
       max: discard.count,
     });
     if (chosen !== undefined) item.payload = { ...item.payload, costDiscards: chosen };
+  };
+}
+
+/** The key of the choice of the cards a "Recycle N from your trash" cost recycles. */
+export const COST_RECYCLE_KEY = "cost:recycleFromTrash";
+
+/**
+ * Step 2 (402, 357.2): the cards a "Recycle N from your trash" cost recycles,
+ * chosen by the player among the cards of their trash that match its filter,
+ * kept in the item's payload (`costRecycled`) for step 4. Fewer such cards
+ * than N: the cost cannot be paid (203.3).
+ */
+function chooseCostRecycles(
+  recycle: NonNullable<CostExpr["recycleFromTrash"]>,
+  seat: Seat,
+  evalCtx: EvalContext,
+): ChooseHook {
+  return (draft, item, env) => {
+    const trash = draft.players[seat].trash;
+    const options =
+      recycle.filter === undefined
+        ? [...trash]
+        : objectsMatching(draft as GameState, { ...recycle.filter, zone: "trash" }, evalCtx).filter(
+            (id) => trash.includes(id),
+          );
+    if (options.length < recycle.count) {
+      env.reject(
+        "cannot_pay_cost",
+        `Not enough cards in trash to recycle ${recycle.count} (203.3)`,
+      );
+    }
+    const chosen = env.choose!(COST_RECYCLE_KEY, seat, {
+      kind: "chooseObjects",
+      options,
+      min: recycle.count,
+      max: recycle.count,
+    });
+    if (chosen !== undefined) item.payload = { ...item.payload, costRecycled: chosen };
   };
 }
 
@@ -212,6 +252,36 @@ function payCostDiscards(draft: Draft<GameState>, item: Draft<ChainItem>, seat: 
     return moveCard(draft, id, { zone: "trash", seat });
   });
   return [{ kind: "discarded", seat, cards, random: false }];
+}
+
+/** Step 4 (357.2): recycles the cards chosen in step 2 (`chooseCostRecycles`). */
+function payCostRecycles(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  seat: Seat,
+  defs: CardDefinitionMap,
+): GameEvent[] {
+  const chosen = item.payload.costRecycled;
+  if (!Array.isArray(chosen) || chosen.length === 0) return [];
+  const byOwner = new Map<Seat, CardInstanceId[]>();
+  for (const id of chosen as CardInstanceId[]) {
+    if (!draft.players[seat].trash.includes(id)) {
+      throw new InternalEngineError(`Cost recycle ${id} is not in ${seat}'s trash`);
+    }
+    const card = draft.cards[id];
+    if (card === undefined) {
+      throw new InternalEngineError(`Cost recycle ${id} does not exist`);
+    }
+    const owned = byOwner.get(card.owner) ?? [];
+    owned.push(id);
+    byOwner.set(card.owner, owned);
+  }
+  const events: GameEvent[] = [];
+  for (const [owner, owned] of byOwner) {
+    const moved = recycleInOrder(draft, owner, owned, defs, events);
+    events.push({ kind: "recycled", seat: owner, count: moved.length });
+  }
+  return events;
 }
 
 /* ---------------------------------------------------------------- */
@@ -553,6 +623,9 @@ function activateWithAnswers(
         });
         added.push(...recycleEvents);
         if (baseCost.discard) added.push(...payCostDiscards(d, item(), seat));
+        if (baseCost.recycleFromTrash) {
+          added.push(...payCostRecycles(d, item(), seat, defs));
+        }
         const others = otherCost(baseCost);
         if (Object.keys(others).length > 0) {
           const paidOthers: GameEvent[] = [];
@@ -561,11 +634,16 @@ function activateWithAnswers(
         }
         return added;
       },
-      ...(baseCost.discard !== undefined || baseCost.spendBuff !== undefined
+      ...(baseCost.discard !== undefined ||
+      baseCost.recycleFromTrash !== undefined ||
+      baseCost.spendBuff !== undefined
         ? {
             choose: (d, i, e) => {
               if (baseCost.discard !== undefined) {
                 chooseCostDiscards(baseCost.discard, seat, evalCtx)(d, i, e);
+              }
+              if (baseCost.recycleFromTrash !== undefined) {
+                chooseCostRecycles(baseCost.recycleFromTrash, seat, evalCtx)(d, i, e);
               }
               if (baseCost.spendBuff !== undefined) {
                 chooseCostBuff(baseCost.spendBuff, seat, evalCtx)(d, i, e);
@@ -579,6 +657,7 @@ function activateWithAnswers(
     { defs, reject, rules },
     choosesWhilePlayed(ability.effect) ||
       baseCost.discard !== undefined ||
+      baseCost.recycleFromTrash !== undefined ||
       baseCost.spendBuff !== undefined,
     {
       continuation: ACTIVATE_CHOICES_CONTINUATION,

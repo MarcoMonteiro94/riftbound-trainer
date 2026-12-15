@@ -41,8 +41,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 105             | 105           |
-| gear        | 107   | 19              | 19            |
+| unit        | 468   | 106             | 106           |
+| gear        | 107   | 20              | 20            |
 | spell       | 233   | 64              | 64            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
@@ -406,7 +406,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Fury Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Galio - Indefatigable                | unit        | Deflect, Tank                           | —                    | No     | —          |
 | Gangplank - Naval                    | unit        | Empower, Empowered                      | —                    | No     | —          |
-| Garbage Grabber                      | gear        | —                                       | —                    | No     | —          |
+| Garbage Grabber                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Gardens of Becoming                  | battlefield | —                                       | —                    | No     | —          |
 | Garen - Commander                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Garen - Might of Demacia             | legend      | —                                       | —                    | Yes    | Pass       |
@@ -976,7 +976,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vex - Cheerless                      | unit        | —                                       | —                    | No     | —          |
 | Vex - Gloomist                       | legend      | —                                       | —                    | No     | —          |
 | Vex - Mocking                        | unit        | Shield, Tank                            | —                    | No     | —          |
-| Vi - Destructive                     | unit        | Ganking                                 | —                    | No     | —          |
+| Vi - Destructive                     | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Vi - Hotheaded                       | unit        | Deflect                                 | —                    | No     | —          |
 | Vi - Peacekeeper                     | unit        | Ambush                                  | —                    | No     | —          |
 | Vi - Piltover Enforcer               | legend      | —                                       | —                    | No     | —          |

@@ -69,10 +69,12 @@ export function placeAt(game: Game, index: 0 | 1, seat: Seat, ids: readonly Card
   });
 }
 
-export function toTrash(game: Game, id: CardInstanceId, seat: Seat) {
+export function toTrash(game: Game, id: CardInstanceId, seat: Seat): CardInstanceId {
+  let moved = id;
   game.edit((draft) => {
-    moveCard(draft, id, { zone: "trash", seat });
+    moved = moveCard(draft, id, { zone: "trash", seat });
   });
+  return moved;
 }
 
 /** The options of a pending `chooseObjects` decision. */
