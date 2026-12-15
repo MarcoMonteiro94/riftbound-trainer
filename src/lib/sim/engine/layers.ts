@@ -233,6 +233,8 @@ export interface NewContinuousEffect {
   readonly duration: Exclude<ContinuousEffect["duration"], "whileActive">;
   /** "You" for `untilYourNextTurn`; the source's controller by default. */
   readonly controller?: Seat;
+  /** 391.4: applies only while this card resolves (a consumed `once` Delayed Passive). */
+  readonly onlyFor?: CardInstanceId;
 }
 
 /**
@@ -323,6 +325,7 @@ export function addEffect(
     ...(snapshot === undefined ? {} : { snapshot }),
     ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
     ...(input.duration === "untilYourNextTurn" ? { controller } : {}),
+    ...(input.onlyFor === undefined ? {} : { onlyFor: input.onlyFor }),
   };
   draft.effects.push(castDraft(effect));
   draft.nextTimestamp = timestamp + 1;
@@ -422,11 +425,13 @@ export function removeEffectsOffBoard(
   onBoard: (id: CardInstanceId) => boolean,
 ): boolean {
   // A player never leaves, so an effect on a player stays.
+  const state = draft as GameState;
   const kept = draft.effects.filter(
     (effect) =>
       (isSeat(effect.target) || onBoard(effect.target as CardInstanceId)) &&
-      (effect.duration !== "whileSourceOnBoard" ||
-        sourceOnBoard(draft as GameState, effect.sourceId)),
+      (effect.duration !== "whileSourceOnBoard" || sourceOnBoard(state, effect.sourceId)) &&
+      (effect.onlyFor === undefined ||
+        state.chain.items.some((item) => item.kind === "card" && item.sourceId === effect.onlyFor)),
   );
   if (kept.length === draft.effects.length) return false;
   draft.effects = kept;

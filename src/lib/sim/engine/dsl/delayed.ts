@@ -28,16 +28,30 @@
  * of that same resolution that came after it (`fresh`): it starts with the
  * next step. Never a false trigger, at worst a missed one.
  *
- * A Delayed Trigger's cost and
- * limit, a `once` Delayed Passive ("the next spell you play"), and a Delayed
- * Linked Ability's implicit window (391.5) remain open. Windows are spans of turns.
+ * A `once` Delayed Passive ("the next spell you play this turn") ends when
+ * its controller plays the first card that matches its `window.filter` (any
+ * card without one). Its modifier applies to that play; a `bonusDamage` op it
+ * had is carried, scoped to that card, until the card resolves (`consumeOncePassives`).
+ *
+ * A Delayed Trigger's cost and limit, and a Delayed Linked Ability's implicit
+ * window (391.5), remain open. Windows are spans of turns.
  */
 
 import type { Draft } from "immer";
 import { InternalEngineError } from "../errors";
-import { thisTurnEnded, turnWindowEnd } from "../layers";
-import type { CardDefinitionMap, CardInstanceId, DelayedInstance, GameState } from "../types";
+import { addEffect, thisTurnEnded, turnWindowEnd } from "../layers";
+import {
+  opponentOf,
+  type CardDefinitionMap,
+  type CardInstanceId,
+  type DelayedInstance,
+  type GameEvent,
+  type GameState,
+  type Seat,
+} from "../types";
 import type { ReplacementEffect, ScriptReplacementEvent } from "../replacement";
+import { evaluateCondition, matchesFilter, objectsMatching } from "./evaluate";
+import type { EngineRules } from "../chain";
 import type { ObjectFilter } from "./filter";
 import type { DelayedAbility, TriggeredAbility } from "./ability";
 import type { BoundRef } from "./amount";
@@ -179,6 +193,7 @@ const createDelayed: StepHandler<CreateDelayedStep> = {
       duration: window.duration,
       ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
       ...(window.once ? { once: true as const } : {}),
+      ...(window.filter === undefined ? {} : { onceFilter: window.filter }),
       fresh: true,
       ability,
     };
@@ -237,6 +252,75 @@ export const DELAYED_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Obje
   linkObjects: linkObjects as StepHandler,
   readLinked: readLinked as StepHandler,
 });
+
+/* ---------------------------------------------------------------- */
+/*  Once Delayed Passives (391.4)                                   */
+/* ---------------------------------------------------------------- */
+
+/**
+ * 391.4: a `once` Delayed Passive ends when its controller plays the first
+ * card matching `window.filter` (any card without one). The play that spends
+ * it still gets its modifier (the cost was already priced when `cardPlayed`
+ * was emitted); a `bonusDamage` op is moved to a stored effect scoped to that
+ * card so it still applies while that card resolves, and not to later ones.
+ */
+export function consumeOncePassives(
+  draft: Draft<GameState>,
+  events: readonly GameEvent[],
+  defs: CardDefinitionMap,
+  rules: Pick<EngineRules, "effectProviders">,
+): void {
+  for (const event of events) {
+    if (event.kind !== "cardPlayed") continue;
+    const state = draft as GameState;
+    const consumed: string[] = [];
+    for (const instance of draft.delayed) {
+      const { ability } = instance;
+      if (ability.kind !== "passive" || instance.once !== true) continue;
+      if (instance.controller !== event.seat) continue;
+      const ctx = delayedEvalContext(instance, defs, rules);
+      if (
+        instance.onceFilter !== undefined &&
+        !matchesFilter(state, event.card, instance.onceFilter, ctx, { anyZone: true })
+      ) {
+        continue;
+      }
+      if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
+      consumed.push(instance.id);
+      for (const spec of ability.effects) {
+        if (spec.op.kind !== "bonusDamage") continue;
+        const targets: (CardInstanceId | Seat)[] =
+          typeof spec.affects === "object" && "player" in spec.affects
+            ? [
+                spec.affects.player === "you"
+                  ? instance.controller
+                  : opponentOf(instance.controller),
+              ]
+            : spec.affects === "self" || "bound" in spec.affects
+              ? []
+              : objectsMatching(state, spec.affects, ctx).sort();
+        for (const target of targets) {
+          addEffect(
+            draft,
+            defs,
+            {
+              sourceId: instance.sourceId,
+              target,
+              op: spec.op,
+              duration: "thisTurn",
+              controller: instance.controller,
+              onlyFor: event.card,
+            },
+            rules.effectProviders,
+          );
+        }
+      }
+    }
+    if (consumed.length > 0) {
+      draft.delayed = draft.delayed.filter((instance) => !consumed.includes(instance.id));
+    }
+  }
+}
 
 /* ---------------------------------------------------------------- */
 /*  Expiration (317.2.c)                                            */

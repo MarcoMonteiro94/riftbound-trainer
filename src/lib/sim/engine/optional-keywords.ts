@@ -150,11 +150,16 @@ export function optionalChoicesOf(
   const card = Object.hasOwn(state.cards, cardId) ? state.cards[cardId] : undefined;
   if (!card) return [];
   const item = { kind: "card", sourceId: cardId, controller: card.controller } as ChainItem;
-  const scripted = costEffectsFor(item, activeEffects(state, defs, providers)).flatMap(
-    (effect, index): OptionalChoice[] =>
-      effect.op.additional?.optional === true
-        ? [{ id: effect.id, choiceKey: `script:${index}`, cost: effect.op.additional.cost }]
-        : [],
+  const scripted = costEffectsFor(
+    item,
+    activeEffects(state, defs, providers),
+    state,
+    defs,
+    providers,
+  ).flatMap((effect, index): OptionalChoice[] =>
+    effect.op.additional?.optional === true
+      ? [{ id: effect.id, choiceKey: `script:${index}`, cost: effect.op.additional.cost }]
+      : [],
   );
   return [...keywordChoicesOf(state, defs, cardId, providers), ...scripted];
 }

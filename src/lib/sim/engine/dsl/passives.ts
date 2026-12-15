@@ -392,12 +392,27 @@ export const delayedEffects: EffectProvider = (state, defs) => {
           layer: layerOf(spec.op),
           op: spec.op,
           duration: "whileActive",
+          ...(instance.once && instance.onceFilter !== undefined
+            ? { onlyCards: instance.onceFilter }
+            : {}),
         });
       }
     });
   }
   return effects;
 };
+
+/** 391.4: the card a scoped `once` effect applies to now: resolving, or being played. */
+export function currentCardOf(state: GameState): CardInstanceId | undefined {
+  const resolving = state.chain.resolvingItem;
+  if (resolving !== undefined) {
+    return state.chain.items.find((item) => item.id === resolving)?.sourceId;
+  }
+  const pending = [...state.chain.items]
+    .reverse()
+    .find((item) => item.status === "pending" && item.sourceId !== undefined);
+  return pending?.sourceId;
+}
 
 /** 137, 479.4.d: each Attached card contributes its printed Might Bonus. */
 const attachmentMight: EffectProvider = (state, defs) => {

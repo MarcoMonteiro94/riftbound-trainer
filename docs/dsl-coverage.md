@@ -41,8 +41,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 83              | 83            |
-| gear        | 107   | 11              | 11            |
+| unit        | 468   | 84              | 84            |
+| gear        | 107   | 12              | 12            |
 | spell       | 233   | 48              | 48            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
@@ -705,14 +705,14 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Questionable Tome                    | gear        | Empower                                 | —                    | No     | —          |
 | Rabadon's Deathcrown                 | gear        | Unique, Equip                           | —                    | No     | —          |
 | Rage Amplifier                       | gear        | Empower                                 | —                    | No     | —          |
-| Raging Firebrand                     | unit        | —                                       | —                    | No     | —          |
+| Raging Firebrand                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Raging Soul                          | unit        | —                                       | —                    | No     | —          |
 | Rally the Troops                     | spell       | Action                                  | —                    | No     | —          |
 | Rampage                              | spell       | —                                       | —                    | No     | —          |
 | Ravenbloom Conservatory              | battlefield | —                                       | —                    | No     | —          |
 | Ravenbloom Prefect                   | unit        | —                                       | —                    | No     | —          |
 | Ravenbloom Student                   | unit        | —                                       | —                    | No     | —          |
-| Ravenborn Tome                       | gear        | —                                       | —                    | No     | —          |
+| Ravenborn Tome                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Reaver's Row                         | battlefield | —                                       | —                    | No     | —          |
 | Rebuke                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Rebuttal                             | spell       | Reaction                                | —                    | No     | —          |

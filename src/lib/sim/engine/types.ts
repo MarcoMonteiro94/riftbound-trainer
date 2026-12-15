@@ -14,6 +14,7 @@ import type {
   EffectOp,
   ExecutorFrame,
   KeywordInstance,
+  ObjectFilter,
   Step,
   TriggeredAbility,
 } from "./dsl";
@@ -732,6 +733,13 @@ export interface ContinuousEffect {
   readonly endsAfterTurn?: number;
   /** For `untilYourNextTurn`: who "you" is, to recalculate the window. */
   readonly controller?: Seat;
+  /**
+   * 391.4: a one-shot effect of a consumed Delayed Passive (`window.once`) that
+   * still applies to the card it was spent on while that card resolves.
+   */
+  readonly onlyFor?: CardInstanceId;
+  /** 391.4: the played card must match this filter for the effect to apply ("the next spell"). */
+  readonly onlyCards?: ObjectFilter;
 }
 
 /**
@@ -764,6 +772,8 @@ export interface DelayedInstance {
   readonly endsAfterTurn?: number;
   /** It ends after it triggers once (`DelayedAbility.window.once`). */
   readonly once?: true;
+  /** For a `once` Delayed Passive: the filter the eligible played card must match. */
+  readonly onceFilter?: ObjectFilter;
   /**
    * Created during the events being matched now: it only sees the events
    * after them (it did not exist before, 359.3.f.3.a). `queueTriggers`
