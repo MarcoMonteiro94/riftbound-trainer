@@ -135,6 +135,7 @@ export function otherCost(cost: CostExpr): CostExpr {
         key !== "power" &&
         key !== "exhaustSelf" &&
         key !== "recycleSelf" &&
+        key !== "banishSelf" &&
         key !== "discard" &&
         key !== "recycleFromTrash",
     ),
@@ -432,6 +433,31 @@ export function recycleSource(
 }
 
 /**
+ * "Banish this" (203.1, 428): the source goes to its owner's Banishment as a
+ * new object (124). It leaves the board, so it marks a Cleanup (319.6).
+ * Returns the new object's id.
+ */
+export function banishSource(
+  draft: Draft<GameState>,
+  act: Activation,
+  events?: GameEvent[],
+): CardInstanceId {
+  const owner = act.source.owner;
+  const card = act.source.id;
+  const id = moveCard(
+    draft,
+    card,
+    { zone: "banishment", seat: owner },
+    {
+      ...(events === undefined ? {} : { events }),
+      onArrival: (banishedId) => events?.push({ kind: "banished", card, owner, banishedId }),
+    },
+  );
+  markCleanup(draft, "boardChange");
+  return id;
+}
+
+/**
  * The parts of the cost that are neither the pool's nor [E] (XP, discards…),
  * paid by the rules' `costPayer` (the one `payToDo` uses). A part it cannot
  * pay makes the activation illegal (403.3). A `payAny` amount is bound into
@@ -626,6 +652,15 @@ function activateWithAnswers(
           const frame = item().frame!;
           frame.source = recycleSource(d, act, defs, recycleEvents);
         }
+        let banishedSource: CardInstanceId | undefined;
+        if (baseCost.banishSelf) {
+          const where = locateCard(d as GameState, act.source.id);
+          if (where?.zone !== "base" && where?.zone !== "battlefield") {
+            reject("cannot_pay_cost", `${def.name} cannot pay "Banish this": it is not on board`);
+          }
+          banishedSource = banishSource(d, act, recycleEvents);
+          item().frame!.source = banishedSource;
+        }
         const added = activatePayWith(d, seat, intent.payWith ?? [], timing, {
           defs,
           rules,
@@ -642,6 +677,7 @@ function activateWithAnswers(
           payOthers(d, others, item().frame!, { ...ctx, events: paidOthers }, reject);
           added.push(...paidOthers);
         }
+        if (banishedSource !== undefined) item().sourceId = banishedSource;
         return added;
       },
       ...(baseCost.discard !== undefined ||

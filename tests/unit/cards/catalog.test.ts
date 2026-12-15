@@ -112,5 +112,14 @@ describe("catalog.json (versioned snapshot)", () => {
     for (const name of Object.keys(CARD_OVERRIDES.textSource)) {
       expect(findCatalogCard(name), name).toBeDefined();
     }
+    for (const name of Object.keys(CARD_OVERRIDES.rulesText ?? {})) {
+      expect(findCatalogCard(name), name).toBeDefined();
+    }
+  });
+
+  it("applies the rulesText override of The Zero Drive and its printed keywords", () => {
+    const drive = findCatalogCard("The Zero Drive")!;
+    expect(drive.rulesText).toEqual(CARD_OVERRIDES.rulesText!["The Zero Drive"]);
+    expect(drive.printedKeywords).toEqual([{ name: "Equip" }, { name: "Deathknell" }]);
   });
 });

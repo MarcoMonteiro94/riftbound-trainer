@@ -22613,9 +22613,11 @@
     "tags": ["Equipment"],
     "rulesText": [
       "[Equip] :rb_energy_1::rb_rune_mind: (:rb_energy_1::rb_rune_mind:: Attach this to a unit you control.)",
-      ":rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)"
+      ":rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)",
+      "+2 :rb_might:",
+      "[Deathknell] — Banish me. (When I die, get the effect.)"
     ],
-    "printedKeywords": [{ "name": "Equip" }],
+    "printedKeywords": [{ "name": "Equip" }, { "name": "Deathknell" }],
     "prints": [
       {
         "riftbound_id": "sfd-090-221",

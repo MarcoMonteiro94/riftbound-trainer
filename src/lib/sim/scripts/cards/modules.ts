@@ -12,6 +12,9 @@ import { HERE_TO_HELP } from "./here-to-help";
 import { JAX_UNRELENTING } from "./jax-unrelenting";
 import { FLAME_CHOMPERS } from "./flame-chompers";
 import { IMMORTAL_PHOENIX } from "./immortal-phoenix";
+import { BELLOWS_BREATH } from "./bellows-breath";
+import { PRIZE_OF_PROGRESS } from "./prize-of-progress";
+import { THE_ZERO_DRIVE } from "./the-zero-drive";
 import { PERCHED_GRIMWYRM } from "./perched-grimwyrm";
 import { REKSAI_BREACHER } from "./reksai-breacher";
 import { RENGAR_POUNCING } from "./rengar-pouncing";
@@ -785,6 +788,9 @@ export const CARD_SCRIPT_MODULES = [
   ROCKET_BARRAGE,
   RUMBLE_SCRAPPER,
   WAGES_OF_PAIN,
+  BELLOWS_BREATH,
+  PRIZE_OF_PROGRESS,
+  THE_ZERO_DRIVE,
   APHELIOS_EXALTED,
   THWONK,
   RALLY_THE_TROOPS,

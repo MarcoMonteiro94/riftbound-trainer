@@ -14,6 +14,8 @@ export interface CostExpr {
   /** Exhaust the source (:rb_exhaust:). */
   readonly exhaustSelf?: true;
   readonly recycleSelf?: true;
+  /** Banish the source (:rb_banish:): "Banish this: …". */
+  readonly banishSelf?: true;
   readonly killSelf?: true;
   readonly spendXp?: number;
   /** Discard cards from hand. */

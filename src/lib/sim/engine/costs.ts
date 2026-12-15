@@ -38,7 +38,7 @@ import type { CostExpr } from "./dsl/cost";
 import type { FixedAmount } from "./dsl/amount";
 import { evaluateAmount, matchesFilter, type EvalContext } from "./dsl/evaluate";
 import type { CostPayer, ExecutorFrame, StepEnv } from "./dsl/interpreter";
-import { locateCard } from "./zones";
+import { locateCard, moveCard } from "./zones";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EngineRules } from "./chain";
 import type { ChooseHook, CostHook } from "./finalize";
@@ -810,6 +810,46 @@ export function withKillSelfCosts(base: CostPayer, canDie: CanDie = ON_BOARD_CAN
           { cause: "instruction", attributedTo: source, rules: env.ctx.rules },
           env.ctx.events,
         );
+      }
+      return base.pay(draft, rest(cost), payer, env);
+    },
+    ...(base.maxAny ? { maxAny: base.maxAny.bind(base) } : {}),
+  });
+}
+
+/**
+ * `base` that also pays "banish this" (`banishSelf`, 203.1): the source goes
+ * from the board to its owner's Banishment as a new object (124). When it
+ * cannot (it is off the board), the cost cannot be paid (203.3).
+ */
+export function withBanishSelfCosts(base: CostPayer): CostPayer {
+  const rest = (cost: CostExpr): CostExpr =>
+    Object.fromEntries(Object.entries(cost).filter(([key]) => key !== "banishSelf")) as CostExpr;
+  const banishable = (state: GameState, env: StepEnv): boolean => {
+    const source = env.frame.source;
+    return source !== null && Object.hasOwn(state.cards, source) && isOnBoard(state, source);
+  };
+  return Object.freeze<CostPayer>({
+    canPay: (state, cost, payer, env) =>
+      (!cost.banishSelf || banishable(state, env)) && base.canPay(state, rest(cost), payer, env),
+    pay: (draft, cost, payer, env) => {
+      if (cost.banishSelf) {
+        const source = env.frame.source;
+        if (source === null || !banishable(draft as GameState, env)) {
+          throw new InternalEngineError("The object to banish is not on the board");
+        }
+        const owner = draft.cards[source]!.owner;
+        moveCard(
+          draft,
+          source,
+          { zone: "banishment", seat: owner },
+          {
+            events: env.ctx.events,
+            onArrival: (banishedId) =>
+              env.ctx.events.push({ kind: "banished", card: source, owner, banishedId }),
+          },
+        );
+        markCleanup(draft, "boardChange");
       }
       return base.pay(draft, rest(cost), payer, env);
     },

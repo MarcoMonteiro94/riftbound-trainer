@@ -105,6 +105,8 @@ export interface ExecutorFrame {
   readonly eventTo?: Location;
   /** The player the triggering event is about ("they draw 1"). */
   readonly eventPlayer?: Seat;
+  /** The game object whose Linked Abilities set (394–398) this effect reads. */
+  readonly linkSource?: CardInstanceId;
 }
 
 /** The minimum an action step looks like: a kind, and a name for its result. */
@@ -285,6 +287,7 @@ export interface ExecutorRun {
     eventFrom?: Location;
     eventTo?: Location;
     eventPlayer?: Seat;
+    linkSource?: CardInstanceId;
   };
   /** The effect's steps, as one `sequence`. */
   program: Step;
@@ -316,6 +319,7 @@ const runSchema = z.object({
     eventFrom: locationSchema.optional(),
     eventTo: locationSchema.optional(),
     eventPlayer: z.enum(["p1", "p2"]).optional(),
+    linkSource: z.string().optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
   stack: z.array(

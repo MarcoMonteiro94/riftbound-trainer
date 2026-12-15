@@ -7,6 +7,7 @@
  */
 
 import type { ScriptReplacementEvent } from "../replacement";
+import type { CardInstanceId } from "../types";
 import type { ObjectFilter } from "./filter";
 import type { BoundRef } from "./amount";
 import type { Condition } from "./condition";
@@ -38,6 +39,13 @@ interface AbilityBase {
   readonly zone?: AbilityZone;
   /** Keywords bound to this ability with [>] (135.2.e.7), e.g. [Reaction] on an activated ability. */
   readonly keywords?: readonly KeywordInstance[];
+  /**
+   * Runtime only: the game object whose Linked Abilities set (394–398) this
+   * ability belongs to. Set on attached Effect Text, whose abilities the
+   * Top-Most Card supplies the source for (435.1.c) while the linked set is
+   * still the Equipment's.
+   */
+  readonly linkSource?: CardInstanceId;
 }
 
 /** Always on while active (363–366). */

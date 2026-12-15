@@ -214,6 +214,25 @@ describe("buildCatalog on the recorded page", () => {
     ]);
   });
 
+  it("applies a rulesText override and recomputes its printed keywords", () => {
+    const { cards, errors } = buildCatalog(page.items, {
+      textSource: AZIR,
+      rulesText: { "Lucian - Gunslinger": ["[Deathknell] Custom text."] },
+    });
+    expect(errors).toEqual([]);
+    const lucian = cards.find((entry) => entry.name === "Lucian - Gunslinger");
+    expect(lucian?.rulesText).toEqual(["[Deathknell] Custom text."]);
+    expect(lucian?.printedKeywords).toEqual([{ name: "Deathknell" }]);
+  });
+
+  it("reports a rulesText override for a card not in the data", () => {
+    const { errors } = buildCatalog(page.items, {
+      textSource: AZIR,
+      rulesText: { "No Such Card": ["Draw 1."] },
+    });
+    expect(errors).toEqual([expect.stringContaining("No Such Card: rulesText")]);
+  });
+
   it("treats a cost difference between printings as a conflict", () => {
     const [jinx, ...rest] = page.items.filter((item) => item.name === "Jinx - Rebel");
     const cheaper: RiftcodexCard = {

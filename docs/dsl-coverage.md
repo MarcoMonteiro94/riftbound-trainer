@@ -11,7 +11,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Accelerate   | accelerate   | Yes        | 26    |
 | Action       | action       | Yes        | 80    |
 | Assault      | assault      | Yes        | 18    |
-| Deathknell   | deathknell   | Yes        | 21    |
+| Deathknell   | deathknell   | Yes        | 22    |
 | Deflect      | deflect      | Yes        | 24    |
 | Ganking      | ganking      | Yes        | 14    |
 | Hidden       | hidden       | Yes        | 38    |
@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 204             | 204           |
-| gear        | 107   | 60              | 60            |
-| spell       | 233   | 99              | 99            |
+| unit        | 468   | 205             | 205           |
+| gear        | 107   | 61              | 61            |
+| spell       | 233   | 100             | 100           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 23              | 23            |
 | legend      | 49    | 16              | 16            |
@@ -179,7 +179,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Baron Nashor                         | unit        | —                                       | —                    | No     | —          |
 | Battering Ram                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Beast Below                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Bellows Breath                       | spell       | Action, Repeat                          | —                    | No     | —          |
+| Bellows Breath                       | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Bewitching Spirit                    | unit        | —                                       | —                    | No     | —          |
 | Bilgewater Bully                     | unit        | —                                       | —                    | No     | —          |
 | Black Flame Altar                    | battlefield | —                                       | —                    | No     | —          |
@@ -693,7 +693,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Premonition                          | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Prepared Neophyte                    | unit        | —                                       | —                    | No     | —          |
 | Primal Strength                      | spell       | Action                                  | —                    | Yes    | Pass       |
-| Prize of Progress                    | unit        | —                                       | —                    | No     | —          |
+| Prize of Progress                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Production Surge                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Profiteer                            | unit        | —                                       | —                    | No     | —          |
 | Progress Day                         | spell       | —                                       | —                    | Yes    | Pass       |
@@ -918,7 +918,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | The Papertree                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Ruination                        | spell       | —                                       | —                    | No     | —          |
 | The Syren                            | gear        | —                                       | —                    | Yes    | Pass       |
-| The Zero Drive                       | gear        | Equip                                   | —                    | No     | —          |
+| The Zero Drive                       | gear        | Equip, Deathknell                       | —                    | Yes    | Pass       |
 | Thermo Beam                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Thousand-Tailed Watcher              | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Threshold of the Gray                | battlefield | —                                       | —                    | No     | —          |

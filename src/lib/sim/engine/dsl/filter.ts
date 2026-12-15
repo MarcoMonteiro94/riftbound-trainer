@@ -55,6 +55,11 @@ export interface ObjectFilter {
   readonly atEventBattlefield?: true;
   /** At one of the battlefields a previous step bound ("all enemy units at that battlefield"). */
   readonly at?: BoundRef;
+  /**
+   * At the same Location (Base or battlefield) as an object a previous step
+   * bound ("up to three units at the same location").
+   */
+  readonly atLocationOf?: BoundRef;
   readonly zone?: FilterZone;
   /** Every tag listed ("Poro", "Equipment"). */
   readonly tags?: readonly string[];

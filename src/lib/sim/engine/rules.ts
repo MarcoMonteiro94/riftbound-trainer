@@ -31,6 +31,7 @@ import { withXpCosts } from "./dsl/steps/status";
 import {
   chooseCostComponents,
   costModifiersHook,
+  withBanishSelfCosts,
   withExhaustSelfCosts,
   withKillSelfCosts,
 } from "./costs";
@@ -115,12 +116,14 @@ export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
 });
 
 /**
- * Pays the free part of a cost, "kill this" (203.1), its XP (203.3) and its
- * Energy and Power from the Rune Pool (131), "any amount of Energy" included
- * (204.3).
+ * Pays the free part of a cost, "kill this" (203.1), "banish this" (203.1),
+ * its XP (203.3) and its Energy and Power from the Rune Pool (131), "any
+ * amount of Energy" included (204.3).
  */
 export const DEFAULT_COST_PAYER: CostPayer = withObjectCosts(
-  withExhaustSelfCosts(withKillSelfCosts(withXpCosts(withPoolCosts(FREE_COSTS_ONLY)))),
+  withExhaustSelfCosts(
+    withKillSelfCosts(withBanishSelfCosts(withXpCosts(withPoolCosts(FREE_COSTS_ONLY)))),
+  ),
 );
 
 /** The built-in death hooks (429.1.a.1.b): Deathknell (808). */

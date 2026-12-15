@@ -122,9 +122,12 @@ export const catalogSchema = z.array(catalogCardSchema);
  *   printed cost is not all [C] (131.3), one entry per symbol;
  * - `textSource`: for a card whose printings disagree on text or cost, the
  *   riftbound_id of the printing the catalog follows.
+ * - `rulesText`: the printed rules lines of a card whose Riftcodex text is
+ *   incomplete (the source data omits some printed lines).
  */
 export const cardOverridesSchema = z.strictObject({
   powerCost: z.record(z.string(), z.array(z.enum(POWER_SYMBOLS)).min(1)),
   textSource: z.record(z.string(), z.string().min(1)),
+  rulesText: z.record(z.string(), z.array(z.string().min(1)).min(1)).optional(),
 });
 export type CardOverrides = z.infer<typeof cardOverridesSchema>;

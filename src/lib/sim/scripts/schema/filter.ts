@@ -19,6 +19,7 @@ const filterFields = () => ({
   location: z.enum(["here", "hereBattlefield", "battlefield", "base"]).optional(),
   atEventBattlefield: z.literal(true).optional(),
   at: boundRefSchema.optional(),
+  atLocationOf: boundRefSchema.optional(),
   zone: z.enum(FILTER_ZONES).optional(),
   tags: z.array(nameSchema).min(1).optional(),
   domain: z.enum(DOMAINS).optional(),
