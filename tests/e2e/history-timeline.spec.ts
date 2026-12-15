@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMenu } from "./helpers";
 
 // Timeline/history navigation and log controls (#281). Scenario main-phase is
 // hot-seat with viewer p1: ending turns 1, 2 and 3 makes two p1 history steps.
@@ -16,6 +17,7 @@ async function endTurns(page: Page, times: number) {
 }
 
 async function openLog(page: Page) {
+  await openMenu(page);
   const toggle = page.getByRole("button", { name: "Log", exact: true });
   if (await toggle.isVisible()) await toggle.click();
   await expect(log(page)).toBeVisible();
@@ -30,6 +32,7 @@ test("timeline rewinds to an earlier turn, advances, keeps keyboard focus and ha
   const before = await table(page).getAttribute("data-seq");
   const statusBefore = await page.getByTestId("match-header").locator("p").first().textContent();
 
+  await openMenu(page);
   const toggle = page.getByRole("button", { name: /History/ });
   await toggle.click();
   const timeline = page.getByTestId("history-timeline");

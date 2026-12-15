@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMenu } from "./helpers";
 
 // #272: the play prompt, legal destination, actions and engine errors stay in
 // the viewport on desktop and phone; on a phone the hand and Chain action are
@@ -95,14 +96,16 @@ test("mobile: the Chain action and hand are in the first screen and Setup is col
   const hand = page.locator('[data-area="hand"]');
   await withinViewport(page, hand);
 
+  await openMenu(page);
   const toggle = page.getByTestId("setup-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole("region", { name: "Practice" })).toBeHidden();
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("setup-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("region", { name: "Practice" })).toBeVisible();
-  await toggle.click();
+  await openMenu(page);
+  await page.getByTestId("setup-toggle").click();
   await expect(page.getByRole("region", { name: "Practice" })).toBeHidden();
 
   // Selecting from the hand needs no scroll: the prompt lands in view.

@@ -37,7 +37,7 @@ async function waitForMyTurn(page: Page, deadlineMs = 30_000) {
   const deadline = Date.now() + deadlineMs;
   while (Date.now() < deadline) {
     const mine = await header(page)
-      .getByText(/Your turn · Main phase/)
+      .getByText(/Your turn · Main/)
       .isVisible();
     const button = action(page);
     if (mine && (await button.isEnabled()) && (await button.textContent()) === "End Turn") return;
@@ -134,7 +134,7 @@ test("a bot failure shows Retry bot turn and Retry resumes the match", async ({ 
   await expect(retry).toHaveText("Retry bot turn");
   await retry.click();
   await expect(botStatus(page).getByRole("alert")).toHaveCount(0);
-  await expect(header(page).getByText(/Your turn · Main phase/)).toBeVisible({
+  await expect(header(page).getByText(/Your turn · Main/)).toBeVisible({
     timeout: 12_000,
   });
 });

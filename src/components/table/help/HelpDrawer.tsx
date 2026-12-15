@@ -91,7 +91,13 @@ export function HelpDrawer({ onClose, onReplayTips }: HelpDrawerProps) {
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      previous?.focus();
+      if (previous !== null && previous.getClientRects().length > 0) {
+        previous.focus();
+      } else {
+        const fallback = document.querySelector<HTMLElement>('[data-testid="match-menu-toggle"]');
+        if (fallback !== null && fallback.getClientRects().length > 0) fallback.focus();
+        else previous?.focus();
+      }
     };
   }, [onClose]);
 

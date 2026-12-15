@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { clickHeaderButton, openSetup } from "./helpers";
 
 // Practice against the bot (#132): /practice?seed=1&vs=bot. Player 2 is the
 // heuristic bot; the screen is always Player 1. Desktop and mobile projects.
@@ -44,7 +44,7 @@ async function waitForMyTurn(page: Page, last: Before): Promise<Before> {
   let before = last;
   while (Date.now() < deadline) {
     const mine = await header(page)
-      .getByText(/Your turn · Main phase/)
+      .getByText(/Your turn · Main/)
       .isVisible();
     const button = action(page);
     if (mine && (await button.isEnabled()) && (await button.textContent()) === "End Turn") {
@@ -113,7 +113,7 @@ test("undo after the bot's turn goes back to before the human's last move", asyn
   await action(page).click();
   const before = await waitForMyTurn(page, await snapshot(page));
   expect(await botLines(page).count()).toBeGreaterThan(first.botLines);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await clickHeaderButton(page, "Undo");
   await expect(table(page)).toHaveAttribute("data-seq", before.seq);
   await expect(botLines(page)).toHaveCount(before.botLines);
 });

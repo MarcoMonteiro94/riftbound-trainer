@@ -68,14 +68,16 @@ const PHASES: Readonly<Record<GamePhase, string>> = {
   ending: "Ending",
 };
 
-/** One line for the header: where the match is. */
-export function matchStatus(view: GameState, viewer: Seat): string {
+/** One line for the header: where the match is. `compact` drops the phase on phones. */
+export function matchStatus(view: GameState, viewer: Seat, compact = false): string {
   if (view.status.kind === "finished") return "Game over";
   const { phase, number, turnPlayer } = view.turn;
   if (phase === "mulligan") return "Mulligan";
   if (phase === "ready") return "Ready to start";
   const who = turnPlayer === viewer ? "Your turn" : "Opponent's turn";
-  return `Turn ${number} · ${who} · ${PHASES[phase]} phase`;
+  return compact
+    ? `Turn ${number} · ${who} · ${PHASES[phase]}`
+    : `Turn ${number} · ${who} · ${PHASES[phase]} phase`;
 }
 
 /** Which first-match tips the player already dismissed, from localStorage. */
@@ -182,6 +184,8 @@ export function MatchTable({
   // Phone: the practice controls (opponent, decks, seed, restart) live behind
   // "Setup"; on desktop they stay at the top of the panel (#272).
   const [setupOpen, setSetupOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  if (finished && menuOpen) setMenuOpen(false);
   // A live match (mulligan included) is worth protecting: destructive actions
   // ask inline before remounting or leaving (#273).
   const live = view.status.kind !== "finished";
@@ -241,6 +245,17 @@ export function MatchTable({
     ask({ kind: "link", confirmLabel: "Leave match", href: "/play" });
   };
   const [helpOpen, setHelpOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-testid="match-header"]')) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [menuOpen]);
+
   const seenTips = useSeenTips();
   const tips = tipContext(view);
   const tip = activeTip(tips, seenTips);
@@ -279,7 +294,7 @@ export function MatchTable({
           <MatchHeader
             sourceLabel={sourceLabel}
             sourceKind={sourceKind}
-            status={matchStatus(view, seat)}
+            status={matchStatus(view, seat, mobileSheet)}
             seat={seat}
             bot={bot ? botSeat : null}
             scoreFeedback={feedback.score}
@@ -290,7 +305,10 @@ export function MatchTable({
             logOpen={logOpen}
             helpOpen={helpOpen}
             undoEnabled={undoEnabled}
+            menuOpen={menuOpen}
             setupButton={modalDecision ? null : setupButton}
+            onToggleMenu={() => setMenuOpen((open) => !open)}
+            onCloseMenu={() => setMenuOpen(false)}
             onToggleLog={() => setLogOpen((open) => !open)}
             onPlayLinkClick={protectPlayLink}
             onOpenHelp={() => setHelpOpen(true)}
@@ -497,7 +515,10 @@ function MatchHeader({
   logOpen,
   helpOpen,
   undoEnabled,
+  menuOpen,
   setupButton,
+  onToggleMenu,
+  onCloseMenu,
   onToggleLog,
   onPlayLinkClick,
   onOpenHelp,
@@ -516,7 +537,10 @@ function MatchHeader({
   logOpen: boolean;
   helpOpen: boolean;
   undoEnabled: boolean;
+  menuOpen: boolean;
   setupButton?: React.ReactNode;
+  onToggleMenu: () => void;
+  onCloseMenu: () => void;
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
@@ -573,37 +597,67 @@ function MatchHeader({
       <span className={styles.seat} data-testid="active-seat">
         {SEAT_NAMES[seat]}
       </span>
-      <div className={styles.headerActions}>
-        <UndoRedoControls enabled={undoEnabled} viewer={seat} bot={bot} />
-        <button
-          type="button"
-          className={styles.helpToggle}
-          aria-label="Help"
-          aria-haspopup="dialog"
-          aria-expanded={helpOpen}
-          onClick={onOpenHelp}
-        >
-          <span aria-hidden="true" className={styles.helpMark}>
-            ?
-          </span>{" "}
-          Help
-        </button>
-        <button
-          type="button"
-          className={styles.logToggle}
-          aria-expanded={logOpen}
-          aria-controls="practice-turn-log"
-          onClick={onToggleLog}
-        >
-          Log
-        </button>
-        {setupButton}
+      <button
+        type="button"
+        className={styles.menuToggle}
+        data-testid="match-menu-toggle"
+        aria-label="Menu"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-controls="match-menu"
+        onClick={onToggleMenu}
+      >
+        Menu
+      </button>
+      <div
+        id="match-menu"
+        className={styles.headerMenu}
+        data-open={menuOpen ? "true" : undefined}
+        onClick={(event) => {
+          if (!menuOpen) return;
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+          if (
+            target.closest('[data-testid="history-toggle"]') ||
+            target.closest('[data-testid="history-timeline"]') ||
+            target.closest(`.${styles.concedeArea}`)
+          )
+            return;
+          onCloseMenu();
+        }}
+      >
+        <div className={styles.headerActions}>
+          <UndoRedoControls enabled={undoEnabled} viewer={seat} bot={bot} />
+          <button
+            type="button"
+            className={styles.helpToggle}
+            aria-label="Help"
+            aria-haspopup="dialog"
+            aria-expanded={helpOpen}
+            onClick={onOpenHelp}
+          >
+            <span aria-hidden="true" className={styles.helpMark}>
+              ?
+            </span>{" "}
+            Help
+          </button>
+          <button
+            type="button"
+            className={styles.logToggle}
+            aria-expanded={logOpen}
+            aria-controls="practice-turn-log"
+            onClick={onToggleLog}
+          >
+            Log
+          </button>
+          {setupButton}
+        </div>
+        {/* Keyed by seat: a confirmation never carries over to the other player. */}
+        <div className={styles.concedeArea}>
+          <ConcedeControl key={seat} seat={seat} />
+        </div>
       </div>
       {botStatus}
-      {/* Keyed by seat: a confirmation never carries over to the other player. */}
-      <div className={styles.concedeArea}>
-        <ConcedeControl key={seat} seat={seat} />
-      </div>
     </header>
   );
 }

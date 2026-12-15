@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMenu } from "./helpers";
 
 const AREAS = ["opponent", "battlefields", "you", "hand", "panel"] as const;
 
@@ -61,6 +62,7 @@ test("the header controls stay in reach at the hand on a phone", async ({ page }
   const hand = page.locator('[data-area="hand"]');
   await hand.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const header = page.getByTestId("match-header");
+  await openMenu(page);
   for (const name of ["Undo", "Redo", "Log", "Concede"]) {
     await expect(header.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
@@ -76,6 +78,7 @@ test("the header controls stay in reach at the hand on a phone", async ({ page }
 
 test("Undo and Redo sit in the header on every viewport", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
+  await openMenu(page);
   const header = page.getByTestId("match-header");
   await expect(header.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
   await expect(header.getByRole("button", { name: "Redo", exact: true })).toBeDisabled();

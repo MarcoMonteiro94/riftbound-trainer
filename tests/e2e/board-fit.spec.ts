@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clickHeaderButton } from "./helpers";
 
 // #386: the match board never scrolls, adapts to every viewport and keeps
 // runes, battlefields and the hand readable. Desktop and mobile projects.
@@ -57,7 +58,7 @@ async function enterState(page: Page, state: StateName): Promise<boolean> {
       return true;
     case "result":
       await page.goto("/practice?seed=1&vs=hotseat");
-      await page.getByRole("button", { name: "Concede", exact: true }).click();
+      await clickHeaderButton(page, "Concede");
       await page.getByRole("button", { name: "Concede game" }).click();
       await expect(page.getByTestId("game-result")).toBeVisible();
       return false;

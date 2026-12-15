@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMenu } from "./helpers";
 
 // Undo/redo on the table (#122). The viewer is p2 in "main-three-runes":
 // 3 ready runes, a-unit-2 (cost 2) in hand.
@@ -23,6 +24,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("both buttons start disabled", async ({ page }) => {
+  await openMenu(page);
   await expect(undo(page)).toBeDisabled();
   await expect(redo(page)).toBeDisabled();
 });
@@ -34,29 +36,35 @@ test("undo returns the unit to hand and readies the runes; redo plays it again",
   await playUnit(page);
   await expect(base(page).getByRole("img", { name: /^a-unit-2/ })).toHaveCount(1);
   await expect(runes(page)).toContainText("1 ready · 2 exhausted");
+  await openMenu(page);
   await expect(undo(page)).toBeEnabled();
 
   await undo(page).click();
   await expect(base(page).getByRole("img", { name: /^a-unit-2/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Select a-unit-2/ })).toHaveCount(inHand);
   await expect(runes(page)).toContainText("3 ready · 0 exhausted");
+  await openMenu(page);
   await expect(undo(page)).toBeDisabled();
   await expect(redo(page)).toBeEnabled();
 
   await redo(page).click();
   await expect(base(page).getByRole("img", { name: /^a-unit-2/ })).toHaveCount(1);
   await expect(runes(page)).toContainText("1 ready · 2 exhausted");
+  await openMenu(page);
   await expect(redo(page)).toBeDisabled();
 });
 
 test("playing another card after an undo disables redo", async ({ page }) => {
   const copies = await page.getByRole("button", { name: /^Select a-unit-2/ }).count();
   await playUnit(page);
+  await openMenu(page);
   await undo(page).click();
+  await openMenu(page);
   await expect(redo(page)).toBeEnabled();
   await playUnit(page, copies - 1);
   await expect(unit(page)).not.toHaveCount(0);
   await expect(runes(page)).toContainText("1 ready · 2 exhausted");
+  await openMenu(page);
   await expect(redo(page)).toBeDisabled();
   await expect(undo(page)).toBeEnabled();
 });
@@ -74,6 +82,7 @@ test("desktop: Ctrl+Z undoes and Ctrl+Shift+Z redoes", async ({ page, isMobile }
 });
 
 test("the buttons stay in view and the page does not scroll sideways", async ({ page }) => {
+  await openMenu(page);
   await expect(undo(page)).toBeInViewport();
   await expect(redo(page)).toBeInViewport();
   const overflow = await page.evaluate(

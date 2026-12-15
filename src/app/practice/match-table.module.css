@@ -3,7 +3,7 @@
    never push the table. Phone first, with a landscape layout for short screens. */
 
 .table {
-  --rail: clamp(248px, 22vw, 320px);
+  --rail: clamp(220px, 18vw, 260px);
   --chain-dock: 68px;
   position: fixed;
   inset: 0;
@@ -166,6 +166,14 @@
 
 .headerActions > div {
   gap: var(--space-1);
+}
+
+.headerMenu {
+  display: contents;
+}
+
+.menuToggle {
+  display: none;
 }
 
 .helpToggle,
@@ -717,6 +725,18 @@
   .field:has([data-testid="play-action"]) {
     padding-bottom: 0;
   }
+  .tipOverlay {
+    top: auto;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    left: auto;
+    width: var(--rail);
+    transform: none;
+  }
+  .tipOverlay > * {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+  }
 }
 
 /* Landscape phone: narrow rail on the right, hand along the bottom-left. */
@@ -807,5 +827,207 @@
   }
   .back {
     transition: none;
+  }
+}
+
+/* Phone header: one compact line (score + Menu); the controls live in the menu. */
+@media (max-width: 899.98px) {
+  .header {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: calc(46px + env(safe-area-inset-top));
+    padding: calc(2px + env(safe-area-inset-top)) var(--space-2) 2px;
+  }
+  .header > .back {
+    flex: none;
+    padding: 0 var(--space-1) 0 0;
+    gap: 0;
+  }
+  .header > .title,
+  .header > .source,
+  .header > .seat {
+    display: none;
+  }
+  .header > .status {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-self: center;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .header > .score {
+    flex: none;
+    gap: 2px;
+    padding: 1px var(--space-1);
+  }
+  .header > .score .scoreWho {
+    display: none;
+  }
+  .header > .score .scoreValue {
+    font-size: 13px;
+  }
+  .header > .score .victory {
+    margin-left: 2px;
+    padding-left: var(--space-1);
+    font-size: 9px;
+    line-height: 12px;
+  }
+  .header > .level {
+    flex: none;
+    align-self: center;
+    padding: 1px var(--space-1);
+    font-size: 9px;
+  }
+  .menuToggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-fill-1);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .menuToggle[aria-expanded="true"] {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-soft);
+  }
+  .headerMenu {
+    display: none;
+  }
+  .headerMenu[data-open="true"] {
+    position: fixed;
+    top: calc(var(--header-height, 48px) + 4px);
+    right: var(--space-2);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: min(250px, calc(100vw - 2 * var(--space-2)));
+    max-height: calc(100dvh - var(--header-height, 48px) - 12px);
+    overflow-y: auto;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+  .headerMenu .headerActions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+    width: 100%;
+  }
+  .headerMenu .headerActions > div {
+    display: flex;
+    width: 100%;
+    gap: var(--space-1);
+  }
+  .headerMenu .headerActions > div > button {
+    flex: 1;
+  }
+  .headerMenu .headerActions > button {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0 var(--space-2);
+    font-size: var(--text-small);
+  }
+  .headerMenu .concedeArea {
+    display: flex;
+    width: 100%;
+    margin-left: 0;
+  }
+  .headerMenu .concedeArea > button {
+    width: 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+  .headerMenu .concedeArea [role="group"] {
+    width: 100%;
+  }
+  .field {
+    padding-left: var(--space-1);
+    padding-right: var(--space-1);
+  }
+  /* Compact first-match tip: a small corner toast instead of a full overlay. */
+  .tipOverlay {
+    top: calc(var(--header-height, 48px) + 4px);
+    right: var(--space-2);
+    left: auto;
+    width: min(248px, calc(100vw - 2 * var(--space-2)));
+    transform: none;
+    z-index: 24;
+  }
+  .tipOverlay > aside {
+    flex-wrap: nowrap;
+    align-items: center;
+    box-sizing: border-box;
+    max-height: 48px;
+    padding: 2px var(--space-1);
+    gap: var(--space-1);
+    overflow: hidden;
+  }
+  .tipOverlay > aside > div {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0;
+  }
+  .tipOverlay > aside p {
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .tipOverlay > aside h2 {
+    margin: 0;
+    font-size: 12px;
+    line-height: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tipOverlay > aside > div > p:first-child {
+    display: none;
+  }
+  .tipOverlay > aside > div > p:last-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tipOverlay > aside > button {
+    flex: none;
+    min-height: var(--touch-min);
+    padding: 0 var(--space-2);
+    font-size: var(--text-caption);
+  }
+  .table:has([data-testid="bot-status"]) .tipOverlay {
+    top: calc(var(--header-height, 48px) + 60px);
+  }
+  .header > [data-testid="bot-status"] {
+    position: fixed;
+    top: calc(var(--header-height, 48px) + 4px);
+    left: var(--space-2);
+    z-index: 24;
+    width: min(230px, calc(100vw - 2 * var(--space-2)));
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .areaRunes .runeDeckCount,
+  .runeDeckCount {
+    right: 0;
+    bottom: 0;
   }
 }

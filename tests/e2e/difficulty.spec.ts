@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { openSetup, toggleSetup } from "./helpers";
 
 // Bot difficulty (#134): pick a level before the match (and on the rematch),
 // kept in localStorage and `?level=`, and the worker's budget per level.
@@ -33,7 +33,7 @@ test("choosing Hard shows the level on the table and in the URL, and a reload ke
     "aria-pressed",
     "true",
   );
-  await page.getByTestId("setup-toggle").click();
+  await toggleSetup(page);
   await startMatch(page);
   await expect(levelChip(page)).toContainText("Hard");
   await expect(page).toHaveURL(/[?&]level=dificil(&|$)/);
@@ -72,7 +72,7 @@ for (const level of ["facil", "dificil"] as const) {
     await expect(table(page)).toBeVisible();
     await expect(levelChip(page)).toBeVisible();
     const started = Date.now();
-    await expect(header(page).getByText(/Your turn · Main phase/)).toBeVisible({
+    await expect(header(page).getByText(/Your turn · Main/)).toBeVisible({
       timeout: 12_000,
     });
     expect(Date.now() - started).toBeLessThan(10_000);
