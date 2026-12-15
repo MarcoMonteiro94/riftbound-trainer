@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PLAYABLE_TOKEN_NAMES, cardInstanceId } from "@/lib/sim/engine";
+import { COPY_DURATIONS, PLAYABLE_TOKEN_NAMES, cardInstanceId } from "@/lib/sim/engine";
 import { amountSchema } from "../amount";
 import { keywordInstanceSchema } from "../keyword";
 import { objectRefSchema } from "./status";
@@ -27,6 +27,14 @@ export const TOKEN_STEP_SCHEMAS = [
     kind: z.literal("copyTraits"),
     target: objectRefSchema,
     from: objectRefSchema,
+    duration: z.enum(COPY_DURATIONS).optional(),
+    bind: nameSchema.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("copyRulesText"),
+    target: objectRefSchema,
+    from: objectRefSchema,
+    duration: z.enum(COPY_DURATIONS).optional(),
     bind: nameSchema.optional(),
   }),
 ] as const;

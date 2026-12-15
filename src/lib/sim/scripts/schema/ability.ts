@@ -73,6 +73,10 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                     (edit) => edit.exhausted !== undefined || edit.destination !== undefined,
                     "Specify readiness or a destination for the entrance",
                   ),
+                z.strictObject({
+                  kind: z.literal("modifyPlayToken"),
+                  additionalCopies: z.number().int().positive(),
+                }),
                 stepSchema,
               ]),
             )
@@ -99,6 +103,20 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
             code: "custom",
             path: ["replaceWith"],
             message: "Modify an entrance with an as replacement",
+          });
+        }
+        if (
+          ability.replaceWith !== "skip" &&
+          ability.replaceWith.some(
+            (step) =>
+              step.kind === "modifyPlayToken" &&
+              (ability.event !== "playToken" || ability.mode !== "as"),
+          )
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["replaceWith"],
+            message: "Modify a token play with an as replacement",
           });
         }
         if (ability.may && ability.event === "reveal") {

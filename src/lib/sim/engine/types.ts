@@ -10,7 +10,7 @@ import type {
   Ability,
   AdditionalCostSpec,
   BoundValue,
-  EffectDuration,
+  CopyDuration,
   EffectOp,
   ExecutorFrame,
   KeywordInstance,
@@ -707,7 +707,28 @@ export type EffectLayer = 1 | 2 | 3 | 4;
  * played or targeted, not its traits: they belong to no layer (`layer: null`)
  * and the rules that need them read them from `activeEffects`.
  */
-export type ContinuousEffectOp = EffectOp | ControlOp;
+export type ContinuousEffectOp = EffectOp | ControlOp | CopyTraitsOp | CopyTextOp;
+
+/**
+ * Layer 1 (Copy, 479.1): `copyTraits` with a duration stores the copy snapshot
+ * here and restores the previous definition when it ends. `originalDefId` is
+ * the definition the target had right before this copy applied.
+ */
+export interface CopyTraitsOp {
+  readonly kind: "copyTraits";
+  readonly defId: string;
+  readonly originalDefId: string;
+}
+
+/**
+ * Copies a unit's rules text into an Equipment's Effect Text for as long as
+ * the effect lasts (Svellsongur). Read by `attachedAbilities`; the latest
+ * effect on the Equipment wins.
+ */
+export interface CopyTextOp {
+  readonly kind: "copyText";
+  readonly abilities: readonly Ability[];
+}
 
 /**
  * 191: temporary control. The `gainControl` step already wrote `seat` as the
@@ -730,7 +751,7 @@ export interface ControlOp {
  * is a passive ability's (365), or a Delayed Passive's (391.4): it is never
  * stored, so it lasts as long as the passive is active.
  */
-export type ContinuousEffectDuration = EffectDuration | "whileActive";
+export type ContinuousEffectDuration = CopyDuration | "whileActive";
 
 /**
  * A continuous effect already created (by a spell, an ability or, through

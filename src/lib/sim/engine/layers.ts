@@ -21,6 +21,7 @@
 
 import { castDraft, type Draft } from "immer";
 import { markCleanup } from "./cleanup";
+import { attachedEffectAlive, restoreCopiedTraits } from "./copies";
 import { changeController } from "./movement";
 import { InternalEngineError } from "./errors";
 import { untilYourNextTurnEnd } from "./extra-turns";
@@ -74,6 +75,8 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
       return 3;
     case "modifyMight":
       return 4;
+    case "copyTraits":
+      return 1;
     case "modifyCost":
     case "permission":
     case "untargetable":
@@ -85,6 +88,7 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "bonusDamage":
     case "buffBonus":
     case "control":
+    case "copyText":
       return null;
   }
 }
@@ -376,6 +380,7 @@ function expireWhere(
   const gone = draft.effects.filter(ends) as ContinuousEffect[];
   if (gone.length === 0) return false;
   draft.effects = draft.effects.filter((effect) => !ends(effect));
+  restoreCopiedTraits(draft, gone);
   restoreControl(draft, gone, events);
   return true;
 }
@@ -433,10 +438,13 @@ export function removeEffectsOffBoard(
     (effect) =>
       (isSeat(effect.target) || onBoard(effect.target as CardInstanceId)) &&
       (effect.duration !== "whileSourceOnBoard" || sourceOnBoard(state, effect.sourceId)) &&
+      attachedEffectAlive(state, effect) &&
       (effect.onlyFor === undefined ||
         state.chain.items.some((item) => item.kind === "card" && item.sourceId === effect.onlyFor)),
   );
   if (kept.length === draft.effects.length) return false;
+  const gone = draft.effects.filter((effect) => !kept.includes(effect)) as ContinuousEffect[];
   draft.effects = kept;
+  restoreCopiedTraits(draft, gone);
   return true;
 }

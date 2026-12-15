@@ -1,6 +1,7 @@
 import type { Draft } from "immer";
 import { isOnBoard } from "../damage";
 import { addEffect } from "../layers";
+import { ATTACHED_DURATION, type CopyDuration } from "./duration";
 import type { CardInstanceId, GameState } from "../types";
 import type { StepEnv } from "./interpreter";
 import type { KeywordInstance } from "./keyword";
@@ -38,14 +39,37 @@ export function copyUnitTraits(
   token: CardInstanceId,
   model: CardInstanceId | undefined,
   ctx: StepEnv["ctx"],
+  options: { readonly duration?: CopyDuration; readonly sourceId?: CardInstanceId } = {},
 ): boolean {
   if (model === undefined || !isOnBoard(draft, model) || !isOnBoard(draft, token)) return false;
   const defId = draft.cards[model]!.defId;
-  if (ctx.defs[defId]?.type === "unit" && ctx.defs[draft.cards[token]!.defId]?.type === "unit") {
+  const currentDefId = draft.cards[token]!.defId;
+  if (ctx.defs[defId]?.type !== "unit" || ctx.defs[currentDefId]?.type !== "unit") return false;
+  const { duration } = options;
+  const sourceId = options.sourceId ?? token;
+  if (duration === ATTACHED_DURATION && draft.cards[sourceId]?.attachedTo !== token) return false;
+  if (duration === undefined) {
+    // A permanent copy supersedes earlier timed copies: dropping their effects
+    // keeps a later expiration from undoing it.
+    draft.effects = draft.effects.filter(
+      (effect) => !(effect.target === token && effect.op.kind === "copyTraits"),
+    );
     draft.cards[token]!.defId = defId;
     return true;
   }
-  return false;
+  draft.cards[token]!.defId = defId;
+  addEffect(
+    draft,
+    ctx.defs,
+    {
+      sourceId,
+      target: token,
+      op: { kind: "copyTraits", defId, originalDefId: currentDefId },
+      duration,
+    },
+    ctx.rules.effectProviders,
+  );
+  return true;
 }
 
 export function grantTokenKeywords(

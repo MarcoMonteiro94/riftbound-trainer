@@ -10,6 +10,7 @@
 
 import { castDraft, type Draft } from "immer";
 import { markCleanup } from "./cleanup";
+import { endAttachedEffects } from "./copies";
 import { ConservationError } from "./errors";
 import type {
   CardInstance,
@@ -270,6 +271,7 @@ export function detachCard(draft: Draft<GameState>, id: CardInstanceId): boolean
     if (top.attachments.length === 0) delete top.attachments;
   }
   delete card.attachedTo;
+  endAttachedEffects(draft, id);
   return true;
 }
 

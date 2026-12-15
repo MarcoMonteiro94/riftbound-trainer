@@ -51,6 +51,7 @@
 
 import type { Draft } from "immer";
 import { applyContested, placeUnit } from "./battlefields";
+import { pushPending } from "./chain";
 import { markCleanup } from "./cleanup";
 import {
   printedReplacements,
@@ -59,6 +60,8 @@ import {
 } from "./dsl/replacements";
 import type { ReplacementAbility } from "./dsl/ability";
 import type { BoundValue } from "./dsl/evaluate";
+import { tokenDefinitionId } from "./dsl/token";
+import type { KeywordInstance } from "./dsl/keyword";
 import { markAbilityUsed } from "./dsl/passives";
 import type { EngineRules } from "./chain";
 import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
@@ -70,6 +73,7 @@ import {
   opponentOf,
   type CardDefinitionMap,
   type CardInstanceId,
+  type ChainItemPayload,
   type GameEvent,
   type GameState,
   type KillCause,
@@ -77,7 +81,7 @@ import {
   type Seat,
   type DelayedInstanceDuration,
 } from "./types";
-import { locateCard, moveCard } from "./zones";
+import { locateCard, mintInstanceId, moveCard } from "./zones";
 
 /* ---------------------------------------------------------------- */
 /*  Events and effects                                              */
@@ -172,6 +176,22 @@ export type ReplaceableEvent =
       readonly defender: Seat;
     }
   /**
+   * A token is about to be played from an effect (420): queued on the Chain
+   * at `location`. `additionalCopies` is the extra copies a replacement
+   * (Zilean - Time Mage) adds to this play. The affected object is the token.
+   */
+  | {
+      readonly kind: "playToken";
+      readonly token: string;
+      readonly permanent: "unit" | "gear";
+      readonly controller: Seat;
+      readonly location: Location;
+      readonly exhausted: boolean;
+      readonly keywords?: readonly KeywordInstance[];
+      readonly copyFrom?: CardInstanceId;
+      readonly additionalCopies?: number;
+    }
+  /**
    * `card` enters the board at `location`, exhausted or ready. `created`: a
    * token an effect just created (440.2): it has no zone yet, so it is placed
    * rather than moved.
@@ -203,6 +223,7 @@ export const SCRIPT_REPLACEMENT_EVENTS = [
   "recall",
   "dealDamage",
   "enterBoard",
+  "playToken",
   "reveal",
   "move",
   "combatTie",
@@ -428,6 +449,8 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
       return event.seat;
     case "enterBoard":
       return event.controller ?? controller(event.card);
+    case "playToken":
+      return event.controller;
     case "recall":
     case "reveal":
       return controller(event.card);
@@ -603,6 +626,40 @@ function execute(
       // 468.3.d.1: the caller restages when the tie event executes; a
       // replacement (mode "instead") skips that execution.
       return { event, cards: [] };
+    case "playToken": {
+      const copies = 1 + (event.additionalCopies ?? 0);
+      const created: CardInstanceId[] = [];
+      for (let i = 0; i < copies; i += 1) {
+        const id = mintInstanceId(draft);
+        draft.cards[id] = {
+          id,
+          defId: tokenDefinitionId(event.token),
+          owner: event.controller,
+          controller: event.controller,
+          token: true,
+          exhausted: event.exhausted,
+          damage: 0,
+          damageBy: {},
+          lastDamage: null,
+          timestamp: draft.nextTimestamp++,
+        };
+        pushPending(draft, {
+          kind: "card",
+          controller: event.controller,
+          sourceId: id,
+          createdToken: true,
+          payload: {
+            type: event.permanent === "unit" ? "playUnit" : "playGear",
+            location: event.location,
+            exhausted: event.exhausted,
+            keywords: event.keywords ?? [],
+            ...(event.copyFrom === undefined ? {} : { copyFrom: event.copyFrom }),
+          } as unknown as ChainItemPayload,
+        });
+        created.push(id);
+      }
+      return { event, cards: created };
+    }
     case "enterBoard": {
       const controller = event.controller ?? draft.cards[event.card]!.controller;
       const location = event.location;

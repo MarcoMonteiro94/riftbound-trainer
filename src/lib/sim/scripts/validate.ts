@@ -142,7 +142,9 @@ class Checker {
         if (ability.replaceWith === "skip") return;
         // Entry edits are evaluated before any instructions run.
         const steps = ability.replaceWith.flatMap((step, index) => {
-          if (step.kind !== "modifyEntry") return [{ step, index }];
+          if (step.kind !== "modifyEntry" && step.kind !== "modifyPlayToken") {
+            return [{ step, index }];
+          }
           this.reads(inner, step, `${path}.replaceWith.${index}`);
           return [];
         });

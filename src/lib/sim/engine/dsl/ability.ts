@@ -62,6 +62,15 @@ export interface ModifyEntry {
   readonly destination?: BoundRef | ObjectFilter;
 }
 
+/**
+ * An edit to a `playToken` event: play `additionalCopies` extra copies
+ * alongside the original token (Zilean - Time Mage).
+ */
+export interface ModifyPlayToken {
+  readonly kind: "modifyPlayToken";
+  readonly additionalCopies: number;
+}
+
 /** "As" / "instead": replaces a game action before it happens (367–375). */
 export interface ReplacementAbility extends AbilityBase {
   readonly kind: "replacement";
@@ -69,7 +78,7 @@ export interface ReplacementAbility extends AbilityBase {
   readonly filter: ObjectFilter & { readonly from?: "mainDeck" };
   readonly condition?: Condition;
   /** Replacement instructions can refer to the affected object as { bound: "event" }. */
-  readonly replaceWith: readonly (Step | ModifyEntry)[] | "skip";
+  readonly replaceWith: readonly (Step | ModifyEntry | ModifyPlayToken)[] | "skip";
   readonly mode: "as" | "instead";
   readonly may?: boolean;
 }

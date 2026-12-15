@@ -1,13 +1,12 @@
 /** Create a token directly at a Location (440), or queue a token to be played (420). */
 import type { Draft } from "immer";
-import { pushPending } from "../../chain";
 import type { DecisionValue } from "../../types";
 import { InternalEngineError } from "../../errors";
-import { PLAY_GEAR, PLAY_UNIT } from "../../play";
 import { perform, type ExecutedEvent } from "../../replacement";
-import type { CardInstanceId, ChainItemPayload, GameState, Location } from "../../types";
+import type { CardInstanceId, GameState, Location } from "../../types";
 import { locateCard, mintInstanceId } from "../../zones";
 import type { Amount } from "../amount";
+import type { CopyDuration } from "../duration";
 import { evaluateAmount } from "../evaluate";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import { boardObjects, type ObjectRef } from "./status";
@@ -51,6 +50,8 @@ export interface CopyTraitsStep {
   readonly kind: "copyTraits";
   readonly target: ObjectRef;
   readonly from: ObjectRef;
+  /** Absent: the copy is permanent (446); with one, the original definition is restored. */
+  readonly duration?: CopyDuration;
   readonly bind?: string;
 }
 
@@ -127,6 +128,24 @@ function place(
   const { controller } = env.frame;
   const created: CardInstanceId[] = [];
   for (let i = 0; i < n; i += 1) {
+    if (step.kind === "playToken") {
+      const executed = perform(
+        draft,
+        {
+          kind: "playToken",
+          token: step.token,
+          permanent: type,
+          controller,
+          location,
+          exhausted,
+          ...(step.keywords === undefined ? {} : { keywords: step.keywords }),
+          ...(model === undefined ? {} : { copyFrom: model }),
+        },
+        env.ctx,
+      );
+      for (const result of executed) created.push(...result.cards);
+      continue;
+    }
     const id = mintInstanceId(draft);
     draft.cards[id] = {
       id,
@@ -140,22 +159,7 @@ function place(
       lastDamage: null,
       timestamp: draft.nextTimestamp++,
     };
-    if (step.kind === "playToken") {
-      pushPending(draft, {
-        kind: "card",
-        controller,
-        sourceId: id,
-        createdToken: true,
-        payload: {
-          type: type === "unit" ? PLAY_UNIT : PLAY_GEAR,
-          location,
-          exhausted,
-          keywords: step.keywords ?? [],
-          ...(model === undefined ? {} : { copyFrom: model }),
-        } as unknown as ChainItemPayload,
-      });
-      created.push(id);
-    } else {
+    {
       // 440.2: created straight at its Location, through the same `enterBoard`
       // (replacements apply, 367) with no zone to leave.
       const entered: ExecutedEvent | undefined = perform(
@@ -248,7 +252,7 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
     const created = place(draft, step, env, p, location, p.count);
     return step.kind === "createToken"
       ? done(step, p.count, created)
-      : { did: p.count > 0, value: created };
+      : { did: created.length > 0, value: created };
   },
   resume(draft, step, answer, env, memo) {
     const progress = memo as unknown as Progress;
@@ -274,9 +278,14 @@ const copyTraits: StepHandler<CopyTraitsStep> = {
     const model = models.length === 1 ? models[0] : undefined;
     if (model === undefined) return { did: false, value: [] };
     const copied: CardInstanceId[] = [];
+    const sourceId = env.frame.source ?? undefined;
     for (const target of boardObjects(state, step.target, env)) {
       if (target === model) continue;
-      if (copyUnitTraits(draft, target, model, env.ctx)) copied.push(target);
+      const options = {
+        ...(step.duration === undefined ? {} : { duration: step.duration }),
+        ...(sourceId === undefined ? {} : { sourceId }),
+      };
+      if (copyUnitTraits(draft, target, model, env.ctx, options)) copied.push(target);
     }
     return { did: copied.length > 0, value: copied };
   },

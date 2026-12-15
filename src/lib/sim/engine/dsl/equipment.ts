@@ -24,6 +24,18 @@ export function equipAbilities(keywords: readonly KeywordInstance[]): ActivatedA
     }));
 }
 
+/** Latest copied Effect Text on `id` (Svellsongur), if any. */
+function copiedTextOf(state: GameState, id: CardInstanceId): readonly Ability[] | undefined {
+  let latest: { readonly timestamp: number; readonly abilities: readonly Ability[] } | undefined;
+  for (const effect of state.effects) {
+    if (effect.target !== id || effect.op.kind !== "copyText") continue;
+    if (latest === undefined || effect.timestamp > latest.timestamp) {
+      latest = { timestamp: effect.timestamp, abilities: effect.op.abilities };
+    }
+  }
+  return latest?.abilities;
+}
+
 /** 435.1.c: the Top-Most Card supplies the source and controller of these abilities. */
 export function attachedAbilities(
   state: GameState,
@@ -34,7 +46,8 @@ export function attachedAbilities(
     const card = state.cards[attachment];
     if (card?.attachedTo !== id) return [];
     const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
-    return (def?.effectText ?? []).map((ability) => ({
+    const text = copiedTextOf(state, attachment) ?? def?.effectText ?? [];
+    return text.map((ability) => ({
       ...ability,
       id: `kw:effectText:${attachment}:${ability.id}`,
       linkSource: attachment,
