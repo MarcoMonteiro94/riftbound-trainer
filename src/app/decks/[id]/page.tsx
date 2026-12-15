@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { StateLink, StateScreen } from "@/components/states/StateScreen";
 import { getCardCatalog } from "@/lib/sim/cards";
 import { getDeckAction } from "../actions";
 import { DeckEditor } from "../deck-editor";
 import { PersistenceNotice } from "../persistence-notice";
-import styles from "../decks.module.css";
 
 export const metadata: Metadata = { title: "Deck · Riftbound Trainer" };
 export const dynamic = "force-dynamic";
@@ -36,12 +35,17 @@ export default async function DeckPage({
   if (!result.ok) {
     if (result.code === "not_found") notFound();
     return (
-      <main>
-        <div className={styles.empty} role="alert" data-testid="deck-load-error">
-          <p className={styles.emptyTitle}>This deck link is not valid.</p>
-          <Link href="/decks">Deck list</Link>
-        </div>
-      </main>
+      <StateScreen
+        eyebrow="Error"
+        title="This deck link is not valid"
+        testId="deck-load-error"
+        description="The deck id is malformed. Check the link or go back to your deck list."
+      >
+        <StateLink href="/decks" primary>
+          Decks
+        </StateLink>
+        <StateLink href="/play">Play</StateLink>
+      </StateScreen>
     );
   }
   return (

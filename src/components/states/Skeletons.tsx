@@ -1,0 +1,174 @@
+import styles from "./states.module.css";
+
+function Line({ className }: { readonly className?: string }) {
+  return <span aria-hidden="true" className={[styles.bone, className].filter(Boolean).join(" ")} />;
+}
+
+const range = (count: number) => Array.from({ length: count }, (_, index) => index);
+
+/** `/decks/loading.tsx`: head with actions and the same rows as the list. */
+export function DecksPageSkeleton() {
+  return (
+    <main aria-busy="true" data-testid="decks-loading">
+      <p role="status" className={styles.srOnly}>
+        Loading decks…
+      </p>
+      <div className={styles.decksHead}>
+        <h1>Decks</h1>
+        <div className={styles.headActions} aria-hidden="true">
+          <Line className={styles.actionBone} />
+          <Line className={styles.actionBone} />
+        </div>
+      </div>
+      <ul className={styles.deckList} aria-hidden="true">
+        {range(4).map((index) => (
+          <li key={index} className={styles.deckRow}>
+            <Line className={styles.deckName} />
+            <Line className={styles.deckMeta} />
+            <Line className={styles.deckMetaShort} />
+            <Line className={styles.deckChip} />
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+
+/** `/decks/[id]/loading.tsx`: the editor's header, setup, catalog and deck panel. */
+export function DeckEditorSkeleton() {
+  return (
+    <main aria-busy="true" data-testid="deck-editor-loading">
+      <p role="status" className={styles.srOnly}>
+        Loading deck…
+      </p>
+      <div className={styles.editor} aria-hidden="true">
+        <div className={styles.editorHead}>
+          <div className={styles.headTop}>
+            <div className={styles.titleBlock}>
+              <Line className={styles.backBone} />
+              <Line className={styles.titleBone} />
+            </div>
+            <div className={styles.counts}>
+              {range(3).map((index) => (
+                <span key={index} className={styles.counter}>
+                  <Line className={styles.counterLabel} />
+                  <Line className={styles.counterValue} />
+                </span>
+              ))}
+            </div>
+            <div className={styles.headActions}>
+              {range(3).map((index) => (
+                <Line key={index} className={styles.actionBone} />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className={styles.setup}>
+          {range(3).map((index) => (
+            <div key={index} className={styles.field}>
+              <Line className={styles.labelBone} />
+              <Line className={styles.inputBone} />
+            </div>
+          ))}
+        </div>
+        <div className={styles.tabs}>
+          <Line className={styles.tabBone} />
+          <Line className={styles.tabBone} />
+        </div>
+        <div className={styles.layout}>
+          <div className={styles.catalog}>
+            <div className={styles.tools}>
+              <div className={styles.field}>
+                <Line className={styles.labelBone} />
+                <Line className={styles.inputBone} />
+              </div>
+              <div className={styles.toggleRow}>
+                {range(5).map((index) => (
+                  <Line key={index} className={styles.toggleBone} />
+                ))}
+              </div>
+              <div className={styles.toggleRow}>
+                {range(4).map((index) => (
+                  <Line key={index} className={styles.toggleBone} />
+                ))}
+              </div>
+            </div>
+            <ul className={styles.catalogGrid}>
+              {range(8).map((index) => (
+                <li key={index} className={styles.artTile}>
+                  <span className={`${styles.bone} ${styles.artBone}`} />
+                  <Line className={styles.lineTitle} />
+                  <Line className={styles.lineMeta} />
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className={styles.panel}>
+            <Line className={styles.panelHead} />
+            {range(4).map((index) => (
+              <Line key={index} className={styles.panelRow} />
+            ))}
+            {range(3).map((index) => (
+              <Line key={index} className={styles.panelGroup} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** `/practice/loading.tsx` and Suspense fallback: the focus-mode match table. */
+export function PracticeSkeleton() {
+  return (
+    <main className={styles.practice} aria-busy="true" data-testid="practice-loading">
+      <p role="status" className={styles.srOnly}>
+        Setting up the table…
+      </p>
+      <div className={styles.practiceHeader} aria-hidden="true">
+        <Line className={styles.practiceBar} />
+        <Line className={styles.practiceTitle} />
+        <Line className={styles.practiceBar} />
+        <Line className={styles.practiceBarShort} />
+        <Line className={styles.practiceBarShort} />
+      </div>
+      <div className={styles.practiceBody} aria-hidden="true">
+        <div className={styles.practiceField}>
+          <div className={styles.practiceSide}>
+            <span className={styles.practiceZone} />
+            <span className={styles.practiceZone} />
+          </div>
+          <div className={styles.practiceBattlefields}>
+            <span className={styles.practiceBattlefield} />
+            <span className={styles.practiceBattlefield} />
+          </div>
+          <div className={styles.practiceSide}>
+            <span className={styles.practiceZone} />
+            <span className={styles.practiceZone} />
+          </div>
+          <span className={styles.practiceHand} />
+        </div>
+        <div className={styles.practicePanel}>
+          {range(3).map((index) => (
+            <Line key={index} className={styles.practicePanelSection} />
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** `src/app/loading.tsx`: a neutral fallback for routes without their own skeleton. */
+export function RootLoading() {
+  return (
+    <main aria-busy="true" data-testid="root-loading">
+      <p role="status" className={styles.srOnly}>
+        Loading…
+      </p>
+      <div className={styles.rootPage} aria-hidden="true">
+        <span className={`${styles.bone} ${styles.rootTitle}`} />
+        <span className={`${styles.bone} ${styles.rootPanel}`} />
+      </div>
+    </main>
+  );
+}

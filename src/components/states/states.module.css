@@ -1,0 +1,577 @@
+/* Shared exception and loading screens (not-found, error, skeletons).
+   Roles from tokens.css only; phone layout starts below 720px. */
+
+/* ---------- 404 / error card ---------- */
+.page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 60vh;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 640px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--space-8);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  font-weight: 700;
+  line-height: var(--leading-heading);
+  letter-spacing: -0.02em;
+}
+
+/* The heading receives programmatic focus for screen readers; it is not an
+   interactive target, so it keeps no ring. */
+.title:focus {
+  outline: none;
+}
+
+.description {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- skeletons ---------- */
+.bone {
+  display: block;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-fill-1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bone {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* /cards: filters panel + row tiles (same grid as the library). */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.labelBone {
+  width: 72px;
+  height: 16px;
+}
+
+.inputBone {
+  height: var(--touch-min);
+}
+
+.lineTitle {
+  width: 72%;
+  height: var(--leading-title);
+}
+
+.lineMeta {
+  width: 48%;
+  height: var(--leading-small);
+}
+
+/* /decks: list head + rows. */
+.decksHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.decksHead h1 {
+  margin: 0;
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.actionBone {
+  width: 120px;
+  height: var(--touch-min);
+}
+
+.deckList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deckRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.deckName {
+  width: min(46%, 280px);
+  height: var(--leading-title);
+}
+
+.deckMeta {
+  width: min(58%, 340px);
+  height: var(--leading-small);
+}
+
+.deckMetaShort {
+  width: min(38%, 220px);
+  height: var(--leading-small);
+}
+
+.deckChip {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  width: 56px;
+  height: 20px;
+  border-radius: var(--radius-full);
+}
+
+/* /decks/[id]: editor workspace (head, setup, catalog + deck panel). */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.editorHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.headTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.backBone {
+  width: 88px;
+  height: var(--leading-small);
+}
+
+.titleBone {
+  width: min(240px, 50vw);
+  height: var(--text-heading);
+}
+
+.counts {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+}
+
+.counter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 88px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border-right: 1px solid var(--color-divider);
+}
+
+.counter:last-child {
+  border-right: 0;
+}
+
+.counterLabel {
+  width: 48px;
+  height: var(--leading-caption);
+}
+
+.counterValue {
+  width: 44px;
+  height: var(--leading-title);
+}
+
+.setup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.tabs {
+  display: none;
+}
+
+.tabBone {
+  flex: 1;
+  height: var(--touch-min);
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.catalog {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.catalogGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.artTile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 280px;
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+}
+
+.artBone {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  background-color: var(--color-fill-2);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.panelHead {
+  width: 50%;
+  height: var(--leading-title);
+}
+
+.panelRow {
+  width: 100%;
+  height: var(--leading-title);
+}
+
+.panelGroup {
+  width: 40%;
+  height: var(--leading-small);
+}
+
+/* /practice: the focus-mode match table. */
+.practice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 100dvh;
+  box-sizing: border-box;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.practiceHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.practiceTitle {
+  width: 96px;
+  height: var(--leading-heading);
+}
+
+.practiceBar {
+  width: 120px;
+  height: var(--touch-min);
+}
+
+.practiceBarShort {
+  width: var(--touch-min);
+  height: var(--touch-min);
+}
+
+.practiceBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.practiceField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.practiceSide {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.practiceZone {
+  flex: 1 1 0;
+  min-height: calc(var(--card-h-phone) + var(--space-12));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.practiceBattlefields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.practiceBattlefield {
+  min-height: calc(var(--card-h-phone) + var(--space-12));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-fill-1);
+}
+
+.practiceHand {
+  min-height: calc(var(--card-h-phone) + var(--space-8));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.practicePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.practicePanelSection {
+  width: 100%;
+  height: 96px;
+}
+
+/* Root fallback: one heading + panel block. */
+.rootPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.rootTitle {
+  width: min(280px, 60vw);
+  height: var(--text-display);
+  margin: var(--space-2) 0;
+}
+
+.rootPanel {
+  width: 100%;
+  height: 180px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+@media (max-width: 719px) {
+  .page {
+    justify-content: flex-start;
+    min-height: 0;
+  }
+
+  .card {
+    padding: var(--space-6);
+  }
+
+  .decksHead h1 {
+    font-size: var(--text-heading);
+    line-height: var(--leading-heading);
+  }
+
+  .editorHead {
+    padding: var(--space-3);
+  }
+
+  .headTop {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .counts {
+    width: 100%;
+  }
+
+  .counter {
+    flex: 1;
+    width: auto;
+  }
+
+  .setup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .setup > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .tabs {
+    display: flex;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+  }
+
+  .panel {
+    display: none;
+  }
+
+  .catalogGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .practice {
+    padding: var(--space-3);
+  }
+}
+
+@media (min-width: 900px) {
+  .practice {
+    height: 100dvh;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    gap: var(--space-4);
+  }
+
+  .practiceBody {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--log-panel);
+    gap: var(--space-4);
+  }
+
+  .practiceField {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .practiceBattlefields {
+    flex: 1 1 auto;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+
+  .practiceBattlefield {
+    min-height: calc(var(--card-h) + var(--space-12));
+  }
+
+  .practiceZone,
+  .practiceHand {
+    min-height: calc(var(--card-h) + var(--space-8));
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .panel {
+    flex: none;
+    width: 374px;
+  }
+}
