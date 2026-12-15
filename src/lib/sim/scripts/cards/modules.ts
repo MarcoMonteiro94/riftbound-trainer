@@ -386,6 +386,25 @@ import { MARAI_SPIRE } from "./marai-spire";
 import { ORNNS_FORGE } from "./ornns-forge";
 import { FRESH_BEANS } from "./fresh-beans";
 import { SQUARE_UP } from "./square-up";
+import { DEMACIAN_DIPLOMAT } from "./demacian-diplomat";
+import { DISPOSAL_ORDER } from "./disposal-order";
+import { GEMHAND_HUNTER } from "./gemhand-hunter";
+import { GENTLE_GEMDRAGON } from "./gentle-gemdragon";
+import { HUNTERS_MACHETE } from "./hunters-machete";
+import { IRRESISTIBLE_FAEFOLK } from "./irresistible-faefolk";
+import { MASTER_YI_TEMPERED } from "./master-yi-tempered";
+import { NILAH_JOYFUL_ASCETIC } from "./nilah-joyful-ascetic";
+import { TARGONIAN_VISIONARY } from "./targonian-visionary";
+import { TOWERING_COMBATANT } from "./towering-combatant";
+import { POPPY_KEEPER_OF_THE_HAMMER } from "./poppy-keeper-of-the-hammer";
+import { MASTER_YI_WUJU_MASTER } from "./master-yi-wuju-master";
+import { BANDLE_SOLDIER } from "./bandle-soldier";
+import { BLACK_ROSE_DIGNITARY } from "./black-rose-dignitary";
+import { CARRION_DREDGER } from "./carrion-dredger";
+import { CRIMSON_PIGEONS } from "./crimson-pigeons";
+import { DIVINING_SHELLS } from "./divining-shells";
+import { ENTHRALLING_PROTECTOR } from "./enthralling-protector";
+import { HEROIC_CHARGE } from "./heroic-charge";
 
 import { IRELIA_GRACEFUL } from "./irelia-graceful";
 import { SWITCHEROO } from "./switcheroo";
@@ -889,4 +908,23 @@ export const CARD_SCRIPT_MODULES = [
   IASCILLA,
   SKYWARD_STRIKE,
   TREVOR_SNOOZEBOTTOM,
+  DEMACIAN_DIPLOMAT,
+  DISPOSAL_ORDER,
+  GEMHAND_HUNTER,
+  GENTLE_GEMDRAGON,
+  HUNTERS_MACHETE,
+  IRRESISTIBLE_FAEFOLK,
+  MASTER_YI_TEMPERED,
+  NILAH_JOYFUL_ASCETIC,
+  TARGONIAN_VISIONARY,
+  TOWERING_COMBATANT,
+  POPPY_KEEPER_OF_THE_HAMMER,
+  MASTER_YI_WUJU_MASTER,
+  BANDLE_SOLDIER,
+  BLACK_ROSE_DIGNITARY,
+  CARRION_DREDGER,
+  CRIMSON_PIGEONS,
+  DIVINING_SHELLS,
+  ENTHRALLING_PROTECTOR,
+  HEROIC_CHARGE,
 ];
