@@ -51,6 +51,21 @@ import { THERMO_BEAM } from "./thermo-beam";
 import { VAYNE_HUNTER } from "./vayne-hunter";
 import { VOID_SEEKER } from "./void-seeker";
 import { VOLIBEAR_FURIOUS } from "./volibear-furious";
+import { MASTER_YI_HONED } from "./master-yi-honed";
+import { HIGHLANDER } from "./highlander";
+import { BLAST_OF_POWER } from "./blast-of-power";
+import { FINAL_SPARK } from "./final-spark";
+import { LUX_LADY_OF_LUMINOSITY } from "./lux-lady-of-luminosity";
+import { MASTER_YI_MEDITATIVE } from "./master-yi-meditative";
+import { ZEPHYR_SAGE } from "./zephyr-sage";
+import { LUX_ILLUMINATED } from "./lux-illuminated";
+import { BLAZING_SCORCHER } from "./blazing-scorcher";
+import { CAPTAIN_FARRON } from "./captain-farron";
+import { CHEMTECH_ENFORCER } from "./chemtech-enforcer";
+import { CLEAVE } from "./cleave";
+import { DANGEROUS_DUO } from "./dangerous-duo";
+import { FALLING_STAR } from "./falling-star";
+import { HEXTECH_RAY } from "./hextech-ray";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -106,4 +121,19 @@ export const CARD_SCRIPT_MODULES = [
   VAYNE_HUNTER,
   VOID_SEEKER,
   VOLIBEAR_FURIOUS,
+  MASTER_YI_HONED,
+  HIGHLANDER,
+  BLAST_OF_POWER,
+  FINAL_SPARK,
+  LUX_LADY_OF_LUMINOSITY,
+  MASTER_YI_MEDITATIVE,
+  ZEPHYR_SAGE,
+  LUX_ILLUMINATED,
+  BLAZING_SCORCHER,
+  CAPTAIN_FARRON,
+  CHEMTECH_ENFORCER,
+  CLEAVE,
+  DANGEROUS_DUO,
+  FALLING_STAR,
+  HEXTECH_RAY,
 ];
