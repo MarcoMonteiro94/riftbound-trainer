@@ -6,7 +6,7 @@ import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 
-/** VEN/calm+mind lot 3 (#333): 13 of the 17 cards; the other 4 wait on engine gaps (#433). */
+/** VEN/calm+mind lot 3 (#333): all 17 cards, with the last 4 unblocked by #433. */
 const LOT = [
   "Nasus - Ascended",
   "Resonating Strike",
@@ -21,9 +21,6 @@ const LOT = [
   "Covert Informant",
   "Dredge Up",
   "Hextech Formula",
-];
-
-const WAITING_ON_ENGINE = [
   "Sanction",
   "Sandstone Chimera",
   "Tomb-Raider Barbara",
@@ -45,13 +42,6 @@ describe("lot #333: registry and rules support", () => {
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards waiting on engine gaps (#433) out of the registry", () => {
-    for (const name of WAITING_ON_ENGINE) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

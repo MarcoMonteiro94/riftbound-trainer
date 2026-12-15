@@ -4,6 +4,7 @@
  */
 
 import type { GameEvent, GamePhase, RuneAbility, TurnStep } from "../types";
+import type { NumberComparison } from "./amount";
 import type { Condition, Whose } from "./condition";
 import type { ObjectFilter } from "./filter";
 
@@ -75,6 +76,12 @@ export interface TriggerCondition {
    * `runeActivated` only: the rune's Add ability (`"exhaust"` or `"recycle"`).
    */
   readonly ability?: RuneAbility;
+  /**
+   * `abilityActivated` only: the Energy cost of the activated ability ("with
+   * Energy cost 7 or more", Nasus - Curator of the Sands). `filter` still
+   * describes the source card; this reads the ability's own Base Cost.
+   */
+  readonly abilityCost?: NumberComparison;
   /**
    * "one or more": the ability triggers once for all the matching events of
    * the same batch (one step/resolution), with every matching subject under

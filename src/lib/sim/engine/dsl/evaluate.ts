@@ -107,7 +107,7 @@ function boundObjects(ctx: EvalContext, ref: BoundRef): readonly CardInstanceId[
   return value;
 }
 
-function compare(value: number, comparison: NumberComparison): boolean {
+export function compare(value: number, comparison: NumberComparison): boolean {
   switch (comparison.op) {
     case "eq":
       return value === comparison.value;

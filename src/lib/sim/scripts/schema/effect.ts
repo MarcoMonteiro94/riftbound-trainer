@@ -112,6 +112,8 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     z.strictObject({ kind: z.literal("bonusDamage"), amount: z.number().int().positive() }),
     // 703: an additional positive Might on each Buff.
     z.strictObject({ kind: z.literal("buffBonus"), amount: z.number().int().positive() }),
+    // 315.3.b: the most runes a player channels in their Channel Phase.
+    z.strictObject({ kind: z.literal("channelLimit"), amount: z.number().int().nonnegative() }),
   ]),
 );
 

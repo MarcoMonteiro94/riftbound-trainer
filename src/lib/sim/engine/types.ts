@@ -1083,6 +1083,8 @@ export type GameEvent =
       readonly source: CardInstanceId | null;
       readonly defId: string;
       readonly abilityId: string;
+      /** Its Energy cost: the chosen Base Cost's Energy (204.1.b). */
+      readonly energyCost?: number;
       /** Its Chain Item; null for an Add activated outside the chain (`payWith`, 430.2). */
       readonly item: ChainItemId | null;
     }

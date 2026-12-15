@@ -175,6 +175,7 @@ export function activateAddAbility(
           source: source.id,
           defId: def.id,
           abilityId: ability.id,
+          energyCost: poolCost(ability.cost).energy,
           item: null,
         };
   return [event, ...events, ...effectEvents];

@@ -265,6 +265,7 @@ describe("activating an ability on a gear (377, 399–407)", () => {
       source: gearId,
       defId: "drawGear",
       abilityId: "draw",
+      energyCost: 1,
       item: activated.chain.items[0]!.id,
     });
     // The gear stays on the board, exhausted (the ability has no card, 377.3.a.1).

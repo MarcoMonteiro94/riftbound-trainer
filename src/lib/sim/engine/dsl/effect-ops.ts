@@ -149,7 +149,13 @@ export type EffectOp =
    * A card target affects that unit only (a filter gives one effect per unit
    * that matched when the effect was created).
    */
-  | { readonly kind: "buffBonus"; readonly amount: number };
+  | { readonly kind: "buffBonus"; readonly amount: number }
+  /**
+   * 315.3.b: "players only channel N runes at the start of their Channel
+   * Phase" (Sandstone Chimera). It affects a player: the cap on the runes they
+   * channel in their Channel Phase; the turn walk reads the most restrictive.
+   */
+  | { readonly kind: "channelLimit"; readonly amount: number };
 
 /** The actions a `restriction` op can prohibit (see `EffectOp`). */
 export const RESTRICTION_ACTIONS = [

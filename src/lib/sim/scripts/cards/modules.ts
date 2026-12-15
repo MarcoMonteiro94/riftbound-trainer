@@ -553,6 +553,10 @@ import { FIELD_MUSICIANS } from "./field-musicians";
 import { HAND_HAMMER } from "./hand-hammer";
 import { HELM_OF_SUPPRESSION } from "./helm-of-suppression";
 import { NASUS_ASCENDED } from "./nasus-ascended";
+import { NASUS_CURATOR_OF_THE_SANDS } from "./nasus-curator-of-the-sands";
+import { SANDSTONE_CHIMERA } from "./sandstone-chimera";
+import { SANCTION } from "./sanction";
+import { TOMB_RAIDER_BARBARA } from "./tomb-raider-barbara";
 import { RESONATING_STRIKE } from "./resonating-strike";
 import { SERENE_ASCETIC } from "./serene-ascetic";
 import { STEEL_PAWS } from "./steel-paws";
@@ -1200,4 +1204,8 @@ export const CARD_SCRIPT_MODULES = [
   INSIGHTFUL_INVESTIGATOR,
   SCUTTLE_CRAB,
   BONE_SKEWER,
+  NASUS_CURATOR_OF_THE_SANDS,
+  SANDSTONE_CHIMERA,
+  SANCTION,
+  TOMB_RAIDER_BARBARA,
 ];
