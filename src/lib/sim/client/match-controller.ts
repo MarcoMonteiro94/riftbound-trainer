@@ -123,6 +123,11 @@ export interface MatchController {
   isBotThinking(): boolean;
   /** O último erro de um bot (rejeição, intent ilegal) ou `null`; limpa na próxima mudança de estado. */
   getBotError(): Error | null;
+  /**
+   * Limpa o último erro do bot e pede de novo a jogada ao assento que tiver
+   * algo a fazer ("Retry bot turn"). Não muda o estado nem o log.
+   */
+  retryBot(): void;
   /** Increases on every change: a snapshot key for `useSyncExternalStore`. */
   getVersion(): number;
   /** Called after every change; returns the unsubscribe. */
@@ -342,6 +347,12 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     },
     isBotThinking: () => [...bots.values()].some((slot) => slot.pending !== null),
     getBotError: () => botError,
+    retryBot() {
+      if (state.status.kind === "finished") return;
+      botError = null;
+      notify();
+      askBots();
+    },
     getVersion: () => version,
     subscribe(listener) {
       listeners.add(listener);

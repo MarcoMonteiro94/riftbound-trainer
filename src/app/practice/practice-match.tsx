@@ -14,13 +14,16 @@ import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
 import { PracticeSession } from "./practice-session";
 import {
   BOT_LEVEL_CHANGE_EVENT,
+  SKIP_ANIMATION_CHANGE_EVENT,
   opponentOf,
   parsePracticeParams,
   practiceHref,
   practiceSetupHref,
   randomSeed,
   storeBotLevel,
+  storeSkipAnimation,
   storedBotLevel,
+  storedSkipAnimation,
   withStoredLevel,
   type PracticeSetup,
 } from "./practice-params";
@@ -44,6 +47,22 @@ function useStoredBotLevel(): BotLevel | null {
     },
     storedBotLevel,
     () => null,
+  );
+}
+
+/** The saved "Skip animation" choice, read after hydration (false on the server). */
+function useStoredSkipAnimation(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      window.addEventListener(SKIP_ANIMATION_CHANGE_EVENT, notify);
+      window.addEventListener("storage", notify);
+      return () => {
+        window.removeEventListener(SKIP_ANIMATION_CHANGE_EVENT, notify);
+        window.removeEventListener("storage", notify);
+      };
+    },
+    storedSkipAnimation,
+    () => false,
   );
 }
 
@@ -71,7 +90,15 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
     [searchParams, allSavedDecks],
   );
   // Above the keyed table: the hot-seat preferences survive a new seed or deck.
+  // The bot speed is read straight from localStorage so a reload restores it
+  // without an effect syncing state (#276).
   const [prefs, setPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
+  const storedSkip = useStoredSkipAnimation();
+  const effectivePrefs: HotSeatPrefs = { ...prefs, skipBotDelay: storedSkip };
+  const changePrefs = (next: HotSeatPrefs) => {
+    if (next.skipBotDelay !== storedSkip) storeSkipAnimation(next.skipBotDelay);
+    setPrefs(next);
+  };
   const storedLevel = useStoredBotLevel();
   const urlLevel = params.kind === "seed" || params.kind === "scenario" ? params.level : undefined;
   const router = useRouter();
@@ -106,8 +133,8 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
     <PracticeTable
       key={key}
       setup={setup}
-      prefs={prefs}
-      onPrefsChange={setPrefs}
+      prefs={effectivePrefs}
+      onPrefsChange={changePrefs}
       onLevelChange={selectLevel}
       savedDecks={allSavedDecks}
       savedDecksUnavailable={savedDecksUnavailable}

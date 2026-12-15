@@ -88,6 +88,11 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
     };
     created.onerror = (event) => {
       settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
+      // Um worker que falhou não é reutilizado: o próximo pedido cria outro.
+      if (worker === created) {
+        created.terminate();
+        worker = null;
+      }
     };
     if (options.defs)
       created.postMessage({

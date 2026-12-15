@@ -272,7 +272,14 @@ export function MatchTable({
               onAbandon={abandon}
             />
           )}
-          {bot && <BotStatus viewer={seat} bot={botSeat} />}
+          {bot && (
+            <BotStatus
+              viewer={seat}
+              bot={botSeat}
+              skipAnimation={prefs.skipBotDelay}
+              onSkipAnimationChange={(skip) => setPrefs({ ...prefs, skipBotDelay: skip })}
+            />
+          )}
           {tip !== null ? (
             <OnboardingTip
               tip={tip}
