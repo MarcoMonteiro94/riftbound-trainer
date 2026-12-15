@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 138             | 138           |
-| gear        | 107   | 33              | 33            |
-| spell       | 233   | 74              | 74            |
+| unit        | 468   | 145             | 145           |
+| gear        | 107   | 38              | 38            |
+| spell       | 233   | 77              | 77            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 16              | 16            |
 | legend      | 49    | 16              | 16            |
@@ -176,7 +176,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Bard - Mercurial                     | unit        | —                                       | —                    | No     | —          |
 | Baron Nashor                         | unit        | —                                       | —                    | No     | —          |
 | Battering Ram                        | unit        | —                                       | —                    | Yes    | Pass       |
-| Beast Below                          | unit        | —                                       | —                    | No     | —          |
+| Beast Below                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Bellows Breath                       | spell       | Action, Repeat                          | —                    | No     | —          |
 | Bewitching Spirit                    | unit        | —                                       | —                    | No     | —          |
 | Bilgewater Bully                     | unit        | —                                       | —                    | No     | —          |
@@ -202,7 +202,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Bonds of Strength                    | spell       | Reaction, Repeat                        | —                    | No     | —          |
 | Bone Skewer                          | spell       | Hidden                                  | —                    | No     | —          |
 | Boneshiver                           | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Boots of Swiftness                   | gear        | Equip                                   | —                    | No     | —          |
+| Boots of Swiftness                   | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Bottled Constellation                | gear        | —                                       | —                    | No     | —          |
 | Brazen Buccaneer                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Breakneck Mech                       | unit        | —                                       | —                    | No     | —          |
@@ -261,14 +261,14 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Crowd Favorite                       | unit        | Hunt                                    | —                    | No     | —          |
 | Cruel Patron                         | unit        | —                                       | —                    | No     | —          |
 | Crumbling Sands                      | spell       | Reaction                                | —                    | No     | —          |
-| Cull                                 | gear        | Equip                                   | —                    | No     | —          |
+| Cull                                 | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Cull the Weak                        | spell       | —                                       | —                    | No     | —          |
 | Cursed Sarcophagus                   | gear        | —                                       | —                    | No     | —          |
 | Curtain Call                         | spell       | Repeat                                  | —                    | No     | —          |
 | Daisy!                               | unit        | —                                       | —                    | No     | —          |
 | Dame the Despoiler                   | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Dancing Grenade                      | spell       | —                                       | —                    | No     | —          |
-| Danger Zone                          | spell       | Reaction, Repeat                        | —                    | No     | —          |
+| Danger Zone                          | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
 | Dangerous Duo                        | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Daring Poro                          | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Darius - Executioner                 | unit        | Legion                                  | —                    | Yes    | Pass       |
@@ -311,7 +311,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Doran's Shield                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Double Trouble                       | spell       | Repeat                                  | —                    | No     | —          |
 | Downstage Dramatics                  | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
-| Downwell                             | spell       | —                                       | —                    | No     | —          |
+| Downwell                             | spell       | —                                       | —                    | Yes    | Pass       |
 | Dr. Mundo - Expert                   | unit        | —                                       | —                    | No     | —          |
 | Drag Under                           | spell       | Action                                  | —                    | No     | —          |
 | Dragon Form                          | spell       | Flow                                    | —                    | No     | —          |
@@ -357,10 +357,10 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ezreal - Prodigal Explorer           | legend      | —                                       | —                    | No     | —          |
 | Ezreal - Prodigy                     | unit        | —                                       | —                    | No     | —          |
 | Facebreaker                          | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
-| Factory Recall                       | spell       | Action                                  | —                    | No     | —          |
+| Factory Recall                       | spell       | Action                                  | —                    | Yes    | Pass       |
 | Fading Memories                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Fae Dragon                           | unit        | —                                       | —                    | Yes    | Pass       |
-| Fae Porter                           | unit        | —                                       | —                    | No     | —          |
+| Fae Porter                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Faithful Manufactor                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Fallen Feline                        | unit        | —                                       | —                    | No     | —          |
 | Falling Comet                        | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -488,7 +488,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ivern - Friend to All                | unit        | —                                       | —                    | No     | —          |
 | Ivern - Green Father                 | legend      | —                                       | —                    | No     | —          |
 | Ivern - Nurturer                     | unit        | —                                       | —                    | No     | —          |
-| Jae Medarda                          | unit        | —                                       | —                    | No     | —          |
+| Jae Medarda                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Jagged Cutlass                       | gear        | —                                       | —                    | No     | —          |
 | Janna - Savior                       | unit        | Reaction                                | —                    | No     | —          |
 | Jaull-Fish                           | unit        | Accelerate                              | —                    | No     | —          |
@@ -536,7 +536,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kraken Hunter                        | unit        | Accelerate, Assault                     | —                    | No     | —          |
 | Lacerate                             | spell       | Flow                                    | —                    | No     | —          |
 | Last Breath                          | spell       | Action                                  | —                    | No     | —          |
-| Last Rites                           | gear        | Equip                                   | —                    | No     | —          |
+| Last Rites                           | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Last Stand                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Laurent Bladekeeper                  | unit        | —                                       | —                    | No     | —          |
 | Laurent Duelist                      | unit        | Assault 2                               | —                    | Yes    | Pass       |
@@ -563,7 +563,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lord Broadmane                       | unit        | Ambush                                  | —                    | No     | —          |
 | Lotus Trap                           | spell       | Hidden, Reaction                        | —                    | No     | —          |
 | Loyal Poro                           | unit        | Deathknell                              | —                    | No     | —          |
-| Loyal Pup                            | unit        | —                                       | —                    | No     | —          |
+| Loyal Pup                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Lucian - Gunslinger                  | unit        | Assault                                 | —                    | No     | —          |
 | Lucian - Merciless                   | unit        | Weaponmaster                            | —                    | No     | —          |
 | Lucian - Purifier                    | legend      | —                                       | —                    | No     | —          |
@@ -583,7 +583,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Masa, Crashing Thunder               | unit        | —                                       | —                    | No     | —          |
 | Mask Mother                          | unit        | —                                       | —                    | No     | —          |
 | Mask of Foresight                    | gear        | —                                       | —                    | No     | —          |
-| Master Bingwen                       | unit        | Weaponmaster                            | —                    | No     | —          |
+| Master Bingwen                       | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Master Yi - Honed                    | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Master Yi - Meditative               | unit        | —                                       | —                    | Yes    | Pass       |
 | Master Yi - Tempered                 | unit        | Hunt 2, Level 6                         | —                    | No     | —          |
@@ -656,7 +656,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ornn's Forge                         | battlefield | —                                       | —                    | No     | —          |
 | Otterpus                             | unit        | —                                       | —                    | No     | —          |
 | Overt Operation                      | spell       | Action                                  | —                    | No     | —          |
-| Overzealous Fan                      | unit        | —                                       | —                    | No     | —          |
+| Overzealous Fan                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Pack of Wonders                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Pakaa Cub                            | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Pakaa Protector                      | unit        | —                                       | —                    | No     | —          |
@@ -854,8 +854,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Spectral Centaur                     | unit        | —                                       | —                    | No     | —          |
 | Spectral Matron                      | unit        | —                                       | —                    | No     | —          |
 | Spiderling                           | unit        | Hidden                                  | —                    | No     | —          |
-| Spinning Axe                         | gear        | Quick-Draw, Equip, Temporary            | —                    | No     | —          |
-| Spirit Wheel                         | gear        | —                                       | —                    | No     | —          |
+| Spinning Axe                         | gear        | Quick-Draw, Equip, Temporary            | —                    | Yes    | Pass       |
+| Spirit Wheel                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Spirit's Refuge                      | gear        | —                                       | —                    | No     | —          |
 | Spoils of War                        | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Sprite // Buff                       | unit        | Temporary                               | —                    | Yes    | Pass       |
@@ -1011,7 +1011,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Wily Newtfish                        | unit        | —                                       | —                    | No     | —          |
 | Wind Wall                            | spell       | Reaction                                | —                    | No     | —          |
 | Wind and Ghosts                      | spell       | Action                                  | —                    | No     | —          |
-| Windsinger                           | unit        | —                                       | —                    | No     | —          |
+| Windsinger                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Windswept Hillock                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | Wizened Elder                        | unit        | —                                       | —                    | No     | —          |
 | World Atlas                          | gear        | Equip                                   | —                    | Yes    | Pass       |
