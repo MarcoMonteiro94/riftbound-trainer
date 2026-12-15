@@ -1,15 +1,25 @@
 import { describe, expect, it } from "vitest";
+import type { CardDefinition } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { answer, defsOf, free, makeGame, namedIn, resolveAll, toTrash } from "../lot-319/helpers";
 
 const reksai = free("Rek'Sai - Breacher");
 const sergeant = free("Vanguard Sergeant");
-const legion = free("Undying Legion");
+const legion: CardDefinition = {
+  id: "trash-test-unit",
+  name: "Trash Test Unit",
+  type: "unit",
+  domains: ["fury"],
+  energyCost: 0,
+  powerCost: [],
+  might: 3,
+  tags: [],
+};
 const rune = free("Fury Rune");
 const defs = defsOf(reksai, sergeant, legion, rune);
 
 const undyingScript = {
-  name: "Undying Legion",
+  name: "Trash Test Unit",
   abilities: [
     {
       id: "fromTrash",
