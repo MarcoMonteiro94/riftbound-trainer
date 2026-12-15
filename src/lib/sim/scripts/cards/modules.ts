@@ -358,6 +358,23 @@ import { TRUSTY_RAMHOUND } from "./trusty-ramhound";
 import { UNDERTITAN } from "./undertitan";
 import { VANGUARD_ARMORY } from "./vanguard-armory";
 import { XIN_ZHAO_VIGILANT } from "./xin-zhao-vigilant";
+import { FORGEFIRE_CAPE } from "./forgefire-cape";
+import { RABADONS_DEATHCROWN } from "./rabadons-deathcrown";
+import { SHURELYAS_REQUIEM } from "./shurelyas-requiem";
+import { ASPIRING_ENGINEER } from "./aspiring-engineer";
+import { BREAKNECK_MECH } from "./breakneck-mech";
+import { BUBBLE_BOT } from "./bubble-bot";
+import { CHEMTECH_CASK } from "./chemtech-cask";
+import { DROPBOARDER } from "./dropboarder";
+import { EXPERIMENTAL_HEXPLATE } from "./experimental-hexplate";
+import { FORECASTER } from "./forecaster";
+import { FRIGID_TOUCH } from "./frigid-touch";
+import { PLUNDERING_PORO } from "./plundering-poro";
+import { PREMONITION } from "./premonition";
+import { RENATA_GLASC_MASTERMIND } from "./renata-glasc-mastermind";
+import { ROCKET_BARRAGE } from "./rocket-barrage";
+import { RUMBLE_SCRAPPER } from "./rumble-scrapper";
+import { WAGES_OF_PAIN } from "./wages-of-pain";
 
 import { IRELIA_GRACEFUL } from "./irelia-graceful";
 import { SWITCHEROO } from "./switcheroo";
@@ -725,4 +742,21 @@ export const CARD_SCRIPT_MODULES = [
   JAX_UNRELENTING,
   FLAME_CHOMPERS,
   IMMORTAL_PHOENIX,
+  FORGEFIRE_CAPE,
+  RABADONS_DEATHCROWN,
+  SHURELYAS_REQUIEM,
+  ASPIRING_ENGINEER,
+  BREAKNECK_MECH,
+  BUBBLE_BOT,
+  CHEMTECH_CASK,
+  DROPBOARDER,
+  EXPERIMENTAL_HEXPLATE,
+  FORECASTER,
+  FRIGID_TOUCH,
+  PLUNDERING_PORO,
+  PREMONITION,
+  RENATA_GLASC_MASTERMIND,
+  ROCKET_BARRAGE,
+  RUMBLE_SCRAPPER,
+  WAGES_OF_PAIN,
 ];
