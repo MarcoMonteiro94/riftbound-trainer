@@ -10,10 +10,13 @@ const noHorizontalScroll = async (page: Page) => {
 
 /** On phones the filters start collapsed: open them (a no-op on desktop). */
 const openFilters = async (page: Page) => {
+  if ((page.viewportSize()?.width ?? 1440) >= 720) return;
   const toggle = page.getByRole("button", { name: /^Filters/ });
-  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "false") {
-    await toggle.click();
-  }
+  // Wait for the client browser to replace the static loading skeleton.
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-expanded")) === "true") return;
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
 };
 
 test("the home links to /cards", async ({ page }) => {
@@ -23,13 +26,24 @@ test("the home links to /cards", async ({ page }) => {
   await expect(tiles(page).first()).toBeVisible();
 });
 
-test("searching Incinerate shows the card with cost and text", async ({ page }) => {
+test("searching Incinerate shows short facts; the preview has the full rules text", async ({
+  page,
+}) => {
   await page.goto("/cards");
   await page.getByRole("searchbox", { name: "Search" }).fill("Incinerate");
   const tile = tiles(page).filter({ hasText: "Incinerate" });
   await expect(tile).toHaveCount(1);
   await expect(tile.getByTestId("card-cost")).toHaveAccessibleName(/Cost: 2 Energy/);
-  await expect(tile.getByTestId("card-text")).toContainText("Deal 2 to a unit at a battlefield.");
+  await expect(tile.getByTestId("card-type")).toHaveText("Spell");
+  await expect(tile.getByTestId("card-sets")).toContainText("Proving Grounds");
+  await expect(tile.getByTestId("card-text")).toHaveCount(0);
+  await tile.getByRole("button", { name: "Preview Incinerate" }).click();
+  const preview = page.getByTestId("card-preview");
+  await expect(preview.getByTestId("card-text")).toContainText(
+    "Deal 2 to a unit at a battlefield.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
   await expect(page).toHaveURL(/q=Incinerate/);
 });
 
@@ -116,9 +130,14 @@ test("rules symbols and domains are icons with a name", async ({ page }) => {
   await openFilters(page);
   const tile = tiles(page).filter({ hasText: "Akali - Deadly Weapon" });
   await expect(tile).toHaveCount(1);
-  await expect(tile.getByRole("img", { name: "Fury Rune" }).first().locator("svg")).toBeVisible();
-  await expect(tile.getByRole("img", { name: "Might" }).first().locator("svg")).toBeVisible();
   await expect(page.getByRole("button", { name: "Fury" }).locator("svg")).toBeVisible();
+  await tile.getByRole("button", { name: /^Preview Akali/ }).click();
+  const preview = page.getByTestId("card-preview");
+  await expect(
+    preview.getByRole("img", { name: "Fury Rune" }).first().locator("svg"),
+  ).toBeVisible();
+  await expect(preview.getByRole("img", { name: "Might" }).first().locator("svg")).toBeVisible();
+  await page.keyboard.press("Escape");
   if (process.env.PRACTICE_SCREENSHOTS)
     await tile.screenshot({ path: test.info().outputPath("tile.png"), scale: "css" });
 });

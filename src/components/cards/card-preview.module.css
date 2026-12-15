@@ -18,7 +18,8 @@
   pointer-events: none;
 }
 
-.preview[data-mode="touch"] {
+.preview[data-mode="touch"],
+.preview[data-mode="dialog"] {
   position: static;
   width: min(288px, calc(100vw - 2 * var(--space-4)));
   max-height: calc(100dvh - 7rem);

@@ -1,0 +1,222 @@
+/* Art-first catalog tile (Proposal C library); semantic tokens only. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  /* Off-screen tiles skip layout and paint: keeps long lists cheap on phones. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
+}
+
+.artButton {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.artButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Win over CardImage's default portrait frame only for orientation and width. */
+.card .artFrame,
+.card .artWide {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-fill-1);
+  transition: border-color var(--dur-quick) var(--ease);
+}
+
+.card .artFrame {
+  aspect-ratio: 5 / 7;
+}
+
+.card .artWide {
+  aspect-ratio: 7 / 5;
+}
+
+@media (hover: hover) {
+  .artButton:hover .artFrame,
+  .artButton:hover .artWide {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.artButton:active .artFrame,
+.artButton:active .artWide {
+  border-color: var(--color-primary);
+}
+
+.artFallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  aspect-ratio: 5 / 7;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-fill-1);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.fallbackType {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cost {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 24px;
+  box-sizing: border-box;
+  justify-content: center;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: 16px;
+}
+
+.power {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.power svg {
+  width: 0.85em;
+  height: 0.85em;
+  stroke: none;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.name {
+  display: -webkit-box;
+  min-height: calc(2 * 1.25em);
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.facts {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+}
+
+.type {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.sets {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 22px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.domain svg {
+  width: 0.95em;
+  height: 0.95em;
+  stroke: none;
+}
+
+.might {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  margin-left: auto;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.might svg {
+  width: 12px;
+  height: 12px;
+  color: var(--color-text-muted);
+}
