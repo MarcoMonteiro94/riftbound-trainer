@@ -156,7 +156,7 @@ export const chooseModes: ChooseHook = (draft, item, env: FinalizationEnv) => {
   if (request.modes.length < step.count) {
     env.reject("no_legal_targets", "No legal mode to choose (355.3)");
   }
-  const answer = env.choose(MODES_CHOICE_KEY, item.controller, request);
+  const answer = env.choose(MODES_CHOICE_KEY, item.frame?.actor ?? item.controller, request);
   // Awaited: the play is redone with the answer.
   if (answer !== undefined) recordModes(draft, item, modeIndices(answer), step);
 };
@@ -177,14 +177,14 @@ export function finalizeModes(
   const request = modeRequest(step, item as ChainItem, state);
   if (request.modes.length < step.count) {
     // 403.4: no legal mode to choose, so the item leaves the chain (not a Counter).
-    const seat = item.controller;
+    const seat = item.frame?.actor ?? item.controller;
     removeFromChain(draft, item.id, ctx);
     ctx.events.push({ kind: "chainItemRemoved", seat, item: item.id, reason: "noLegalTargets" });
     return "removed";
   }
   const asked = askDecision(
     draft,
-    item.controller,
+    item.frame?.actor ?? item.controller,
     request,
     TRIGGER_MODES_CONTINUATION,
     { item: item.id } as unknown as DecisionValue,

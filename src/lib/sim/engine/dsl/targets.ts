@@ -241,12 +241,14 @@ function evalCtxOf(
     rules,
     source: frame.source,
     ...(frame.sourceType === undefined ? {} : { sourceType: frame.sourceType }),
-    controller: frame.controller,
+    controller: frame.actor ?? frame.controller,
     // Earlier targets can restrict later ones (`in: { bound }`).
     bindings: { ...targets, ...frame.bindings },
     ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
     ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
     ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
+    ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
+    ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
   } satisfies EvalContext;
 }
 
@@ -361,7 +363,7 @@ function tooFew(spec: TargetSpec, options: readonly CardInstanceId[]): boolean {
 export function targetedEvent(item: ChainItem, targets: readonly CardInstanceId[]): GameEvent {
   return {
     kind: "targeted",
-    seat: item.controller,
+    seat: item.frame?.actor ?? item.controller,
     item: item.id,
     source: item.sourceId ?? null,
     sourceType: item.kind === "card" ? "spell" : "ability",
@@ -438,7 +440,7 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     }
     const answer = env.choose(
       targetChoiceKey(spec.bind),
-      item.controller,
+      frame.actor ?? item.controller,
       targetRequest(
         spec,
         options,
@@ -531,7 +533,7 @@ export function finalizeTriggerTargets(
     const continuation: TriggerTargetsFrame = { item: item.id, bind: spec.bind };
     const asked = askDecision(
       draft,
-      item.controller,
+      itemFrame.actor ?? item.controller,
       request,
       TRIGGER_TARGETS_CONTINUATION,
       continuation as unknown as DecisionValue,

@@ -941,10 +941,48 @@ export function withBanishSelfCosts(base: CostPayer): CostPayer {
           {
             events: env.ctx.events,
             onArrival: (banishedId) =>
-              env.ctx.events.push({ kind: "banished", card: source, owner, banishedId }),
+              env.ctx.events.push({
+                kind: "banished",
+                card: source,
+                owner,
+                banishedId,
+                by: payer,
+              }),
           },
         );
         markCleanup(draft, "boardChange");
+      }
+      return base.pay(draft, rest(cost), payer, env);
+    },
+    ...(base.maxAny ? { maxAny: base.maxAny.bind(base) } : {}),
+  });
+}
+
+/**
+ * `base` that also pays "disempower this" (`disempowerSelf`): the source must
+ * be Empowered (828) and stops being Empowered. The rest of the cost goes to
+ * `base`.
+ */
+export function withDisempowerSelfCosts(base: CostPayer): CostPayer {
+  const rest = (cost: CostExpr): CostExpr =>
+    Object.fromEntries(
+      Object.entries(cost).filter(([key]) => key !== "disempowerSelf"),
+    ) as CostExpr;
+  const empowered = (state: GameState, env: StepEnv): boolean => {
+    const source = env.frame.source;
+    return source !== null && state.cards[source]?.empowered === true;
+  };
+  return Object.freeze<CostPayer>({
+    canPay: (state, cost, payer, env) =>
+      (!cost.disempowerSelf || empowered(state, env)) && base.canPay(state, rest(cost), payer, env),
+    pay: (draft, cost, payer, env) => {
+      if (cost.disempowerSelf) {
+        const source = env.frame.source;
+        if (source === null || !empowered(draft as GameState, env)) {
+          throw new InternalEngineError("The object to disempower is not Empowered");
+        }
+        delete draft.cards[source]!.empowered;
+        markCleanup(draft, "statusChange");
       }
       return base.pay(draft, rest(cost), payer, env);
     },

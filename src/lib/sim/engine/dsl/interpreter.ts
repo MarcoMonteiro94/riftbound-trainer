@@ -70,6 +70,12 @@ export interface ExecutorFrame {
   readonly sourceType?: "spell" | "ability";
   /** "You": the player who controls the effect and makes its choices (412). */
   readonly controller: Seat;
+  /**
+   * The player performing the effect when it is not the source's controller
+   * ("they may", "that player may"): overrides "you" for choices, costs and
+   * controller filters while set.
+   */
+  readonly actor?: Seat;
   /** What steps bound with `bind`, by name; `{ bound }` reads them. */
   readonly bindings: Readonly<Record<string, BoundValue>>;
   /**
@@ -278,6 +284,7 @@ export interface ExecutorRun {
     source: CardInstanceId | null;
     sourceType?: "spell" | "ability";
     controller: Seat;
+    actor?: Seat;
     bindings: Record<string, BoundValue>;
     targets: Record<string, CardInstanceId[]>;
     modes: number[];
@@ -311,6 +318,7 @@ const runSchema = z.object({
     source: z.string().nullable(),
     sourceType: z.enum(["spell", "ability"]).optional(),
     controller: z.enum(["p1", "p2"]),
+    actor: z.enum(["p1", "p2"]).optional(),
     bindings: z.record(z.string(), z.union([idsSchema, z.number()])),
     targets: z.record(z.string(), idsSchema),
     modes: z.array(z.number().int().nonnegative()),
@@ -365,9 +373,16 @@ function stepAt(run: ExecutorRun, path: readonly PathKey[]): Step {
   return node as Step;
 }
 
+/** The player performing the effect: its actor when set, else its controller. */
+export function actingSeat(frame: Pick<ExecutorFrame, "controller" | "actor">): Seat {
+  return frame.actor ?? frame.controller;
+}
+
 function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
   // A snapshot: what a handler keeps does not change with later steps.
-  const frame: ExecutorFrame = JSON.parse(JSON.stringify(run.frame)) as ExecutorFrame;
+  const snapshot = JSON.parse(JSON.stringify(run.frame)) as ExecutorFrame;
+  const controller = actingSeat(snapshot);
+  const frame: ExecutorFrame = { ...snapshot, controller };
   return {
     frame,
     evalCtx: {
@@ -375,13 +390,15 @@ function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
       rules: ctx.rules,
       source: frame.source,
       ...(frame.sourceType === undefined ? {} : { sourceType: frame.sourceType }),
-      controller: frame.controller,
+      controller,
       // Targets are read like bindings; a step's own binding wins.
       bindings: { ...frame.targets, ...frame.bindings },
       ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
       ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
       ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
       ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
+      ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
+      ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
     },
     ctx,
   };
@@ -459,7 +476,7 @@ function settle(
     const memo = outcome.memo ?? null;
     const request = normalized(outcome.ask);
     if (request !== null) {
-      const seat = outcome.seat ?? run.frame.controller;
+      const seat = outcome.seat ?? actingSeat(run.frame);
       return ask(draft, run, seat, request, { path, on: "action", memo }, ctx);
     }
     outcome = resumeAction(draft, run, step, [], memo, ctx);
@@ -556,7 +573,8 @@ function answer(
       if (value !== true) return true;
       if (waiting.on === "payToDo") {
         const { cost } = step as PayToDoStep;
-        const paid = ctx.rules.costPayer.pay(draft, cost, run.frame.controller, envOf(run, ctx));
+        const env = envOf(run, ctx);
+        const paid = ctx.rules.costPayer.pay(draft, cost, env.frame.controller, env);
         if (cost.payAny) run.frame.bindings[cost.payAny.bind] = paid ?? 0;
       }
       run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
@@ -565,12 +583,8 @@ function answer(
       // 204.3: the chosen amount is paid, then the instruction is done with it.
       const { cost } = step as PayToDoStep;
       const amount = value as number;
-      ctx.rules.costPayer.pay(
-        draft,
-        withPaidAny(cost, amount),
-        run.frame.controller,
-        envOf(run, ctx),
-      );
+      const env = envOf(run, ctx);
+      ctx.rules.costPayer.pay(draft, withPaidAny(cost, amount), env.frame.controller, env);
       run.frame.bindings[cost.payAny!.bind] = amount;
       run.did = false;
       run.stack.push({ at: "exec", path: [...waiting.path, "step"] });
@@ -624,20 +638,21 @@ function execute(
       return true;
     }
     case "may":
-      // 383.3.a.3: decided now, by the controller.
-      return ask(draft, run, run.frame.controller, YES_NO, { path, on: "may", memo: null }, ctx);
+      // 383.3.a.3: decided now, by the controller (or the ability's actor).
+      return ask(draft, run, actingSeat(run.frame), YES_NO, { path, on: "may", memo: null }, ctx);
     case "payToDo": {
       // 204.3: paying is the condition for doing; with no way to pay, nothing is done.
       const { cost } = step as PayToDoStep;
       const env = envOf(run, ctx);
       const payer = ctx.rules.costPayer;
+      const actor = actingSeat(run.frame);
       const max =
         cost.payAny === undefined
           ? null
-          : (payer.maxAny?.(draft as GameState, cost, run.frame.controller, env) ?? null);
+          : (payer.maxAny?.(draft as GameState, cost, actor, env) ?? null);
       // With a chosen amount, the rest of the cost must be payable on its own.
       const due = max === null ? cost : withPaidAny(cost, 0);
-      if (!payer.canPay(draft as GameState, due, run.frame.controller, env)) {
+      if (!payer.canPay(draft as GameState, due, actor, env)) {
         run.did = false;
         return true;
       }
@@ -646,20 +661,13 @@ function execute(
         return ask(
           draft,
           run,
-          run.frame.controller,
+          actor,
           { kind: "chooseNumber", min: 0, max },
           { path, on: "payAny", memo: null },
           ctx,
         );
       }
-      return ask(
-        draft,
-        run,
-        run.frame.controller,
-        YES_NO,
-        { path, on: "payToDo", memo: null },
-        ctx,
-      );
+      return ask(draft, run, actor, YES_NO, { path, on: "payToDo", memo: null }, ctx);
     }
     case "chooseMode": {
       const modes = chosenModes(run, step as ChooseModeStep);

@@ -344,6 +344,7 @@ describe("banish (428)", () => {
       card: id("c5"),
       owner: "p1",
       banishedId: banished[0],
+      by: "p1",
     });
     expect(kinds(result.events)).not.toContain("unitKilled");
     expect(state.pendingTasks).toContainEqual(

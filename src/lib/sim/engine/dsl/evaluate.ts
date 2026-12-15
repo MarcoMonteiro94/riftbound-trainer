@@ -57,6 +57,9 @@ export interface EvalContext {
   readonly bindings: Readonly<Record<string, BoundValue>>;
   /** The battlefield the triggering event names, read by `atEventBattlefield` (trigger conditions and effects). */
   readonly eventBattlefield?: CardInstanceId;
+  /** The origin and destination of a triggering `unitMoved` event, read by `atEventLocation`. */
+  readonly eventFrom?: Location;
+  readonly eventTo?: Location;
   /** The player the triggering event is about ("they draw 1"), read by `eventPlayer`. */
   readonly eventPlayer?: Seat;
   /** The attacker of the Combat a `combatTie` event names, read by `attacker`. */
@@ -263,6 +266,7 @@ function abilityMatches(
     filter.zone !== undefined ||
     filter.location !== undefined ||
     filter.atEventBattlefield !== undefined ||
+    filter.atEventLocation !== undefined ||
     filter.at !== undefined ||
     filter.atLocationOf !== undefined ||
     filter.tags !== undefined ||
@@ -285,7 +289,9 @@ function abilityMatches(
     filter.role !== undefined ||
     filter.conqueredThisTurn !== undefined ||
     filter.playedFromHand !== undefined ||
-    filter.self === true
+    filter.self === true ||
+    filter.owner !== undefined ||
+    filter.sameName === true
   ) {
     return false;
   }
@@ -363,6 +369,19 @@ export function matchesFilter(
     if (friendly !== (filter.controller === "friendly")) return false;
   }
 
+  if (filter.owner !== undefined) {
+    const friendly = instance.owner === ctx.controller;
+    if (friendly !== (filter.owner === "friendly")) return false;
+  }
+
+  if (filter.sameName === true) {
+    if (ctx.source === null) return false;
+    const source = instanceOf(state, ctx.source);
+    if (source === undefined || source.defId === HIDDEN_DEF_ID) return false;
+    const sourceDef = defOf(ctx, source);
+    if (sourceDef.name !== def.name) return false;
+  }
+
   if (filter.location !== undefined) {
     const at =
       where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
@@ -390,6 +409,22 @@ export function matchesFilter(
     ) {
       return false;
     }
+  }
+
+  if (filter.atEventLocation !== undefined) {
+    const at =
+      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+    if (at === null) return false;
+    const from = ctx.eventFrom;
+    const to = ctx.eventTo;
+    const matches =
+      filter.atEventLocation === "from"
+        ? from !== undefined && sameLocation(at, from)
+        : filter.atEventLocation === "to"
+          ? to !== undefined && sameLocation(at, to)
+          : (from !== undefined && sameLocation(at, from)) ||
+            (to !== undefined && sameLocation(at, to));
+    if (!matches) return false;
   }
 
   if (filter.at !== undefined) {
@@ -661,6 +696,11 @@ export function evaluateCondition(
       }
       return compare(total, condition.compare);
     }
+    case "countCompare":
+      return compare(objectsMatching(state, condition.left, ctx).length, {
+        op: condition.op,
+        value: objectsMatching(state, condition.right, ctx).length,
+      });
     case "source":
       return ctx.source !== null && matchesFilter(state, ctx.source, condition.filter, ctx);
     case "showdown":

@@ -32,6 +32,7 @@ import {
   chooseCostComponents,
   costModifiersHook,
   withBanishSelfCosts,
+  withDisempowerSelfCosts,
   withExhaustSelfCosts,
   withKillSelfCosts,
 } from "./costs";
@@ -122,7 +123,9 @@ export const DEFAULT_FINALIZATION: FinalizationHooks = Object.freeze({
  */
 export const DEFAULT_COST_PAYER: CostPayer = withObjectCosts(
   withExhaustSelfCosts(
-    withKillSelfCosts(withBanishSelfCosts(withXpCosts(withPoolCosts(FREE_COSTS_ONLY)))),
+    withDisempowerSelfCosts(
+      withKillSelfCosts(withBanishSelfCosts(withXpCosts(withPoolCosts(FREE_COSTS_ONLY)))),
+    ),
   ),
 );
 

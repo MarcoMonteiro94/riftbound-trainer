@@ -283,8 +283,9 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
     case "leftBoard":
       return before?.cards[event.card]?.controller ?? event.owner;
     case "banished":
+      return event.by;
     case "returnedToHand":
-      return before?.cards[event.card]?.controller ?? event.owner;
+      return event.owner;
     case "exhausted":
     case "readied":
     case "stunned":
@@ -383,8 +384,20 @@ function sameLocation(a: Location, b: Location): boolean {
     : b.kind === "battlefield" && a.id === b.id;
 }
 
+/** The battlefield of a `cardPlayed` event's chosen Location, if it was a battlefield. */
+function playedBattlefield(state: GameState, event: GameEvent): CardInstanceId | null {
+  const location = playedLocation(state, event);
+  return location?.kind === "battlefield" ? location.id : null;
+}
+
+/** The battlefield `event` names (including the Location a `cardPlayed` was played to), or null. */
+function eventBattlefieldOf(event: GameEvent, state: GameState): CardInstanceId | null {
+  if (event.kind === "cardPlayed") return playedBattlefield(state, event);
+  return battlefieldOf(event);
+}
+
 function happenedHere(event: GameEvent, source: Source): boolean {
-  const battlefield = battlefieldOf(event);
+  const battlefield = eventBattlefieldOf(event, source.state);
   if (battlefield === null) return false;
   if (source.id === battlefield) return true;
   const where = locateCard(source.state, source.id);
@@ -791,8 +804,10 @@ export function collectTriggers(
         ? { ...after, cards: { ...after.cards, [event.card]: { ...played, defId: event.defId } } }
         : after;
     const lookBack = lookBackOf(event, before);
-    const named = battlefieldOf(event);
+    const named = eventBattlefieldOf(event, state);
     const eventBattlefield = named === null ? {} : { eventBattlefield: named };
+    const movedLocations =
+      event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {};
     const actor = playerOf(event, after, lookBack);
     for (const source of sourcesFor(event, state, defs, locate, lookBack)) {
       if (options.onlySources !== undefined && !options.onlySources.has(source.id)) continue;
@@ -807,6 +822,7 @@ export function collectTriggers(
         controller,
         bindings: {},
         ...eventBattlefield,
+        ...movedLocations,
       };
       const playedFrame =
         source.playedAs === undefined
@@ -940,7 +956,10 @@ export function collectTriggers(
           ...(play.paidAdditional === undefined ? {} : { paidAdditional: play.paidAdditional }),
           ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
           ...(named === null ? {} : { eventBattlefield: named }),
-          ...(readsEventPlayer(ability.effect) && actor !== null ? { eventPlayer: actor } : {}),
+          ...((ability.actor === "eventPlayer" || readsEventPlayer(ability.effect)) &&
+          actor !== null
+            ? { eventPlayer: actor }
+            : {}),
           ...(limitSeat === undefined ? {} : { limitSeat }),
         });
       }
@@ -975,7 +994,9 @@ export function collectTriggers(
         abilityId: ability.id,
         ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
         ...(named === null ? {} : { eventBattlefield: named }),
-        ...(readsEventPlayer(ability.effect) && actor !== null ? { eventPlayer: actor } : {}),
+        ...((ability.actor === "eventPlayer" || readsEventPlayer(ability.effect)) && actor !== null
+          ? { eventPlayer: actor }
+          : {}),
         delayed: {
           id: delayed.id,
           defId: delayed.defId,
@@ -1146,9 +1167,12 @@ function putTriggerOnChain(
     });
     return;
   }
+  const triggerAbility = trigger.ability ?? abilityOf(ctx.defs, trigger.defId, trigger.abilityId);
+  const actor = triggerAbility.actor === "eventPlayer" ? trigger.eventPlayer : undefined;
   const frame: ExecutorFrame = {
     source: trigger.sourceId,
     controller: trigger.controller,
+    ...(actor === undefined ? {} : { actor }),
     bindings: { ...trigger.bindings },
     targets: {},
     modes: [],
@@ -1256,24 +1280,28 @@ function splitCost(cost: CostExpr): { pool: Cost; rest: CostExpr } {
 }
 
 function stepEnvFor(item: ChainItem, ctx: ChainContext | ResumeContext): StepEnv {
-  const frame = item.frame ?? {
+  const base = item.frame ?? {
     source: item.sourceId ?? null,
     controller: item.controller,
     bindings: {},
     targets: {},
     modes: [],
   };
+  const controller = base.actor ?? base.controller;
+  const frame: ExecutorFrame = { ...base, controller };
   return {
     frame,
     evalCtx: {
       defs: ctx.defs,
       rules: ctx.rules,
       source: frame.source,
-      controller: frame.controller,
+      controller,
       bindings: frame.bindings,
       ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
       ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
       ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
+      ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
+      ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
     },
     ctx: { defs: ctx.defs, events: ctx.events, rules: ctx.rules },
   };
@@ -1307,17 +1335,17 @@ function canPay(
   cost: CostExpr,
   ctx: ChainContext,
   domains: CardDefinition["domains"],
+  payer: Seat,
 ): boolean {
   const { pool, rest } = splitCost(cost);
-  if (canonicalPayment(state, item.controller, pool, ctx.defs, domains) === null) return false;
+  if (canonicalPayment(state, payer, pool, ctx.defs, domains) === null) return false;
   const { discard, ...others } = rest;
   if (discard !== undefined) {
-    const options = discardOptions(state, discard, item.controller, stepEnvFor(item, ctx).evalCtx);
+    const options = discardOptions(state, discard, payer, stepEnvFor(item, ctx).evalCtx);
     if (options.length < discard.count) return false;
   }
   return (
-    isFreeCost(others) ||
-    ctx.rules.costPayer.canPay(state, others, item.controller, stepEnvFor(item, ctx))
+    isFreeCost(others) || ctx.rules.costPayer.canPay(state, others, payer, stepEnvFor(item, ctx))
   );
 }
 
@@ -1339,12 +1367,13 @@ export function prepareTrigger(
   const cost = ability.cost ?? {};
   if (!ability.optional && isFreeCost(cost)) return "ready";
   const def = ctx.defs[payload.defId]!;
-  const yesViable = canPay(draft as GameState, item, cost, ctx, def.domains);
+  const actor = item.frame?.actor ?? item.controller;
+  const yesViable = canPay(draft as GameState, item, cost, ctx, def.domains, actor);
   const { pool } = splitCost(cost);
   const pays = pool.energy > 0 || pool.power.length > 0 ? { cost: pool, domains: def.domains } : {};
   askDecision(
     draft,
-    item.controller,
+    actor,
     { kind: "yesNo", yesViable, ...(pays.cost === undefined ? {} : { pays }) },
     TRIGGER_COST_CONTINUATION,
     { item: item.id },
@@ -1366,10 +1395,11 @@ function chooseTriggerDiscard(
   const { rest } = splitCost(ability.cost ?? {});
   if (rest.discard === undefined) return false;
   const count = rest.discard.count;
+  const actor = item.frame?.actor ?? item.controller;
   const options = discardOptions(
     draft as GameState,
     rest.discard,
-    item.controller,
+    actor,
     stepEnvFor(item as ChainItem, ctx).evalCtx,
   );
   if (options.length < count) {
@@ -1378,7 +1408,7 @@ function chooseTriggerDiscard(
   if (options.length > count) {
     askDecision(
       draft,
-      item.controller,
+      actor,
       { kind: "chooseObjects", options, min: count, max: count },
       TRIGGER_COST_DISCARD_CONTINUATION,
       { item: item.id },
@@ -1406,7 +1436,8 @@ function payTriggerCost(
 ): void {
   const { pool, rest } = splitCost(ability.cost ?? {});
   const def = ctx.defs[payload.defId]!;
-  const paid = payCost(draft.runePools[item.controller], pool, def.domains);
+  const actor = item.frame?.actor ?? item.controller;
+  const paid = payCost(draft.runePools[actor], pool, def.domains);
   if (isIllegalIntentError(paid)) {
     throw new IllegalIntentError(
       "cannot_pay_cost",
@@ -1414,7 +1445,7 @@ function payTriggerCost(
       null,
     );
   }
-  draft.runePools[item.controller] = paid;
+  draft.runePools[actor] = paid;
   const { discard, ...others } = rest;
   if (discard !== undefined) {
     const bound = item.frame?.bindings[TRIGGER_COST_DISCARD_BINDING];
@@ -1423,15 +1454,15 @@ function payTriggerCost(
       throw new InternalEngineError("A trigger cost discards without its chosen cards");
     }
     const cards = chosen.slice(0, discard.count).map((id) => {
-      if (!draft.players[item.controller].hand.includes(id)) {
-        throw new InternalEngineError(`Cost discard ${id} is not in ${item.controller}'s hand`);
+      if (!draft.players[actor].hand.includes(id)) {
+        throw new InternalEngineError(`Cost discard ${id} is not in ${actor}'s hand`);
       }
-      return moveCard(draft, id, { zone: "trash", seat: item.controller });
+      return moveCard(draft, id, { zone: "trash", seat: actor });
     });
-    ctx.events.push({ kind: "discarded", seat: item.controller, cards, random: false });
+    ctx.events.push({ kind: "discarded", seat: actor, cards, random: false });
   }
   if (!isFreeCost(others)) {
-    ctx.rules.costPayer.pay(draft, others, item.controller, stepEnvFor(item as ChainItem, ctx));
+    ctx.rules.costPayer.pay(draft, others, actor, stepEnvFor(item as ChainItem, ctx));
   }
   item.payload = { ...payload, decided: true };
 }
@@ -1460,16 +1491,17 @@ function resumeCost(
   const { rest } = splitCost(ability.cost ?? {});
   if (rest.spendBuff !== undefined) {
     const count = rest.spendBuff.count ?? 1;
+    const actor = item.frame?.actor ?? item.controller;
     const options = spendBuffChoices(
       draft as GameState,
       rest,
-      item.controller,
+      actor,
       stepEnvFor(item as ChainItem, ctx).evalCtx,
     );
     if (options.length > count) {
       askDecision(
         draft,
-        item.controller,
+        actor,
         { kind: "chooseObjects", options, min: count, max: count },
         TRIGGER_COST_BUFF_CONTINUATION,
         { item: item.id },

@@ -418,7 +418,22 @@ function finishResolution(
   if (item?.kind === "card" && locateCard(draft as GameState, item.sourceId!)?.zone === "chain") {
     const old = item.sourceId!;
     const card = draft.cards[old]!;
-    const moved = moveCard(draft, old, chainExitZone(item, card.owner), { events: ctx.events });
+    const to = chainExitZone(item, card.owner);
+    const moved = moveCard(draft, old, to, {
+      events: ctx.events,
+      ...(to.zone === "banishment"
+        ? {
+            onArrival: (banishedId) =>
+              ctx.events.push({
+                kind: "banished",
+                card: old,
+                owner: card.owner,
+                banishedId,
+                by: item.controller,
+              }),
+          }
+        : {}),
+    });
     followSource(draft, old, moved);
   }
   const restore = item?.addRestore === undefined ? undefined : snapshot(item).addRestore;

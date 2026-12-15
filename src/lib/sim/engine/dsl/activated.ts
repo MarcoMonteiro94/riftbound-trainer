@@ -442,6 +442,7 @@ export function recycleSource(
 export function banishSource(
   draft: Draft<GameState>,
   act: Activation,
+  by: Seat,
   events?: GameEvent[],
 ): CardInstanceId {
   const owner = act.source.owner;
@@ -452,7 +453,7 @@ export function banishSource(
     { zone: "banishment", seat: owner },
     {
       ...(events === undefined ? {} : { events }),
-      onArrival: (banishedId) => events?.push({ kind: "banished", card, owner, banishedId }),
+      onArrival: (banishedId) => events?.push({ kind: "banished", card, owner, banishedId, by }),
     },
   );
   markCleanup(draft, "boardChange");
@@ -660,7 +661,7 @@ function activateWithAnswers(
           if (where?.zone !== "base" && where?.zone !== "battlefield") {
             reject("cannot_pay_cost", `${def.name} cannot pay "Banish this": it is not on board`);
           }
-          banishedSource = banishSource(d, act, recycleEvents);
+          banishedSource = banishSource(d, act, seat, recycleEvents);
           item().frame!.source = banishedSource;
         }
         const added = activatePayWith(d, seat, intent.payWith ?? [], timing, {

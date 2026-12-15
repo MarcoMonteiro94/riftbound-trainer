@@ -93,6 +93,12 @@ export interface ActivatedAbility extends AbilityBase {
 export interface TriggeredAbility extends AbilityBase {
   readonly kind: "triggered";
   readonly trigger: TriggerCondition;
+  /**
+   * Whose player performs this ability's "may", cost, targets and effect when
+   * that is not the source's controller: `"eventPlayer"` ("they may", "that
+   * player may", 383.3.a–b).
+   */
+  readonly actor?: "eventPlayer";
   /** 383.3.a: "you may" at its start, decided when it is finalized (`yesNo`). */
   readonly optional?: true;
   /**

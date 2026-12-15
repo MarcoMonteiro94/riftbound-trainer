@@ -426,7 +426,13 @@ function moveEach(
         onArrival: (id) =>
           env.ctx.events.push(
             zone === "banishment"
-              ? { kind: "banished", card, owner, banishedId: id }
+              ? {
+                  kind: "banished",
+                  card,
+                  owner,
+                  banishedId: id,
+                  by: env.frame.controller,
+                }
               : { kind: "returnedToHand", card, owner, handId: id },
           ),
       },

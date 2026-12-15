@@ -41,7 +41,7 @@ const signedAmountSchema = z.union([
 ]);
 
 const whoseSchema = z.union([
-  z.enum(["you", "opponent"]),
+  z.enum(["you", "opponent", "eventPlayer"]),
   z.strictObject({ ownerOf: boundRefSchema }),
 ]);
 const counterTypeSchema = nameSchema;
