@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 21              | 21            |
-| gear        | 107   | 0               | 0             |
-| spell       | 233   | 11              | 11            |
+| unit        | 468   | 28              | 28            |
+| gear        | 107   | 3               | 3             |
+| spell       | 233   | 13              | 13            |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 6               | 6             |
 | legend      | 49    | 2               | 2             |
@@ -58,6 +58,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `burn`
 - `channel`
 - `choose`
+- `copyTraits`
 - `counter`
 - `createDelayed`
 - `createToken`
@@ -478,7 +479,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Irelia - Blade Dancer                | legend      | —                                       | —                    | No     | —          |
 | Irelia - Fervent                     | unit        | Deflect                                 | —                    | No     | —          |
 | Irelia - Graceful                    | unit        | —                                       | —                    | No     | —          |
-| Iron Ballista                        | gear        | —                                       | —                    | No     | —          |
+| Iron Ballista                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Irresistible Faefolk                 | unit        | —                                       | —                    | No     | —          |
 | Isolate                              | spell       | —                                       | —                    | No     | —          |
 | Iterative Design                     | spell       | Flow                                    | —                    | No     | —          |
@@ -500,13 +501,13 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Jhin - Meticulous Killer             | unit        | Vision                                  | —                    | No     | —          |
 | Jhin - Murderous Artist              | unit        | Deflect, Ganking                        | —                    | No     | —          |
 | Jhin - Virtuoso                      | legend      | —                                       | —                    | No     | —          |
-| Jinx - Demolitionist                 | unit        | Accelerate, Assault 2                   | —                    | No     | —          |
+| Jinx - Demolitionist                 | unit        | Accelerate, Assault 2                   | —                    | Yes    | Pass       |
 | Jinx - Loose Cannon                  | legend      | —                                       | —                    | No     | —          |
 | Jinx - Rebel                         | unit        | —                                       | —                    | No     | —          |
 | Kadregrin the Infernal               | unit        | —                                       | —                    | No     | —          |
 | Kai'Sa - Daughter of the Void        | legend      | —                                       | —                    | No     | —          |
 | Kai'Sa - Evolutionary                | unit        | Ganking                                 | —                    | No     | —          |
-| Kai'Sa - Survivor                    | unit        | Accelerate                              | —                    | No     | —          |
+| Kai'Sa - Survivor                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Karma - Channeler                    | unit        | Vision                                  | —                    | No     | —          |
 | Karthus - Eternal                    | unit        | —                                       | —                    | No     | —          |
 | Katarina - Reckless                  | unit        | —                                       | —                    | No     | —          |
@@ -546,7 +547,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lee Sin - Centered                   | unit        | Accelerate                              | —                    | No     | —          |
 | Legion Marauder                      | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Legion Quartermaster                 | unit        | —                                       | —                    | No     | —          |
-| Legion Rearguard                     | unit        | Accelerate                              | —                    | No     | —          |
+| Legion Rearguard                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Leona - Determined                   | unit        | Shield                                  | —                    | No     | —          |
 | Leona - Radiant Dawn                 | legend      | —                                       | —                    | No     | —          |
 | Leona - Zealot                       | unit        | —                                       | —                    | No     | —          |
@@ -573,7 +574,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Maduli the Gatekeeper                | unit        | —                                       | —                    | No     | —          |
 | Mageseeker Investigator              | unit        | —                                       | —                    | No     | —          |
 | Mageseeker Warden                    | unit        | —                                       | —                    | No     | —          |
-| Magma Wurm                           | unit        | —                                       | —                    | No     | —          |
+| Magma Wurm                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Malzahar - Fanatic                   | unit        | —                                       | —                    | No     | —          |
 | Marai Spire                          | battlefield | —                                       | —                    | No     | —          |
 | Marching Orders                      | spell       | Action, Repeat                          | —                    | No     | —          |
@@ -776,7 +777,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sandswept Tomb                       | battlefield | —                                       | —                    | No     | —          |
 | Scorchclaw                           | unit        | Hunt 2, Level 3                         | —                    | No     | —          |
 | Scrapheap                            | gear        | —                                       | —                    | No     | —          |
-| Scrapyard Champion                   | unit        | Legion                                  | —                    | No     | —          |
+| Scrapyard Champion                   | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Scrutinizing Sergeant                | unit        | —                                       | —                    | No     | —          |
 | Scryer's Bloom                       | gear        | —                                       | —                    | No     | —          |
 | Scuttle Crab                         | unit        | Deathknell                              | —                    | No     | —          |
@@ -784,7 +785,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Seal of Discord                      | gear        | —                                       | —                    | No     | —          |
 | Seal of Focus                        | gear        | —                                       | —                    | No     | —          |
 | Seal of Insight                      | gear        | —                                       | —                    | No     | —          |
-| Seal of Rage                         | gear        | —                                       | —                    | No     | —          |
+| Seal of Rage                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Seal of Strength                     | gear        | —                                       | —                    | No     | —          |
 | Seal of Unity                        | gear        | —                                       | —                    | No     | —          |
 | Seat of Power                        | battlefield | —                                       | —                    | No     | —          |
@@ -882,7 +883,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Stupefy                              | spell       | Reaction                                | —                    | No     | —          |
 | Sudden Storm                         | spell       | Hidden, Action                          | —                    | No     | —          |
 | Sumpworks Map                        | gear        | Reaction, Temporary                     | —                    | No     | —          |
-| Sun Disc                             | gear        | —                                       | —                    | No     | —          |
+| Sun Disc                             | gear        | —                                       | —                    | Yes    | Pass       |
 | Sunken Temple                        | battlefield | —                                       | —                    | No     | —          |
 | Sunlit Guardian                      | unit        | Shield, Tank                            | —                    | No     | —          |
 | Super Mega Death Rocket!             | spell       | —                                       | —                    | No     | —          |
@@ -914,7 +915,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | The Ruination                        | spell       | —                                       | —                    | No     | —          |
 | The Syren                            | gear        | —                                       | —                    | No     | —          |
 | The Zero Drive                       | gear        | Equip                                   | —                    | No     | —          |
-| Thermo Beam                          | spell       | Action                                  | —                    | No     | —          |
+| Thermo Beam                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Thousand-Tailed Watcher              | unit        | Accelerate                              | —                    | No     | —          |
 | Threshold of the Gray                | battlefield | —                                       | —                    | No     | —          |
 | Thrill of the Hunt                   | spell       | Reaction                                | —                    | No     | —          |
@@ -966,7 +967,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vanguard Sergeant                    | unit        | —                                       | —                    | No     | —          |
 | Vault Breaker                        | spell       | Action                                  | —                    | No     | —          |
 | Vaults of Helia                      | battlefield | —                                       | —                    | No     | —          |
-| Vayne - Hunter                       | unit        | Assault 3                               | —                    | No     | —          |
+| Vayne - Hunter                       | unit        | Assault 3                               | —                    | Yes    | Pass       |
 | Veiled Temple                        | battlefield | —                                       | —                    | No     | —          |
 | Vengeance                            | spell       | —                                       | —                    | No     | —          |
 | Veteran Poro                         | unit        | Weaponmaster                            | —                    | No     | —          |
@@ -989,8 +990,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Void Gate                            | battlefield | —                                       | —                    | Yes    | Pass       |
 | Void Hatchling                       | unit        | —                                       | —                    | No     | —          |
 | Void Rush                            | spell       | —                                       | —                    | No     | —          |
-| Void Seeker                          | spell       | Action                                  | —                    | No     | —          |
-| Volibear - Furious                   | unit        | Deflect 2                               | —                    | No     | —          |
+| Void Seeker                          | spell       | Action                                  | —                    | Yes    | Pass       |
+| Volibear - Furious                   | unit        | Deflect 2                               | —                    | Yes    | Pass       |
 | Volibear - Imposing                  | unit        | Shield 3, Tank                          | —                    | No     | —          |
 | Volibear - Relentless Storm          | legend      | —                                       | —                    | No     | —          |
 | Voracious Gromp                      | unit        | Hunt 3                                  | —                    | No     | —          |

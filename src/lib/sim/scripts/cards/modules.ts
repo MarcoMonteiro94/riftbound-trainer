@@ -39,6 +39,18 @@ import { FLASH } from "./flash";
 import { MORBID_RETURN } from "./morbid-return";
 import { BACK_TO_BACK } from "./back-to-back";
 import { DECISIVE_STRIKE } from "./decisive-strike";
+import { IRON_BALLISTA } from "./iron-ballista";
+import { JINX_DEMOLITIONIST } from "./jinx-demolitionist";
+import { KAISA_SURVIVOR } from "./kaisa-survivor";
+import { LEGION_REARGUARD } from "./legion-rearguard";
+import { MAGMA_WURM } from "./magma-wurm";
+import { SCRAPYARD_CHAMPION } from "./scrapyard-champion";
+import { SEAL_OF_RAGE } from "./seal-of-rage";
+import { SUN_DISC } from "./sun-disc";
+import { THERMO_BEAM } from "./thermo-beam";
+import { VAYNE_HUNTER } from "./vayne-hunter";
+import { VOID_SEEKER } from "./void-seeker";
+import { VOLIBEAR_FURIOUS } from "./volibear-furious";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -82,4 +94,16 @@ export const CARD_SCRIPT_MODULES = [
   MORBID_RETURN,
   BACK_TO_BACK,
   DECISIVE_STRIKE,
+  IRON_BALLISTA,
+  JINX_DEMOLITIONIST,
+  KAISA_SURVIVOR,
+  LEGION_REARGUARD,
+  MAGMA_WURM,
+  SCRAPYARD_CHAMPION,
+  SEAL_OF_RAGE,
+  SUN_DISC,
+  THERMO_BEAM,
+  VAYNE_HUNTER,
+  VOID_SEEKER,
+  VOLIBEAR_FURIOUS,
 ];
