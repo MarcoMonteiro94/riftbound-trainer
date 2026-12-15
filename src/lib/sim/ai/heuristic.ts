@@ -247,10 +247,27 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
   }
 }
 
-export function createHeuristicBot(weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS): Bot {
+export interface HeuristicBotOptions {
+  /**
+   * Amplitude do ruído: cada nota ganha um sorteio uniforme em [0, noise)
+   * (do `input.rng`). 0 (padrão) não consome o rng e mantém o bot guloso e
+   * determinista de sempre; um valor alto aproxima a escolha do acaso.
+   */
+  readonly noise?: number;
+  readonly name?: string;
+}
+
+export function createHeuristicBot(
+  weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS,
+  options: HeuristicBotOptions = {},
+): Bot {
   const scoring = { ...weights };
+  const noise = options.noise ?? 0;
+  if (!Number.isFinite(noise) || noise < 0) {
+    throw new Error("createHeuristicBot: noise must be a finite number >= 0");
+  }
   return {
-    name: "heuristic",
+    name: options.name ?? "heuristic",
     choose(input) {
       const choices = input.legal.filter((intent) => intent.type !== "concede");
       if (!choices.length) throw new Error("No legal action for the heuristic bot.");
@@ -349,15 +366,21 @@ export function createHeuristicBot(weights: HeuristicWeights = DEFAULT_HEURISTIC
       }
       let best = Number.NEGATIVE_INFINITY;
       const tied: IntentInput[] = [];
+      let rng = input.rng;
       for (const choice of choices) {
-        const rating = score(choice);
+        let rating = score(choice);
+        if (noise > 0) {
+          const draw = nextInt(rng, 1_000_000);
+          rng = draw.rng;
+          rating += (draw.value / 1_000_000) * noise;
+        }
         if (rating > best) {
           best = rating;
           tied.length = 0;
         }
         if (rating === best) tied.push(choice);
       }
-      return tied[nextInt(input.rng, tied.length).value]!;
+      return tied[nextInt(rng, tied.length).value]!;
     },
   };
 }

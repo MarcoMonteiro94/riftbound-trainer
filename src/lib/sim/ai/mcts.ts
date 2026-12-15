@@ -222,9 +222,11 @@ export function mctsBot(options: MctsBotOptions): Bot {
     let horizon = rolloutDepth;
     let steps = 0;
 
+    // Intents do próprio engine (legais e canônicos): o caminho confiável (#126)
+    // pula o parse Zod e o congelamento, sem mudar as regras nem o resultado.
     const apply = (intent: IntentInput): boolean => {
       try {
-        state = applyIntent(state, intent, catalog, simRules).state;
+        state = applyIntent(state, intent, catalog, simRules, { trusted: true }).state;
         return true;
       } catch (error) {
         if (isIllegalIntentError(error)) return false;
@@ -333,7 +335,7 @@ function actingSeatOf(
 ): { seat: Seat; legal: IntentInput[] } | null {
   const order: Seat[] = [guess, ...SEATS.filter((seat) => seat !== guess)];
   for (const seat of order) {
-    const legal = legalIntents(state, seat, defs, rules);
+    const legal = legalIntents(state, seat, defs, rules, { trusted: true });
     if (legal.some((intent) => intent.type !== "concede")) return { seat, legal };
   }
   return null;
