@@ -164,16 +164,7 @@ export function PracticeControls({
         </div>
       ) : null}
 
-      {bot ? (
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            checked={prefs.skipBotDelay}
-            onChange={(event) => onPrefsChange({ ...prefs, skipBotDelay: event.target.checked })}
-          />
-          Skip animation
-        </label>
-      ) : (
+      {bot ? null : (
         <>
           <div role="group" aria-label="Playing as" className={styles.field}>
             <span className={styles.label} aria-hidden="true">

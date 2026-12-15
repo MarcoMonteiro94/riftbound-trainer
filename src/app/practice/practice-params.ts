@@ -118,6 +118,35 @@ export function opponentOf(setup: PracticeSetup): PracticeOpponent {
   return setup.vs ?? (setup.kind === "seed" ? "bot" : "hotseat");
 }
 
+/** Remembers the bot's "Skip animation" choice between reloads and rematches (#276). */
+export const SKIP_ANIMATION_STORAGE_KEY = "riftbound.skipBotAnimation";
+export const SKIP_ANIMATION_CHANGE_EVENT = "riftbound-skip-bot-animation-change";
+
+/** The saved skip animation preference; false when missing, blocked or invalid. */
+export function storedSkipAnimation(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(SKIP_ANIMATION_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+/** Saves the preference so the next match (and a reload) starts with it. */
+export function storeSkipAnimation(skip: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SKIP_ANIMATION_STORAGE_KEY, String(skip));
+  } catch {
+    // Storage blocked: the choice still applies to this match.
+  }
+  try {
+    window.dispatchEvent(new Event(SKIP_ANIMATION_CHANGE_EVENT));
+  } catch {
+    // Sem DOM (testes): só o storage importa.
+  }
+}
+
 export type PracticeParams =
   | PracticeSetup
   | { readonly kind: "missing-seed" }

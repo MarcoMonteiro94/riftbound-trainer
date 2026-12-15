@@ -3,13 +3,21 @@
 .status {
   min-height: var(--touch-min);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-surface) 82%, transparent);
   font-size: var(--text-small);
   line-height: var(--leading-small);
+}
+
+.info {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .status[data-thinking="true"] {
@@ -58,4 +66,61 @@
 
 .error {
   color: var(--color-danger-text);
+}
+
+.errorRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.retry {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.retry:active {
+  background-color: var(--color-tint-pressed);
+}
+
+.retry:focus-visible,
+.speed input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .retry:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+/* Speed control next to the bot status (#276): always visible, 44px touch target. */
+.speed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1);
+  color: var(--color-text);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.speed input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
 }

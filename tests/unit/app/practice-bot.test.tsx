@@ -95,3 +95,24 @@ it("the bot's actions reach the log under its label", async () => {
   const botLine = container.querySelector('[data-testid="turn-log"] [data-seat="p2"]');
   expect(botLine?.textContent).toContain("Bot");
 });
+
+it("shows the speed toggle in the bot status and reports changes", async () => {
+  const onPrefsChange = vi.fn();
+  act(() =>
+    root.render(
+      <PracticeSession
+        setup={{ kind: "seed", seed: 1, vs: "bot" }}
+        onNewGame={() => {}}
+        prefs={{ ...DEFAULT_HOT_SEAT_PREFS, skipBotDelay: true }}
+        onPrefsChange={onPrefsChange}
+      />,
+    ),
+  );
+  await settle();
+  const status = container.querySelector<HTMLElement>('[data-testid="bot-status"]')!;
+  const toggle = status.querySelector<HTMLInputElement>('[data-testid="bot-speed-toggle"]')!;
+  expect(toggle.checked).toBe(true);
+  expect(toggle.closest("label")?.textContent).toContain("Skip animation");
+  act(() => toggle.click());
+  expect(onPrefsChange).toHaveBeenCalledWith(expect.objectContaining({ skipBotDelay: false }));
+});
