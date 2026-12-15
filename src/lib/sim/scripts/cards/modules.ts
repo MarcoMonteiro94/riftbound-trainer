@@ -313,6 +313,21 @@ import { WARMOGS_ARMOR } from "./warmogs-armor";
 import { YORDLE_EXPLORER } from "./yordle-explorer";
 import { AZIR_SOVEREIGN } from "./azir-sovereign";
 import { BF_SWORD } from "./bf-sword";
+import { HOSTILE_TAKEOVER } from "./hostile-takeover";
+import { BRUTALIZER } from "./brutalizer";
+import { DISARMING_RAKE } from "./disarming-rake";
+import { EMPERORS_DIVIDE } from "./emperors-divide";
+import { FERAL_STRENGTH } from "./feral-strength";
+import { GUARDIAN_ANGEL } from "./guardian-angel";
+import { GUARDIAN_OF_THE_PASSAGE } from "./guardian-of-the-passage";
+import { HEART_OF_DARK_ICE } from "./heart-of-dark-ice";
+import { IRELIA_FERVENT } from "./irelia-fervent";
+import { JANNA_SAVIOR } from "./janna-savior";
+import { PORO_SNAX } from "./poro-snax";
+import { RIBBON_DANCER } from "./ribbon-dancer";
+import { ROYAL_ENTOURAGE } from "./royal-entourage";
+import { SIMIAN_ANCESTOR } from "./simian-ancestor";
+import { STERAKS_GAGE } from "./steraks-gage";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -628,4 +643,19 @@ export const CARD_SCRIPT_MODULES = [
   YORDLE_EXPLORER,
   AZIR_SOVEREIGN,
   BF_SWORD,
+  HOSTILE_TAKEOVER,
+  BRUTALIZER,
+  DISARMING_RAKE,
+  EMPERORS_DIVIDE,
+  FERAL_STRENGTH,
+  GUARDIAN_ANGEL,
+  GUARDIAN_OF_THE_PASSAGE,
+  HEART_OF_DARK_ICE,
+  IRELIA_FERVENT,
+  JANNA_SAVIOR,
+  PORO_SNAX,
+  RIBBON_DANCER,
+  ROYAL_ENTOURAGE,
+  SIMIAN_ANCESTOR,
+  STERAKS_GAGE,
 ];
