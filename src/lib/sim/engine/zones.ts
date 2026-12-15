@@ -381,6 +381,10 @@ export function moveCard(
   let movedId = id;
   if (renew) {
     movedId = mintInstanceId(draft);
+    const grant =
+      from.zone === "chain" && instance.grantedPlayFrom?.zone === to.zone
+        ? instance.grantedPlayFrom
+        : undefined;
     const renewed: CardInstance = {
       id: movedId,
       defId: instance.defId,
@@ -393,6 +397,7 @@ export function moveCard(
       lastDamage: null,
       // 482: the new object's timestamp (its board entry orders its passives).
       timestamp: draft.nextTimestamp,
+      ...(grant === undefined ? {} : { grantedPlayFrom: castDraft(grant) }),
     };
     draft.nextTimestamp += 1;
     delete draft.cards[id];

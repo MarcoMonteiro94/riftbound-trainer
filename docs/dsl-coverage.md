@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 235             | 235           |
+| unit        | 468   | 237             | 237           |
 | gear        | 107   | 70              | 70            |
-| spell       | 233   | 111             | 111           |
+| spell       | 233   | 113             | 113           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 26              | 26            |
 | legend      | 49    | 22              | 22            |
@@ -79,6 +79,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `gainXp`
 - `giveMight`
 - `grantKeyword`
+- `grantPlayFrom`
 - `heal`
 - `kill`
 - `killThis`
@@ -281,7 +282,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Deadbloom Predator                   | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Deadly Flourish                      | spell       | —                                       | —                    | No     | —          |
 | Death Mark                           | spell       | Flow                                    | —                    | No     | —          |
-| Death from Below                     | spell       | —                                       | —                    | No     | —          |
+| Death from Below                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Deathgrip                            | spell       | Reaction                                | —                    | No     | —          |
 | Decisive Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Decree of Discord                    | spell       | —                                       | —                    | No     | —          |
@@ -615,7 +616,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Monastery of Hirana                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Monch                                | unit        | —                                       | —                    | No     | —          |
 | Monster Harpoon                      | spell       | Action                                  | —                    | No     | —          |
-| Moonfall                             | spell       | Action                                  | —                    | No     | —          |
+| Moonfall                             | spell       | Action                                  | —                    | Yes    | Pass       |
 | Moonlight Affliction                 | spell       | Reaction                                | —                    | No     | —          |
 | Morbid Return                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Morgana - Vindictive                 | unit        | Ambush                                  | —                    | No     | —          |
@@ -799,7 +800,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sett - Brawler                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Sett - Kingpin                       | unit        | Tank                                    | —                    | No     | —          |
 | Sett - The Boss                      | legend      | —                                       | —                    | No     | —          |
-| Shadow                               | unit        | —                                       | —                    | No     | —          |
+| Shadow                               | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow Assassin                      | unit        | —                                       | —                    | No     | —          |
 | Shadow Dash                          | spell       | Flow                                    | —                    | No     | —          |
 | Shadow Fiend                         | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -895,7 +896,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Swain - Visionary                    | unit        | Vision                                  | —                    | No     | —          |
 | Switcheroo                           | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Symbol of the Solari                 | gear        | —                                       | —                    | Yes    | Pass       |
-| Syndra - Transcendent                | unit        | —                                       | —                    | No     | —          |
+| Syndra - Transcendent                | unit        | —                                       | —                    | Yes    | Pass       |
 | Tactical Retreat                     | spell       | Reaction                                | —                    | No     | —          |
 | Tail-Cloaked Matriarch               | unit        | Empower                                 | —                    | No     | —          |
 | Targon's Peak                        | battlefield | —                                       | —                    | Yes    | Pass       |

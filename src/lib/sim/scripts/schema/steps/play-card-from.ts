@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { cardInstanceId, type PlayCardFromStep } from "@/lib/sim/engine";
+import { cardInstanceId, type GrantPlayFromStep, type PlayCardFromStep } from "@/lib/sim/engine";
 
 import { fixedAmountSchema } from "../amount";
 import { powerSymbolSchema } from "../cost";
@@ -61,3 +61,10 @@ export const playCardFromStepSchema = z.strictObject({
   afterPlay: z.enum(["recycle", "banish"]).optional(),
   bind: nameSchema.optional(),
 }) satisfies z.ZodType<PlayCardFromStep>;
+
+export const grantPlayFromStepSchema = z.strictObject({
+  kind: z.literal("grantPlayFrom"),
+  fromZone: z.enum(["trash", "banishment"]),
+  cost: poolCostSchema.optional(),
+  bind: nameSchema.optional(),
+}) satisfies z.ZodType<GrantPlayFromStep>;

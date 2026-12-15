@@ -24,6 +24,7 @@ const filterFields = () => ({
   tags: z.array(nameSchema).min(1).optional(),
   domain: z.enum(DOMAINS).optional(),
   inCombat: z.boolean().optional(),
+  inShowdown: z.boolean().optional(),
   attacking: z.boolean().optional(),
   role: z.enum(["attacker", "defender"]).optional(),
   keyword: z.enum(KEYWORD_IDS).optional(),
@@ -39,6 +40,8 @@ const filterFields = () => ({
   token: z.boolean().optional(),
   // No Contested: effects cannot read it (190.3.d); the strict object rejects it.
   battlefieldStatus: z.enum(["occupied", "uncontrolled", "open"]).optional(),
+  occupiedByUnits: z.enum(["friendly", "enemy"]).optional(),
+  playedTo: z.enum(["base", "battlefield"]).optional(),
   attached: z.boolean().optional(),
   conqueredThisTurn: z.boolean().optional(),
   playedFromHand: z.boolean().optional(),

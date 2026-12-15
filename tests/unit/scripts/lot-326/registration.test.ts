@@ -24,10 +24,11 @@ const LOT = [
   "Blood Rose",
   "Concentrate",
   "Crowd Favorite",
+  "Death from Below",
+  "Moonfall",
+  "Syndra - Transcendent",
+  "Shadow",
 ];
-
-/** Cards blocked by engine gaps (issue #412). */
-const EXCLUDED = ["Death from Below", "Moonfall", "Syndra - Transcendent", "Shadow"];
 
 describe("UNL/fury+chaos+body+calm+mind lot 1 (#326): registry and rules support", () => {
   it("every script passes buildScriptMap and is registered by name", () => {
@@ -44,13 +45,6 @@ describe("UNL/fury+chaos+body+calm+mind lot 1 (#326): registry and rules support
       const card = findCatalogCard(name)!;
       expect(hasRulesScript(name), name).toBe(true);
       expect(cardRulesSupport(card), name).toBe(true);
-    }
-  });
-
-  it("leaves the cards blocked by engine gaps out until #412 is done", () => {
-    for (const name of EXCLUDED) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
   });
 

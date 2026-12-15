@@ -468,6 +468,10 @@ import { LEBLANC_FRAGMENTED } from "./leblanc-fragmented";
 import { LEBLANC_DECEIVER } from "./leblanc-deceiver";
 import { SHADOW_WATCHER } from "./shadow-watcher";
 import { FORGOTTEN_SIGNPOST } from "./forgotten-signpost";
+import { DEATH_FROM_BELOW } from "./death-from-below";
+import { SYNDRA_TRANSCENDENT } from "./syndra-transcendent";
+import { MOONFALL } from "./moonfall";
+import { SHADOW } from "./shadow";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -935,4 +939,8 @@ export const CARD_SCRIPT_MODULES = [
   LEBLANC_DECEIVER,
   SHADOW_WATCHER,
   FORGOTTEN_SIGNPOST,
+  DEATH_FROM_BELOW,
+  SYNDRA_TRANSCENDENT,
+  MOONFALL,
+  SHADOW,
 ];

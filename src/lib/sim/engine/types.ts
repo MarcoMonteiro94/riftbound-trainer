@@ -163,6 +163,20 @@ export interface CardInstance {
   readonly counters?: Readonly<Record<string, number>>;
   /** How many times this unit Moved this turn (`unitMoved` events); reset when a turn starts. */
   readonly movesThisTurn?: number;
+  /**
+   * A permission to play this card from another zone granted by its own effect
+   * while it is on the Chain (Death from Below, #412). When the card leaves the
+   * Chain for that zone, the new object it becomes keeps it (124, `moveCard`);
+   * leaving that zone is a new object without it.
+   */
+  readonly grantedPlayFrom?: GrantedPlayFrom;
+}
+
+/** A permission granted by a card's own effect to play it from another zone (#412). */
+export interface GrantedPlayFrom {
+  readonly zone: "trash" | "banishment";
+  /** Base cost replacing the printed cost ("for [A]"), when the permission names one. */
+  readonly baseCost?: Cost;
 }
 
 /** Who and what dealt one instance of damage (418.6). */

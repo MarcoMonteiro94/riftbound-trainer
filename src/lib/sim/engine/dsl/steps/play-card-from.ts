@@ -15,7 +15,7 @@
  * payment) the instruction is skipped (359.3.e.6).
  */
 
-import { current, produce, type Draft } from "immer";
+import { castDraft, current, produce, type Draft } from "immer";
 import { IllegalIntentError, InternalEngineError, isIllegalIntentError } from "../../errors";
 import { hasRestriction } from "../../restrictions";
 import { locateCard } from "../../zones";
@@ -28,6 +28,7 @@ import {
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
+  type Cost,
   type DecisionValue,
   type GameEvent,
   type GameState,
@@ -80,9 +81,25 @@ export interface PlayCardFromStep {
   readonly bind?: string;
 }
 
+/**
+ * #412: grants the source itself a permission to be played from `fromZone`
+ * for `cost` (in place of its printed cost). The permission stays on the card
+ * when it leaves the Chain for that zone as a new object (124), so an
+ * instruction that runs while the spell resolves can model "you may play this
+ * from your trash for [X]" (Death from Below). A later move out of that zone
+ * is a new object and loses it.
+ */
+export interface GrantPlayFromStep {
+  readonly kind: "grantPlayFrom";
+  readonly fromZone: "trash" | "banishment";
+  readonly cost?: PoolCostExpr;
+  readonly bind?: string;
+}
+
 declare module "../step" {
   interface StepKinds {
     playCardFrom: PlayCardFromStep;
+    grantPlayFrom: GrantPlayFromStep;
   }
 }
 
@@ -457,6 +474,25 @@ const playCardFromHandler: StepHandler<PlayCardFromStep> = {
   },
 };
 
+const grantPlayFromHandler: StepHandler<GrantPlayFromStep> = {
+  run(draft, step, env): StepOutcome {
+    const source = env.frame.source;
+    if (source === null || !Object.hasOwn(draft.cards, source)) {
+      return { did: false, value: [] };
+    }
+    const baseCost: Cost | undefined =
+      step.cost === undefined
+        ? undefined
+        : { energy: step.cost.energy ?? 0, power: [...(step.cost.power ?? [])] };
+    draft.cards[source]!.grantedPlayFrom = castDraft({
+      zone: step.fromZone,
+      ...(baseCost === undefined ? {} : { baseCost }),
+    });
+    return { did: true, value: [source] };
+  },
+};
+
 export const PLAY_CARD_FROM_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   playCardFrom: playCardFromHandler as StepHandler,
+  grantPlayFrom: grantPlayFromHandler as StepHandler,
 });
