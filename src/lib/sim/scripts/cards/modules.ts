@@ -922,6 +922,7 @@ import { SHEN_SCOURGE_OF_SHADOWS } from "./shen-scourge-of-shadows";
 import { SPIRITS_REFUGE } from "./spirit-s-refuge";
 import { ARACHNOID_HORROR } from "./arachnoid-horror";
 import { KEEPER_OF_LAW } from "./keeper-of-law";
+import { UNLICENSED_ARMORY } from "./unlicensed-armory";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1840,4 +1841,5 @@ export const CARD_SCRIPT_MODULES = [
   RELENTLESS_PURSUIT,
   TEMPTATION,
   VEX_CHEERLESS,
+  UNLICENSED_ARMORY,
 ];
