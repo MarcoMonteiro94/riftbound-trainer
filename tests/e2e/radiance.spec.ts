@@ -38,15 +38,15 @@ test("deck builder offers Radiance cards for a Radiance legend and warns about o
   await page.getByTestId("legend-select").selectOption("Ziggs - Hexplosives Expert");
   await page.getByTestId("champion-select").selectOption("Ziggs - Short-Fused");
 
-  await page.getByRole("searchbox", { name: "Search" }).fill("Ziggs - Explosive");
+  await page.getByRole("searchbox", { name: "Search" }).fill("Hexplosive Minefield");
   const explosive = page
     .getByTestId("catalog")
-    .locator('[data-testid="card-tile"][data-card-name="Ziggs - Explosive"]');
+    .locator('[data-testid="card-tile"][data-card-name="Hexplosive Minefield"]');
   await expect(explosive).toBeVisible();
   await expect(explosive.getByTestId("rules-support")).toHaveText("No rules script");
-  await explosive.getByRole("button", { name: "Add Ziggs - Explosive" }).click();
+  await explosive.getByRole("button", { name: "Add Hexplosive Minefield" }).click();
   await expect(page.getByTestId("deck-notice")).toContainText(
-    "Ziggs - Explosive has no rules script yet",
+    "Hexplosive Minefield has no rules script yet",
   );
   await expect(page.getByTestId("counter-main")).toHaveText("2/40");
 });
