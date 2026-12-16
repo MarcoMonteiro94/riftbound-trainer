@@ -408,20 +408,21 @@
 @media (max-width: 899.98px) and (min-height: 501px) {
   .panel {
     position: fixed;
-    top: 63%;
-    left: 50%;
+    top: var(--chain-slot-top, 60%);
+    left: var(--chain-slot-left, 50%);
     right: auto;
     bottom: auto;
     z-index: 3;
     display: flex;
     flex-direction: column;
     gap: 1px;
-    width: 132px;
-    min-height: 62px;
+    width: var(--chain-slot-width, 132px);
+    min-height: var(--chain-slot-height, 62px);
     height: auto;
     max-height: none;
     padding: 4px 6px;
-    transform: translate(-50%, -50%);
+    transform: none;
+    box-sizing: border-box;
     border: 1px solid var(--color-border-hover);
     border-radius: 6px;
     background: color-mix(in srgb, var(--color-surface) 94%, transparent);
@@ -498,20 +499,21 @@
 @media (max-height: 500px) and (min-width: 640px) {
   .panel {
     position: fixed;
-    top: 50%;
-    right: calc(44px + 100px + 8px);
+    top: var(--chain-slot-top, 50%);
+    left: var(--chain-slot-left, 50%);
+    right: auto;
     bottom: auto;
-    left: auto;
     z-index: 3;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    width: 208px;
+    gap: 1px;
+    width: var(--chain-slot-width, 132px);
+    min-height: var(--chain-slot-height, 62px);
     height: auto;
-    max-height: 62px;
-    overflow: hidden;
+    max-height: none;
     padding: 4px 6px;
-    transform: translateY(-50%);
+    transform: none;
+    box-sizing: border-box;
     border: 1px solid var(--color-border-hover);
     border-radius: 6px;
     background: color-mix(in srgb, var(--color-surface) 93%, transparent);
@@ -519,7 +521,9 @@
   }
 
   .header {
+    position: static;
     min-height: 0;
+    padding-right: 40px;
   }
 
   .heading {
@@ -527,9 +531,17 @@
   }
 
   .toggle {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    min-width: var(--touch-min);
     min-height: var(--touch-min);
-    padding-inline: 4px;
-    font-size: 9px;
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 1.1;
+    white-space: normal;
   }
 
   .states {
@@ -552,6 +564,12 @@
 
 @media (max-height: 500px) and (min-width: 640px) {
   .action {
+    width: 100%;
+    min-width: 0;
     min-height: var(--touch-min);
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 1.05;
+    white-space: normal;
   }
 }

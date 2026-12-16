@@ -25,15 +25,24 @@
   --bf-card-height: calc(var(--bf-card-width) / 1.42);
   --bf-w: 451px;
   --bf-h: 291px;
+  --track-w: clamp(96px, 9vw, 128px);
+  --bf-label-h: 28px;
+  --bf-unit-h: min(
+    calc(var(--placed-card-height) * 0.9),
+    calc((var(--bf-h) - var(--bf-card-height) - var(--bf-label-h) - 8px) / 2)
+  );
+  --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+  --bf-unit-slot: var(--bf-unit-w);
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: var(--track-w) minmax(0, 1fr) var(--track-w);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "opp"
-    "bf"
-    "you";
-  gap: 6px;
+    "trackYou opp trackOpp"
+    "trackYou bf trackOpp"
+    "trackYou you trackOpp";
+  column-gap: 0;
+  row-gap: 6px;
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -44,28 +53,29 @@
 
 /* ---------- score tracks ---------- */
 .scoreTrack {
-  position: absolute;
+  position: relative;
   z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   width: calc(var(--track-node) * 2 + var(--track-gap));
+  max-width: 100%;
   --track-node: 43px;
-  --track-gap: 14px;
+  --track-gap: 10px;
+  justify-self: center;
   pointer-events: none;
 }
 
 .scoreTrackYou {
-  top: 54%;
-  left: 0;
-  transform: translateY(-50%);
+  grid-area: trackYou;
+  align-self: end;
   --track-accent: var(--color-domain-calm);
 }
 
 .scoreTrackOpponent {
-  top: 4%;
-  right: 0;
+  grid-area: trackOpp;
+  align-self: start;
   --track-accent: var(--color-primary);
 }
 
@@ -144,7 +154,7 @@
 
 .playerOpponent {
   grid-area: opp;
-  transform: rotate(180deg);
+  flex-direction: column-reverse;
 }
 
 .playerYou {
@@ -154,13 +164,20 @@
 .playerRow {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "plate runes base corner";
   align-items: center;
   gap: clamp(4px, 1vw, 12px);
   position: relative;
   min-width: 0;
 }
 
+.playerOpponent .playerRow {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "corner base runes plate";
+}
+
 .plate {
+  grid-area: plate;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -227,12 +244,13 @@
 
 /* Runes + rune deck sit left of the Base. */
 .areaRunes {
+  grid-area: runes;
   position: relative;
   background: transparent;
   border: 0;
   padding: 0;
   min-width: 0;
-  width: min(34vw, calc(var(--placed-card-width) * 4.4));
+  width: min(30vw, calc(var(--placed-card-width) * 3.6));
 }
 
 .runeRow {
@@ -491,6 +509,7 @@
 
 /* Base: wide band between runes and the right corner. */
 .baseColumn {
+  grid-area: base;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -523,6 +542,7 @@
 }
 
 .cornerRight {
+  grid-area: corner;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -838,6 +858,48 @@
 /* Exhausted = turned 90°, never a different opacity (rule 19). */
 .exhausted {
   transform: rotate(90deg);
+}
+
+/* The opponent's cards face the other way; their counters and labels stay upright. */
+.playerOpponent .card {
+  transform: rotate(180deg);
+}
+
+.playerOpponent .card.exhausted {
+  transform: rotate(270deg);
+}
+
+.playerOpponent .rune {
+  transform: rotate(180deg);
+}
+
+.playerOpponent .rune.runeExhausted {
+  transform: rotate(270deg);
+}
+
+.playerOpponent .runeDeck > [class*="frame"],
+.playerOpponent .runeDeck > .runeFallback {
+  transform: rotate(180deg);
+}
+
+.playerOpponent .runeRow {
+  direction: rtl;
+}
+
+.playerOpponent .runeRow > * {
+  direction: ltr;
+}
+
+.bfUnits .card {
+  transform: rotate(180deg);
+}
+
+.bfUnits .card.exhausted {
+  transform: rotate(270deg);
+}
+
+.bfArtFlipped {
+  transform: rotate(180deg);
 }
 
 .stunned {
@@ -1173,6 +1235,7 @@
     color-mix(in srgb, var(--color-fill-1) 32%, transparent),
     transparent 70%
   );
+  overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--color-border-hover) 60%, transparent);
   border-radius: 4px;
   transition: border-color var(--dur-fast) var(--ease);
@@ -1290,11 +1353,14 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding-top: 14px;
+  padding: var(--bf-label-h) 0 2px;
+  box-sizing: border-box;
 }
 
 .bfArtWrap {
   grid-row: 2;
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1344,7 +1410,7 @@
   position: relative;
   z-index: 3;
   grid-row: 1;
-  align-self: end;
+  align-self: start;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1355,20 +1421,40 @@
 
 .bfUnitsYou {
   grid-row: 3;
-  align-self: start;
+  align-self: end;
+}
+
+.bfUnits .cardSlot {
+  pointer-events: none;
+}
+
+.bfUnits .cardSlot > button,
+.bfUnits .cardSlot > a {
+  pointer-events: auto;
 }
 
 .bfUnits .fan,
 .bfUnitsYou .fan {
-  --thand-w: var(--placed-card-width);
-  --thand-h: var(--placed-card-height);
-  padding: 0 4px;
+  --thand-w: var(--bf-unit-slot);
+  --thand-h: var(--bf-unit-h);
+  width: 100%;
+  padding: 0 3px;
+  gap: 4px;
+  box-sizing: border-box;
+}
+
+.bfUnits .fan > .cardSlot + .cardSlot,
+.bfUnitsYou .fan > .cardSlot + .cardSlot {
+  margin-left: min(
+    0px,
+    calc((100% - var(--thand-w)) / (var(--hand-count) - 1) - var(--thand-w) - 4px)
+  );
 }
 
 .bfUnits .fan .card,
 .bfUnitsYou .fan .card {
-  width: var(--placed-card-width);
-  height: var(--placed-card-height);
+  width: var(--bf-unit-w);
+  height: var(--bf-unit-h);
 }
 
 .bfUnits .cards {
@@ -1378,38 +1464,7 @@
 }
 
 .unitOwner {
-  color: var(--color-text-muted);
-  font-size: 8px;
-  line-height: 1.1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.bfMight {
-  position: absolute;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  padding: 0 4px;
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-deep) 85%, transparent);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  line-height: 1.4;
-}
-
-.bfUnits .bfMight {
-  top: 0;
-  right: 4px;
-}
-
-.bfUnitsYou .bfMight {
-  right: 4px;
-  bottom: 0;
+  display: none;
 }
 
 .facedown {
@@ -1438,15 +1493,19 @@
   height: calc(var(--placed-card-height) * 0.55);
 }
 
-/* ---------- turn action + local track bar ---------- */
-.localTrackBar {
+/* ---------- turn action + chain slot (own rows/columns) ---------- */
+.actionRow {
   display: contents;
+}
+
+.chainSlot {
+  display: none;
 }
 
 .turnActions {
   position: absolute;
   top: 54%;
-  right: 2px;
+  right: 0;
   z-index: 8;
   width: clamp(92px, 9vw, 127px);
   transform: translateY(-50%);
@@ -1528,6 +1587,11 @@
     --bf-w: 375px;
     --bf-h: 251px;
   }
+
+  .scoreTrack {
+    --track-node: 41px;
+    --track-gap: 8px;
+  }
 }
 
 @media (min-width: 900px) and (max-width: 1100px) {
@@ -1535,6 +1599,15 @@
     --card-width: clamp(52px, 6vw, 62px);
     --bf-w: 260px;
     --bf-h: 210px;
+  }
+
+  .scoreTrack {
+    --track-node: 36px;
+    --track-gap: 6px;
+  }
+
+  .areaRunes {
+    width: calc(var(--placed-card-width) * 3.4);
   }
 }
 
@@ -1548,16 +1621,25 @@
     --bf-card-height: calc(var(--bf-card-width) / 1.42);
     --bf-w: min(260px, calc((100vw - 32px) / 2));
     --bf-h: 200px;
+    --bf-label-h: 28px;
+    --bf-unit-h: min(
+      calc(var(--placed-card-height) * 0.88),
+      calc((var(--bf-h) - var(--bf-label-h) - 4px) / 2)
+    );
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto;
+    grid-template-rows: auto auto auto auto auto auto;
     grid-template-areas:
       "opp"
       "trackOpp"
       "bf"
       "trackYou"
+      "action"
       "you";
-    gap: 3px;
-    padding: 2px;
+    column-gap: 0;
+    row-gap: 0;
+    padding: 1px 2px 2px;
   }
 
   .scoreTrack {
@@ -1573,10 +1655,12 @@
 
   .scoreTrackYou {
     grid-area: trackYou;
+    align-self: center;
   }
 
   .scoreTrackOpponent {
     grid-area: trackOpp;
+    align-self: center;
   }
 
   .trackLabel {
@@ -1615,7 +1699,18 @@
       "runes base"
       "runes corner";
     align-items: end;
-    gap: 2px 6px;
+    gap: 1px 6px;
+  }
+
+  .playerOpponent .playerRow {
+    grid-template-columns: minmax(0, 1fr) 44%;
+    grid-template-areas:
+      "base runes"
+      "corner runes";
+  }
+
+  .player {
+    gap: 1px;
   }
 
   .areaRunes {
@@ -1676,18 +1771,13 @@
     font-size: 8px;
   }
 
-  .localTrackBar {
-    grid-area: trackYou;
+  .actionRow {
+    grid-area: action;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     min-width: 0;
-    min-height: 44px;
-  }
-
-  .localTrackBar .scoreTrackYou {
-    flex: 1 1 auto;
-    min-width: 0;
+    min-height: 62px;
   }
 
   .turnActions {
@@ -1695,7 +1785,14 @@
     flex: none;
     width: 96px;
     transform: none;
-    order: -1;
+  }
+
+  .chainSlot {
+    display: block;
+    flex: none;
+    width: 132px;
+    height: 62px;
+    margin-inline: auto;
   }
 
   .turnActions .action {
@@ -1719,10 +1816,6 @@
     font-size: 7px;
   }
 
-  .bfSide {
-    padding-top: 16px;
-  }
-
   .bfCard .bfArtWrap,
   .bfArtWrap {
     min-width: 44px;
@@ -1735,7 +1828,7 @@
   }
 
   .handOpponent {
-    --thand-w: calc(var(--hand-card-width) * 0.82);
+    --thand-w: calc(var(--hand-card-width) * 0.72);
     --thand-h: calc(var(--thand-w) * 1.393);
   }
 
@@ -1760,12 +1853,19 @@
     --card-height: calc(43px * 1.393);
     --placed-card-width: calc(43px * 1.155);
     --placed-card-height: calc(43px * 1.155 * 1.393);
-    --hand-card-width: calc(43px * 1.4);
-    --hand-card-height: calc(43px * 1.4 * 1.393);
+    --hand-card-width: calc(43px * 1.35);
+    --hand-card-height: calc(43px * 1.35 * 1.393);
     --bf-card-width: calc(43px * 1.6);
     --bf-card-height: calc(43px * 1.6 / 1.42);
     --bf-w: calc((100vw - 24px) / 2);
     --bf-h: 155px;
+    --bf-label-h: 28px;
+    --bf-unit-h: min(
+      calc(var(--placed-card-height) * 0.88),
+      calc((var(--bf-h) - var(--bf-label-h) - 4px) / 2)
+    );
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
   }
 
   .scoreTrack {
@@ -1777,13 +1877,6 @@
   .trackNodes {
     gap: 3px;
   }
-
-  .bfCard .card,
-  .bfUnits .fan .card,
-  .bfUnitsYou .fan .card {
-    width: var(--placed-card-width);
-    height: var(--placed-card-height);
-  }
 }
 
 @media (max-width: 380px) and (min-height: 501px) {
@@ -1792,12 +1885,19 @@
     --card-height: calc(37.6px * 1.393);
     --placed-card-width: calc(37.6px * 1.155);
     --placed-card-height: calc(37.6px * 1.155 * 1.393);
-    --hand-card-width: calc(37.6px * 1.4);
-    --hand-card-height: calc(37.6px * 1.4 * 1.393);
+    --hand-card-width: calc(37.6px * 1.35);
+    --hand-card-height: calc(37.6px * 1.35 * 1.393);
     --bf-card-width: calc(37.6px * 1.6);
     --bf-card-height: calc(37.6px * 1.6 / 1.42);
     --bf-w: calc((100vw - 24px) / 2);
     --bf-h: 127px;
+    --bf-label-h: 26px;
+    --bf-unit-h: min(
+      calc(var(--placed-card-height) * 0.88),
+      calc((var(--bf-h) - var(--bf-label-h) - 4px) / 2)
+    );
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
   }
 
   .scoreTrack {
@@ -1825,7 +1925,18 @@
     --bf-card-height: calc(40.9px * 1.6 / 1.42);
     --bf-w: 289px;
     --bf-h: 83px;
-    gap: 3px;
+    --bf-label-h: 12px;
+    --bf-unit-h: min(var(--placed-card-height), calc(var(--bf-h) - 14px));
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
+    grid-template-columns: 32px minmax(0, 1fr) 166px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "trackYou opp chain"
+      "trackYou bf chain"
+      "trackYou you chain";
+    column-gap: 0;
+    row-gap: 2px;
     padding: 2px;
   }
 
@@ -1833,6 +1944,25 @@
     --track-node: 15px;
     --track-gap: 2px;
     width: calc(15px * 2 + 2px);
+  }
+
+  .scoreTrackYou {
+    grid-area: trackYou;
+    align-self: end;
+  }
+
+  .scoreTrackOpponent {
+    grid-area: chain;
+    align-self: start;
+  }
+
+  .chainSlot {
+    display: block;
+    grid-area: chain;
+    align-self: center;
+    justify-self: center;
+    width: 132px;
+    height: 62px;
   }
 
   .trackLabel,
@@ -1927,7 +2057,7 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding-top: 12px;
+    padding: var(--bf-label-h) 0 2px;
   }
 
   .bfUnits,
@@ -1942,18 +2072,13 @@
   .bfUnits .fan,
   .bfUnitsYou .fan {
     padding: 0;
+    gap: 2px;
   }
 
-  .bfMight {
-    display: none;
-  }
-
-  .bfUnits .card,
-  .bfUnitsYou .card,
   .bfUnits .fan .card,
   .bfUnitsYou .fan .card {
-    width: 40.9px;
-    height: calc(40.9px * 1.393);
+    width: var(--bf-unit-w);
+    height: var(--bf-unit-h);
   }
 
   .bfName {
@@ -1970,8 +2095,12 @@
   }
 
   .turnActions {
-    top: 55%;
-    width: 92px;
+    position: fixed;
+    top: calc(var(--header-height, 51px) + 4px);
+    right: 0;
+    z-index: 9;
+    width: var(--touch-min);
+    transform: none;
   }
 
   .turnActions .action {

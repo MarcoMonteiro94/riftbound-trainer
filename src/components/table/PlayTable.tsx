@@ -104,6 +104,8 @@ export function PlayTable({
     if (!hand) return;
     const header = scope.querySelector<HTMLElement>('[data-testid="match-header"]');
     const holder = root.closest<HTMLElement>('[data-testid="match-table"]');
+    const chainSlot = scope.querySelector<HTMLElement>("[data-chain-slot]");
+    const tableEl = scope.querySelector<HTMLElement>('[data-testid="table"]');
     const update = () => {
       const value = `${Math.round(hand.getBoundingClientRect().height)}px`;
       root.style.setProperty("--hand-dock-height", value);
@@ -113,13 +115,30 @@ export function PlayTable({
         root.style.setProperty("--header-height", headerHeight);
         holder?.style.setProperty("--header-height", headerHeight);
       }
+      if (chainSlot) {
+        const box = chainSlot.getBoundingClientRect();
+        for (const target of [root, holder]) {
+          if (!target) continue;
+          target.style.setProperty("--chain-slot-top", `${box.top}px`);
+          target.style.setProperty("--chain-slot-left", `${box.left}px`);
+          target.style.setProperty("--chain-slot-width", `${box.width}px`);
+          target.style.setProperty("--chain-slot-height", `${box.height}px`);
+        }
+      }
     };
     update();
-    if (typeof ResizeObserver === "undefined") return;
+    window.addEventListener("resize", update);
+    const cleanup = () => window.removeEventListener("resize", update);
+    if (typeof ResizeObserver === "undefined") return cleanup;
     const observer = new ResizeObserver(update);
     observer.observe(hand);
     if (header) observer.observe(header);
-    return () => observer.disconnect();
+    if (chainSlot) observer.observe(chainSlot);
+    if (tableEl) observer.observe(tableEl);
+    return () => {
+      observer.disconnect();
+      cleanup();
+    };
   }, []);
   const selected = selection?.view === view ? selection.id : null;
   // A card that cannot be played now: its detail surface shows the card, the

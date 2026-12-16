@@ -311,6 +311,7 @@ const SCENIC_NAMES: Readonly<Record<string, string>> = {
   "a-spell": "Blood Rush",
   "a-reaction": "Flash",
   "a-action": "Sabotage",
+  "a-may-draw": "Traveling Merchant",
   "a-unit-6": "Shen - Scourge of Shadows",
   "a-rune-fury": "Fury Rune",
   "a-rune-calm": "Calm Rune",
@@ -358,6 +359,8 @@ export const SCENARIO_IDS = [
   "champion-ready",
   "flow-from-trash",
   "decision-yes-no",
+  "screenshot-combat",
+  "screenshot-decision",
   "replacement-enter-ready",
   "replacement-order",
   "accelerate",
@@ -379,6 +382,18 @@ export const SCENARIO_IDS = [
   "irelia-discount",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
+
+const ASSIGN_DAMAGE_INTENTS: readonly IntentInput[] = [
+  ...OPPONENT_HOLDS_A_BATTLEFIELD,
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
+];
 
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   "spell-on-chain": {
@@ -474,17 +489,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     config: duelConfig(SEED),
     defs: DECK_DEFS,
     viewer: "p1",
-    intents: [
-      ...OPPONENT_HOLDS_A_BATTLEFIELD,
-      {
-        type: "standardMove",
-        seat: "p1",
-        unitIds: ["c83"],
-        destination: { kind: "battlefield", id: "c5" },
-      },
-      { type: "passFocus", seat: "p1" },
-      { type: "passFocus", seat: "p2" },
-    ],
+    intents: ASSIGN_DAMAGE_INTENTS,
   },
   "replacement-enter-ready": {
     description: "A unit may enter the board ready.",
@@ -782,6 +787,21 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     viewer: "p1",
     intents: INCINERATE_INTENTS,
   },
+  "screenshot-combat": {
+    description:
+      "Real card art for visual review: p1 attacked and assigns combat damage between two units.",
+    config: duelConfig(SEED),
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: ASSIGN_DAMAGE_INTENTS,
+  },
+  "screenshot-decision": decisionScenario(
+    "Real card art for visual review: p1's spell asks an optional draw (yesNo).",
+    "p1",
+    "a-may-draw",
+    P1_RESOLVES_C73,
+    SCENIC_DEFS,
+  ),
   "champion-ready": {
     description: "Your Main Phase of turn 2: 3 ready Mind runes pay for your Chosen Champion.",
     config: CHAMPION_READY,

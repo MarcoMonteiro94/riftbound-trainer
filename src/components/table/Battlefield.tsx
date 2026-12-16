@@ -12,7 +12,13 @@ import { useBattlefieldFeedback } from "./feedback";
 import styles from "./table.module.css";
 
 /** One battlefield: its name, control status, Facedown Zone and units by side. */
-export function Battlefield({ battlefield }: { readonly battlefield: BattlefieldView }) {
+export function Battlefield({
+  battlefield,
+  viewer,
+}: {
+  readonly battlefield: BattlefieldView;
+  readonly viewer?: string;
+}) {
   const { name, status, statusText, showdown, yourUnits, opponentUnits, gear, facedown } =
     battlefield;
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
@@ -20,10 +26,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
-  const mightOf = (cards: readonly { might: { effective: number } | null }[]) =>
-    cards.reduce((sum, card) => sum + (card.might?.effective ?? 0), 0);
-  const yourMight = mightOf(yourUnits);
-  const opponentMight = mightOf(opponentUnits);
+  const flipped = battlefield.controller !== null && battlefield.controller !== viewer;
   const { bind, portal } = useCardPreview(
     {
       name,
@@ -78,9 +81,6 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
             <div className={styles.bfUnits}>
               {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
               <CardList cards={opponentUnits} fan label={`Opponent's units at ${name}`} />
-              <span className={styles.bfMight} aria-hidden="true">
-                ⚔ {opponentMight}
-              </span>
             </div>
           ) : null}
           {printed?.imageUrl ? (
@@ -94,7 +94,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
                 src={printed.imageUrl}
                 sizes="(min-width: 900px) 160px, 120px"
                 landscape
-                frameClassName={styles.bfArt}
+                frameClassName={`${styles.bfArt} ${flipped ? styles.bfArtFlipped : ""}`}
               />
             </button>
           ) : (
@@ -104,9 +104,6 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
             <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
               {bothSides ? <span className={styles.unitOwner}>You</span> : null}
               <CardList cards={yourUnits} fan label={`Your units at ${name}`} />
-              <span className={styles.bfMight} aria-hidden="true">
-                ⚔ {yourMight}
-              </span>
             </div>
           ) : null}
           {gear.length > 0 ? <CardList cards={gear} label={`Gear at ${name}`} /> : null}

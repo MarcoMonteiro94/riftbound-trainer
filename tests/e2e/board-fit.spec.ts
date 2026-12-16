@@ -269,7 +269,12 @@ test("mobile portrait: the hand sits above the rail, the battlefield art is a la
       .locator('[data-area="battlefield"] [class*="bfUnits"] [role="img"]')
       .first();
     const unitBox = (await fieldUnit.boundingBox())!;
-    expect(unitBox.width).toBeGreaterThanOrEqual(viewport.width === 390 ? 49 : 43);
+    expect(unitBox.width).toBeGreaterThanOrEqual(30);
+    const zoneBox = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
+    expect(unitBox.x).toBeGreaterThanOrEqual(zoneBox.x - 1);
+    expect(unitBox.x + unitBox.width).toBeLessThanOrEqual(zoneBox.x + zoneBox.width + 1);
+    expect(unitBox.y).toBeGreaterThanOrEqual(zoneBox.y - 1);
+    expect(unitBox.y + unitBox.height).toBeLessThanOrEqual(zoneBox.y + zoneBox.height + 1);
     // The battlefield art is a landscape card centered in the zone, not a background.
     const art = page.locator('[data-area="battlefield"] [class*="bfArtWrap"]').first();
     expect(await art.evaluate((el) => getComputedStyle(el).position)).not.toBe("absolute");
@@ -339,6 +344,10 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
         },
       );
       const opponent = root.querySelector<HTMLElement>('[data-area="opponent"]')!;
+      const opponentCard = opponent.querySelector<HTMLElement>(
+        '[aria-label="Opponent\'s Legend"] [role="img"]',
+      )!;
+      const opponentLabel = opponent.querySelector<HTMLElement>("h3")!;
       const tracks = ["you", "opponent"].map((side) => {
         const el = root.querySelector<HTMLElement>(`[data-testid="score-track-${side}"]`);
         return el === null ? null : el.getBoundingClientRect().toJSON();
@@ -347,7 +356,8 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
       return {
         card,
         zones,
-        opponentTransform: getComputedStyle(opponent).transform,
+        opponentCardTransform: getComputedStyle(opponentCard).transform,
+        opponentLabelTransform: getComputedStyle(opponentLabel).transform,
         tracks,
         tracksInHeader: header?.querySelector('[data-testid^="score-track-"]') !== null,
       };
@@ -364,13 +374,14 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
         `${label} bf height`,
       ).toBeLessThanOrEqual(0.1);
     }
-    // Mirrored sides: the opponent band is the local band rotated 180°.
-    const matrix = m.opponentTransform
+    // Mirrored sides: the opponent's cards face the other way; labels stay upright.
+    const matrix = m.opponentCardTransform
       .match(/matrix\(([^)]+)\)/)?.[1]
       ?.split(",")
       .map(Number);
-    expect(matrix?.[0], `${label}: opponent rotated`).toBeCloseTo(-1, 1);
-    expect(matrix?.[3], `${label}: opponent rotated`).toBeCloseTo(-1, 1);
+    expect(matrix?.[0], `${label}: opponent card rotated`).toBeCloseTo(-1, 1);
+    expect(matrix?.[3], `${label}: opponent card rotated`).toBeCloseTo(-1, 1);
+    expect(m.opponentLabelTransform, `${label}: opponent label upright`).toBe("none");
     // Score tracks are on the board, never in the header.
     expect(m.tracksInHeader).toBe(false);
     expect(m.tracks.filter(Boolean)).toHaveLength(2);

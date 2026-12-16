@@ -58,12 +58,13 @@ export function Table({
         <ScoreTrack side="opponent" points={table.opponent.points} max={table.victoryScore} />
         <section data-area="battlefields" aria-label="Battlefields" className={styles.battlefields}>
           {table.battlefields.map((battlefield) => (
-            <Battlefield key={battlefield.id} battlefield={battlefield} />
+            <Battlefield key={battlefield.id} battlefield={battlefield} viewer={table.viewer} />
           ))}
         </section>
-        <div className={styles.localTrackBar}>
+        <ScoreTrack side="you" points={table.you.points} max={table.victoryScore} />
+        <div className={styles.actionRow}>
           {turnAction ? <div className={styles.turnActions}>{turnAction}</div> : null}
-          <ScoreTrack side="you" points={table.you.points} max={table.victoryScore} />
+          <div className={styles.chainSlot} data-chain-slot aria-hidden="true" />
         </div>
         <PlayerArea player={table.you} />
       </div>
