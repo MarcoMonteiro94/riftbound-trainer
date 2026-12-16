@@ -18,6 +18,7 @@ import { costOfCard } from "../card-cost";
 import { InternalEngineError } from "../errors";
 import { hasKeyword, keywordValue } from "../keywords";
 import { allEffects, mightForReference } from "../layers";
+import { victoryScoreOf } from "../points";
 import { locationOf } from "../query";
 import { HIDDEN_DEF_ID } from "../projection";
 import { tagsOf } from "../tags";
@@ -1241,6 +1242,11 @@ export function evaluateCondition(
       return compare(state.players[seatOf(ctx, condition.whose)].hand.length, condition.compare);
     case "points":
       return compare(state.players[seatOf(ctx, condition.whose)].points, condition.compare);
+    case "withinVictoryScore": {
+      const score = state.players[seatOf(ctx, condition.whose)].points;
+      const needed = victoryScoreOf(state, ctx.defs, ctx.rules.effectProviders);
+      return Math.abs(score - needed) <= condition.distance;
+    }
     case "paidAdditional": {
       const paid = ctx.paidAdditional ?? [];
       return condition.id === undefined ? paid.length > 0 : paid.includes(condition.id);

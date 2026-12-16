@@ -816,6 +816,7 @@ function additionalTriggerCount(
     if (effect.op.kind !== "additionalTrigger" || effect.target !== controller) continue;
     const op = effect.op;
     if (op.event !== event.kind) continue;
+    if (op.keyword !== undefined) continue;
     if (op.method !== undefined && (event.kind !== "scored" || event.method !== op.method)) {
       continue;
     }

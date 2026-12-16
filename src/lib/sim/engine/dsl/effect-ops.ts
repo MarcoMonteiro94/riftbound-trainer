@@ -4,7 +4,7 @@
  * adds. Kept in their own file so merging with #24 only touches this one.
  */
 
-import type { CardType, GameEvent } from "../types";
+import type { CardType, GameEvent, PowerSymbol } from "../types";
 import type { Ability } from "./ability";
 import type { FixedAmount } from "./amount";
 import type { CostExpr } from "./cost";
@@ -191,10 +191,24 @@ export type EffectOp =
    */
   | {
       readonly kind: "additionalTrigger";
-      readonly event: GameEvent["kind"];
+      /** The event the extra trigger applies to; absent when `keyword` narrows it. */
+      readonly event?: GameEvent["kind"];
+      /** The keyword-derived trigger the extra trigger applies to ("your [Deathknell] effects"). */
+      readonly keyword?: KeywordId;
       readonly method?: "conquer" | "hold";
       readonly at?: "here";
       readonly amount?: number;
+    }
+  /**
+   * "Your Gold [ADD] an additional [1]": each Add step of a friendly object
+   * matching `source` adds `energy`/`power` more while this effect applies to
+   * its controller.
+   */
+  | {
+      readonly kind: "bonusAdd";
+      readonly source: ObjectFilter;
+      readonly energy?: number;
+      readonly power?: readonly PowerSymbol[];
     }
   /** How many extra cards may be hidden at the battlefield (`amount` each, 107.3.b). */
   | { readonly kind: "hideLimit"; readonly amount: number }

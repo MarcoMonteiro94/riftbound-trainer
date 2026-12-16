@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 402             | 402           |
+| unit        | 468   | 407             | 407           |
 | gear        | 107   | 97              | 97            |
-| spell       | 233   | 212             | 212           |
+| spell       | 233   | 213             | 213           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 57              | 57            |
-| legend      | 49    | 42              | 42            |
+| legend      | 49    | 43              | 43            |
 
 ## Registered steps
 
@@ -275,7 +275,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Convergent Mutation                  | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Corina Veraza                        | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Corrupt Enforcer                     | unit        | —                                       | —                    | No     | —          |
-| Corrupted Dragon                     | unit        | —                                       | —                    | No     | —          |
+| Corrupted Dragon                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Counter Strike                       | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Covert Informant                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Crackshot Corsair                    | unit        | —                                       | —                    | Yes    | Pass       |
@@ -395,7 +395,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Field Musicians                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Fight or Flight                      | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Final Spark                          | spell       | Action                                  | —                    | Yes    | Pass       |
-| Find Your Center                     | spell       | Action                                  | —                    | No     | —          |
+| Find Your Center                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Fiora - Grand Duelist                | legend      | —                                       | —                    | Yes    | Pass       |
 | Fiora - Peerless                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Fiora - Victorious                   | unit        | —                                       | —                    | Yes    | Pass       |
@@ -535,7 +535,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kai'Sa - Evolutionary                | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Kai'Sa - Survivor                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Karma - Channeler                    | unit        | Vision                                  | —                    | Yes    | Pass       |
-| Karthus - Eternal                    | unit        | —                                       | —                    | No     | —          |
+| Karthus - Eternal                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Katarina - Reckless                  | unit        | —                                       | —                    | No     | —          |
 | Kato the Arm                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Kayle - Justified                    | unit        | Empower                                 | —                    | Yes    | Pass       |
@@ -576,7 +576,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Legion Rearguard                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Leona - Determined                   | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Leona - Radiant Dawn                 | legend      | —                                       | —                    | Yes    | Pass       |
-| Leona - Zealot                       | unit        | —                                       | —                    | No     | —          |
+| Leona - Zealot                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Lightning Rush                       | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Lillia - Bashful Bloom               | legend      | —                                       | —                    | Yes    | Pass       |
 | Lillia - Fae Fawn                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
@@ -705,7 +705,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Plundering Poro                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Poppy - Defender of the Meek         | unit        | Ambush, Tank                            | —                    | Yes    | Pass       |
 | Poppy - Keeper of the Hammer         | legend      | —                                       | —                    | Yes    | Pass       |
-| Poppy - Paragon                      | unit        | Deflect                                 | —                    | No     | —          |
+| Poppy - Paragon                      | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Poro Herder                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Poro Snax                            | gear        | —                                       | —                    | Yes    | Pass       |
 | Portal Rescue                        | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -746,7 +746,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Recruit // Buff                      | unit        | —                                       | —                    | No     | —          |
 | Recruit the Vanguard                 | spell       | Action                                  | —                    | Yes    | Pass       |
 | Recurve Bow                          | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Red Brambleback                      | unit        | Accelerate                              | —                    | No     | —          |
+| Red Brambleback                      | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Reinforce                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Rek'Sai - Breacher                   | unit        | Accelerate, Assault                     | —                    | Yes    | Pass       |
 | Rek'Sai - Swarm Queen                | unit        | —                                       | —                    | Yes    | Pass       |
@@ -754,7 +754,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Relentless Pursuit                   | spell       | Action                                  | —                    | No     | —          |
 | Rell - Magnetic                      | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Reluctant Leader                     | unit        | —                                       | —                    | Yes    | Pass       |
-| Renata Glasc - Chem-Baroness         | legend      | —                                       | —                    | No     | —          |
+| Renata Glasc - Chem-Baroness         | legend      | —                                       | —                    | Yes    | Pass       |
 | Renata Glasc - Industrialist         | unit        | —                                       | —                    | Yes    | Pass       |
 | Renata Glasc - Mastermind            | unit        | —                                       | —                    | Yes    | Pass       |
 | Renekton - Brute                     | unit        | Empowered                               | —                    | Yes    | Pass       |

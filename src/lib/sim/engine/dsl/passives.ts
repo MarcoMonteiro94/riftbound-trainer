@@ -278,6 +278,15 @@ const pad = (n: number) => String(n).padStart(3, "0");
  */
 export const passiveEffects: EffectProvider = (state, defs) => derivePassives(state, defs);
 
+/**
+ * Only the passive effects that change the Victory Score (Aspirant's Climb).
+ * Used for conditions evaluated inside `derivePassives`, whose provider list
+ * excludes `passiveEffects` to avoid recursion; those conditions still need
+ * the real Victory Score.
+ */
+const victoryScoreEffectsOnly: EffectProvider = (state, defs) =>
+  derivePassives(state, defs, undefined, "victoryScore");
+
 /** 725, 821.1.c: evaluate only the chosen Equipment's cost text for this payment. */
 export function inactiveEquipCosts(
   state: GameState,
@@ -291,6 +300,7 @@ function derivePassives(
   state: GameState,
   defs: CardDefinitionMap,
   equipSource?: CardInstanceId,
+  onlyOp?: EffectSpec["op"]["kind"],
 ): ContinuousEffect[] {
   // Read once per card in this call: the sorts below compare the same ids many times (#126).
   const stamps = new Map<CardInstanceId, number>();
@@ -351,13 +361,15 @@ function derivePassives(
       ) ??
         false);
     const passives: { ability: PassiveAbility; index: number }[] = [];
+    const keep = (ability: PassiveAbility) =>
+      onlyOp === undefined || ability.effects.some((spec) => spec.op.kind === onlyOp);
     printed.forEach((ability, index) => {
-      if (ability.kind === "passive") passives.push({ ability, index });
+      if (ability.kind === "passive" && keep(ability)) passives.push({ ability, index });
     });
     if (dependentKeywords) {
       const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id), def.empowerLimit);
       expanded.forEach((ability, offset) => {
-        if (ability.kind === "passive") {
+        if (ability.kind === "passive" && keep(ability)) {
           passives.push({ ability, index: printed.length + offset });
         }
       });
@@ -383,7 +395,10 @@ function derivePassives(
     // `buffProvider` reads counters only, never a passive, so it cannot loop.
     const ctx: EvalContext = {
       defs,
-      rules: { effectProviders: [buffProvider] },
+      rules: {
+        effectProviders:
+          onlyOp === undefined ? [buffProvider, victoryScoreEffectsOnly] : [buffProvider],
+      },
       source: id,
       controller,
       bindings: {},
@@ -393,6 +408,7 @@ function derivePassives(
       if (!withinLimit(state, instance, ability)) continue;
       if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
       ability.effects.forEach((spec, effectIndex) => {
+        if (onlyOp !== undefined && spec.op.kind !== onlyOp) return;
         if (
           equipSource !== undefined &&
           !(spec.op.kind === "modifyCost" && spec.op.appliesTo === "equip")

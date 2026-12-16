@@ -48,7 +48,7 @@ import type { TriggeredAbility } from "./ability";
 import type { StepHandler } from "./interpreter";
 import type { KeywordId, KeywordInstance } from "./keyword";
 import { evaluateCondition, type EvalContext } from "./evaluate";
-import { isInactive } from "./passives";
+import { activeEffects, isInactive } from "./passives";
 import { locationOf } from "../query";
 import { isKeywordTriggerSuppressed } from "../restrictions";
 
@@ -306,6 +306,19 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
   ) {
     return;
   }
+  let extraOccurrences = 0;
+  if (abilities.length > 0) {
+    for (const effect of activeEffects(state, ctx.defs, ctx.rules.effectProviders)) {
+      if (
+        effect.op.kind !== "additionalTrigger" ||
+        effect.op.keyword !== "deathknell" ||
+        effect.target !== card.controller
+      ) {
+        continue;
+      }
+      extraOccurrences += effect.op.amount ?? 1;
+    }
+  }
   for (const ability of abilities) {
     if (ability.trigger.condition !== undefined) {
       const evalCtx: EvalContext = {
@@ -317,16 +330,18 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
       };
       if (!evaluateCondition(state, ability.trigger.condition, evalCtx)) continue;
     }
-    const id = `tr${draft.nextInstance}`;
-    draft.nextInstance += 1;
-    draft.pendingTriggers.push({
-      id,
-      controller: card.controller,
-      sourceId: unit,
-      defId: card.defId,
-      abilityId: ability.id,
-      ability,
-      ...(sourceLocation === null ? {} : { sourceLocation }),
-    } as Draft<GameState["pendingTriggers"][number]>);
+    for (let occurrence = 0; occurrence < 1 + extraOccurrences; occurrence += 1) {
+      const id = `tr${draft.nextInstance}`;
+      draft.nextInstance += 1;
+      draft.pendingTriggers.push({
+        id,
+        controller: card.controller,
+        sourceId: unit,
+        defId: card.defId,
+        abilityId: ability.id,
+        ability,
+        ...(sourceLocation === null ? {} : { sourceLocation }),
+      } as Draft<GameState["pendingTriggers"][number]>);
+    }
   }
 };

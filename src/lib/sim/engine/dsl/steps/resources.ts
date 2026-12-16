@@ -21,6 +21,7 @@ import type { Draft } from "immer";
 import { InternalEngineError } from "../../errors";
 import type {
   CardDefinition,
+  CardInstanceId,
   Domain,
   GameState,
   PowerSymbol,
@@ -35,8 +36,11 @@ import { evaluateAmount, seatOfPlayer } from "../evaluate";
 import { isIllegalIntentError } from "../../errors";
 import { payCost, spendContext, usablePool } from "../../runes";
 import { recordSpent } from "../../turn-counters";
+import { activeEffects } from "../passives";
+import { matchesFilter } from "../evaluate";
 import type { CostExpr } from "../cost";
 import type { CostPayer, StepEnv, StepHandler } from "../interpreter";
+import type { ObjectFilter } from "../filter";
 import type { Step } from "../step";
 
 /** 430: "Add [energy][power…]" to your Rune Pool. */
@@ -118,10 +122,47 @@ export function addsUnresolvedC(step: Step, domains: readonly Domain[]): boolean
   }
 }
 
+/**
+ * Whether the source of an Add step matches a `bonusAdd` filter. A source
+ * that paid its cost by leaving the board (killing itself, Gold's [ADD]) is
+ * gone from `state.cards`; the resolving chain item's payload still carries
+ * its definition id, so the basic type/name/defId/controller filters keep
+ * working without storing anything else in the state.
+ */
+function sourceMatches(
+  state: GameState,
+  source: CardInstanceId,
+  filter: ObjectFilter,
+  env: StepEnv,
+): boolean {
+  if (Object.hasOwn(state.cards, source)) {
+    return matchesFilter(state, source, filter, env.evalCtx, { anyZone: true });
+  }
+  const item = state.chain.items.find((candidate) => candidate.id === state.chain.resolvingItem);
+  const defId =
+    item?.sourceId === source
+      ? (item.payload as { readonly defId?: string } | undefined)?.defId
+      : undefined;
+  if (defId === undefined || !Object.hasOwn(env.ctx.defs, defId)) return false;
+  if (filter.name !== undefined || filter.defId !== undefined || filter.type !== undefined) {
+    const def = env.ctx.defs[defId]!;
+    if (filter.name !== undefined && def.name !== filter.name) return false;
+    if (filter.defId !== undefined && defId !== filter.defId) return false;
+    if (filter.type !== undefined) {
+      const types = typeof filter.type === "string" ? [filter.type] : filter.type;
+      if (!types.includes(def.type)) return false;
+    }
+  }
+  if (filter.controller !== undefined && filter.controller !== "friendly") return false;
+  return Object.keys(filter).every(
+    (key) => key === "type" || key === "name" || key === "defId" || key === "controller",
+  );
+}
+
 const add: StepHandler<AddStep> = {
   run: (draft: Draft<GameState>, step, env) => {
     const state = draft as GameState;
-    const energy = wholeAmount(state, step.energy, env);
+    let energy = wholeAmount(state, step.energy, env);
     const universal = wholeAmount(state, step.universal, env);
     const seat =
       step.player === undefined
@@ -130,12 +171,26 @@ const add: StepHandler<AddStep> = {
     const pool = draft.runePools[seat];
     const addedPower: Partial<Record<Domain, number>> = {};
     let addedUniversal = universal;
-    for (const symbol of step.power ?? []) {
-      const where = powerDestination(state, symbol, env);
-      if (where === "universal") addedUniversal += 1;
-      else addedPower[where] = (addedPower[where] ?? 0) + 1;
+    const addPower = (symbols: readonly PowerSymbol[] | undefined) => {
+      for (const symbol of symbols ?? []) {
+        const where = powerDestination(state, symbol, env);
+        if (where === "universal") addedUniversal += 1;
+        else addedPower[where] = (addedPower[where] ?? 0) + 1;
+      }
+    };
+    addPower(step.power);
+    if (env.frame.source !== null) {
+      for (const effect of activeEffects(state, env.ctx.defs, env.ctx.rules.effectProviders)) {
+        if (effect.op.kind !== "bonusAdd" || effect.target !== env.frame.controller) continue;
+        if (!sourceMatches(state, env.frame.source, effect.op.source, env)) {
+          continue;
+        }
+        energy += effect.op.energy ?? 0;
+        addPower(effect.op.power);
+      }
     }
-    const total = energy + universal + (step.power?.length ?? 0);
+    const addedPowerTotal = Object.values(addedPower).reduce((sum, amount) => sum + amount, 0);
+    const total = energy + addedUniversal + addedPowerTotal;
     if (step.spendOnly === undefined) {
       pool.energy += energy;
       pool.universal += addedUniversal;

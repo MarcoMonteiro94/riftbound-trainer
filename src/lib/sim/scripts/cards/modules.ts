@@ -3,6 +3,13 @@ import { JAULL_FISH } from "./jaull-fish";
 import { NEEDLESSLY_LARGE_YORDLE } from "./needlessly-large-yordle";
 import { CARD_SHARP } from "./card-sharp";
 import { DANCING_GRENADE } from "./dancing-grenade";
+import { KARTHUS_ETERNAL } from "./karthus-eternal";
+import { FIND_YOUR_CENTER } from "./find-your-center";
+import { LEONA_ZEALOT } from "./leona-zealot";
+import { RENATA_GLASC_CHEM_BARONESS } from "./renata-glasc-chem-baroness";
+import { RED_BRAMBLEBACK } from "./red-brambleback";
+import { POPPY_PARAGON } from "./poppy-paragon";
+import { CORRUPTED_DRAGON } from "./corrupted-dragon";
 import { BLUE_SENTINEL } from "./blue-sentinel";
 import { IVERN_GREEN_FATHER } from "./ivern-green-father";
 import { ENDLESS_RICHES } from "./endless-riches";
@@ -1632,4 +1639,11 @@ export const CARD_SCRIPT_MODULES = [
   ESTEEMED_HIEROPHANT,
   OL_PORO,
   MEL_NEWLY_AWAKENED,
+  KARTHUS_ETERNAL,
+  FIND_YOUR_CENTER,
+  LEONA_ZEALOT,
+  RENATA_GLASC_CHEM_BARONESS,
+  RED_BRAMBLEBACK,
+  POPPY_PARAGON,
+  CORRUPTED_DRAGON,
 ];
