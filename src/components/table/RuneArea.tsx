@@ -3,15 +3,35 @@
 import { useContext, type CSSProperties } from "react";
 import type { PlayerView, RuneView } from "@/lib/sim/client";
 import { DOMAINS } from "@/lib/sim/engine";
+import { CardImage } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import styles from "./table.module.css";
 
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Runes at the Base (ready and exhausted) and the Rune Pool. */
+function RuneArt({ rune }: { readonly rune: RuneView }) {
+  if (rune.imageUrl) {
+    return (
+      <CardImage
+        src={rune.imageUrl}
+        sizes="48px"
+        frameClassName={styles.runeArt}
+        fallback={<RuneFallback rune={rune} />}
+      />
+    );
+  }
+  return <RuneFallback rune={rune} />;
+}
+
+function RuneFallback({ rune }: { readonly rune: RuneView }) {
+  const label = rune.domain ? titleCase(rune.domain).slice(0, 1) : "R";
+  return <span className={styles.runeFallback}>{label}</span>;
+}
+
+/** Runes at the Base (ready and exhausted), the Rune Deck and the Rune Pool. */
 export function RuneArea({ player }: { readonly player: PlayerView }) {
-  const { runes, pool } = player;
+  const { runes, pool, runeDeckCard } = player;
   const interaction = useContext(RuneContext);
   const mine = player.isViewer ? interaction : null;
   const ready = runes.filter((rune) => !rune.exhausted).length;
@@ -28,33 +48,66 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
           · {ready} ready · {runes.length - ready} exhausted
         </span>
       </h3>
-      {runes.length === 0 ? (
-        <p className={styles.empty}>No runes</p>
-      ) : (
-        <ul className={styles.runes}>
-          {runes.map((rune) => (
-            <li key={rune.id} data-rune-id={rune.id} className={mine ? styles.runeSlot : undefined}>
-              {mine &&
-              (mine.canActivate(rune.id, "exhaust") || mine.canActivate(rune.id, "recycle")) ? (
-                <>
-                  <RuneButton rune={rune} ability="exhaust" interaction={mine} />
-                  <RuneButton rune={rune} ability="recycle" interaction={mine} />
-                </>
-              ) : (
-                <RuneDot rune={rune} />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className={styles.pool} role="group" aria-label={`${player.title}: Rune Pool`}>
-        <span>
-          Energy <b>{pool.energy}</b>
-        </span>
-        <span>
-          Power <b>{power.length > 0 ? power.join(", ") : 0}</b>
-        </span>
-      </p>
+      <div className={styles.runeRow}>
+        {runes.length === 0 ? (
+          <p className={styles.empty}>No runes</p>
+        ) : (
+          <ul className={styles.runes}>
+            {runes.map((rune) => (
+              <li
+                key={rune.id}
+                data-rune-id={rune.id}
+                className={mine ? styles.runeSlot : undefined}
+              >
+                {mine &&
+                (mine.canActivate(rune.id, "exhaust") ||
+                  (mine.picked !== null && mine.canActivate(rune.id, "recycle"))) ? (
+                  <>
+                    {mine.canActivate(rune.id, "exhaust") ? (
+                      <RuneButton rune={rune} ability="exhaust" interaction={mine} />
+                    ) : null}
+                    {mine.picked !== null && mine.canActivate(rune.id, "recycle") ? (
+                      <RuneButton rune={rune} ability="recycle" interaction={mine} />
+                    ) : null}
+                  </>
+                ) : (
+                  <RuneDot rune={rune} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div
+          className={styles.runeDeck}
+          role="img"
+          aria-label={`${player.title}: Rune Deck, ${player.runeDeckCount} ${
+            player.runeDeckCount === 1 ? "card" : "cards"
+          }`}
+        >
+          {runeDeckCard ? (
+            <CardImage
+              src={runeDeckCard.imageUrl}
+              sizes="48px"
+              frameClassName={styles.runeArt}
+              fallback={<span className={styles.runeFallback}>R</span>}
+            />
+          ) : (
+            <span className={styles.runeFallback}>R</span>
+          )}
+          <span className={styles.runeDeckCount}>
+            <small>Rune Deck</small>
+            <b>{player.runeDeckCount}</b>
+          </span>
+        </div>
+        <p className={styles.pool} role="group" aria-label={`${player.title}: Rune Pool`}>
+          <span>
+            Energy <b>{pool.energy}</b>
+          </span>
+          <span>
+            Power <b>{power.length > 0 ? power.join(", ") : 0}</b>
+          </span>
+        </p>
+      </div>
       {mine ? (
         <p className={styles.poolNote}>
           The Rune Pool empties at the end of the Draw Phase and at the end of the turn.
@@ -71,14 +124,16 @@ function RuneDot({ rune }: { readonly rune: RuneView }) {
       role="img"
       aria-label={rune.label}
       title={rune.label}
-      className={`${styles.rune} ${rune.exhausted ? styles.runeExhausted : ""}`}
+      className={`${styles.rune} ${rune.exhausted ? styles.runeExhausted : styles.runeReady}`}
       style={
         {
           "--rune-tone": rune.domain ? `var(--color-domain-${rune.domain})` : "var(--color-fill-2)",
         } as CSSProperties
       }
       {...highlight}
-    />
+    >
+      <RuneArt rune={rune} />
+    </span>
   );
 }
 
@@ -96,7 +151,6 @@ function RuneButton({
   const verb = ability === "exhaust" ? "Exhaust" : "Recycle";
   const available = interaction.canActivate(rune.id, ability);
   const pressed = picked?.some((p) => p.runeId === rune.id && p.ability === ability);
-  const domain = rune.domain ? titleCase(rune.domain) : "Rune";
   return (
     <button
       type="button"
@@ -110,12 +164,9 @@ function RuneButton({
       }
     >
       {ability === "exhaust" ? (
-        <>
-          <RuneDot rune={rune} />
-          <span>{domain}</span>
-        </>
+        <RuneDot rune={rune} />
       ) : (
-        <span>Recycle</span>
+        <span className={styles.recycleLabel}>Recycle</span>
       )}
     </button>
   );

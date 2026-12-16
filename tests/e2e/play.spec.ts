@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { clickHeaderButton, openMenu, openSetup } from "./helpers";
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 
@@ -80,6 +80,7 @@ test("equipping a deck is remembered and carried into /practice", async ({ page 
 
   await page.getByLabel("Player 1 deck").selectOption("annie");
   await page.getByRole("button", { name: "Abandon match" }).click();
+  await openMenu(page);
   await expect(page.getByTestId("setup-toggle")).toHaveAttribute("aria-expanded", "false");
   await openSetup(page);
   await expect(page.getByLabel("Player 1 deck")).toHaveValue("annie");
@@ -117,7 +118,7 @@ test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page
 
 test("the tutorial block becomes Replay tutorial after a completed match", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
-  await page.getByRole("button", { name: "Concede", exact: true }).click();
+  await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();
   await expect(page.getByTestId("game-result")).toBeVisible();
   await page.goto("/play");

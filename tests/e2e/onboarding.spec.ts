@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMenu } from "./helpers";
 
 // First-match onboarding (#268): contextual tips, the unplayable-card detail
 // surface and the header help drawer. Desktop and mobile projects.
@@ -65,9 +66,11 @@ test("tapping or focusing an unplayable card shows the card preview, engine reas
 
 test("help opens from the header, lists the glossary and turn flow, closes with Esc and returns focus", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
+  await openMenu(page);
   const help = helpButton(page);
   await help.focus();
   await page.keyboard.press("Enter");
@@ -92,18 +95,20 @@ test("help opens from the header, lists the glossary and turn flow, closes with 
 
   await page.keyboard.press("Escape");
   await expect(drawer(page)).toHaveCount(0);
-  await expect(help).toBeFocused();
+  if (isMobile) await expect(page.getByTestId("match-menu-toggle")).toBeFocused();
+  else await expect(help).toBeFocused();
 });
 
 test("Replay tips clears the seen state and brings the tip back in the current match", async ({
   page,
 }) => {
-  await page.goto("/practice?scenario=main-three-runes");
+  await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
   await expect(tip(page)).toBeVisible();
   await tip(page).getByRole("button", { name: "Dismiss tip" }).click();
   await expect(tip(page)).toHaveCount(0);
 
+  await openMenu(page);
   await helpButton(page).click();
   await expect(drawer(page)).toBeVisible();
   await drawer(page).getByRole("button", { name: "Replay tips" }).click();
@@ -122,6 +127,7 @@ test("the header Help control is reachable and at least 44px on a phone", async 
   test.skip(testInfo.project.name !== "mobile", "phone layout check");
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
+  await openMenu(page);
   const box = await helpButton(page).boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
   await helpButton(page).click();

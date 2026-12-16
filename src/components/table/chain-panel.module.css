@@ -1,6 +1,7 @@
-/* Chain panel (#116). Phone first: the item list is a collapsible sheet that
-   opens by itself when the chain becomes non-empty. From 900px the panel sits
-   beside the board and the list is always shown. Tokens only. */
+/* Chain panel (#116). Desktop: beside the board, list always shown.
+   Phone portrait: a fixed bottom bar with the primary action docked (#272)
+   and the item list as a popover above the hand. Landscape phone: compact
+   rail column. Tokens only. */
 
 .panel {
   display: flex;
@@ -47,13 +48,22 @@
 
 .toggle {
   min-height: var(--touch-min);
-  padding-inline: var(--space-3);
+  min-width: var(--touch-min);
+  padding-inline: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-fill-1);
   color: var(--color-text);
   font: inherit;
+  font-size: var(--text-caption);
   cursor: pointer;
+}
+
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  min-width: 0;
 }
 
 .state {
@@ -112,26 +122,6 @@
   gap: var(--space-1);
 }
 
-/* No celular a ação primária da Chain fica fixa na base do viewport (#272),
-   sempre alcançável; a folha de decisão e o log continuam por cima. */
-@media (max-width: 899.98px) {
-  [data-playing="true"] .actionDock {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 1;
-    padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-
-  [data-playing="true"] .actionDock .action {
-    width: 100%;
-  }
-}
-
 .action {
   min-height: var(--touch-min);
   border: 1px solid var(--color-primary);
@@ -158,11 +148,11 @@
 }
 
 .toggle:active {
-  background: var(--color-fill-2);
+  background-color: var(--color-fill-2);
 }
 
 .action:enabled:active {
-  background: var(--color-primary-pressed);
+  background-color: var(--color-primary-pressed);
 }
 
 .error {
@@ -172,7 +162,7 @@
 
 @media (hover: hover) {
   .action:enabled:hover {
-    background: var(--color-primary-hover);
+    background-color: var(--color-primary-hover);
   }
 
   .toggle:hover {
@@ -187,6 +177,154 @@
 
   .panel[data-open="false"] .sheet {
     display: block;
+  }
+}
+
+/* Phone portrait / tablet portrait: fixed bottom bar. Its height matches
+   --chain-dock (124px) so the hand docks right above it and the field reserves
+   both. The list pops above the hand instead of pushing the board. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .panel {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+    height: calc(68px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(112px, auto);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "header action"
+      "states action";
+    align-items: center;
+    column-gap: var(--space-2);
+    gap: 0 var(--space-2);
+    padding: 2px var(--space-3) calc(2px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  .header {
+    grid-area: header;
+    min-height: var(--touch-min);
+  }
+
+  .toggle {
+    min-height: var(--touch-min);
+    padding-inline: var(--space-2);
+  }
+
+  .states {
+    grid-area: states;
+  }
+
+  .state {
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .sheet {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--hand-dock-height, 76px));
+    left: 0;
+    z-index: 5;
+    max-height: 30dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  .actionDock {
+    grid-area: action;
+    align-self: center;
+  }
+
+  .action {
+    width: 100%;
+  }
+}
+
+/* Landscape phone: compact fixed actions bar along the bottom. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .panel {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+    height: calc(44px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2) env(safe-area-inset-bottom);
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  .header {
+    flex: none;
+    min-height: var(--touch-min);
+    gap: var(--space-1);
+  }
+
+  .toggle {
+    min-height: var(--touch-min);
+    padding-inline: var(--space-1);
+  }
+
+  .states {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    overflow: hidden;
+  }
+
+  .state {
+    font-size: 10px;
+    line-height: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sheet {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    z-index: 5;
+    max-height: 40dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  .actionDock {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .action {
+    min-width: 112px;
+    width: auto;
+    padding: 0 var(--space-3);
   }
 }
 

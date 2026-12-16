@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMenu } from "./helpers";
 
 // The turn log panel (#121). Desktop: always beside the board. Mobile: a "Log"
 // sheet opened from the header. Both projects run every test.
@@ -7,6 +8,7 @@ const log = (page: Page) => page.getByTestId("turn-log");
 
 /** On a phone the log is a sheet: open it. On desktop it is already there. */
 async function openLog(page: Page) {
+  await openMenu(page);
   const toggle = page.getByRole("button", { name: "Log", exact: true });
   if (await toggle.isVisible()) await toggle.click();
   await expect(log(page)).toBeVisible();
@@ -72,6 +74,7 @@ test("desktop: hovering the name highlights the card until the mouse leaves", as
 }) => {
   test.skip(isMobile, "Hover is a desktop gesture");
   await playUnit(page);
+  await openLog(page);
   const card = page
     .getByRole("region", { name: "Your Base" })
     .getByRole("img", { name: /^a-unit-2/ });
@@ -88,17 +91,22 @@ test("mobile: the log is a sheet that opens from the header and closes", async (
   test.skip(!isMobile, "The sheet is the phone layout");
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("log-section")).toBeHidden();
+  await openMenu(page);
   await page.getByRole("button", { name: "Log", exact: true }).click();
   await expect(page.getByTestId("log-section")).toBeVisible();
   await page.getByRole("button", { name: "Close log" }).click();
   await expect(page.getByTestId("log-section")).toBeHidden();
 });
 
-test("desktop: the log is always beside the board, with no toggle", async ({ page, isMobile }) => {
+test("desktop: the log opens in a closable drawer beside the board", async ({ page, isMobile }) => {
   test.skip(isMobile, "Desktop layout");
   await page.goto("/practice?scenario=main-phase");
+  await expect(page.getByTestId("log-section")).toBeHidden();
+  await openMenu(page);
+  await page.getByRole("button", { name: "Log", exact: true }).click();
   await expect(log(page)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Close log" }).click();
+  await expect(page.getByTestId("log-section")).toBeHidden();
 });
 
 test("the panel follows the newest line and the page does not scroll sideways", async ({

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
-import { openSetup } from "./helpers";
+import { clickHeaderButton, openSetup, toggleSetup } from "./helpers";
 
 // Hot-seat practice (#123): the seat switch, the reveal toggle, restart with
 // the same seed or a new one, and a deck per side.
@@ -62,10 +62,12 @@ test("reveal off shows p2's hand face down; on, it shows the names", async ({ pa
   const shown = await names(page, hand);
   expect(shown).toHaveLength(hidden.length);
   for (const name of shown) expect(name).toMatch(/^b-/);
+  await toggleSetup(page);
   await page.getByText("Main Deck, top first").click();
   await expect(
     page.getByRole("list", { name: "Opponent: Main Deck, top first" }).getByRole("listitem"),
   ).not.toHaveCount(0);
+  await toggleSetup(page);
   await reveal(page).uncheck();
   expect(new Set(await names(page, hand))).toEqual(new Set(["Hidden card"]));
 });
@@ -167,7 +169,7 @@ test("Concede and the result follow the seat at the screen", async ({ page }) =>
   await openSetup(page);
   await autoSwitch(page).uncheck();
   await controls(page).getByRole("button", { name: "Player 2" }).click();
-  await page.getByRole("button", { name: "Concede", exact: true }).click();
+  await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();
   const result = page.getByTestId("game-result");
   await expect(result.getByText("You conceded.")).toBeVisible();

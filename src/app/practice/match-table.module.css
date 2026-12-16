@@ -1,22 +1,23 @@
-/* The match table shell. Phone first: the areas stack in reading order
-   (opponent, battlefields, you, hand, panel) and the page scrolls vertically.
-   From 900px the board fills the viewport with the rail beside it (DESIGN.md:
-   the turn log always visible beside the board). Tokens only. */
+/* The match shell: the board owns the viewport (100dvh), no page scroll.
+   Setup, log, timeline, help and the large preview are overlays/drawers that
+   never push the table. Phone first, with a landscape layout for short screens. */
 
 .table {
-  /* Phone decision sheet: at most this tall. */
-  --sheet-max: 45dvh;
-  --rail: 320px;
-  /* Fixed bottom dock of the Chain action on a phone (#272). */
-  --chain-dock: calc(var(--touch-min) + var(--space-4) + 1px);
+  --rail: clamp(220px, 18vw, 260px);
+  --chain-dock: 68px;
+  position: fixed;
+  inset: 0;
+  width: 100%;
   max-width: none;
+  height: 100dvh;
   margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  overscroll-behavior: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  min-height: 100dvh;
-  box-sizing: border-box;
+  gap: 0;
   background:
     radial-gradient(
       90% 70% at 50% 42%,
@@ -27,128 +28,27 @@
 }
 
 .header {
+  position: relative;
+  z-index: 50;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  gap: 2px var(--space-2);
+  padding: calc(var(--space-1) + env(safe-area-inset-top)) var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg) 92%, var(--color-surface));
   font-size: var(--text-small);
   line-height: var(--leading-small);
-}
-
-/* Phone: the header sticks to the top so Undo/Redo, Log and Concede stay in
-   reach while the hand is on screen. It sits under the sheets (z-index 2/3). */
-@media (max-width: 899.98px) {
-  .header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1) 0;
-    padding: var(--space-2) var(--space-3);
-    border: 0;
-    border-bottom: 1px solid var(--color-border);
-    border-radius: 0;
-    background: var(--color-bg);
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "back status seat"
-      "score score score"
-      "actions actions concede";
-    gap: 2px var(--space-2);
-  }
-
-  .header > .back {
-    grid-area: back;
-  }
-
-  .header > .status {
-    grid-area: status;
-    align-self: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .header > .score {
-    grid-area: score;
-    justify-self: center;
-    min-height: 22px;
-    padding: 0 var(--space-2);
-  }
-
-  .header > .seat {
-    grid-area: seat;
-    align-self: center;
-  }
-
-  .header > .headerActions {
-    grid-area: actions;
-    gap: var(--space-1);
-  }
-
-  .header > .concedeArea {
-    grid-area: concede;
-    justify-self: end;
-    align-self: center;
-  }
-
-  .header > .concedeArea:has([role="group"][aria-label="Confirm concede"]) {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-  }
-
-  /* The heading stays for screen readers; the seed is in the controls. */
-  .header > .title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .header > .source {
-    display: none;
-  }
-
-  .header[data-source-kind="deck"] > .status {
-    align-self: start;
-  }
-
-  .header[data-source-kind="deck"] > .source {
-    display: block;
-    grid-area: status;
-    align-self: end;
-    justify-self: start;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .header:has(> .level) {
-    grid-template-areas:
-      "back status seat"
-      "score score level"
-      "actions actions concede";
-  }
-
-  .header > .level {
-    grid-area: level;
-    justify-self: end;
-    align-self: center;
-  }
+  flex: none;
 }
 
 .back {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 2px;
   min-height: var(--touch-min);
-  padding: 0 var(--space-2) 0 var(--space-1);
+  min-width: var(--touch-min);
+  padding: 0 var(--space-1);
   border-radius: var(--radius-md);
   color: var(--color-text-muted);
   text-decoration: none;
@@ -173,18 +73,21 @@
 }
 
 .status {
-  flex: 1 1 auto;
+  flex: 1 1 8rem;
   min-width: 0;
   color: var(--color-text);
   font-size: var(--text-small);
   line-height: var(--leading-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .score {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-2);
+  padding: 1px var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg) 55%, transparent);
@@ -229,7 +132,7 @@
 
 .source,
 .level {
-  padding: var(--space-1) var(--space-2);
+  padding: 2px var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background-color: var(--color-fill-1);
@@ -238,20 +141,113 @@
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   white-space: nowrap;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Guard da partida (#273): confirmação inline logo abaixo do header. */
+.seat {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-fill-2);
+  color: var(--color-text);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.headerActions > div {
+  gap: var(--space-1);
+}
+
+.headerMenu {
+  display: contents;
+}
+
+.menuToggle {
+  display: none;
+}
+
+.helpToggle,
+.logToggle,
+.setupToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.helpMark {
+  font-family: var(--font-mono);
+  color: var(--color-primary);
+}
+
+.helpToggle[aria-expanded="true"],
+.logToggle[aria-expanded="true"],
+.setupToggle[aria-expanded="true"] {
+  border-color: var(--color-primary);
+}
+
+.helpToggle:active,
+.logToggle:active,
+.setupToggle:active {
+  background-color: var(--color-tint-pressed);
+}
+
+@media (hover: hover) {
+  .helpToggle:hover,
+  .logToggle:hover,
+  .setupToggle:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.concedeArea {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* Guard da partida (#273): overlay so it never pushes the board. */
 .confirm {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 70;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-3);
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-md);
   background-color: var(--color-danger-bg);
   color: var(--color-text);
+  box-shadow: var(--shadow-strong);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
@@ -304,47 +300,168 @@
   outline-offset: 2px;
 }
 
-/* Who plays at this screen now (hot-seat, #123). */
-.seat {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-fill-2);
-  color: var(--color-text);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  white-space: nowrap;
+/* Phone header: two rows of 44px controls (back + status + score/seat, then
+   actions + Concede). Fits under 140px, stays at the top of the viewport. */
+@media (max-width: 899.98px) {
+  .header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "back status score seat"
+      "actions actions actions concede";
+    gap: 2px var(--space-2);
+    padding: calc(2px + env(safe-area-inset-top)) var(--space-2) 2px;
+  }
+  .header > .back {
+    grid-area: back;
+  }
+  .header > .status {
+    grid-area: status;
+    align-self: end;
+  }
+  .header[data-source-kind="deck"] > .status {
+    align-self: start;
+  }
+  .header > .score {
+    grid-area: score;
+    align-self: center;
+  }
+  .header > .seat {
+    grid-area: seat;
+    align-self: center;
+  }
+  .header > .headerActions {
+    grid-area: actions;
+    align-self: center;
+  }
+  .header > .concedeArea {
+    grid-area: concede;
+    justify-self: end;
+    align-self: center;
+    margin-left: 0;
+  }
+  .header > .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .header > .source {
+    display: none;
+  }
+  .header[data-source-kind="deck"] > .source {
+    display: block;
+    grid-area: status;
+    align-self: end;
+    justify-self: start;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 10px;
+  }
+  .header > .level {
+    grid-area: seat;
+    justify-self: start;
+  }
+  .header > .level + .seat {
+    display: none;
+  }
+  .header > [data-testid="bot-status"] {
+    grid-column: 1 / -1;
+  }
+  .helpToggle,
+  .logToggle,
+  .setupToggle {
+    padding: 0 2px;
+    font-size: 10px;
+  }
 }
 
-.headerActions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+/* Landscape phone / very short viewports: one compact header row. */
+@media (max-height: 500px) {
+  .table {
+    --chain-dock: 44px;
+  }
+  .tipOverlay {
+    display: none;
+  }
+  .header {
+    display: flex;
+    flex-wrap: nowrap;
+    padding: calc(1px + env(safe-area-inset-top)) var(--space-2) 1px;
+    gap: 2px var(--space-1);
+  }
+  .header > .title,
+  .header > .source,
+  .header > .victory {
+    display: none;
+  }
+  .header > .status {
+    flex: 1 1 4rem;
+    align-self: center;
+  }
+  .header > .score {
+    align-self: center;
+  }
+  .header > .level,
+  .header > .seat {
+    align-self: center;
+  }
+  .header > .headerActions {
+    align-self: center;
+  }
+  .header > .concedeArea {
+    align-self: center;
+    margin-left: 0;
+  }
+  .header > [data-testid="bot-status"] {
+    display: none;
+  }
 }
 
 .body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
+  overflow: hidden;
 }
 
 .field {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  container-type: size;
+}
+
+.field > div {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
 }
 
 .panel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  overflow: hidden;
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  display: block;
+  border: 0;
+  background: transparent;
+}
+
+.panel > * {
+  pointer-events: auto;
 }
 
 .panelSection {
@@ -352,10 +469,6 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-}
-
-.panelSection + .panelSection {
-  border-top: 1px solid var(--color-divider);
 }
 
 .panelTitle {
@@ -369,81 +482,107 @@
   color: var(--color-text-muted);
 }
 
-.grow {
-  flex: 1 1 0;
-}
-
-/* Match help (#268): visible on both layouts; opens the glossary drawer. */
-.helpToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-fill-1);
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.helpMark {
-  font-family: var(--font-mono);
-  color: var(--color-primary);
-}
-
-.helpToggle[aria-expanded="true"] {
-  border-color: var(--color-primary);
-}
-
-.helpToggle:active {
-  background-color: var(--color-tint-pressed);
-}
-
-@media (hover: hover) {
-  .helpToggle:hover {
-    border-color: var(--color-border-hover);
+/* Decision on a phone: a modal bottom sheet capped at 45dvh. */
+@media (max-width: 899.98px) {
+  .sheet {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+    max-height: var(--sheet-max, 45dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+  .sheet[data-modal="true"] .panelTitle:focus {
+    outline: none;
+  }
+  .panel > .panelSection:not(.sheet) {
+    display: none;
   }
 }
 
-/* The turn log (#121). From 900px it is a section of the panel, always visible;
-   on a phone it is a sheet over the page, opened by the "Log" button of the header. */
-.logToggle {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-fill-1);
+/* Setup and log drawers overlay the body, never the header. */
+.drawerBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: min(400px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3);
+  border-right: 1px solid var(--color-border);
+  background-color: var(--color-surface);
   color: var(--color-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+  box-shadow: var(--shadow-strong);
+  pointer-events: auto;
 }
 
-.logToggle[aria-expanded="true"] {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.logToggle:active {
-  background-color: var(--color-tint-pressed);
-}
-
-@media (hover: hover) {
-  .logToggle:hover {
-    border-color: var(--color-border-hover);
+@media (max-width: 899.98px) {
+  .drawer {
+    width: 100%;
+    height: auto;
+    max-height: 55dvh;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
   }
 }
 
+.drawerHead,
 .logHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+.setupBody {
+  min-width: 0;
+}
+
+.setupBody > section {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.logDrawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  padding: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-strong);
+}
+
+.logDrawer:not([data-open="true"]) {
+  display: none;
 }
 
 .logClose {
@@ -461,237 +600,81 @@
   background-color: var(--color-tint-pressed);
 }
 
-/* Phone: a pending decision is a bottom sheet, capped so the board stays in
-   view; the page gets the same room at its end, so nothing stays under it. */
-@media (max-width: 899.98px) {
-  .table[data-decision="pending"] {
-    padding-bottom: calc(var(--sheet-max) + var(--space-4));
-  }
+.lifecycleLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  box-sizing: border-box;
+  background: var(--color-bg);
+  pointer-events: auto;
+  overflow: hidden;
+}
 
-  .sheet {
+.lifecycleLayer:empty {
+  display: none;
+}
+
+.lifecycleLayer > * {
+  max-height: 100%;
+}
+
+.modalSetup {
+  position: fixed;
+  top: calc(var(--header-height, 95px) + var(--space-1));
+  left: var(--space-2);
+  z-index: 6;
+}
+
+.modalSetup > button {
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow);
+}
+
+.tipOverlay {
+  pointer-events: none;
+  position: fixed;
+  top: calc(var(--header-height, 95px) + var(--space-1));
+  left: 50%;
+  z-index: 25;
+  width: min(420px, calc(100vw - 2 * var(--space-3)));
+  transform: translateX(-50%);
+}
+
+@media (max-height: 500px) {
+  .modalSetup {
     position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 4;
-    max-height: var(--sheet-max);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-border);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    top: calc(var(--header-height, 95px) + var(--space-1));
+    left: var(--space-2);
+    z-index: 6;
+  }
+
+  .modalSetup > button {
     background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
+    box-shadow: var(--shadow);
   }
 
-  .panelSection.sheet {
-    border-top: 1px solid var(--color-border);
-  }
-
-  .sheet[data-modal="true"] .panelTitle:focus {
-    outline: none;
+  .tipOverlay {
+    top: calc(var(--header-height, 47px) + var(--space-1));
   }
 }
 
-@media (max-width: 899.98px) {
-  .table:has(.logSection[data-open]) {
-    --log-sheet-space: var(--sheet-max);
-  }
-
-  .logSection:not([data-open]) {
-    display: none;
-  }
-
-  .logSection[data-open] {
-    --log-max: calc(var(--sheet-max) - 6rem);
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 5;
-    max-height: var(--sheet-max);
-    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-border);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-}
-
-@media (min-width: 900px) {
-  .table {
-    height: 100dvh;
-    padding: var(--space-4) var(--space-6) var(--space-6);
-    gap: var(--space-4);
-  }
-
-  .header {
-    flex-wrap: nowrap;
-  }
-
-  .body {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--rail);
-    gap: var(--space-4);
-  }
-
-  /* A short window scrolls the board, not the page. */
-  .field {
-    min-height: 0;
-    overflow-y: auto;
-    padding-right: var(--space-1);
-  }
-
-  .panel {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  .logToggle,
-  .logClose {
-    display: none;
-  }
-}
-
-/* Phone: the hand sits in a fixed band above the Chain dock and the practice
-   controls collapse behind "Setup", after Chain and Decision (#272). */
-@media (max-width: 899.98px) {
-  .table[data-playing="true"] {
-    padding-bottom: calc(
-      var(--chain-dock) + var(--hand-dock-height, 170px) + var(--space-4) +
-        env(safe-area-inset-bottom)
-    );
-  }
-
-  .table[data-playing="true"][data-decision="pending"] {
-    padding-bottom: calc(var(--sheet-max) + var(--space-4) + env(safe-area-inset-bottom));
-  }
-
-  .table[data-playing="true"] [data-area="hand"] {
-    position: fixed;
-    right: 0;
-    bottom: calc(var(--chain-dock) + env(safe-area-inset-bottom));
-    left: 0;
-    z-index: 1;
-    padding: var(--space-2) var(--space-4);
-    border: 0;
-    border-top: 1px solid var(--color-border);
-    border-radius: 0;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-
-  .setupSection {
-    border-bottom: 1px solid var(--color-divider);
-  }
-
-  .setupToggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: var(--touch-min);
-    padding: 0 var(--space-3);
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--color-text);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .setupToggle:active {
-    background-color: var(--color-tint-pressed);
-  }
-
-  .setupToggle:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-
-  @media (hover: hover) {
-    .setupToggle:hover {
-      background-color: var(--color-tint-hover);
-    }
-  }
-
-  .setupToggleTitle {
-    font-family: var(--font-display);
-    font-size: var(--text-title);
-    font-weight: 400;
-    line-height: var(--leading-title);
-  }
-
-  .setupChevron {
-    color: var(--color-text-muted);
-    transition: transform var(--dur-quick) var(--ease);
-  }
-
-  .setupSection[data-open="true"] .setupChevron {
-    transform: rotate(180deg);
-  }
-
-  .setupSection:not([data-open="true"]) .setupBody {
-    display: none;
-  }
-
-  .setupBody > section {
-    border-bottom: 0;
-  }
-}
-
-.setupSection {
-  min-width: 0;
-}
-
-.setupBody {
-  min-width: 0;
-}
-
-@media (min-width: 900px) {
-  .setupSection {
-    order: -1;
-    border-bottom: 1px solid var(--color-divider);
-  }
-
-  .setupToggle {
-    display: none;
-  }
-
-  .setupBody > section {
-    border-bottom: 0;
-  }
-
-  .field:has([data-testid="play-action"]) {
-    padding-bottom: 7rem;
-  }
-}
-
-/* Transient notices and the bot toast stack at the top of the viewport, over
-   the header chrome only (never the hand or the field). */
+/* Transient notices and the bot toast stack over the header chrome only. */
 .toasts {
   position: fixed;
-  top: calc(var(--space-3) + env(safe-area-inset-top));
-  right: var(--space-4);
-  left: var(--space-4);
-  z-index: 5;
+  top: calc(var(--space-2) + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 55;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-2);
+  width: min(440px, calc(100vw - 2 * var(--space-4)));
+  transform: translateX(-50%);
   pointer-events: none;
-}
-
-@media (min-width: 900px) {
-  .toasts {
-    right: auto;
-    left: 50%;
-    max-width: min(90vw, 440px);
-    align-items: center;
-    transform: translateX(-50%);
-  }
 }
 
 .scoreGain {
@@ -709,6 +692,128 @@
   }
 }
 
+/* Wide screens: board + narrow right rail (chain and decision). */
+@media (min-width: 900px) and (min-height: 501px) {
+  .header {
+    padding: calc(var(--space-1) + env(safe-area-inset-top)) var(--space-3) var(--space-1);
+  }
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+    gap: var(--space-2);
+    padding: var(--space-2);
+    box-sizing: border-box;
+  }
+  .field {
+    height: auto;
+    min-height: 0;
+  }
+  .panel {
+    position: relative;
+    inset: auto;
+    z-index: 1;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+  }
+  .panel > * {
+    pointer-events: auto;
+  }
+  .field:has([data-testid="play-action"]) {
+    padding-bottom: 0;
+  }
+  .tipOverlay {
+    top: auto;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    left: auto;
+    width: var(--rail);
+    transform: none;
+  }
+  .tipOverlay > * {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+  }
+}
+
+/* Landscape phone: full-width board, no rail; actions live in a compact bar. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .body {
+    display: block;
+    position: relative;
+    padding: 4px var(--space-2);
+    box-sizing: border-box;
+  }
+  .field {
+    height: 100%;
+    min-height: 0;
+    padding-bottom: calc(
+      var(--chain-dock) + var(--hand-dock-height, 68px) + var(--space-1) +
+        env(safe-area-inset-bottom)
+    );
+    box-sizing: border-box;
+  }
+  .panel {
+    position: absolute;
+    inset: 0;
+    z-index: 35;
+    pointer-events: none;
+    display: block;
+    border: 0;
+    background: transparent;
+  }
+  .panel > * {
+    pointer-events: auto;
+  }
+}
+
+/* Phone portrait/tablet: hand docked at the base above the Chain bar (#272); the
+   field reserves both heights so nothing overlaps and nothing scrolls. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .field {
+    padding-bottom: calc(
+      var(--chain-dock) + var(--hand-dock-height, 76px) + var(--space-3) +
+        env(safe-area-inset-bottom)
+    );
+  }
+  .table [data-area="hand"] {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--chain-dock) + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 2;
+    padding: 2px var(--space-3);
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+}
+
+/* Short landscape: hand fan fixed above the compact actions bar. */
+@media (max-height: 500px) {
+  .table [data-area="hand"] {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--chain-dock) + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 2;
+    padding: 1px var(--space-2);
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scoreGain {
     animation: none;
@@ -716,7 +821,313 @@
   .back {
     transition: none;
   }
-  .setupChevron {
-    transition: none;
+}
+
+/* Phone header: one compact line (score + Menu); the controls live in the menu. */
+@media (max-width: 899.98px) {
+  .header {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: calc(46px + env(safe-area-inset-top));
+    padding: calc(2px + env(safe-area-inset-top)) var(--space-2) 2px;
+  }
+  .header > .back {
+    flex: none;
+    padding: 0 var(--space-1) 0 0;
+    gap: 0;
+  }
+  .header > .title,
+  .header > .source,
+  .header > .seat {
+    display: none;
+  }
+  .header > .status {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-self: center;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .header > .score {
+    flex: none;
+    gap: 2px;
+    padding: 1px var(--space-1);
+  }
+  .header > .score .scoreWho {
+    display: none;
+  }
+  .header > .score .scoreValue {
+    font-size: 13px;
+  }
+  .header > .score .victory {
+    margin-left: 2px;
+    padding-left: var(--space-1);
+    font-size: 9px;
+    line-height: 12px;
+  }
+  .header > .level {
+    flex: none;
+    align-self: center;
+    padding: 1px var(--space-1);
+    font-size: 9px;
+  }
+  .menuToggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-fill-1);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .menuToggle[aria-expanded="true"] {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-soft);
+  }
+  .headerMenu {
+    display: none;
+  }
+  .headerMenu[data-open="true"] {
+    position: fixed;
+    top: calc(var(--header-height, 48px) + 4px);
+    right: var(--space-2);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: min(250px, calc(100vw - 2 * var(--space-2)));
+    max-height: calc(100dvh - var(--header-height, 48px) - 12px);
+    overflow-y: auto;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+  .headerMenu .headerActions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+    width: 100%;
+  }
+  .headerMenu .headerActions > div {
+    display: flex;
+    width: 100%;
+    gap: var(--space-1);
+  }
+  .headerMenu .headerActions > div > button {
+    flex: 1;
+  }
+  .headerMenu .headerActions > button {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0 var(--space-2);
+    font-size: var(--text-small);
+  }
+  .headerMenu .concedeArea {
+    display: flex;
+    width: 100%;
+    margin-left: 0;
+  }
+  .headerMenu .concedeArea > button {
+    width: 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+  .headerMenu .concedeArea [role="group"] {
+    width: 100%;
+  }
+  .field {
+    padding-left: var(--space-1);
+    padding-right: var(--space-1);
+  }
+  /* Compact first-match tip: a slim row under the header that never covers the board. */
+  .tipOverlay {
+    position: static;
+    flex: none;
+    top: auto;
+    right: auto;
+    left: auto;
+    width: auto;
+    padding: 0 var(--space-2) 2px;
+    transform: none;
+    z-index: auto;
+  }
+  .tipOverlay > aside {
+    flex-wrap: nowrap;
+    align-items: center;
+    box-sizing: border-box;
+    max-height: 48px;
+    padding: 2px var(--space-1);
+    gap: var(--space-1);
+    overflow: hidden;
+  }
+  .tipOverlay > aside > div {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0;
+  }
+  .tipOverlay > aside p {
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .tipOverlay > aside h2 {
+    margin: 0;
+    font-size: 12px;
+    line-height: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tipOverlay > aside > div > p:first-child {
+    display: none;
+  }
+  .tipOverlay > aside > div > p:last-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tipOverlay > aside > button {
+    flex: none;
+    min-height: var(--touch-min);
+    padding: 0 var(--space-2);
+    font-size: var(--text-caption);
+  }
+  .header > [data-testid="bot-status"] {
+    position: fixed;
+    top: calc(var(--header-height, 48px) + 4px);
+    left: var(--space-2);
+    z-index: 24;
+    width: min(230px, calc(100vw - 2 * var(--space-2)));
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .areaRunes .runeDeckCount,
+  .runeDeckCount {
+    right: 0;
+    bottom: 0;
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table[data-tip-muted="true"] .tipOverlay {
+    display: none;
+  }
+}
+
+/* Desktop rail: selected card preview and recent activity (hidden on phones). */
+@media (min-width: 900px) and (min-height: 501px) {
+  .railPreview,
+  .activitySection {
+    border-top: 1px solid var(--color-divider);
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+  .railHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .railButton {
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-fill-1);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .railButton:active {
+    background: var(--color-tint-pressed);
+  }
+  .railButton:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .railPreviewBody {
+    display: flex;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .railPreviewArt {
+    flex: none;
+    width: 104px;
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .railPreviewFallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: var(--space-2);
+    box-sizing: border-box;
+    background: var(--color-fill-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+    text-align: center;
+  }
+  .railPreviewText {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    line-height: 15px;
+  }
+  .railPreviewText strong {
+    color: var(--color-text);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+  .activityList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .activityLine {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    line-height: 14px;
+    overflow-wrap: anywhere;
+  }
+  .railMuted {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
   }
 }

@@ -26,7 +26,7 @@ import {
   useMatchController,
   useView,
 } from "@/lib/sim/client/react";
-import { useCardPreview } from "@/components/cards";
+import { useCardPreview, type PreviewCard } from "@/components/cards";
 import { previewOf } from "./Card";
 import { PlayContext } from "./play-interaction";
 import { CardDetail } from "./help/CardDetail";
@@ -44,6 +44,8 @@ export interface PlayTableProps {
    * and Main Deck show. Plays still use `seat`'s projection.
    */
   readonly reveal?: boolean;
+  /** The selected card for the desktop rail preview, or null. */
+  readonly onSelectedPreview?: (card: PreviewCard | null) => void;
 }
 
 function findCard(table: TableView, id: string): CardView | null {
@@ -71,7 +73,7 @@ function findCard(table: TableView, id: string): CardView | null {
 }
 
 /** Interaction layer over the read-only table; only the driver commits a play. */
-export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
+export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTableProps = {}) {
   const controller = useMatchController();
   const rootRef = useRef<HTMLDivElement>(null);
   const { defs, rules } = controller;
@@ -93,16 +95,23 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     const scope = root.closest('[data-testid="match-table"]') ?? root.ownerDocument;
     const hand = scope.querySelector<HTMLElement>('[data-area="hand"]');
     if (!hand) return;
+    const header = scope.querySelector<HTMLElement>('[data-testid="match-header"]');
     const holder = root.closest<HTMLElement>('[data-testid="match-table"]');
     const update = () => {
       const value = `${Math.round(hand.getBoundingClientRect().height)}px`;
       root.style.setProperty("--hand-dock-height", value);
       holder?.style.setProperty("--hand-dock-height", value);
+      if (header) {
+        const headerHeight = `${Math.round(header.getBoundingClientRect().bottom)}px`;
+        root.style.setProperty("--header-height", headerHeight);
+        holder?.style.setProperty("--header-height", headerHeight);
+      }
     };
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(hand);
+    if (header) observer.observe(header);
     return () => observer.disconnect();
   }, []);
   const selected = selection?.view === view ? selection.id : null;
@@ -253,11 +262,19 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     if (cost && !payment(view, id)) return "Insufficient runes";
     return "Cannot play now";
   };
+  const config = controller.config;
+  const runeDeckNames = config
+    ? {
+        p1: defs[config.players.p1.runeDeck[0] ?? ""]?.name,
+        p2: defs[config.players.p2.runeDeck[0] ?? ""]?.name,
+      }
+    : undefined;
   const table = reveal
     ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
         revealOpponentDeck: true,
+        runeDeckNames,
       })
-    : buildTableView(view, defs, me, rules.effectProviders);
+    : buildTableView(view, defs, me, rules.effectProviders, { runeDeckNames });
   const detailCard = detailId
     ? ([
         ...table.you.hand,
@@ -281,6 +298,16 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
     clickToOpen: true,
     hover: false,
   });
+  const selectedCardRef = useRef(selectedCard);
+  const selectedId = selectedCard?.id ?? null;
+  useEffect(() => {
+    selectedCardRef.current = selectedCard;
+  });
+  useEffect(() => {
+    if (!onSelectedPreview) return;
+    const card = selectedCardRef.current;
+    onSelectedPreview(card === null ? null : previewOf(card));
+  }, [selectedId, onSelectedPreview]);
   const noLocation =
     selected !== null && playIntentFor(intents, cardInstanceId(selected)) !== undefined;
   const onlyLocation = selected ? legalLocationsFor(intents, cardInstanceId(selected)) : [];

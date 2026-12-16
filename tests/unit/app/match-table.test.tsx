@@ -62,9 +62,12 @@ describe("MatchTable", () => {
     for (const area of ["opponent", "battlefields", "you", "hand", "panel"]) {
       expect(container.querySelector(`[data-area="${area}"]`), area).not.toBeNull();
     }
-    for (const section of ["Chain", "Decision", "Turn log"]) {
+    for (const section of ["Chain", "Decision"]) {
       expect(container.querySelector('[data-area="panel"]')?.textContent).toContain(section);
     }
+    expect(container.querySelector('[data-testid="log-section"]')?.textContent).toContain(
+      "Turn log",
+    );
   });
 
   it("draws one battlefield slot per battlefield in play", () => {
@@ -105,20 +108,19 @@ it("connects the practice hand to the table's legal play controls", () => {
 });
 
 describe("always-in-view actions (#272)", () => {
-  it("puts Chain and Decision before a collapsed Setup section", () => {
+  it("keeps Chain and Decision in the panel and Setup behind a drawer toggle", () => {
     renderTable({ kind: "scenario", id: "main-three-runes" }, "Scenario main-three-runes");
     const panel = container.querySelector('[data-area="panel"]')!;
     const chain = panel.querySelector('[aria-label="Chain"]')!;
     const decision = panel.querySelector('[aria-label="Decision"]')!;
-    const setup = panel.querySelector('[data-testid="setup-section"]')!;
     expect(chain.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(decision.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const toggle = panel.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!;
+    const toggle = container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!;
     expect(toggle.getAttribute("aria-label")).toBe("Setup");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(panel.querySelector("#practice-setup")).not.toBeNull();
+    expect(container.querySelector("#practice-setup")).toBeNull();
     act(() => toggle.click());
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector("#practice-setup")).not.toBeNull();
     act(() => toggle.click());
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
@@ -178,6 +180,7 @@ describe("hot-seat (#123)", () => {
 
   it("without auto-switch the screen keeps its seat", () => {
     const controller = renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!.click());
     act(() => checkbox("Switch to the player who acts").click());
     act(() => {
       controller.dispatch({ type: "endTurn", seat: "p1" });
@@ -191,6 +194,7 @@ describe("hot-seat (#123)", () => {
 
   it("the Playing as switch changes the seat by hand", () => {
     renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!.click());
     act(() => button("Player 2")!.click());
     expect(viewerOfTable()).toBe("p2");
     expect(button("Player 2")!.getAttribute("aria-pressed")).toBe("true");
@@ -199,6 +203,7 @@ describe("hot-seat (#123)", () => {
 
   it("reveal shows the opponent's hand by name and lists their Main Deck", () => {
     const controller = renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!.click());
     expect(opponentHand().every((label) => label === "Hidden card")).toBe(true);
     act(() => checkbox("Reveal the opponent").click());
     const names = controller
@@ -226,6 +231,7 @@ describe("hot-seat (#123)", () => {
 
   it("offers Restart and the seed only with the callbacks of a seeded match", () => {
     renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!.click());
     expect(button("New seed")).toBeUndefined();
     expect(container.textContent).not.toContain("Copy link");
   });

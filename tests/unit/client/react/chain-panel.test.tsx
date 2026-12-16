@@ -32,6 +32,8 @@ function render(controller: MatchController) {
       </MatchProvider>,
     ),
   );
+  const setup = container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]');
+  if (setup && setup.getAttribute("aria-expanded") !== "true") act(() => setup.click());
 }
 function button(label: string) {
   const result = [...container.querySelectorAll("button")].find((b) => b.textContent === label);

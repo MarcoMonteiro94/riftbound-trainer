@@ -5,7 +5,7 @@ import { MoveDestination } from "./move-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
 import type { BattlefieldView } from "@/lib/sim/client";
 import { findCatalogCard } from "@/lib/sim/cards";
-import { CardImage } from "@/components/cards";
+import { CardImage, useCardPreview } from "@/components/cards";
 import { Card, CardList } from "./Card";
 import { useLogHighlight } from "./highlight";
 import { useBattlefieldFeedback } from "./feedback";
@@ -20,6 +20,16 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
+  const { bind, portal } = useCardPreview(
+    {
+      name,
+      typeLine: "Battlefield",
+      imageUrl: printed?.imageUrl ?? null,
+      rulesText: printed?.rulesText ?? [],
+      landscape: true,
+    },
+    { clickToOpen: true },
+  );
   return (
     <section
       aria-label={`Battlefield ${name}`}
@@ -67,13 +77,19 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
             </div>
           ) : null}
           {printed?.imageUrl ? (
-            <div className={styles.bfArtWrap} aria-hidden="true">
+            <button
+              type="button"
+              className={`${styles.bfArtWrap} ${styles.bfPreview}`}
+              aria-label={`Preview ${name}`}
+              {...bind}
+            >
               <CardImage
                 src={printed.imageUrl}
                 sizes="(min-width: 900px) 160px, 120px"
+                landscape
                 frameClassName={styles.bfArt}
               />
-            </div>
+            </button>
           ) : (
             <span className={styles.bfRune} aria-hidden="true" />
           )}
@@ -93,6 +109,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
           </section>
         ) : null}
       </div>
+      {portal}
       {feedback ? (
         <span
           key={feedback.nonce}

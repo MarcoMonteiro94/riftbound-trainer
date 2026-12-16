@@ -1,30 +1,114 @@
-/* Mesa: grammar of the Archive Workspace match field. Tokens only (the
-   foundations in tokens.css own the palette and type scale; when the
-   foundation updates, the board follows). Phone first: Cards read as real
-   cards, states stay legible without opening them, the page never scrolls
-   sideways. */
+/* Match board: the Archive Workspace field. The board fills the viewport and
+   every card size derives from the space available (cqh/clamp), never fixed px.
+   Grammar from RiftAtlas: opponent on top, two large battlefields side by side,
+   you at the bottom, corners with Legend/Champion/runes/piles, hands fanned. */
 
-.table {
-  --tcard-w: 62px;
-  --tcard-h: 87px;
-  --thand-w: 84px;
-  --thand-h: 118px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  height: 100%;
+  min-height: 0;
   min-width: 0;
 }
 
-@media (min-width: 720px) {
-  .table {
-    --tcard-w: 80px;
-    --tcard-h: 112px;
-    --thand-w: 104px;
-    --thand-h: 146px;
-    gap: var(--space-4);
-  }
+.scoreTrack {
+  display: none;
 }
 
+.trackLabel {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.trackNodes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+}
+
+.trackNode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  color: var(--color-text-placeholder);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.trackNodePast {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.trackNodeNow {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.table {
+  --tcard-w: clamp(44px, 6dvh, 58px);
+  --tcard-h: calc(var(--tcard-w) * 7 / 5);
+  --thand-w: clamp(46px, 7.3dvh, 68px);
+  --thand-h: calc(var(--thand-w) * 7 / 5);
+  --back-w: clamp(20px, 3.6dvh, 40px);
+  --back-h: calc(var(--back-w) * 7 / 5);
+  --rune-w: clamp(26px, 4.6dvh, 40px);
+  --rune-h: calc(var(--rune-w) * 7 / 5);
+  --bf-h: clamp(60px, 14dvh, 150px);
+  display: grid;
+  grid-template-rows: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  gap: clamp(4px, 1cqh, 10px);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .board {
+    grid-template-columns: 22px minmax(0, 1fr) 22px;
+    gap: var(--space-2);
+  }
+  .scoreTrack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 0;
+    padding: 2px 0;
+  }
+  .table {
+    --tcard-w: clamp(48px, 6.4dvh, 66px);
+    --thand-w: clamp(48px, 8.2dvh, 84px);
+    --back-w: clamp(28px, 5.2dvh, 48px);
+    --rune-w: clamp(26px, 4.8dvh, 40px);
+    --bf-h: clamp(140px, 24dvh, 280px);
+  }
+}
 /* ---------- scoreboard (kept for standalone renders) ---------- */
 .scoreboard {
   display: flex;
@@ -86,66 +170,85 @@
 .player {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: clamp(2px, 0.8cqh, 8px);
   min-width: 0;
 }
 .playerRow {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "base base"
-    "legend runes"
-    "champion piles";
-  gap: var(--space-2);
+  grid-template-columns: 31% minmax(0, 1fr) 38%;
+  grid-template-areas: "left base right";
+  gap: clamp(1px, 0.5cqh, 8px);
+  min-width: 0;
+  align-items: stretch;
+}
+.cornerSide {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(2px, 0.6cqh, 6px);
   min-width: 0;
 }
-.areaBase {
+.cornerSide:first-child {
+  grid-area: left;
+}
+.cornerSide:last-child {
+  grid-area: right;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.cornerSide > .zone {
+  flex: none;
+}
+.baseColumn {
   grid-area: base;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.6cqh, 6px);
+  min-width: 0;
+  align-items: stretch;
 }
-.areaLegend {
-  grid-area: legend;
-}
-.areaChampion {
-  grid-area: champion;
-}
-.areaRunes {
-  grid-area: runes;
-}
-.areaPiles {
-  grid-area: piles;
+.baseColumn > .areaPiles {
+  align-self: flex-start;
+  max-width: 100%;
 }
 
-@media (min-width: 900px) {
+@container (min-width: 560px) {
   .playerRow {
-    grid-template-columns: auto auto minmax(0, 1fr) minmax(9rem, auto) minmax(9rem, auto);
-    grid-template-areas: "legend champion base runes piles";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .cornerSide:last-child {
+    flex-direction: row;
     align-items: stretch;
   }
 }
 
 .zone {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: clamp(2px, 0.6cqh, 6px);
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-surface);
+  padding: clamp(3px, 0.8cqh, 8px) clamp(4px, 1cqh, 10px);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   transition: border-color var(--dur-fast) var(--ease);
 }
 .grow {
-  flex: 1 1 240px;
+  flex: 1 1 0;
 }
 .zoneLabel {
   margin: 0;
   font-family: var(--font-text);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
+  font-size: clamp(9px, 1.35cqh, 11px);
+  line-height: 1.25;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .zoneCount {
   letter-spacing: 0;
@@ -154,61 +257,110 @@
   color: var(--color-text-placeholder);
 }
 .zoneHint {
-  margin: calc(var(--space-2) * -1 + 2px) 0 0;
+  margin: 0;
   color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
+  font-size: 10px;
+  line-height: 1.25;
 }
 .empty {
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
+  margin: 0;
+  font-size: clamp(10px, 1.4cqh, 12px);
+  line-height: 1.3;
   color: var(--color-text-placeholder);
 }
 
 /* The Base reads as a wide band between the corners and the battlefields. */
 .baseBand {
-  position: relative;
-  min-height: calc(var(--tcard-h) + var(--space-8));
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--color-fill-1) 55%, var(--color-surface)),
     var(--color-surface)
   );
   border-color: var(--color-border);
+  align-items: stretch;
 }
 .playerYou .baseBand {
   border-color: color-mix(in srgb, var(--color-border-hover) 80%, var(--color-border));
 }
 .baseBand .cards {
   justify-content: center;
+  align-items: center;
+  flex: 1;
 }
 .cornerZone {
-  padding: var(--space-2);
+  padding: 0;
+  min-width: 0;
+  flex: none;
+  width: calc(var(--tcard-w) + 2px);
+  box-sizing: border-box;
 }
-@media (max-width: 899.98px) {
-  .cornerZone {
-    max-width: 140px;
-  }
+.cornerZone .zoneLabel {
+  font-size: 9px;
 }
-.cornerZone .card {
-  margin-inline: auto;
+.cornerZone .card,
+.cornerZone .cardHand {
+  width: var(--tcard-w);
+  height: var(--tcard-h);
+}
+.cornerZone .cardButton,
+.cornerZone .handCard {
+  width: var(--tcard-w);
+}
+
+.areaRunes {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.areaPiles {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+  align-self: flex-end;
 }
 .handZone {
   min-width: 0;
-  padding: var(--space-2) var(--space-1);
+  padding: 0 clamp(4px, 1cqh, 10px);
   background: transparent;
   border-color: transparent;
 }
-.handYou {
-  padding-bottom: var(--space-3);
+.handYou .zoneLabel,
+.handOpponent .zoneLabel {
+  font-size: 9px;
+}
+.handOpponent .card {
+  width: var(--back-w);
+  height: var(--back-h);
+}
+
+.baseBand .fan,
+.areaChampion .fan {
+  --thand-w: var(--tcard-w);
+}
+.baseBand .fan {
+  padding-inline: 0;
+  --tcard-w: clamp(44px, 5.4dvh, 54px);
+  --tcard-h: calc(var(--tcard-w) * 7 / 5);
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .baseBand .fan {
+    --tcard-w: clamp(48px, 7dvh, 64px);
+    --tcard-h: calc(var(--tcard-w) * 7 / 5);
+  }
+}
+.baseBand .fan > .cardSlot + .cardSlot,
+.areaChampion .fan > .cardSlot + .cardSlot {
+  margin-left: min(0px, calc((100% - var(--tcard-w)) / (var(--hand-count) - 1) - var(--tcard-w)));
 }
 
 /* ---------- card lists ---------- */
 .cards,
 .strip,
+.fan,
 .runes {
   display: flex;
-  gap: var(--space-2);
+  gap: clamp(2px, 0.7cqh, 8px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -218,28 +370,46 @@
   flex-wrap: wrap;
   align-items: flex-end;
 }
-/* The hand scrolls inside its own band; the page never scrolls sideways. */
+/* Secondary strips wrap inside their band; the page never scrolls sideways. */
 .strip {
-  box-sizing: border-box;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  width: max-content;
-  max-width: 100%;
-  margin-inline: auto;
-  padding-block: var(--space-2);
-  padding-inline: var(--space-1);
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  align-items: flex-end;
 }
 .strip:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-.strip > li {
-  scroll-snap-align: start;
-}
 .cardSlot {
   flex: none;
+}
+
+/* Hand fan: overlapping cards that always fit their band, never scrolling. */
+.fan {
+  gap: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 2px 3px;
+  min-width: 0;
+}
+.fan > .cardSlot {
+  flex: none;
+}
+.fan > .cardSlot + .cardSlot {
+  margin-left: min(0px, calc((100% - var(--thand-w)) / (var(--hand-count) - 1) - var(--thand-w)));
+}
+.handOpponent .fan {
+  --thand-w: var(--back-w);
+}
+.handOpponent .fan > .cardSlot + .cardSlot {
+  margin-left: min(0px, calc((100% - var(--back-w)) / (var(--hand-count) - 1) - var(--back-w)));
+}
+.fan > .cardSlot:hover,
+.fan > .cardSlot:focus-within {
+  z-index: 2;
 }
 
 /* ---------- cards ---------- */
@@ -290,7 +460,6 @@
   outline: 2px dashed var(--color-warn);
   outline-offset: -2px;
 }
-/* Your own facedown card: dashed frame, the opponent does not see it. */
 .facedownCard {
   border: 1px dashed var(--color-text-muted);
 }
@@ -315,7 +484,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 2px;
-  padding: var(--space-1);
+  padding: clamp(1px, 0.4cqh, 4px);
   pointer-events: none;
 }
 .cardBottom {
@@ -326,38 +495,38 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--color-border-hover) 90%, transparent);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-bg) 82%, transparent);
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: var(--text-caption);
+  font-size: 10px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .powerPip {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--color-text) 40%, transparent);
 }
 .damage {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
   box-sizing: border-box;
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg) 84%, transparent);
   color: var(--color-danger-text);
   font-family: var(--font-mono);
-  font-size: var(--text-caption);
+  font-size: 10px;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 16px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -365,13 +534,13 @@
   position: relative;
   z-index: 2;
   margin-top: auto;
-  padding: 2px 4px 0;
+  padding: 1px 3px 0;
   background: linear-gradient(
     180deg,
     transparent,
     color-mix(in srgb, var(--color-bg) 88%, transparent) 42%
   );
-  font-size: 10px;
+  font-size: clamp(9px, 1.3cqh, 10.5px);
   line-height: 1.2;
   font-weight: 600;
   display: -webkit-box;
@@ -384,14 +553,14 @@
   display: none;
 }
 .might {
-  min-width: 20px;
-  padding: 2px 5px;
+  min-width: 18px;
+  padding: 1px 4px;
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--color-border-hover) 80%, transparent);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg) 84%, transparent);
   font-family: var(--font-display);
-  font-size: var(--text-small);
+  font-size: 11px;
   line-height: 1.1;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -405,19 +574,33 @@
   border-color: var(--color-danger);
 }
 .buff {
-  padding: 2px 5px;
+  padding: 1px 4px;
   border: 1px solid var(--color-success);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg) 84%, transparent);
   color: var(--color-success-text);
   font-family: var(--font-mono);
-  font-size: var(--text-caption);
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
 }
+@media (min-width: 900px) {
+  .cardKeywords {
+    display: block;
+    position: relative;
+    z-index: 2;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 0 3px;
+    font-size: 9px;
+    line-height: 11px;
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  }
+}
 
-/* Short, non-blocking feedback layers (#269): they paint over the final
-   state without changing layout or taking pointer events. */
+/* Short, non-blocking feedback layers (#269). */
 .cardFx,
 .bfFx {
   position: absolute;
@@ -575,45 +758,24 @@
       0 0 0 6px transparent;
   }
 }
-@media (min-width: 720px) {
-  .cardName {
-    font-size: 10.5px;
-  }
-  .cardKeywords {
-    display: block;
-    position: relative;
-    z-index: 2;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    padding: 0 4px;
-    font-size: 9px;
-    line-height: 12px;
-    color: var(--color-primary);
-    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
-  }
-}
 
 /* ---------- battlefields ---------- */
 .battlefields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-}
-@media (min-width: 900px) {
-  .battlefields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(4px, 1.4cqh, 14px);
+  min-width: 0;
+  min-height: 0;
 }
 .battlefield {
+  container-type: size;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: clamp(2px, 0.8cqh, 8px);
   min-width: 0;
-  min-height: calc(var(--tcard-h) * 2 + var(--space-12));
-  padding: var(--space-3);
+  min-height: 0;
+  padding: clamp(4px, 0.9cqh, 10px);
   background: radial-gradient(
     120% 90% at 50% 46%,
     color-mix(in srgb, var(--color-fill-1) 60%, var(--color-surface)),
@@ -650,44 +812,48 @@
 .bfHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
+  gap: 2px var(--space-2);
   position: relative;
   z-index: 2;
+  min-width: 0;
 }
 .bfTitle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: 2px var(--space-2);
   min-width: 0;
 }
 .bfShowdown {
   margin: 0;
   color: var(--color-primary);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
+  font-size: clamp(9px, 1.5cqh, 12px);
+  line-height: 1.25;
   font-weight: 600;
 }
 .bfName {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-title);
-  line-height: var(--leading-title);
+  font-size: clamp(11px, 2.1cqh, 16px);
+  line-height: 1.15;
   font-weight: 400;
+  overflow-wrap: anywhere;
 }
 .chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px var(--space-2);
+  padding: 1px var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg) 55%, transparent);
   color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  white-space: nowrap;
+  font-size: clamp(9px, 1.35cqh, 11px);
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .chipPrimary {
   border-color: var(--color-primary);
@@ -702,6 +868,7 @@
   flex: 1;
   gap: var(--space-2);
   min-width: 0;
+  min-height: 0;
 }
 .bfSides {
   display: flex;
@@ -711,25 +878,43 @@
   min-width: 0;
 }
 .bfSide {
+  position: relative;
   display: flex;
-  flex: 1;
   flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  flex: 1;
   min-width: 0;
+  min-height: 0;
+}
+.bfSide > .empty {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  margin: 0;
 }
 .bfUnits {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
+  max-width: 58%;
 }
 .bfUnits .cards {
   justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: clamp(2px, 0.6cqh, 5px);
 }
 .bfUnitsYou {
-  align-self: flex-end;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: auto;
   align-items: flex-end;
 }
 .bfUnitsYou .cards {
@@ -737,18 +922,35 @@
 }
 .unitOwner {
   color: var(--color-text-placeholder);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
+  font-size: 9px;
+  line-height: 1.1;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .bfArtWrap {
   display: flex;
+  flex: 1;
   justify-content: center;
-  padding: var(--space-1) 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+  align-items: center;
+}
+.bfPreview {
+  padding: 0;
+}
+.bfPreview:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 .bfArtWrap .bfArt {
-  width: min(164px, 62%);
+  width: min(54%, calc(var(--bf-h) * 7 / 5));
   aspect-ratio: 7 / 5;
   border: 1px solid var(--color-border-hover);
   border-radius: var(--radius-sm);
@@ -774,15 +976,39 @@
 }
 
 /* ---------- runes and piles ---------- */
-.runes {
+.runeRow {
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  align-items: center;
+  gap: clamp(2px, 0.7cqh, 8px);
+  min-width: 0;
+}
+.runes {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: clamp(2px, 0.6cqh, 5px);
+  align-items: center;
+}
+.runeDeck {
+  flex: none;
+}
+.pool {
+  flex: 1 1 100%;
+}
+.runeSlot {
+  display: flex;
+  align-items: center;
+  gap: 1px;
 }
 .rune {
-  display: block;
-  width: 28px;
-  height: 38px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--rune-w);
+  height: var(--rune-h);
   box-sizing: border-box;
+  overflow: hidden;
   border-radius: var(--radius-sm);
   background: linear-gradient(
     160deg,
@@ -795,27 +1021,96 @@
     transform var(--dur-fast) var(--ease),
     opacity var(--dur-fast) var(--ease);
 }
-@media (max-width: 719px) {
-  .rune {
-    width: 22px;
-    height: 30px;
-  }
+.runeReady {
+  border-color: color-mix(in srgb, var(--color-primary) 32%, var(--color-border-hover));
 }
 .runeExhausted {
-  opacity: 0.42;
+  opacity: 0.48;
   transform: rotate(7deg);
+}
+.runeArt {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.runeFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-display);
+  font-size: 12px;
+  color: var(--color-text);
+}
+.runeDeck {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 50%, transparent);
+}
+.runeDeck > [class*="frame"],
+.runeDeck > .runeFallback {
+  position: relative;
+  width: var(--rune-w);
+  height: var(--rune-h);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--color-border-hover);
+}
+.runeDeckCount {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  color: var(--color-text-muted);
+}
+@media (max-width: 899.98px) {
+  .runeDeck {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .runeDeckCount {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    padding: 0 3px;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border-hover);
+  }
+  .runeDeckCount small {
+    display: none;
+  }
+}
+.runeDeckCount small {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.runeDeckCount b {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
 }
 .pool {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
+  gap: 2px var(--space-2);
   margin: 0;
-  padding: var(--space-1) var(--space-2);
+  padding: 2px var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg) 55%, transparent);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
+  font-size: clamp(10px, 1.4cqh, 11px);
+  line-height: 1.3;
   color: var(--color-text-muted);
 }
 .pool b {
@@ -825,17 +1120,16 @@
   font-variant-numeric: tabular-nums;
 }
 .piles {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 2px var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
   margin: 0;
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
+  font-size: 10px;
+  line-height: 1.3;
 }
 .piles > div {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: 3px;
   min-width: 0;
 }
 .piles dt {
@@ -861,10 +1155,10 @@
 .battlefield {
   position: relative;
 }
-/* The opponent's Main Deck revealed by the practice mode (#123). */
 .deckReveal {
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
+  position: relative;
+  font-size: 10px;
+  line-height: 1.3;
 }
 .deckReveal summary {
   display: flex;
@@ -872,12 +1166,27 @@
   min-height: var(--touch-min);
   color: var(--color-text-muted);
   cursor: pointer;
+  font-size: 11px;
 }
-.deckReveal ol {
+.deckReveal ol,
+.deckReveal .cards {
   max-height: 12rem;
   margin: 0;
-  padding-left: var(--space-6);
+  padding: var(--space-2);
   overflow-y: auto;
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 15;
+  min-width: 12rem;
+  max-width: min(22rem, 80vw);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-strong);
+}
+.deckReveal ol {
+  padding-left: var(--space-6);
 }
 
 /* A card the turn log points at (#121): dashed, so it never reads as the selected card. */
@@ -888,27 +1197,26 @@
   box-shadow: 0 0 0 4px var(--color-primary-soft);
 }
 
-.runeSlot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
 .runeButton {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 0;
   min-width: var(--touch-min);
   min-height: var(--touch-min);
-  padding: 2px var(--space-1);
+  padding: 2px;
   background: color-mix(in srgb, var(--color-fill-1) 70%, transparent);
   color: var(--color-text);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: 9px;
   line-height: 1.1;
   cursor: pointer;
+}
+.runeButton .rune {
+  width: clamp(22px, 4cqh, 34px);
+  height: clamp(30px, 5.6cqh, 48px);
 }
 .runeButton:disabled {
   color: var(--color-text-disabled);
@@ -933,18 +1241,235 @@
     border-color: var(--color-border-hover);
   }
 }
+.recycleLabel {
+  font-size: 9px;
+  line-height: 1.1;
+  padding: 0 2px;
+}
 .poolNote {
   margin: 0;
-  font-size: var(--text-caption);
+  font-size: 9px;
+  line-height: 1.25;
   color: var(--color-text-muted);
 }
 
-/* Cards playable from the Trash or Banishment: a band above the hand. */
+/* Cards playable from the Trash or Banishment: a compact band above the hand. */
 .playFromZone {
   align-self: flex-start;
   max-width: 100%;
-  min-width: 12rem;
+  min-width: 0;
   border-style: dashed;
+}
+
+@media (max-width: 379.98px) and (min-height: 501px) {
+  .handOpponent {
+    display: none;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .zoneHint {
+    display: none;
+  }
+  .handYou .zoneLabel,
+  .handYou > p,
+  .cornerZone .zoneLabel,
+  .baseBand .zoneLabel,
+  .areaRunes .zoneLabel,
+  .areaRunes .poolNote,
+  .areaChampion > p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .areaRunes {
+    padding-top: 0;
+  }
+  .areaRunes .runes {
+    flex: 1 1 100%;
+  }
+  .playerOpponent .runes {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .playerOpponent .rune {
+    width: clamp(16px, 3dvh, 22px);
+    height: calc(clamp(16px, 3dvh, 22px) * 7 / 5);
+  }
+  .areaRunes .runeDeck {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+  }
+  .areaRunes .runeDeck > [class*="frame"],
+  .areaRunes .runeDeck > .runeFallback {
+    width: 24px;
+    height: 34px;
+  }
+}
+
+/* Phone/tablet portrait: battlefield art fills the zone width (height-aware),
+   with opponent units above and yours below. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .bfSide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: center;
+    gap: 2px;
+  }
+  .bfUnits,
+  .bfUnitsYou {
+    position: static;
+    flex-direction: column;
+    max-width: 100%;
+  }
+  .bfUnits {
+    align-items: flex-start;
+    justify-self: start;
+  }
+  .bfUnitsYou {
+    align-items: flex-end;
+    justify-self: end;
+  }
+  .bfUnits .cards {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+  .bfUnitsYou .cards {
+    justify-content: flex-end;
+  }
+  [data-testid="match-table"] .bfUnits .card,
+  [data-testid="match-table"] .bfUnitsYou .card,
+  [data-testid="match-table"] .bfUnits .boardCard,
+  [data-testid="match-table"] .bfUnitsYou .boardCard {
+    width: 34px;
+    height: 48px;
+  }
+  .bfArtWrap .bfArt {
+    width: min(88%, max(64px, calc((100cqh - 134px) * 7 / 5)));
+  }
+}
+
+/* Short landscape screens: one wide board, compact hand, no right rail.
+   Hit targets stay 44px in play.module. Legend/Champion show art only (the
+   name is in the preview and the accessible name). */
+@media (max-height: 500px) {
+  .player {
+    position: relative;
+  }
+  .playerRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .cornerSide:last-child {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .handOpponent {
+    display: none;
+  }
+  .table .fan > .cardSlot + .cardSlot {
+    margin-left: calc(var(--thand-w) * -0.25);
+  }
+  .cornerZone {
+    width: var(--touch-min);
+  }
+  .cornerZone .card {
+    margin-inline: auto;
+  }
+  .areaLegend .cardName,
+  .areaChampion .cardName,
+  .areaLegend .cardKeywords,
+  .areaChampion .cardKeywords,
+  .areaLegend .cardTop,
+  .areaChampion .cardTop,
+  .areaLegend .cardBottom,
+  .areaChampion .cardBottom,
+  .areaLegend .cardFx,
+  .areaChampion .cardFx {
+    display: none;
+  }
+  .bfSide {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .bfUnits,
+  .bfUnitsYou {
+    position: static;
+    flex-direction: row;
+    max-width: none;
+  }
+  .bfUnits .cards {
+    flex-wrap: nowrap;
+  }
+  .bfArtWrap .bfArt {
+    width: min(70%, calc(var(--bf-h) * 7 / 5));
+  }
+  .table {
+    --tcard-w: clamp(30px, 5.2dvh, 38px);
+    --tcard-h: calc(var(--tcard-w) * 7 / 5);
+    --thand-w: clamp(52px, 9dvh, 64px);
+    --thand-h: calc(var(--thand-w) * 7 / 5);
+    --back-w: 20px;
+    --back-h: 28px;
+    --rune-w: 20px;
+    --rune-h: 28px;
+    --bf-h: clamp(48px, 15dvh, 70px);
+  }
+  .zoneLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .baseColumn > .areaPiles {
+    position: absolute;
+    right: 0;
+    top: 0;
+    z-index: 6;
+  }
+  .bfHead {
+    flex-wrap: nowrap;
+  }
+  .bfName {
+    font-size: 11px;
+  }
+  .bfBody {
+    min-height: 0;
+  }
+  .bfSide {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+/* Short heights: secondary copy yields room to the cards and battlefields. */
+@container (max-height: 520px) {
+  .zoneHint {
+    display: none;
+  }
+  .poolNote {
+    display: none;
+  }
+  .cardKeywords {
+    display: none;
+  }
+  .deckReveal summary {
+    min-height: 28px;
+    font-size: 10px;
+  }
+  .piles {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

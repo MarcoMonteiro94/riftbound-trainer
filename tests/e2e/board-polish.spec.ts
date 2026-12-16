@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clickHeaderButton, openMenu } from "./helpers";
 
 // #257: the practice board polish, the strong moments and the result screen,
 // on both the desktop and the mobile project.
@@ -86,6 +87,7 @@ test("the match header carries turn, score, win condition, seed, seat and contro
     await expect(header.getByText("Scenario incinerate")).toBeVisible();
   }
   await expect(header.getByTestId("active-seat")).toHaveText("Player 1");
+  await openMenu(page);
   for (const name of ["Undo", "Redo", "Concede"]) {
     await expect(header.getByRole("button", { name, exact: true })).toBeVisible();
   }
@@ -97,7 +99,7 @@ test("the match header carries turn, score, win condition, seed, seat and contro
 test("the result screen shows the summary and keeps Rematch and Back to Play", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
   await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
-  await page.getByRole("button", { name: "Concede", exact: true }).click();
+  await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();
   const result = page.getByTestId("game-result");
   await expect(result).toBeVisible();
@@ -142,30 +144,29 @@ test("the combat damage decision and the turn log stay usable on screen", async 
 
   await page.goto("/practice?scenario=incinerate");
   const log = page.getByTestId("log-section");
-  if (isMobile) {
-    await expect(log).toBeHidden();
-    await page.getByRole("button", { name: "Log", exact: true }).click();
-    await expect(log).toHaveAttribute("data-open", "true");
-    await expect(page.getByRole("button", { name: "Close log" })).toBeVisible();
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await page.getByRole("button", { name: "Close log" }).click();
-    await expect(log).not.toHaveAttribute("data-open", "true");
-  } else {
-    await expect(log).toBeVisible();
-  }
+  await expect(log).toBeHidden();
+  await clickHeaderButton(page, "Log");
+  await expect(log).toHaveAttribute("data-open", "true");
+  await expect(page.getByRole("button", { name: "Close log" })).toBeVisible();
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Close log" }).click();
+  await expect(log).not.toHaveAttribute("data-open", "true");
 });
 
-test("the board and the panel sit side by side on desktop and stack on mobile", async ({
+test("the board and the panel sit side by side on desktop; on mobile the board owns the viewport", async ({
   page,
   isMobile,
 }) => {
   await page.goto("/practice?scenario=incinerate");
   const panel = (await page.locator('[data-area="panel"]').boundingBox())!;
   const battlefield = (await page.locator('[data-area="battlefields"]').boundingBox())!;
-  if (isMobile) {
-    expect(panel.y).toBeGreaterThanOrEqual(battlefield.y + battlefield.height);
-  } else {
+  if (!isMobile) {
     expect(panel.x).toBeGreaterThanOrEqual(battlefield.x + battlefield.width - 1);
   }
+  const doc = await page.evaluate(() => ({
+    sh: document.scrollingElement!.scrollHeight,
+    ih: window.innerHeight,
+  }));
+  expect(doc.sh).toBeLessThanOrEqual(doc.ih);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
