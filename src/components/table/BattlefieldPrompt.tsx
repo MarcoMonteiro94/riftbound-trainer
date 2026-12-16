@@ -103,6 +103,7 @@ export function BattlefieldPrompt({ seat, defs, conquest = null }: BattlefieldPr
   const place = defs[view.cards[battlefield]?.defId ?? ""]?.name ?? "the battlefield";
   const shared = {
     "data-testid": "battlefield-prompt",
+    "data-preview-avoid": "",
     "data-anchored": art !== null ? "true" : undefined,
     "data-battlefield": battlefield,
     style: anchorVars("bf-art", art),

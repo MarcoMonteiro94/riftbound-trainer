@@ -38,7 +38,7 @@ export function Battlefield({
       rulesText: printed?.rulesText ?? [],
       landscape: true,
     },
-    { clickToOpen: true, placement: "center" },
+    { clickToOpen: true, placement: "beside" },
   );
   return (
     <section
