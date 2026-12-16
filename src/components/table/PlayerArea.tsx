@@ -74,9 +74,6 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       data-area={player.isViewer ? "you" : "opponent"}
     >
       <div className={styles.playerRow}>
-        <div className={styles.plate} aria-hidden="true">
-          <span>{player.isViewer ? "You" : "Opponent"}</span>
-        </div>
         <RuneArea player={player} />
         <div className={styles.baseColumn}>
           <Zone

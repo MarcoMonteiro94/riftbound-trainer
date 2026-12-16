@@ -69,6 +69,36 @@
   align-self: start;
 }
 
+/* ---------- player plates (#509): below your track, above the opponent's ---------- */
+.table {
+  --plate-w: min(128px, var(--track-w));
+  --plate-h: calc(var(--plate-w) * 0.5625);
+  --plate-gap: 12px;
+}
+
+.plateSlot {
+  z-index: 4;
+  justify-self: center;
+}
+
+.plateYou {
+  grid-area: trackYou;
+  align-self: end;
+}
+
+.plateOpponent {
+  grid-area: trackOpp;
+  align-self: start;
+}
+
+.scoreTrackYou {
+  margin-bottom: calc(var(--plate-h) + var(--plate-gap));
+}
+
+.scoreTrackOpponent {
+  margin-top: calc(var(--plate-h) + var(--plate-gap));
+}
+
 /* ---------- player bands ---------- */
 .player {
   position: relative;
@@ -90,8 +120,8 @@
 
 .playerRow {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: "plate runes base corner";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "runes base corner";
   align-items: center;
   gap: clamp(4px, 1vw, 12px);
   position: relative;
@@ -99,27 +129,8 @@
 }
 
 .playerOpponent .playerRow {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "corner base runes plate";
-}
-
-.plate {
-  grid-area: plate;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  min-height: 56px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "corner base runes";
 }
 
 .zone {
@@ -1575,10 +1586,6 @@
     align-self: center;
   }
 
-  .plate {
-    display: none;
-  }
-
   .playerRow {
     grid-template-columns: 44% minmax(0, 1fr);
     grid-template-areas:
@@ -1843,12 +1850,6 @@
     height: 62px;
   }
 
-  .plate {
-    min-height: 34px;
-    width: 14px;
-    font-size: 7px;
-  }
-
   .player {
     gap: 1px;
   }
@@ -2094,4 +2095,91 @@
 .bfUnitsYou .cardName {
   font-size: 7px;
   line-height: 1.05;
+}
+
+/* ---------- player plates on short desktops and phones (#509) ---------- */
+/* Short desktop: a slimmer plate and smaller nodes keep the opponent's track clear of End Turn. */
+@media (min-width: 900px) and (max-height: 800px) {
+  .table {
+    --plate-h: 32px;
+    --plate-gap: 6px;
+  }
+
+  .scoreTrack {
+    --track-node: 36px;
+  }
+}
+
+/* Portrait: a compact plate shares the track's row, at the outer end of each side. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table {
+    --plate-w: 84px;
+    --plate-h: 28px;
+  }
+
+  .plateSlot {
+    align-self: center;
+    --plate-font: 12px;
+  }
+
+  .plateYou {
+    grid-area: trackYou;
+    justify-self: start;
+  }
+
+  .plateOpponent {
+    grid-area: trackOpp;
+    justify-self: end;
+  }
+
+  .scoreTrackYou,
+  .scoreTrackOpponent {
+    width: auto;
+    margin: 0;
+  }
+
+  .scoreTrackYou {
+    justify-self: end;
+  }
+
+  .scoreTrackOpponent {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 380px) and (min-height: 501px) {
+  .table {
+    --plate-w: 82px;
+  }
+}
+
+/* Landscape phone: both plates go to the right column, the opponent's under its
+   track and yours at the bottom, clear of the chain slot and the hand. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .table {
+    --plate-w: 96px;
+    --plate-h: 22px;
+  }
+
+  .plateSlot {
+    --plate-font: 11px;
+    justify-self: center;
+  }
+
+  .plateYou {
+    grid-area: chain;
+    align-self: end;
+  }
+
+  /* Under the opponent's track (96px tall here), above the chain slot. */
+  .plateOpponent {
+    grid-area: chain;
+    align-self: start;
+    margin-top: 102px;
+  }
+
+  .scoreTrackYou,
+  .scoreTrackOpponent {
+    margin: 0;
+  }
 }

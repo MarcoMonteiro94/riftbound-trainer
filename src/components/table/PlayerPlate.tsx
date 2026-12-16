@@ -1,0 +1,46 @@
+"use client";
+
+import type { PlayerView } from "@/lib/sim/client";
+import { useSeatPlate } from "./player-names";
+import styles from "./player-plate.module.css";
+
+/**
+ * The plate of one seat: the player's or bot's name and, when the match has
+ * one, the clock. The turn player's plate is lit in the side's colour.
+ */
+export function PlayerPlate({
+  player,
+  active,
+  className,
+}: {
+  readonly player: PlayerView;
+  /** It is this seat's turn. */
+  readonly active: boolean;
+  readonly className?: string;
+}) {
+  const plate = useSeatPlate(player.seat);
+  const name = plate?.name ?? player.title;
+  const side = player.isViewer ? "you" : "opponent";
+  return (
+    <div
+      className={`${styles.plate} ${side === "you" ? styles.you : styles.opponent} ${className ?? ""}`}
+      data-testid={`player-plate-${side}`}
+      data-active={active}
+      role="group"
+      aria-label={`${player.isViewer ? "You" : "Opponent"}: ${name}${active ? ", taking the turn" : ""}`}
+    >
+      <span className={styles.name} title={name}>
+        {name}
+      </span>
+      {plate?.clock ? (
+        <span className={styles.clock} data-testid="player-clock">
+          <svg viewBox="0 0 12 12" aria-hidden="true" className={styles.clockIcon}>
+            <circle cx="6" cy="6" r="4.6" />
+            <path d="M6 3.4V6l1.8 1.2" />
+          </svg>
+          <span>{plate.clock}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
