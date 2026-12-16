@@ -99,8 +99,24 @@ test.describe("board decisions and setup overlays (#474)", () => {
         const viewportSize = page.viewportSize()!;
         // Centred on the battlefield row, unless the screen edge holds it in.
         const centred = Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)) <= 2;
-        const atEdge = box.y <= 9 || box.y + box.height >= viewportSize.height - 9;
+        const header = (await page.getByTestId("match-header").boundingBox())!;
+        const top = header.y + header.height;
+        const atEdge = box.y <= top + 9 || box.y + box.height >= viewportSize.height - 9;
         expect(centred || atEdge, `${label}: next to the battlefields`).toBe(true);
+        // Never under the header: its title and Setup stay readable (review, 844x390).
+        expect(box.y, `${label}: below the header`).toBeGreaterThanOrEqual(top - 1);
+        if (scenario === "assign-damage") {
+          // Over the other half of the row: the units that take the damage stay in sight.
+          const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
+          const overlap =
+            Math.max(
+              0,
+              Math.min(box.x + box.width, target.x + target.width) - Math.max(box.x, target.x),
+            ) / target.width;
+          if (viewport.width >= 900 && viewport.height > 500) {
+            expect(overlap, `${label}: covers the target battlefield`).toBeLessThanOrEqual(0.25);
+          }
+        }
       }
     }
   });
@@ -113,6 +129,8 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const sheet = page.getByTestId("decision");
       await expect(sheet).toHaveAttribute("data-layout", "top");
       await expect(sheet).toBeVisible();
+      // The heading says what the effect did, not a generic "Choose 1 object.".
+      await expect(sheet).toContainText("Stacked Deck: top 3 of your Main Deck · choose 1");
       await expectNoPageScroll(page, label);
       await expectInViewport(page, sheet, `${label} sheet`);
       const box = (await sheet.boundingBox())!;
@@ -131,24 +149,36 @@ test.describe("board decisions and setup overlays (#474)", () => {
     }
   });
 
-  test("a Showdown asks for Focus beside the battlefield", async ({ page }) => {
+  test("a Showdown offers Pass Focus once, labelled beside the battlefield on desktop", async ({
+    page,
+  }) => {
     for (const viewport of VIEWPORTS) {
       const label = `${viewport.width}x${viewport.height}`;
+      const phone = viewport.width < 900 || viewport.height <= 500;
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=showdown");
-      const prompt = page.getByTestId("battlefield-prompt");
-      await expect(prompt).toBeVisible();
+      const pass = page.getByRole("button", { name: "Pass Focus" });
+      await expect(pass).toHaveCount(1);
+      await expectInViewport(page, pass, `${label} pass`);
       await expectNoPageScroll(page, label);
-      await expectInViewport(page, prompt, `${label} prompt`);
-      await expect(page.getByTestId("battlefield-action")).toHaveText("Pass Focus");
-      await prompt.getByRole("button", { name: "Hide showdown prompt" }).click();
-      await expect(prompt).toBeHidden();
+      const prompt = page.getByTestId("battlefield-prompt");
+      if (phone) {
+        await expect(prompt).toBeHidden();
+      } else {
+        await expect(prompt).toHaveAttribute("data-anchored", "true");
+        await expect(prompt).toContainText("Focus: You");
+        await expect(prompt.getByRole("button")).toHaveCount(0);
+        await expectInViewport(page, prompt, `${label} prompt`);
+      }
     }
   });
 
-  test("setup: the mulligan shows large cards in a row, then who starts", async ({ page }) => {
+  test("setup: the mulligan shows large cards (2 × 2 on portrait phones), then who starts", async ({
+    page,
+  }) => {
     for (const viewport of VIEWPORTS) {
       const label = `${viewport.width}x${viewport.height}`;
+      const portrait = viewport.width < 900 && viewport.height > 500;
       await page.setViewportSize(viewport);
       await page.goto("/practice?seed=1&vs=hotseat");
       const mulligan = page.getByTestId("mulligan");
@@ -160,7 +190,19 @@ test.describe("board decisions and setup overlays (#474)", () => {
       for (let index = 0; index < 4; index++) {
         const box = (await cards.nth(index).boundingBox())!;
         await expectInViewport(page, cards.nth(index), `${label} card ${index}`);
-        expect(Math.abs(box.y - first.y), `${label}: one row`).toBeLessThanOrEqual(1);
+        const row = portrait ? Math.floor(index / 2) : 0;
+        const sameRow = (await cards.nth(row * 2).boundingBox())!;
+        expect(Math.abs(box.y - sameRow.y), `${label}: card ${index} row`).toBeLessThanOrEqual(1);
+        if (portrait && index >= 2) {
+          expect(box.y, `${label}: second row`).toBeGreaterThan(first.y + first.height - 1);
+        }
+      }
+      if (portrait) {
+        expect(first.width, `${label}: card width`).toBeGreaterThanOrEqual(100);
+      }
+      // The printed card has its name: no caption over the art.
+      for (const name of await mulligan.locator('[data-testid="card-art-frame"] ~ span').all()) {
+        await expect(name).toBeHidden();
       }
       await expectInViewport(page, page.getByRole("button", { name: "Keep hand" }), label);
       await page.getByRole("button", { name: "Keep hand" }).click();

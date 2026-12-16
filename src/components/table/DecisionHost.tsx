@@ -14,6 +14,7 @@ import {
   ASSIGN_COMBAT_DAMAGE,
   type CardDefinitionMap,
   type DecisionValue,
+  type GameState,
   type PendingDecision,
   type Seat,
 } from "@/lib/sim/engine";
@@ -34,6 +35,7 @@ import {
   objectsCounter,
   objectsInstruction,
   objectsProblem,
+  peekInstruction,
   locationLabel,
   modeBounds,
   modeInstruction,
@@ -359,6 +361,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   // #474: cards the table doesn't show (the top of a deck) are laid out large,
   // in a row, in the sheet that drops from the top.
   const offBoard = offBoardOptions(view, decision);
+  const lead = offBoard ? peekLead(view, defs, decision, bounds, seat) : objectsInstruction(bounds);
   return (
     <form
       className={styles.panel}
@@ -370,7 +373,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
       }}
     >
       <div className={offBoard ? styles.peekBar : styles.panel}>
-        <p className={styles.lead}>{objectsInstruction(bounds)}</p>
+        <p className={styles.lead}>{lead}</p>
         {offBoard ? null : <p className={styles.muted}>Tap them on the table or in the list.</p>}
         {offBoard ? (
           <p className={styles.muted} role="status" data-testid="objects-counter">
@@ -425,6 +428,26 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
       <ErrorLine error={error} />
     </form>
   );
+}
+
+/** The peek's heading: the resolving card's name and whose deck was looked at. */
+function peekLead(
+  view: GameState,
+  defs: CardDefinitionMap,
+  decision: PendingDecision,
+  bounds: ReturnType<typeof objectBounds>,
+  seat: Seat,
+): string {
+  const resolving = view.chain.items.find((item) => item.id === view.chain.resolvingItem);
+  const card =
+    resolving?.sourceId === undefined
+      ? undefined
+      : (view.cards as Readonly<Record<string, { defId: string } | undefined>>)[resolving.sourceId];
+  const source = card ? (defs[card.defId]?.name ?? null) : null;
+  const first = decision.options.find((option): option is string => typeof option === "string");
+  const yours =
+    first !== undefined && (view.players[seat].mainDeck as readonly string[]).includes(first);
+  return peekInstruction(bounds, source, yours ? "yours" : "opponent's");
 }
 
 /** A looked-at card's printed art, or its name on a plain face. */

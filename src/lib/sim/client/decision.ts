@@ -284,6 +284,29 @@ export function objectsInstruction({ min, max, options }: ObjectBounds): string 
   return `Choose ${min} to ${objects(max)}.`;
 }
 
+/**
+ * The heading of a choice among cards looked at or revealed from a Main Deck
+ * (#474): what the effect did, in player words. "Stacked Deck: top 3 of your
+ * Main Deck · choose 1"; without a known source, "Top 3 of …".
+ */
+export function peekInstruction(
+  { min, max, options }: ObjectBounds,
+  source: string | null,
+  deck: "yours" | "opponent's",
+): string {
+  const top = `top ${options} of ${deck === "yours" ? "your" : "the opponent's"} Main Deck`;
+  const count =
+    min === max
+      ? `choose ${max}`
+      : min === 0 && max === options
+        ? "choose any"
+        : min === 0
+          ? `choose up to ${max}`
+          : `choose ${min} to ${max}`;
+  const lead = source === null ? top.charAt(0).toUpperCase() + top.slice(1) : `${source}: ${top}`;
+  return `${lead} · ${count}`;
+}
+
 /** The counter: "2 of up to 3 chosen" (or "1 of 2 chosen" when the count is fixed). */
 export function objectsCounter(count: number, { min, max }: ObjectBounds): string {
   return `${count} of ${min === max ? "" : "up to "}${max} chosen`;

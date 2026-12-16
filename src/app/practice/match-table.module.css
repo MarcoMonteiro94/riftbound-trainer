@@ -683,6 +683,21 @@
   overflow: hidden;
 }
 
+/* Mulligan and ready: the board behind is context, not content; dim it far
+   enough that its labels and the hand under the overlay stop reading. */
+.lifecycleLayer:has(> [data-testid="mulligan"], > [data-testid="ready-to-start"]) {
+  background: color-mix(in srgb, var(--color-bg) 93%, transparent);
+}
+
+/* Portrait phones: the bot status floats under the header; start the setup
+   overlay below it instead of under it. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table:has([data-testid="bot-status"])
+    .lifecycleLayer:has(> [data-testid="mulligan"], > [data-testid="ready-to-start"]) {
+    padding-top: 84px;
+  }
+}
+
 .lifecycleLayer:has([data-testid="game-result"]) {
   background: var(--color-bg);
 }
@@ -1462,6 +1477,25 @@
   transform: translate(-50%, -50%);
 }
 
+/* During a Showdown the prompt keeps off the contested battlefield: it sits
+   over the other half of the row, held inside the viewport. */
+.sheet[data-layout="prompt"][data-anchored][data-side]:not([data-collapsed]) {
+  --prompt-half: calc(min(380px, 100vw - 16px) / 2 + 8px);
+  left: clamp(
+    var(--prompt-half),
+    calc(var(--bf-row-left) + var(--bf-row-width) / 4),
+    calc(100vw - var(--prompt-half))
+  );
+}
+
+.sheet[data-layout="prompt"][data-anchored][data-side="right"]:not([data-collapsed]) {
+  left: clamp(
+    var(--prompt-half),
+    calc(var(--bf-row-left) + var(--bf-row-width) * 3 / 4),
+    calc(100vw - var(--prompt-half))
+  );
+}
+
 /* The rail is a stacking context on desktop: lift it while it holds a
    decision placed over the table, so the table's cards stay underneath. */
 .panel:has(> .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed])),
@@ -1515,10 +1549,17 @@
     height: 62dvh;
     padding: 4px var(--space-3) var(--space-2);
   }
+  /* Landscape phones: the prompt starts under the header, so its title and
+     Minimize stay in sight, and keeps to the room below it. */
   .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+    top: calc(var(--header-height, 51px) + 4px);
     width: min(420px, calc(100vw - 16px));
-    max-height: calc(100dvh - 8px);
+    max-height: calc(100dvh - var(--header-height, 51px) - 8px);
     padding: var(--space-1) var(--space-2) var(--space-2);
+    transform: translateX(-50%);
+  }
+  .sheet[data-layout="prompt"][data-anchored][data-side]:not([data-collapsed]) {
+    --prompt-half: calc(min(420px, 100vw - 16px) / 2 + 8px);
   }
 }
 

@@ -658,6 +658,40 @@
   }
 }
 
+/* The printed card already carries its name and cost: the table's overlays
+   (cost chip, name strip, might) only come back when the art is missing. */
+.setup [role="img"]:has(> [data-testid="card-art-frame"]) > span[aria-hidden="true"] {
+  display: none;
+}
+
+/* The instruction line sits over the dimmed board: give it its own ground. */
+.setupCenter > .muted {
+  margin: 0;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-deep);
+  color: var(--color-text-muted);
+}
+
+/* Portrait phones: the hand goes 2 × 2 so the cards fill the height instead
+   of shrinking to a row of four; the opponent's backs become a small strip. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .setup {
+    --mull-gap: 12px;
+    --mull-w: min(200px, calc((100cqw - var(--mull-gap) - 72px) / 2), calc((100cqh - 250px) / 3.3));
+    --back-w: calc(var(--mull-w) * 0.35);
+  }
+  .setup .hand {
+    display: grid;
+    grid-template-columns: repeat(2, var(--mull-w));
+    gap: var(--mull-gap);
+  }
+  .setupCenter > .muted {
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .setup .card {
     transition: none;

@@ -500,6 +500,17 @@
   }
 }
 
+/* Landscape phones: the action sits in a 44px column at the right edge, so a
+   two-word label ("Pass Focus", "End Turn") breaks onto two short lines. */
+@media (max-height: 500px) {
+  .action {
+    padding: 2px;
+    font-size: 11px;
+    line-height: 1.15;
+    letter-spacing: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .action {
     transition: none;

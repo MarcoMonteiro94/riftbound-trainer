@@ -455,9 +455,10 @@
   text-align: center;
 }
 
+/* On the bottom edge: the printed cost and name sit at the top of the card. */
 .peekTag {
   position: absolute;
-  top: 6px;
+  bottom: 4px;
   left: 50%;
   padding: 2px 8px;
   border-radius: 999px;
@@ -468,6 +469,16 @@
   text-transform: uppercase;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+
+@media (max-width: 899.98px), (max-height: 500px) {
+  .peekTag {
+    bottom: 2px;
+    padding: 0 5px;
+    font-size: 9px;
+    line-height: 14px;
+    letter-spacing: 0.04em;
+  }
 }
 
 .peekCard[aria-pressed="true"] .peekTag {

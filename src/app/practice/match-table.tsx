@@ -811,6 +811,19 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
     decision !== null && decision.seat === seat ? decisionLayout(view, decision) : null;
   const bfRow = useAnchorRect(layout === null ? null : '[data-area="battlefields"]', decision?.id);
   const field = useAnchorRect(layout === "top" ? '[data-area="field"]' : null, decision?.id);
+  // A prompt during a Showdown (combat damage, a reaction's choice) keeps the
+  // contested battlefield in sight: it sits over the other half of the row.
+  const contested = layout === "prompt" ? (view.showdown?.battlefield ?? null) : null;
+  const target = useAnchorRect(
+    contested === null ? null : `[data-battlefield-id="${contested}"]`,
+    decision?.id,
+  );
+  const side =
+    bfRow === null || target === null
+      ? undefined
+      : target.left + target.width / 2 >= bfRow.left + bfRow.width / 2
+        ? "left"
+        : "right";
   const sheetOpen = mobile && decision !== null && decision.seat === seat;
   const [collapsedId, setCollapsedId] = useState<string | null>(null);
   const decisionId = decision?.id;
@@ -916,6 +929,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-collapsed={collapsed ? "true" : undefined}
       data-layout={layout ?? undefined}
       data-anchored={bfRow !== null ? "true" : undefined}
+      data-side={side}
       style={
         bfRow !== null
           ? {
