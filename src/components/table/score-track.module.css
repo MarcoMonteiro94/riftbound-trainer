@@ -1,0 +1,184 @@
+/* Score track (spec §4, rule 11): 0..Victory Score nodes in the table margin.
+   Desktop and landscape: a two-column zig-zag; portrait phone: one row.
+   The node size (--track-node) and the grid placement come from the table. */
+
+.track {
+  --n: var(--track-node, 43px);
+  --track-line: color-mix(in srgb, var(--color-border-hover) 70%, transparent);
+  position: relative;
+  flex: none;
+  width: calc(var(--zig-w) * var(--n));
+  height: calc(var(--zig-h) * var(--n));
+  box-sizing: content-box;
+  padding: calc(var(--n) * 0.12);
+}
+
+.you {
+  --track-accent: var(--color-domain-calm);
+}
+
+.opponent {
+  --track-accent: var(--color-primary);
+}
+
+.line {
+  position: absolute;
+  inset: calc(var(--n) * 0.12);
+  width: calc(var(--zig-w) * var(--n));
+  height: calc(var(--zig-h) * var(--n));
+  overflow: visible;
+  pointer-events: none;
+}
+
+.line[data-shape="row"] {
+  display: none;
+}
+
+.lineRest,
+.lineReached {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: butt;
+}
+
+.lineRest {
+  stroke: var(--track-line);
+  stroke-width: 0.05;
+  stroke-dasharray: 0.08 0.06;
+}
+
+.lineReached {
+  stroke: var(--track-accent);
+  stroke-width: 0.1;
+  transition: stroke-dasharray var(--dur-moment) var(--ease);
+}
+
+.nodes {
+  position: absolute;
+  inset: calc(var(--n) * 0.12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.node {
+  position: absolute;
+  left: calc(var(--zx) * var(--n));
+  top: calc(var(--zy) * var(--n));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--n);
+  height: var(--n);
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-deep);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: max(8px, calc(var(--n) * 0.36));
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.node[data-state="past"] {
+  border-color: var(--track-accent);
+  background: color-mix(in srgb, var(--track-accent) 22%, var(--color-bg-deep));
+  color: var(--color-text);
+}
+
+.node[data-state="now"] {
+  z-index: 1;
+  transform: scale(1.24);
+  border: 2px solid var(--track-accent);
+  background: var(--track-accent);
+  color: var(--color-bg-deep);
+  font-weight: 800;
+  box-shadow:
+    0 0 0 2px var(--color-bg-deep),
+    0 0 0 3px color-mix(in srgb, var(--track-accent) 60%, transparent);
+}
+
+/* Light theme: the teal is too light for light ink. */
+:global([data-theme="light"]) .you .node[data-state="now"] {
+  color: var(--color-text);
+}
+
+.value {
+  position: relative;
+}
+
+/* A short ring when the score lands on a node. */
+.pulse {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--track-accent);
+  opacity: 0;
+  animation: scorePulse var(--dur-moment) var(--ease);
+  pointer-events: none;
+}
+
+@keyframes scorePulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+/* Portrait phone: one row of nodes between the band and the battlefields. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .track {
+    width: calc(var(--row-w) * var(--n));
+    height: var(--n);
+    padding: 0;
+  }
+
+  .line,
+  .nodes {
+    inset: 0;
+  }
+
+  .line {
+    width: calc(var(--row-w) * var(--n));
+    height: var(--n);
+  }
+
+  .line[data-shape="zigzag"] {
+    display: none;
+  }
+
+  .line[data-shape="row"] {
+    display: block;
+  }
+
+  .node {
+    left: calc(var(--rx) * var(--n));
+    top: 0;
+  }
+
+  .node[data-state="now"] {
+    transform: scale(1.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lineReached,
+  .node {
+    transition: none;
+  }
+
+  .pulse {
+    display: none;
+  }
+}

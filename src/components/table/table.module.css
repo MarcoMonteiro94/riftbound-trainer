@@ -51,18 +51,10 @@
   container-type: size;
 }
 
-/* ---------- score tracks ---------- */
+/* ---------- score tracks (placement; the track itself is score-track.module.css) ---------- */
 .scoreTrack {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: calc(var(--track-node) * 2 + var(--track-gap));
-  max-width: 100%;
   --track-node: 43px;
-  --track-gap: 10px;
+  z-index: 4;
   justify-self: center;
   pointer-events: none;
 }
@@ -70,76 +62,11 @@
 .scoreTrackYou {
   grid-area: trackYou;
   align-self: end;
-  --track-accent: var(--color-domain-calm);
 }
 
 .scoreTrackOpponent {
   grid-area: trackOpp;
   align-self: start;
-  --track-accent: var(--color-primary);
-}
-
-.trackLabel {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.trackNodes {
-  display: grid;
-  grid-template-columns: repeat(2, var(--track-node));
-  justify-content: center;
-  gap: var(--track-gap) 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trackNode {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--track-node);
-  height: var(--track-node);
-  box-sizing: border-box;
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-bg) 65%, transparent);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.trackNodes > .trackNode:nth-child(even) {
-  grid-column: 2;
-}
-
-.trackNodes > .trackNode:nth-child(odd) {
-  grid-column: 1;
-}
-
-.trackNodePast {
-  border-color: color-mix(in srgb, var(--track-accent) 65%, var(--color-border-hover));
-  color: var(--track-accent);
-  background: color-mix(in srgb, var(--track-accent) 16%, var(--color-bg));
-}
-
-:global([data-theme="light"]) .scoreTrackYou .trackNodeNow {
-  color: var(--color-text);
-}
-
-.trackNodeNow {
-  transform: scale(1.18);
-  border: 2px solid var(--track-accent);
-  background: var(--track-accent);
-  color: var(--color-bg-deep);
-  font-weight: 700;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--track-accent) 24%, transparent);
 }
 
 /* ---------- player bands ---------- */
@@ -1584,7 +1511,6 @@
 
   .scoreTrack {
     --track-node: 41px;
-    --track-gap: 8px;
   }
 }
 
@@ -1597,7 +1523,6 @@
 
   .scoreTrack {
     --track-node: 36px;
-    --track-gap: 6px;
   }
 
   .areaRunes {
@@ -1637,14 +1562,7 @@
   }
 
   .scoreTrack {
-    position: static;
-    flex-direction: row;
-    width: 100%;
-    height: 30px;
-    transform: none;
     --track-node: 29px;
-    --track-gap: 3px;
-    pointer-events: auto;
   }
 
   .scoreTrackYou {
@@ -1655,32 +1573,6 @@
   .scoreTrackOpponent {
     grid-area: trackOpp;
     align-self: center;
-  }
-
-  .trackLabel {
-    display: none;
-  }
-
-  .trackNodes {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: 100%;
-  }
-
-  .trackNodes > .trackNode:nth-child(odd),
-  .trackNodes > .trackNode:nth-child(even) {
-    grid-column: auto;
-  }
-
-  .scoreTrackYou .trackNodes {
-    flex-direction: row-reverse;
-  }
-
-  .trackNodeNow {
-    transform: scale(1.1);
   }
 
   .plate {
@@ -1864,12 +1756,6 @@
 
   .scoreTrack {
     --track-node: 29px;
-    --track-gap: 3px;
-    height: 28px;
-  }
-
-  .trackNodes {
-    gap: 3px;
   }
 }
 
@@ -1923,7 +1809,7 @@
     --bf-unit-h: min(var(--placed-card-height), calc(var(--bf-h) - 14px));
     --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
     --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
-    grid-template-columns: 32px minmax(0, 1fr) 166px;
+    grid-template-columns: 38px minmax(0, 1fr) 166px;
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "trackYou opp chain"
@@ -1935,9 +1821,7 @@
   }
 
   .scoreTrack {
-    --track-node: 15px;
-    --track-gap: 2px;
-    width: calc(15px * 2 + 2px);
+    --track-node: 14px;
   }
 
   .scoreTrackYou {
@@ -1957,20 +1841,6 @@
     justify-self: center;
     width: 132px;
     height: 62px;
-  }
-
-  .trackLabel,
-  .trackNode {
-    font-size: 7px;
-  }
-
-  .trackNodes {
-    gap: 2px 1px;
-  }
-
-  .trackNodeNow {
-    transform: scale(1.15);
-    box-shadow: none;
   }
 
   .plate {
