@@ -32,6 +32,7 @@ import { PlayContext } from "./play-interaction";
 import { CardDetail } from "./help/CardDetail";
 import { unplayableNextStep } from "./help/unplayable-help";
 import { MoveContext, type MoveInteraction } from "./move-interaction";
+import { TargetProvider } from "./targeting";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import styles from "./play.module.css";
@@ -95,6 +96,12 @@ export function PlayTable({
     payWith?: readonly RuneActivation[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Card whose play opened the target choice (the projection hides the resume data).
+  const [targetSource, setTargetSource] = useState<{
+    decisionId: string;
+    cardId: string;
+    name: string;
+  } | null>(null);
   // Altura da mão fixa no celular: a barra de ação senta-se por cima dela (#272).
   useEffect(() => {
     const root = rootRef.current;
@@ -188,6 +195,34 @@ export function PlayTable({
     setSelection(null);
     setDetail(null);
   };
+  const pendingDecision = view.pendingDecision;
+  const targetMode =
+    targetSource !== null &&
+    pendingDecision !== null &&
+    pendingDecision.id === targetSource.decisionId &&
+    pendingDecision.seat === me &&
+    pendingDecision.kind === "chooseObjects"
+      ? {
+          decisionId: pendingDecision.id,
+          sourceName: targetSource.name,
+          eligible: new Set(
+            pendingDecision.options.filter(
+              (option): option is string => typeof option === "string",
+            ),
+          ),
+          cancel: () => cancelTarget(),
+        }
+      : null;
+  function cancelTarget() {
+    const undone = controller.undo();
+    setTargetSource(null);
+    setSelection(null);
+    if (!undone) {
+      setError("Can't cancel the target choice.");
+      return;
+    }
+    setError(null);
+  }
   const canPlayAt = (location: PlayLocation) =>
     selected !== null && playIntentFor(intents, cardInstanceId(selected), location) !== undefined;
   const payment = (state: GameState, id: string) => {
@@ -257,7 +292,8 @@ export function PlayTable({
       setError("The chosen runes don't cover the cost.");
       return;
     }
-    const intent = playIntentFor(controller.legalIntents(me), cardInstanceId(selected), location);
+    const cardId = cardInstanceId(selected);
+    const intent = playIntentFor(controller.legalIntents(me), cardId, location);
     // The engine's own payment when auto-pay finds none (it should not happen).
     const payWith = intent
       ? chosen
@@ -270,9 +306,54 @@ export function PlayTable({
       return;
     }
     const result = dispatch({ ...intent, payWith });
-    const name = defs[current.cards[cardInstanceId(selected)]?.defId ?? ""]?.name ?? "the card";
+    const name = defs[current.cards[cardId]?.defId ?? ""]?.name ?? "the card";
     setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
+    if (result.ok) {
+      const pending = controller.getView(me).pendingDecision;
+      if (
+        pending !== null &&
+        pending.seat === me &&
+        pending.kind === "chooseObjects" &&
+        pending.id !== pendingDecision?.id
+      ) {
+        setTargetSource({ decisionId: pending.id, cardId, name });
+      }
+    }
     cancel();
+  };
+  const autoPayCard = (id: string) => {
+    setError(null);
+    setDetail(null);
+    cancelMove();
+    const cardId = cardInstanceId(id);
+    const current = controller.getView(me);
+    const intents = controller.legalIntents(me);
+    const name = defs[current.cards[cardId]?.defId ?? ""]?.name ?? "the card";
+    let intent = playIntentFor(intents, cardId);
+    if (!intent) {
+      const locations = legalLocationsFor(intents, cardId);
+      if (locations.length === 1) intent = playIntentFor(intents, cardId, locations[0]);
+    }
+    if (!intent) {
+      // More than one destination (or no play): let the player pick on the board.
+      setSelection({ id, view });
+      return;
+    }
+    const payWith = payment(current, id) ?? intent.payWith ?? [];
+    const result = dispatch({ ...intent, payWith });
+    setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
+    if (result.ok) {
+      const pending = controller.getView(me).pendingDecision;
+      if (
+        pending !== null &&
+        pending.seat === me &&
+        pending.kind === "chooseObjects" &&
+        pending.id !== pendingDecision?.id
+      ) {
+        setTargetSource({ decisionId: pending.id, cardId, name });
+      }
+    }
+    setSelection(null);
   };
   const reason = (id: string): string | null => {
     if (playable.has(id)) return null;
@@ -364,6 +445,7 @@ export function PlayTable({
         cancel,
         canPlayAt,
         play,
+        autoPay: autoPayCard,
       }}
     >
       <RuneContext.Provider value={runeInteraction}>
@@ -372,13 +454,40 @@ export function PlayTable({
             ref={rootRef}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
+                if (targetMode !== null) {
+                  cancelTarget();
+                  return;
+                }
                 setError(null);
                 cancel();
                 cancelMove();
               }
             }}
           >
-            <Table table={table} turnAction={turnAction} />
+            <TargetProvider value={targetMode}>
+              <Table table={table} turnAction={turnAction} />
+            </TargetProvider>
+            {targetMode !== null ? (
+              <div className={styles.targetToast} role="status" data-testid="target-toast">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="1" />
+                  <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+                </svg>
+                <p>Choose target from {targetMode.sourceName}</p>
+                <button type="button" onClick={targetMode.cancel}>
+                  Cancel
+                </button>
+              </div>
+            ) : null}
             {selected || group.length > 0 || error ? (
               <div
                 className={styles.actionBar}

@@ -106,6 +106,10 @@ async function boardMetrics(page: Page) {
         node = node.parentElement;
       }
       if (hidden) continue;
+      // #473: on desktop the hand fan deliberately bleeds ~20% past the bottom
+      // edge; it is still checked horizontally and never scrolls the page.
+      if (el.closest('[data-area="hand"]') && window.innerWidth >= 900 && window.innerHeight > 500)
+        continue;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 1 || rect.height <= 1) continue;
       if (

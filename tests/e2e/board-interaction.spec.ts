@@ -1,0 +1,227 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// #473: hand fan of 11 cards without scrolling, hover rise + large preview,
+// contextual auto-pay and chain target, target mode toast/outline/curved arrow.
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/_next/image*", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+  );
+});
+
+const TABLE = '[data-testid="match-table"]';
+
+async function noPageScroll(page: Page) {
+  const metrics = await page.evaluate(() => ({
+    sh: document.scrollingElement!.scrollHeight,
+    sw: document.scrollingElement!.scrollWidth,
+    ih: window.innerHeight,
+    iw: window.innerWidth,
+  }));
+  expect(metrics.sh, "vertical page scroll").toBeLessThanOrEqual(metrics.ih);
+  expect(metrics.sw, "horizontal page scroll").toBeLessThanOrEqual(metrics.iw);
+}
+
+test("hand fan: 11 cards arc, overlap near 45% and never scroll in the 5 reference viewports", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewport pass");
+  test.setTimeout(120_000);
+  const viewports = [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+    { width: 360, height: 740 },
+    { width: 844, height: 390 },
+  ];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto("/practice?scenario=large-hand");
+    await expect(page.locator(TABLE)).toBeVisible();
+    const hand = page.locator('[data-area="hand"]');
+    const cards = hand.locator("ul > li");
+    await expect(cards).toHaveCount(11);
+    await noPageScroll(page);
+    const metrics = await page.evaluate(() => {
+      const hand = document.querySelector<HTMLElement>('[data-area="hand"]')!;
+      const list = hand.querySelector<HTMLElement>("ul")!;
+      const slots = [...list.children].map((el) => {
+        const box = el.getBoundingClientRect();
+        return {
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          bottom: box.bottom,
+          angle: Number(el.getAttribute("data-fan-angle")),
+          transform: getComputedStyle(el).transform,
+        };
+      });
+      return {
+        listScroll: list.scrollWidth,
+        listWidth: list.clientWidth,
+        slots,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      };
+    });
+    const label = `${viewport.width}x${viewport.height}`;
+    expect(metrics.listScroll, `${label}: hand scrolls`).toBeLessThanOrEqual(metrics.listWidth + 1);
+    const first = metrics.slots[0]!;
+    const last = metrics.slots.at(-1)!;
+    expect(first.angle, `${label}: left edge rotated`).toBeLessThan(0);
+    expect(last.angle, `${label}: right edge rotated`).toBeGreaterThan(0);
+    expect(first.transform, `${label}: fan transform applied`).not.toBe("none");
+    expect(first.x, `${label}: first card in viewport`).toBeGreaterThanOrEqual(-1);
+    expect(last.x + last.width, `${label}: last card in viewport`).toBeLessThanOrEqual(
+      metrics.viewport.width + 1,
+    );
+    const step = metrics.slots[1]!.x - metrics.slots[0]!.x;
+    const ratio = step / first.width;
+    const landscapePhone = viewport.height <= 500 && viewport.width >= 640;
+    if (landscapePhone) {
+      expect(ratio, `${label}: landscape keeps cards unoverlapped`).toBeGreaterThanOrEqual(0.9);
+    } else {
+      expect(ratio, `${label}: 11-card step near 45%`).toBeGreaterThanOrEqual(0.38);
+      expect(ratio, `${label}: 11-card step near 45%`).toBeLessThanOrEqual(0.6);
+    }
+    const centerCard = metrics.slots[5]!;
+    if (viewport.width >= 900 && viewport.height > 500) {
+      const bleed = centerCard.bottom - viewport.height;
+      expect(bleed, `${label}: desktop hand bleeds ~20%`).toBeGreaterThanOrEqual(
+        centerCard.height * 0.15,
+      );
+      expect(bleed, `${label}: desktop hand bleeds ~20%`).toBeLessThanOrEqual(
+        centerCard.height * 0.26,
+      );
+    } else {
+      expect(centerCard.bottom, `${label}: phone hand stays on screen`).toBeLessThanOrEqual(
+        viewport.height + 1,
+      );
+    }
+  }
+});
+
+test("table preview centers over the field", async ({ page, isMobile }) => {
+  test.skip(isMobile, "hover placement is desktop");
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const field = (await page.locator('[data-area="field"]').boundingBox())!;
+  const unit = page.locator('[data-area="battlefield"] [class*="bfUnits"] [role="img"]').first();
+  await unit.hover();
+  const preview = page.getByTestId("card-preview");
+  await expect(preview).toBeVisible();
+  const box = (await preview.boundingBox())!;
+  const centerX = box.x + box.width / 2;
+  expect(Math.abs(centerX - (field.x + field.width / 2))).toBeLessThan(30);
+  await page.mouse.move(2, 2);
+});
+
+test("desktop: hand cards rise 12px on hover, open the preview by the hand and show auto pay", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "hover and auto-pay chip are desktop");
+  await page.goto("/practice?scenario=large-hand");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const hand = page.locator('[data-area="hand"]');
+  const center = hand.locator("ul > li").last().locator('[role="img"]');
+  const before = (await center.boundingBox())!;
+  // Move onto the visible upper part of the card without Playwright scrolling
+  // the hidden board container (the desktop fan bleeds past the bottom edge).
+  await page.mouse.move(before.x + before.width / 2, before.y + 24);
+  await page.waitForTimeout(400);
+  const after = (await center.boundingBox())!;
+  expect(after.y, "card rises 12px").toBeGreaterThanOrEqual(before.y - 14);
+  expect(after.y, "card rises 12px").toBeLessThanOrEqual(before.y - 10);
+  const preview = page.getByTestId("card-preview");
+  await expect(preview).toBeVisible();
+  const box = (await preview.boundingBox())!;
+  const field = (await page.locator('[data-area="field"]').boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(240);
+  expect(box.width).toBeLessThanOrEqual(320);
+  expect(box.x, "hand preview sits by the right of the field").toBeGreaterThan(
+    field.x + field.width * 0.5,
+  );
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+});
+
+test("desktop: auto pay chip plays a card with a single legal location", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "auto-pay chip is checked in the desktop layout");
+  await page.goto("/practice?scenario=main-three-runes");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const playable = page.getByRole("button", { name: /^Select a-unit-2/ }).first();
+  await playable.hover();
+  const chip = page.getByRole("button", { name: "Auto pay for a-unit-2" });
+  await expect(chip).toHaveCSS("opacity", "1");
+  await chip.click();
+  const base = page.getByRole("region", { name: "Your Base" });
+  await expect(base.getByRole("img", { name: /^a-unit-2/ })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: /: Runes$/ }).last()).toContainText(
+    "1 ready · 2 exhausted",
+  );
+});
+
+test("target mode: toast with Cancel, cyan legal targets, then a chosen target keeps the curved arrow on the chain", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const hand = page.locator('[data-area="hand"]');
+  const playIncinerate = async () => {
+    await page.getByRole("button", { name: /^Select Incinerate/ }).click();
+    await page.getByRole("button", { name: "Confirm play" }).click();
+  };
+  await playIncinerate();
+  const toast = page.getByTestId("target-toast");
+  await expect(toast).toBeVisible();
+  await expect(toast).toContainText("Choose target from Incinerate");
+  await expect(toast.getByRole("button", { name: "Cancel" })).toBeVisible();
+  const eligible = page.locator('[data-pick="eligible"]');
+  await expect(eligible).toHaveCount(2);
+  for (const index of [0, 1]) {
+    await expect(eligible.nth(index)).toHaveAttribute("data-target", "target");
+    const outline = await eligible.nth(index).evaluate((el) => getComputedStyle(el).outlineColor);
+    expect(outline).not.toBe("rgb(214, 164, 70)");
+  }
+  const illegal = page.locator('[data-card-id][data-target="illegal"]').first();
+  await expect(illegal).toHaveCSS("opacity", "0.45");
+
+  // Cancel rolls the play back: the card stays in hand and nothing is on the chain.
+  await toast.getByRole("button", { name: "Cancel" }).click();
+  await expect(toast).toHaveCount(0);
+  await expect(hand.getByRole("img", { name: /Incinerate/ })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Chain", exact: true })).toContainText(
+    "Nothing on the chain.",
+  );
+
+  // Play again, choose a legal target and confirm.
+  await playIncinerate();
+  await expect(page.locator('[data-pick="eligible"]')).toHaveCount(2);
+  await page.locator('[data-pick="eligible"]').first().click();
+  const chosen = page.locator('[data-pick="chosen"]');
+  await expect(chosen).toHaveCount(1);
+  await expect(chosen).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(page.locator('[data-testid="target-toast"]')).toHaveCount(0);
+  const chain = page.getByRole("region", { name: "Chain", exact: true });
+  await expect(chain).toContainText("Incinerate");
+  const arrow = page.getByTestId("target-arrow");
+  await expect(arrow).toBeVisible();
+  const arrowBox = (await arrow.boundingBox())!;
+  expect(arrowBox.width).toBeGreaterThan(100);
+  expect(arrowBox.height).toBeGreaterThan(50);
+  const toggle = page.getByRole("button", { name: /Show target arrow for Incinerate/ });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(arrow).toHaveCount(0);
+  await toggle.click();
+  await expect(arrow).toBeVisible();
+});

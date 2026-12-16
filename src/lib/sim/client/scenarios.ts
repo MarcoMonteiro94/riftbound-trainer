@@ -380,6 +380,7 @@ export const SCENARIO_IDS = [
   "restricted-pool",
   "incinerate",
   "irelia-discount",
+  "large-hand",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -808,6 +809,20 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: DECK_DEFS,
     viewer: "p2",
     intents: [...KEEP_BOTH_AND_START, { type: "endTurn", seat: "p1" }],
+  },
+  "large-hand": {
+    description:
+      "Turn 13: p1 has 11 cards in hand (large fan without scrolling, §5) and nothing on the board.",
+    config: duelConfig(SEED),
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      ...Array.from({ length: 12 }, (_, index) => ({
+        type: "endTurn" as const,
+        seat: index % 2 === 0 ? ("p1" as const) : ("p2" as const),
+      })),
+    ],
   },
   "irelia-discount": {
     description:

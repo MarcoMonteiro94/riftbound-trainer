@@ -60,6 +60,8 @@
   --color-danger: #e0604a;
   --color-danger-bg: #e0604a24;
   --color-danger-text: #f29a88;
+  /* target mode: legal targets and the curved target arrow */
+  --color-target: #87e7ff;
   /* game domains (semantic, never the brand) */
   --color-domain-fury: #e05a41;
   --color-domain-calm: #45bfae;
@@ -110,6 +112,7 @@
   --color-danger: #c2413a;
   --color-danger-bg: #c2413a14;
   --color-danger-text: #9e322c;
+  --color-target: #0b6d86;
   --shadow: 0 6px 18px #1d272c1f;
   --shadow-strong: 0 18px 48px #1d272c33;
 }

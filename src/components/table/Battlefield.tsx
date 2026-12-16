@@ -35,7 +35,7 @@ export function Battlefield({
       rulesText: printed?.rulesText ?? [],
       landscape: true,
     },
-    { clickToOpen: true },
+    { clickToOpen: true, placement: "center" },
   );
   return (
     <section
@@ -44,6 +44,7 @@ export function Battlefield({
       data-status={status}
       data-feedback={feedback?.kind}
       data-area="battlefield"
+      data-card-id={battlefield.id}
       {...highlight}
     >
       <PlayDestination

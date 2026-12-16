@@ -35,10 +35,13 @@ const CLOSE_GUARD_MS = 350;
 /** Moving more than this (px) is a scroll or a drag, not a press. */
 const MOVE_TOLERANCE = 10;
 
+export type PreviewPlacement = "auto" | "center" | "hand";
+
 interface Open {
   readonly mode: "hover" | "touch" | "dialog";
   readonly rect: DOMRect;
   readonly trigger: HTMLElement | null;
+  readonly placement: PreviewPlacement;
 }
 
 const FOCUSABLE =
@@ -65,6 +68,8 @@ export interface CardPreviewOptions {
   readonly notice?: string | null;
   /** Hover opens the floating panel (default true; off for an explicit "View card" button). */
   readonly hover?: boolean;
+  /** Where the hover panel floats: beside the trigger, over the field center or by the hand. */
+  readonly placement?: PreviewPlacement;
 }
 
 /**
@@ -96,17 +101,28 @@ export function useCardPreview(
   }, [clear]);
 
   useEffect(() => clear, [clear]);
+  const placement = options.placement ?? "auto";
   const arm = (mode: Open["mode"], target: HTMLElement, ms: number) => {
     clear();
     timer.current = setTimeout(() => {
       timer.current = null;
       if (mode === "touch") swallowClick.current = true;
-      setOpen({ mode, rect: target.getBoundingClientRect(), trigger: target });
+      setOpen({
+        mode,
+        rect: target.getBoundingClientRect(),
+        trigger: target,
+        placement,
+      });
     }, ms);
   };
   const openDialog = (target: HTMLElement) => {
     clear();
-    setOpen({ mode: "dialog", rect: target.getBoundingClientRect(), trigger: target });
+    setOpen({
+      mode: "dialog",
+      rect: target.getBoundingClientRect(),
+      trigger: target,
+      placement,
+    });
   };
 
   const bind: CardPreviewBind = {
@@ -197,10 +213,37 @@ function PreviewLayer({
     if (modal || frame.current === null) return;
     const element = frame.current;
     const fit = () => {
+      const box = element.getBoundingClientRect();
+      if (open.placement !== "auto") {
+        const field = document
+          .querySelector<HTMLElement>('[data-area="field"]')
+          ?.getBoundingClientRect();
+        if (field) {
+          let left: number;
+          let top: number;
+          if (open.placement === "center") {
+            left = field.left + (field.width - box.width) / 2;
+            top = field.top + (field.height - box.height) / 2;
+          } else {
+            // Beside the hand, anchored to the right edge of the field.
+            left = field.right - box.width - 16;
+            top = open.rect.top + open.rect.height / 2 - box.height / 2;
+          }
+          element.style.left = `${Math.max(
+            MARGIN,
+            Math.min(left, window.innerWidth - box.width - MARGIN),
+          )}px`;
+          element.style.top = `${Math.max(
+            MARGIN,
+            Math.min(top, window.innerHeight - box.height - MARGIN),
+          )}px`;
+          return;
+        }
+      }
       const desiredTop = open.rect.top + open.rect.height / 2 - 160;
       element.style.top = `${Math.max(
         MARGIN,
-        Math.min(desiredTop, window.innerHeight - element.getBoundingClientRect().height - MARGIN),
+        Math.min(desiredTop, window.innerHeight - box.height - MARGIN),
       )}px`;
     };
     fit();
@@ -269,7 +312,7 @@ function PreviewLayer({
       data-testid="card-preview"
       data-mode={open.mode}
       aria-hidden={modal ? undefined : true}
-      style={modal ? undefined : placement(open.rect)}
+      style={modal ? undefined : placementStyle(open.rect, open.placement)}
     >
       <CardImage
         src={card.imageUrl}
@@ -344,7 +387,8 @@ function PreviewLayer({
 }
 
 /** Beside the card, on the side with more room, kept inside the viewport. */
-function placement(rect: DOMRect): React.CSSProperties {
+function placementStyle(rect: DOMRect, placement: PreviewPlacement): React.CSSProperties {
+  if (placement !== "auto") return {};
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const rightRoom = vw - rect.right - GAP - MARGIN;

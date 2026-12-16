@@ -1280,8 +1280,13 @@
     padding: 0;
     border: 1px solid color-mix(in srgb, var(--color-border-hover) 55%, transparent);
     border-radius: 12px;
-    overflow: hidden;
+    overflow: visible;
     background: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  }
+
+  /* The hand bleeds about 20% past the bottom edge on desktop (§5). */
+  .table [data-area="you"] [data-area="hand"] {
+    margin-bottom: calc(var(--hand-card-height) * -0.3);
   }
 
   .panel {

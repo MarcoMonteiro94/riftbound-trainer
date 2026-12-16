@@ -555,8 +555,10 @@
 
 /* ---------- hand fan ---------- */
 .handZone {
+  --fan-angle-scale: 1;
+  --fan-drop-scale: 1;
   min-width: 0;
-  padding: 0 4px;
+  padding: 6px 4px 2px;
   background: transparent;
   border: 0;
   --thand-w: var(--hand-card-width);
@@ -636,6 +638,31 @@
   box-sizing: border-box;
   padding: 0;
   min-width: 0;
+}
+
+/* The hand fan caps its spread at 5.5 cards: 11 cards bottom out near a 45%
+   step instead of stretching or scrolling (§5, rule 12). The inline padding
+   absorbs the rotated corners so the fan never reports a horizontal overflow. */
+.handZone .fan {
+  width: min(100%, calc(var(--thand-w) * 5.5 + 32px));
+  margin-inline: auto;
+  padding-inline: 16px;
+  box-sizing: border-box;
+}
+
+.fan > .cardSlot {
+  transform: translateY(calc(var(--fan-drop, 0px) * var(--fan-drop-scale, 1)))
+    rotate(calc(var(--fan-angle, 0deg) * var(--fan-angle-scale, 1)));
+  transform-origin: center bottom;
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .handZone .fan > .cardSlot:hover,
+  .handZone .fan > .cardSlot:focus-within {
+    transform: translateY(calc(var(--fan-drop, 0px) * var(--fan-drop-scale, 1) - 12px))
+      rotate(calc(var(--fan-angle, 0deg) * var(--fan-angle-scale, 1)));
+  }
 }
 
 .fan > .cardSlot {
@@ -1411,6 +1438,30 @@
   color: var(--color-text-muted);
 }
 
+/* Target mode (§8, §10): legal targets carry the cyan outline; the rest dim. */
+.card[data-target="target"] {
+  outline: 2px solid var(--color-target);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+.card[data-target="illegal"] {
+  opacity: 0.45;
+}
+.table button[data-pick="eligible"][data-target="target"] {
+  outline: 2px solid var(--color-target);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+.table button[data-pick="eligible"][data-target="target"] .card[data-target="target"] {
+  outline: none;
+  box-shadow: none;
+}
+.table button[data-pick="eligible"][data-target="target"][aria-pressed="true"] {
+  outline: 2px solid var(--color-target);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+
 /* Highlight from the turn log (#121): dashed, never reads as selected. */
 :is(.card, .rune, .battlefield)[data-highlighted] {
   outline: 2px dashed var(--color-primary);
@@ -1623,7 +1674,9 @@
   }
 
   .handZone {
-    padding: 0 2px;
+    --fan-angle-scale: 0.14;
+    --fan-drop-scale: 0.6;
+    padding: 4px 2px 1px;
   }
 
   .handZone > p {
@@ -1859,7 +1912,13 @@
   }
 
   .handZone {
+    --fan-angle-scale: 0.14;
+    --fan-drop-scale: 0;
     padding: 0;
+  }
+
+  .handZone .fan {
+    width: 100%;
   }
 
   .playBadge {

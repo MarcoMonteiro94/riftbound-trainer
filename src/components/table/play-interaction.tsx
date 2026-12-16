@@ -17,6 +17,8 @@ export interface PlayInteraction {
   cancel(): void;
   canPlayAt(location: PlayLocation): boolean;
   play(location?: PlayLocation): void;
+  /** Auto-pay a card straight away when its destination is unambiguous. */
+  autoPay?(id: string): void;
 }
 /**
  * One line over the hand (or the Champion Zone) naming why cards can't be played: hand cards are too
@@ -62,7 +64,10 @@ export function HandCard({
   if (!play || card.hidden) return children;
   const reason = play.reason(card.id);
   return (
-    <div className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""}`}>
+    <div
+      className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""}`}
+      data-selected={play.selected === card.id ? "true" : undefined}
+    >
       <button
         type="button"
         aria-label={`Select ${card.label}, ${reason === null ? "playable" : "unplayable"}`}
@@ -89,9 +94,40 @@ export function HandCard({
         </UnplayableReasonContext.Provider>
       </button>
       {reason === null ? (
-        <span className={styles.playBadge} aria-hidden="true" data-testid="play-badge">
-          Play
-        </span>
+        <>
+          <span className={styles.playBadge} aria-hidden="true" data-testid="play-badge">
+            Play
+          </span>
+          {play.autoPay ? (
+            <button
+              type="button"
+              className={styles.autoPay}
+              aria-label={`Auto pay for ${card.name}`}
+              title="Auto pay"
+              data-testid="auto-pay"
+              onClick={() => play.autoPay!(card.id)}
+            >
+              <span className={styles.autoPayIcon} aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <circle cx="8" cy="8" r="6" />
+                  <path d="M18.09 10.37A6 6 0 1 1 10.34 18" />
+                  <path d="M7 6h1v4" />
+                  <path d="m16.71 13.88.7.71-2.82 2.82" />
+                </svg>
+              </span>
+              <span className={styles.autoPayText} aria-hidden="true">
+                Auto pay
+              </span>
+            </button>
+          ) : null}
+        </>
       ) : (
         <span className={styles.srOnly} id={`unplayable-${card.id}`}>
           {reason}

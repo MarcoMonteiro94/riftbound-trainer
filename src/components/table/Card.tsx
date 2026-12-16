@@ -7,6 +7,8 @@ import { useCardFeedback } from "./feedback";
 import { HandCard, UnplayableReasonContext } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
 import { PickCard } from "./pick-interaction";
+import { useTargeting } from "./targeting";
+import { fanSlots } from "./hand-fan";
 import type { CSSProperties } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -36,6 +38,8 @@ export interface CardProps {
   readonly card: CardView;
   /** `hand` is a little larger on desktop. */
   readonly size?: "board" | "hand";
+  /** Where the large preview floats: near the hand or centered on the field. */
+  readonly previewPlacement?: "auto" | "center" | "hand";
 }
 
 const TYPE_NAMES: Readonly<Record<string, string>> = {
@@ -60,13 +64,15 @@ export function previewOf(card: CardView): PreviewCard | null {
 }
 
 /** One card, read-only. Its accessible name carries every state shown. */
-export function Card({ card, size = "board" }: CardProps) {
+export function Card({ card, size = "board", previewPlacement }: CardProps) {
   const highlight = useLogHighlight<HTMLDivElement>(card.id);
   const feedback = useCardFeedback(card.id);
   const preview = previewOf(card);
   const unplayableReason = useContext(UnplayableReasonContext);
+  const targeting = useTargeting();
   const { bind, portal } = useCardPreview(preview, {
     notice: unplayableReason ? `Can't play: ${unplayableReason}` : null,
+    placement: previewPlacement ?? (size === "hand" ? "hand" : "center"),
   });
   const sizeClass = size === "hand" ? styles.cardHand : "";
   if (card.hidden) {
@@ -108,6 +114,10 @@ export function Card({ card, size = "board" }: CardProps) {
         data-feedback={feedback?.kind}
         data-card-type={card.type ?? undefined}
         data-owner={card.owner}
+        data-card-id={card.id}
+        data-target={
+          targeting === null ? undefined : targeting.eligible.has(card.id) ? "target" : "illegal"
+        }
         {...highlight}
         {...bind}
       >
@@ -190,28 +200,45 @@ export function CardList({
 }) {
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan ? ({ "--hand-count": Math.max(cards.length, 1) } as CSSProperties) : undefined;
+  const arc = fan && size === "hand" ? fanSlots(cards.length) : null;
   return (
     <ul className={className} aria-label={label} style={style} tabIndex={strip ? 0 : undefined}>
-      {cards.map((card) => (
-        <li key={card.id} className={styles.cardSlot}>
-          <PickCard
-            card={card}
-            otherwise={
-              playable ? (
-                <HandCard card={card} size={size}>
-                  <Card card={card} size={size} />
-                </HandCard>
-              ) : (
-                <UnitCard card={card}>
-                  <Card card={card} size={size} />
-                </UnitCard>
-              )
+      {cards.map((card, index) => {
+        const slot = arc?.[index];
+        return (
+          <li
+            key={card.id}
+            className={styles.cardSlot}
+            style={
+              slot === undefined
+                ? undefined
+                : ({
+                    "--fan-angle": `${slot.angle}deg`,
+                    "--fan-drop": `${slot.drop}px`,
+                  } as CSSProperties)
             }
+            data-fan-angle={slot?.angle}
+            data-fan-drop={slot?.drop}
           >
-            <Card card={card} size={size} />
-          </PickCard>
-        </li>
-      ))}
+            <PickCard
+              card={card}
+              otherwise={
+                playable ? (
+                  <HandCard card={card} size={size}>
+                    <Card card={card} size={size} />
+                  </HandCard>
+                ) : (
+                  <UnitCard card={card}>
+                    <Card card={card} size={size} />
+                  </UnitCard>
+                )
+              }
+            >
+              <Card card={card} size={size} />
+            </PickCard>
+          </li>
+        );
+      })}
     </ul>
   );
 }
