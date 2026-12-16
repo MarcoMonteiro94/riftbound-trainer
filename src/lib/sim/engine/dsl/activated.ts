@@ -231,17 +231,20 @@ function chooseCostObjects(
   return (draft: Draft<GameState>, item: Draft<ChainItem>, env: FinalizationEnv) => {
     for (const part of parts) {
       const options = objectCostOptions(draft as GameState, part, seat, evalCtx);
-      if (options.length < part.count) {
+      if (part.count !== "anyNumber" && options.length < part.count) {
         env.reject(
           "cannot_pay_cost",
           `Not enough objects to ${part.kind} for the cost (${part.count} needed) (203.3)`,
         );
       }
+      const range =
+        part.count === "anyNumber"
+          ? { min: 0, max: options.length }
+          : { min: part.count, max: part.count };
       const chosen = env.choose!(objectCostChoiceKey(part.kind), seat, {
         kind: "chooseObjects",
         options,
-        min: part.count,
-        max: part.count,
+        ...range,
       });
       if (chosen === undefined) return;
       if (item.frame === undefined) {

@@ -297,9 +297,9 @@ function memoOf(memo: DecisionValue): Record<string, DecisionValue> {
 }
 
 /** After cards left the board: their effects end (705, 748) and a Cleanup is due (319.6). */
-function leftBoard(draft: Draft<GameState>, any: boolean): void {
+function leftBoard(draft: Draft<GameState>, any: boolean, events?: GameEvent[]): void {
   if (!any) return;
-  removeEffectsOffBoard(draft, (id) => isOnBoard(draft as GameState, id));
+  removeEffectsOffBoard(draft, (id) => isOnBoard(draft as GameState, id), events);
   markCleanup(draft, "boardChange");
 }
 
@@ -478,7 +478,7 @@ function recycleNext(
     moved.push(...renewed);
     env.ctx.events.push({ kind: "recycled", seat: owner, count: renewed.length });
   }
-  leftBoard(draft, fromBoard);
+  leftBoard(draft, fromBoard, env.ctx.events);
   return doneMoved(draft, moved);
 }
 
@@ -536,7 +536,7 @@ function moveEach(
     );
     moved.push(id);
   }
-  leftBoard(draft, fromBoard);
+  leftBoard(draft, fromBoard, env.ctx.events);
   return doneMoved(draft, moved);
 }
 
@@ -907,7 +907,7 @@ function putOnDeckAdvance(
     }
     const fromBoard = cards.some((id) => isOnBoard(draft as GameState, id));
     const outcome = placeOnDeck(draft, cards, position, env);
-    leftBoard(draft, fromBoard);
+    leftBoard(draft, fromBoard, env.ctx.events);
     return outcome;
   }
   // Unreachable: stages are finite.
@@ -944,7 +944,7 @@ const putOnDeck: StepHandler<PutOnDeckStep> = {
       const position = saved.position ?? "top";
       const fromBoard = ordered.some((id) => isOnBoard(draft as GameState, id));
       const outcome = placeOnDeck(draft, ordered, position, env);
-      leftBoard(draft, fromBoard);
+      leftBoard(draft, fromBoard, env.ctx.events);
       return outcome;
     }
     return { did: false, value: [] };

@@ -38,8 +38,8 @@ import {
   type DamageHit,
 } from "../../damage";
 import { InternalEngineError } from "../../errors";
-import { addEffect, turnWindowEnd, thisTurnEnded } from "../../layers";
-import { changeController, moveUnits } from "../../movement";
+import { addEffect, sourceOnBoard, turnWindowEnd, thisTurnEnded } from "../../layers";
+import { changeController, moveGears, moveUnits } from "../../movement";
 import { locationOf } from "../../query";
 import { queueConquerEffects } from "../triggers";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
@@ -111,7 +111,7 @@ export type MoveDestination =
   | { readonly boundLocation: string }
   | { readonly eventLocation: "from" | "to" };
 
-/** 421: Move the units `units` names to `to`, as an effect (not a Standard Move). */
+/** 421: Move the units or gear `units` names to `to`, as an effect (not a Standard Move). */
 export interface MoveStep {
   readonly kind: "move";
   readonly units: ObjectRef;
@@ -130,6 +130,7 @@ export const CONTROL_DURATIONS = [
   "thisCombat",
   "untilEndOfNextTurn",
   "untilYourNextTurn",
+  "whileSourceOnBoard",
   "permanent",
 ] as const satisfies readonly EffectDuration[];
 
@@ -201,6 +202,24 @@ function wholeAmount(state: GameState, amount: Amount, env: StepEnv, what: strin
 /** The units `ref` names that are on the board now. */
 function boardUnits(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanceId[] {
   return boardObjects(state, ref, env).filter((id) => isUnit(state, id, env));
+}
+
+function isGear(state: GameState, id: CardInstanceId, env: StepEnv): boolean {
+  return env.ctx.defs[state.cards[id]!.defId]?.type === "gear";
+}
+
+/** The units and gear `ref` names that are on the board now (Base or battlefield). */
+function boardMovables(state: GameState, ref: ObjectRef, env: StepEnv): CardInstanceId[] {
+  return boardObjects(state, ref, env).filter((id) => {
+    const where = locateCard(state, id);
+    if (isUnit(state, id, env)) {
+      return where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "units");
+    }
+    if (isGear(state, id, env)) {
+      return where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "gear");
+    }
+    return false;
+  });
 }
 
 /* ---------------------------------------------------------------- */
@@ -411,9 +430,9 @@ function sameLocation(a: Location, b: Location): boolean {
     : b.kind === "battlefield" && a.id === b.id;
 }
 
-/** The locations `chosen` offers the controller: their units' Base or a battlefield. */
+/** The locations `chosen` offers the controller: their Base or a battlefield. */
 function chosenLocations(state: GameState, step: MoveStep, env: StepEnv, actor: Seat) {
-  const units = boardUnits(state, step.units, env);
+  const units = boardMovables(state, step.units, env);
   if (units.length === 0) return null;
   const baseSeat = state.cards[units[0]!]!.controller ?? actor;
   const candidates = [
@@ -423,7 +442,7 @@ function chosenLocations(state: GameState, step: MoveStep, env: StepEnv, actor: 
       walk: { kind: "battlefield", id: bf.card } as Location,
     })),
   ].filter(({ walk }) => {
-    // Do not offer a location every unit is already at (a Move goes elsewhere, 447).
+    // Do not offer a location every object is already at (a Move goes elsewhere, 447).
     return !units.every((id) => {
       const from = locationOf(state, id);
       return from !== null && sameLocation(from, walk);
@@ -440,7 +459,7 @@ function moveUnitsTo(
   actor: Seat,
 ): StepOutcome {
   const state = draft as GameState;
-  const candidates = boardUnits(state, step.units, env);
+  const candidates = boardMovables(state, step.units, env);
   const boundFrom =
     step.bindFrom !== undefined && candidates[0] !== undefined
       ? locationOf(state, candidates[0])
@@ -450,13 +469,9 @@ function moveUnitsTo(
       ? { locations: { [step.bindFrom]: boundFrom } }
       : {};
   if (destination === null) return { did: false, value: [], ...locations };
-  // Units on the board, at a Location other than the destination: a Move goes elsewhere (447).
   const providers = env.ctx.rules.effectProviders;
-  const units = candidates.filter((id) => {
-    const where = locateCard(state, id);
+  const movables = candidates.filter((id) => {
     const from = locationOf(state, id);
-    const onBoardUnit =
-      where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "units");
     if (
       hasRestriction(state, env.ctx.defs, id, "move", providers) ||
       (destination.kind === "base" &&
@@ -464,17 +479,43 @@ function moveUnitsTo(
     ) {
       return false;
     }
-    return onBoardUnit && from !== null && !sameLocation(from, destination);
+    if (from === null || sameLocation(from, destination)) return false;
+    if (destination.kind === "base" && state.cards[id]!.controller !== destination.seat) {
+      // A unit would be recalled (449.2.c); a gear cannot enter another player's Base.
+      return isUnit(state, id, env);
+    }
+    return true;
   });
-  if (units.length === 0) return { did: false, value: [], ...locations };
-  const result = moveUnits(
-    draft,
-    units,
-    destination,
-    { cause: "effect", by: actor, rules: env.ctx.rules, defs: env.ctx.defs },
-    env.ctx.events,
-  );
-  return { ...done(result.moved), ...locations };
+  if (movables.length === 0) return { did: false, value: [], ...locations };
+  const units = movables.filter((id) => isUnit(state, id, env));
+  const gears = movables.filter((id) => isGear(state, id, env));
+  const moved: CardInstanceId[] = [];
+  if (units.length > 0) {
+    const result = moveUnits(
+      draft,
+      units,
+      destination,
+      { cause: "effect", by: actor, rules: env.ctx.rules, defs: env.ctx.defs },
+      env.ctx.events,
+    );
+    moved.push(...result.moved);
+  }
+  // A gear attached to a unit that just moved went with it; it is already there.
+  const remainingGears = gears.filter((id) => {
+    const from = locationOf(draft as GameState, id);
+    return from !== null && !sameLocation(from, destination);
+  });
+  if (remainingGears.length > 0) {
+    const result = moveGears(
+      draft,
+      remainingGears,
+      destination,
+      { cause: "effect", by: actor, defs: env.ctx.defs },
+      env.ctx.events,
+    );
+    moved.push(...result.moved);
+  }
+  return { ...done(moved), ...locations };
 }
 
 /** The seat making the Move: the step's actor, or the effect's acting seat. */
@@ -507,7 +548,7 @@ const move: StepHandler<MoveStep> = {
     const actor = moveActor(state, step, env);
     let destination: Location | null;
     if (answer === "base") {
-      const first = boardUnits(state, step.units, env)[0];
+      const first = boardMovables(state, step.units, env)[0];
       destination = {
         kind: "base",
         seat: first ? state.cards[first]!.controller : actor,
@@ -531,6 +572,13 @@ const gainControl: StepHandler<GainControlStep> = {
     const duration = step.duration ?? "permanent";
     // 359.3.e.16: "this turn" that ended before the effect was generated gives nothing.
     if (duration === "thisTurn" && thisTurnEnded(state)) return { did: false, value: [] };
+    // "Until I leave the board": no control when the source is already gone.
+    if (
+      duration === "whileSourceOnBoard" &&
+      (env.frame.source === null || !sourceOnBoard(state, env.frame.source))
+    ) {
+      return { did: false, value: [] };
+    }
     const changed: CardInstanceId[] = [];
     for (const id of referencedObjects(state, step.target, env)) {
       // 191 + 355.9.a.2: a spell on the chain changes controller (and its

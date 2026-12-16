@@ -42,10 +42,13 @@ export interface CostExpr {
   readonly spendBuff?: ObjectCost;
 }
 
+/** How many objects an object cost pays: a fixed count or any number (0 allowed, chosen). */
+export type ObjectCostCount = number | "anyNumber";
+
 /** An object cost part of `CostExpr` (kill, exhaust, recycle, return, spend a buff). */
 export interface ObjectCost {
-  /** How many objects it pays; 1 by default. */
-  readonly count?: number;
+  /** How many objects it pays; 1 by default; `"anyNumber"` lets the payer choose any number. */
+  readonly count?: ObjectCostCount;
   readonly filter: ObjectFilter;
 }
 
@@ -86,6 +89,8 @@ export interface AdditionalCostModifier {
     readonly component?: "energy" | "power";
     readonly amount?: number;
     readonly fromPaid?: "energy" | "power";
+    /** "cost [X] less for each object paid this way": the amount is paid objects × this value. */
+    readonly perPaid?: number;
   };
 }
 

@@ -320,8 +320,8 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
  * whose target left the board goes; the new object (124) is not affected.
  * Not a numbered step: it only keeps `GameState.effects` free of dead targets.
  */
-function removeStaleEffects(draft: Draft<GameState>): boolean {
-  return removeEffectsOffBoard(draft, (id) => isOnBoard(draft as GameState, id));
+function removeStaleEffects(draft: Draft<GameState>, { events }: CleanupContext): boolean {
+  return removeEffectsOffBoard(draft, (id) => isOnBoard(draft as GameState, id), events);
 }
 
 /** Whether `seat` controls a unit at battlefield `bf`. */

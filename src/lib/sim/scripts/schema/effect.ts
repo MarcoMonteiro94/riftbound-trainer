@@ -24,7 +24,7 @@ const discountAmountSchema = z.union([z.number().int().positive(), dynamicAmount
 const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
-    appliesTo: z.enum(["equip", "activated", "repeat"]).optional(),
+    appliesTo: z.enum(["equip", "activated", "repeat", "optionalAdditional"]).optional(),
     abilityKeyword: keywordIdSchema.optional(),
     onlyCards: objectFilterSchema.optional(),
     firstPlayedThisTurn: objectFilterSchema.optional(),

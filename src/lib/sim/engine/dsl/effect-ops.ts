@@ -277,9 +277,11 @@ export interface CostModifierFields {
    * By default a modifier applies to playing a card. `equip` applies to an
    * Equip ability (and through Weaponmaster); `activated` to any activated
    * ability of the source or controller ("This ability costs [N] less");
-   * `repeat` to the additional cost of a card's [Repeat] (820.1.d) only.
+   * `repeat` to the additional cost of a card's [Repeat] (820.1.d) only;
+   * `optionalAdditional` to the optional additional costs the player pays
+   * (Accelerate, Repeat, optional printed or granted costs).
    */
-  readonly appliesTo?: "equip" | "activated" | "repeat";
+  readonly appliesTo?: "equip" | "activated" | "repeat" | "optionalAdditional";
   /**
    * Limit an `activated` (or `equip`) modifier to abilities derived from this
    * keyword ("[Empower] costs cost [1] less"): the ability id starts with

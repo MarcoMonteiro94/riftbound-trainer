@@ -718,6 +718,10 @@ import { THE_ARENAS_GREATEST } from "./the-arenas-greatest";
 import { FROZEN_FORTRESS } from "./frozen-fortress";
 import { BLADE_TWIRLER } from "./blade-twirler";
 import { MINAH_SWIFTFOOT } from "./minah-swiftfoot";
+import { KRAKEN_HUNTER } from "./kraken-hunter";
+import { COMMANDER_LEDROS } from "./commander-ledros";
+import { EZREAL_PRODIGY } from "./ezreal-prodigy";
+import { AKSHAN_MISCHIEVOUS } from "./akshan-mischievous";
 import { LOTUS_TRAP } from "./lotus-trap";
 import { COUNTER_STRIKE } from "./counter-strike";
 import { ALTAR_OF_BLOOD } from "./altar-of-blood";
@@ -1471,4 +1475,8 @@ export const CARD_SCRIPT_MODULES = [
   KATO_THE_ARM,
   CONVERGENT_MUTATION,
   YONE_BLADEMASTER,
+  KRAKEN_HUNTER,
+  COMMANDER_LEDROS,
+  EZREAL_PRODIGY,
+  AKSHAN_MISCHIEVOUS,
 ];

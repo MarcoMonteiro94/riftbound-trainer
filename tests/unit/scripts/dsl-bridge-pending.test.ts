@@ -369,18 +369,18 @@ describe("gainControl with a duration (191)", () => {
     expect(run()).toBe(run());
   });
 
-  it("the schema takes a duration of the ones that end by themselves, not 'whileSourceOnBoard'", () => {
+  it("the schema takes every control duration, including whileSourceOnBoard (Akshan)", () => {
     const step = { kind: "gainControl", target: "self" };
     for (const duration of [
       "thisTurn",
       "thisCombat",
       "untilEndOfNextTurn",
       "untilYourNextTurn",
+      "whileSourceOnBoard",
       "permanent",
     ]) {
       expect(stepSchema.safeParse({ ...step, duration }).success).toBe(true);
     }
-    expect(stepSchema.safeParse({ ...step, duration: "whileSourceOnBoard" }).success).toBe(false);
     expect(stepSchema.safeParse({ ...step, duration: "forever" }).success).toBe(false);
   });
 });
