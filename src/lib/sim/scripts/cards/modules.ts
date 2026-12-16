@@ -1,3 +1,8 @@
+import { HEXTECH_ANOMALY } from "./hextech-anomaly";
+import { JAULL_FISH } from "./jaull-fish";
+import { NEEDLESSLY_LARGE_YORDLE } from "./needlessly-large-yordle";
+import { CARD_SHARP } from "./card-sharp";
+import { DANCING_GRENADE } from "./dancing-grenade";
 import { BLUE_SENTINEL } from "./blue-sentinel";
 import { IVERN_GREEN_FATHER } from "./ivern-green-father";
 import { ENDLESS_RICHES } from "./endless-riches";
@@ -1604,4 +1609,9 @@ export const CARD_SCRIPT_MODULES = [
   VILEMAW_S_LAIR,
   MINOTAUR_RECKONER,
   FIORA_PEERLESS,
+  HEXTECH_ANOMALY,
+  JAULL_FISH,
+  NEEDLESSLY_LARGE_YORDLE,
+  CARD_SHARP,
+  DANCING_GRENADE,
 ];

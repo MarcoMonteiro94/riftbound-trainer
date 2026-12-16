@@ -29,6 +29,7 @@ export const stepSchema: z.ZodType<Step> = z.lazy(() =>
       kind: z.literal("eachPlayer"),
       step: stepSchema,
       order: seatOrderSchema.optional(),
+      bind: nameSchema.optional(),
     }),
     z.strictObject({ kind: z.literal("repeat"), times: amountSchema, step: stepSchema }),
     z.strictObject({ kind: z.literal("payToDo"), cost: costSchema, step: stepSchema }),

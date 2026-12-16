@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CONTROL_DURATIONS, DELAYED_DURATIONS, type StepKinds } from "@/lib/sim/engine";
 
-import { fixedAmountSchema } from "../amount";
+import { dynamicAmountSchema, fixedAmountSchema } from "../amount";
 import { objectFilterSchema } from "../filter";
 import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
 
@@ -31,7 +31,13 @@ export const dealStepSchema = z
     target: objectRefSchema.optional(),
     amount: fixedAmountSchema.optional(),
     split: boundRefSchema.optional(),
-    bonus: z.number().int().positive().optional(),
+    bonus: z
+      .union([
+        z.number().int().positive(),
+        dynamicAmountSchema,
+        z.strictObject({ live: dynamicAmountSchema }),
+      ])
+      .optional(),
     bind,
     bindLethal: bind,
   })

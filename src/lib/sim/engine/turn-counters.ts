@@ -37,6 +37,8 @@ interface MutableTurnCounters {
   unitDied: Record<Seat, number>;
   hidden: Record<Seat, number>;
   drawn: Record<Seat, number>;
+  heldPoints: Record<Seat, number>;
+  damageDealtBySource: Record<string, number>;
   events: Record<string, Record<Seat, number>>;
 }
 
@@ -70,6 +72,8 @@ export function emptyTurnCounters(): TurnCounters {
     unitDied: { p1: 0, p2: 0 },
     hidden: { p1: 0, p2: 0 },
     drawn: { p1: 0, p2: 0 },
+    heldPoints: { p1: 0, p2: 0 },
+    damageDealtBySource: {},
     events: {},
   };
 }

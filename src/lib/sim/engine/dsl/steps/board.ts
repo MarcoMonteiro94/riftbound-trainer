@@ -48,7 +48,7 @@ import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement
 import { hasRestriction } from "../../restrictions";
 import { type CardInstanceId, type GameState, type Location, type Seat } from "../../types";
 import { locateCard } from "../../zones";
-import type { Amount, BoundRef } from "../amount";
+import type { Amount, BoundRef, FixedAmount } from "../amount";
 import type { PlayerExpr } from "../condition";
 import type { DelayedDuration, EffectDuration } from "../duration";
 import { evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
@@ -74,7 +74,8 @@ export interface DealStep {
   readonly target?: ObjectRef;
   readonly amount?: Amount;
   readonly split?: BoundRef;
-  readonly bonus?: number;
+  /** Bonus Damage this Deal has of its own (713): a number or a dynamic amount read now. */
+  readonly bonus?: FixedAmount;
   readonly bind?: string;
   readonly bindLethal?: string;
 }
@@ -303,6 +304,10 @@ function dealHits(
     },
     env.ctx.events,
   );
+  if (marked.length > 0 && env.frame.source !== null) {
+    const counts = draft.turnCounters.damageDealtBySource as Record<string, number>;
+    counts[env.frame.source] = (counts[env.frame.source] ?? 0) + 1;
+  }
   // A lethal Deal kills in the next Cleanup (323.4, 142.4.b), not here.
   markCleanup(draft, "effectsChanged");
   const hit = marked.map((m) => m.unit);
@@ -336,7 +341,8 @@ const deal: StepHandler<DealStep> = {
     }
     const amount = wholeAmount(state, step.amount, env, "deal");
     const hits = boardUnits(state, step.target, env).map((unit) => ({ unit, amount }));
-    return dealHits(draft, hits, step.bonus ?? 0, step.bindLethal, env);
+    const bonus = step.bonus === undefined ? 0 : wholeAmount(state, step.bonus, env, "deal bonus");
+    return dealHits(draft, hits, bonus, step.bindLethal, env);
   },
 };
 

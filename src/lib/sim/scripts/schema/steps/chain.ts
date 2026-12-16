@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { StepKinds } from "@/lib/sim/engine";
 
 import { costSchema } from "../cost";
-import { boundRefSchema, nameSchema } from "../primitives";
+import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
 
 /*
  * Schemas of the steps on chain items (`engine/dsl/steps/chain.ts`): Counter
@@ -19,10 +19,20 @@ export const counterStepSchema = z.strictObject({
   bind: nameSchema.optional(),
 }) satisfies z.ZodType<StepKinds["counter"]>;
 
+export const playAgainStepSchema = z.strictObject({
+  kind: z.literal("playAgain"),
+  player: playerExprSchema.optional(),
+  cost: z.lazy(() => costSchema).optional(),
+}) satisfies z.ZodType<StepKinds["playAgain"]>;
+
 export const newChoicesStepSchema = z.strictObject({
   kind: z.literal("newChoices"),
   target: boundRefSchema,
   bind: nameSchema.optional(),
 }) satisfies z.ZodType<StepKinds["newChoices"]>;
 
-export const CHAIN_STEP_SCHEMAS = [counterStepSchema, newChoicesStepSchema] as const;
+export const CHAIN_STEP_SCHEMAS = [
+  counterStepSchema,
+  playAgainStepSchema,
+  newChoicesStepSchema,
+] as const;

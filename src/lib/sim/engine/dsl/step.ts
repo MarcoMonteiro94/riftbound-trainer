@@ -63,6 +63,8 @@ export interface EachPlayerStep {
   readonly step: Step;
   /** Which seat acts first: the Turn Player (default), the actor, or its opponent. */
   readonly order?: SeatOrder;
+  /** Binds the list of seats whose iteration did something (for "each opponent who did"). */
+  readonly bind?: string;
 }
 
 /** Do `step` `times` times. */

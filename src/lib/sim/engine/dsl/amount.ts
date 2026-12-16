@@ -55,6 +55,8 @@ export type DynamicAmount =
   | { readonly countersOn: ObjectValueRef; readonly counter?: string }
   /** 194: a player's points, relative to the effect's controller. */
   | { readonly points: "you" | "opponent" }
+  /** Points a player scored by Holding this turn, relative to the effect's controller. */
+  | { readonly heldPointsThisTurn: "you" | "opponent" }
   /** "For each of the following tags among your units" (Daisy, Friendship). */
   | { readonly tagsAmong: readonly string[]; readonly of?: ObjectFilter }
   /** 468: the excess damage the triggering event (or combat) assigned. */
@@ -67,7 +69,11 @@ export type DynamicAmount =
       };
     }
   /** How many times the source or a bound object is Empowered (828). */
-  | { readonly empowerTimesOf: ObjectValueRef };
+  | { readonly empowerTimesOf: ObjectValueRef }
+  /** How many times an object has dealt damage this turn (its source or a bound object). */
+  | { readonly dealtDamageThisTurn: ObjectValueRef }
+  /** Seats bound by an `eachPlayer` step, optionally only `you` or the `opponent`. */
+  | { readonly countOfSeats: BoundRef; readonly whose?: "you" | "opponent" };
 
 /** Whether a value is a dynamic amount expression (not a cost or a literal). */
 const DYNAMIC_AMOUNT_KEYS = [
@@ -81,10 +87,13 @@ const DYNAMIC_AMOUNT_KEYS = [
   "assaultOf",
   "countersOn",
   "points",
+  "heldPointsThisTurn",
   "tagsAmong",
   "excessDamage",
   "multiply",
   "empowerTimesOf",
+  "dealtDamageThisTurn",
+  "countOfSeats",
 ] as const;
 
 export function isDynamicAmount(value: unknown): value is DynamicAmount {

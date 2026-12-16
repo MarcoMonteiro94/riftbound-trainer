@@ -210,9 +210,12 @@ const AMOUNT_MARKERS = [
   "assaultOf",
   "countersOn",
   "points",
+  "heldPointsThisTurn",
   "tagsAmong",
   "excessDamage",
   "empowerTimesOf",
+  "dealtDamageThisTurn",
+  "countOfSeats",
 ] as const;
 
 /** The amount expression an object attribute read stands for. */
@@ -1439,6 +1442,24 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
   if ("points" in amount) {
     const seat = amount.points === "you" ? ctx.controller : opponentOf(ctx.controller);
     return state.players[seat].points;
+  }
+  if ("heldPointsThisTurn" in amount) {
+    const seat = amount.heldPointsThisTurn === "you" ? ctx.controller : opponentOf(ctx.controller);
+    return state.turnCounters.heldPoints[seat];
+  }
+  if ("dealtDamageThisTurn" in amount) {
+    const id = refObjectId(ctx, amount.dealtDamageThisTurn);
+    if (id === null) return 0;
+    return state.turnCounters.damageDealtBySource[id] ?? 0;
+  }
+  if ("countOfSeats" in amount) {
+    const value = bound(ctx, amount.countOfSeats);
+    if (typeof value === "number" || typeof value === "string") {
+      throw new InternalEngineError(`"${amount.countOfSeats.bound}" is not a set of seats`);
+    }
+    if (amount.whose === undefined) return value.length;
+    const seat = amount.whose === "you" ? ctx.controller : opponentOf(ctx.controller);
+    return value.filter((entry) => String(entry) === seat).length;
   }
   if ("tagsAmong" in amount) {
     const filter = amount.of ?? { type: "unit", controller: "friendly" };
