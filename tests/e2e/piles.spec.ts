@@ -61,10 +61,14 @@ test("an empty pile is a dashed slot of the pile's size with its chip inside", a
         chip.bottom <= r.bottom,
     };
   });
-  const deck = await pile(page, "Opponent", "Main Deck").boundingBox();
+  // evaluate waits for the pile, where boundingBox() returns null mid re-render.
+  const deck = await pile(page, "Opponent", "Main Deck").evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { width: r.width, height: r.height };
+  });
   expect(slot.style).toBe("dashed");
-  expect(Math.abs(slot.width - deck!.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(slot.height - deck!.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(slot.width - deck.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(slot.height - deck.height)).toBeLessThanOrEqual(1);
   expect(slot.inside).toBe(true);
 });
 
