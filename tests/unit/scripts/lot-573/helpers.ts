@@ -36,3 +36,16 @@ export function driveAuto(game: Game, accept = true) {
   }
   throw new Error("driveAuto did not settle");
 }
+
+import type { CardDefinition } from "@/lib/sim/engine";
+
+/** A plain gear with the given Energy cost. */
+export const gearDef = (id: string, energyCost = 0): CardDefinition => ({
+  id,
+  name: id,
+  type: "gear",
+  domains: ["body"],
+  energyCost,
+  powerCost: [],
+  tags: [],
+});
