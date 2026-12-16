@@ -340,13 +340,24 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
   const cardAt = mode === "placed" ? layout.at : expanded ? layout.openAt : null;
   // The card, or the chip while it waits, is tied to its zone by a line that
   // runs around the cards on the table, never across one.
+  // Lines stay on screen; the layout is redone on resize, so this is current.
+  const bounds =
+    typeof window === "undefined"
+      ? undefined
+      : { width: window.innerWidth, height: window.innerHeight };
   const line =
     anchor === null
       ? null
       : showCard && cardAt !== null && (mode === "placed" || mode === "waiting")
-        ? route({ left: cardAt.x, top: cardAt.y, ...layout.size }, anchor, layout.cards)
+        ? route({ left: cardAt.x, top: cardAt.y, ...layout.size }, anchor, layout.cards, 8, bounds)
         : mode === "waiting"
-          ? route({ left: layout.at.x, top: layout.at.y, ...layout.chipSize }, anchor, layout.cards)
+          ? route(
+              { left: layout.at.x, top: layout.at.y, ...layout.chipSize },
+              anchor,
+              layout.cards,
+              8,
+              bounds,
+            )
           : null;
   const end = line === null ? null : line[line.length - 1]!;
 

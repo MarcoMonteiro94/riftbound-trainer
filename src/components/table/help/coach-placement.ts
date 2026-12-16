@@ -164,13 +164,15 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * The line from the tip to its anchor (#577), as a polyline that never runs
  * across a card. The straight connector when it is clear; otherwise an elbow
  * along the free gutter just outside one side of the anchor, the shortest
- * clear one. With no clear route it falls back to the straight line.
+ * clear one, kept inside bounds when given. With no clear route it falls back to the
+ * straight line.
  */
 export function route(
   tip: Box,
   anchor: Box,
   obstacles: readonly Box[],
   offset = 8,
+  bounds?: { readonly width: number; readonly height: number },
 ): readonly Point[] {
   const straight = connector(tip, anchor);
   const clear = (path: readonly Point[]) =>
@@ -230,8 +232,11 @@ export function route(
     }
   }
   let best: readonly Point[] | null = null;
+  const inside = (path: readonly Point[]) =>
+    bounds === undefined ||
+    path.every((p) => p.x >= 0 && p.y >= 0 && p.x <= bounds.width && p.y <= bounds.height);
   for (const path of candidates) {
-    if (!clear(path)) continue;
+    if (!inside(path) || !clear(path)) continue;
     if (best === null || length(path) < length(best)) best = path;
   }
   return best ?? direct;

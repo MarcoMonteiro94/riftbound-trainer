@@ -69,7 +69,7 @@ const CALLOUTS: readonly Callout[] = [
     id: "chain",
     title: "Chain",
     text: "Spells wait here until both players pass.",
-    anchors: ['section[aria-label="Chain"]', '[data-testid="chain-dock"]'],
+    anchors: ['section[aria-label="Chain"]'],
   },
 ];
 
@@ -120,6 +120,8 @@ interface Layout {
   readonly panel: Point;
   /** Cards on the table and the other cards of the overlay: lines go around them. */
   readonly blockers: readonly Box[];
+  /** The lines stay on screen. */
+  readonly viewport: { readonly width: number; readonly height: number };
   readonly callouts: readonly Placed[];
 }
 
@@ -215,7 +217,7 @@ export function HelpOverlay({ tip, onClose, onOpenGlossary, onReplayTips }: Help
       taken.push({ left: at.x, top: at.y, ...item.size });
       callouts.push({ id: item.id, at, anchor: item.anchor, size: item.size });
     }
-    setLayout({ panel: panelAt, callouts, blockers: [...cards, ...taken] });
+    setLayout({ panel: panelAt, callouts, blockers: [...cards, ...taken], viewport });
   }, []);
 
   useLayoutEffect(() => {
@@ -279,6 +281,8 @@ export function HelpOverlay({ tip, onClose, onOpenGlossary, onReplayTips }: Help
             own,
             item.anchor,
             layout.blockers.filter((box) => !(box.left === own.left && box.top === own.top)),
+            8,
+            layout.viewport,
           );
           const end = line[line.length - 1]!;
           return (
