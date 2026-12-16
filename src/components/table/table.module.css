@@ -1832,10 +1832,11 @@
     transform: none;
   }
 
+  /* Wide enough for the chain card or the showdown strip with its button (#537). */
   .chainSlot {
     display: block;
     flex: none;
-    width: 127px;
+    width: min(236px, calc(100% - 108px));
     height: 62px;
     margin-inline: auto;
   }
@@ -1998,10 +1999,13 @@
   .chainSlot {
     display: block;
     grid-area: chain;
-    align-self: center;
+    /* Under the opponent's plate (102px + 22px), not centred: the card's name and
+       state, with the button on its own row, would reach the plate (#537). */
+    align-self: start;
     justify-self: center;
     width: 160px;
-    height: 62px;
+    height: 112px;
+    margin-top: 130px;
   }
 
   .player {

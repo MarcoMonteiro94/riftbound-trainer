@@ -34,6 +34,7 @@ export const NON_BOARD_ZONES = [
   "runeDeck",
   "banishment",
   "hand",
+  "sideLegends",
 ] as const;
 
 export type ZoneName = (typeof BOARD_ZONES)[number] | (typeof NON_BOARD_ZONES)[number];
@@ -54,7 +55,8 @@ export type PlayerCardZone =
   | "banishment"
   | "base"
   | "championZone"
-  | "legendZone";
+  | "legendZone"
+  | "sideLegends";
 
 /** A destination for `moveCard`. */
 export type ZoneRef =
@@ -101,6 +103,7 @@ const PLAYER_CARD_ZONES: readonly PlayerCardZone[] = [
   "base",
   "championZone",
   "legendZone",
+  "sideLegends",
 ];
 
 /**
@@ -135,7 +138,8 @@ export function locateCard(state: GameState, id: CardInstanceId): CardLocation |
     GameState["players"][Seat],
   ][]) {
     for (const zone of PLAYER_CARD_ZONES) {
-      if (zones[zone].includes(id)) return { zone, seat };
+      const list = zones[zone];
+      if (list !== undefined && list.includes(id)) return { zone, seat };
     }
   }
   for (const [battlefield, bf] of state.battlefields.entries()) {
@@ -188,7 +192,9 @@ export function locatorOf(state: GameState): (id: CardInstanceId) => CardLocatio
       GameState["players"][Seat],
     ][]) {
       for (const zone of PLAYER_CARD_ZONES) {
-        for (const id of zones[zone]) put(id, { zone, seat });
+        const list = zones[zone];
+        if (list === undefined) continue;
+        for (const id of list) put(id, { zone, seat });
       }
     }
     for (const [battlefield, bf] of state.battlefields.entries()) {
@@ -252,6 +258,7 @@ const OWNER_ONLY_ZONES: ReadonlySet<ZoneName> = new Set([
   "banishment",
   "championZone",
   "legendZone",
+  "sideLegends",
 ]);
 
 export interface MoveOptions {
@@ -419,7 +426,7 @@ export function moveCard(
       else delete bf.facedownExtra;
     }
   } else {
-    removeFrom(draft.players[from.seat][from.zone], id);
+    removeFrom(draft.players[from.seat][from.zone] ?? [], id);
   }
 
   // 124: crossing a non-board zone makes a new object with no modifications.
@@ -552,6 +559,11 @@ export function moveCard(
       if (to.position === "top") draft.players[to.seat][to.zone].unshift(movedId);
       else draft.players[to.seat][to.zone].push(movedId);
       break;
+    case "sideLegends": {
+      const player = draft.players[to.seat] as { sideLegends?: CardInstanceId[] };
+      (player.sideLegends ??= []).push(movedId);
+      break;
+    }
     default:
       draft.players[to.seat][to.zone].push(movedId);
   }
@@ -560,7 +572,7 @@ export function moveCard(
   }
   options.onArrival?.(movedId);
   if (instance.token && !isBoardZone(to.zone) && to.zone !== "chain") {
-    if ("seat" in to) removeFrom(draft.players[to.seat][to.zone], movedId);
+    if ("seat" in to) removeFrom(draft.players[to.seat][to.zone] ?? [], movedId);
     delete draft.cards[movedId];
     options.events?.push({
       kind: "tokenCeasedToExist",

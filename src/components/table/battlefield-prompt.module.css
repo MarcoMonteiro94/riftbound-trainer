@@ -1,32 +1,49 @@
-/* Showdown label next to its battlefield (#474). Desktop: a small note to the
-   right of the battlefield card. It holds no button: Pass Focus lives in the
-   action column. Phones hide it; the battlefield's own tags say the same. */
+/* Showdown prompt beside its battlefield (#474, #537).
+   Desktop: a small popover to the right of the battlefield card, with the
+   fight, who holds Focus and Pass Focus. Phones: a strip in the board's chain
+   slot (--chain-slot-*), the chain card's place while the chain is empty.
+   The same place shows the point right after a conquest. Tokens only. */
 
 .prompt {
   position: fixed;
   z-index: 30;
   box-sizing: border-box;
   display: grid;
-  gap: 1px;
-  width: 132px;
-  padding: 5px 8px;
+  gap: 6px;
+  width: 156px;
+  padding: 7px 8px 8px;
   /* Until it is measured it waits, centred over the table. */
-  top: calc(var(--bf-art-top, 50vh) + var(--bf-art-height, 0px) / 2 - 20px);
-  left: min(calc(var(--bf-art-left, 50vw) + var(--bf-art-width, 0px) + 8px), calc(100vw - 140px));
+  top: max(8px, calc(var(--bf-art-top, 50vh) + var(--bf-art-height, 0px) / 2 - 44px));
+  left: min(calc(var(--bf-art-left, 50vw) + var(--bf-art-width, 0px) + 8px), calc(100vw - 164px));
   border: 1px solid color-mix(in srgb, var(--color-primary-line) 70%, var(--color-border));
   border-radius: 6px;
-  background: color-mix(in srgb, var(--color-bg-deep) 94%, transparent);
+  background: color-mix(in srgb, var(--color-bg-deep) 95%, transparent);
   box-shadow: var(--shadow);
   color: var(--color-text);
-  pointer-events: none;
 }
 
 .prompt:not([data-anchored]) {
   visibility: hidden;
 }
 
+/* The conquest note: the point, in the gold of the score. */
+.prompt[data-mode="conquest"] {
+  gap: 2px;
+  border-color: var(--color-primary);
+  animation: rise var(--dur-quick, 160ms) var(--ease, ease-out);
+  pointer-events: none;
+}
+
+.text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
 .title {
   display: flex;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
   margin: 0;
   font-family: var(--font-mono);
@@ -37,7 +54,12 @@
   color: var(--color-primary);
 }
 
-.titleText {
+.icon {
+  flex: none;
+}
+
+.titleText,
+.lineText {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -52,20 +74,95 @@
   white-space: nowrap;
 }
 
-.focus {
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
   font-size: var(--text-caption);
   line-height: 16px;
   color: var(--color-text-muted);
 }
 
-.focus strong {
+.line strong {
   color: var(--color-text);
   font-weight: 700;
 }
 
+.points {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.act:empty {
+  display: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt[data-mode="conquest"] {
+    animation: none;
+  }
+}
+
+/* ---- Phones: a strip in the chain slot ---- */
 @media (max-width: 899.98px), (max-height: 500px) {
   .prompt {
+    top: var(--chain-slot-top, 60%);
+    left: var(--chain-slot-left, 50%);
+    z-index: 3;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 6px;
+    width: var(--chain-slot-width, 236px);
+    min-height: var(--chain-slot-height, 62px);
+    padding: 5px 5px 5px 8px;
+    border-color: color-mix(in srgb, var(--color-primary-line) 80%, var(--color-border-hover));
+    background: color-mix(in srgb, var(--color-surface) 95%, transparent);
+  }
+
+  /* The chain card takes the slot while the chain holds something. */
+  .prompt[data-chain="true"] {
     display: none;
+  }
+
+  .prompt[data-mode="conquest"] {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+
+  .title {
+    font-size: 9px;
+    line-height: 12px;
+  }
+
+  .line {
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+
+/* Landscape phones: the slot is narrow, so the button takes its own row. */
+@media (max-height: 500px) {
+  .prompt {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  /* The note has no button: it keeps its own height at the top of the slot. */
+  .prompt[data-mode="conquest"] {
+    min-height: 0;
   }
 }

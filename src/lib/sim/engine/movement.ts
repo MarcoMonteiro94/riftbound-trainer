@@ -217,7 +217,6 @@ export function moveGears(
   options: MoveGearsOptions,
   events?: GameEvent[],
 ): MoveGearsResult {
-  void events;
   const moving = new Set(gearIds);
   if (moving.size !== gearIds.length) {
     throw new ConservationError(`moveGears: repeated gear in ${gearIds.join(", ")}`);
@@ -250,7 +249,7 @@ export function moveGears(
     return { gear, from, seat };
   });
   const moved: CardInstanceId[] = [];
-  for (const { gear } of plan) {
+  for (const { gear, from, seat } of plan) {
     if (state.cards[gear]?.attachedTo !== undefined) detachCard(draft, gear);
     moveCard(
       draft,
@@ -259,6 +258,7 @@ export function moveGears(
         ? { zone: "base", seat: destination.seat }
         : { zone: "battlefield", battlefield: bfIndex, slot: "gear" },
     );
+    events?.push({ kind: "unitMoved", unit: gear, from, to: destination, by: options.by ?? seat });
     moved.push(gear);
   }
   if (moved.length > 0) markCleanup(draft, "moveCompleted");

@@ -25,6 +25,7 @@ import { tagsOf } from "../tags";
 import { turnCounterValue } from "../turn-counters";
 import type { EngineRules } from "../chain";
 import {
+  isUnitGear,
   opponentOf,
   cardInstanceId,
   type ChainItem,
@@ -561,6 +562,7 @@ function abilityMatches(
     filter.playedFrom !== undefined ||
     filter.playOrigin !== undefined ||
     filter.name !== undefined ||
+    filter.supertype !== undefined ||
     filter.defId !== undefined ||
     filter.self === true ||
     filter.owner !== undefined ||
@@ -664,8 +666,15 @@ export function matchesFilter(
       : typeof filter.type === "string"
         ? [filter.type]
         : filter.type;
-  if (types !== null && !types.includes(def.type)) return false;
+  if (
+    types !== null &&
+    !types.includes(def.type) &&
+    !(types.includes("unit") && isUnitGear(state, objectId))
+  ) {
+    return false;
+  }
   if (filter.name !== undefined && def.name !== filter.name) return false;
+  if (filter.supertype !== undefined && def.supertype !== filter.supertype) return false;
   if (filter.defId !== undefined && instance.defId !== filter.defId) return false;
   if (filter.zone !== undefined) {
     if (!inZone(where, filter.zone)) return false;
@@ -1386,6 +1395,8 @@ export function evaluateCondition(
     }
     case "points":
       return compare(state.players[seatOf(ctx, condition.whose)].points, condition.compare);
+    case "runeDeckEmpty":
+      return state.players[seatOf(ctx, condition.whose)].runeDeck.length === 0;
     case "withinVictoryScore": {
       const score = state.players[seatOf(ctx, condition.whose)].points;
       const needed = victoryScoreOf(state, ctx.defs, ctx.rules.effectProviders);

@@ -29,6 +29,8 @@ export const deckConfigSchema = z.object({
   mainDeck: z.array(defIdSchema).min(OPENING_HAND_SIZE + MAX_MULLIGAN),
   runeDeck: z.array(defIdSchema).length(RUNE_DECK_SIZE),
   battlefields: z.array(defIdSchema).length(DUEL_BATTLEFIELDS_PER_PLAYER),
+  /** Neeko's extra legends chosen at deck construction (up to three, different from the starting legend). */
+  sideLegends: z.array(defIdSchema).max(3).optional(),
 });
 
 export const gameConfigSchema = z.object({
