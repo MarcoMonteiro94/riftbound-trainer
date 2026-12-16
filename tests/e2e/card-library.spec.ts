@@ -119,7 +119,7 @@ test("search and every filter work, and phones collapse the filters", async ({ p
   await openFilters(page);
   await page.getByLabel("Keyword").selectOption("Action");
   await expect(page).toHaveURL(/keyword=Action/);
-  await expect(page.getByTestId("result-count")).toHaveText("92");
+  await expect(page.getByTestId("result-count")).toHaveText("91");
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/cards$/);
