@@ -377,6 +377,8 @@ export interface BecomeUnitGearStep {
   readonly target: ObjectRef;
   readonly bind?: string;
   readonly duration?: EffectDuration;
+  /** Fixed Might ("3 Might gear units", Upgrade!!!); absent: the gear's Energy cost. */
+  readonly might?: number;
 }
 
 declare module "../step" {
@@ -427,7 +429,7 @@ const becomeUnitGear: StepHandler<BecomeUnitGearStep> = {
         {
           sourceId: source,
           target: id,
-          op: { kind: "unitGear", might: def?.energyCost ?? 0 },
+          op: { kind: "unitGear", might: step.might ?? def?.energyCost ?? 0 },
           duration: step.duration ?? "whileSourceOnBoard",
         },
         env.ctx.rules.effectProviders,

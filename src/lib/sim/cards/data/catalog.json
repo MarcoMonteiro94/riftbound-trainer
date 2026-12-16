@@ -8179,7 +8179,7 @@
       "[Assault] (+1 :rb_might: while I'm an attacker.)",
       "[Action][>] Discard 1, :rb_energy_1::rb_rune_fury:: Banish me, then play me to your base, ignoring my cost."
     ],
-    "printedKeywords": [{ "name": "Assault" }],
+    "printedKeywords": [{ "name": "Assault" }, { "name": "Action" }],
     "prints": [
       {
         "riftbound_id": "rad-021-167",

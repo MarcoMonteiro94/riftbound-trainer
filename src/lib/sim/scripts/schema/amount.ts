@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import type { Amount, DynamicAmount, FixedAmount, NumberComparison } from "@/lib/sim/engine";
+import {
+  TURN_COUNTER_EVENTS,
+  type Amount,
+  type DynamicAmount,
+  type FixedAmount,
+  type NumberComparison,
+} from "@/lib/sim/engine";
 
 import { objectFilterSchema } from "./filter";
 import { boundRefSchema, nameSchema } from "./primitives";
@@ -28,6 +34,12 @@ export const dynamicAmountSchema: z.ZodType<DynamicAmount> = z.lazy(() =>
     z.strictObject({ countersOn: objectValueRefSchema, counter: nameSchema.optional() }),
     z.strictObject({ points: z.enum(["you", "opponent"]) }),
     z.strictObject({ heldPointsThisTurn: z.enum(["you", "opponent"]) }),
+    z.strictObject({
+      turnCount: z.strictObject({
+        event: z.enum(TURN_COUNTER_EVENTS),
+        whose: z.enum(["you", "opponent"]),
+      }),
+    }),
     z.strictObject({
       tagsAmong: z.array(nameSchema).min(1),
       of: z.lazy(() => objectFilterSchema).optional(),

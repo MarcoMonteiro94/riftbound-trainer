@@ -35,6 +35,8 @@ interface MutableTurnCounters {
   combatStarted: Record<Seat, number>;
   combatEnded: Record<Seat, number>;
   unitDied: Record<Seat, number>;
+  gearDied: Record<Seat, number>;
+  tokenDied: Record<Seat, number>;
   hidden: Record<Seat, number>;
   drawn: Record<Seat, number>;
   heldPoints: Record<Seat, number>;
@@ -71,6 +73,8 @@ export function emptyTurnCounters(): TurnCounters {
     combatStarted: { p1: 0, p2: 0 },
     combatEnded: { p1: 0, p2: 0 },
     unitDied: { p1: 0, p2: 0 },
+    gearDied: { p1: 0, p2: 0 },
+    tokenDied: { p1: 0, p2: 0 },
     hidden: { p1: 0, p2: 0 },
     drawn: { p1: 0, p2: 0 },
     heldPoints: { p1: 0, p2: 0 },
@@ -264,6 +268,11 @@ export function applyTurnEvent(
         event.lookBack?.card.controller ??
         event.owner;
       counters.unitDied[controller] += 1;
+      // What died: a token (it has no card to look up in the Trash) and/or a gear (Piltovan Demolisher, Singed).
+      const dead = event.lookBack?.card ?? info.before?.cards[event.unit];
+      if (dead?.token === true || event.lookBack !== undefined) counters.tokenDied[controller] += 1;
+      if (dead !== undefined && defType(info.defs, dead.defId) === "gear")
+        counters.gearDied[controller] += 1;
       return;
     }
     case "cardHidden":
@@ -343,6 +352,10 @@ export function turnCounterValue(
       return counters.combatEnded[seat];
     case "unitDied":
       return counters.unitDied[seat];
+    case "gearDied":
+      return counters.gearDied[seat];
+    case "tokenDied":
+      return counters.tokenDied[seat];
     case "cardHidden":
       return counters.hidden[seat];
   }
