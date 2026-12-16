@@ -178,7 +178,8 @@ function changesOwnPlay(ability: PassiveAbility): boolean {
       (effect) =>
         effect.affects === "self" &&
         ((effect.op.kind === "modifyCost" && effect.op.appliesTo === undefined) ||
-          (effect.op.kind === "restriction" && effect.op.action === "counter") ||
+          (effect.op.kind === "restriction" &&
+            (effect.op.action === "counter" || effect.op.action === "playCard")) ||
           (effect.op.kind === "permission" &&
             effect.op.toLocation !== undefined &&
             effect.op.fromZone === undefined &&

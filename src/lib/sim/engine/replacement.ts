@@ -247,7 +247,14 @@ export type ReplaceableEvent =
       readonly to: "trash" | "banishment";
     }
   /** A unit would be stunned (E14). */
-  | { readonly kind: "wouldStun"; readonly unit: CardInstanceId; readonly by: Seat }
+  | {
+      readonly kind: "wouldStun";
+      readonly unit: CardInstanceId;
+      readonly by: Seat;
+      readonly sourceType?: "spell" | "ability";
+      /** Whether the causing spell or ability chose the unit. */
+      readonly chooses?: boolean;
+    }
   /** A unit would be given Might (E14). */
   | {
       readonly kind: "wouldGiveMight";
@@ -258,6 +265,19 @@ export type ReplaceableEvent =
       readonly max?: number;
       readonly sourceId: CardInstanceId | null;
       readonly controller: Seat;
+      readonly sourceType?: "spell" | "ability";
+      /** Whether the causing spell or ability chose the unit. */
+      readonly chooses?: boolean;
+    }
+  /** A spell or ability would return a card to its owner's hand (428, Gangplank). */
+  | {
+      readonly kind: "wouldReturnToHand";
+      readonly card: CardInstanceId;
+      readonly owner: Seat;
+      readonly by: Seat;
+      readonly sourceId: CardInstanceId | null;
+      readonly sourceType?: "spell" | "ability";
+      readonly chooses: boolean;
     };
 
 /** "Once each turn" / "N times each turn" (371). */
@@ -287,6 +307,7 @@ export const SCRIPT_REPLACEMENT_EVENTS = [
   "wouldGoToTrash",
   "wouldStun",
   "wouldGiveMight",
+  "wouldReturnToHand",
 ] as const;
 
 export type ScriptReplacementEvent = (typeof SCRIPT_REPLACEMENT_EVENTS)[number];
@@ -391,8 +412,12 @@ export function hasScriptReplacement(
 ): boolean {
   if (state.replacements.some((effect) => effect.script?.ability.event === event)) return true;
   if (defs === undefined) return false;
-  return Object.values(defs).some((def) =>
-    def.abilities?.some((ability) => ability.kind === "replacement" && ability.event === event),
+  return Object.values(defs).some(
+    (def) =>
+      def.abilities?.some((ability) => ability.kind === "replacement" && ability.event === event) ||
+      def.keywords?.some(
+        (keyword) => keyword.ability?.kind === "replacement" && keyword.ability.event === event,
+      ),
   );
 }
 
@@ -589,6 +614,8 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
     case "wouldStun":
     case "wouldGiveMight":
       return controller(event.unit);
+    case "wouldReturnToHand":
+      return controller(event.card);
   }
 }
 
@@ -615,9 +642,10 @@ function chooseReplacement(
     ctx.defs === undefined
       ? state.replacements
       : state.replacements.filter((effect) => !effect.script?.printed);
-  const effects = [...stored, ...printedReplacements(state, ctx.defs, event)].sort(
-    (a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
+  const effects = [
+    ...stored,
+    ...printedReplacements(state, ctx.defs, event, ctx.rules.effectProviders),
+  ].sort((a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const available = (effect: ReplacementEffect): boolean => {
     if (applied.has(effect.id) || declined.has(effect.id)) return false;
     const limit = effect.script?.ability.limit;
@@ -829,6 +857,9 @@ function execute(
     }
     case "wouldGoToTrash":
       // The caller moves the card to the destination the event carries.
+      return { event, cards: [] };
+    case "wouldReturnToHand":
+      // The caller moves the card to its owner's hand.
       return { event, cards: [] };
     case "wouldStun": {
       const card = draft.cards[event.unit];

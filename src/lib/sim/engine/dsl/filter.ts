@@ -105,6 +105,8 @@ export interface ObjectFilter {
   readonly might?: NumberComparison;
   /** "Less Might than the bound object" (Stare Down): compares effective Might (710). */
   readonly mightVsBound?: BoundComparison;
+  /** "Less Might than the source": compares effective Might with the source object's (710). */
+  readonly mightBelowSource?: true;
   /** 708: a unit with Might 5 or more (710 on the board, 711 its printed Might elsewhere). */
   readonly mighty?: boolean;
   /** 206: the card's printed Energy cost. */

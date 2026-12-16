@@ -26,7 +26,7 @@ import { InternalEngineError } from "../../errors";
 import { removeEffectsOffBoard } from "../../layers";
 import { markCleanup } from "../../cleanup";
 import { trashZoneFor } from "../../trash";
-import { perform } from "../../replacement";
+import { hasScriptReplacement, perform } from "../../replacement";
 import { nextInt, shuffle } from "../../rng";
 import type {
   CardInstanceId,
@@ -49,6 +49,7 @@ import {
   type EvalContext,
 } from "../evaluate";
 import type { ObjectFilter } from "../filter";
+import { frameChooses } from "../chooses";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import type { ObjectRef } from "./status";
 import type { TargetCount } from "../targets";
@@ -538,6 +539,26 @@ function moveEach(
     if (!Object.hasOwn(draft.cards, card)) continue;
     const owner = draft.cards[card]!.owner;
     fromBoard ||= isOnBoard(draft as GameState, card);
+    if (
+      zone === "hand" &&
+      hasScriptReplacement(draft as GameState, env.ctx.defs, "wouldReturnToHand")
+    ) {
+      const executed = perform(
+        draft,
+        {
+          kind: "wouldReturnToHand",
+          card,
+          owner,
+          by: env.frame.controller,
+          sourceId: env.frame.source,
+          ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
+          chooses: frameChooses(env.frame, card),
+        },
+        { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
+      );
+      const survives = executed.some(({ event }) => event.kind === "wouldReturnToHand");
+      if (!survives || !Object.hasOwn(draft.cards, card)) continue;
+    }
     const id = moveCard(
       draft,
       card,

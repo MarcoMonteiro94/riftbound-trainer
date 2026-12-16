@@ -51,6 +51,7 @@ const filterFields = () => ({
   keyword: z.enum(KEYWORD_IDS).optional(),
   might: numberComparisonSchema.optional(),
   mightVsBound: boundComparisonSchema.optional(),
+  mightBelowSource: z.literal(true).optional(),
   mighty: z.boolean().optional(),
   cost: numberComparisonSchema.optional(),
   costVsBound: boundComparisonSchema.optional(),

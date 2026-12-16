@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 393             | 393           |
+| unit        | 468   | 402             | 402           |
 | gear        | 107   | 97              | 97            |
 | spell       | 233   | 212             | 212           |
 | rune        | 6     | 6               | 6             |
@@ -61,6 +61,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `burn`
 - `channel`
 - `choose`
+- `chooseEachLocation`
 - `chooseFromHand`
 - `chooseFromLooked`
 - `chooseName`
@@ -149,7 +150,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Albus Ferros                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Allay, Eager Admirer                 | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Alpha Strike                         | spell       | Action                                  | —                    | Yes    | Pass       |
-| Alpha Wildclaw                       | unit        | Tank                                    | —                    | No     | —          |
+| Alpha Wildclaw                       | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Altar of Blood                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Altar of Memories                    | gear        | —                                       | —                    | Yes    | Pass       |
 | Altar to Unity                       | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -359,7 +360,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Eclipse Herald                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Edge of Night                        | gear        | Hidden, Equip                           | —                    | No     | —          |
 | Ekko - Recurrent                     | unit        | Accelerate, Deathknell                  | —                    | Yes    | Pass       |
-| Elder Dragon                         | unit        | —                                       | —                    | No     | —          |
+| Elder Dragon                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Ember Monk                           | unit        | —                                       | —                    | No     | —          |
 | Eminent Benefactor                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Emperor's Dais                       | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -370,7 +371,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Enthralling Protector                | unit        | Hunt                                    | —                    | Yes    | Pass       |
 | Enthusiastic Promoter                | unit        | Backline                                | —                    | Yes    | Pass       |
 | Escaped Grayback                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
-| Esteemed Hierophant                  | unit        | —                                       | —                    | No     | —          |
+| Esteemed Hierophant                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Evelynn - Entrancing                 | unit        | Hidden, Backline                        | —                    | No     | —          |
 | Evershade Stalker                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Existential Dread                    | spell       | Action, Repeat                          | —                    | No     | —          |
@@ -428,8 +429,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Frostcoat Mother                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Frozen Fortress                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Fury Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
-| Galio - Indefatigable                | unit        | Deflect, Tank                           | —                    | No     | —          |
-| Gangplank - Naval                    | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Galio - Indefatigable                | unit        | Deflect, Tank                           | —                    | Yes    | Pass       |
+| Gangplank - Naval                    | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Garbage Grabber                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Gardens of Becoming                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Garen - Commander                    | unit        | —                                       | —                    | Yes    | Pass       |
@@ -617,7 +618,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mega-Mech                            | unit        | —                                       | —                    | No     | —          |
 | Megatusk                             | unit        | —                                       | —                    | Yes    | Pass       |
 | Mel - Defiant Soul                   | unit        | Empower                                 | —                    | Yes    | Pass       |
-| Mel - Newly Awakened                 | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Mel - Newly Awakened                 | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Mel - Soul's Reflection              | legend      | —                                       | —                    | Yes    | Pass       |
 | Mesmerize                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Minah Swiftfoot                      | unit        | —                                       | —                    | Yes    | Pass       |
@@ -668,7 +669,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Oasis Raider                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Obelisk of Power                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Ocean Drake                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Ol' Poro                             | unit        | —                                       | —                    | No     | —          |
+| Ol' Poro                             | unit        | —                                       | —                    | Yes    | Pass       |
 | On the Hunt                          | spell       | —                                       | —                    | Yes    | Pass       |
 | Onslaught                            | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Orb of Regret                        | gear        | —                                       | —                    | Yes    | Pass       |
@@ -790,7 +791,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rune Prison                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Ruthless Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Sabotage                             | spell       | —                                       | —                    | Yes    | Pass       |
-| Sacred Protector                     | unit        | —                                       | —                    | No     | —          |
+| Sacred Protector                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Sacred Shears                        | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Sacrifice                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Safety Inspector                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -1008,7 +1009,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Viktor - Herald of the Arcane        | legend      | —                                       | —                    | Yes    | Pass       |
 | Viktor - Innovator                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Viktor - Leader                      | unit        | —                                       | —                    | Yes    | Pass       |
-| Vilemaw                              | unit        | Ambush                                  | —                    | No     | —          |
+| Vilemaw                              | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Vilemaw's Lair                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Void Assault                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Void Drone                           | unit        | —                                       | —                    | No     | —          |

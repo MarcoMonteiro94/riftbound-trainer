@@ -50,6 +50,7 @@ import { EFFECT_DURATIONS, type EffectDuration } from "../duration";
 import type { RestrictionAction } from "../effect-ops";
 import { empowerTimesOf, evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
 import type { ObjectFilter } from "../filter";
+import { frameChooses } from "../chooses";
 import type { CostPayer, StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import type { KeywordId, KeywordInstance } from "../keyword";
 import { worksInZone } from "../passives";
@@ -640,7 +641,13 @@ const stun: StepHandler<StunStep> = {
     for (const id of candidates) {
       const executed = perform(
         draft,
-        { kind: "wouldStun", unit: id, by: env.frame.controller },
+        {
+          kind: "wouldStun",
+          unit: id,
+          by: env.frame.controller,
+          ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
+          chooses: frameChooses(env.frame, id),
+        },
         { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
       );
       changed.push(
@@ -835,6 +842,8 @@ const giveMight: StepHandler<GiveMightStep> = {
           ...(step.max === undefined ? {} : { max: step.max }),
           sourceId,
           controller: env.frame.controller,
+          ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
+          chooses: frameChooses(env.frame, target),
         },
         { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
       );

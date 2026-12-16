@@ -45,8 +45,10 @@ import {
   type DecisionValue,
   type GameEvent,
   type GameState,
+  type Location,
   type Seat,
 } from "../types";
+import { locationOf } from "../query";
 import { locateCard } from "../zones";
 import type { Amount, FixedAmount } from "./amount";
 import type { Ability } from "./ability";
@@ -113,6 +115,20 @@ export interface ChooseOptionStep {
 }
 
 /**
+ * "Choose up to one enemy unit at each location": a resolution-time choice
+ * made once per Location (each Base and each battlefield) that has matching
+ * candidates. All choices are bound together in the order of the Locations.
+ */
+export interface ChooseEachLocationStep {
+  readonly kind: "chooseEachLocation";
+  readonly filter: ObjectFilter;
+  readonly count: TargetCount;
+  readonly bind: string;
+  /** Who chooses (relative to the effect's controller); the acting seat by default. */
+  readonly chooser?: PlayerExpr;
+}
+
+/**
  * "Deal `total` split among (up to `upTo`) …" (355.14): the targets are chosen
  * when it is played, at most `total` (355.14.c); the division is chosen when
  * it resolves (355.14.e), at least 1 each (355.14.g).
@@ -134,6 +150,7 @@ declare module "./step" {
   interface StepKinds {
     choose: ChooseStep;
     chooseOption: ChooseOptionStep;
+    chooseEachLocation: ChooseEachLocationStep;
     split: SplitStep;
   }
 }
@@ -873,6 +890,78 @@ const chooseHandler: StepHandler<ChooseStep> = {
   },
 };
 
+interface EachLocationMemo {
+  readonly locations: readonly Location[];
+  readonly at: number;
+  readonly chosen: readonly CardInstanceId[];
+  readonly seat: Seat;
+}
+
+function sameBoardLocation(a: Location, b: Location): boolean {
+  return a.kind === "base"
+    ? b.kind === "base" && a.seat === b.seat
+    : b.kind === "battlefield" && a.id === b.id;
+}
+
+/**
+ * Ask the chooser once for each Location of \`locations\` from \`at\` on that
+ * still has matching candidates. Locations with none are skipped; the choices
+ * add up in Location order.
+ */
+function eachLocationChoice(
+  draft: Draft<GameState>,
+  step: ChooseEachLocationStep,
+  env: StepEnv,
+  seat: Seat,
+  locations: readonly Location[],
+  at: number,
+  chosen: readonly CardInstanceId[],
+): StepOutcome {
+  const state = draft as GameState;
+  const evalCtx: EvalContext = { ...env.evalCtx, controller: seat };
+  const matching = objectsMatching(state, step.filter, evalCtx, { targeting: true });
+  for (let i = at; i < locations.length; i += 1) {
+    const location = locations[i]!;
+    const options = matching.filter((id) => {
+      const where = locationOf(state, id);
+      return where !== null && sameBoardLocation(where, location);
+    });
+    if (options.length === 0) continue;
+    const { min, max } = resolutionBounds(step.count, options.length);
+    if (max === 0) continue;
+    return {
+      ask: { kind: "chooseObjects", options, min, max },
+      seat,
+      memo: { locations, at: i + 1, chosen, seat } as unknown as DecisionValue,
+    };
+  }
+  return { did: chosen.length > 0, value: [...chosen] };
+}
+
+const chooseEachLocationHandler: StepHandler<ChooseEachLocationStep> = {
+  run: (draft, step, env): StepOutcome => {
+    const state = draft as GameState;
+    const seat =
+      step.chooser === undefined
+        ? env.frame.controller
+        : seatOfPlayer(state, env.evalCtx, step.chooser, env.ctx.events);
+    const locations: Location[] = [
+      { kind: "base", seat: "p1" },
+      { kind: "base", seat: "p2" },
+      ...state.battlefields.map((bf): Location => ({ kind: "battlefield", id: bf.card })),
+    ];
+    return eachLocationChoice(draft, step, env, seat, locations, 0, []);
+  },
+  resume: (draft, step, answer, env, memo): StepOutcome => {
+    const saved = memo as unknown as EachLocationMemo;
+    if (typeof saved !== "object" || saved === null || !Array.isArray(saved.locations)) {
+      throw new InternalEngineError("Malformed each-location choice memo");
+    }
+    const chosen = [...saved.chosen, ...chosenIds(answer)];
+    return eachLocationChoice(draft, step, env, saved.seat, saved.locations, saved.at, chosen);
+  },
+};
+
 /** `chooseOption`: binds the chosen option string (a resolution-time choice). */
 const chooseOptionHandler: StepHandler<ChooseOptionStep> = {
   run: (draft, step, env): StepOutcome => {
@@ -931,5 +1020,6 @@ const splitHandler: StepHandler<SplitStep> = {
 export const TARGET_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   choose: chooseHandler as StepHandler,
   chooseOption: chooseOptionHandler as StepHandler,
+  chooseEachLocation: chooseEachLocationHandler as StepHandler,
   split: splitHandler as StepHandler,
 });

@@ -1505,6 +1505,7 @@ function putTriggerOnChain(
   const actor = triggerAbility.actor === "eventPlayer" ? trigger.eventPlayer : undefined;
   const frame: ExecutorFrame = {
     source: trigger.sourceId,
+    sourceType: "ability",
     controller: trigger.controller,
     ...(actor === undefined ? {} : { actor }),
     bindings: { ...trigger.bindings },

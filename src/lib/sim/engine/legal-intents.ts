@@ -196,6 +196,7 @@ function priorityCandidates(
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
     if (
       cantPlayCards ||
+      hasRestriction(state, defs, cardId, "playCard", providers, {}, active()) ||
       (def.type === "spell" &&
         hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name }, active()))
     ) {

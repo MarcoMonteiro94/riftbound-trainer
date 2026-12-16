@@ -173,8 +173,11 @@ function askAssignment(
   const providers = ctx.rules.effectProviders;
   const units = sides(state, battlefield);
   const might = (id: CardInstanceId) => getMight(state, ctx.defs, id, providers);
+  const dealers = units[role].filter(
+    (id) => !hasRestriction(state, ctx.defs, id, "dealCombatDamage", providers),
+  );
   const option: CombatDamageOption = {
-    total: sumCombatMight(units[role].map(might)),
+    total: sumCombatMight(dealers.map(might)),
     targets: units[opposite(role)].map((id) => {
       // 438.5.a–b: lethal counts what a Prevent will absorb; "all" is never lethal (a unit
       // that cannot be dealt damage, 467.2.c.10).
@@ -252,18 +255,28 @@ function dealCombatDamage(
 ): void {
   const combat = ongoingCombat(draft, battlefield);
   const units = sides(draft as GameState, battlefield);
-  const hitsOf = (assignment: Assignment, role: CombatDesignation, seat: Seat): DamageHit[] =>
+  const providers = ctx.rules.effectProviders;
+  const dealersOf = (role: CombatDesignation) =>
+    units[role].filter(
+      (id) => !hasRestriction(draft as GameState, ctx.defs, id, "dealCombatDamage", providers),
+    );
+  const hitsOf = (
+    assignment: Assignment,
+    role: CombatDesignation,
+    seat: Seat,
+    dealers: readonly CardInstanceId[],
+  ): DamageHit[] =>
     units[opposite(role)]
       .filter((unit) => (assignment[unit] ?? 0) > 0)
       .map((unit) => ({
         unit,
         amount: assignment[unit]!,
-        from: { sources: units[role], responsible: seat },
+        from: { sources: dealers, responsible: seat },
       }));
   const hits = [
-    ...hitsOf(byAttacker, "attacker", combat.attacker),
-    ...hitsOf(byDefender, "defender", combat.defender),
-  ];
+    ...hitsOf(byAttacker, "attacker", combat.attacker, dealersOf("attacker")),
+    ...hitsOf(byDefender, "defender", combat.defender, dealersOf("defender")),
+  ].filter((hit) => hit.from!.sources.length > 0);
   // Every hit carries its own origin; `source` and `responsible` here are unused.
   dealDamage(
     draft,

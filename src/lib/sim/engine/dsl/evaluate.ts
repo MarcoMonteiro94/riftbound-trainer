@@ -77,6 +77,14 @@ export interface EvalContext {
   readonly eventTo?: Location;
   /** The player the triggering event is about ("they draw 1"), read by `eventPlayer`. */
   readonly eventPlayer?: Seat;
+  /** The kind of source of a replaceable event, read by `eventSourceType`. */
+  readonly eventSourceType?: "spell" | "ability";
+  /** The player responsible for a replaceable event, read by `eventBy`. */
+  readonly eventBy?: Seat;
+  /** The numeric amount of a replaceable event, read by `eventAmount`. */
+  readonly eventAmount?: number;
+  /** Whether the causing spell/ability chose the event's subject, read by `eventChooses`. */
+  readonly eventChooses?: boolean;
   /** The attacker of the Combat a `combatTie` event names, read by `attacker`. */
   readonly eventAttacker?: Seat;
   /** Where the triggering card was played from (`cardPlayed.origin`), read by `playOrigin`. */
@@ -498,6 +506,7 @@ function abilityMatches(
     filter.keyword !== undefined ||
     filter.might !== undefined ||
     filter.mightVsBound !== undefined ||
+    filter.mightBelowSource !== undefined ||
     filter.mighty !== undefined ||
     filter.cost !== undefined ||
     filter.costVsBound !== undefined ||
@@ -823,6 +832,7 @@ export function matchesFilter(
   if (
     filter.might !== undefined ||
     filter.mightVsBound !== undefined ||
+    filter.mightBelowSource !== undefined ||
     filter.mighty !== undefined
   ) {
     if (def.type !== "unit") return false;
@@ -832,6 +842,10 @@ export function matchesFilter(
       const boundMight = evaluateAmount(state, { mightOf: filter.mightVsBound.bound }, ctx);
       const value = boundMight + (filter.mightVsBound.offset ?? 0);
       if (!compare(might, { op: filter.mightVsBound.op, value })) return false;
+    }
+    if (filter.mightBelowSource === true) {
+      if (ctx.source === null) return false;
+      if (!(might < mightOfObject(state, ctx, ctx.source))) return false;
     }
     if (filter.mighty !== undefined && might >= MIGHTY_THRESHOLD !== filter.mighty) return false;
   }
@@ -1175,6 +1189,16 @@ export function evaluateCondition(
       if (ctx.eventPlayer === undefined) return false;
       return compare(state.turn.turnsStarted[ctx.eventPlayer] ?? 0, condition.compare);
     }
+    case "turnsStarted":
+      return compare(state.turn.turnsStarted[seatOf(ctx, condition.whose)] ?? 0, condition.compare);
+    case "eventSourceType":
+      return ctx.eventSourceType !== undefined && ctx.eventSourceType === condition.sourceType;
+    case "eventBy":
+      return ctx.eventBy !== undefined && ctx.eventBy === seatOf(ctx, condition.whose);
+    case "eventAmount":
+      return ctx.eventAmount !== undefined && compare(ctx.eventAmount, condition.compare);
+    case "eventChooses":
+      return ctx.eventChooses !== undefined && ctx.eventChooses === condition.value;
     case "eventPlayerIs":
       return ctx.eventPlayer !== undefined && ctx.eventPlayer === seatOf(ctx, condition.player);
     case "boundMightBelowSource": {

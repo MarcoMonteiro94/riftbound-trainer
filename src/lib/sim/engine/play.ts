@@ -564,10 +564,14 @@ function playRestriction(
   defs: CardDefinitionMap,
   rules: EngineRules,
   location?: PlayLocation,
+  cardId?: CardInstanceId,
 ): string | null {
   const providers = rules.effectProviders;
   if (hasRestriction(state, defs, seat, "playCard", providers, { cardName: def.name })) {
     return `${def.name} cannot be played: ${seat} cannot play cards this turn`;
+  }
+  if (cardId !== undefined && hasRestriction(state, defs, cardId, "playCard", providers)) {
+    return `${def.name} cannot be played right now`;
   }
   if (
     def.type === "spell" &&
@@ -602,7 +606,7 @@ function checkTiming(
   location?: PlayLocation,
 ): void {
   if (draft.status.kind !== "playing") reject("game_not_started", "The game has not started");
-  const prohibited = playRestriction(draft as GameState, seat, def, defs, rules, location);
+  const prohibited = playRestriction(draft as GameState, seat, def, defs, rules, location, cardId);
   if (prohibited !== null) reject("restricted", prohibited);
   const timing = playTiming(draft as GameState, seat);
   const keyword = timingOf(draft as GameState, defs, cardId, rules.effectProviders);
@@ -893,7 +897,15 @@ export function playCardFromEffect(
         : { kind: "base", seat: options.location?.seat ?? seat }
       : undefined;
   if (resolved !== undefined) {
-    const prohibited = playRestriction(draft as GameState, seat, def, defs, rules, resolved);
+    const prohibited = playRestriction(
+      draft as GameState,
+      seat,
+      def,
+      defs,
+      rules,
+      resolved,
+      options.cardId,
+    );
     if (prohibited !== null) return reject("restricted", prohibited);
   }
   const baseCost = options.source?.baseCost ?? printedCost(def);

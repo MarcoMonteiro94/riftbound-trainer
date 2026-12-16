@@ -97,6 +97,16 @@ export type Condition =
   | { readonly kind: "turn"; readonly whose: "yours" | "opponents" }
   /** The event's player ("they") is on their Nth turn (`turnsStarted`). */
   | { readonly kind: "eventPlayerTurn"; readonly compare: NumberComparison }
+  /** A player has started how many turns (`turnsStarted`), relative to the source's controller. */
+  | { readonly kind: "turnsStarted"; readonly whose: Whose; readonly compare: NumberComparison }
+  /** The kind of source a replaceable event comes from ("enemy spells and abilities"). */
+  | { readonly kind: "eventSourceType"; readonly sourceType: "spell" | "ability" }
+  /** The player responsible for a replaceable event (the spell/ability's controller). */
+  | { readonly kind: "eventBy"; readonly whose: Whose }
+  /** The numeric amount of a replaceable event ("would give -Might"). */
+  | { readonly kind: "eventAmount"; readonly compare: NumberComparison }
+  /** Whether the spell or ability that would cause the event chose its subject. */
+  | { readonly kind: "eventChooses"; readonly value: boolean }
   /** The event happens to the relative player ("if you would reveal…"). */
   | { readonly kind: "eventPlayerIs"; readonly player: Whose }
   /** The bound object has less Might than the source ("if it has less Might than me"). */

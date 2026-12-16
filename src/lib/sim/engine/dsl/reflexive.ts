@@ -68,7 +68,7 @@ function carriedFrame(
   }
   return {
     source,
-    ...(sourceType === undefined ? {} : { sourceType }),
+    sourceType: sourceType ?? "ability",
     controller,
     bindings,
     targets: {},
