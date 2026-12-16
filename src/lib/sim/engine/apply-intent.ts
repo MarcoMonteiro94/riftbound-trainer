@@ -26,6 +26,7 @@ import {
 import { intentSchema, type Intent, type IntentInput, type IntentType } from "./intents";
 import { decide, REDUCERS, type Reducer } from "./reducers";
 import { DEFAULT_RULES } from "./rules";
+import { canPayAppliedCost, payAppliedCost } from "./costs";
 import {
   decisionId,
   type CardDefinitionMap,
@@ -234,6 +235,7 @@ function performIntent(
   }
   let index = 0;
   let previewing = false;
+  let events: GameEvent[] = [];
   const runtimeRules: EngineRules = {
     ...rules,
     replacementRuntime: {
@@ -268,6 +270,12 @@ function performIntent(
         index += 1;
         return answer;
       },
+      canPay(seat, cost, sourceId, at) {
+        return canPayAppliedCost(at, seat, cost, { defs, rules, events, source: sourceId });
+      },
+      pay(draft, seat, cost, sourceId) {
+        return payAppliedCost(draft, seat, cost, { defs, rules, events, source: sourceId });
+      },
       preview(run) {
         const before = index;
         const wasPreviewing = previewing;
@@ -281,8 +289,6 @@ function performIntent(
       },
     },
   };
-
-  let events: GameEvent[] = [];
   try {
     const next = produce(initial, (draft) => {
       const reducer = REDUCERS[original.type] as Reducer<IntentType>;

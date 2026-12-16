@@ -14,7 +14,7 @@ import {
   type GameState,
   type Seat,
 } from "./types";
-import { perform } from "./replacement";
+import { hasScriptReplacement, perform } from "./replacement";
 import { moveCard } from "./zones";
 
 /**
@@ -36,8 +36,13 @@ export function drawCards(
   events?: GameEvent[],
 ): CardInstanceId[] {
   if (count <= 0) return [];
-  return perform(draft, { kind: "takeFromMainDeck", seat, count, to: "hand" }, { rules, events })
-    .filter((done) => done.event.kind === "takeFromMainDeck" && done.event.to === "hand")
+  if (!hasScriptReplacement(draft as GameState, rules.replacementRuntime?.defs, "wouldDraw")) {
+    return perform(draft, { kind: "takeFromMainDeck", seat, count, to: "hand" }, { rules, events })
+      .filter((done) => done.event.kind === "takeFromMainDeck" && done.event.to === "hand")
+      .flatMap((done) => done.cards);
+  }
+  return perform(draft, { kind: "wouldDraw", seat, count, to: "hand" }, { rules, events })
+    .filter((done) => done.event.kind === "wouldDraw")
     .flatMap((done) => done.cards);
 }
 

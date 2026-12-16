@@ -1107,13 +1107,32 @@ export function payAppliedCost(
   cost: CostExpr,
   { defs, rules, events, source }: AppliedCostContext,
 ): boolean {
+  const env = appliedCostEnv(seat, cost, { defs, rules, events, source });
+  if (!rules.costPayer.canPay(draft as GameState, cost, seat, env)) return false;
+  rules.costPayer.pay(draft, cost, seat, env);
+  return true;
+}
+
+function appliedCostEnv(
+  seat: Seat,
+  _cost: CostExpr,
+  { defs, rules, events, source }: AppliedCostContext,
+): StepEnv {
   const frame: ExecutorFrame = { source, controller: seat, bindings: {}, targets: {}, modes: [] };
-  const env: StepEnv = {
+  return {
     frame,
     evalCtx: { defs, rules, source, controller: seat, bindings: {} },
     ctx: { defs, rules, events },
   };
-  if (!rules.costPayer.canPay(draft as GameState, cost, seat, env)) return false;
-  rules.costPayer.pay(draft, cost, seat, env);
-  return true;
+}
+
+/** 204.4: whether `seat` can pay `cost` as an applied cost now. */
+export function canPayAppliedCost(
+  state: GameState,
+  seat: Seat,
+  cost: CostExpr,
+  context: AppliedCostContext,
+): boolean {
+  const env = appliedCostEnv(seat, cost, context);
+  return context.rules.costPayer.canPay(state, cost, seat, env);
 }

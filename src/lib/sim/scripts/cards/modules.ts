@@ -677,12 +677,31 @@ import { KAISA_DAUGHTER_OF_THE_VOID } from "./kaisa-daughter-of-the-void";
 import { ORNN_FIRE_BELOW_THE_MOUNTAIN } from "./ornn-fire-below-the-mountain";
 import { RENEKTON_BUTCHER_OF_THE_SANDS } from "./renekton-butcher-of-the-sands";
 import { DIANA_SCORN_OF_THE_MOON } from "./diana-scorn-of-the-moon";
+import { LOTUS_TRAP } from "./lotus-trap";
+import { COUNTER_STRIKE } from "./counter-strike";
+import { ALTAR_OF_BLOOD } from "./altar-of-blood";
+import { SETT_THE_BOSS } from "./sett-the-boss";
+import { SORAKA_WANDERER } from "./soraka-wanderer";
+import { SMITE } from "./smite";
+import { TACTICAL_RETREAT } from "./tactical-retreat";
+import { ZHONYAS_HOURGLASS } from "./zhonyas-hourglass";
+import { OTTERPUS } from "./otterpus";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BLUE_SENTINEL,
   IVERN_GREEN_FATHER,
   ENDLESS_RICHES,
+  LOTUS_TRAP,
+  COUNTER_STRIKE,
+  ALTAR_OF_BLOOD,
+  SETT_THE_BOSS,
+  SORAKA_WANDERER,
+  SMITE,
+  TACTICAL_RETREAT,
+  ZHONYAS_HOURGLASS,
+  OTTERPUS,
+
   BARON_NASHOR,
   BANDLE_TREE,
   ASPIRANTS_CLIMB,

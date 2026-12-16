@@ -860,8 +860,8 @@ export function matchesFilter(
   if (filter.stunned !== undefined && (instance.stunned === true) !== filter.stunned) {
     return false;
   }
-  if (filter.buffed !== undefined) {
-    if ((instance.counters?.buff ?? 0) > 0 !== filter.buffed) return false;
+  if (filter.buffed !== undefined && (instance.counters?.buff ?? 0) > 0 !== filter.buffed) {
+    return false;
   }
   if (filter.empowered !== undefined && (instance.empowered === true) !== filter.empowered) {
     return false;
@@ -1146,6 +1146,20 @@ export function evaluateCondition(
       return ctx.source !== null && matchesFilter(state, ctx.source, condition.filter, ctx);
     case "showdown":
       return state.showdown !== null;
+    case "combat":
+      return state.showdown?.combat !== null && state.showdown?.combat !== undefined;
+    case "eventPlayerTurn": {
+      if (ctx.eventPlayer === undefined) return false;
+      return compare(state.turn.turnsStarted[ctx.eventPlayer] ?? 0, condition.compare);
+    }
+    case "boundMightBelowSource": {
+      const value = bound(ctx, condition);
+      if (typeof value === "number" || typeof value === "string") {
+        throw new InternalEngineError(`"${condition.bound}" is not a set of objects`);
+      }
+      if (ctx.source === null || value.length === 0) return false;
+      return mightOfObject(state, ctx, value[0]!) < mightOfObject(state, ctx, ctx.source);
+    }
     case "turn":
       return (state.turn.turnPlayer === ctx.controller) === (condition.whose === "yours");
     case "phase": {

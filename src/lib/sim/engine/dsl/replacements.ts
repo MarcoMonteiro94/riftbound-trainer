@@ -1,5 +1,5 @@
 import { castDraft, type Draft } from "immer";
-import type { ModifyEntry } from "./ability";
+import type { ModifyEntry, ModifyEvent } from "./ability";
 import { InternalEngineError } from "../errors";
 import type {
   ExecutedEvent,
@@ -8,7 +8,13 @@ import type {
   ReplacementEffect,
   ReplacementKind,
 } from "../replacement";
-import { cardInstanceId, type CardInstance, type CardInstanceId, type GameState } from "../types";
+import {
+  cardInstanceId,
+  type CardInstance,
+  type CardInstanceId,
+  type GameState,
+  type Seat,
+} from "../types";
 import { tokenDefinitionId } from "./token";
 import { locateCard } from "../zones";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
@@ -27,10 +33,81 @@ function subject(event: ReplaceableEvent): CardInstanceId | undefined {
     case "dealDamage":
       return event.target;
     case "combatTie":
+    case "wouldScore":
       return event.battlefield;
+    case "wouldGoToTrash":
+      return event.card;
+    case "wouldStun":
+    case "wouldGiveMight":
+      return event.unit;
     default:
       return undefined;
   }
+}
+
+/** The player the event happens to ("they draw 1"), for conditions and steps. */
+export function eventPlayerOf(state: GameState, event: ReplaceableEvent): Seat | undefined {
+  switch (event.kind) {
+    case "takeFromMainDeck":
+    case "burnOut":
+    case "gainPoints":
+    case "wouldScore":
+    case "wouldDraw":
+      return event.seat;
+    case "wouldGoToTrash":
+      return event.owner;
+    case "enterBoard":
+      return event.controller ?? state.cards[event.card]?.controller;
+    case "playToken":
+      return event.controller;
+    case "dealDamage":
+    case "kill":
+    case "recall":
+    case "reveal":
+    case "move":
+      return state.cards[subject(event)!]?.controller;
+    case "wouldStun":
+    case "wouldGiveMight":
+      return state.cards[event.unit]?.controller;
+    case "combatTie":
+      return undefined;
+  }
+}
+
+/** Whether `filter` has no object predicates (only empty for subject-less events). */
+function isEmptyFilter(filter: object): boolean {
+  return Object.keys(filter).every((key) => key === "from");
+}
+
+/** Applies a `modifyEvent` edit to an event payload. */
+export function applyModifyEvent(event: ReplaceableEvent, edit: ModifyEvent): ReplaceableEvent {
+  const number = (value: number, change: NonNullable<ModifyEvent["damageAmount"]>): number => {
+    if (typeof change === "number") return change;
+    let next = value;
+    if (change.multiply !== undefined) next *= change.multiply;
+    if (change.add !== undefined) next += change.add;
+    return next;
+  };
+  if (edit.damageAmount !== undefined && event.kind === "dealDamage") {
+    return { ...event, amount: number(event.amount, edit.damageAmount) };
+  }
+  if (edit.points !== undefined && event.kind === "wouldScore") {
+    return { ...event, amount: number(event.amount, edit.points) };
+  }
+  if (edit.points !== undefined && event.kind === "gainPoints") {
+    return { ...event, amount: number(event.amount, edit.points) };
+  }
+  if (edit.destination !== undefined && event.kind === "wouldDraw") {
+    if (edit.destination === "trash" || edit.destination === "hand") {
+      return { ...event, to: edit.destination };
+    }
+  }
+  if (edit.destination !== undefined && event.kind === "wouldGoToTrash") {
+    if (edit.destination === "trash" || edit.destination === "banishment") {
+      return { ...event, to: edit.destination };
+    }
+  }
+  return event;
 }
 
 export function printedReplacements(
@@ -71,12 +148,16 @@ export function printedReplacements(
         where.zone === "hand" ||
         where.zone === "facedown";
       if (!entering && !revealingSelf && (secret || !worksInZone(where, ability.zone))) return;
+      const printedController =
+        where.zone === "battlefieldCard"
+          ? (state.battlefields[where.battlefield]?.controller ?? card.controller)
+          : card.controller;
       effects.push({
         id: `printed:${card.id}:${String(index).padStart(4, "0")}`,
         kind: "script",
         sourceId: card.id,
         timestamp: card.timestamp ?? -1,
-        controller: entering ? (event.controller ?? card.controller) : card.controller,
+        controller: entering ? (event.controller ?? card.controller) : printedController,
         script: { ability, bindings: {}, printed: true },
         ...(ability.limit
           ? {
@@ -178,17 +259,20 @@ export const scriptReplacementKind: ReplacementKind = {
       filterState = synthetic.state;
       id = synthetic.id;
     }
-    if (id === undefined) return false;
+    if (id === undefined && !isEmptyFilter(ability.filter)) return false;
     if (event.kind === "playToken" && ability.filter.from === "mainDeck") return false;
+    const eventPlayer = eventPlayerOf(filterState, event);
     const evalCtx = {
       defs: ctx.defs,
       rules: ctx.rules,
       source: effect.sourceId,
       controller: effect.controller,
       bindings: bindingsOf(event, effect),
+      ...(eventPlayer === undefined ? {} : { eventPlayer }),
       ...(event.kind === "combatTie"
         ? { eventAttacker: event.attacker, eventBattlefield: event.battlefield }
         : {}),
+      ...(event.kind === "wouldScore" ? { eventBattlefield: event.battlefield } : {}),
       ...(event.kind === "enterBoard"
         ? {
             playedTo:
@@ -197,20 +281,31 @@ export const scriptReplacementKind: ReplacementKind = {
         : {}),
     };
     if (
+      id !== undefined &&
       event.kind !== "playToken" &&
       ability.filter.from === "mainDeck" &&
       locateCard(filterState, id)?.zone !== "mainDeck"
     )
       return false;
     return (
-      matchesFilter(filterState, id, ability.filter, evalCtx, { anyZone: true }) &&
+      (id === undefined ||
+        matchesFilter(filterState, id, ability.filter, evalCtx, { anyZone: true })) &&
       (ability.condition === undefined ||
         evaluateCondition(filterState, ability.condition, evalCtx))
     );
   },
   replace: (event, state, effect, ctx) => {
     const ability = effect.script!.ability;
-    if (ability.replaceWith === "skip" || ability.mode === "instead") return [];
+    if (ability.replaceWith === "skip") return [];
+    let modified = event;
+    let changed = false;
+    for (const step of ability.replaceWith) {
+      if (step.kind !== "modifyEvent") continue;
+      modified = applyModifyEvent(modified, step);
+      changed = true;
+    }
+    if (ability.mode === "instead" && !changed) return [];
+    if (changed) return [modified];
     if (event.kind === "playToken") {
       let additional = 0;
       for (const step of ability.replaceWith) {
@@ -256,7 +351,8 @@ export function runReplacementSteps(
   if (draft.status.kind === "finished" || instructions === undefined || instructions === "skip")
     return [];
   const steps = instructions.filter(
-    (step) => step.kind !== "modifyEntry" && step.kind !== "modifyPlayToken",
+    (step) =>
+      step.kind !== "modifyEntry" && step.kind !== "modifyPlayToken" && step.kind !== "modifyEvent",
   );
   if (steps.length === 0) return [];
   const executed: ExecutedEvent[] = [];
@@ -265,6 +361,7 @@ export function runReplacementSteps(
       ? (entered ?? effect.sourceId)
       : effect.sourceId;
   const bindings = bindingsOf(event, effect);
+  const eventPlayer = eventPlayerOf(draft as GameState, event);
   const result = runSteps(
     draft,
     {
@@ -276,6 +373,10 @@ export function runReplacementSteps(
           : { ...bindings, event: [entered], self: source === null ? [] : [source] },
       modes: [],
       targets: {},
+      ...(eventPlayer === undefined ? {} : { eventPlayer }),
+      ...(event.kind === "combatTie" || event.kind === "wouldScore"
+        ? { eventBattlefield: event.battlefield }
+        : {}),
     },
     steps,
     {

@@ -20,7 +20,7 @@
 
 import type { Draft } from "immer";
 import { markCleanup } from "../../cleanup";
-import { perform } from "../../replacement";
+import { hasScriptReplacement, perform } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import { healUnits, killUnits, isOnBoard as onBoard } from "../../damage";
 import { InternalEngineError } from "../../errors";
@@ -588,14 +588,28 @@ function exhaustOrReady(exhausted: boolean): StepHandler<ExhaustStep | ReadyStep
 
 const stun: StepHandler<StunStep> = {
   run: (draft, step, env) => {
-    const changed = boardObjects(draft as GameState, step.target, env).filter(
+    const candidates = boardObjects(draft as GameState, step.target, env).filter(
       (id) => isUnit(draft as GameState, id, env) && draft.cards[id]!.stunned !== true,
     );
-    for (const id of changed) {
-      draft.cards[id]!.stunned = true;
-      env.ctx.events.push({ kind: "stunned", unit: id, by: env.frame.controller });
+    if (!hasScriptReplacement(draft as GameState, env.ctx.defs, "wouldStun")) {
+      for (const id of candidates) {
+        draft.cards[id]!.stunned = true;
+        env.ctx.events.push({ kind: "stunned", unit: id, by: env.frame.controller });
+      }
+      if (candidates.length > 0) markCleanup(draft, "statusChange");
+      return done(candidates);
     }
-    if (changed.length > 0) markCleanup(draft, "statusChange");
+    const changed: CardInstanceId[] = [];
+    for (const id of candidates) {
+      const executed = perform(
+        draft,
+        { kind: "wouldStun", unit: id, by: env.frame.controller },
+        { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
+      );
+      changed.push(
+        ...executed.filter(({ event }) => event.kind === "wouldStun").flatMap(({ cards }) => cards),
+      );
+    }
     return done(changed);
   },
 };
@@ -737,25 +751,50 @@ const giveMight: StepHandler<GiveMightStep> = {
     if (amount === 0 || units.length === 0) return { did: false, value: [] };
     if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     const sourceId = sourceOf(env, "giveMight");
-    for (const target of units) {
-      addEffect(
-        draft,
-        env.ctx.defs,
-        {
-          sourceId,
-          target,
-          op: {
-            kind: "modifyMight",
-            amount,
-            ...(step.min === undefined ? {} : { min: step.min }),
-            ...(step.max === undefined ? {} : { max: step.max }),
+    if (!hasScriptReplacement(draft as GameState, env.ctx.defs, "wouldGiveMight")) {
+      for (const target of units) {
+        addEffect(
+          draft,
+          env.ctx.defs,
+          {
+            sourceId,
+            target,
+            op: {
+              kind: "modifyMight",
+              amount,
+              ...(step.min === undefined ? {} : { min: step.min }),
+              ...(step.max === undefined ? {} : { max: step.max }),
+            },
+            duration,
           },
+          env.ctx.rules.effectProviders,
+        );
+      }
+      return done(units);
+    }
+    const changed: CardInstanceId[] = [];
+    for (const target of units) {
+      const executed = perform(
+        draft,
+        {
+          kind: "wouldGiveMight",
+          unit: target,
+          amount,
           duration,
+          ...(step.min === undefined ? {} : { min: step.min }),
+          ...(step.max === undefined ? {} : { max: step.max }),
+          sourceId,
+          controller: env.frame.controller,
         },
-        env.ctx.rules.effectProviders,
+        { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
+      );
+      changed.push(
+        ...executed
+          .filter(({ event }) => event.kind === "wouldGiveMight")
+          .flatMap(({ cards }) => cards),
       );
     }
-    return done(units);
+    return done(changed);
   },
 };
 
