@@ -274,6 +274,8 @@ describe("Making new choices (750–755)", () => {
       source: get().chain.items[0]!.sourceId,
       sourceType: "spell",
       targets: [c("c6")],
+      snapshot: [{ target: c("c6"), defId: "deflect", owner: "p2", controller: "p2" }],
+      sourceDefId: "targeted",
     });
     send({ type: "passPriority", seat: "p1" });
     send({ type: "passPriority", seat: "p2" });

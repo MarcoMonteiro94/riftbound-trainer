@@ -72,6 +72,8 @@ export interface TriggerCondition {
    * least it ("When my Might becomes 10 or more").
    */
   readonly mightAtLeast?: number;
+  /** `combatEnded` only: the Combat Result relative to the ability's controller. */
+  readonly combatResult?: "win" | "lose" | "noResult";
   /**
    * `runeActivated` only: the rune's Add ability (`"exhaust"` or `"recycle"`).
    */

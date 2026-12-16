@@ -91,6 +91,7 @@ import {
   compare,
   evaluateCondition,
   matchesFilter,
+  MIGHTY_THRESHOLD,
   objectsMatching,
   type EvalContext,
 } from "./evaluate";
@@ -195,6 +196,53 @@ function lookBackOf(event: GameEvent, before: GameState | undefined): GameState 
   });
 }
 
+/** Event-derived facts the trigger condition reads (`playOrigin`, `combatResult`, excess…). */
+function eventFacts(event: GameEvent, state: GameState): Partial<EvalContext> {
+  const battlefield =
+    "battlefield" in event && typeof event.battlefield === "string"
+      ? (event.battlefield as CardInstanceId)
+      : undefined;
+  const combat =
+    battlefield !== undefined && state.showdown?.battlefield === battlefield
+      ? state.showdown.combat
+      : null;
+  const last =
+    battlefield !== undefined && state.lastCombat?.battlefield === battlefield
+      ? state.lastCombat
+      : null;
+  type MutableFacts = {
+    -readonly [
+      K in "eventOrigin" | "eventCombatResult" | "eventExcessDamage" | "eventAttacker"
+    ]?: EvalContext[K];
+  };
+  const facts: MutableFacts = {};
+  if (event.kind === "cardPlayed" && event.origin !== undefined) facts.eventOrigin = event.origin;
+  if (event.kind === "combatEnded") {
+    facts.eventCombatResult = event.result;
+    if (event.excessDamage !== undefined) facts.eventExcessDamage = event.excessDamage;
+  }
+  if (event.kind === "combatDamageAssigned") {
+    facts.eventExcessDamage = { p1: 0, p2: 0, [event.seat]: event.excessDamage };
+  }
+  const attacker =
+    event.kind === "combatStarted" ? event.attacker : (combat?.attacker ?? last?.attacker);
+  if (
+    attacker !== undefined &&
+    (event.kind === "scored" ||
+      event.kind === "combatStarted" ||
+      event.kind === "combatEnded" ||
+      event.kind === "combatDamageAssigned")
+  ) {
+    facts.eventAttacker = attacker;
+  }
+  if (event.kind === "scored" && facts.eventExcessDamage === undefined) {
+    const excess = combat !== null ? combat.excessDamage : last?.excessDamage;
+    if (excess !== undefined) facts.eventExcessDamage = excess;
+    else if (combat !== null) facts.eventExcessDamage = { p1: 0, p2: 0 };
+  }
+  return facts;
+}
+
 /** The objects `event` concerns, which a trigger's `filter` and `role` look at. */
 function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId[] {
   switch (event.kind) {
@@ -220,6 +268,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
       return [event.card];
     case "stunned":
     case "mightChanged":
+    case "becameMighty":
       return [event.unit];
     case "unitKilled":
       return [event.unit];
@@ -249,6 +298,9 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "combatStarted":
       // 383.4.e–f: the units designated in the Combat, and the battlefield.
       return atBattlefield(after, event.battlefield);
+    case "combatEnded":
+      // 468.7: the surviving units at the battlefield (and the battlefield).
+      return atBattlefield(after, event.battlefield);
     case "battlefieldControlLost":
     case "controlEstablished":
     case "showdownStaged":
@@ -258,7 +310,6 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "combatStaged":
     case "combatDamageAssigned":
     case "unitDesignated":
-    case "combatEnded":
     case "finalPointDenied":
     case "cardHidden":
     case "hiddenRemoved":
@@ -300,6 +351,7 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
     case "becameEmpowered":
       return event.by;
     case "mightChanged":
+    case "becameMighty":
       return after.cards[event.unit]?.controller ?? null;
     case "cardHidden":
       return event.seat;
@@ -311,6 +363,8 @@ function playerOf(event: GameEvent, after: GameState, before?: GameState): Seat 
       return event.from;
     case "combatStarted":
       return event.attacker;
+    case "combatEnded":
+      return event.result === "noResult" ? null : event.result.winner;
     case "damageDealt":
       return event.responsible;
     case "unitMoved":
@@ -626,6 +680,13 @@ function triggersOn(
     if (event.kind !== "mightChanged") return null;
     if (!(event.from < trigger.mightAtLeast && event.to >= trigger.mightAtLeast)) return null;
   }
+  if (trigger.combatResult !== undefined) {
+    if (event.kind !== "combatEnded") return null;
+    const result = event.result;
+    const outcome =
+      result === "noResult" ? "noResult" : result.winner === controller ? "win" : "lose";
+    if (outcome !== trigger.combatResult) return null;
+  }
   if (trigger.ability !== undefined) {
     if (event.kind !== "runeActivated" || event.ability !== trigger.ability) return null;
   }
@@ -858,6 +919,7 @@ export function collectTriggers(
     const eventBattlefield = named === null ? {} : { eventBattlefield: named };
     const movedLocations =
       event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {};
+    const facts = eventFacts(event, state);
     const actor = playerOf(event, after, lookBack);
     for (const source of sourcesFor(event, state, defs, locate, lookBack)) {
       if (options.onlySources !== undefined && !options.onlySources.has(source.id)) continue;
@@ -877,6 +939,7 @@ export function collectTriggers(
         bindings: {},
         ...eventBattlefield,
         ...movedLocations,
+        ...facts,
       };
       const playedFrame =
         source.playedAs === undefined
@@ -1023,7 +1086,7 @@ export function collectTriggers(
     if (options.skipDelayed === true) continue;
     for (const delayed of delayedTriggers(state, true)) {
       if (delayed.once && counted.has(delayed.id)) continue;
-      const evalCtx = delayedEvalContext(delayed, defs, rules);
+      const evalCtx = { ...delayedEvalContext(delayed, defs, rules), ...facts };
       const source: Source = { id: delayed.sourceId, state };
       const { ability } = delayed;
       const subjects = triggersOn(
@@ -1096,7 +1159,13 @@ function watchesMightChanges(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(watchesMightChanges);
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
-  if (record.event === "mightChanged" || "mightAtLeast" in record) return true;
+  if (
+    record.event === "mightChanged" ||
+    record.event === "becameMighty" ||
+    "mightAtLeast" in record
+  ) {
+    return true;
+  }
   return Object.values(record).some(watchesMightChanges);
 }
 
@@ -1123,7 +1192,12 @@ function mightChangedEvents(
     }
     const from = getMight(before, defs, id, providers);
     const to = getMight(after, defs, id, providers);
-    if (from !== to) events.push({ kind: "mightChanged", unit: id, from, to });
+    if (from !== to) {
+      events.push({ kind: "mightChanged", unit: id, from, to });
+      if (from < MIGHTY_THRESHOLD && to >= MIGHTY_THRESHOLD) {
+        events.push({ kind: "becameMighty", unit: id, from, to });
+      }
+    }
   }
   return events;
 }

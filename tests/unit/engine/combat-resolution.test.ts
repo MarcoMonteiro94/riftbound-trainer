@@ -175,7 +175,12 @@ describe("Resolution Step: full flow from standardMove (468)", () => {
     // 468.1.a.1: healed in the Combat Cleanup.
     expect(state.cards[attacker!]!.damage).toBe(0);
     expect(ofKind(events, "combatEnded")).toEqual([
-      { kind: "combatEnded", battlefield: flow.bf, result: { winner: "p1", loser: "p2" } },
+      {
+        kind: "combatEnded",
+        battlefield: flow.bf,
+        result: { winner: "p1", loser: "p2" },
+        excessDamage: { p1: 1, p2: 0 },
+      },
     ]);
     // 468.5: p1 establishes control and Conquers (471.1).
     expect(field.controller).toBe("p1");

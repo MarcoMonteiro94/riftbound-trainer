@@ -3,7 +3,7 @@
  * I'm at a battlefield", "if it's your turn").
  */
 
-import type { GamePhase } from "../types";
+import type { GamePhase, PlayOrigin } from "../types";
 import type { BoundRef, ComparisonOp, NumberComparison } from "./amount";
 import type { ObjectFilter } from "./filter";
 
@@ -106,4 +106,28 @@ export type Condition =
    * How many times the source itself Moved this turn ("the third time I move
    * in a turn"); 0 for a source that is not a card.
    */
-  | { readonly kind: "movedTimesThisTurn"; readonly compare: NumberComparison };
+  | { readonly kind: "movedTimesThisTurn"; readonly compare: NumberComparison }
+  /**
+   * 468.3: the Combat Result of the triggering combat, relative to the
+   * ability's controller ("when you win a combat").
+   */
+  | { readonly kind: "combatResult"; readonly result: "win" | "lose" | "noResult" }
+  /**
+   * 468: how much excess Combat Damage `whose` assigned in the triggering
+   * Combat (or the ongoing one) ("if you assigned 5 or more excess damage").
+   */
+  | {
+      readonly kind: "excessDamageAssigned";
+      readonly whose: Whose;
+      readonly compare: NumberComparison;
+    }
+  /**
+   * 355.9.a, 811: where the triggering card was played from, or the source's
+   * play origin while it is on the chain ("if you played this from your hand").
+   */
+  | {
+      readonly kind: "playOrigin";
+      readonly origin: PlayOrigin;
+      /** `true`: any origin other than `origin` ("anywhere other than your hand"). */
+      readonly different?: true;
+    };

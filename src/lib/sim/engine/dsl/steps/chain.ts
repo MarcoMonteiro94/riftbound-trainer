@@ -188,7 +188,7 @@ function remakeFrom(
   }
   const target = itemById(draft, item.id);
   if (!target) throw new InternalEngineError(`newChoices: item ${item.id} left the chain`);
-  recordNewTargets(target, specs, chosen, env.ctx.events);
+  recordNewTargets(target, specs, chosen, env.ctx.events, draft as GameState);
   return { did: true, value: [objectIdOf(item)] };
 }
 
@@ -261,7 +261,9 @@ function remakeOwn(
   for (const spec of specs) {
     const targets = chosen[spec.bind] ?? [];
     chosen[spec.bind] = targets;
-    if (targets.length > 0) env.ctx.events.push(targetedEvent(item, targets));
+    if (targets.length > 0) {
+      env.ctx.events.push(targetedEvent(item, targets, state));
+    }
   }
   return { did: false, value: [], retarget: chosen, remodes: item.frame?.modes ?? [] };
 }

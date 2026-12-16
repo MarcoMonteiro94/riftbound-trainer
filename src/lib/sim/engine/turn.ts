@@ -253,6 +253,8 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     draft.unitDeathsThisTurn = { p1: 0, p2: 0 };
     draft.unitDeathsDuringBeginningThisTurn = { p1: 0, p2: 0 };
     delete draft.hiddenFinalizedCards;
+    // A previous Combat is no longer "the last Combat" of the current turn.
+    delete draft.lastCombat;
     // Per-turn Move counts ("the third time I move in a turn") start over.
     for (const card of Object.values(draft.cards)) {
       if (card.movesThisTurn !== undefined) delete card.movesThisTurn;

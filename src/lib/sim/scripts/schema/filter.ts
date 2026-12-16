@@ -28,6 +28,14 @@ const filterFields = () => ({
   tags: z.array(nameSchema).min(1).optional(),
   domain: z.enum(DOMAINS).optional(),
   inCombat: z.boolean().optional(),
+  inCombatWith: z.lazy(() => objectFilterSchema).optional(),
+  chosenBy: z
+    .strictObject({
+      controller: z.enum(["friendly", "enemy"]).optional(),
+      sourceType: z.enum(["spell", "ability"]).optional(),
+      domain: z.enum(DOMAINS).optional(),
+    })
+    .optional(),
   inShowdown: z.boolean().optional(),
   attacking: z.boolean().optional(),
   role: z.enum(["attacker", "defender"]).optional(),
@@ -52,6 +60,9 @@ const filterFields = () => ({
   conqueredThisTurn: z.boolean().optional(),
   playedFromHand: z.boolean().optional(),
   playedFrom: z
+    .enum(["hand", "championZone", "facedown", "trash", "banishment", "mainDeck"])
+    .optional(),
+  playOrigin: z
     .enum(["hand", "championZone", "facedown", "trash", "banishment", "mainDeck"])
     .optional(),
   self: z.boolean().optional(),

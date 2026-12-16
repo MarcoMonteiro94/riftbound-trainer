@@ -465,6 +465,7 @@ function advance(
       card,
       defId: def.id,
       item: done.itemId,
+      origin: options.origin,
       ...(options.source === null ? {} : { playedVia: options.source.via }),
     },
     ...done.events,

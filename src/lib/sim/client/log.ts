@@ -500,6 +500,9 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.by;
         text = `${card(event.unit, "a unit")} was stunned`;
         break;
+      case "becameMighty":
+        text = `${card(event.unit, "A unit")} became Mighty`;
+        break;
       case "mightChanged":
         minor = true;
         seat = context.view.cards[event.unit]?.controller ?? null;

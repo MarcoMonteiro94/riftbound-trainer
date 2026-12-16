@@ -208,14 +208,27 @@ function assigned(
   const battlefield = data.battlefield as CardInstanceId;
   const combat = ongoingCombat(draft, battlefield);
   const seat = role === "attacker" ? combat.attacker : combat.defender;
+  const assignments = option.targets.map((target) => {
+    const amount = answer[target.id] ?? 0;
+    const excess =
+      target.lethalRemaining === null ? 0 : Math.max(0, amount - target.lethalRemaining);
+    return { unit: target.id as CardInstanceId, amount, excess };
+  });
+  const excessDamage = assignments.reduce((total, assignment) => total + assignment.excess, 0);
+  if (excessDamage > 0) {
+    combat.excessDamage = {
+      p1: 0,
+      p2: 0,
+      ...(combat.excessDamage ?? {}),
+      [seat]: (combat.excessDamage?.[seat] ?? 0) + excessDamage,
+    };
+  }
   ctx.events.push({
     kind: "combatDamageAssigned",
     battlefield,
     seat,
-    assignments: option.targets.map((target) => ({
-      unit: target.id as CardInstanceId,
-      amount: answer[target.id] ?? 0,
-    })),
+    assignments,
+    excessDamage,
   });
   if (role === "attacker") {
     askAssignment(draft, battlefield, "defender", ctx, { attackerAssignment: { ...answer } });

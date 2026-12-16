@@ -30,15 +30,17 @@ import {
   type CardInstance,
   type CardInstanceId,
   type CardType,
+  type CombatResult,
   type GameEvent,
   type GameState,
   type Location,
+  type PlayOrigin,
   type Seat,
 } from "../types";
 import { locateCard, playOriginOf, type CardLocation } from "../zones";
 import type { Amount, BoundRef, NumberComparison } from "./amount";
 import type { ChooserExpr, Condition, PlayerExpr, SeatOrder, Whose } from "./condition";
-import type { FilterZone, ObjectFilter } from "./filter";
+import type { ChosenByFilter, FilterZone, ObjectFilter } from "./filter";
 
 /** What a step bound with `bind: name`: a set of objects, a number, a Seat or a chosen option. */
 export type BoundValue = readonly CardInstanceId[] | number | string;
@@ -64,6 +66,12 @@ export interface EvalContext {
   readonly eventPlayer?: Seat;
   /** The attacker of the Combat a `combatTie` event names, read by `attacker`. */
   readonly eventAttacker?: Seat;
+  /** Where the triggering card was played from (`cardPlayed.origin`), read by `playOrigin`. */
+  readonly eventOrigin?: PlayOrigin;
+  /** The Combat Result of the triggering `combatEnded`, read by `combatResult`. */
+  readonly eventCombatResult?: CombatResult;
+  /** Excess Combat Damage of the triggering Combat, read by `excessDamageAssigned`. */
+  readonly eventExcessDamage?: Readonly<Record<Seat, number>>;
   /** The Location kind an `enterBoard` event enters, read by `playedTo` in a replacement filter. */
   readonly playedTo?: "base" | "battlefield";
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
@@ -282,6 +290,8 @@ function abilityMatches(
     filter.battlefieldStatus !== undefined ||
     filter.domain !== undefined ||
     filter.inCombat !== undefined ||
+    filter.inCombatWith !== undefined ||
+    filter.chosenBy !== undefined ||
     filter.inShowdown !== undefined ||
     filter.occupiedByUnits !== undefined ||
     filter.playedTo !== undefined ||
@@ -291,6 +301,7 @@ function abilityMatches(
     filter.conqueredThisTurn !== undefined ||
     filter.playedFromHand !== undefined ||
     filter.playedFrom !== undefined ||
+    filter.playOrigin !== undefined ||
     filter.name !== undefined ||
     filter.defId !== undefined ||
     filter.self === true ||
@@ -332,6 +343,40 @@ function boundCost(
     return attribute === "energy" ? cost.energy : cost.power.length;
   }
   return -1;
+}
+
+/**
+ * 355.7: whether `objectId` is a target of a spell or ability on the chain
+ * matching `by` ("being chosen by an enemy Fury spell").
+ */
+function isChosenBy(
+  state: GameState,
+  objectId: CardInstanceId,
+  by: ChosenByFilter,
+  ctx: EvalContext,
+): boolean {
+  for (const item of state.chain.items) {
+    const groups = Object.values(item.frame?.targets ?? {});
+    if (!groups.some((targets) => targets.includes(objectId))) continue;
+    const sourceType = item.kind === "card" ? "spell" : "ability";
+    if (by.sourceType !== undefined && by.sourceType !== sourceType) continue;
+    const chooser = item.frame?.actor ?? item.controller;
+    if (
+      by.controller !== undefined &&
+      (chooser === ctx.controller) !== (by.controller === "friendly")
+    ) {
+      continue;
+    }
+    if (by.domain !== undefined) {
+      const sourceId = item.sourceId;
+      const source =
+        sourceId === null || sourceId === undefined ? undefined : instanceOf(state, sourceId);
+      const def = source === undefined ? undefined : defOf(ctx, source);
+      if (def === undefined || !def.domains.includes(by.domain)) continue;
+    }
+    return true;
+  }
+  return false;
 }
 
 /** Whether `objectId` matches `filter` for `ctx` (355.9.a–b, 740). */
@@ -464,6 +509,25 @@ export function matchesFilter(
     const inCombat = state.showdown?.combat?.designations[objectId] !== undefined;
     if (inCombat !== filter.inCombat) return false;
   }
+  if (filter.inCombatWith !== undefined) {
+    const combat = state.showdown?.combat ?? null;
+    const role = combat?.designations[objectId];
+    if (combat === null || role === undefined) return false;
+    const bf = state.battlefields.find(
+      (candidate) => candidate.card === state.showdown!.battlefield,
+    );
+    if (bf === undefined) return false;
+    const partners = bf.units.filter(
+      (id) =>
+        id !== objectId &&
+        combat.designations[id] !== undefined &&
+        combat.designations[id] !== role,
+    );
+    if (!partners.some((id) => matchesFilter(state, id, filter.inCombatWith!, ctx))) return false;
+  }
+  if (filter.chosenBy !== undefined && !isChosenBy(state, objectId, filter.chosenBy, ctx)) {
+    return false;
+  }
   if (filter.inShowdown !== undefined) {
     const at =
       where?.zone === "battlefieldCard"
@@ -501,6 +565,10 @@ export function matchesFilter(
   if (filter.playedFrom !== undefined) {
     const origin = playOriginOf(state, objectId);
     if (origin === null || origin !== filter.playedFrom) return false;
+  }
+  if (filter.playOrigin !== undefined) {
+    const origin = playOriginOf(state, objectId);
+    if (origin === null || origin !== filter.playOrigin) return false;
   }
   // Printed, granted and removed keywords (801.3, layer 3).
   if (
@@ -819,6 +887,39 @@ export function evaluateCondition(
           ? (state.cards[ctx.source]!.movesThisTurn ?? 0)
           : 0;
       return compare(count, condition.compare);
+    }
+    case "combatResult": {
+      const result = ctx.eventCombatResult;
+      if (result === undefined) return false;
+      if (condition.result === "noResult") return result === "noResult";
+      if (result === "noResult") return false;
+      const won = result.winner === ctx.controller;
+      return condition.result === "win" ? won : !won;
+    }
+    case "excessDamageAssigned": {
+      const seat = seatOf(ctx, condition.whose);
+      const ongoing =
+        ctx.eventBattlefield !== undefined && state.showdown?.battlefield === ctx.eventBattlefield
+          ? state.showdown.combat
+          : null;
+      const last =
+        ongoing === null &&
+        ctx.eventBattlefield !== undefined &&
+        state.lastCombat?.battlefield === ctx.eventBattlefield
+          ? state.lastCombat
+          : undefined;
+      const excess =
+        ctx.eventExcessDamage?.[seat] ??
+        (ongoing !== null ? (ongoing.excessDamage?.[seat] ?? 0) : (last?.excessDamage[seat] ?? 0));
+      return compare(excess, condition.compare);
+    }
+    case "playOrigin": {
+      const origin =
+        ctx.eventOrigin ?? (ctx.source !== null ? playOriginOf(state, ctx.source) : null);
+      if (origin === null) return false;
+      return condition.different === true
+        ? origin !== condition.origin
+        : origin === condition.origin;
     }
   }
 }
