@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 334             | 334           |
+| unit        | 468   | 342             | 342           |
 | gear        | 107   | 92              | 92            |
-| spell       | 233   | 181             | 181           |
+| spell       | 233   | 183             | 183           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 47              | 47            |
 | legend      | 49    | 39              | 39            |
@@ -205,7 +205,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Blade Twirler                        | unit        | —                                       | —                    | No     | —          |
 | Blade of the Ruined King             | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Blast Cone                           | gear        | —                                       | —                    | Yes    | Pass       |
-| Blast Corps Cadet                    | unit        | —                                       | —                    | No     | —          |
+| Blast Corps Cadet                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Blast of Power                       | spell       | Action                                  | —                    | Yes    | Pass       |
 | Blastcone Fae                        | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Blazing Scorcher                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
@@ -256,7 +256,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Clairvoyance                         | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Clash of Giants                      | spell       | —                                       | —                    | No     | —          |
 | Cleave                               | spell       | Action                                  | —                    | Yes    | Pass       |
-| Clockwork Keeper                     | unit        | —                                       | —                    | No     | —          |
+| Clockwork Keeper                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Cloth Armor                          | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
 | Cloud Drake                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Combat Chef                          | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
@@ -278,7 +278,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Crescent Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Crimson Pigeons                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Crowd Favorite                       | unit        | Hunt                                    | —                    | Yes    | Pass       |
-| Cruel Patron                         | unit        | —                                       | —                    | No     | —          |
+| Cruel Patron                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Crumbling Sands                      | spell       | Reaction                                | —                    | No     | —          |
 | Cull                                 | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Cull the Weak                        | spell       | —                                       | —                    | Yes    | Pass       |
@@ -420,7 +420,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Frigid Jewel                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Frigid Touch                         | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
 | Frisky Hunter                        | unit        | —                                       | —                    | Yes    | Pass       |
-| Frostcoat Cub                        | unit        | —                                       | —                    | No     | —          |
+| Frostcoat Cub                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Frostcoat Mother                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Frozen Fortress                      | battlefield | —                                       | —                    | No     | —          |
 | Fury Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
@@ -567,7 +567,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lee Sin - Blind Monk                 | legend      | —                                       | —                    | Yes    | Pass       |
 | Lee Sin - Centered                   | unit        | Accelerate                              | —                    | No     | —          |
 | Legion Marauder                      | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
-| Legion Quartermaster                 | unit        | —                                       | —                    | No     | —          |
+| Legion Quartermaster                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Legion Rearguard                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Leona - Determined                   | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Leona - Radiant Dawn                 | legend      | —                                       | —                    | Yes    | Pass       |
@@ -609,7 +609,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Master Yi - Unstoppable              | unit        | Level 3, Level 6, Level 11, Level 16    | —                    | No     | —          |
 | Master Yi - Wuju Bladesman           | legend      | —                                       | —                    | No     | —          |
 | Master Yi - Wuju Master              | legend      | Level 6, Level 11                       | —                    | Yes    | Pass       |
-| Meditation                           | spell       | Reaction                                | —                    | No     | —          |
+| Meditation                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Mega-Mech                            | unit        | —                                       | —                    | No     | —          |
 | Megatusk                             | unit        | —                                       | —                    | Yes    | Pass       |
 | Mel - Defiant Soul                   | unit        | Empower                                 | —                    | Yes    | Pass       |
@@ -698,7 +698,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Playful Phantom                      | unit        | —                                       | —                    | No     | —          |
 | Plaza Guardian                       | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Plundering Poro                      | unit        | —                                       | —                    | Yes    | Pass       |
-| Poppy - Defender of the Meek         | unit        | Ambush, Tank                            | —                    | No     | —          |
+| Poppy - Defender of the Meek         | unit        | Ambush, Tank                            | —                    | Yes    | Pass       |
 | Poppy - Keeper of the Hammer         | legend      | —                                       | —                    | Yes    | Pass       |
 | Poppy - Paragon                      | unit        | Deflect                                 | —                    | No     | —          |
 | Poro Herder                          | unit        | —                                       | —                    | Yes    | Pass       |
@@ -802,7 +802,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Scrutinizing Sergeant                | unit        | —                                       | —                    | No     | —          |
 | Scryer's Bloom                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Scuttle Crab                         | unit        | Deathknell                              | —                    | Yes    | Pass       |
-| Sea Monkey                           | unit        | —                                       | —                    | No     | —          |
+| Sea Monkey                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Seal of Discord                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Seal of Focus                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Seal of Insight                      | gear        | —                                       | —                    | Yes    | Pass       |
@@ -1018,7 +1018,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Voracious Gromp                      | unit        | Hunt 3                                  | —                    | Yes    | Pass       |
 | Wages of Pain                        | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Walking Roost                        | unit        | Deflect                                 | —                    | No     | —          |
-| Wallop                               | spell       | Action                                  | —                    | No     | —          |
+| Wallop                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Warmog's Armor                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Warwick - Hunter                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Watchful Sentry                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
@@ -1045,7 +1045,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Yone - Blademaster                   | unit        | Weaponmaster                            | —                    | No     | —          |
 | Yordle Explorer                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Yuumi - Magical Cat                  | unit        | —                                       | —                    | Yes    | Pass       |
-| Zaun Punk                            | unit        | —                                       | —                    | No     | —          |
+| Zaun Punk                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Zaun Warrens                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Zaunite Bouncer                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Zed - From the Shadows               | unit        | —                                       | —                    | Yes    | Pass       |
