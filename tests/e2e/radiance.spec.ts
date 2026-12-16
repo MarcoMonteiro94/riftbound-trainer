@@ -20,8 +20,8 @@ test("/cards searches the Radiance set, shows Ziggs and opens its rules text", a
   const ziggs = tiles(page).filter({ hasText: "Ziggs - Short-Fused" });
   await expect(ziggs).toHaveCount(1);
   await expect(ziggs.getByTestId("card-sets")).toContainText("Radiance (RAD)");
-  await expect(ziggs.getByTestId("rules-support")).toHaveText("No rules script");
-  await expect(ziggs).toHaveAttribute("data-rules-support", "none");
+  await expect(ziggs.getByTestId("rules-support")).toHaveText("Trainer-ready");
+  await expect(ziggs).toHaveAttribute("data-rules-support", "ready");
 
   await ziggs.getByRole("button", { name: "Preview Ziggs - Short-Fused" }).click();
   const preview = page.getByTestId("card-preview");
@@ -30,7 +30,7 @@ test("/cards searches the Radiance set, shows Ziggs and opens its rules text", a
   await expect(preview).toHaveCount(0);
 });
 
-test("deck builder offers Radiance cards for a Radiance legend and warns they have no script", async ({
+test("deck builder offers Radiance cards for a Radiance legend and warns about one with no script", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -38,15 +38,15 @@ test("deck builder offers Radiance cards for a Radiance legend and warns they ha
   await page.getByTestId("legend-select").selectOption("Ziggs - Hexplosives Expert");
   await page.getByTestId("champion-select").selectOption("Ziggs - Short-Fused");
 
-  await page.getByRole("searchbox", { name: "Search" }).fill("Bilgewater Tracker");
-  const tracker = page
+  await page.getByRole("searchbox", { name: "Search" }).fill("Ziggs - Explosive");
+  const explosive = page
     .getByTestId("catalog")
-    .locator('[data-testid="card-tile"][data-card-name="Bilgewater Tracker"]');
-  await expect(tracker).toBeVisible();
-  await expect(tracker.getByTestId("rules-support")).toHaveText("No rules script");
-  await tracker.getByRole("button", { name: "Add Bilgewater Tracker" }).click();
+    .locator('[data-testid="card-tile"][data-card-name="Ziggs - Explosive"]');
+  await expect(explosive).toBeVisible();
+  await expect(explosive.getByTestId("rules-support")).toHaveText("No rules script");
+  await explosive.getByRole("button", { name: "Add Ziggs - Explosive" }).click();
   await expect(page.getByTestId("deck-notice")).toContainText(
-    "Bilgewater Tracker has no rules script yet",
+    "Ziggs - Explosive has no rules script yet",
   );
   await expect(page.getByTestId("counter-main")).toHaveText("2/40");
 });
