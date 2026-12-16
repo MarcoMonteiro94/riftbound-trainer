@@ -72,6 +72,7 @@ import { InternalEngineError } from "./errors";
 import { executeMove, type MoveCause } from "./movement";
 import { gainPoints, victoryScoreOf, victoryWinner, winGame, type PointSource } from "./points";
 import { shuffle } from "./rng";
+import { channel } from "./runes";
 import {
   opponentOf,
   type CardDefinitionMap,
@@ -269,6 +270,18 @@ export type ReplaceableEvent =
       /** Whether the causing spell or ability chose the unit. */
       readonly chooses?: boolean;
     }
+  /**
+   * A player would channel `amount` runes (431), exhausted when asked. A
+   * replacement can add more runes (`extraExhausted`), entered exhausted
+   * (Seraphic Wyvern).
+   */
+  | {
+      readonly kind: "channelRunes";
+      readonly seat: Seat;
+      readonly amount: number;
+      readonly exhausted: boolean;
+      readonly extraExhausted?: number;
+    }
   /** A spell or ability would return a card to its owner's hand (428, Gangplank). */
   | {
       readonly kind: "wouldReturnToHand";
@@ -308,6 +321,7 @@ export const SCRIPT_REPLACEMENT_EVENTS = [
   "wouldStun",
   "wouldGiveMight",
   "wouldReturnToHand",
+  "channelRunes",
 ] as const;
 
 export type ScriptReplacementEvent = (typeof SCRIPT_REPLACEMENT_EVENTS)[number];
@@ -631,6 +645,8 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
       return controller(event.unit);
     case "wouldReturnToHand":
       return controller(event.card);
+    case "channelRunes":
+      return event.seat;
   }
 }
 
@@ -792,6 +808,13 @@ function execute(
     case "move": {
       const result = executeMove(draft, event.unit, event.destination, ctx.events, event.by);
       return { event, cards: result.moved, recalled: result.recalled };
+    }
+    case "channelRunes": {
+      const runes = channel(draft, event.seat, event.amount, { exhausted: event.exhausted });
+      if (event.extraExhausted !== undefined && event.extraExhausted > 0) {
+        runes.push(...channel(draft, event.seat, event.extraExhausted, { exhausted: true }));
+      }
+      return { event, cards: runes };
     }
     case "reveal": {
       const card = draft.cards[event.card];

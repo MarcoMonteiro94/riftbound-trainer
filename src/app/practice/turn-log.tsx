@@ -12,7 +12,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CardInstanceId, Seat } from "@/lib/sim/engine";
-import { formatEvents, type LogEntry } from "@/lib/sim/client/log";
+import { formatEvents, type LogEntry, type LogKind } from "@/lib/sim/client/log";
 import { useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import {
   copyLogText,
@@ -288,6 +288,7 @@ function ActionItem({
       <span className={styles.lines}>
         {chunk.lines.map((line, i) => (
           <span key={i} className={styles.line} data-kind={line.kind}>
+            <LineIcon icon={lineIcon(line.kind)} />
             <span>
               <LineText
                 line={line}
@@ -340,5 +341,104 @@ function LineText({
         );
       })}
     </>
+  );
+}
+
+export type LineIconName = "play" | "draw" | "combat" | "score" | "rune" | "move" | "turn" | "dot";
+
+const ICON_KINDS: Readonly<Record<Exclude<LineIconName, "dot">, readonly string[]>> = {
+  play: [
+    "cardPlayed",
+    "playedCardEntered",
+    "abilityActivated",
+    "attached",
+    "targeted",
+    "countered",
+    "chainItemRemoved",
+  ],
+  draw: [
+    "cardsDrawn",
+    "drew",
+    "mulligan",
+    "looked",
+    "revealed",
+    "predicted",
+    "returnedToHand",
+    "recycled",
+  ],
+  combat: [
+    "damageDealt",
+    "damagePrevented",
+    "unitKilled",
+    "stunned",
+    "unitDesignated",
+    "banished",
+    "discarded",
+    "burned",
+    "leftBoard",
+    "tokenCeasedToExist",
+  ],
+  score: [
+    "pointsGained",
+    "pointsLost",
+    "scored",
+    "finalPointDenied",
+    "controlEstablished",
+    "battlefieldControlLost",
+    "gameEnded",
+    "burnOut",
+  ],
+  rune: ["runeActivated", "runesChanneled", "exhausted", "readied"],
+  move: ["unitMoved", "recalled", "controllerChanged", "cardHidden", "hiddenRemoved"],
+  turn: [
+    "turnStarted",
+    "phaseStarted",
+    "stepStarted",
+    "cleanup",
+    "focusPassed",
+    "decisionRequested",
+    "decided",
+  ],
+};
+
+/** The small glyph in front of a log line (#503): what kind of thing happened. */
+export function lineIcon(kind: LogKind): LineIconName {
+  if (kind.startsWith("combat") || kind.startsWith("showdown")) return "combat";
+  for (const [icon, kinds] of Object.entries(ICON_KINDS)) {
+    if (kinds.includes(kind)) return icon as LineIconName;
+  }
+  return "dot";
+}
+
+const ICON_PATHS: Readonly<Record<LineIconName, string>> = {
+  play: "M4 2h6v10H4z M7 5v4",
+  draw: "M3 3h5v8H3z M10 5v6 M8 11h2",
+  combat: "M3 13 13 3 M10 3h3v3 M3 10l3 3",
+  score: "M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3 4.3 13.3l.8-4.1L2 6.3l4.2-.5z",
+  rune: "M8 2l5 6-5 6-5-6z",
+  move: "M2 8h11 M9 4l4 4-4 4",
+  turn: "M4 14V2 M4 3h8l-2 3 2 3H4",
+  dot: "M8 8h.01",
+};
+
+function LineIcon({ icon }: { readonly icon: LineIconName }) {
+  return (
+    <svg
+      className={styles.icon}
+      data-icon={icon}
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="12"
+      height="12"
+    >
+      <path
+        d={ICON_PATHS[icon]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={icon === "dot" ? 4 : 1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

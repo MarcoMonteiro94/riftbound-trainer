@@ -98,15 +98,19 @@ test("mobile: the log is a sheet that opens from the header and closes", async (
   await expect(page.getByTestId("log-section")).toBeHidden();
 });
 
-test("desktop: the log opens in a closable drawer beside the board", async ({ page, isMobile }) => {
+test("desktop: the log is always in the side panel, with no drawer to open", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "Desktop layout");
   await page.goto("/practice?scenario=main-phase");
-  await expect(page.getByTestId("log-section")).toBeHidden();
-  await openMenu(page);
-  await page.getByRole("button", { name: "Log", exact: true }).click();
   await expect(log(page)).toBeVisible();
-  await page.getByRole("button", { name: "Close log" }).click();
-  await expect(page.getByTestId("log-section")).toBeHidden();
+  const panel = (await page.locator('[data-area="panel"]').boundingBox())!;
+  const box = (await page.getByTestId("log-section").boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(panel.x - 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height + 1);
+  await expect(page.getByRole("button", { name: "Log", exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Close log" })).toBeHidden();
 });
 
 test("the panel follows the newest line and the page does not scroll sideways", async ({

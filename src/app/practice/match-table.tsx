@@ -23,7 +23,7 @@ import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import type { BotLevel } from "@/lib/sim/ai";
 import { BotStatus } from "./bot-status";
-import { TurnLog, useLoggedActions, type LogCardRef } from "./turn-log";
+import { TurnLog, type LogCardRef } from "./turn-log";
 import { LogToast } from "./log-toast";
 import { MatchNotice, useMatchFeedback } from "./match-feedback";
 import { HighlightContext } from "@/components/table/highlight";
@@ -82,6 +82,27 @@ export function matchStatus(view: GameState, viewer: Seat, compact = false): str
   return compact
     ? `Turn ${number} · ${who} · ${PHASES[phase]}`
     : `Turn ${number} · ${who} · ${PHASES[phase]} phase`;
+}
+
+/** Whose turn it is from `viewer`'s chair, or null outside a played turn. */
+export function turnSide(view: GameState, viewer: Seat): "self" | "other" | null {
+  if (view.status.kind === "finished") return null;
+  const { phase, turnPlayer } = view.turn;
+  if (phase === "mulligan" || phase === "ready") return null;
+  return turnPlayer === viewer ? "self" : "other";
+}
+
+/** The panel's turn block (#503): a title and the line under it. */
+export function turnHeading(
+  view: GameState,
+  viewer: Seat,
+): { readonly title: string; readonly detail: string } {
+  if (view.status.kind === "finished") return { title: "Game over", detail: "Match complete" };
+  const { phase, number, turnPlayer } = view.turn;
+  if (phase === "mulligan") return { title: "Mulligan", detail: "Setup" };
+  if (phase === "ready") return { title: "Ready to start", detail: "Setup" };
+  const who = turnPlayer === viewer ? "Your turn" : "Opponent's turn";
+  return { title: `Turn ${number}`, detail: `${who} · ${PHASES[phase]} phase` };
 }
 
 /** Which first-match tips the player already dismissed, from localStorage. */
@@ -287,6 +308,7 @@ export function MatchTable({
     setHelpOpen(false);
   }, []);
   const opponent = seat === "p1" ? "p2" : "p1";
+  const side = turnSide(view, seat);
   const setupButton = (
     <button
       type="button"
@@ -297,7 +319,16 @@ export function MatchTable({
       aria-controls="practice-setup"
       onClick={() => setSetupOpen((open) => !open)}
     >
-      Setup
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+        <path
+          d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span data-label>Setup</span>
     </button>
   );
   return (
@@ -323,6 +354,9 @@ export function MatchTable({
             sourceLabel={sourceLabel}
             sourceKind={sourceKind}
             status={matchStatus(view, seat, mobileSheet)}
+            heading={turnHeading(view, seat)}
+            side={side}
+            phase={view.status.kind === "finished" ? "over" : view.turn.phase}
             seat={seat}
             bot={bot ? botSeat : null}
             scoreFeedback={feedback.score}
@@ -367,13 +401,23 @@ export function MatchTable({
                 className={styles.field}
                 data-area="field"
                 data-frozen={finished ? "true" : undefined}
+                data-turn={side ?? undefined}
                 inert={finished && !resultMinimized}
               >
                 <PlayTable
                   seat={seat}
                   reveal={prefs.reveal}
                   onSelectedPreview={setSelectedPreview}
-                  turnAction={<ChainAction seat={seat} />}
+                  turnAction={
+                    <TurnColumn
+                      seat={seat}
+                      side={side}
+                      phase={playing ? PHASES[view.turn.phase as GamePhase] : null}
+                      onSwitchSeat={
+                        !bot && live ? () => setSeat(seat === "p1" ? "p2" : "p1") : undefined
+                      }
+                    />
+                  }
                 />
               </div>
               <aside className={styles.panel} aria-label="Match panel" data-area="panel">
@@ -417,7 +461,25 @@ export function MatchTable({
                     </div>
                   </section>
                 ) : null}
-                <RailActivity viewer={seat} onOpenLog={() => setLogOpen(true)} />
+                <section
+                  className={styles.logDrawer}
+                  id="practice-turn-log"
+                  aria-label="Turn log"
+                  data-testid="log-section"
+                  data-open={logOpen ? "true" : undefined}
+                >
+                  <div className={styles.logHead}>
+                    <h2 className={styles.panelTitle}>Turn log</h2>
+                    <button
+                      type="button"
+                      className={styles.logClose}
+                      onClick={() => setLogOpen(false)}
+                    >
+                      Close log
+                    </button>
+                  </div>
+                  <TurnLog viewer={seat} bot={bot ? botSeat : null} onHighlight={setPointed} />
+                </section>
               </aside>
               <div className={styles.lifecycleLayer}>
                 <MatchLifecycle
@@ -485,25 +547,6 @@ export function MatchTable({
                   </aside>
                 </div>
               ) : null}
-              <aside
-                className={styles.logDrawer}
-                id="practice-turn-log"
-                aria-label="Turn log"
-                data-testid="log-section"
-                data-open={logOpen ? "true" : undefined}
-              >
-                <div className={styles.logHead}>
-                  <h2 className={styles.panelTitle}>Turn log</h2>
-                  <button
-                    type="button"
-                    className={styles.logClose}
-                    onClick={() => setLogOpen(false)}
-                  >
-                    Close log
-                  </button>
-                </div>
-                <TurnLog viewer={seat} bot={bot ? botSeat : null} onHighlight={setPointed} />
-              </aside>
             </div>
           </PickProvider>
           <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
@@ -599,46 +642,41 @@ function AbandonConfirmation({
   );
 }
 
-function RailActivity({
-  viewer,
-  onOpenLog,
+/**
+ * The turn controls beside the table (#503): the phase label, Switch seat in
+ * hot-seat and the chain's End Turn / Pass, in one column.
+ */
+function TurnColumn({
+  seat,
+  side,
+  phase,
+  onSwitchSeat,
 }: {
-  readonly viewer: Seat;
-  readonly onOpenLog: () => void;
+  readonly seat: Seat;
+  readonly side: "self" | "other" | null;
+  readonly phase: string | null;
+  readonly onSwitchSeat?: () => void;
 }) {
-  const actions = useLoggedActions(viewer);
-  const lines = useMemo(
-    () =>
-      actions
-        .flatMap((action) => action.lines)
-        .filter((line) => !line.minor)
-        .slice(-4)
-        .reverse(),
-    [actions],
-  );
   return (
-    <section
-      className={`${styles.panelSection} ${styles.activitySection}`}
-      aria-label="Recent activity"
-    >
-      <div className={styles.railHead}>
-        <h2 className={styles.panelTitle}>Recent activity</h2>
-        <button type="button" className={styles.railButton} onClick={onOpenLog}>
-          Open log
+    <div className={styles.turnColumn}>
+      {onSwitchSeat ? (
+        <button
+          type="button"
+          className={styles.switchSeat}
+          data-testid="switch-seat"
+          onClick={onSwitchSeat}
+        >
+          Switch seat
         </button>
-      </div>
-      {lines.length === 0 ? (
-        <p className={styles.railMuted}>No events yet.</p>
-      ) : (
-        <ol className={styles.activityList}>
-          {lines.map((line, index) => (
-            <li key={`${index}-${line.text}`} className={styles.activityLine}>
-              {line.text}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+      ) : null}
+      <ChainAction seat={seat} />
+      {phase !== null && side !== null ? (
+        <p className={styles.phaseLabel} data-testid="phase-label" data-turn={side}>
+          <span>{phase} phase</span>
+          <span className={styles.phaseWho}>{side === "self" ? "Your turn" : "Opponent"}</span>
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -646,6 +684,9 @@ function MatchHeader({
   sourceLabel,
   sourceKind,
   status,
+  heading,
+  side,
+  phase,
   seat,
   bot,
   botLevel,
@@ -667,6 +708,9 @@ function MatchHeader({
   sourceLabel: string;
   sourceKind: "deck" | "scenario";
   status: string;
+  heading: { readonly title: string; readonly detail: string };
+  side: "self" | "other" | null;
+  phase: string;
   seat: Seat;
   bot: Seat | null;
   botLevel?: BotLevel;
@@ -688,7 +732,30 @@ function MatchHeader({
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const newlyScored = (who: Seat) => scoreFeedback?.seat === who;
   return (
-    <header className={styles.header} data-testid="match-header" data-source-kind={sourceKind}>
+    <header
+      className={styles.header}
+      data-testid="match-header"
+      data-source-kind={sourceKind}
+      data-turn={side ?? undefined}
+      data-phase={phase}
+    >
+      {/* Desktop (#503): the head of the side panel, the turn in large type
+          with a bar in the active player's colour. CSS draws its words from
+          the data attributes: the status line below carries the same words for
+          screen readers and phones, once. */}
+      <div
+        className={styles.turnBlock}
+        data-testid="turn-block"
+        data-title={heading.title}
+        data-detail={heading.detail}
+        aria-hidden="true"
+      >
+        <span className={styles.turnBar} />
+        <span className={styles.turnText}>
+          <span className={styles.turnTitle} data-title={heading.title} />
+          <span className={styles.turnDetail} data-detail={heading.detail} />
+        </span>
+      </div>
       <Link href="/play" className={styles.back} onClick={onPlayLinkClick}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
           <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -778,7 +845,7 @@ function MatchHeader({
             <span aria-hidden="true" className={styles.helpMark}>
               ?
             </span>{" "}
-            Help
+            <span data-label>Help</span>
           </button>
           <button
             type="button"

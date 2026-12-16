@@ -110,6 +110,15 @@ async function boardMetrics(page: Page) {
       // edge; it is still checked horizontally and never scrolls the page.
       if (el.closest('[data-area="hand"]') && window.innerWidth >= 900 && window.innerHeight > 500)
         continue;
+      // #473/#503: on a short desktop the opponent's hand shows only its lower
+      // strip; its zone clips the rest and is itself checked.
+      const opponentHand = el.closest<HTMLElement>('[data-area="opponent-hand"]');
+      if (
+        opponentHand !== null &&
+        opponentHand !== el &&
+        getComputedStyle(opponentHand).overflow === "hidden"
+      )
+        continue;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 1 || rect.height <= 1) continue;
       if (
@@ -507,16 +516,17 @@ test("battlefields show name, controller, status and landscape art, and open the
   }
 });
 
-test("desktop rail shows the selected card preview and recent activity", async ({
+test("desktop rail shows the selected card preview and the turn log", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop rail");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
-  const activity = page.getByRole("region", { name: "Recent activity" });
+  // #503: the turn log is always in the panel, under its controls.
+  const activity = page.getByRole("region", { name: "Turn log" });
   await expect(activity).toBeVisible();
-  await expect(activity).toContainText("You drew");
+  await expect(activity).toContainText("drew");
   await page.getByRole("button", { name: /^Select Incinerate/ }).click();
   const selected = page.getByRole("region", { name: "Selected card" });
   await expect(selected).toBeVisible();
