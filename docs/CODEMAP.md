@@ -139,7 +139,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.
 - `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
 - `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E, incluindo `incinerate` com os starters reais, `chain-stack` (chain de 3) e `decision-look-top` (deck `a-look-top`).
-- `tests/e2e/`: Playwright contra o build de produção (porta 3100); `decks-unavailable.spec.ts` roda no projeto `no-db` (porta 3101, sem `DATABASE_URL`); `performance-budget.spec.ts` mede documento, payload RSC e LCP das rotas de cartas e de deck novo em desktop e mobile; `board-decisions.spec.ts` cobre chain, decisões, sheet do topo e mulligan nos 5 viewports sem scroll; config em `playwright.config.ts`.
+- `tests/e2e/`: Playwright contra o build de produção (porta 3100); `decks-unavailable.spec.ts` roda no projeto `no-db` (porta 3101, sem `DATABASE_URL`); `performance-budget.spec.ts` mede documento, payload RSC e LCP das rotas de cartas e de deck novo em desktop e mobile; `board-decisions.spec.ts` cobre chain, decisões, sheet do topo e mulligan nos 5 viewports sem scroll; `game-over-overlay.spec.ts` cobre o resultado sobre o tabuleiro congelado (minimizar, reabrir, ações) sem scroll; config em `playwright.config.ts`.
 - `tools/import-riftcodex.ts`: único código que acessa a rede (`pnpm cards:import`).
 - `tools/dsl-coverage.ts`: gera `docs/dsl-coverage.md` com `pnpm cards:coverage`.
 - `tests/unit/scripts/starter-combat-keywords.test.ts`: lote #100 (Garen - Rugged, Daring Poro, Petty Officer, Vanguard Attendant, Vanguard Sergeant): Assault/Shield no Combat Damage Step e "I enter ready" com intents reais.

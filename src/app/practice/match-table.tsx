@@ -191,6 +191,9 @@ export function MatchTable({
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedPreview, setSelectedPreview] = useState<PreviewCard | null>(null);
   if (finished && menuOpen) setMenuOpen(false);
+  // #502: the result opens over the frozen final board and can fold away.
+  const [resultMinimized, setResultMinimized] = useState(false);
+  if (!finished && resultMinimized) setResultMinimized(false);
   // A live match (mulligan included) is worth protecting: destructive actions
   // ask inline before remounting or leaving (#273).
   const live = view.status.kind !== "finished";
@@ -329,7 +332,7 @@ export function MatchTable({
             victoryScore={view.victoryScore}
             logOpen={logOpen}
             helpOpen={helpOpen}
-            undoEnabled={undoEnabled}
+            undoEnabled={undoEnabled && !finished}
             menuOpen={menuOpen}
             setupButton={modalDecision ? null : setupButton}
             onToggleMenu={() => setMenuOpen((open) => !open)}
@@ -357,15 +360,20 @@ export function MatchTable({
           ) : null}
           <PickProvider seat={seat}>
             <div className={styles.body}>
-              <div className={styles.field} data-area="field">
-                {finished ? null : (
-                  <PlayTable
-                    seat={seat}
-                    reveal={prefs.reveal}
-                    onSelectedPreview={setSelectedPreview}
-                    turnAction={<ChainAction seat={seat} />}
-                  />
-                )}
+              {/* #502: the final board stays; the engine offers no intent once the
+                  game is over, and it is inert while the result covers it. */}
+              <div
+                className={styles.field}
+                data-area="field"
+                data-frozen={finished ? "true" : undefined}
+                inert={finished && !resultMinimized}
+              >
+                <PlayTable
+                  seat={seat}
+                  reveal={prefs.reveal}
+                  onSelectedPreview={setSelectedPreview}
+                  turnAction={<ChainAction seat={seat} />}
+                />
               </div>
               <aside className={styles.panel} aria-label="Match panel" data-area="panel">
                 {bot ? (
@@ -416,6 +424,8 @@ export function MatchTable({
                   botSeat={bot ? botSeat : undefined}
                   onRematch={guardedRematch}
                   onNewGame={guardedNewGame}
+                  resultMinimized={resultMinimized}
+                  onResultMinimizedChange={setResultMinimized}
                 />
               </div>
               {setupOpen ? (
