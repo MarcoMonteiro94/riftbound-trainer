@@ -1504,6 +1504,18 @@
   min-height: 0;
 }
 
+/* #574: on the desktop the side panel (turn, score, Undo, help) lives in the
+   header column over the right edge, above the sheet's layer. The sheet keeps
+   to the field's column so its Confirm never sits under that panel. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .sheet[data-layout="top"]:not([data-collapsed]) {
+    right: auto;
+    left: var(--field-left, 0px);
+    width: var(--field-width, calc(100% - var(--rail)));
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+
 @keyframes decisionDrop {
   from {
     transform: translateY(-16px);
