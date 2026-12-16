@@ -102,14 +102,16 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                     kind: z.literal("modifyEvent"),
                     damageAmount: eventNumberEditSchema.optional(),
                     points: eventNumberEditSchema.optional(),
+                    mightAmount: eventNumberEditSchema.optional(),
                     destination: z.enum(["hand", "trash", "banishment"]).optional(),
                   })
                   .refine(
                     (edit) =>
                       edit.damageAmount !== undefined ||
                       edit.points !== undefined ||
+                      edit.mightAmount !== undefined ||
                       edit.destination !== undefined,
-                    "Specify a damage, points or destination edit for the event",
+                    "Specify a damage, points, Might or destination edit for the event",
                   ),
                 stepSchema,
               ]),
@@ -189,6 +191,13 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                 code: "custom",
                 path: ["replaceWith"],
                 message: "points edits a wouldScore event",
+              });
+            }
+            if (step.mightAmount !== undefined && ability.event !== "wouldGiveMight") {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "mightAmount edits a wouldGiveMight event",
               });
             }
             if (

@@ -265,6 +265,8 @@ export const RESTRICTION_ACTIONS = [
   "heal",
   /** The card cannot be dealt damage. */
   "dealDamage",
+  /** The unit doesn't deal combat damage (its Might is left out of the side's total). */
+  "dealCombatDamage",
   /** The card cannot be Countered (426). */
   "counter",
 ] as const;

@@ -1,6 +1,11 @@
 import { KEYWORDS } from "../keywords";
 import { isDynamicAmount } from "./amount";
-import type { ActivatedAbility, PassiveAbility, TriggeredAbility } from "./ability";
+import type {
+  ActivatedAbility,
+  PassiveAbility,
+  ReplacementAbility,
+  TriggeredAbility,
+} from "./ability";
 import type { CostExpr } from "./cost";
 import type { Condition } from "./condition";
 import type { KeywordInstance } from "./keyword";
@@ -36,8 +41,9 @@ function both(condition: Condition, existing?: Condition): Condition {
 export function dependentKeywordAbilities(
   keywords: readonly KeywordInstance[],
   empowerLimit = 1,
-): (PassiveAbility | TriggeredAbility | ActivatedAbility)[] {
-  const abilities: (PassiveAbility | TriggeredAbility | ActivatedAbility)[] = [];
+): (PassiveAbility | TriggeredAbility | ActivatedAbility | ReplacementAbility)[] {
+  const abilities: (PassiveAbility | TriggeredAbility | ActivatedAbility | ReplacementAbility)[] =
+    [];
   const occurrences = new Map<KeywordInstance["id"], number>();
   for (const keyword of keywords) {
     if (KEYWORDS[keyword.id].class !== "dependent" && keyword.id !== "empower") continue;
@@ -72,6 +78,9 @@ export function dependentKeywordAbilities(
           id,
           trigger: { ...ability.trigger, condition: both(condition, ability.trigger.condition) },
         });
+        break;
+      case "replacement":
+        abilities.push({ ...ability, id, condition: both(condition, ability.condition) });
         break;
     }
   }

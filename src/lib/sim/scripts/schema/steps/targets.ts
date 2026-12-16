@@ -38,6 +38,14 @@ export const chooseStepSchema = z.strictObject({
   order: seatOrderSchema.optional(),
 }) satisfies z.ZodType<StepKinds["choose"]>;
 
+export const chooseEachLocationStepSchema = z.strictObject({
+  kind: z.literal("chooseEachLocation"),
+  filter: z.lazy(() => objectFilterSchema),
+  count: targetCountSchema,
+  bind: nameSchema,
+  chooser: playerExprSchema.optional(),
+}) satisfies z.ZodType<StepKinds["chooseEachLocation"]>;
+
 export const chooseOptionStepSchema = z
   .strictObject({
     kind: z.literal("chooseOption"),
@@ -71,5 +79,6 @@ export const splitStepSchema = z
 export const TARGET_STEP_SCHEMAS = [
   chooseStepSchema,
   chooseOptionStepSchema,
+  chooseEachLocationStepSchema,
   splitStepSchema,
 ] as const;

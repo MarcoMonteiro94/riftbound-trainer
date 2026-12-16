@@ -69,6 +69,18 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       compare: numberComparisonSchema,
     }),
     z.strictObject({
+      kind: z.literal("turnsStarted"),
+      whose: whoseSchema,
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("eventSourceType"),
+      sourceType: z.enum(["spell", "ability"]),
+    }),
+    z.strictObject({ kind: z.literal("eventBy"), whose: whoseSchema }),
+    z.strictObject({ kind: z.literal("eventAmount"), compare: numberComparisonSchema }),
+    z.strictObject({ kind: z.literal("eventChooses"), value: z.boolean() }),
+    z.strictObject({
       kind: z.literal("eventPlayerIs"),
       player: whoseSchema,
     }),

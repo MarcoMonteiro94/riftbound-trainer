@@ -17,6 +17,9 @@ import {
 } from "../types";
 import { tokenDefinitionId } from "./token";
 import { locateCard } from "../zones";
+import { keywordsOf } from "../keywords";
+import type { EffectProvider } from "../layers";
+import { dependentKeywordAbilities } from "./dependent-keywords";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { runSteps } from "./interpreter";
 import { abilityUses, isInactive, worksInZone } from "./passives";
@@ -36,6 +39,7 @@ function subject(event: ReplaceableEvent): CardInstanceId | undefined {
     case "wouldScore":
       return event.battlefield;
     case "wouldGoToTrash":
+    case "wouldReturnToHand":
       return event.card;
     case "wouldStun":
     case "wouldGiveMight":
@@ -71,6 +75,8 @@ export function eventPlayerOf(state: GameState, event: ReplaceableEvent): Seat |
     case "wouldStun":
     case "wouldGiveMight":
       return state.cards[event.unit]?.controller;
+    case "wouldReturnToHand":
+      return state.cards[event.card]?.controller;
     case "combatTie":
       return undefined;
   }
@@ -99,6 +105,9 @@ export function applyModifyEvent(event: ReplaceableEvent, edit: ModifyEvent): Re
   if (edit.points !== undefined && event.kind === "gainPoints") {
     return { ...event, amount: number(event.amount, edit.points) };
   }
+  if (edit.mightAmount !== undefined && event.kind === "wouldGiveMight") {
+    return { ...event, amount: number(event.amount, edit.mightAmount) };
+  }
   if (edit.destination !== undefined && event.kind === "wouldDraw") {
     if (edit.destination === "trash" || edit.destination === "hand") {
       return { ...event, to: edit.destination };
@@ -116,22 +125,29 @@ export function printedReplacements(
   state: GameState,
   defs: PerformContext["defs"],
   event?: ReplaceableEvent,
+  providers: readonly EffectProvider[] = [],
 ): ReplacementEffect[] {
-  if (
-    !defs ||
-    !Object.values(defs).some((def) =>
-      def.abilities?.some(
-        (ability) =>
-          ability.kind === "replacement" && (event === undefined || ability.event === event.kind),
-      ),
-    )
-  )
-    return [];
+  const mayReplace = (def: NonNullable<PerformContext["defs"]>[string]) =>
+    (def.abilities ?? []).some(
+      (ability) =>
+        ability.kind === "replacement" && (event === undefined || ability.event === event.kind),
+    ) ||
+    (def.keywords ?? []).some(
+      (keyword) =>
+        keyword.ability?.kind === "replacement" &&
+        (event === undefined || keyword.ability.event === event.kind),
+    );
+  if (!defs || !Object.values(defs).some(mayReplace)) return [];
   const effects: ReplacementEffect[] = [];
   for (const card of Object.values(state.cards)) {
-    const abilities = defs[card.defId]?.abilities;
+    const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
+    if (!def || !mayReplace(def)) continue;
+    const keywordAbilities = dependentKeywordAbilities(
+      keywordsOf(state, defs, card.id, providers),
+    ).filter((ability) => ability.kind === "replacement");
+    const abilities = [...(def.abilities ?? []), ...keywordAbilities];
     if (
-      !abilities?.some(
+      !abilities.some(
         (ability) =>
           ability.kind === "replacement" && (event === undefined || ability.event === event.kind),
       )
@@ -180,9 +196,10 @@ export function printedReplacements(
 export function syncPrintedReplacements(
   draft: Draft<GameState>,
   defs: NonNullable<PerformContext["defs"]>,
+  providers: readonly EffectProvider[] = [],
 ) {
   const previous = draft.replacements;
-  const printed = printedReplacements(draft, defs);
+  const printed = printedReplacements(draft, defs, undefined, providers);
   if (printed.length === 0 && !previous.some((effect) => effect.script?.printed)) return;
   draft.replacements = [
     ...previous.filter((effect) => !effect.script?.printed),
@@ -244,6 +261,57 @@ function tokenFilterState(
   };
 }
 
+function sourceTypeOf(event: ReplaceableEvent): "spell" | "ability" | undefined {
+  switch (event.kind) {
+    case "dealDamage":
+    case "wouldStun":
+    case "wouldGiveMight":
+    case "wouldReturnToHand":
+      return event.sourceType;
+    case "kill":
+      return event.attributedSourceType;
+    default:
+      return undefined;
+  }
+}
+
+function eventByOf(event: ReplaceableEvent): Seat | undefined {
+  switch (event.kind) {
+    case "dealDamage":
+      return event.responsible;
+    case "wouldStun":
+    case "wouldReturnToHand":
+      return event.by;
+    case "wouldGiveMight":
+      return event.controller;
+    case "kill":
+      return event.attributedBy;
+    default:
+      return undefined;
+  }
+}
+
+function eventAmountOf(event: ReplaceableEvent): number | undefined {
+  switch (event.kind) {
+    case "dealDamage":
+    case "wouldGiveMight":
+      return event.amount;
+    default:
+      return undefined;
+  }
+}
+
+function eventChoosesOf(event: ReplaceableEvent): boolean | undefined {
+  switch (event.kind) {
+    case "wouldStun":
+    case "wouldGiveMight":
+    case "wouldReturnToHand":
+      return event.chooses;
+    default:
+      return undefined;
+  }
+}
+
 export const scriptReplacementKind: ReplacementKind = {
   applies: (event, state, effect, ctx) => {
     const ability = effect.script?.ability;
@@ -289,6 +357,10 @@ export const scriptReplacementKind: ReplacementKind = {
               event.location.kind === "battlefield" ? ("battlefield" as const) : ("base" as const),
           }
         : {}),
+      ...(sourceTypeOf(event) === undefined ? {} : { eventSourceType: sourceTypeOf(event) }),
+      ...(eventByOf(event) === undefined ? {} : { eventBy: eventByOf(event) }),
+      ...(eventAmountOf(event) === undefined ? {} : { eventAmount: eventAmountOf(event) }),
+      ...(eventChoosesOf(event) === undefined ? {} : { eventChooses: eventChoosesOf(event) }),
     };
     if (
       id !== undefined &&
@@ -376,6 +448,7 @@ export function runReplacementSteps(
     draft,
     {
       source,
+      sourceType: "ability",
       controller: effect.controller!,
       bindings:
         entered === undefined

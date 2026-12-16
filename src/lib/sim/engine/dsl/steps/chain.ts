@@ -167,9 +167,11 @@ function liveItem(state: GameState, id: CardInstanceId): ChainItem | undefined {
 
 /** Whether a rule prohibits Countering `item` (426, "This can't be countered"). */
 function counterBlocked(state: GameState, item: ChainItem, env: StepEnv): boolean {
+  const providers = env.ctx.rules.effectProviders;
+  if (hasRestriction(state, env.ctx.defs, item.controller, "counter", providers)) return true;
   return (
     item.kind === "card" &&
-    hasRestriction(state, env.ctx.defs, item.sourceId!, "counter", env.ctx.rules.effectProviders)
+    hasRestriction(state, env.ctx.defs, item.sourceId!, "counter", providers)
   );
 }
 

@@ -392,7 +392,7 @@ function performIntent(
         events.push(
           ...settleChain(draft, { defs, rules: runtimeRules, prior: { events, before: initial } }),
         );
-        syncPrintedReplacements(draft, defs);
+        syncPrintedReplacements(draft, defs, runtimeRules.effectProviders);
       }
       draft.seq = state.seq + 1;
     });

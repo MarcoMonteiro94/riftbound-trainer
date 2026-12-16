@@ -56,11 +56,9 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       },
     )
     .refine(
-      (keyword) =>
-        KEYWORDS[keyword.id].class !== "dependent" ||
-        (keyword.ability !== undefined && keyword.ability.kind !== "replacement"),
+      (keyword) => KEYWORDS[keyword.id].class !== "dependent" || keyword.ability !== undefined,
       {
-        message: "A dependent keyword needs a passive, activated, or triggered ability",
+        message: "A dependent keyword needs an ability",
         path: ["ability"],
       },
     )

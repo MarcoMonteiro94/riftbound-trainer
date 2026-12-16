@@ -143,6 +143,7 @@ export function activateAddAbility(
   const events: GameEvent[] = [];
   const frame: Draft<ExecutorFrame> = {
     source: source.id,
+    sourceType: "ability",
     controller: seat,
     bindings: {},
     targets: {},

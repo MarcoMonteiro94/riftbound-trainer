@@ -809,6 +809,15 @@ import { TWILIGHT_SHROUD } from "./twilight-shroud";
 import { VILEMAW_S_LAIR } from "./vilemaws-lair";
 import { MINOTAUR_RECKONER } from "./minotaur-reckoner";
 import { FIORA_PEERLESS } from "./fiora-peerless";
+import { ELDER_DRAGON } from "./elder-dragon";
+import { GALIO_INDEFATIGABLE } from "./galio-indefatigable";
+import { SACRED_PROTECTOR } from "./sacred-protector";
+import { ALPHA_WILDCLAW } from "./alpha-wildclaw";
+import { VILEMAW } from "./vilemaw";
+import { GANGPLANK_NAVAL } from "./gangplank-naval";
+import { ESTEEMED_HIEROPHANT } from "./esteemed-hierophant";
+import { OL_PORO } from "./ol-poro";
+import { MEL_NEWLY_AWAKENED } from "./mel-newly-awakened";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1614,4 +1623,13 @@ export const CARD_SCRIPT_MODULES = [
   NEEDLESSLY_LARGE_YORDLE,
   CARD_SHARP,
   DANCING_GRENADE,
+  ELDER_DRAGON,
+  GALIO_INDEFATIGABLE,
+  SACRED_PROTECTOR,
+  ALPHA_WILDCLAW,
+  VILEMAW,
+  GANGPLANK_NAVAL,
+  ESTEEMED_HIEROPHANT,
+  OL_PORO,
+  MEL_NEWLY_AWAKENED,
 ];

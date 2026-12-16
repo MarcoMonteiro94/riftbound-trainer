@@ -81,11 +81,12 @@ export type EventNumberEdit = number | { readonly add?: number; readonly multipl
 /** Where a `wouldDraw` or `wouldGoToTrash` event must go instead. */
 export type EventDestination = "hand" | "trash" | "banishment";
 
-/** An edit to the event itself: its damage, points or destination (E14). */
+/** An edit to the event itself: its damage, points, Might or destination (E14). */
 export interface ModifyEvent {
   readonly kind: "modifyEvent";
   readonly damageAmount?: EventNumberEdit;
   readonly points?: EventNumberEdit;
+  readonly mightAmount?: EventNumberEdit;
   readonly destination?: EventDestination;
 }
 

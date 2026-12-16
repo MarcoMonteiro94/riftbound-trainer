@@ -17,6 +17,10 @@
       ":rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)",
       "+2 :rb_might:",
       "[Deathknell] — Banish me. (When I die, get the effect.)"
+    ],
+    "Gangplank - Naval": [
+      "[Empower] :rb_rune_body::rb_rune_body: (:rb_rune_body::rb_rune_body:: Empower me. Use only if not Empowered.)",
+      "[Empowered][>] If a spell or ability that chooses me would stun me, give me -:rb_might:, or return me to hand, give me +3 :rb_might: this turn instead."
     ]
   }
 }
