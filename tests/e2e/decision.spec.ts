@@ -248,7 +248,12 @@ test("choosePlayer: source card and You/Opponent labels, not p1 and p2", async (
 test("chooseLocation: lists the destination names and sends decide", async ({ page }) => {
   await page.goto("/practice?scenario=decision-choose-location");
   await expect(decision(page)).toContainText("Choose a location.");
-  const buttons = decision(page).getByRole("button");
+  // The sheet moves once it is anchored to the battlefield row; tap it where it settles.
+  await expect(decision(page)).toHaveAttribute("data-anchored", "true");
+  // The open sheet heads with Setup and Minimize; the destinations follow.
+  const buttons = decision(page)
+    .getByRole("button")
+    .filter({ hasNotText: /^(Setup|Minimize)$/ });
   const count = await buttons.count();
   expect(count).toBeGreaterThan(0);
   const label = (await buttons.first().textContent())?.trim() ?? "";
