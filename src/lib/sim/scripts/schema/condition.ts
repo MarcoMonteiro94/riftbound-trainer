@@ -51,6 +51,12 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       atLocationOf: boundRefSchema.optional(),
     }),
     z.strictObject({
+      kind: z.literal("battlefieldWithUnits"),
+      whose: whoseSchema,
+      filter: objectFilterSchema,
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({
       kind: z.literal("sumMight"),
       filter: objectFilterSchema,
       compare: numberComparisonSchema,

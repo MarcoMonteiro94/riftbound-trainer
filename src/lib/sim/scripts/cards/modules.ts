@@ -910,6 +910,8 @@ import { SHEN_LEADER_OF_THE_KINKOU_ORDER } from "./shen-leader-of-the-kinkou-ord
 import { SHADOW_DASH } from "./shadow-dash";
 import { SHEN_SCOURGE_OF_SHADOWS } from "./shen-scourge-of-shadows";
 import { SPIRITS_REFUGE } from "./spirit-s-refuge";
+import { ARACHNOID_HORROR } from "./arachnoid-horror";
+import { KEEPER_OF_LAW } from "./keeper-of-law";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1816,4 +1818,6 @@ export const CARD_SCRIPT_MODULES = [
   IMPOSING_CHALLENGER,
   NOXIAN_DEMOLITIONIST,
   SPIRITS_REFUGE,
+  ARACHNOID_HORROR,
+  KEEPER_OF_LAW,
 ];

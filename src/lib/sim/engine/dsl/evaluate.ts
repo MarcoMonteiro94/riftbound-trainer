@@ -1273,6 +1273,16 @@ export function evaluateCondition(
       }).length;
       return compare(count, condition.compare);
     }
+    case "battlefieldWithUnits": {
+      const controller = seatOf(ctx, condition.whose);
+      return state.battlefields.some((bf) => {
+        if (bf.controller !== controller) return false;
+        const count = bf.units.filter((id) =>
+          matchesFilter(state, id, condition.filter, ctx),
+        ).length;
+        return compare(count, condition.compare);
+      });
+    }
     case "sumMight": {
       let total = 0;
       for (const id of objectsMatching(state, condition.filter, ctx)) {
