@@ -970,6 +970,53 @@ import { ARACHNOID_HORROR } from "./arachnoid-horror";
 import { KEEPER_OF_LAW } from "./keeper-of-law";
 import { UNLICENSED_ARMORY } from "./unlicensed-armory";
 
+import { RECKLESS_INNOVATOR } from "./rad-reckless-innovator";
+import { AN_OFFER_YOU_CANT_REFUSE } from "./rad-an-offer-you-cant-refuse";
+import { SATCHEL_CHARGE } from "./rad-satchel-charge";
+import { ANGLER_WYRM } from "./rad-angler-wyrm";
+import { BUSHWHACK_TRAP } from "./rad-bushwhack-trap";
+import { THE_GOOD_STUFF } from "./rad-the-good-stuff";
+import { DISPOSAL_EXPERT } from "./rad-disposal-expert";
+import { EVELYNN_IN_CONTROL } from "./rad-evelynn-in-control";
+import { SIREN_OF_THE_SHALLOWS } from "./rad-siren-of-the-shallows";
+import { BEDEVILING_STRANGER } from "./rad-bedeviling-stranger";
+import { DEMON_SHADE } from "./rad-demon-shade";
+import { MOMENTARY_COMPANION } from "./rad-momentary-companion";
+import { THE_WATERS_WAGE } from "./rad-the-waters-wage";
+import { GUTTER_GUARDIAN } from "./rad-gutter-guardian";
+import { SIRENS_SONG } from "./rad-sirens-song";
+import { EXPLOSIMIAN } from "./rad-explosimian";
+import { LULU_WHIMSICAL } from "./rad-lulu-whimsical";
+import { MECHANICAL_BANDIT } from "./rad-mechanical-bandit";
+import { PITILESS_STALKER } from "./rad-pitiless-stalker";
+import { RIVEN_DESERTER } from "./rad-riven-deserter";
+import { SUAVE_NEGOTIATOR } from "./rad-suave-negotiator";
+import { TRANSPOSITIONIST } from "./rad-transpositionist";
+import { ZIGGS_EXPLOSIVE } from "./rad-ziggs-explosive";
+import { ONE_TWO_PUNCH } from "./rad-one-two-punch";
+import { JARVAN_IV_ROYAL_HEIR } from "./rad-jarvan-iv-royal-heir";
+import { HUNTING_DOG } from "./rad-hunting-dog";
+import { MOURNFUL_SPIRIT } from "./rad-mournful-spirit";
+import { DUNE_DEVOURER } from "./rad-dune-devourer";
+import { CONCERT_POSTER } from "./rad-concert-poster";
+import { DOCKSIDE_LOCK_UP } from "./rad-dockside-lock-up";
+import { PROTECTORS_SHIELD } from "./rad-protectors-shield";
+import { FOR_DEMACIA } from "./rad-for-demacia";
+import { ROUSING_DISPLAY } from "./rad-rousing-display";
+import { PARTY_CRASHER } from "./rad-party-crasher";
+import { STEADFAST_OUTRIDER } from "./rad-steadfast-outrider";
+import { BATTLEFIELD_ARMORER } from "./rad-battlefield-armorer";
+import { BURN_AWAY } from "./rad-burn-away";
+import { DEMACIAN_ILLUMINATORS } from "./rad-demacian-illuminators";
+import { HEIMERDINGER_ACADEMY_INSTRUCTOR } from "./rad-heimerdinger-academy-instructor";
+import { HERALD_OF_THE_EMPEROR } from "./rad-herald-of-the-emperor";
+import { METICULOUS_RESTORATIONIST } from "./rad-meticulous-restorationist";
+import { MORDEKAISER_DOMINATING } from "./rad-mordekaiser-dominating";
+import { RAUCOUS_ANTHEM } from "./rad-raucous-anthem";
+import { REMEMBER_THE_FALLEN } from "./rad-remember-the-fallen";
+import { SERAPHINE_NOT_ALONE } from "./rad-seraphine-not-alone";
+import { TRIFARIAN_CAPTAIN } from "./rad-trifarian-captain";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BLUE_SENTINEL,
@@ -1934,4 +1981,50 @@ export const CARD_SCRIPT_MODULES = [
   SERAPHIC_WYVERN,
   SNEAKY_ZEEBLES,
   TITANIC_SHRINE,
+  RECKLESS_INNOVATOR,
+  AN_OFFER_YOU_CANT_REFUSE,
+  SATCHEL_CHARGE,
+  ANGLER_WYRM,
+  BUSHWHACK_TRAP,
+  THE_GOOD_STUFF,
+  DISPOSAL_EXPERT,
+  EVELYNN_IN_CONTROL,
+  SIREN_OF_THE_SHALLOWS,
+  BEDEVILING_STRANGER,
+  DEMON_SHADE,
+  MOMENTARY_COMPANION,
+  THE_WATERS_WAGE,
+  GUTTER_GUARDIAN,
+  SIRENS_SONG,
+  EXPLOSIMIAN,
+  LULU_WHIMSICAL,
+  MECHANICAL_BANDIT,
+  PITILESS_STALKER,
+  RIVEN_DESERTER,
+  SUAVE_NEGOTIATOR,
+  TRANSPOSITIONIST,
+  ZIGGS_EXPLOSIVE,
+  ONE_TWO_PUNCH,
+  JARVAN_IV_ROYAL_HEIR,
+  HUNTING_DOG,
+  MOURNFUL_SPIRIT,
+  DUNE_DEVOURER,
+  CONCERT_POSTER,
+  DOCKSIDE_LOCK_UP,
+  PROTECTORS_SHIELD,
+  FOR_DEMACIA,
+  ROUSING_DISPLAY,
+  PARTY_CRASHER,
+  STEADFAST_OUTRIDER,
+  BATTLEFIELD_ARMORER,
+  BURN_AWAY,
+  DEMACIAN_ILLUMINATORS,
+  HEIMERDINGER_ACADEMY_INSTRUCTOR,
+  HERALD_OF_THE_EMPEROR,
+  METICULOUS_RESTORATIONIST,
+  MORDEKAISER_DOMINATING,
+  RAUCOUS_ANTHEM,
+  REMEMBER_THE_FALLEN,
+  SERAPHINE_NOT_ALONE,
+  TRIFARIAN_CAPTAIN,
 ];
