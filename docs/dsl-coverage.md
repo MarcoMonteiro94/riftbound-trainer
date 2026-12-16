@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 381             | 381           |
+| unit        | 468   | 384             | 384           |
 | gear        | 107   | 96              | 96            |
-| spell       | 233   | 207             | 207           |
+| spell       | 233   | 209             | 209           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 55              | 55            |
 | legend      | 49    | 42              | 42            |
@@ -155,7 +155,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Amateur Recital                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Ambessa - Matriarch of War           | legend      | —                                       | —                    | Yes    | Pass       |
 | Ambessa - Respected and Feared       | unit        | Empower, Empowered                      | —                    | No     | —          |
-| Ambessa - The Wolf                   | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Ambessa - The Wolf                   | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Ancient Henge                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Ancient Warmonger                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Angle Shot                           | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -548,7 +548,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kha'Zix - Mutating Horror            | unit        | Ambush                                  | —                    | No     | —          |
 | Kha'Zix - Voidreaver                 | legend      | —                                       | —                    | No     | —          |
 | Kharox                               | unit        | Empower                                 | —                    | Yes    | Pass       |
-| Ki Barrier                           | spell       | Reaction                                | —                    | No     | —          |
+| Ki Barrier                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | King's Edict                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Kinkou Initiate                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Kinkou Lifeblade                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
@@ -609,7 +609,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Master Yi - Honed                    | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Master Yi - Meditative               | unit        | —                                       | —                    | Yes    | Pass       |
 | Master Yi - Tempered                 | unit        | Hunt 2, Level 6                         | —                    | Yes    | Pass       |
-| Master Yi - Unstoppable              | unit        | Level 3, Level 6, Level 11, Level 16    | —                    | No     | —          |
+| Master Yi - Unstoppable              | unit        | Level 3, Level 6, Level 11, Level 16    | —                    | Yes    | Pass       |
 | Master Yi - Wuju Bladesman           | legend      | —                                       | —                    | No     | —          |
 | Master Yi - Wuju Master              | legend      | Level 6, Level 11                       | —                    | Yes    | Pass       |
 | Meditation                           | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -968,7 +968,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Tryndamere - Barbarian               | unit        | —                                       | —                    | Yes    | Pass       |
 | Turn to Dust                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Twilight Reveler                     | unit        | —                                       | —                    | Yes    | Pass       |
-| Twilight Shroud                      | spell       | Flow                                    | —                    | No     | —          |
+| Twilight Shroud                      | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Twilight Step                        | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Twisted Fate - Gambler               | unit        | —                                       | —                    | Yes    | Pass       |
 | Udyr - Wildman                       | unit        | —                                       | —                    | Yes    | Pass       |
@@ -995,7 +995,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Veiled Temple                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Vengeance                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Veteran Poro                         | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
-| Vex - Apathetic                      | unit        | Deflect                                 | —                    | No     | —          |
+| Vex - Apathetic                      | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Vex - Cheerless                      | unit        | —                                       | —                    | No     | —          |
 | Vex - Gloomist                       | legend      | —                                       | —                    | Yes    | Pass       |
 | Vex - Mocking                        | unit        | Shield, Tank                            | —                    | Yes    | Pass       |
