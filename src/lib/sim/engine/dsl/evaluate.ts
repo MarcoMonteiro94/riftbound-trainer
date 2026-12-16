@@ -728,14 +728,13 @@ export function matchesFilter(
   }
 
   if (filter.atEventBattlefield !== undefined) {
-    const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
-    if (
-      ctx.eventBattlefield === undefined ||
-      at?.kind !== "battlefield" ||
-      at.id !== ctx.eventBattlefield
-    ) {
-      return false;
+    if (ctx.eventBattlefield === undefined) return false;
+    if (where?.zone === "battlefieldCard") {
+      // A battlefield card is "at" the event's battlefield when it is that battlefield.
+      if (objectId !== ctx.eventBattlefield) return false;
+    } else {
+      const at = locationOf(state, objectId) as Location | null;
+      if (at?.kind !== "battlefield" || at.id !== ctx.eventBattlefield) return false;
     }
   }
 
