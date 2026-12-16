@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useState, type CSSProperties } from "react";
 
 export interface AnchorRect {
   readonly top: number;
@@ -28,7 +28,8 @@ const same = (a: AnchorRect | null, b: AnchorRect | null) =>
  */
 export function useAnchorRect(selector: string | null, version?: unknown): AnchorRect | null {
   const [measured, setRect] = useState<AnchorRect | null>(null);
-  useEffect(() => {
+  // Layout effect: the box is known before paint, so an anchored prompt never flashes in the rail.
+  useLayoutEffect(() => {
     if (selector === null || typeof document === "undefined") return;
     let element: Element | null = null;
     let observer: ResizeObserver | null = null;

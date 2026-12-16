@@ -385,6 +385,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
       </div>
       <ul
         className={offBoard ? styles.peekCards : styles.options}
+        aria-label={offBoard ? "Looked cards" : undefined}
         style={offBoard ? ({ "--peek-count": options.length } as CSSProperties) : undefined}
       >
         {options.map((id) => {

@@ -226,6 +226,10 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
     ]) {
       await page.goto(`/practice?scenario=${scenario}`);
       await expect(page.locator(TABLE)).toBeVisible();
+      if (scenario !== "restricted-pool") {
+        // The prompt sits over the battlefields once their row is measured (#474).
+        await expect(page.getByTestId("decision")).toHaveAttribute("data-anchored", "true");
+      }
       const metrics = await boardMetrics(page);
       const label = `${viewport.width}x${viewport.height} ${scenario}`;
       expect(metrics.docHeight, `${label}: vertical page scroll`).toBeLessThanOrEqual(
@@ -403,9 +407,8 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   expect(hand.x).toBeGreaterThanOrEqual(0);
   expect(hand.x + hand.width).toBeLessThanOrEqual(845);
   expect(hand.y + hand.height).toBeLessThanOrEqual(391);
-  const chainCard = (await page.getByRole("region", { name: "Chain", exact: true }).boundingBox())!;
-  expect(chainCard.height).toBeLessThanOrEqual(70);
-  expect(chainCard.width).toBeLessThanOrEqual(210);
+  // No chain, no floating chain card (#474).
+  await expect(page.getByRole("region", { name: "Chain", exact: true })).toBeHidden();
   const rail = (await page.getByTestId("board-rail").boundingBox())!;
   expect(rail.x + rail.width).toBeCloseTo(844, 0);
   expect(rail.width).toBeCloseTo(44, 0);
@@ -448,6 +451,13 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   await expect(
     page.locator('[aria-label="Your Champion Zone"] [class*="cardName"]').first(),
   ).toBeHidden();
+  // With a chain, the floating card stays compact.
+  await page.goto("/practice?scenario=chain-stack");
+  const chainCard = page.getByRole("region", { name: "Chain", exact: true });
+  await expect(chainCard).toBeVisible();
+  const chainBox = (await chainCard.boundingBox())!;
+  expect(chainBox.height).toBeLessThanOrEqual(70);
+  expect(chainBox.width).toBeLessThanOrEqual(210);
 });
 
 test("runes show the real rune card art, ready/exhausted state and the Rune Deck art", async ({

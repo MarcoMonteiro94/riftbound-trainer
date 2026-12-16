@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openChainList } from "./helpers";
 
 // Decisions that point at things on the table (#119), seed 7, p1 at the screen:
 // "decision-choose-objects": a spell exhausts up to 2 of 4 units on the table;
@@ -38,6 +39,7 @@ test("chooseObjects up to 2: tap two units on the table, a third won't select, c
   await expect(decision(page)).toContainText("No decision pending.");
   await expect(table).toHaveAttribute("data-seq", String(seq + 1));
   // The spell is on the chain with the two targets.
+  await openChainList(page);
   await expect(chain(page).getByRole("list", { name: "Chain items" })).toContainText(
     /Targets: [^,]+, [^,]+$/m,
   );
@@ -78,6 +80,7 @@ test("orderItems: reordering and confirming resolves the triggers in the order c
   await expect(decision(page)).toContainText("No decision pending.");
 
   // The chain lists the top first; the one put on first (y) is at the bottom, x resolves first.
+  await openChainList(page);
   const items = chain(page).getByRole("list", { name: "Chain items" }).getByRole("listitem");
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText("a-trigger-x");
@@ -87,6 +90,8 @@ test("orderItems: reordering and confirming resolves the triggers in the order c
 test("orderItems: keeping the order resolves the other way", async ({ page }) => {
   await page.goto("/practice?scenario=decision-order-items");
   await decision(page).getByRole("button", { name: "Confirm order" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+  await openChainList(page);
   const items = chain(page).getByRole("list", { name: "Chain items" }).getByRole("listitem");
   await expect(items.nth(0)).toContainText("a-trigger-y");
   await expect(items.nth(1)).toContainText("a-trigger-x");

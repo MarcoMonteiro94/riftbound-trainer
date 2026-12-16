@@ -112,11 +112,13 @@ test.describe("board decisions and setup overlays (#474)", () => {
       await page.goto("/practice?scenario=decision-look-top");
       const sheet = page.getByTestId("decision");
       await expect(sheet).toHaveAttribute("data-layout", "top");
+      await expect(sheet).toBeVisible();
       await expectNoPageScroll(page, label);
       await expectInViewport(page, sheet, `${label} sheet`);
       const box = (await sheet.boundingBox())!;
       expect(box.height, `${label}: sheet height`).toBeLessThanOrEqual(viewport.height * 0.65);
-      const cards = sheet.getByRole("button", { pressed: false });
+      const looked = sheet.getByRole("list", { name: "Looked cards" });
+      const cards = looked.getByRole("button");
       expect(await cards.count(), `${label}: looked cards`).toBe(3);
       for (let index = 0; index < 3; index++) {
         await expectInViewport(page, cards.nth(index), `${label} card ${index}`);
@@ -124,7 +126,7 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const confirm = sheet.getByRole("button", { name: "Confirm" });
       await expect(confirm).toBeDisabled();
       await cards.first().click();
-      await expect(sheet.getByRole("button", { pressed: true })).toHaveCount(1);
+      await expect(looked.getByRole("button", { pressed: true })).toHaveCount(1);
       await expect(confirm).toBeEnabled();
     }
   });

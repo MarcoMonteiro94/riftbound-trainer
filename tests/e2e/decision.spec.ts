@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { expectChainEmpty, openSetup } from "./helpers";
 
 // Decision scenarios (seed 7, p1 at the screen): a spell of the fixtures asks
 // its decision. "decision-yes-no": you may draw 1; "decision-choose-number":
@@ -201,9 +201,7 @@ test("Repeat asks for a new mode after its optional cost is paid", async ({ page
   await decision(page).getByRole("button", { name: "Mode 2" }).click();
   await decision(page).getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(decision(page)).toContainText("No decision pending.");
-  await expect(page.getByRole("region", { name: "Chain", exact: true })).toContainText(
-    "Nothing on the chain.",
-  );
+  await expectChainEmpty(page);
 });
 
 test("chooseTopOrBottom: source card and Top/Bottom buttons on a dedicated panel", async ({

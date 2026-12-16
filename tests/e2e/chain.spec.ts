@@ -1,14 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { expectChainEmpty, openChainList, openSetup } from "./helpers";
 
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const action = (page: Page) => page.getByTestId("chain-action");
 const items = (page: Page) => chain(page).getByRole("list", { name: "Chain items" });
-/** On a phone the list sits behind the chain card's toggle; open it first. */
-async function openList(page: Page) {
-  const show = chain(page).getByRole("button", { name: "Show chain" });
-  if (await show.isVisible()) await show.click();
-}
+const openList = openChainList;
 /** Turn off the hot-seat auto-switch (#123) and play as `seat`. */
 async function stayAs(page: Page, seat: "Player 1" | "Player 2") {
   await openSetup(page);
@@ -36,8 +32,8 @@ test("a spell on the chain resolves after both seats pass Priority", async ({ pa
   await expect(action(page)).toBeEnabled();
   await action(page).click();
 
-  await expect(items(page)).toHaveCount(0);
-  await expect(chain(page)).toContainText("Nothing on the chain.");
+  await expect(items(page).getByRole("listitem")).toHaveCount(0);
+  await expectChainEmpty(page);
   await expect(page.getByTestId("chain-state")).toHaveText("Open · Neutral");
 });
 
