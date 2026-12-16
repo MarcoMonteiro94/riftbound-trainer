@@ -40,7 +40,7 @@ describe("deckListToConfig", () => {
     };
     const { defs, unscriptedCount } = deckListToConfig(garen, catalog);
     expect(unscriptedCount).toBe(0);
-    expect(defs["vanguard-sergeant"]).toMatchObject({ name: "Vanguard Sergeant", type: "gear" });
+    expect(defs["vanguard-sergeant"]).toMatchObject({ name: "Vanguard Sergeant", type: "unit" });
     expect(defs["vanguard-sergeant"]?.keywords).toBeUndefined();
     expect(defs["vanguard-sergeant"]?.abilities).toBeUndefined();
   });
