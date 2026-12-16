@@ -247,7 +247,8 @@
    a covered rune keeps its domain symbol in the strip that shows. Until the row
    is measured it is a plain flex row. */
 .runes {
-  gap: 4px;
+  --rune-gap: 4px;
+  gap: var(--rune-gap);
 }
 
 /* Before the row is measured (the server-rendered frame), the runes already overlap with a
@@ -262,7 +263,8 @@
   margin-inline-end: min(
     0px,
     calc(
-      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - 4px - var(--placed-card-width)
+      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - var(--rune-gap) -
+        var(--placed-card-width)
     )
   );
 }
@@ -271,7 +273,8 @@
   margin-inline-end: min(
     0px,
     calc(
-      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - 4px - var(--placed-card-height)
+      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - var(--rune-gap) -
+        var(--placed-card-height)
     )
   );
 }
@@ -1821,7 +1824,7 @@
   }
 
   .runes {
-    gap: 0;
+    --rune-gap: 0px;
   }
 
   .pool {
