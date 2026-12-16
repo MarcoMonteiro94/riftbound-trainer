@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 
 /** Phone: the header controls (Undo, Help, Log, Setup, Concede) live behind Menu. */
 export async function openMenu(page: Page): Promise<void> {
+  // Right after a navigation the header may not be painted yet: wait for it so
+  // the toggle's visibility (CSS, phone only) is read on the real layout.
+  await page.getByTestId("match-header").waitFor({ state: "visible" });
   const toggle = page.getByTestId("match-menu-toggle");
   if (!(await toggle.isVisible().catch(() => false))) return;
   // A click before hydration would be lost; retry until React opens the menu.

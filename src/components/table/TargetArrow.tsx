@@ -28,26 +28,59 @@ interface ArrowPath {
   readonly target: string;
 }
 
-function center(box: Box) {
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+function center(box: Box): Point {
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }
 
-function curve(source: Box, target: Box): string {
-  const start = { x: source.right, y: source.top + source.height / 2 };
-  const end = center(target);
-  if (end.x < start.x) start.x = source.left;
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
+/**
+ * The arc from the source (the chain card or ability) to the target. It
+ * leaves the side of the source that faces the target, falls toward the
+ * target's row and arrives sideways, like a card being thrown across the
+ * table (RiftAtlas). The control point stays above `floor` (the top of the
+ * viewer's hand) and a quadratic curve never leaves the triangle of its three
+ * points, so the arc never crosses the hand.
+ */
+export function curve(source: Box, target: Box, floor = Infinity): string {
+  const goal = center(target);
+  const start: Point =
+    goal.x < source.left
+      ? { x: source.left, y: source.top + source.height / 2 }
+      : goal.x > source.right
+        ? { x: source.right, y: source.top + source.height / 2 }
+        : {
+            x: source.left + source.width / 2,
+            y: goal.y < source.top ? source.top : source.bottom,
+          };
+  const dx = goal.x - start.x;
+  const dy = goal.y - start.y;
   const length = Math.hypot(dx, dy) || 1;
-  const bend = Math.min(80, length * 0.22);
-  let cx = (start.x + end.x) / 2 + (-dy / length) * bend;
-  let cy = (start.y + end.y) / 2 + (dx / length) * bend;
-  // Keep the bow above the straight line so it reads as a thrown arc.
-  if (cy > Math.max(start.y, end.y)) {
-    cx = (start.x + end.x) / 2 + (dy / length) * bend;
-    cy = (start.y + end.y) / 2 + (-dx / length) * bend;
+  let control: Point = { x: start.x + dx * 0.25, y: start.y + dy * 0.9 };
+  // Too close to the straight line (a target on the source's row): bow it upward.
+  const offset = ((control.x - start.x) * dy - (control.y - start.y) * dx) / length;
+  const minimum = Math.min(90, length * 0.2);
+  if (Math.abs(offset) < minimum) {
+    const normal =
+      dx >= 0 ? { x: dy / length, y: -dx / length } : { x: -dy / length, y: dx / length };
+    control = {
+      x: (start.x + goal.x) / 2 + normal.x * minimum,
+      y: (start.y + goal.y) / 2 + normal.y * minimum,
+    };
   }
-  return `M ${start.x} ${start.y} Q ${cx} ${cy} ${end.x} ${end.y}`;
+  control = { x: control.x, y: Math.min(control.y, floor) };
+  // Stop a little inside the target, on the side the arc comes from, so the head sits on the card.
+  const back = Math.hypot(control.x - goal.x, control.y - goal.y) || 1;
+  const inset = Math.min(target.width, target.height) * 0.22;
+  const end: Point = {
+    x: goal.x + ((control.x - goal.x) / back) * inset,
+    y: goal.y + ((control.y - goal.y) / back) * inset,
+  };
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return `M ${r(start.x)} ${r(start.y)} Q ${r(control.x)} ${r(control.y)} ${r(end.x)} ${r(end.y)}`;
 }
 
 export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show: boolean }) {
@@ -77,6 +110,10 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
         setPaths([]);
         return;
       }
+      const hand = document
+        .querySelector<HTMLElement>('[data-area="you"] [data-area="hand"]')
+        ?.getBoundingClientRect();
+      const floor = hand && hand.height > 0 ? hand.top - 8 : Infinity;
       const next: ArrowPath[] = [];
       for (const targetId of targetIds.split(",")) {
         const candidates = [
@@ -90,7 +127,7 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
         const targetBox = targetEl.getBoundingClientRect();
         next.push({
           key: targetId,
-          d: curve(sourceBox, targetBox),
+          d: curve(sourceBox, targetBox, floor),
           source: itemId,
           target: targetId,
         });
@@ -120,9 +157,11 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
       <defs>
         <marker
           id="target-arrow-head"
-          markerWidth="10"
-          markerHeight="10"
-          refX="8"
+          markerUnits="userSpaceOnUse"
+          markerWidth="14"
+          markerHeight="14"
+          viewBox="0 0 10 10"
+          refX="7"
           refY="5"
           orient="auto-start-reverse"
         >

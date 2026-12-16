@@ -468,7 +468,12 @@ export function PlayTable({
               <Table table={table} turnAction={turnAction} />
             </TargetProvider>
             {targetMode !== null ? (
-              <div className={styles.targetToast} role="status" data-testid="target-toast">
+              <div
+                className={styles.targetToast}
+                role="status"
+                data-testid="target-toast"
+                data-preview-avoid
+              >
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"
@@ -492,6 +497,7 @@ export function PlayTable({
               <div
                 className={styles.actionBar}
                 data-testid="play-action"
+                data-preview-avoid
                 role="region"
                 aria-label="Play action"
               >

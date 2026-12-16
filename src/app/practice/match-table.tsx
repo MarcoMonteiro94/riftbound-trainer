@@ -900,6 +900,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       aria-labelledby={modal ? headingId : undefined}
       aria-label={modal ? undefined : "Decision"}
       data-testid="decision"
+      data-preview-avoid={pending ? true : undefined}
       data-modal={modal ? "true" : undefined}
       data-collapsed={collapsed ? "true" : undefined}
     >

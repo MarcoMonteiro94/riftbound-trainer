@@ -576,7 +576,16 @@
 }
 
 .handZone > p {
-  margin: 0 0 2px;
+  /* The "Can't play" line sits in the free strip left of the fan instead of
+     taking a row above it, so it appearing (say, when a spell goes on the
+     chain and priority passes) never moves the board. */
+  position: absolute;
+  top: 8px;
+  left: 4px;
+  z-index: 1;
+  max-width: max(0px, calc((100% - min(100%, var(--thand-w) * 5.5 + 32px)) / 2 - 12px));
+  margin: 0;
+  pointer-events: none;
 }
 
 .handWe .zoneLabel {
@@ -695,6 +704,14 @@
 .fan > .cardSlot:hover,
 .fan > .cardSlot:focus-within {
   z-index: 2;
+}
+
+/* The selected hand card rises out of the fan on every pointer: on a phone
+   its neighbours would otherwise cover the ring that marks it. */
+.handZone .fan > .cardSlot:has([aria-pressed="true"]) {
+  z-index: 3;
+  transform: translateY(calc(var(--fan-drop, 0px) * var(--fan-drop-scale, 1) - 12px))
+    rotate(calc(var(--fan-angle, 0deg) * var(--fan-angle-scale, 1)));
 }
 
 /* ---------- cards ---------- */
@@ -2147,5 +2164,32 @@
 @media (max-width: 380px) and (min-height: 501px) {
   .table {
     --pile-w: 36px;
+  }
+}
+
+/* ---------- #473: short desktop (1280x720) fits without overlap ----------
+   The app header leaves the field about 660px: the opponent hand shows its
+   lower 60% like a hand bleeding past the top edge, the rune-pool reminder
+   leaves the layout (it stays for screen readers) and the battlefields take
+   the rest of the height instead of a fixed 251px. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .table {
+    --bf-h: 212px;
+  }
+
+  .playerOpponent .handZone {
+    justify-content: flex-end;
+    height: calc(var(--thand-h) * 0.6);
+    padding-top: 0;
+    overflow: hidden;
+  }
+
+  .poolNote {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
