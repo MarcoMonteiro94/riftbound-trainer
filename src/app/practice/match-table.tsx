@@ -36,7 +36,7 @@ import { PickProvider } from "@/components/table/pick-interaction";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
-import { decisionLayout } from "@/components/table/decision-layout";
+import { decisionLayout, promptOnTable } from "@/components/table/decision-layout";
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
@@ -849,6 +849,9 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
         ? "left"
         : "right";
   const sheetOpen = mobile && decision !== null && decision.seat === seat;
+  // #534: on a phone, a prompt about units on the table (damage, distribution)
+  // sits beside their battlefield, not over it.
+  const tablePrompt = sheetOpen && layout === "prompt" && promptOnTable(decision);
   const [collapsedId, setCollapsedId] = useState<string | null>(null);
   const decisionId = decision?.id;
   const collapsed = sheetOpen && decisionId !== undefined && collapsedId === decisionId;
@@ -954,6 +957,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-layout={layout ?? undefined}
       data-anchored={bfRow !== null ? "true" : undefined}
       data-side={side}
+      data-table-prompt={tablePrompt ? "true" : undefined}
       style={
         bfRow !== null
           ? {
