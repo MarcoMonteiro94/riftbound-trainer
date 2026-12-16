@@ -349,6 +349,18 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
+/* The gold ring already says "playable": the PLAY chip only names it on the
+   card under the pointer, in focus or selected (#473 review P2-4). */
+.playBadge {
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease);
+}
+.handCard:hover .playBadge,
+.handCard:focus-within .playBadge,
+.handCard[data-selected="true"] .playBadge {
+  opacity: 1;
+}
+
 .handCard:hover .autoPay,
 .handCard:focus-within .autoPay,
 .handCard[data-selected="true"] .autoPay {

@@ -81,12 +81,12 @@ test("hand fan: 11 cards arc, overlap near 45% and never scroll in the 5 referen
     );
     const step = metrics.slots[1]!.x - metrics.slots[0]!.x;
     const ratio = step / first.width;
-    const landscapePhone = viewport.height <= 500 && viewport.width >= 640;
-    if (landscapePhone) {
-      expect(ratio, `${label}: landscape keeps cards unoverlapped`).toBeGreaterThanOrEqual(0.9);
-    } else {
-      expect(ratio, `${label}: 11-card step near 45%`).toBeGreaterThanOrEqual(0.38);
-      expect(ratio, `${label}: 11-card step near 45%`).toBeLessThanOrEqual(0.6);
+    expect(ratio, `${label}: 11-card step near 45%`).toBeGreaterThanOrEqual(0.38);
+    expect(ratio, `${label}: 11-card step near 45%`).toBeLessThanOrEqual(0.6);
+    if (viewport.height <= 500 && viewport.width >= 640) {
+      // Landscape phone: a compact fan, ~40% of the width (#473 review P2-4).
+      const span = last.x + last.width - first.x;
+      expect(span / viewport.width, `${label}: compact landscape fan`).toBeLessThanOrEqual(0.45);
     }
     const centerCard = metrics.slots[5]!;
     if (viewport.width >= 900 && viewport.height > 500) {
@@ -337,4 +337,152 @@ test("phone: a tap peeks the card clear of the tapped card and the confirm bar, 
   await noPageScroll(page);
   await tap('[data-testid="target-toast"]');
   await expect(preview).toHaveCount(0);
+});
+
+const CYAN = "rgb(135, 231, 255)";
+
+/** Area of the intersection of two rects. */
+function overlapArea(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+) {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return Math.max(0, w) * Math.max(0, h);
+}
+
+test("exhausted cards reserve their turned width and their ring turns with them", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewport pass");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=decision-choose-objects");
+  await expect(page.locator(TABLE)).toBeVisible();
+  // P1-1: no two cards of the base row intersect, the exhausted one included.
+  const base = page.getByRole("region", { name: "Your Base" });
+  const cards = base.locator("li [data-card-id]");
+  expect(await cards.count()).toBeGreaterThanOrEqual(2);
+  await expect(base.locator("li [data-exhausted]")).toHaveCount(1);
+  const boxes = await cards.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }),
+  );
+  for (let i = 0; i + 1 < boxes.length; i++) {
+    // Sub-pixel rounding of the turned card only.
+    expect(
+      overlapArea(boxes[i]!, boxes[i + 1]!),
+      `base cards ${i} and ${i + 1}`,
+    ).toBeLessThanOrEqual(1);
+  }
+  // P1-2: the ring of an exhausted candidate is drawn on the turned card, so it
+  // wraps the visual rect; the upright button draws none. P2-3: it is cyan.
+  const exhausted = page.locator("button[data-pick] > [data-exhausted]");
+  expect(await exhausted.count()).toBeGreaterThanOrEqual(3);
+  for (const card of await exhausted.all()) {
+    const ring = await card.evaluate((el) => {
+      const own = getComputedStyle(el);
+      const host = getComputedStyle(el.parentElement!);
+      const r = el.getBoundingClientRect();
+      return {
+        style: own.outlineStyle,
+        color: own.outlineColor,
+        hostStyle: host.outlineStyle,
+        wide: r.width > r.height,
+      };
+    });
+    expect(ring).toEqual({ style: "solid", color: CYAN, hostStyle: "none", wide: true });
+  }
+  // Chosen: gold, still on the turned card.
+  const baseExhausted = base.locator("button[data-pick]:has(> [data-exhausted])");
+  await baseExhausted.click();
+  await expect(baseExhausted).toHaveAttribute("data-pick", "chosen");
+  const chosen = await baseExhausted.evaluate((el) => {
+    const own = getComputedStyle(el.firstElementChild!);
+    return {
+      color: own.outlineColor,
+      shadow: own.boxShadow,
+      host: getComputedStyle(el).outlineStyle,
+    };
+  });
+  expect(chosen.color).not.toBe(CYAN);
+  expect(chosen.shadow).not.toBe("none");
+  expect(chosen.host).toBe("none");
+  // An upright candidate is cyan too: one colour for "can be chosen".
+  const upright = page.locator("button[data-pick='eligible']:not(:has(> [data-exhausted]))");
+  if ((await upright.count()) > 0) {
+    await expect(upright.first()).toHaveCSS("outline-color", CYAN);
+  }
+});
+
+test("after paying, an exhausted rune stays under its neighbours instead of covering them", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewport pass");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator(TABLE)).toBeVisible();
+  await page.getByRole("button", { name: /^Select Incinerate/ }).click();
+  await page.getByRole("button", { name: "Confirm play" }).click();
+  await page.locator('[data-pick="eligible"]').first().click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(page.getByTestId("target-toast")).toHaveCount(0);
+  const runes = page.getByRole("region", { name: /: Runes$/ }).last();
+  await expect(runes.locator("li[data-exhausted]").first()).toBeVisible();
+  // Measure the settled turn, not a frame of the rotate transition.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
+  const report = await runes.locator("ul").evaluate((ul) => {
+    const slots = [...ul.children] as HTMLElement[];
+    const visual = (li: HTMLElement) =>
+      li.querySelector<HTMLElement>('[role="img"]')!.getBoundingClientRect();
+    const row = ul.getBoundingClientRect();
+    const out: { i: number; covered: boolean; reach: number }[] = [];
+    slots.forEach((li, i) => {
+      if (!li.hasAttribute("data-exhausted")) return;
+      const v = visual(li);
+      // The turned rune stays inside its row: it never reaches the Rune Deck.
+      const reach = Math.max(row.left - v.left, v.right - row.right);
+      out.push({ i, covered: false, reach });
+      for (const j of [i - 1, i + 1]) {
+        const other = slots[j];
+        if (!other || other.hasAttribute("data-exhausted")) continue;
+        const o = visual(other);
+        const left = Math.max(v.left, o.left);
+        const right = Math.min(v.right, o.right);
+        const top = Math.max(v.top, o.top);
+        const bottom = Math.min(v.bottom, o.bottom);
+        if (right - left < 2 || bottom - top < 2) continue;
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        out.push({ i, covered: li.contains(hit), reach });
+      }
+    });
+    return out;
+  });
+  expect(report.length).toBeGreaterThan(0);
+  for (const entry of report) {
+    expect(entry.covered, `exhausted rune ${entry.i} covers a ready neighbour`).toBe(false);
+    expect(entry.reach, `exhausted rune ${entry.i} reaches out of its row`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("the PLAY chip only shows on the card under the pointer", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewport pass");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=large-hand");
+  await expect(page.locator(TABLE)).toBeVisible();
+  const badges = page.locator('[data-area="hand"] [data-testid="play-badge"]');
+  expect(await badges.count()).toBeGreaterThan(1);
+  for (const badge of await badges.all()) await expect(badge).toHaveCSS("opacity", "0");
+  const host = badges.first().locator("xpath=..");
+  await host.locator("button").first().hover();
+  await expect(badges.first()).toHaveCSS("opacity", "1");
+  await expect(badges.nth(1)).toHaveCSS("opacity", "0");
 });

@@ -199,7 +199,12 @@ export function CardList({
   readonly playable?: boolean;
 }) {
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
-  const style = fan ? ({ "--hand-count": Math.max(cards.length, 1) } as CSSProperties) : undefined;
+  const style = fan
+    ? ({
+        "--hand-count": Math.max(cards.length, 1),
+        "--exhausted-count": cards.filter((card) => card.exhausted).length,
+      } as CSSProperties)
+    : undefined;
   const arc = fan && size === "hand" ? fanSlots(cards.length) : null;
   return (
     <ul className={className} aria-label={label} style={style} tabIndex={strip ? 0 : undefined}>

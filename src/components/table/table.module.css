@@ -243,12 +243,62 @@
   min-width: 0;
 }
 
+/* An exhausted rune reserves its turned width from the free room of the row
+   (#473 review P1-1): with room, nothing intersects; in a row that already
+   overlaps (rule 20), it slides under its ready neighbours, so it never covers
+   them, and a leading one never reaches back over the Rune Deck. */
+.runes {
+  --rune-turn: calc(var(--placed-card-height) - var(--placed-card-width));
+  --rune-reserve: clamp(
+    0px,
+    calc((100% - var(--rune-count) * var(--placed-card-width)) / max(1, var(--exhausted-count, 0))),
+    var(--rune-turn)
+  );
+  --rune-lead: 0px;
+}
+
+.runes:has(> li[data-exhausted]:first-child) {
+  --rune-lead: calc((var(--rune-turn) - var(--rune-reserve)) / 2);
+}
+
 .runes > .runeSlot + .runeSlot,
 .runes > li + li {
   margin-left: min(
     0px,
-    calc((100% - var(--placed-card-width)) / (var(--rune-count) - 1) - var(--placed-card-width))
+    calc(
+      (
+          100% - var(--rune-count) * var(--placed-card-width) - var(--exhausted-count, 0) *
+            var(--rune-reserve) - var(--rune-lead)
+        ) /
+        (var(--rune-count) - 1)
+    )
   );
+}
+
+.runes > li[data-exhausted] {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--placed-card-width) + var(--rune-reserve));
+  height: var(--placed-card-width);
+}
+
+.runes > li[data-exhausted]:first-child {
+  margin-left: var(--rune-lead);
+}
+
+.runes > li[data-exhausted] > .runeButton {
+  width: 100%;
+  height: 100%;
+}
+
+.runes > li[data-exhausted] .rune {
+  flex: none;
+  width: var(--placed-card-width);
+  height: var(--placed-card-height);
 }
 
 .runeSlot {
@@ -693,12 +743,34 @@
   height: var(--placed-card-height);
 }
 
+/* An exhausted card reserves its turned width in the row, so it never covers
+   the cost or stats of the card next to it (#473 review P1-1). */
 .baseBand .fan > .cardSlot + .cardSlot,
 .areaChampion .fan > .cardSlot + .cardSlot {
   margin-left: min(
     0px,
-    calc((100% - var(--placed-card-width)) / (var(--hand-count) - 1) - var(--placed-card-width))
+    calc(
+      (
+          100% - var(--hand-count) * var(--placed-card-width) - var(--exhausted-count, 0) *
+            (var(--placed-card-height) - var(--placed-card-width))
+        ) /
+        (var(--hand-count) - 1)
+    )
   );
+}
+
+.baseBand .fan > .cardSlot:has(.exhausted),
+.areaChampion .fan > .cardSlot:has(.exhausted) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--placed-card-height);
+  height: var(--placed-card-height);
+}
+
+.baseBand .fan > .cardSlot:has(.exhausted) > *,
+.areaChampion .fan > .cardSlot:has(.exhausted) > * {
+  flex: none;
 }
 
 .fan > .cardSlot:hover,
@@ -1479,6 +1551,72 @@
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-target) 22%, transparent);
 }
 
+/* One colour for "can be chosen" (#473 review P2-3): a candidate of a choice
+   carries the target cyan, as in target mode and on the arrow; gold stays for
+   playable and chosen. */
+.table button[data-pick="eligible"]:not(:disabled) {
+  outline-color: var(--color-target);
+}
+@media (hover: hover) {
+  .table button[data-pick="eligible"]:not(:disabled):hover {
+    outline-color: color-mix(in srgb, var(--color-target) 80%, var(--color-text));
+  }
+}
+
+/* An exhausted card is turned 90°; the ring is drawn on the card, which turns
+   with it, so it wraps what is seen in every state (#473 review P1-2). The
+   button keeps its upright hit area without a ring of its own. */
+.table button:has(> .exhausted),
+.table button:has(> .exhausted):focus-visible,
+.table button[data-pick][data-target]:has(> .exhausted) {
+  outline-style: none;
+  box-shadow: none;
+}
+.table button:has(> .exhausted) > .card.exhausted {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.table button[aria-pressed="true"]:has(> .exhausted) > .card.exhausted {
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--color-primary-soft);
+}
+.table button[data-pick="eligible"]:has(> .exhausted) > .card.exhausted,
+.table button[data-pick="eligible"][data-target="target"]:has(> .exhausted) > .card.exhausted {
+  outline: 2px solid var(--color-target);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+@media (hover: hover) {
+  .table
+    button:not(:disabled):not([aria-disabled="true"]):hover:has(> .exhausted)
+    > .card.exhausted {
+    outline-color: var(--color-primary-hover);
+  }
+  .table button[data-pick="eligible"]:not(:disabled):hover:has(> .exhausted) > .card.exhausted {
+    outline-color: color-mix(in srgb, var(--color-target) 80%, var(--color-text));
+  }
+}
+.table button:focus-visible:has(> .exhausted) > .card.exhausted {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.table button:disabled:has(> .exhausted) > .card.exhausted,
+.table button[aria-disabled="true"]:has(> .exhausted) > .card.exhausted {
+  outline: none;
+  box-shadow: none;
+}
+@media (max-width: 899.98px), (max-height: 500px) {
+  .table button:has(> .exhausted) > .card.exhausted {
+    outline-width: 1px;
+    outline-offset: 1px;
+  }
+  .table button[aria-pressed="true"]:has(> .exhausted) > .card.exhausted {
+    outline-width: 2px;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--color-primary-soft);
+  }
+}
+
 /* Highlight from the turn log (#121): dashed, never reads as selected. */
 :is(.card, .rune, .battlefield)[data-highlighted] {
   outline: 2px dashed var(--color-primary);
@@ -1934,8 +2072,10 @@
     padding: 0;
   }
 
+  /* A compact fan, as on the landscape reference: 11 cards take ~40% of the
+     width and the step bottoms out near 45% of a card (#473 review P2-4). */
   .handZone .fan {
-    width: 100%;
+    width: min(100%, calc(var(--thand-w) * 5.5 + 32px));
   }
 
   .playBadge {
