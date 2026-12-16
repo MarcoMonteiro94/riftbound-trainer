@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  CARD_SUPERTYPES,
   CARD_TYPES,
   DOMAINS,
   FILTER_ZONES,
@@ -22,6 +23,7 @@ const boundComparisonSchema = z.strictObject({
 
 const filterFields = () => ({
   type: z.union([cardTypeSchema, z.array(cardTypeSchema).min(1)]).optional(),
+  supertype: z.enum(CARD_SUPERTYPES).optional(),
   controller: z.enum(["friendly", "enemy"]).optional(),
   owner: z.enum(["friendly", "enemy"]).optional(),
   location: z.enum(["here", "hereBattlefield", "battlefield", "base"]).optional(),
@@ -37,6 +39,8 @@ const filterFields = () => ({
   namedTag: z.boolean().optional(),
   namedCard: z.boolean().optional(),
   domain: z.enum(DOMAINS).optional(),
+  movedThisTurn: z.boolean().optional(),
+  atSourceBattlefield: z.literal(true).optional(),
   inCombat: z.boolean().optional(),
   inCombatWith: z.lazy(() => objectFilterSchema).optional(),
   chosenBy: z

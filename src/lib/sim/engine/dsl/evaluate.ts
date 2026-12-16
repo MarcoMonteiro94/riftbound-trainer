@@ -25,6 +25,7 @@ import { tagsOf } from "../tags";
 import { turnCounterValue } from "../turn-counters";
 import type { EngineRules } from "../chain";
 import {
+  isUnitGear,
   opponentOf,
   cardInstanceId,
   type ChainItem,
@@ -552,6 +553,8 @@ function abilityMatches(
     filter.alone !== undefined ||
     filter.totalMightBelowSource !== undefined ||
     filter.notAtEventLocation !== undefined ||
+    filter.movedThisTurn !== undefined ||
+    filter.atSourceBattlefield !== undefined ||
     filter.costAtMostMightOf !== undefined ||
     filter.costVsMight !== undefined ||
     filter.conqueredThisTurn !== undefined ||
@@ -559,6 +562,7 @@ function abilityMatches(
     filter.playedFrom !== undefined ||
     filter.playOrigin !== undefined ||
     filter.name !== undefined ||
+    filter.supertype !== undefined ||
     filter.defId !== undefined ||
     filter.self === true ||
     filter.owner !== undefined ||
@@ -662,8 +666,15 @@ export function matchesFilter(
       : typeof filter.type === "string"
         ? [filter.type]
         : filter.type;
-  if (types !== null && !types.includes(def.type)) return false;
+  if (
+    types !== null &&
+    !types.includes(def.type) &&
+    !(types.includes("unit") && isUnitGear(state, objectId))
+  ) {
+    return false;
+  }
   if (filter.name !== undefined && def.name !== filter.name) return false;
+  if (filter.supertype !== undefined && def.supertype !== filter.supertype) return false;
   if (filter.defId !== undefined && instance.defId !== filter.defId) return false;
   if (filter.zone !== undefined) {
     if (!inZone(where, filter.zone)) return false;
@@ -697,7 +708,11 @@ export function matchesFilter(
 
   if (filter.location !== undefined) {
     const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+      where?.zone === "battlefieldCard"
+        ? null
+        : where?.zone === "facedown"
+          ? ({ kind: "battlefield", id: state.battlefields[where.battlefield]!.card } as Location)
+          : (locationOf(state, objectId) as Location | null);
     if (at === null) return false;
     if (filter.location === "here") {
       const here = hereOf(state, ctx);
@@ -820,6 +835,16 @@ export function matchesFilter(
   }
   if (filter.chosenBy !== undefined && !isChosenBy(state, objectId, filter.chosenBy, ctx)) {
     return false;
+  }
+  if (filter.movedThisTurn !== undefined) {
+    const moved = (state.cards[objectId]?.movesThisTurn ?? 0) > 0;
+    if (moved !== filter.movedThisTurn) return false;
+  }
+  if (filter.atSourceBattlefield === true) {
+    if (where?.zone !== "battlefieldCard") return false;
+    const here = hereOf(state, ctx);
+    if (here?.kind !== "battlefield") return false;
+    if (here.id !== state.battlefields[where.battlefield]!.card) return false;
   }
   if (filter.inShowdown !== undefined) {
     const at =
@@ -1370,6 +1395,8 @@ export function evaluateCondition(
     }
     case "points":
       return compare(state.players[seatOf(ctx, condition.whose)].points, condition.compare);
+    case "runeDeckEmpty":
+      return state.players[seatOf(ctx, condition.whose)].runeDeck.length === 0;
     case "withinVictoryScore": {
       const score = state.players[seatOf(ctx, condition.whose)].points;
       const needed = victoryScoreOf(state, ctx.defs, ctx.rules.effectProviders);

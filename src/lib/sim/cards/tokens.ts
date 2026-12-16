@@ -68,7 +68,44 @@ const characteristics = {
       },
     ],
   },
-  Bomb: { type: "gear", tags: ["Bomb"] },
+  Bomb: {
+    type: "gear",
+    tags: ["Bomb"],
+    keywords: [
+      { id: "deploy" },
+      {
+        id: "deathknell",
+        ability: {
+          id: "bombDeathknell",
+          kind: "triggered",
+          trigger: { event: "unitKilled", filter: { self: true } },
+          effect: {
+            kind: "sequence",
+            steps: [
+              {
+                kind: "choose",
+                when: "resolution",
+                filter: { type: "unit", controller: "enemy", location: "hereBattlefield" },
+                count: { upTo: 1 },
+                bind: "enemy",
+              },
+              { kind: "deal", target: { bound: "enemy" }, amount: 2 },
+              {
+                kind: "kill",
+                target: {
+                  type: "gear",
+                  controller: "friendly",
+                  token: true,
+                  tags: ["Bomb"],
+                  location: "hereBattlefield",
+                },
+              },
+            ],
+          },
+        },
+      },
+    ],
+  },
   Ionian: { type: "unit", might: 1, tags: ["Ionian"] },
   Scrap: { type: "gear", tags: ["Scrap"] },
   Brush: {

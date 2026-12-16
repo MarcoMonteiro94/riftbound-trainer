@@ -41,6 +41,7 @@ import {
   type GameState,
   type Seat,
 } from "../../types";
+import { isUnitGear } from "../../types";
 import { locateCard } from "../../zones";
 import { isDynamicAmount, type Amount, type BoundRef } from "../amount";
 import type { PlayerExpr } from "../condition";
@@ -306,7 +307,7 @@ export function referencedObjects(
 
 function isUnit(state: GameState, id: CardInstanceId, env: StepEnv): boolean {
   const def = env.ctx.defs[state.cards[id]!.defId];
-  return def?.type === "unit";
+  return def?.type === "unit" || isUnitGear(state, id);
 }
 
 /** How many counters of `type` are on `card`. */

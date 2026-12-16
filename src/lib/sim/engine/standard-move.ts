@@ -36,7 +36,9 @@ import type {
   Seat,
 } from "./types";
 import { locateCard } from "./zones";
+import { isUnitGear } from "./types";
 import { tokenDefinitionId } from "./dsl/token";
+import { watchesExhausted } from "./dsl/triggers";
 
 /** What a Standard Move rule looks at for one unit. */
 export interface StandardMoveCandidate {
@@ -177,7 +179,7 @@ function assertUnit(
   const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
   const onBoard =
     where?.zone === "base" || (where?.zone === "battlefield" && where.slot === "units");
-  if (!from || !onBoard || def?.type !== "unit") {
+  if (!from || !onBoard || (def?.type !== "unit" && !isUnitGear(state, unit))) {
     return reject("invalid_target", `${unit} is not a unit on the board`);
   }
   if (card.controller !== seat) {
@@ -255,6 +257,11 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
     recordSpent(draft, seat, { energy: cost.energy, power: cost.power.length });
   }
   for (const unit of unitIds) (draft as Draft<GameState>).cards[unit]!.exhausted = true;
+  if (watchesExhausted(defs)) {
+    for (const unit of unitIds) {
+      events.push({ kind: "exhausted", card: unit, by: seat, implicit: true });
+    }
+  }
   moveUnits(draft, unitIds, destination, { cause: "standard", by: seat, rules, defs }, events);
   return events;
 };

@@ -68,11 +68,15 @@ export interface ModifyEntry {
 
 /**
  * An edit to a `playToken` event: play `additionalCopies` extra copies
- * alongside the original token (Zilean - Time Mage).
+ * alongside the original token (Zilean - Time Mage), or play another token
+ * (`token`, with optional `keywords`) in its place (Heimerdinger - Academy
+ * Instructor).
  */
 export interface ModifyPlayToken {
   readonly kind: "modifyPlayToken";
-  readonly additionalCopies: number;
+  readonly additionalCopies?: number;
+  readonly token?: string;
+  readonly keywords?: ReadonlyArray<KeywordInstance>;
 }
 
 /** A numeric edit to an event payload: a fixed value, or add/multiply. */
@@ -120,6 +124,8 @@ export interface ActivatedAbility extends AbilityBase {
   readonly alternativeCosts?: readonly CostExpr[];
   /** "Use this ability only while…" (377.2.b): must hold to activate it. */
   readonly condition?: Condition;
+  /** 378.2: any player may activate this ability, even without controlling the source. */
+  readonly anyPlayer?: true;
   readonly effect: Step;
 }
 

@@ -87,6 +87,7 @@ import {
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
 import { addsUnresolvedC } from "./steps/resources";
+import { watchesExhausted } from "./triggers";
 
 /** The step kind that Adds to the Rune Pool (430, `steps/resources.ts`). */
 export const ADD_STEP_KIND = "add";
@@ -402,6 +403,19 @@ export function activatorOf(state: GameState, { source, where }: Activation): Se
   return source.controller;
 }
 
+/** Whether `seat` may activate `act` (378): its controller, or anyone when `anyPlayer`. */
+export function mayActivate(state: GameState, act: Activation, seat: Seat): boolean {
+  if (act.ability.anyPlayer === true) {
+    // The source has to be on the board for another player to use it.
+    const where = locateCard(state, act.source.id);
+    return (
+      where !== null &&
+      (where.zone === "base" || where.zone === "battlefield" || where.zone === "battlefieldCard")
+    );
+  }
+  return activatorOf(state, act) === seat;
+}
+
 /** Within its limit this turn; "on each of your turns" only on its controller's. */
 export function assertLimit(state: GameState, seat: Seat, act: Activation, reject: Reject): void {
   const { limit } = act.ability;
@@ -409,7 +423,8 @@ export function assertLimit(state: GameState, seat: Seat, act: Activation, rejec
   if (limit.per === "yourTurn" && state.turn.turnPlayer !== seat) {
     reject("ability_limit_reached", `${act.def.name}'s ability is usable only on your turn`);
   }
-  if (abilityUses(state, act.source.id, act.ability.id) >= limit.times) {
+  const limitSeat = limit.perPlayer === true ? seat : undefined;
+  if (abilityUses(state, act.source.id, act.ability.id, limitSeat) >= limit.times) {
     reject(
       "ability_limit_reached",
       `${act.def.name}'s ability was already used ${limit.times} time(s) this turn`,
@@ -425,10 +440,24 @@ export function assertLimit(state: GameState, seat: Seat, act: Activation, rejec
  * 135.2.e.2: [E] exhausts the source, which must be ready. Exhausted is a
  * status (124.2), so it marks a Cleanup (319.7).
  */
-export function exhaustSource(draft: Draft<GameState>, act: Activation, reject: Reject): void {
+export function exhaustSource(
+  draft: Draft<GameState>,
+  act: Activation,
+  reject: Reject,
+  events?: GameEvent[],
+  watches?: boolean,
+): void {
   const card = draft.cards[act.source.id]!;
   if (card.exhausted) reject("card_exhausted", `${act.def.name} is exhausted`);
   card.exhausted = true;
+  if (watches === true && events !== undefined) {
+    events.push({
+      kind: "exhausted",
+      card: act.source.id,
+      by: act.source.controller,
+      implicit: true,
+    });
+  }
   markCleanup(draft, "statusChange");
 }
 
@@ -575,8 +604,8 @@ function activateWithAnswers(
   if (addsUnresolvedC(ability.effect, def.domains)) {
     reject("invalid_target", `${def.name} has several domains: its Add [C] is not modelled`);
   }
-  const activator = activatorOf(draft as GameState, act);
-  if (activator !== seat) {
+  if (!mayActivate(draft as GameState, act, seat)) {
+    const activator = activatorOf(draft as GameState, act);
     reject("not_controller", `${def.name} is controlled by ${activator ?? "nobody"} (378)`);
   }
 
@@ -664,7 +693,10 @@ function activateWithAnswers(
               candidate.sourceId === source.id &&
               candidate.abilityId === ability.id,
           )!;
-        if (baseCost.exhaustSelf) exhaustSource(d, act, reject);
+        const prepayEvents: GameEvent[] = [];
+        if (baseCost.exhaustSelf) {
+          exhaustSource(d, act, reject, prepayEvents, watchesExhausted(defs));
+        }
         const recycleEvents: GameEvent[] = [];
         if (baseCost.recycleSelf) {
           // The effect reads the source where it went (an Add [C] its domain).
@@ -685,7 +717,7 @@ function activateWithAnswers(
           rules,
           reject,
         });
-        added.push(...recycleEvents);
+        added.push(...prepayEvents, ...recycleEvents);
         if (baseCost.discard)
           added.push(...payCostDiscards(d, item(), seat, defs, rules.effectProviders));
         if (baseCost.recycleFromTrash) {
@@ -745,7 +777,14 @@ function activateWithAnswers(
   );
   if ("asked" in outcome) return outcome.asked;
   events.push(...outcome.done.events);
-  if (ability.limit !== undefined) markAbilityUsed(draft, source.id, ability.id);
+  if (ability.limit !== undefined) {
+    markAbilityUsed(
+      draft,
+      source.id,
+      ability.id,
+      ability.limit.perPlayer === true ? seat : undefined,
+    );
+  }
 
   if (add) {
     // 401.2, 430.2: it resolves now, and Priority does not change hands. An

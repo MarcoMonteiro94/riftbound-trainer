@@ -39,6 +39,7 @@ export const costSchema = z.strictObject({
   exhaust: objectCostSchema.optional(),
   recycle: objectCostSchema.optional(),
   returnToHand: objectCostSchema.optional(),
+  banish: objectCostSchema.optional(),
   spendBuff: objectCostSchema.optional(),
   payAny: z.strictObject({ of: z.enum(["energy", "power"]), bind: nameSchema }).optional(),
 }) satisfies z.ZodType<CostExpr>;
@@ -59,7 +60,9 @@ export const additionalCostExprSchema = z
     exhaust: objectCostSchema.optional(),
     recycle: objectCostSchema.optional(),
     returnToHand: objectCostSchema.optional(),
+    banish: objectCostSchema.optional(),
     spendBuff: objectCostSchema.optional(),
+    payAny: z.strictObject({ of: z.enum(["energy", "power"]), bind: nameSchema }).optional(),
   })
   .refine(
     (cost) =>
@@ -71,8 +74,22 @@ export const additionalCostExprSchema = z
       cost.exhaust !== undefined ||
       cost.recycle !== undefined ||
       cost.returnToHand !== undefined ||
-      cost.spendBuff !== undefined,
+      cost.banish !== undefined ||
+      cost.spendBuff !== undefined ||
+      cost.payAny !== undefined,
     "an additional cost needs at least one part",
+  )
+  .refine(
+    (cost) =>
+      cost.payAny === undefined ||
+      (cost.discard === undefined &&
+        cost.kill === undefined &&
+        cost.exhaust === undefined &&
+        cost.recycle === undefined &&
+        cost.returnToHand === undefined &&
+        cost.banish === undefined &&
+        cost.spendBuff === undefined),
+    "a payAny additional cost cannot also take objects",
   );
 
 const additionalCostModifierSchema = z

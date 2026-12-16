@@ -61,6 +61,7 @@ function checkDefinitions(seat: Seat, deck: DeckConfig, defs: CardDefinitionMap)
   for (const defId of deck.mainDeck) check(defId, "main deck card", MAIN_DECK_TYPES);
   for (const defId of deck.runeDeck) check(defId, "rune", ["rune"]);
   for (const defId of deck.battlefields) check(defId, "battlefield", ["battlefield"]);
+  for (const defId of deck.sideLegends ?? []) check(defId, "side legend", ["legend"]);
 }
 
 /**
@@ -119,7 +120,14 @@ export function createGame(
   const slot = (defId: string, owner: Seat): number => slots.push({ defId, owner }) - 1;
   const layout = {} as Record<
     Seat,
-    { legend: number; champion: number; main: number[]; runes: number[]; battlefield: number }
+    {
+      legend: number;
+      champion: number;
+      main: number[];
+      runes: number[];
+      battlefield: number;
+      sideLegends?: number[];
+    }
   >;
   for (const seat of SEATS) {
     const deck = config.players[seat];
@@ -129,6 +137,9 @@ export function createGame(
       main: order[seat].main.map((defId) => slot(defId, seat)),
       runes: order[seat].runes.map((defId) => slot(defId, seat)),
       battlefield: slot(battlefieldDefs[seat], seat),
+      ...(deck.sideLegends === undefined
+        ? {}
+        : { sideLegends: deck.sideLegends.map((defId) => slot(defId, seat)) }),
     };
   }
   const numbers = shuffled(slots.map((_, index) => index));
@@ -158,6 +169,7 @@ export function createGame(
       championZone: [idOf(at.champion)],
       mainDeck: at.main.map(idOf),
       runeDeck: at.runes.map(idOf),
+      ...(at.sideLegends === undefined ? {} : { sideLegends: at.sideLegends.map(idOf) }),
       hand: [],
       trash: [],
       banishment: [],

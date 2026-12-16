@@ -10,10 +10,11 @@ const instruction = {
   token: z.enum(PLAYABLE_TOKEN_NAMES),
   count: amountSchema,
   location: z.union([
-    z.enum(["base", "here", "chosen", "eventBattlefield"]),
+    z.enum(["base", "here", "chosen", "chosenBattlefield", "eventBattlefield"]),
     z.strictObject({ kind: z.literal("base"), seat: z.enum(["p1", "p2"]) }),
     z.strictObject({ kind: z.literal("battlefield"), id: nameSchema.transform(cardInstanceId) }),
     z.strictObject({ eventLocation: z.enum(["from", "to"]) }),
+    z.strictObject({ bound: nameSchema }),
   ]),
   actor: playerExprSchema.optional(),
   exhausted: z.boolean().optional(),

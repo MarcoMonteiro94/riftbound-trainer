@@ -12,6 +12,9 @@ export function equipAbilities(keywords: readonly KeywordInstance[]): ActivatedA
       id: `kw:equip:${index}`,
       kind: "activated",
       cost: keyword.value as ActivatedAbility["cost"],
+      ...(keyword.alternativeCosts === undefined
+        ? {}
+        : { alternativeCosts: [...keyword.alternativeCosts] }),
       effect: {
         kind: "sequence",
         steps: [

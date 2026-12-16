@@ -13,7 +13,9 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  overflow: hidden;
+  /* clip, not hidden: a clipped box is never a scroll container, so focusing a
+     card that bleeds past the edge cannot scroll the table (#538). */
+  overflow: clip;
   overscroll-behavior: none;
   display: flex;
   flex-direction: column;
@@ -423,7 +425,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .field {
@@ -1446,6 +1448,26 @@
     calc(var(--bf-row-left) + var(--bf-row-width) * 3 / 4),
     calc(100vw - var(--prompt-half))
   );
+}
+
+/* #537: desktop combat damage sits right beside the contested battlefield,
+   on the side facing the rest of the row, centred on it like every prompt.
+   The table is not dimmed: the units being hit stay readable. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .sheet[data-layout="prompt"][data-anchored][data-beside]:not([data-collapsed]) {
+    --beside-width: min(340px, calc(100vw - 16px));
+    left: max(8px, calc(var(--bf-target-left) - var(--beside-width) - 8px));
+    width: var(--beside-width);
+    box-shadow: var(--shadow-strong);
+    transform: translateY(-50%);
+  }
+
+  .sheet[data-layout="prompt"][data-anchored][data-beside="right"]:not([data-collapsed]) {
+    left: min(
+      calc(var(--bf-target-left) + var(--bf-target-width) + 8px),
+      calc(100vw - var(--beside-width) - 8px)
+    );
+  }
 }
 
 /* The rail is a stacking context on desktop: lift it while it holds a

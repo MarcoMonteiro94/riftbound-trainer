@@ -460,12 +460,13 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   await expect(
     page.locator('[aria-label="Your Champion Zone"] [class*="cardName"]').first(),
   ).toBeHidden();
-  // With a chain, the floating card stays compact.
+  // With a chain, the floating card stays compact: its name and state, then
+  // its Pass/Resolve button on a row of its own (#537).
   await page.goto("/practice?scenario=chain-stack");
   const chainCard = page.getByRole("region", { name: "Chain", exact: true });
   await expect(chainCard).toBeVisible();
   const chainBox = (await chainCard.boundingBox())!;
-  expect(chainBox.height).toBeLessThanOrEqual(70);
+  expect(chainBox.height).toBeLessThanOrEqual(116);
   expect(chainBox.width).toBeLessThanOrEqual(210);
 });
 
@@ -485,8 +486,9 @@ test("runes show the real rune card art, ready/exhausted state and the Rune Deck
   await expect(runes.getByRole("group", { name: /: Rune Pool$/ })).toContainText("Energy");
   await expect(runes.getByRole("group", { name: /: Rune Pool$/ })).toContainText("Power");
 
+  // A covered rune shows a strip at its left edge (#539): tap there, as a player would.
   const ready = runes.getByRole("button", { name: /^Exhaust .*ready$/ }).first();
-  await ready.click();
+  await ready.click({ position: { x: 4, y: 12 } });
   const exhausted = runes.getByRole("img", { name: /Rune, exhausted$/ }).first();
   await expect(exhausted).toBeVisible();
   expect(await exhausted.evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");

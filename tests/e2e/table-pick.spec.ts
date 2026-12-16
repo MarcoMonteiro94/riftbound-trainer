@@ -100,7 +100,8 @@ test("Annie: tap 2 exhausted runes on the table, 2 of up to 2, Confirm readies t
     const action = page.getByTestId("chain-action");
     await expect(action, at).toHaveText("Pass");
     await action.click();
-    await expect(action, at).toHaveText("Pass");
+    // #537: the last pass resolves the item.
+    await expect(action, at).toHaveText("Resolve");
     await action.click();
     await expect(page.getByTestId("chain-state"), at).toHaveText(/^Open/);
     for (const id of ids) {

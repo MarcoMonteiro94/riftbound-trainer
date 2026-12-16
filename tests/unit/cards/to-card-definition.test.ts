@@ -52,6 +52,7 @@ describe("toCardDefinition", () => {
       id: "jinx-rebel",
       name: "Jinx - Rebel",
       type: "unit",
+      supertype: "champion",
       domains: ["chaos"],
       energyCost: 5,
       powerCost: ["chaos"],

@@ -69,6 +69,7 @@ export interface ResolvedMight {
 export function layerOf(op: ContinuousEffectOp | EffectOp): EffectLayer | null {
   switch (op.kind) {
     case "setBaseMight":
+    case "unitGear":
     case "grantTag":
     case "removeTag":
       return 2;
@@ -103,6 +104,7 @@ export function layerOf(op: ContinuousEffectOp | EffectOp): EffectLayer | null {
     case "replaceTrash":
     case "victoryScore":
     case "standardMoveCost":
+    case "borrowedLegend":
       return null;
   }
 }
@@ -209,6 +211,7 @@ export function resolveMight(
   let base = printed;
   for (const effect of inLayer(2)) {
     if (effect.op.kind === "setBaseMight") base = effect.op.value;
+    else if (effect.op.kind === "unitGear") base = effect.op.might;
   }
 
   // Layer 4 (479.4): increases first, then reductions (479.4.e), by timestamp.
@@ -455,7 +458,8 @@ export function removeEffectsOffBoard(
     (effect) =>
       (isSeat(effect.target) ||
         onBoard(effect.target as CardInstanceId) ||
-        (effect.op.kind === "grantKeyword" && Object.hasOwn(state.cards, effect.target))) &&
+        ((effect.op.kind === "grantKeyword" || effect.op.kind === "borrowedLegend") &&
+          Object.hasOwn(state.cards, effect.target))) &&
       (effect.duration !== "whileSourceOnBoard" || sourceOnBoard(state, effect.sourceId)) &&
       attachedEffectAlive(state, effect) &&
       (effect.onlyFor === undefined ||
