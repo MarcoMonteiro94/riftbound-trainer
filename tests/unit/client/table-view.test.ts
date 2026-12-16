@@ -202,3 +202,51 @@ describe("buildTableView guards", () => {
     expect(() => buildTableView(state, {}, viewer)).toThrow(/no definition/);
   });
 });
+
+describe("battlefield Might by side (#506)", () => {
+  const effective = (cards: readonly CardView[]) =>
+    cards.reduce((sum, card) => sum + Math.max(0, card.might!.effective), 0);
+
+  it("sums each side's Effective Might, buffs and modifiers included", () => {
+    const [hillock, pit] = full().battlefields;
+    expect(hillock!.yourMight).toBe(effective(hillock!.yourUnits));
+    // Two buffed units (2 → 3, 2 → 4): the badge reads the engine, not the print.
+    expect(hillock!.yourMight).toBe(16);
+    expect(hillock!.yourUnits.reduce((sum, card) => sum + card.might!.printed, 0)).toBe(13);
+    expect(pit!.yourMight).toBe(4);
+    expect(pit!.opponentMight).toBe(9);
+  });
+
+  it("is null on a side without units", () => {
+    const { state, defs, viewer } = projectedPreview("showdown");
+    const [occupied, empty] = buildTableView(state, defs, viewer).battlefields;
+    expect(occupied!.yourMight).toBe(2);
+    expect(occupied!.opponentMight).toBeNull();
+    expect(empty!.yourMight).toBeNull();
+    expect(empty!.opponentMight).toBeNull();
+  });
+
+  it("adds a stored Might modifier and counts a negative Might as 0", () => {
+    const { state, defs, viewer } = projectedPreview("full-board");
+    const pit = state.battlefields[1]!;
+    const mine = pit.units.find((id) => state.cards[id]!.controller === viewer)!;
+    const modify = (amount: number): typeof state => ({
+      ...state,
+      effects: [
+        ...state.effects,
+        {
+          id: "effect:test",
+          timestamp: state.nextTimestamp,
+          sourceId: mine,
+          target: mine,
+          layer: 4,
+          op: { kind: "modifyMight", amount },
+          duration: "permanent",
+        },
+      ],
+    });
+    // The pit has 4 of yours (one unit): +2 makes 6, -9 makes it -5, so 0.
+    expect(buildTableView(modify(2), defs, viewer).battlefields[1]!.yourMight).toBe(6);
+    expect(buildTableView(modify(-9), defs, viewer).battlefields[1]!.yourMight).toBe(0);
+  });
+});
