@@ -1432,7 +1432,8 @@
 }
 
 .bfUnits .cardSlot > button,
-.bfUnits .cardSlot > a {
+.bfUnits .cardSlot > a,
+.bfUnits .cardSlot > .card {
   pointer-events: auto;
 }
 
@@ -2649,4 +2650,61 @@
   stroke: var(--might-accent);
   stroke-width: 1.6;
   stroke-linecap: round;
+}
+
+/* #540: on phones, battlefield units are placed cards (50x69 at 390, 43x60 at
+   360, 41x57 in landscape), as in the reference. In portrait the opponent's row
+   sits on the top edge and yours on the bottom one, both over the BF card; they
+   shrink only when both sides hold units and two rows would not fit the zone
+   (100cqh is the battlefield's content box). A long row fans out horizontally. */
+@media (max-width: 480px) and (min-height: 501px) {
+  .battlefield {
+    --bf-unit-h: var(--placed-card-height);
+    --bf-unit-w: var(--placed-card-width);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
+    padding: 2px;
+  }
+
+  .bfSide {
+    grid-template-rows: minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .bfSide > * {
+    grid-area: 1 / 1;
+  }
+
+  .bfSide:has(> .bfUnits:not(.bfUnitsYou)):has(> .bfUnitsYou) {
+    --bf-unit-h: min(var(--placed-card-height), calc((100cqh - 2px) / 2));
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+  }
+
+  .bfUnits {
+    z-index: 5;
+    align-self: start;
+  }
+
+  .bfUnitsYou {
+    align-self: end;
+  }
+
+  .bfSide > .empty {
+    align-self: center;
+  }
+}
+
+/* Landscape: the showdown line is hidden, so a showdown keeps the 12px label
+   band, and each side's row may use the room beside the centred BF card. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .battlefield,
+  .battlefield:has([data-testid="showdown-detail"]) {
+    --bf-label-h: 12px;
+    --bf-unit-h: min(var(--placed-card-height), calc(100cqh - var(--bf-label-h) - 2px));
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+  }
+
+  .bfUnits,
+  .bfUnitsYou {
+    max-width: calc((100% - var(--bf-card-width)) / 2 - 4px);
+  }
 }
