@@ -143,6 +143,14 @@ export type Condition =
   /** "While I'm buffed" (701): the source has a Buff counter (427). */
   | { readonly kind: "sourceBuffed" }
   /**
+   * "If I haven't been dealt damage this turn": the source (or `of`) has been
+   * dealt damage this turn, even if healed since (418, 419).
+   */
+  | {
+      readonly kind: "hasBeenDealtDamageThisTurn";
+      readonly of?: import("./amount").ObjectValueRef;
+    }
+  /**
    * "If an enemy unit has died this turn": a unit controlled by `whose` died
    * this turn (429), counted from the start of the turn.
    */

@@ -102,6 +102,6 @@ describe("smoke with card scripts: 10 turns of bot play (#71)", () => {
     // per-step property check) and its log is replayed: the replay is the second run.
     const replayed = replay(scriptedDuelConfig(seed), run.log, DEFS).state;
     expect(hashState(replayed)).toBe(hashState(run.state));
-    expect(hashState(run.state)).toMatchInlineSnapshot(`"c053ffbeb3d3afe8"`);
+    expect(hashState(run.state)).toMatchInlineSnapshot(`"7785dafd55ff7895"`);
   });
 });

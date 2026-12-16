@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 454             | 454           |
+| unit        | 468   | 455             | 455           |
 | gear        | 107   | 104             | 104           |
 | spell       | 233   | 230             | 230           |
 | rune        | 6     | 6               | 6             |
@@ -139,7 +139,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Acceleration Gate                    | spell       | —                                       | —                    | Yes    | Pass       |
 | Acceptable Losses                    | spell       | Action                                  | —                    | Yes    | Pass       |
 | Adaptatron                           | unit        | —                                       | —                    | Yes    | Pass       |
-| Affectionate Poro                    | unit        | —                                       | —                    | No     | —          |
+| Affectionate Poro                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Against the Odds                     | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Ahri - Alluring                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Ahri - Inquisitive                   | unit        | —                                       | —                    | Yes    | Pass       |

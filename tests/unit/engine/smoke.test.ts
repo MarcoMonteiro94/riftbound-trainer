@@ -106,6 +106,6 @@ describe("smoke: 10 turns of bot play", () => {
     const again = playTurns(seed);
     expect(again.log).toEqual(run.log);
     expect(hashState(again.state)).toBe(hashState(run.state));
-    expect(hashState(run.state)).toMatchInlineSnapshot(`"563dbf2a5cc2abbd"`);
+    expect(hashState(run.state)).toMatchInlineSnapshot(`"183dca9d986be066"`);
   });
 });
