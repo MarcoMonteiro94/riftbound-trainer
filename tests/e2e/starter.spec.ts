@@ -114,14 +114,11 @@ test("Incinerate: play the spell, choose the enemy unit at a battlefield, deal 2
   await expect(page.getByRole("status")).toHaveText("Play Incinerate?");
   await page.getByRole("button", { name: "Confirm play" }).click();
 
-  // Both units at battlefields are legal targets: pick the enemy First Mate.
+  // Both units at battlefields are legal targets: one tap on the enemy First Mate chooses it
+  // (#579), with no Confirm.
   await expect(page.getByRole("button", { name: /^Choose Pouty Poro/ })).toBeVisible();
-  const choice = page.getByRole("button", { name: /^Choose First Mate/ });
-  await choice.click();
-  await expect(choice).toHaveAttribute("aria-pressed", "true");
-  const decision = page.getByTestId("decision");
-  await decision.getByRole("button", { name: "Confirm" }).click();
-  await expect(decision).toContainText("No decision pending.");
+  await page.getByRole("button", { name: /^Choose First Mate/ }).click();
+  await expect(page.getByTestId("decision")).toContainText("No decision pending.");
 
   const action = page.getByTestId("chain-action");
   await expect(action).toHaveText("Pass");

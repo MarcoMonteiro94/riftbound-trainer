@@ -339,8 +339,10 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   const [local, setLocal] = useState<readonly string[]>([]);
   const bounds = objectBounds(decision);
   const selected = pick?.decisionId === decision.id ? pick.selected : local;
+  // #579: a play's single target is one tap, in the list as on the table.
+  const oneTap = pick?.decisionId === decision.id && pick.confirmsOnTap;
   const toggle = (id: string) => {
-    if (pick?.decisionId === decision.id) return pick.toggle(id);
+    if (pick?.decisionId === decision.id) return oneTap ? pick.tap(id) : pick.toggle(id);
     setLocal(
       selected.includes(id)
         ? selected.filter((other) => other !== id)
@@ -426,7 +428,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
           );
         })}
       </ul>
-      {offBoard ? null : (
+      {offBoard || (oneTap && selected.length === 0) ? null : (
         <>
           <p
             className={`${styles.muted} ${styles.objectsCount}`}

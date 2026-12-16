@@ -204,15 +204,12 @@ test("target mode: toast with Cancel, cyan legal targets, then a chosen target k
     page.getByRole("region", { name: "Chain", exact: true, includeHidden: true }),
   ).toContainText("Nothing on the chain.");
 
-  // Play again, choose a legal target and confirm.
+  // Play again: one tap on a legal target confirms it (#579), no Confirm.
   await playIncinerate();
   await expect(page.locator('[data-pick="eligible"]')).toHaveCount(2);
   await page.locator('[data-pick="eligible"]').first().click();
-  const chosen = page.locator('[data-pick="chosen"]');
-  await expect(chosen).toHaveCount(1);
-  await expect(chosen).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.locator('[data-testid="target-toast"]')).toHaveCount(0);
+  await expect(page.locator("[data-pick]")).toHaveCount(0);
   const chain = page.getByRole("region", { name: "Chain", exact: true });
   await expect(chain).toContainText("Incinerate");
   const arrow = page.getByTestId("target-arrow");
@@ -229,6 +226,49 @@ test("target mode: toast with Cancel, cyan legal targets, then a chosen target k
   await toggle.click();
   await expect(arrow).toBeVisible();
 });
+
+// #579: a play's single target is one tap in every viewport. While it is being
+// chosen no sheet covers the hand (the toast asks and cancels); the tap puts the
+// play on the chain with its arrow, and the page never scrolls.
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`${size.width}x${size.height}: one tap on the single target confirms it, no sheet over the hand`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto("/practice?scenario=incinerate");
+    await expect(page.locator(TABLE)).toBeVisible();
+    await page.getByRole("button", { name: /^Select Incinerate/ }).click();
+    await page.getByRole("button", { name: "Confirm play" }).click();
+    await expect(page.getByTestId("target-toast")).toBeVisible();
+    await expect(page.locator('[data-pick="eligible"]')).toHaveCount(2);
+    // Nothing asks for a second Confirm, and nothing sits over the hand.
+    await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeHidden();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const hand = (await page.locator('[data-area="hand"]').boundingBox())!;
+    const decision = await page.getByTestId("decision").boundingBox();
+    if (decision !== null && decision.height > 0) {
+      const overlaps =
+        decision.y < hand.y + hand.height &&
+        decision.y + decision.height > hand.y &&
+        decision.x < hand.x + hand.width &&
+        decision.x + decision.width > hand.x;
+      expect(overlaps, "decision over the hand").toBe(false);
+    }
+    await noPageScroll(page);
+
+    await page.locator('[data-pick="eligible"]').first().click();
+    await expect(page.getByTestId("target-toast")).toHaveCount(0);
+    await expect(page.getByTestId("target-arrow")).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Chain", exact: true, includeHidden: true }),
+    ).toContainText("Incinerate");
+    await noPageScroll(page);
+  });
+}
 
 test("1280x720: the battlefields never overlap either player's band", async ({
   page,
@@ -280,8 +320,8 @@ test("the target arrow bends above the hand instead of crossing it", async ({ pa
   await expect(page.locator(TABLE)).toBeVisible();
   await page.getByRole("button", { name: /^Select Incinerate/ }).click();
   await page.getByRole("button", { name: "Confirm play" }).click();
+  // One tap on the single target confirms it (#579).
   await page.locator('[data-pick="eligible"]').first().click();
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
   const arrow = page.getByTestId("target-arrow");
   await expect(arrow).toBeVisible();
   const geometry = await page.evaluate(() => {
@@ -325,7 +365,8 @@ test("phone: a tap peeks the card clear of the tapped card and the confirm bar, 
       el.dispatchEvent(new PointerEvent("pointerup", init));
       el.click();
     }, selector);
-  const target = '[data-card-id][data-target="target"]';
+  // A tap on a legal target now chooses it (#579): peek an illegal card instead.
+  const target = 'div[data-card-id][data-target="illegal"][aria-label^="Garen - Commander"]';
   await tap(target);
   const preview = page.getByTestId("card-preview");
   await expect(preview).toHaveAttribute("data-mode", "peek");
@@ -429,8 +470,8 @@ test("after paying, an exhausted rune stays under its neighbours instead of cove
   await expect(page.locator(TABLE)).toBeVisible();
   await page.getByRole("button", { name: /^Select Incinerate/ }).click();
   await page.getByRole("button", { name: "Confirm play" }).click();
+  // One tap on the single target confirms it (#579).
   await page.locator('[data-pick="eligible"]').first().click();
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.getByTestId("target-toast")).toHaveCount(0);
   const runes = page.getByRole("region", { name: /: Runes$/ }).last();
   await expect(runes.locator("li[data-exhausted]").first()).toBeVisible();

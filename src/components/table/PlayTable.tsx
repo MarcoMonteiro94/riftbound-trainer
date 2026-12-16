@@ -34,6 +34,7 @@ import { CardDetail } from "./help/CardDetail";
 import { unplayableNextStep } from "./help/unplayable-help";
 import { MoveContext, type MoveInteraction } from "./move-interaction";
 import { TargetProvider } from "./targeting";
+import { useMarkTargeting } from "./pick-interaction";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import styles from "./play.module.css";
@@ -162,11 +163,18 @@ export function PlayTable({
     setConfirmFx((current) => ({ x: point.x, y: point.y, n: (current?.n ?? 0) + 1 }));
   }
   // Card whose play opened the target choice (the projection hides the resume data).
-  const [targetSource, setTargetSource] = useState<{
+  const [targetSource, setTargetSourceState] = useState<{
     decisionId: string;
     cardId: string;
     name: string;
   } | null>(null);
+  // #579: the pick learns, in the same update, that the choice is a play's
+  // target, so one tap answers it and the phone opens no sheet over the hand.
+  const markTargeting = useMarkTargeting();
+  const setTargetSource = (source: typeof targetSource) => {
+    setTargetSourceState(source);
+    markTargeting(source?.decisionId ?? null);
+  };
   // Altura da mão fixa no celular: a barra de ação senta-se por cima dela (#272).
   useEffect(() => {
     const root = rootRef.current;
