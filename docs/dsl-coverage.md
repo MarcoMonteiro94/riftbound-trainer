@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 441             | 441           |
+| unit        | 468   | 450             | 450           |
 | gear        | 107   | 102             | 102           |
-| spell       | 233   | 227             | 227           |
+| spell       | 233   | 230             | 230           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 62              | 62            |
+| battlefield | 64    | 63              | 63            |
 | legend      | 49    | 49              | 49            |
 
 ## Registered steps
@@ -185,7 +185,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Atakhan                              | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Aurok General                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Ava Achiever                         | unit        | —                                       | —                    | Yes    | Pass       |
-| Azir - Ascendant                     | unit        | —                                       | —                    | No     | —          |
+| Azir - Ascendant                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Azir - Emperor of the Sands          | legend      | —                                       | —                    | Yes    | Pass       |
 | Azir - Sovereign                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | B.F. Sword                           | gear        | Equip                                   | —                    | Yes    | Pass       |
@@ -324,7 +324,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Diana - Scorn of the Moon            | legend      | —                                       | —                    | Yes    | Pass       |
 | Direwing                             | unit        | —                                       | —                    | Yes    | Pass       |
 | Disarming Rake                       | unit        | —                                       | —                    | Yes    | Pass       |
-| Disciple of Shen                     | unit        | Hidden                                  | —                    | No     | —          |
+| Disciple of Shen                     | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Discipline                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Disintegrate                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Disposal Order                       | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -408,7 +408,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Flash                                | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Flurry of Blades                     | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Flurry of Feathers                   | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Forbidding Waste                     | battlefield | —                                       | —                    | No     | —          |
+| Forbidding Waste                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Forecaster                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Forge of the Fluft                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Forge of the Future                  | gear        | —                                       | —                    | Yes    | Pass       |
@@ -508,7 +508,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Irelia - Graceful                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Iron Ballista                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Irresistible Faefolk                 | unit        | —                                       | —                    | Yes    | Pass       |
-| Isolate                              | spell       | —                                       | —                    | No     | —          |
+| Isolate                              | spell       | —                                       | —                    | Yes    | Pass       |
 | Iterative Design                     | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Ivern - Friend to All                | unit        | —                                       | —                    | Yes    | Pass       |
 | Ivern - Green Father                 | legend      | —                                       | —                    | Yes    | Pass       |
@@ -518,7 +518,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Janna - Savior                       | unit        | Reaction                                | —                    | Yes    | Pass       |
 | Jaull-Fish                           | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Jax - Grandmaster At Arms            | legend      | —                                       | —                    | Yes    | Pass       |
-| Jax - Unmatched                      | unit        | Deflect                                 | —                    | No     | —          |
+| Jax - Unmatched                      | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Jax - Unrelenting                    | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Jayce - Brilliant Inventor           | unit        | —                                       | —                    | Yes    | Pass       |
 | Jayce - Defender of Tomorrow         | legend      | Empower, Empowered                      | —                    | Yes    | Pass       |
@@ -545,10 +545,10 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Keeper of Masks                      | unit        | Hidden, Temporary                       | —                    | Yes    | Pass       |
 | Keeper's Verdict                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Kennen - Heart of the Tempest        | legend      | —                                       | —                    | Yes    | Pass       |
-| Kennen - Keeper of Balance           | unit        | Hidden                                  | —                    | No     | —          |
+| Kennen - Keeper of Balance           | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Kennen - Storm of Shuriken           | unit        | —                                       | —                    | No     | —          |
 | Kha'Zix - Evolving Hunter            | unit        | Hunt                                    | —                    | Yes    | Pass       |
-| Kha'Zix - Mutating Horror            | unit        | Ambush                                  | —                    | No     | —          |
+| Kha'Zix - Mutating Horror            | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Kha'Zix - Voidreaver                 | legend      | —                                       | —                    | Yes    | Pass       |
 | Kharox                               | unit        | Empower                                 | —                    | Yes    | Pass       |
 | Ki Barrier                           | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -583,7 +583,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lillia - Fae Fawn                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Lillia - Protector of Dreams         | unit        | —                                       | —                    | Yes    | Pass       |
 | Lilting Lullaby                      | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Lonely Poro                          | unit        | Deathknell                              | —                    | No     | —          |
+| Lonely Poro                          | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Long Sword                           | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
 | Lord Broadmane                       | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Lotus Trap                           | spell       | Hidden, Reaction                        | —                    | Yes    | Pass       |
@@ -636,7 +636,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mistfall                             | gear        | —                                       | —                    | Yes    | Pass       |
 | Mobilize                             | spell       | —                                       | —                    | Yes    | Pass       |
 | Monastery of Hirana                  | battlefield | —                                       | —                    | Yes    | Pass       |
-| Monch                                | unit        | —                                       | —                    | No     | —          |
+| Monch                                | unit        | —                                       | —                    | Yes    | Pass       |
 | Monster Harpoon                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Moonfall                             | spell       | Action                                  | —                    | Yes    | Pass       |
 | Moonlight Affliction                 | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -824,7 +824,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sett - The Boss                      | legend      | —                                       | —                    | Yes    | Pass       |
 | Shadow                               | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow Assassin                      | unit        | —                                       | —                    | Yes    | Pass       |
-| Shadow Dash                          | spell       | Flow                                    | —                    | No     | —          |
+| Shadow Dash                          | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Shadow Fiend                         | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Shadow Order Disciple                | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow Temple                        | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -838,8 +838,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sharkling                            | unit        | Accelerate, Assault 4                   | —                    | Yes    | Pass       |
 | Shen - Eye of Twilight               | legend      | —                                       | —                    | Yes    | Pass       |
 | Shen - Kinkou                        | unit        | Reaction, Shield 2, Tank                | —                    | Yes    | Pass       |
-| Shen - Leader of the Kinkou Order    | unit        | Shield                                  | —                    | No     | —          |
-| Shen - Scourge of Shadows            | unit        | —                                       | —                    | No     | —          |
+| Shen - Leader of the Kinkou Order    | unit        | Shield                                  | —                    | Yes    | Pass       |
+| Shen - Scourge of Shadows            | unit        | —                                       | —                    | Yes    | Pass       |
 | Shepherd's Heirloom                  | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Shipyard Skulker                     | unit        | —                                       | —                    | No     | —          |
 | Shock Blast                          | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -962,7 +962,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Treasure Hunter                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Treasure Trove                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Trevor Snoozebottom                  | unit        | Shield                                  | —                    | Yes    | Pass       |
-| Tricksy Tentacles                    | spell       | —                                       | —                    | No     | —          |
+| Tricksy Tentacles                    | spell       | —                                       | —                    | Yes    | Pass       |
 | Trifarian Gloryseeker                | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Trifarian War Camp                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Trinity Force                        | gear        | Equip                                   | —                    | Yes    | Pass       |

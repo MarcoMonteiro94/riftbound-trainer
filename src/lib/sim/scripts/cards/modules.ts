@@ -889,6 +889,19 @@ import { FORGOTTEN_LIBRARY } from "./forgotten-library";
 import { STAR_SPRING } from "./star-spring";
 import { HUNGRY_WOLF } from "./hungry-wolf";
 import { JAYCE_BRILLIANT_INVENTOR } from "./jayce-brilliant-inventor";
+import { AZIR_ASCENDANT } from "./azir-ascendant";
+import { JAX_UNMATCHED } from "./jax-unmatched";
+import { LONELY_PORO } from "./lonely-poro";
+import { ISOLATE } from "./isolate";
+import { KHAZIX_MUTATING_HORROR } from "./khazix-mutating-horror";
+import { MONCH } from "./monch";
+import { TRICKSY_TENTACLES } from "./tricksy-tentacles";
+import { FORBIDDING_WASTE } from "./forbidding-waste";
+import { DISCIPLE_OF_SHEN } from "./disciple-of-shen";
+import { KENNEN_KEEPER_OF_BALANCE } from "./kennen-keeper-of-balance";
+import { SHEN_LEADER_OF_THE_KINKOU_ORDER } from "./shen-leader-of-the-kinkou-order";
+import { SHADOW_DASH } from "./shadow-dash";
+import { SHEN_SCOURGE_OF_SHADOWS } from "./shen-scourge-of-shadows";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1774,4 +1787,17 @@ export const CARD_SCRIPT_MODULES = [
   HUNGRY_WOLF,
   JAYCE_BRILLIANT_INVENTOR,
   LUCIAN_PURIFIER,
+  AZIR_ASCENDANT,
+  JAX_UNMATCHED,
+  LONELY_PORO,
+  ISOLATE,
+  KHAZIX_MUTATING_HORROR,
+  MONCH,
+  TRICKSY_TENTACLES,
+  FORBIDDING_WASTE,
+  DISCIPLE_OF_SHEN,
+  KENNEN_KEEPER_OF_BALANCE,
+  SHEN_LEADER_OF_THE_KINKOU_ORDER,
+  SHADOW_DASH,
+  SHEN_SCOURGE_OF_SHADOWS,
 ];
