@@ -36,7 +36,7 @@ import { isIllegalIntentError, type Reject } from "./errors";
 import type { PayWithEntry } from "./intents";
 import { timingOf } from "./keywords";
 import { timingAllows, type PlayTiming } from "./play";
-import { payCost } from "./runes";
+import { payCost, spendContext } from "./runes";
 import {
   cardInstanceId,
   DOMAINS,
@@ -199,7 +199,12 @@ function payAddCost(
   if (cost.recycleSelf) frame.source = recycleSource(draft, act, defs, events);
   const fromPool = poolCost(cost);
   if (fromPool.energy > 0 || fromPool.power.length > 0) {
-    const left = payCost(draft.runePools[seat] as RunePool, fromPool, act.def.domains);
+    const left = payCost(draft.runePools[seat] as RunePool, fromPool, act.def.domains, {
+      context: spendContext(draft as GameState, {
+        kind: "activatedAbility",
+        sourceType: act.def.type,
+      }),
+    });
     if (isIllegalIntentError(left)) return reject(left.code, left.message);
     draft.runePools[seat] = left;
   }

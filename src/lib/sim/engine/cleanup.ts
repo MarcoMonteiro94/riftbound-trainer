@@ -494,6 +494,7 @@ function emptyRunePools(draft: Draft<GameState>): boolean {
     (pool) =>
       pool.energy !== 0 ||
       pool.universal !== 0 ||
+      (pool.restricted?.length ?? 0) > 0 ||
       Object.values(pool.power).some((amount) => amount !== 0),
   );
   if (changed) emptyAllRunePools(draft);

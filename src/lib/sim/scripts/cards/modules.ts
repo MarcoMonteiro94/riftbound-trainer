@@ -672,6 +672,12 @@ import { WIZENED_ELDER } from "./wizened-elder";
 import { EN_GARDE } from "./en-garde";
 import { ANGLE_SHOT } from "./angle-shot";
 
+import { LUX_CROWNGUARD } from "./lux-crownguard";
+import { KAISA_DAUGHTER_OF_THE_VOID } from "./kaisa-daughter-of-the-void";
+import { ORNN_FIRE_BELOW_THE_MOUNTAIN } from "./ornn-fire-below-the-mountain";
+import { RENEKTON_BUTCHER_OF_THE_SANDS } from "./renekton-butcher-of-the-sands";
+import { DIANA_SCORN_OF_THE_MOON } from "./diana-scorn-of-the-moon";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BLUE_SENTINEL,
@@ -1338,4 +1344,9 @@ export const CARD_SCRIPT_MODULES = [
   WIZENED_ELDER,
   EN_GARDE,
   ANGLE_SHOT,
+  LUX_CROWNGUARD,
+  KAISA_DAUGHTER_OF_THE_VOID,
+  ORNN_FIRE_BELOW_THE_MOUNTAIN,
+  RENEKTON_BUTCHER_OF_THE_SANDS,
+  DIANA_SCORN_OF_THE_MOON,
 ];

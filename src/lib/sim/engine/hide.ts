@@ -21,7 +21,7 @@ import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
 import { playTiming } from "./play";
 import { activatePayWith } from "./rune-abilities";
-import { payCost } from "./runes";
+import { payCost, spendContext } from "./runes";
 import { recordSpent } from "./turn-counters";
 import { isIllegalIntentError } from "./errors";
 import type { Reducer } from "./reducers";
@@ -121,7 +121,12 @@ export const hide: Reducer<"hide"> = (draft, intent, { defs, rules, reject }) =>
     rules,
     reject,
   });
-  const paid = payCost(draft.runePools[seat] as GameState["runePools"][typeof seat], HIDE_COST);
+  const paid = payCost(
+    draft.runePools[seat] as GameState["runePools"][typeof seat],
+    HIDE_COST,
+    [],
+    { context: spendContext(state, { kind: "other" }) },
+  );
   if (isIllegalIntentError(paid)) return reject(paid.code, paid.message);
   draft.runePools[seat] = paid;
   recordSpent(draft, seat, { energy: 0, power: HIDE_COST.power.length });

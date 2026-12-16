@@ -65,6 +65,7 @@ import {
   type Domain,
   type GameState,
   type PendingDecision,
+  type ResourceUse,
   type Seat,
 } from "./types";
 
@@ -650,11 +651,22 @@ export const chooseLocation: DecisionKind<string> = Object.freeze<DecisionKind<s
 export interface PaidCost {
   readonly cost: Cost;
   readonly domains: readonly Domain[];
+  /** What the cost is paid for (a card play, a trigger's cost), for restricted resources. */
+  readonly use?: ResourceUse;
 }
+
+const cardTypeSchema = z.enum(["unit", "gear", "spell", "rune", "battlefield", "legend"]);
+const resourceUseSchema = z.union([
+  z.object({ kind: z.literal("playCard"), cardType: cardTypeSchema }),
+  z.object({ kind: z.literal("activatedAbility"), sourceType: cardTypeSchema }),
+  z.object({ kind: z.literal("triggeredAbility"), sourceType: cardTypeSchema }),
+  z.object({ kind: z.literal("other") }),
+]);
 
 const paidCostSchema = z.object({
   cost: z.object({ energy: z.number().int().min(0), power: z.array(z.string()) }),
   domains: z.array(z.enum(DOMAINS)),
+  use: resourceUseSchema.optional(),
 });
 
 /**
@@ -764,6 +776,7 @@ function optionsAndParams(request: DecisionRequest): {
           ...(request.pays && {
             cost: { energy: request.pays.cost.energy, power: [...request.pays.cost.power] },
             domains: [...request.pays.domains],
+            ...(request.pays.use === undefined ? {} : { use: request.pays.use }),
           }),
           ...(request.keyword && { keyword: request.keyword }),
         },

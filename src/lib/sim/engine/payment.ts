@@ -17,6 +17,8 @@ import {
   fullestDomain,
   paymentOrder,
   resolveSymbols,
+  OTHER_SPEND_CONTEXT,
+  usablePool,
   type ResolvedPowerSymbol,
 } from "./runes";
 import {
@@ -28,6 +30,7 @@ import {
   type Domain,
   type GameState,
   type Seat,
+  type SpendContext,
 } from "./types";
 
 /* ---------------------------------------------------------------- */
@@ -68,8 +71,9 @@ export function canonicalPayment(
   cost: Cost,
   defs: CardDefinitionMap,
   cardDomains: readonly Domain[] = [],
+  context: SpendContext = OTHER_SPEND_CONTEXT,
 ): RuneActivation[] | null {
-  const pool = state.runePools[seat];
+  const pool = usablePool(state.runePools[seat], context);
 
   const runes = runesOf(state, seat, defs);
   const runeCount = new Map<Domain, number>();
@@ -233,8 +237,9 @@ export function decisionPayment(
   defs: CardDefinitionMap,
   cardDomains: readonly Domain[],
   rules: EngineRules,
+  context: SpendContext = OTHER_SPEND_CONTEXT,
 ): PayWithEntry[] | null {
-  const runes = canonicalPayment(state, seat, cost, defs, cardDomains);
+  const runes = canonicalPayment(state, seat, cost, defs, cardDomains, context);
   if (runes !== null) return runes;
   let preview = state;
   const chosen: PayWithEntry[] = [];
@@ -273,7 +278,7 @@ export function decisionPayment(
         throw error;
       }
       chosen.push(entry);
-      const rest = canonicalPayment(preview, seat, cost, defs, cardDomains);
+      const rest = canonicalPayment(preview, seat, cost, defs, cardDomains, context);
       if (rest !== null) return [...chosen, ...rest];
     }
   }

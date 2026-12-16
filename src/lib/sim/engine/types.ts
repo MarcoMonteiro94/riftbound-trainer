@@ -656,9 +656,41 @@ export type GameEndReason = "concede" | "victory";
 /* ---------------------------------------------------------------- */
 
 /**
+ * How a restricted resource may be spent ("Spend this Energy only to play
+ * spells", "Use only during showdowns"…): the usage restriction of an Add
+ * (430, 381). It lives with the resource in the Rune Pool and ends when the
+ * resource is spent or the pool empties (167).
+ */
+export type ResourceRestriction =
+  "spells" | "gearOrGearAbilities" | "unitsOrUnitAbilities" | "showdowns";
+
+/** What a cost is being paid for, to check a resource restriction (356, 430.3). */
+export type ResourceUse =
+  | { readonly kind: "playCard"; readonly cardType: CardType }
+  | { readonly kind: "activatedAbility"; readonly sourceType: CardType }
+  | { readonly kind: "triggeredAbility"; readonly sourceType: CardType }
+  | { readonly kind: "other" };
+
+/** The payment context: what is being paid for, and whether a Showdown is ongoing. */
+export interface SpendContext {
+  readonly use: ResourceUse;
+  readonly inShowdown: boolean;
+}
+
+/** Resources added with a usage restriction, kept apart from the unrestricted pool. */
+export interface RestrictedResource {
+  readonly only: ResourceRestriction;
+  readonly energy: number;
+  readonly power: Partial<Record<Domain, number>>;
+  readonly universal: number;
+}
+
+/**
  * A player's Rune Pool (166): the Energy and Power added and not yet spent.
  * Transient: every pool empties at the start of each Main Phase and at the
- * end of each turn, and what was not spent is lost (167).
+ * end of each turn, and what was not spent is lost (167). Energy and Power
+ * added with a usage restriction (430) sit in `restricted` and only pay the
+ * kind of cost the restriction allows.
  */
 export interface RunePool {
   /** Energy (162): pays the Energy part of a cost only. */
@@ -667,6 +699,8 @@ export interface RunePool {
   readonly power: Readonly<Record<Domain, number>>;
   /** Universal Power: pays a Power symbol of any domain (163.2.b). */
   readonly universal: number;
+  /** Restricted resources in Add order; absent when there are none. */
+  readonly restricted?: RestrictedResource[];
 }
 
 /**

@@ -78,7 +78,7 @@ import { hasKeyword, timingOf, type KeywordTiming } from "./keywords";
 import { hasRestriction } from "./restrictions";
 import type { Reducer } from "./reducers";
 import { activatePayWith } from "./rune-abilities";
-import { payCost } from "./runes";
+import { payCost, spendContext } from "./runes";
 import {
   chainItemId,
   type CardDefinition,
@@ -794,7 +794,11 @@ export function coversPlayCost(
         reject: rejecter(null),
       });
     });
-    return !isIllegalIntentError(payCost(preview.runePools[seat], cost, def.domains));
+    return !isIllegalIntentError(
+      payCost(preview.runePools[seat], cost, def.domains, {
+        context: spendContext(preview, { kind: "playCard", cardType: def.type }),
+      }),
+    );
   } catch (error) {
     if (isIllegalIntentError(error)) return false;
     throw error;
@@ -872,6 +876,7 @@ export function playCardFromEffect(
     },
     baseCost,
     domains: def.domains,
+    spendUse: { kind: "playCard", cardType: def.type },
     answers: options.answers,
     autoPay: options.autoPay,
     prepay: (d) => {
@@ -1028,6 +1033,7 @@ function playWithAnswers(
     // 829.1.b: the Flow cost replaces the printed one (356.1.a).
     baseCost,
     domains: def.domains,
+    spendUse: { kind: "playCard", cardType: def.type },
     answers,
     // 357.1.a, 430.3: the `payWith` Add abilities need no Priority; their
     // timing is read before the card went on the chain. With an optional

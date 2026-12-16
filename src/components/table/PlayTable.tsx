@@ -8,6 +8,7 @@ import {
   timingOf,
   type GameState,
   type Location,
+  spendContext,
   type PlayLocation,
   type RuneActivation,
   type Seat,
@@ -165,6 +166,7 @@ export function PlayTable({ seat, reveal = false }: PlayTableProps = {}) {
       autoPay(state, me, cost, defs, {
         cardDomains: def.domains,
         keepFor: state.players[me].hand.filter((other) => other !== id),
+        context: spendContext(state, { kind: "playCard", cardType: def.type }),
       })
     );
   };

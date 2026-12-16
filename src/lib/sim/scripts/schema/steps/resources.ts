@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { StepKinds } from "@/lib/sim/engine";
+import type { ResourceRestriction, StepKinds } from "@/lib/sim/engine";
 
 import { powerSymbolSchema } from "../cost";
 import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
@@ -15,6 +15,13 @@ const addAmountSchema = z.union([z.number().int().nonnegative(), boundRefSchema]
 
 const addPlayerSchema = playerExprSchema;
 
+export const spendRestrictionSchema = z.enum([
+  "spells",
+  "gearOrGearAbilities",
+  "unitsOrUnitAbilities",
+  "showdowns",
+]) satisfies z.ZodType<ResourceRestriction>;
+
 export const addStepSchema = z
   .strictObject({
     kind: z.literal("add"),
@@ -25,6 +32,7 @@ export const addStepSchema = z
       .optional(),
     universal: addAmountSchema.optional(),
     player: addPlayerSchema.optional(),
+    spendOnly: spendRestrictionSchema.optional(),
     bind: nameSchema.optional(),
   })
   .refine(
