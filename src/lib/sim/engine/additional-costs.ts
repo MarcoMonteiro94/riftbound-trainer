@@ -203,7 +203,9 @@ function optionsOf(
       (id) => !exclude.has(id) && counterCount(state.cards[id]!, BUFF_COUNTER) > 0,
     );
   }
-  return objectsMatching(state, part.filter ?? {}, ctx).filter((id) => !exclude.has(id));
+  return objectsMatching(state, part.filter ?? {}, ctx).filter(
+    (id) => !exclude.has(id) && (part.kind !== "exhaust" || state.cards[id]?.exhausted !== true),
+  );
 }
 
 function canSelectParts(

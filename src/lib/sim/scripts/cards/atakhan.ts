@@ -1,15 +1,34 @@
 import type { CardScript } from "../schema";
 
 /**
- * E1 part of Atakhan: "You may kill a friendly unit as an additional cost to play me. If you do,
- * I cost [1] less for each Energy it costs and [order] less for each Power it costs."
- *
- * The attack trigger ("the defender must kill one of their units here") chooses for the opponent
- * and is not scripted yet (E9); the module stays out of `CARD_SCRIPT_MODULES` until then.
+ * "You may kill a friendly unit as an additional cost to play me. If you do,
+ * I cost [1] less for each Energy it costs and [order] less for each Power it
+ * costs. [Ganking]. When I attack, the defender must kill one of their units
+ * here."
  */
 export const ATAKHAN: CardScript = {
   name: "Atakhan",
-  abilities: [],
+  abilities: [
+    {
+      id: "onAttackDefenderKillsUnitHere",
+      kind: "triggered",
+      trigger: { event: "combatStarted", role: "attacker", filter: { self: true } },
+      effect: {
+        kind: "sequence",
+        steps: [
+          {
+            kind: "choose",
+            when: "resolution",
+            chooser: "opponent",
+            filter: { type: "unit", controller: "friendly", location: "here" },
+            count: { exact: 1 },
+            bind: "unit",
+          },
+          { kind: "kill", target: { bound: "unit" } },
+        ],
+      },
+    },
+  ],
   keywords: [{ id: "ganking" }],
   additionalCosts: [
     {

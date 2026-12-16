@@ -45,6 +45,14 @@ import { CALL_TO_GLORY } from "./call-to-glory";
 import { CONSCRIPTION } from "./conscription";
 import { RUTHLESS_STRIKE } from "./ruthless-strike";
 import { SACRIFICE } from "./sacrifice";
+import { ATAKHAN } from "./atakhan";
+import { BARD_MERCURIAL } from "./bard-mercurial";
+import { GUST_MONK } from "./gust-monk";
+import { MASA_CRASHING_THUNDER } from "./masa-crashing-thunder";
+import { NAMI_HEADSTRONG } from "./nami-headstrong";
+import { PYKE_DOCKSIDE_BUTCHER } from "./pyke-dockside-butcher";
+import { SAFETY_INSPECTOR } from "./safety-inspector";
+import { ZED_FROM_THE_SHADOWS } from "./zed-from-the-shadows";
 import { STALWART_PORO } from "./stalwart-poro";
 import { DESERTS_CALL } from "./desert-s-call";
 import { NOXUS_HOPEFUL } from "./noxus-hopeful";
@@ -1368,4 +1376,12 @@ export const CARD_SCRIPT_MODULES = [
   ORNN_FIRE_BELOW_THE_MOUNTAIN,
   RENEKTON_BUTCHER_OF_THE_SANDS,
   DIANA_SCORN_OF_THE_MOON,
+  ATAKHAN,
+  BARD_MERCURIAL,
+  GUST_MONK,
+  MASA_CRASHING_THUNDER,
+  NAMI_HEADSTRONG,
+  PYKE_DOCKSIDE_BUTCHER,
+  SAFETY_INSPECTOR,
+  ZED_FROM_THE_SHADOWS,
 ];
