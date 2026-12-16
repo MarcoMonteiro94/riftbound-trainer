@@ -537,25 +537,32 @@ function canStart(state: GameState, env: StepEnv, duration: EffectDuration): boo
  * unit's timestamp (482), like the unit's own passives.
  */
 export const buffProvider: EffectProvider = (state) => {
-  const effects: ContinuousEffect[] = [];
-  const bonusFor = new Map<string, number>();
+  const buffed: { id: CardInstanceId; count: number }[] = [];
+  for (const id of Object.keys(state.cards) as CardInstanceId[]) {
+    const count = counterCount(state.cards[id]!, BUFF_COUNTER);
+    if (count === 0 || !onBoard(state, id)) continue;
+    buffed.push({ id, count });
+  }
+  if (buffed.length === 0) return [];
+  buffed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let bonusFor: Map<string, number> | undefined;
   for (const effect of state.effects) {
     if (effect.op.kind !== "buffBonus") continue;
+    bonusFor ??= new Map();
     if (effect.target === "p1" || effect.target === "p2") {
-      for (const [id, card] of Object.entries(state.cards)) {
-        if (card.controller !== effect.target) continue;
+      for (const id of Object.keys(state.cards) as CardInstanceId[]) {
+        if (state.cards[id]!.controller !== effect.target) continue;
         bonusFor.set(id, (bonusFor.get(id) ?? 0) + effect.op.amount);
       }
     } else {
       bonusFor.set(effect.target, (bonusFor.get(effect.target) ?? 0) + effect.op.amount);
     }
   }
-  for (const id of Object.keys(state.cards).sort() as CardInstanceId[]) {
-    const buffs = counterCount(state.cards[id]!, BUFF_COUNTER);
-    if (buffs === 0 || !onBoard(state, id)) continue;
+  const effects: ContinuousEffect[] = [];
+  for (const { id, count } of buffed) {
     // 703: each Buff is +1, plus any "Buffs give an additional +N" effect.
-    const amount = 1 + (bonusFor.get(id) ?? 0);
-    for (let i = 0; i < buffs; i += 1) {
+    const amount = 1 + (bonusFor?.get(id) ?? 0);
+    for (let i = 0; i < count; i += 1) {
       effects.push({
         id: `buff:${id}:${i}`,
         timestamp: state.cards[id]!.timestamp ?? -1,

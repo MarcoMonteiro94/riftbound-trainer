@@ -58,8 +58,9 @@ export function hasRestriction(
   action: RestrictionAction,
   providers: readonly EffectProvider[],
   context: RestrictionContext = {},
+  effects?: readonly ContinuousEffect[],
 ): boolean {
-  return effectsFor(state, defs, providers).some(
+  return (effects ?? effectsFor(state, defs, providers)).some(
     (effect) =>
       effect.target === subject &&
       effect.op.kind === "restriction" &&

@@ -24,6 +24,7 @@
  */
 
 import { current, isDraft, type Draft } from "immer";
+import { readable } from "./readable";
 import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
@@ -578,9 +579,10 @@ export function settleChain(
         `The chain did not settle after ${MAX_SETTLE_ITERATIONS} steps (triggers feeding each other?)`,
       );
     }
-    // The state before this step, for the look-back of 383.2.c.3.
+    // The state before this step, for the look-back of 383.2.c.3. A plain
+    // snapshot is enough and much cheaper than `current` on the bot loop (#471).
     const watchedBefore = watching();
-    const before = current(draft) as GameState;
+    const before = readable(draft) as GameState;
     const from = events.length;
     const progressed = settleStep(draft, ctx);
     const stepEvents = unsettledEvents(events.slice(from));

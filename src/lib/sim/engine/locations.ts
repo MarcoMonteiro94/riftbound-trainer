@@ -70,13 +70,16 @@ export function ambushLocations(
   cardId: CardInstanceId,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+  effects?: readonly ContinuousEffect[],
 ): Location[] {
   if (definitionOf(state, defs, cardId)?.type !== "unit") return [];
   const found = battlefields(state, (index) =>
     state.battlefields[index]!.units.some((id) => state.cards[id]?.controller === seat),
   );
   // Sem battlefield elegível, não vale ler as keywords (o caminho comum).
-  if (found.length === 0 || !hasKeyword(state, defs, cardId, "ambush", providers)) return [];
+  if (found.length === 0 || !hasKeyword(state, defs, cardId, "ambush", providers, effects)) {
+    return [];
+  }
   return found;
 }
 
@@ -339,10 +342,10 @@ export function validPlayLocations(
   } else if (def.type === "unit") {
     found.push({ kind: "base", seat });
     found.push(...battlefields(state, (index) => state.battlefields[index]!.controller === seat));
-    found.push(...ambushLocations(state, seat, cardId, defs, providers));
+    found.push(...ambushLocations(state, seat, cardId, defs, providers, effects));
     found.push(...locationsOfPermissions(state, seat, cardId, permissions));
   } else {
-    const deploy = hasKeyword(state, defs, cardId, "deploy", providers);
+    const deploy = hasKeyword(state, defs, cardId, "deploy", providers, effects);
     if (deploy) found.push(...battlefields(state, () => true));
     else found.push({ kind: "base", seat });
     // 830.1.b: "Play this only to a battlefield", whatever else permits.

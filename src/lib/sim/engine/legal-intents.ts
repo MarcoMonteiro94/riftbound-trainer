@@ -22,14 +22,15 @@
  * battlefield: every ready unit in the Base together (144.3), not every
  * subset. Intents never carry `expectedSeq`.
  *
- * `options.trusted` (#126) is the fast path for bot searches: each candidate is
- * confirmed without the Zod parse, the per-candidate conservation check, the
- * freeze of the dry-run state or the settle after the reducer (see
- * `ApplyOptions`). The result is exactly the same list in the same order; a
- * test replays whole matches to check it. The default stays the strict path.
+ * `options.trusted` (#126) is the fast path for bot searches. Since #471 the
+ * confirmation of an engine-built candidate is always a dry run (no Zod parse,
+ * no freeze, no settle: nothing after the reducer rejects an intent); the
+ * strict path still checks conservation once on the starting state in dev.
+ * The result is exactly the same list in the same order; a test replays whole
+ * matches to check it.
  */
 
-import { checkIntent, type ApplyOptions } from "./apply-intent";
+import { checkCanonicalIntent, type ApplyOptions } from "./apply-intent";
 import { assertConservation } from "./conservation";
 import type { EngineRules } from "./chain";
 import { DEFAULT_RULES } from "./rules";
@@ -72,14 +73,14 @@ export function legalIntents(
   options: ApplyOptions = {},
 ): IntentInput[] {
   if (state.status.kind === "finished") return [];
-  // #126: the candidates are built right here, so the fast path skips the Zod parse, the
-  // conservation check and the freeze of each dry run; the same list, in the same order. The
-  // invariant is checked once, on the state the candidates start from (dev only).
-  if (options.trusted === true && process.env.NODE_ENV !== "production") {
+  // #126/#471: the candidates are built right here, so their confirmation is a dry run (no
+  // Zod parse, settle, conservation per candidate or freeze); the same list, in the same order.
+  // The conservation invariant is checked once, on the state the candidates start from (dev only).
+  if (options.trusted !== true && process.env.NODE_ENV !== "production") {
     assertConservation(state);
   }
   const concede: IntentInput = { type: "concede", seat };
-  const check = (intent: IntentInput) => checkIntent(state, intent, defs, rules, options).ok;
+  const check = (intent: IntentInput) => checkCanonicalIntent(state, intent, defs, rules).ok;
   if (state.pendingDecision !== null) {
     return [...decideCandidates(state, seat, defs, rules), concede].filter(check);
   }
@@ -169,17 +170,20 @@ function priorityCandidates(
   else if (state.turn.turnPlayer === seat) candidates.push({ type: "endTurn", seat });
 
   const providers = rules.effectProviders;
-  const cantPlayCards = hasRestriction(state, defs, seat, "playCard", providers);
+  // The active effects, computed once for every card's restrictions, timing and Locations (#471).
+  let effects: ContinuousEffect[] | undefined;
+  const active = () => (effects ??= activeEffects(state, defs, rules.effectProviders));
+  const cantPlayCards = hasRestriction(state, defs, seat, "playCard", providers, {}, active());
   const playsUnitsToBaseOnly = hasRestriction(
     state,
     defs,
     seat,
     "playUnitToBattlefield",
     providers,
+    {},
+    active(),
   );
   const zones = state.players[seat];
-  // The active effects, computed once for every card's Locations (355.2.b).
-  let effects: ContinuousEffect[] | undefined;
   // 811.1.b: a Hidden card in a Facedown Zone of a battlefield the seat controls is played from there.
   const facedown = state.battlefields.flatMap((bf) =>
     facedownCardsOf(bf).filter((id) => state.cards[id]?.controller === seat),
@@ -192,27 +196,21 @@ function priorityCandidates(
     if (
       cantPlayCards ||
       (def.type === "spell" &&
-        hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name }))
+        hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name }, active()))
     ) {
       continue;
     }
     let source: PlaySource | null = null;
     if (outside.includes(cardId)) {
-      source = playSourceOf(
-        state,
-        seat,
-        cardId,
-        def,
-        defs,
-        rules.effectProviders,
-        (effects ??= activeEffects(state, defs, rules.effectProviders)),
-      );
+      source = playSourceOf(state, seat, cardId, def, defs, rules.effectProviders, active());
       if (source === null) continue;
     }
-    const timing = timingOf(state, defs, cardId, rules.effectProviders);
+    const timing = timingOf(state, defs, cardId, rules.effectProviders, active());
     // 822.1.b: Ambush gives [Reaction] toward its battlefields only.
     const timed = !(closed && timing !== "reaction") && !(showdown && timing === "normal"); // 309.1.a, 159.2, 308.1.a
-    const ambush = timed ? [] : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
+    const ambush = timed
+      ? []
+      : ambushLocations(state, seat, cardId, defs, rules.effectProviders, active());
     if (!timed && ambush.length === 0) continue;
     const context = spendContext(state, { kind: "playCard", cardType: def.type });
     let cost = prospectiveCost(state, seat, cardId, def, defs, rules, source);
@@ -238,14 +236,7 @@ function priorityCandidates(
     const pay = payWith.length > 0 ? { payWith } : {};
     const locations = (
       timed
-        ? validPlayLocations(
-            state,
-            seat,
-            cardId,
-            defs,
-            rules.effectProviders,
-            (effects ??= activeEffects(state, defs, rules.effectProviders)),
-          )
+        ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders, active())
         : ambush
     ).filter(
       (location) =>
@@ -262,15 +253,7 @@ function priorityCandidates(
     }
   }
 
-  candidates.push(
-    ...hideCandidates(
-      state,
-      seat,
-      defs,
-      rules,
-      (effects ??= activeEffects(state, defs, rules.effectProviders)),
-    ),
-  );
+  candidates.push(...hideCandidates(state, seat, defs, rules, active()));
   candidates.push(...activateAbilityCandidates(state, seat, defs, rules));
 
   for (const rune of runesOf(state, seat, defs)) {
@@ -314,7 +297,7 @@ function hideCandidates(
   const pay = payWith.length > 0 ? { payWith } : {};
   const zones = state.players[seat];
   return [...zones.hand, ...zones.championZone]
-    .filter((cardId) => hasKeyword(state, defs, cardId, "hidden", rules.effectProviders))
+    .filter((cardId) => hasKeyword(state, defs, cardId, "hidden", rules.effectProviders, effects))
     .flatMap((cardId) =>
       targets.map((bf): IntentInput => ({
         type: "hide",
@@ -456,10 +439,12 @@ function standardMoveCandidates(
   );
 
   const providers = rules.effectProviders;
+  const effects = activeEffects(state, defs, providers);
   const canMoveTo = (unit: CardInstanceId, destination: Location) => {
-    if (hasRestriction(state, defs, unit, "move", providers)) return false;
+    if (hasRestriction(state, defs, unit, "move", providers, {}, effects)) return false;
     return !(
-      destination.kind === "base" && hasRestriction(state, defs, unit, "moveToBase", providers)
+      destination.kind === "base" &&
+      hasRestriction(state, defs, unit, "moveToBase", providers, {}, effects)
     );
   };
   const candidates: IntentInput[] = [];

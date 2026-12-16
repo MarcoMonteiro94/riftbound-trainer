@@ -3,7 +3,7 @@
  * do `locateCard` com uma passada só, e `readable` lê um draft sem proxies.
  */
 
-import { produce } from "immer";
+import { current, produce } from "immer";
 import { describe, expect, it } from "vitest";
 import { cardInstanceId, SEATS, type CardInstanceId, type GameState } from "@/lib/sim/engine";
 import { locateCard, locatorOf } from "@/lib/sim/engine/zones";
@@ -83,5 +83,29 @@ describe("readable", () => {
 
   it("returns a plain value as it is", () => {
     expect(readable(state!)).toBe(state);
+  });
+
+  it("snapshots nested writes, pushes, splices and deletes like `current`", () => {
+    produce(state!, (draft) => {
+      const cardId = (Object.keys(draft.cards) as CardInstanceId[])[0]!;
+      draft.cards[cardId]!.damage = 3;
+      draft.players.p1.hand.push(draft.players.p1.hand[0] ?? cardId);
+      draft.players.p2.hand.splice(0, 1);
+      delete (draft.turn as { mulliganSeat?: unknown }).mulliganSeat;
+      const seen = readable(draft);
+      expect(seen.cards[cardId]!.damage).toBe(3);
+      expect(seen.players.p1.hand).toEqual(draft.players.p1.hand);
+      expect(seen.players.p2.hand).toEqual(draft.players.p2.hand);
+      expect("mulliganSeat" in seen.turn).toBe(false);
+      expect(seen).toEqual(current(draft));
+    });
+  });
+
+  it("keeps untouched nested objects by reference", () => {
+    produce(state!, (draft) => {
+      draft.turn.number += 1;
+      const seen = readable(draft);
+      expect(seen.cards).toBe(state!.cards);
+    });
   });
 });

@@ -22,6 +22,9 @@ import {
 } from "@/lib/sim/engine";
 import { botInput, botRng, type Bot } from "./bot";
 
+/** Bot intents are engine-built canonical moves: the sanctioned fast path (#126). */
+const TRUSTED = { trusted: true } as const;
+
 export interface PlayMatchOptions {
   readonly maxSteps: number;
   readonly rules?: EngineRules;
@@ -70,8 +73,8 @@ export function playMatch(
 
   while (state.status.kind !== "finished" && log.length < options.maxSteps) {
     const legal = {
-      p1: legalIntents(state, "p1", defs, rules),
-      p2: legalIntents(state, "p2", defs, rules),
+      p1: legalIntents(state, "p1", defs, rules, TRUSTED),
+      p2: legalIntents(state, "p2", defs, rules, TRUSTED),
     };
     const seat = actingSeat(legal);
     const bot = bots[seat];
@@ -86,7 +89,7 @@ export function playMatch(
       throw new Error(`playMatch: bot ${bot.name} (${seat}) answered for ${intent.seat}`);
     }
     try {
-      state = applyIntent(state, intent, defs, rules).state;
+      state = applyIntent(state, intent, defs, rules, TRUSTED).state;
     } catch (error) {
       if (isIllegalIntentError(error)) {
         throw new Error(

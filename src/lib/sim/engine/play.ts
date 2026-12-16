@@ -30,7 +30,8 @@
  * `locations.ts`'s.
  */
 
-import { current, produce, type Draft } from "immer";
+import { produce, type Draft } from "immer";
+import { readable } from "./readable";
 import { z } from "zod";
 import {
   assertPriority,
@@ -75,6 +76,7 @@ import {
 } from "./finalize";
 import { playCardIntent, type IntentOf, type PlayLocation, type RuneActivation } from "./intents";
 import { hasKeyword, timingOf, type KeywordTiming } from "./keywords";
+import { definitionsMayHavePassiveOp, EFFECT_PROVIDERS } from "./dsl/passives";
 import { hasRestriction } from "./restrictions";
 import type { Reducer } from "./reducers";
 import { activatePayWith } from "./rune-abilities";
@@ -1011,6 +1013,51 @@ export const resumePlayCard: DecisionContinuation = (draft, answer, saved, ctx) 
  * a keyword while it is played (Rek'Sai - Breacher) apply; the hand keeps the
  * cheap read of the card as it is.
  */
+/** Whether a definition or value carries a continuous op that can change play choices. */
+function hasChoiceOp(value: unknown, seen = new Set<object>()): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  if (seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) return value.some((item) => hasChoiceOp(item, seen));
+  const record = value as Record<string, unknown>;
+  if (record.kind === "grantKeyword" || record.kind === "modifyCost") return true;
+  return Object.values(record).some((child) => hasChoiceOp(child, seen));
+}
+
+/**
+ * Whether moving the card to the Chain could change its optional choices:
+ * only a continuous `grantKeyword` (Accelerate/Repeat/Show Off) or a
+ * `modifyCost` with an optional additional cost can. With none in the
+ * definitions, the stored effects or the delayed abilities, the trial play on
+ * a Chain copy cannot differ from the cheap read (#471).
+ */
+function chainMayChangeOptionalChoices(
+  state: GameState,
+  defs: CardDefinitionMap,
+  providers: EngineRules["effectProviders"],
+): boolean {
+  if (
+    providers.length !== EFFECT_PROVIDERS.length ||
+    providers.some((provider, index) => provider !== EFFECT_PROVIDERS[index])
+  ) {
+    return true;
+  }
+  if (
+    definitionsMayHavePassiveOp(defs, "grantKeyword") ||
+    definitionsMayHavePassiveOp(defs, "modifyCost")
+  ) {
+    return true;
+  }
+  if (
+    state.effects.some(
+      (effect) => effect.op.kind === "grantKeyword" || effect.op.kind === "modifyCost",
+    )
+  ) {
+    return true;
+  }
+  return state.delayed.some((instance) => hasChoiceOp(instance.ability));
+}
+
 function hasOptionalChoicesForPlay(
   draft: Draft<GameState>,
   seat: Seat,
@@ -1023,12 +1070,13 @@ function hasOptionalChoicesForPlay(
   rules: EngineRules,
 ): boolean {
   const providers = rules.effectProviders;
-  if (origin === "hand" && hasOptionalChoices(draft as GameState, defs, cardId, providers)) {
-    return true;
+  if (origin === "hand") {
+    if (hasOptionalChoices(draft as GameState, defs, cardId, providers)) return true;
+    if (!chainMayChangeOptionalChoices(draft as GameState, defs, providers)) return false;
   }
   const payload = playCardPayload(def, origin, facedown, source);
   let found = false;
-  produce(current(draft) as GameState, (copy) => {
+  produce(readable(draft) as GameState, (copy) => {
     const moved = moveCard(copy, cardId, { zone: "chain", payload }, { controller: seat });
     found = hasOptionalChoices(copy as GameState, defs, moved, providers);
   });

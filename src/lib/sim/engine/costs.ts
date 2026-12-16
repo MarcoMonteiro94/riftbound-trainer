@@ -817,9 +817,10 @@ function costPoolFor(
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[],
 ): ContinuousEffect[] {
+  const effects = activeEffects(state, defs, providers);
   return [
-    ...activeEffects(state, defs, providers),
-    ...keywordCostEffects(state, item, defs, providers),
+    ...effects,
+    ...keywordCostEffects(state, item, defs, providers, effects),
     ...additionalCostEffects(state, item, defs, providers),
   ];
 }
