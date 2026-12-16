@@ -329,139 +329,215 @@ function derivePassives(
     }
     return grantedKeywordTargets.has(id);
   };
-  let locate: ((id: CardInstanceId) => CardLocation | null) | undefined;
-  interface Candidate {
-    readonly id: CardInstanceId;
-    readonly instance: CardInstance;
-    readonly passives: readonly { ability: PassiveAbility; index: number }[];
-  }
-  const candidates: Candidate[] = [];
-  const ids =
-    equipSource === undefined ? (Object.keys(state.cards) as CardInstanceId[]) : [equipSource];
-  for (const id of ids) {
-    const instance = state.cards[id]!;
-    // A projected state's hidden card (`projectState`): its text is unknown.
-    if (instance.defId === HIDDEN_DEF_ID) continue;
-    const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
-    if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
-    // Reading passive keyword grants here would recurse into this layer calculation (481.2).
-    const grantedKeyword = hasGrantedKeyword(id);
-    const mightHaveKeyword = Boolean(def.keywords?.length) || grantedKeyword;
-    if (equipSource === undefined && isInactive(state, id)) continue;
-    const attached = instance.attachments?.length ? attachedAbilities(state, defs, id) : undefined;
-    const printed = attached ? [...(def.abilities ?? []), ...attached] : (def.abilities ?? []);
-    if (printed.length === 0 && !mightHaveKeyword) continue;
-    // Only dependent keywords (Legion/Level/Empowered/Empower) expand into
-    // abilities: skip reading keywords when no printed or stored keyword can
-    // be one (#471).
-    const dependentKeywords =
-      grantedKeyword ||
-      (def.keywords?.some(
-        (keyword) => keyword.id === "empower" || KEYWORDS[keyword.id].class === "dependent",
-      ) ??
-        false);
-    const passives: { ability: PassiveAbility; index: number }[] = [];
-    const keep = (ability: PassiveAbility) =>
-      onlyOp === undefined || ability.effects.some((spec) => spec.op.kind === onlyOp);
-    printed.forEach((ability, index) => {
-      if (ability.kind === "passive" && keep(ability)) passives.push({ ability, index });
-    });
-    if (dependentKeywords) {
-      const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id), def.empowerLimit);
-      expanded.forEach((ability, offset) => {
-        if (ability.kind === "passive" && keep(ability)) {
-          passives.push({ ability, index: printed.length + offset });
-        }
-      });
-    }
-    if (passives.length === 0) continue;
-    candidates.push({ id, instance, passives });
-  }
-  // Only the cards that may have a passive are ordered, instead of sorting
-  // every card of the match on each read (#471).
-  candidates.sort((a, b) => order(a.id, b.id));
-  const effects: ContinuousEffect[] = [];
-  for (const { id, instance, passives } of candidates) {
-    const where = (locate ??= locatorOf(state))(id);
-    if (where === null || where.zone === "facedown") continue;
 
-    // 190.2, 378.1: a battlefield's text belongs to whoever controls it; the
-    // card's own `controller` field is only its owner.
-    const controller =
-      where.zone === "battlefieldCard"
-        ? (state.battlefields[where.battlefield]!.controller ?? instance.controller)
-        : instance.controller;
-    // The stored effects only, and the Buffs: see the module header (481.2).
-    // `buffProvider` reads counters only, never a passive, so it cannot loop.
-    const ctx: EvalContext = {
-      defs,
-      rules: {
-        effectProviders:
-          onlyOp === undefined ? [buffProvider, victoryScoreEffectsOnly] : [buffProvider],
-      },
-      source: id,
-      controller,
-      bindings: {},
-    };
-    for (const { ability, index } of passives) {
-      if (!worksHere(state, id, where, ability)) continue;
-      if (!withinLimit(state, instance, ability)) continue;
-      if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
-      ability.effects.forEach((spec, effectIndex) => {
-        if (onlyOp !== undefined && spec.op.kind !== onlyOp) return;
-        if (
-          equipSource !== undefined &&
-          !(spec.op.kind === "modifyCost" && spec.op.appliesTo === "equip")
-        )
-          return;
-        for (const target of targetsOf(state, spec, ctx, order)) {
-          if (spec.op.kind === "grantActivatedAbilities") {
-            const { from, exhaust } = spec.op;
-            if (target === "p1" || target === "p2") continue;
-            const targetId = target as CardInstanceId;
-            const sources = objectsMatching(state, from, ctx).sort(order);
-            for (const sourceCard of sources) {
-              if (sourceCard === targetId) continue;
-              const sourceCardInstance = state.cards[sourceCard];
-              if (!sourceCardInstance || !Object.hasOwn(defs, sourceCardInstance.defId)) continue;
-              const sourceDef = defs[sourceCardInstance.defId]!;
-              (sourceDef.abilities ?? []).forEach((candidate, abilityIndex) => {
-                if (candidate.kind !== "activated") return;
-                if (
-                  exhaust === true &&
-                  candidate.cost.exhaustSelf !== true &&
-                  !(candidate.alternativeCosts?.some((cost) => cost.exhaustSelf === true) ?? false)
-                ) {
-                  return;
-                }
-                effects.push({
-                  id: `passive:${id}:${pad(index)}:${pad(effectIndex)}:${targetId}:from:${sourceCard}:${pad(abilityIndex)}`,
-                  timestamp: timestampOf(id),
-                  sourceId: id,
-                  target: targetId,
-                  layer: 3,
-                  op: { kind: "grantAbility", ability: candidate },
-                  duration: "whileActive",
-                });
-              });
-            }
-            continue;
-          }
-          const op = resolveEffectOp(state, spec.op, ctx);
-          effects.push({
-            id: `passive:${id}:${pad(index)}:${pad(effectIndex)}:${target}`,
-            timestamp: timestampOf(id),
-            sourceId: id,
-            target,
-            layer: layerOf(op),
-            op,
-            duration: "whileActive",
-          });
+  interface GrantedPassive {
+    readonly key: string;
+    readonly ability: PassiveAbility;
+  }
+  type GrantedMap = Map<CardInstanceId, GrantedPassive[]>;
+
+  const isPassiveGrant = (
+    effect: ContinuousEffect,
+  ): effect is ContinuousEffect & {
+    op: Extract<ContinuousEffect["op"], { kind: "grantAbility" }>;
+  } => effect.op.kind === "grantAbility" && effect.op.ability.kind === "passive";
+
+  /** Every passive ability granted by a continuous effect now, in timestamp order. */
+  const collectGrants = (derived: readonly ContinuousEffect[]): GrantedMap => {
+    const sources: ContinuousEffect[] = [];
+    for (const effect of state.effects) if (isPassiveGrant(effect)) sources.push(effect);
+    for (const effect of derived) if (isPassiveGrant(effect)) sources.push(effect);
+    for (const effect of delayedEffects(state, defs))
+      if (isPassiveGrant(effect)) sources.push(effect);
+    sources.sort((a, b) => a.timestamp - b.timestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const found: GrantedMap = new Map();
+    const seen = new Set<string>();
+    for (const effect of sources) {
+      if (typeof effect.target !== "string") continue;
+      const target = effect.target as CardInstanceId;
+      if (!Object.hasOwn(state.cards, target)) continue;
+      if (effect.op.kind !== "grantAbility") continue;
+      const grantedAbility = effect.op.ability;
+      if (grantedAbility.kind !== "passive") continue;
+      const id = `grant:${effect.id}:${grantedAbility.id}`;
+      const key = `${effect.id}:${grantedAbility.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const list = found.get(target) ?? [];
+      list.push({ key, ability: { ...grantedAbility, id } });
+      found.set(target, list);
+    }
+    return found;
+  };
+
+  const sameGrants = (a: GrantedMap, b: GrantedMap): boolean => {
+    if (a.size !== b.size) return false;
+    for (const [id, list] of a) {
+      const other = b.get(id);
+      if (other === undefined || other.length !== list.length) return false;
+      if (other.some((entry, index) => entry.key !== list[index]!.key)) return false;
+    }
+    return true;
+  };
+
+  const deriveOnce = (granted: GrantedMap): ContinuousEffect[] => {
+    let locate: ((id: CardInstanceId) => CardLocation | null) | undefined;
+    interface Candidate {
+      readonly id: CardInstanceId;
+      readonly instance: CardInstance;
+      readonly passives: readonly { ability: PassiveAbility; key: string }[];
+    }
+    const candidates: Candidate[] = [];
+    const ids =
+      equipSource === undefined ? (Object.keys(state.cards) as CardInstanceId[]) : [equipSource];
+    for (const id of ids) {
+      const instance = state.cards[id]!;
+      // A projected state's hidden card (`projectState`): its text is unknown.
+      if (instance.defId === HIDDEN_DEF_ID) continue;
+      const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
+      if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
+      // Reading passive keyword grants here would recurse into this layer calculation (481.2).
+      const grantedKeyword = hasGrantedKeyword(id);
+      const mightHaveKeyword = Boolean(def.keywords?.length) || grantedKeyword;
+      const inactive = equipSource === undefined && isInactive(state, id);
+      const attached =
+        !inactive && instance.attachments?.length ? attachedAbilities(state, defs, id) : undefined;
+      const printed = inactive
+        ? []
+        : attached
+          ? [...(def.abilities ?? []), ...attached]
+          : (def.abilities ?? []);
+      const grantedHere = granted.get(id) ?? [];
+      if (printed.length === 0 && !mightHaveKeyword && grantedHere.length === 0) continue;
+      // Only dependent keywords (Legion/Level/Empowered/Empower) expand into
+      // abilities: skip reading keywords when no printed or stored keyword can
+      // be one (#471).
+      const dependentKeywords =
+        !inactive &&
+        (grantedKeyword ||
+          (def.keywords?.some(
+            (keyword) => keyword.id === "empower" || KEYWORDS[keyword.id].class === "dependent",
+          ) ??
+            false));
+      const passives: { ability: PassiveAbility; key: string }[] = [];
+      const keep = (ability: PassiveAbility) =>
+        onlyOp === undefined || ability.effects.some((spec) => spec.op.kind === onlyOp);
+      printed.forEach((ability, index) => {
+        if (ability.kind === "passive" && keep(ability)) {
+          passives.push({ ability, key: pad(index) });
         }
       });
+      if (dependentKeywords) {
+        const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id), def.empowerLimit);
+        expanded.forEach((ability, offset) => {
+          if (ability.kind === "passive" && keep(ability)) {
+            passives.push({ ability, key: pad(printed.length + offset) });
+          }
+        });
+      }
+      for (const { ability, key } of grantedHere) {
+        if (keep(ability)) passives.push({ ability, key: `g:${key}` });
+      }
+      if (passives.length === 0) continue;
+      candidates.push({ id, instance, passives });
     }
+    // Only the cards that may have a passive are ordered, instead of sorting
+    // every card of the match on each read (#471).
+    candidates.sort((a, b) => order(a.id, b.id));
+    const effects: ContinuousEffect[] = [];
+    for (const { id, instance, passives } of candidates) {
+      const where = (locate ??= locatorOf(state))(id);
+      if (where === null || where.zone === "facedown") continue;
+
+      // 190.2, 378.1: a battlefield's text belongs to whoever controls it; the
+      // card's own `controller` field is only its owner.
+      const controller =
+        where.zone === "battlefieldCard"
+          ? (state.battlefields[where.battlefield]!.controller ?? instance.controller)
+          : instance.controller;
+      // The stored effects only, and the Buffs: see the module header (481.2).
+      // `buffProvider` reads counters only, never a passive, so it cannot loop.
+      const ctx: EvalContext = {
+        defs,
+        rules: {
+          effectProviders:
+            onlyOp === undefined ? [buffProvider, victoryScoreEffectsOnly] : [buffProvider],
+        },
+        source: id,
+        controller,
+        bindings: {},
+      };
+      for (const { ability, key } of passives) {
+        if (!worksHere(state, id, where, ability)) continue;
+        if (!withinLimit(state, instance, ability)) continue;
+        if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
+        ability.effects.forEach((spec, effectIndex) => {
+          if (onlyOp !== undefined && spec.op.kind !== onlyOp) return;
+          if (
+            equipSource !== undefined &&
+            !(spec.op.kind === "modifyCost" && spec.op.appliesTo === "equip")
+          )
+            return;
+          for (const target of targetsOf(state, spec, ctx, order)) {
+            if (spec.op.kind === "grantActivatedAbilities") {
+              const { from, exhaust } = spec.op;
+              if (target === "p1" || target === "p2") continue;
+              const targetId = target as CardInstanceId;
+              const sources = objectsMatching(state, from, ctx).sort(order);
+              for (const sourceCard of sources) {
+                if (sourceCard === targetId) continue;
+                const sourceCardInstance = state.cards[sourceCard];
+                if (!sourceCardInstance || !Object.hasOwn(defs, sourceCardInstance.defId)) continue;
+                const sourceDef = defs[sourceCardInstance.defId]!;
+                (sourceDef.abilities ?? []).forEach((candidate, abilityIndex) => {
+                  if (candidate.kind !== "activated") return;
+                  if (
+                    exhaust === true &&
+                    candidate.cost.exhaustSelf !== true &&
+                    !(
+                      candidate.alternativeCosts?.some((cost) => cost.exhaustSelf === true) ?? false
+                    )
+                  ) {
+                    return;
+                  }
+                  effects.push({
+                    id: `passive:${id}:${key}:${pad(effectIndex)}:${targetId}:from:${sourceCard}:${pad(abilityIndex)}`,
+                    timestamp: timestampOf(id),
+                    sourceId: id,
+                    target: targetId,
+                    layer: 3,
+                    op: { kind: "grantAbility", ability: candidate },
+                    duration: "whileActive",
+                  });
+                });
+              }
+              continue;
+            }
+            const op = resolveEffectOp(state, spec.op, ctx);
+            effects.push({
+              id: `passive:${id}:${key}:${pad(effectIndex)}:${target}`,
+              timestamp: timestampOf(id),
+              sourceId: id,
+              target,
+              layer: layerOf(op),
+              op,
+              duration: "whileActive",
+            });
+          }
+        });
+      }
+    }
+    return effects;
+  };
+
+  let granted: GrantedMap = new Map();
+  for (let pass = 0; pass < 64; pass += 1) {
+    const effects = deriveOnce(granted);
+    const next = collectGrants(effects);
+    if (sameGrants(granted, next)) return effects;
+    granted = next;
   }
-  return effects;
+  throw new InternalEngineError("passiveEffects: granted passives did not converge");
 }
 
 /* ---------------------------------------------------------------- */
