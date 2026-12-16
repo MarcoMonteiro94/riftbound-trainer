@@ -42,12 +42,8 @@ export function dependentKeywordAbilities(
   keywords: readonly KeywordInstance[],
   empowerLimit = 1,
 ): (PassiveAbility | TriggeredAbility | ActivatedAbility | ReplacementAbility)[] {
-  const abilities: (
-    | PassiveAbility
-    | TriggeredAbility
-    | ActivatedAbility
-    | ReplacementAbility
-  )[] = [];
+  const abilities: (PassiveAbility | TriggeredAbility | ActivatedAbility | ReplacementAbility)[] =
+    [];
   const occurrences = new Map<KeywordInstance["id"], number>();
   for (const keyword of keywords) {
     if (KEYWORDS[keyword.id].class !== "dependent" && keyword.id !== "empower") continue;
