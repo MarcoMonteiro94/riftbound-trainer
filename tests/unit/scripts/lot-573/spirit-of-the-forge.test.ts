@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defsOf, driveWith, free, makeGame, namedIn, unitDef, gearDef } from "./helpers";
+import { defsOf, driveWith, free, makeGame, namedIn, gearDef } from "./helpers";
 import { mightOf } from "../lot-336/helpers";
 
 const spirit = free("Spirit of the Forge");

@@ -21,7 +21,7 @@ describe("Elnuk Herd: When you play me, give a friendly unit +3 [Might] this tur
     const game = makeGame({ p1: { hand: [herd.id], base: [ally.id] } }, defs);
     const [target] = namedIn(game, "p1", "base", ally.id);
     game.play(herd.id);
-    driveWith(game, (decision) => [target!]);
+    driveWith(game, () => [target!]);
     expect(mightOf(game, target!)).toBe(5);
     expect(namedIn(game, "p1", "base", herd.id)).toHaveLength(1);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { def, defsOf, driveWith, free, makeGame, namedIn, setPool, unitDef } from "./helpers";
+import { def, defsOf, driveWith, free, makeGame, namedIn, setPool } from "./helpers";
 import { rejectionOf } from "../lot-317/helpers";
 
 const squadron = def("Skystrike Squadron");
