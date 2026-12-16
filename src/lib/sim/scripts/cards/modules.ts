@@ -262,6 +262,52 @@ import { TWISTED_FATE_GAMBLER } from "./twisted-fate-gambler";
 import { VOID_HATCHLING } from "./void-hatchling";
 import { REKSAI_SWARM_QUEEN } from "./reksai-swarm-queen";
 import { LIGHTNING_RUSH } from "./lightning-rush";
+import { RIPTIDE_MAGE } from "./riptide-mage";
+import { IMPROVISED_PROJECTILE } from "./improvised-projectile";
+import { CLOCKTOWER_GUARDIAN } from "./clocktower-guardian";
+import { GRAVITY_FIELD } from "./gravity-field";
+import { RESOURCE_EXTRACTOR } from "./resource-extractor";
+import { KAI_SA_REBEL } from "./kai-sa-rebel";
+import { MYSTERIOUS_CHRONOMANCER } from "./mysterious-chronomancer";
+import { SERAPHINE_INSPIRING } from "./seraphine-inspiring";
+import { TRINKET_PEDDLER } from "./trinket-peddler";
+import { EKKO_INGENIOUS } from "./ekko-ingenious";
+import { HIGH_NOTE } from "./high-note";
+import { THE_EMPYREAN } from "./the-empyrean";
+import { CLANGING_SENTRY } from "./clanging-sentry";
+import { FANFARE } from "./fanfare";
+import { INDUSTRIOUS_MECHSMITH } from "./industrious-mechsmith";
+import { ORIANNA_MECHANICAL_MARVEL } from "./orianna-mechanical-marvel";
+import { PARALLEL_CONVERGENCE } from "./parallel-convergence";
+import { PILTOVAN_GUIDEBOT } from "./piltovan-guidebot";
+import { SCRUTINIZING_SCOPE } from "./scrutinizing-scope";
+import { SPIRIT_OF_THE_FORGE } from "./spirit-of-the-forge";
+import { STRIGIAN_ORACLE } from "./strigian-oracle";
+import { SUPERNOVA } from "./supernova";
+import { ZERO_POINT_INFLECTION } from "./zero-point-inflection";
+import { K_SANTE_COURAGEOUS } from "./k-sante-courageous";
+import { HOLD_EM } from "./hold-em";
+import { EVELYNN_CONSUMING } from "./evelynn-consuming";
+import { STAUNCH_SURVIVOR } from "./staunch-survivor";
+import { SKYSTRIKE_SQUADRON } from "./skystrike-squadron";
+import { PILLAGED_ARMORY } from "./pillaged-armory";
+import { PORTABLE_PORTAL } from "./portable-portal";
+import { NAZUMAN_NTOFO } from "./nazuman-ntofo";
+import { ELNUK_HERD } from "./elnuk-herd";
+import { STALWART_GOATHERD } from "./stalwart-goatherd";
+import { WRATH_OF_THE_FRELJORD } from "./wrath-of-the-freljord";
+import { ARMORED_TUSKER } from "./armored-tusker";
+import { PRIMORDIAL_ROAR } from "./primordial-roar";
+import { AVALANCHE } from "./avalanche";
+import { BLOODSCENT_SWARM } from "./bloodscent-swarm";
+import { CATACLYSM } from "./cataclysm";
+import { GRAVES_BLASTING_THROUGH } from "./graves-blasting-through";
+import { JARVAN_IV_MARTIAL_PARAGON } from "./jarvan-iv-martial-paragon";
+import { OVERLOADED_TRAVELER } from "./overloaded-traveler";
+import { RAVING_WITNESS } from "./raving-witness";
+import { SERAPHIC_WYVERN } from "./seraphic-wyvern";
+import { SNEAKY_ZEEBLES } from "./sneaky-zeebles";
+import { TITANIC_SHRINE } from "./titanic-shrine";
 
 import { ADAPTATRON } from "./adaptatron";
 import { AHRI_ALLURING } from "./ahri-alluring";
@@ -1842,4 +1888,50 @@ export const CARD_SCRIPT_MODULES = [
   TEMPTATION,
   VEX_CHEERLESS,
   UNLICENSED_ARMORY,
+  RIPTIDE_MAGE,
+  IMPROVISED_PROJECTILE,
+  CLOCKTOWER_GUARDIAN,
+  GRAVITY_FIELD,
+  RESOURCE_EXTRACTOR,
+  KAI_SA_REBEL,
+  MYSTERIOUS_CHRONOMANCER,
+  SERAPHINE_INSPIRING,
+  TRINKET_PEDDLER,
+  EKKO_INGENIOUS,
+  HIGH_NOTE,
+  THE_EMPYREAN,
+  CLANGING_SENTRY,
+  FANFARE,
+  INDUSTRIOUS_MECHSMITH,
+  ORIANNA_MECHANICAL_MARVEL,
+  PARALLEL_CONVERGENCE,
+  PILTOVAN_GUIDEBOT,
+  SCRUTINIZING_SCOPE,
+  SPIRIT_OF_THE_FORGE,
+  STRIGIAN_ORACLE,
+  SUPERNOVA,
+  ZERO_POINT_INFLECTION,
+  K_SANTE_COURAGEOUS,
+  HOLD_EM,
+  EVELYNN_CONSUMING,
+  STAUNCH_SURVIVOR,
+  SKYSTRIKE_SQUADRON,
+  PILLAGED_ARMORY,
+  PORTABLE_PORTAL,
+  NAZUMAN_NTOFO,
+  ELNUK_HERD,
+  STALWART_GOATHERD,
+  WRATH_OF_THE_FRELJORD,
+  ARMORED_TUSKER,
+  PRIMORDIAL_ROAR,
+  AVALANCHE,
+  BLOODSCENT_SWARM,
+  CATACLYSM,
+  GRAVES_BLASTING_THROUGH,
+  JARVAN_IV_MARTIAL_PARAGON,
+  OVERLOADED_TRAVELER,
+  RAVING_WITNESS,
+  SERAPHIC_WYVERN,
+  SNEAKY_ZEEBLES,
+  TITANIC_SHRINE,
 ];

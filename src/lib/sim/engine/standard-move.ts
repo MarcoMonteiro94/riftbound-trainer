@@ -118,7 +118,7 @@ export function standardMoveCost(
   providers: readonly EffectProvider[],
   effects: readonly ContinuousEffect[] = activeEffects(state, defs, providers),
 ): Cost {
-  if (unitCount <= 1 || destination.kind !== "battlefield") return { energy: 0, power: [] };
+  if (unitCount <= 0 || destination.kind !== "battlefield") return { energy: 0, power: [] };
   const extra = unitCount - 1;
   let energy = 0;
   const power: PowerSymbol[] = [];
@@ -130,9 +130,15 @@ export function standardMoveCost(
       const where = source === null ? null : locationOf(state, source);
       if (where?.kind !== "battlefield" || where.id !== destination.id) continue;
     }
-    energy += (op.perAdditionalUnit.energy ?? 0) * extra;
-    for (let index = 0; index < extra; index += 1) {
-      power.push(...(op.perAdditionalUnit.power ?? []));
+    if (op.flat !== undefined) {
+      energy += op.flat.energy ?? 0;
+      power.push(...(op.flat.power ?? []));
+    }
+    if (op.perAdditionalUnit !== undefined && extra > 0) {
+      energy += (op.perAdditionalUnit.energy ?? 0) * extra;
+      for (let index = 0; index < extra; index += 1) {
+        power.push(...(op.perAdditionalUnit.power ?? []));
+      }
     }
   }
   return { energy, power };

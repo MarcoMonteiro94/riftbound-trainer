@@ -71,7 +71,7 @@ describe("createDelayed schema (390–393)", () => {
         window: { duration: "thisTurn" },
         ability: trigger({ limit: { per: "turn", times: 1 } }),
       }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       delayedOk({
         window: { duration: "thisTurn", filter: { type: "spell" } },

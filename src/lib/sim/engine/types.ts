@@ -1176,6 +1176,8 @@ export interface PendingTrigger {
   readonly eventPlayer?: Seat;
   /** The battlefield the triggering event names (a Score, a Combat, a Showdown). */
   readonly eventBattlefield?: CardInstanceId;
+  /** Where the triggering card was played from, kept when the effect reads `playOrigin`. */
+  readonly eventOrigin?: PlayOrigin;
 }
 
 /* ---------------------------------------------------------------- */
