@@ -1,5 +1,7 @@
 {
-  "powerCost": {},
+  "powerCost": {
+    "Neeko - Blending In": ["A"]
+  },
   "textSource": {
     "Akali - Deadly Weapon": "ven-021-166",
     "Azir - Emperor of the Sands": "sfd-197-221",
@@ -16,7 +18,7 @@
       "[Equip] :rb_energy_1::rb_rune_mind: (:rb_energy_1::rb_rune_mind:: Attach this to a unit you control.)",
       ":rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)",
       "+2 :rb_might:",
-      "[Deathknell] — Banish me. (When I die, get the effect.)"
+      "[Deathknell] \u2014 Banish me. (When I die, get the effect.)"
     ],
     "Gangplank - Naval": [
       "[Empower] :rb_rune_body::rb_rune_body: (:rb_rune_body::rb_rune_body:: Empower me. Use only if not Empowered.)",

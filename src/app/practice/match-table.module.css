@@ -1615,3 +1615,42 @@
       "err err err err";
   }
 }
+
+/* #534: on a portrait phone, a prompt about units on the table (assigning
+   damage, distributing) sits under the battlefield row instead of over it, so
+   those units stay in sight; it keeps to the room above the bottom rail and
+   its list scrolls while Confirm stays put (#532). */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .sheet[data-table-prompt="true"][data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+    top: calc(var(--bf-row-top) + var(--bf-row-height) + 4px);
+    left: 8px;
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - var(--bf-row-top) - var(--bf-row-height) - 4px - 48px);
+    transform: none;
+  }
+}
+
+/* #534: the units stay bright (no dimming), and on a landscape phone the
+   prompt keeps to the half of the row away from the contested battlefield. */
+@media (max-width: 899.98px) {
+  .sheet[data-table-prompt="true"][data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+    box-shadow: var(--shadow-strong);
+  }
+}
+
+@media (max-width: 899.98px) and (max-height: 500px) {
+  .sheet[data-table-prompt="true"][data-layout="prompt"][data-anchored][data-side="left"]:not(
+      [data-collapsed]
+    ) {
+    left: 8px;
+    width: calc(var(--bf-row-left) + var(--bf-row-width) / 2 - 12px);
+    transform: none;
+  }
+  .sheet[data-table-prompt="true"][data-layout="prompt"][data-anchored][data-side="right"]:not(
+      [data-collapsed]
+    ) {
+    left: calc(var(--bf-row-left) + var(--bf-row-width) / 2 + 4px);
+    width: calc(100vw - var(--bf-row-left) - var(--bf-row-width) / 2 - 4px - 48px);
+    transform: none;
+  }
+}

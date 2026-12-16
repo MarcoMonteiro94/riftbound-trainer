@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARD_OVERRIDES,
   CardCatalogError,
   findCatalogCard,
   toCardDefinition,
@@ -136,12 +137,18 @@ describe("toCardDefinition", () => {
       expect(definition.powerCost, card.name).toHaveLength(card.powerCount);
     }
     const multi = catalog.filter((card) => !card.powerCostVerified);
-    expect(multi).toHaveLength(41);
+    expect(multi).toHaveLength(49);
     for (const card of multi) {
-      expect(
-        toCardDefinition(card).powerCost.every((symbol) => symbol === "C"),
-        card.name,
-      ).toBe(true);
+      const symbols = toCardDefinition(card).powerCost;
+      const override = CARD_OVERRIDES.powerCost[card.name];
+      if (override !== undefined) expect(symbols, card.name).toEqual(override);
+      else
+        expect(
+          symbols.every((symbol) => symbol === "C"),
+          card.name,
+        ).toBe(true);
     }
+    // Neeko - Blending In is Neutral and prints the universal Power symbol [A].
+    expect(toCardDefinition(catalogCard("Neeko - Blending In")).powerCost).toEqual(["A"]);
   });
 });

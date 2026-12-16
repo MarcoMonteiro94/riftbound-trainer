@@ -1,7 +1,7 @@
 /**
  * Compact catalog index for client components: only the fields deck rules and
  * menus need (no rules text, art, printings or keyword details). Encoded as
- * tuples because the property names of 927 objects would double the payload.
+ * tuples because the property names of the catalog objects would double the payload.
  */
 
 import type { CardType, Domain } from "@/lib/sim/engine";

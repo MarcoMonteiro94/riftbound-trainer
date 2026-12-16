@@ -119,7 +119,7 @@ test("art panel stacks five real cards on desktop and becomes a compact band on 
   page,
 }) => {
   await page.goto("/login");
-  await expect(page.getByText("927")).toBeVisible();
+  await expect(page.getByText("1095")).toBeVisible();
   await expect(page.getByText("starter decks")).toBeVisible();
   await expect(page.getByText("Local play, no account")).toBeVisible();
   const art = page.getByTestId("login-art");

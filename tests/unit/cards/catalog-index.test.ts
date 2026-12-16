@@ -38,7 +38,8 @@ describe("compact catalog index", () => {
   });
 
   it("stays far below the initial payload budget", () => {
-    expect(JSON.stringify(toCatalogIndex(catalog)).length).toBeLessThan(64 * 1024);
+    // Raised from 64 KB when Radiance (issue #463) added 168 cards.
+    expect(JSON.stringify(toCatalogIndex(catalog)).length).toBeLessThan(80 * 1024);
   });
 });
 
