@@ -43,6 +43,13 @@ export interface MatchLifecycleProps {
   readonly onRematch?: () => void;
   /** A fresh seed. */
   readonly onNewGame?: () => void;
+  /**
+   * #502: the result sits over the frozen final board and can fold into a chip
+   * so the whole board shows. The table owns the flag (it also makes the board
+   * inert while the result is open).
+   */
+  readonly resultMinimized?: boolean;
+  readonly onResultMinimizedChange?: (minimized: boolean) => void;
 }
 
 /** O assento da tela: o pedido ou o viewer do controller. */
@@ -51,11 +58,26 @@ function useActiveSeat(seat: Seat | undefined): Seat {
   return seat ?? viewer;
 }
 
-export function MatchLifecycle({ seat, botSeat, onRematch, onNewGame }: MatchLifecycleProps) {
+export function MatchLifecycle({
+  seat,
+  botSeat,
+  onRematch,
+  onNewGame,
+  resultMinimized,
+  onResultMinimizedChange,
+}: MatchLifecycleProps) {
   const viewer = useActiveSeat(seat);
   const view = useView(viewer);
   if (view.status.kind === "finished") {
-    return <GameResult seat={viewer} onRematch={onRematch} onNewGame={onNewGame} />;
+    return (
+      <GameResult
+        seat={viewer}
+        onRematch={onRematch}
+        onNewGame={onNewGame}
+        resultMinimized={resultMinimized}
+        onResultMinimizedChange={onResultMinimizedChange}
+      />
+    );
   }
   const deciding = view.turn.mulliganSeat;
   if (deciding !== null && deciding === botSeat) return <BotMulligan />;
@@ -295,8 +317,9 @@ function GameResult({
   seat: viewer,
   onRematch,
   onNewGame,
+  resultMinimized = false,
+  onResultMinimizedChange,
 }: MatchLifecycleProps & { readonly seat: Seat }) {
-  const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const log = useLog();
   useEffect(() => {
@@ -305,6 +328,18 @@ function GameResult({
   if (view.status.kind !== "finished") return null;
   const won = view.status.winner === viewer;
   const opponent = opponentOf(viewer);
+  const you = view.players[viewer].points;
+  const them = view.players[opponent].points;
+  if (resultMinimized && onResultMinimizedChange) {
+    return (
+      <ResultChip
+        won={won}
+        you={you}
+        opponent={them}
+        onOpen={() => onResultMinimizedChange(false)}
+      />
+    );
+  }
   const reason =
     view.status.reason === "concede"
       ? view.status.winner === viewer
@@ -312,15 +347,65 @@ function GameResult({
         : "You conceded."
       : `${endReason(view, log)}.`;
   return (
+    <ResultCard
+      won={won}
+      reason={reason}
+      you={you}
+      opponent={them}
+      victoryScore={view.victoryScore}
+      turns={view.turn.number}
+      onRematch={onRematch}
+      onNewGame={onNewGame}
+      onMinimize={onResultMinimizedChange ? () => onResultMinimizedChange(true) : undefined}
+    />
+  );
+}
+
+interface ResultCardProps {
+  readonly won: boolean;
+  readonly reason: string;
+  readonly you: number;
+  readonly opponent: number;
+  readonly victoryScore: number;
+  readonly turns: number;
+  readonly onRematch?: () => void;
+  readonly onNewGame?: () => void;
+  readonly onMinimize?: () => void;
+}
+
+/**
+ * The result over the final board (#502): outcome, final score and turns, one
+ * primary action (Rematch) and the others in an even row under it. Escape or
+ * "View board" folds it into a chip.
+ */
+function ResultCard({
+  won,
+  reason,
+  you,
+  opponent,
+  victoryScore,
+  turns,
+  onRematch,
+  onNewGame,
+  onMinimize,
+}: ResultCardProps) {
+  const heading = useFocusOnMount<HTMLHeadingElement>();
+  return (
     <section
       className={`${styles.lifecycle} ${styles.result} ${won ? styles.resultWin : styles.resultLoss}`}
       aria-labelledby="result-title"
       data-testid="game-result"
       data-outcome={won ? "win" : "loss"}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && onMinimize) {
+          event.stopPropagation();
+          onMinimize();
+        }
+      }}
     >
       <div className={styles.resultHead}>
         <span className={styles.resultMark} aria-hidden="true" />
-        <div>
+        <div className={styles.resultHeading}>
           <p className={styles.resultOverline}>
             {won ? "Match complete · Victory" : "Match complete · Defeat"}
           </p>
@@ -328,49 +413,101 @@ function GameResult({
             {won ? "You win" : "Opponent wins"}
           </h2>
         </div>
+        {onMinimize && (
+          <button
+            type="button"
+            className={styles.resultMinimize}
+            onClick={onMinimize}
+            aria-label="View board"
+            title="View board (Esc)"
+          >
+            <span aria-hidden="true">View board</span>
+          </button>
+        )}
       </div>
       <p className={styles.resultReason}>{reason}</p>
       <div className={styles.resultBody}>
         <dl className={styles.score} aria-label="Final score">
           <div>
             <dt>You</dt>
-            <dd>{view.players[viewer].points}</dd>
+            <dd>{you}</dd>
           </div>
           <div>
             <dt>Opponent</dt>
-            <dd>{view.players[opponent].points}</dd>
+            <dd>{opponent}</dd>
           </div>
         </dl>
         <dl className={styles.summary} aria-label="Match summary">
           <div>
-            <dt>Victory Score</dt>
-            <dd>{view.victoryScore}</dd>
+            <dt>First to</dt>
+            <dd>{victoryScore}</dd>
           </div>
           <div>
-            <dt>Turns played</dt>
-            <dd>{view.turn.number}</dd>
+            <dt>Turns</dt>
+            <dd>{turns}</dd>
           </div>
         </dl>
       </div>
-      <div className={styles.actions}>
+      <div className={styles.resultActions}>
         {onRematch && (
-          <button type="button" className={styles.primary} onClick={onRematch}>
+          <button
+            type="button"
+            className={`${styles.primary} ${styles.resultPrimary}`}
+            onClick={onRematch}
+          >
             Rematch
           </button>
         )}
-        {onNewGame && (
-          <button type="button" className={styles.secondary} onClick={onNewGame}>
-            Play again
-          </button>
-        )}
-        <Link href="/play" className={styles.backToPlay}>
-          Back to Play
-        </Link>
-        <Link href="/play#saved-decks" className={styles.backToPlay}>
-          Change deck
-        </Link>
+        <div className={styles.resultSecondary} data-testid="result-secondary">
+          {onNewGame && (
+            <button type="button" className={styles.secondary} onClick={onNewGame}>
+              Play again
+            </button>
+          )}
+          <Link href="/play#saved-decks" className={styles.secondary}>
+            Change deck
+          </Link>
+          <Link href="/play" className={styles.secondary}>
+            Back to Play
+          </Link>
+        </div>
       </div>
     </section>
+  );
+}
+
+/** The folded result: the board shows whole; one tap brings the result back. */
+function ResultChip({
+  won,
+  you,
+  opponent,
+  onOpen,
+}: {
+  readonly won: boolean;
+  readonly you: number;
+  readonly opponent: number;
+  readonly onOpen: () => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    button.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <button
+      type="button"
+      ref={button}
+      className={styles.resultChip}
+      data-testid="game-result-chip"
+      data-outcome={won ? "win" : "loss"}
+      onClick={onOpen}
+    >
+      <span className={styles.resultMark} aria-hidden="true" />
+      <span className={styles.resultChipLabel}>{won ? "Victory" : "Defeat"}</span>
+      <span className={styles.resultChipScore}>
+        {you} – {opponent}
+      </span>
+      <span className={styles.resultChipAction}>Show result</span>
+    </button>
   );
 }
 

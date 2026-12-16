@@ -109,8 +109,8 @@ test("the result screen shows the summary and keeps Rematch and Back to Play", a
   await expect(result.getByLabel("Final score")).toContainText("You");
   await expect(result.getByLabel("Final score")).toContainText("Opponent");
   const summary = result.getByLabel("Match summary");
-  await expect(summary).toContainText("Victory Score");
-  await expect(summary).toContainText("Turns played");
+  await expect(summary).toContainText("First to");
+  await expect(summary).toContainText("Turns");
   await expect(result.getByRole("button", { name: "Rematch" })).toBeVisible();
   await expect(result.getByRole("button", { name: "Play again" })).toBeVisible();
   const back = result.getByRole("link", { name: "Back to Play" });

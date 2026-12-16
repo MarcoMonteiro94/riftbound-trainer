@@ -107,7 +107,7 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
   expect(result.getAttribute("data-outcome")).toBe("loss");
   expect(result.textContent).toContain("Match complete · Defeat");
   const summary = result.querySelector('[aria-label="Match summary"]')!;
-  expect(summary.textContent).toContain("Victory Score8");
+  expect(summary.textContent).toContain("First to8");
   const back = [...result.querySelectorAll("a")].find((a) => a.textContent === "Back to Play");
   expect(back?.getAttribute("href")).toBe("/play");
   const change = result.querySelector('a[href="/play#saved-decks"]');
@@ -130,6 +130,38 @@ it("rematch creates a fresh mulligan with the same opening hand", () => {
   click("Rematch");
   expect(cards().map((card) => card.dataset.cardId)).toEqual(original);
   expect(container.textContent).toContain("0 of 2 selected");
+});
+
+it("#502: the result sits over the final board, folds into a chip and opens again", () => {
+  act(() =>
+    root.render(
+      <PracticeSession setup={{ kind: "seed", seed: 1, vs: "hotseat" }} onNewGame={() => {}} />,
+    ),
+  );
+  click("Concede");
+  click("Concede game");
+  const field = container.querySelector<HTMLElement>('[data-area="field"]')!;
+  expect(field.dataset.frozen).toBe("true");
+  expect(field.hasAttribute("inert")).toBe(true);
+  expect(field.childElementCount).toBeGreaterThan(0);
+  const header = container.querySelector('[data-testid="match-header"]')!;
+  expect(header.textContent).not.toContain("Undo");
+  expect(header.textContent).not.toContain("Redo");
+  const secondary = container.querySelector('[data-testid="result-secondary"]')!;
+  expect([...secondary.children].map((child) => child.textContent)).toEqual([
+    "Play again",
+    "Change deck",
+    "Back to Play",
+  ]);
+  act(() => container.querySelector<HTMLButtonElement>('button[aria-label="View board"]')!.click());
+  expect(container.querySelector('[data-testid="game-result"]')).toBeNull();
+  const chip = container.querySelector<HTMLButtonElement>('[data-testid="game-result-chip"]')!;
+  expect(chip.textContent).toContain("Defeat");
+  expect(document.activeElement).toBe(chip);
+  expect(field.hasAttribute("inert")).toBe(false);
+  act(() => chip.click());
+  expect(container.querySelector('[data-testid="game-result"]')).not.toBeNull();
+  expect(field.hasAttribute("inert")).toBe(true);
 });
 
 describe("endReason", () => {

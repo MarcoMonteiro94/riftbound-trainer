@@ -692,8 +692,20 @@
   }
 }
 
+/* #502: the result floats over the final board, dimmed only enough to read
+   the card; folded into the chip, the board shows whole and takes clicks. */
 .lifecycleLayer:has([data-testid="game-result"]) {
-  background: var(--color-bg);
+  background: color-mix(in srgb, var(--color-overlay) 55%, transparent);
+}
+
+.lifecycleLayer:has(> [data-testid="game-result-chip"]) {
+  align-items: flex-start;
+  background: none;
+  pointer-events: none;
+}
+
+.lifecycleLayer > [data-testid="game-result-chip"] {
+  pointer-events: auto;
 }
 
 .lifecycleLayer:empty {

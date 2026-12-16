@@ -247,21 +247,28 @@
   line-height: var(--leading-small);
 }
 
-/* ---------- victory / defeat screen ---------- */
+/* ---------- victory / defeat over the final board (#502) ----------
+   A popover, not a page: the board that decided the game stays behind it.
+   It sizes from the layer, so the short landscape phone fits too. */
 .result {
   position: relative;
-  gap: var(--space-4);
-  max-width: 760px;
-  width: 100%;
+  gap: var(--space-3);
+  width: min(440px, 100%);
+  max-height: 100%;
   margin-inline: auto;
   padding: var(--space-6);
   overflow: hidden;
+  box-shadow: var(--shadow);
   background: radial-gradient(
     90% 120% at 12% 0%,
     color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)) 0%,
     var(--color-surface) 55%
   );
   animation: resultIn var(--dur-fast) var(--ease);
+}
+/* Rows keep their height (touch targets stay 44px); the card grows instead. */
+.result > * {
+  flex: none;
 }
 .resultLoss {
   background: radial-gradient(
@@ -282,12 +289,18 @@
 }
 .resultWin {
   border-color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px var(--color-primary);
+  box-shadow:
+    inset 0 0 0 1px var(--color-primary),
+    var(--shadow);
 }
 .resultHead {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
+}
+.resultHeading {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .resultMark {
   flex: none;
@@ -297,7 +310,8 @@
   background: var(--color-primary);
   transform: rotate(45deg);
 }
-.resultLoss .resultMark {
+.resultLoss .resultMark,
+.resultChip[data-outcome="loss"] .resultMark {
   background: var(--color-text-muted);
 }
 .resultOverline {
@@ -312,6 +326,33 @@
 .resultLoss .resultOverline {
   color: var(--color-text-muted);
 }
+.resultMinimize {
+  flex: none;
+  min-height: var(--touch-min);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+@media (hover: hover) {
+  .resultMinimize:hover {
+    color: var(--color-text);
+    border-color: var(--color-border-hover);
+  }
+}
+.resultMinimize:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
 .resultReason {
   margin: 0;
   color: var(--color-text);
@@ -319,17 +360,17 @@
   line-height: var(--leading-body);
 }
 .resultBody {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
 }
 .score,
 .summary {
   display: flex;
-  gap: var(--space-6);
+  justify-content: space-around;
+  gap: var(--space-4);
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-bg) 55%, transparent);
@@ -353,9 +394,9 @@
   margin: 0;
   color: var(--color-primary);
   font-family: var(--font-display);
-  font-size: var(--text-display);
+  font-size: var(--text-heading);
   font-weight: 400;
-  line-height: var(--leading-display);
+  line-height: var(--leading-heading);
   font-variant-numeric: tabular-nums;
 }
 .summary dd {
@@ -366,19 +407,95 @@
   line-height: var(--leading-title);
   font-variant-numeric: tabular-nums;
 }
-.result .actions {
+/* One primary across the card, the rest in an even row of equal cells. */
+.resultActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin-top: var(--space-1);
 }
-.result .backToPlay {
-  margin-left: auto;
+.resultPrimary {
+  width: 100%;
+}
+.resultSecondary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: var(--space-2);
+}
+.resultSecondary > * {
+  min-width: 0;
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+/* The folded result: a chip at the top of the board. */
+.resultChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+  animation: resultIn var(--dur-fast) var(--ease);
+}
+.resultChip[data-outcome="win"] {
+  border-color: var(--color-primary);
+}
+.resultChip .resultMark {
+  width: 10px;
+  height: 10px;
+  margin-top: 0;
+}
+.resultChipLabel {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.resultChipScore {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.resultChipAction {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-1);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .resultChip:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+.resultChip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Short screens (the landscape phone): tighter rhythm, same parts. */
+@media (max-height: 500px) {
+  .result {
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+  .result .title {
+    font-size: var(--text-title);
+  }
 }
 
 @media (max-width: 479.98px) {
   .result {
     padding: var(--space-4);
-  }
-  .result .backToPlay {
-    margin-left: 0;
   }
 }
 
@@ -391,8 +508,12 @@
   .backToPlay {
     transition: none;
   }
-  .result {
+  .result,
+  .resultChip {
     animation: none;
+  }
+  .resultMinimize {
+    transition: none;
   }
 }
 
