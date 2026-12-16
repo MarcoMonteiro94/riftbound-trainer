@@ -40,7 +40,12 @@ import { InternalEngineError } from "./errors";
 import { matchesFilter } from "./dsl/evaluate";
 import { currentCardOf } from "./dsl/passives";
 import { allEffects, type EffectProvider } from "./layers";
-import { perform, type ExecutedEvent, type PerformContext } from "./replacement";
+import {
+  hasScriptReplacement,
+  perform,
+  type ExecutedEvent,
+  type PerformContext,
+} from "./replacement";
 import { hasRestriction } from "./restrictions";
 import type {
   BoardPlace,
@@ -480,25 +485,29 @@ export function executeKill(
     ctx.defs === undefined
       ? "trash"
       : trashZoneFor(draft as GameState, ctx.defs, ctx.rules.effectProviders, owner);
-  const executed = perform(
-    draft,
-    { kind: "wouldGoToTrash", card: death.unit, owner, to: zone },
-    {
-      rules: ctx.rules,
-      ...(ctx.defs === undefined ? {} : { defs: ctx.defs }),
-      ...(events === undefined ? {} : { events }),
-    },
-  );
-  const destination = [...executed]
-    .reverse()
-    .find((done) => done.event.kind === "wouldGoToTrash")?.event;
-  if (destination?.kind !== "wouldGoToTrash" || !isOnBoard(draft as GameState, death.unit)) {
-    return [];
+  let destination: "trash" | "banishment" = zone;
+  if (hasScriptReplacement(draft as GameState, ctx.defs, "wouldGoToTrash")) {
+    const executed = perform(
+      draft,
+      { kind: "wouldGoToTrash", card: death.unit, owner, to: zone },
+      {
+        rules: ctx.rules,
+        ...(ctx.defs === undefined ? {} : { defs: ctx.defs }),
+        ...(events === undefined ? {} : { events }),
+      },
+    );
+    const final = [...executed]
+      .reverse()
+      .find((done) => done.event.kind === "wouldGoToTrash")?.event;
+    if (final?.kind !== "wouldGoToTrash" || !isOnBoard(draft as GameState, death.unit)) {
+      return [];
+    }
+    destination = final.to;
   }
   const trashId = moveCard(
     draft,
     death.unit,
-    { zone: destination.to, seat: owner },
+    { zone: destination, seat: owner },
     {
       ...(events ? { events } : {}),
       onArrival: (id) =>

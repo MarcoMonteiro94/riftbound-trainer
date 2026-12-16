@@ -368,6 +368,19 @@ export interface PerformContext {
   readonly defs?: CardDefinitionMap;
 }
 
+/** Whether any active or printed script replacement handles `event` now. */
+export function hasScriptReplacement(
+  state: GameState,
+  defs: CardDefinitionMap | undefined,
+  event: ScriptReplacementEvent,
+): boolean {
+  if (state.replacements.some((effect) => effect.script?.ability.event === event)) return true;
+  if (defs === undefined) return false;
+  return Object.values(defs).some((def) =>
+    def.abilities?.some((ability) => ability.kind === "replacement" && ability.event === event),
+  );
+}
+
 /** Per-intent choices and the current script's replacement chain. */
 export interface ReplacementRuntime {
   readonly defs: CardDefinitionMap;

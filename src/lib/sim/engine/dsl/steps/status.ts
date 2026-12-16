@@ -20,7 +20,7 @@
 
 import type { Draft } from "immer";
 import { markCleanup } from "../../cleanup";
-import { perform } from "../../replacement";
+import { hasScriptReplacement, perform } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import { healUnits, killUnits, isOnBoard as onBoard } from "../../damage";
 import { InternalEngineError } from "../../errors";
@@ -591,6 +591,14 @@ const stun: StepHandler<StunStep> = {
     const candidates = boardObjects(draft as GameState, step.target, env).filter(
       (id) => isUnit(draft as GameState, id, env) && draft.cards[id]!.stunned !== true,
     );
+    if (!hasScriptReplacement(draft as GameState, env.ctx.defs, "wouldStun")) {
+      for (const id of candidates) {
+        draft.cards[id]!.stunned = true;
+        env.ctx.events.push({ kind: "stunned", unit: id, by: env.frame.controller });
+      }
+      if (candidates.length > 0) markCleanup(draft, "statusChange");
+      return done(candidates);
+    }
     const changed: CardInstanceId[] = [];
     for (const id of candidates) {
       const executed = perform(
@@ -743,6 +751,27 @@ const giveMight: StepHandler<GiveMightStep> = {
     if (amount === 0 || units.length === 0) return { did: false, value: [] };
     if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     const sourceId = sourceOf(env, "giveMight");
+    if (!hasScriptReplacement(draft as GameState, env.ctx.defs, "wouldGiveMight")) {
+      for (const target of units) {
+        addEffect(
+          draft,
+          env.ctx.defs,
+          {
+            sourceId,
+            target,
+            op: {
+              kind: "modifyMight",
+              amount,
+              ...(step.min === undefined ? {} : { min: step.min }),
+              ...(step.max === undefined ? {} : { max: step.max }),
+            },
+            duration,
+          },
+          env.ctx.rules.effectProviders,
+        );
+      }
+      return done(units);
+    }
     const changed: CardInstanceId[] = [];
     for (const target of units) {
       const executed = perform(

@@ -18,8 +18,8 @@ import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
-import { victoryScoreOf } from "./points";
-import { perform } from "./replacement";
+import { gainPoints, victoryScoreOf } from "./points";
+import { hasScriptReplacement, perform } from "./replacement";
 import { hasRestriction } from "./restrictions";
 import type {
   BattlefieldState,
@@ -111,12 +111,14 @@ export function score(
     if (drawn.length > 0) ctx.events.push({ kind: "cardsDrawn", seat, cards: drawn });
     // 432.3.c.1, 196: a repeated Burn Out may have ended the game.
     if (draft.status.kind === "finished") return;
-  } else {
+  } else if (hasScriptReplacement(draft as GameState, ctx.defs, "wouldScore")) {
     perform(
       draft,
       { kind: "wouldScore", seat, amount: 1, source: method, battlefield },
       { rules: ctx.rules, defs: ctx.defs, events: ctx.events },
     );
+  } else {
+    ctx.events.push(...gainPoints(draft, seat, 1, method));
   }
 
   ctx.rules.scoring[method](draft, seat, battlefield, ctx);
