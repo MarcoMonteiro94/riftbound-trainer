@@ -255,10 +255,16 @@
     var(--rune-turn)
   );
   --rune-lead: 0px;
+  --rune-trail: 0px;
 }
 
 .runes:has(> li[data-exhausted]:first-child) {
   --rune-lead: calc((var(--rune-turn) - var(--rune-reserve)) / 2);
+}
+
+/* #501: a trailing exhausted rune never reaches past the row into the Base. */
+.runes:has(> li[data-exhausted]:last-child) {
+  --rune-trail: calc((var(--rune-turn) - var(--rune-reserve)) / 2);
 }
 
 .runes > .runeSlot + .runeSlot,
@@ -268,7 +274,7 @@
     calc(
       (
           100% - var(--rune-count) * var(--placed-card-width) - var(--exhausted-count, 0) *
-            var(--rune-reserve) - var(--rune-lead)
+            var(--rune-reserve) - var(--rune-lead) - var(--rune-trail)
         ) /
         (var(--rune-count) - 1)
     )
@@ -288,6 +294,10 @@
 
 .runes > li[data-exhausted]:first-child {
   margin-left: var(--rune-lead);
+}
+
+.runes > li[data-exhausted]:last-child {
+  margin-right: var(--rune-trail);
 }
 
 .runes > li[data-exhausted] > .runeButton {

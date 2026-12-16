@@ -124,3 +124,118 @@
   accent-color: var(--color-primary);
   cursor: pointer;
 }
+
+/* Placement (#501): the status lives in the match panel, never in the header,
+   so it never pushes the board down or covers the opponent's hand. */
+.idle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Desktop: the top section of the match panel. Label on its own line, text in
+   two lines at most, so a long action never changes the panel's layout. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .status {
+    flex: none;
+    gap: 0 var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+    background: transparent;
+  }
+  .status[data-thinking="true"] {
+    box-shadow: inset 2px 0 0 var(--color-primary);
+  }
+  .info {
+    flex: 1 1 100%;
+    min-height: calc(var(--leading-caption) + 2 * var(--leading-small));
+    padding-top: var(--space-1);
+  }
+  .label {
+    display: block;
+  }
+  .idle {
+    -webkit-line-clamp: 3;
+  }
+  .speed {
+    margin-left: calc(-1 * var(--space-1));
+  }
+}
+
+/* Portrait phones: a compact strip at the left of the bottom rail, ending
+   before the rail buttons (Log, Setup, Help). */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .status {
+    position: fixed;
+    bottom: env(safe-area-inset-bottom);
+    left: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    width: calc(100vw - var(--bot-rail-buttons, 168px));
+    /* 40px, not the rail's 44px: the turned end cards of the hand fan dip
+       about 2px below the field, and the strip must stay clear of them. */
+    height: 40px;
+    min-height: 0;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    padding: 0 var(--space-1) 0 var(--space-2);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .status[data-thinking="true"] {
+    box-shadow: inset 2px 0 0 var(--color-primary);
+  }
+  .info {
+    flex: 1 1 auto;
+  }
+  .label {
+    display: block;
+    margin: 0;
+    font-size: 9px;
+    line-height: 12px;
+  }
+  .speed {
+    flex: none;
+    align-self: stretch;
+    width: 52px;
+    min-height: 0;
+    gap: 4px;
+    padding: 0;
+    font-size: 9px;
+    line-height: 11px;
+    white-space: normal;
+  }
+  .speed input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  /* A failure is not a status line: it gets a full-width card above the rail. */
+  .status:has([role="alert"]) {
+    bottom: calc(44px + env(safe-area-inset-bottom) + var(--space-1));
+    left: var(--space-2);
+    z-index: 30;
+    width: calc(100vw - 2 * var(--space-2));
+    height: auto;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-danger-text);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow);
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+  }
+}
+
+/* Landscape phones: no room beside the board; the log carries the bot's moves. */
+@media (max-height: 500px) {
+  .status {
+    display: none;
+  }
+}

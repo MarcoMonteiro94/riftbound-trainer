@@ -91,9 +91,10 @@ test("the bot's actions are in the log under its seat label, the last one highli
   await action(page).click();
   await waitForMyTurn(page, first);
   if (isMobile) {
-    const toast = page.getByTestId("log-toast");
-    await expect(toast).toBeVisible();
-    await toast.tap();
+    // Portrait phones show the bot's last line in the bottom rail (#501), not a toast.
+    await expect(page.getByTestId("bot-status")).toContainText("Bot's last action");
+    await expect(page.getByTestId("log-toast")).toBeHidden();
+    await page.getByRole("button", { name: "Board log" }).tap();
     await expect(page.getByTestId("turn-log")).toBeVisible();
   }
   const lines = botLines(page);
