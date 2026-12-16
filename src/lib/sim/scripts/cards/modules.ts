@@ -10,6 +10,15 @@ import { RENATA_GLASC_CHEM_BARONESS } from "./renata-glasc-chem-baroness";
 import { RED_BRAMBLEBACK } from "./red-brambleback";
 import { POPPY_PARAGON } from "./poppy-paragon";
 import { CORRUPTED_DRAGON } from "./corrupted-dragon";
+import { STRIKE_DOWN } from "./strike-down";
+import { CLASH_OF_GIANTS } from "./clash-of-giants";
+import { KHAZIX_EVOLVING_HUNTER } from "./khazix-evolving-hunter";
+import { MORGANA_VINDICTIVE } from "./morgana-vindictive";
+import { FORGOTTEN_RELIC } from "./forgotten-relic";
+import { DAME_THE_DESPOILER } from "./dame-the-despoiler";
+import { REPAIR_SPECIALIST } from "./repair-specialist";
+import { PUBLIC_EXECUTION } from "./public-execution";
+import { AMBESSA_RESPECTED_AND_FEARED } from "./ambessa-respected-and-feared";
 import { BLUE_SENTINEL } from "./blue-sentinel";
 import { IVERN_GREEN_FATHER } from "./ivern-green-father";
 import { ENDLESS_RICHES } from "./endless-riches";
@@ -1684,4 +1693,13 @@ export const CARD_SCRIPT_MODULES = [
   FORGOTTEN_MONUMENT,
   ROCKFALL_PATH,
   MADULI_THE_GATEKEEPER,
+  STRIKE_DOWN,
+  CLASH_OF_GIANTS,
+  KHAZIX_EVOLVING_HUNTER,
+  MORGANA_VINDICTIVE,
+  FORGOTTEN_RELIC,
+  DAME_THE_DESPOILER,
+  REPAIR_SPECIALIST,
+  PUBLIC_EXECUTION,
+  AMBESSA_RESPECTED_AND_FEARED,
 ];
