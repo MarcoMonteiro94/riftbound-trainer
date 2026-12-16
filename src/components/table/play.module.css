@@ -28,6 +28,12 @@
     box-shadow var(--dur-quick) var(--ease),
     transform var(--dur-quick) var(--ease);
 }
+/* Short landscape screens have no spare pixel between the hand and the runes. */
+@media (max-height: 450px) {
+  .cardButton {
+    transform: none;
+  }
+}
 .cardButton[aria-pressed="true"] {
   /* Selected: the 2px gold border. */
   outline-color: var(--color-primary);

@@ -41,7 +41,7 @@ for (const viewport of VIEWPORTS) {
     expect(p.outlineColor).toBe(p.teal);
     expect(parseFloat(p.outlineWidth)).toBeGreaterThanOrEqual(1);
     if (viewport.width >= 900) expect(parseFloat(p.outlineWidth)).toBe(2);
-    expect(p.lift).toBeLessThan(0);
+    if (viewport.height > 450) expect(p.lift).toBeLessThan(0);
 
     const u = await style(unplayable);
     expect(u.outlineStyle).toBe("none");
