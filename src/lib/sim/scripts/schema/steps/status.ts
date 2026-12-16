@@ -4,8 +4,10 @@ import {
   BUFF_COUNTER,
   KEYWORD_IDS,
   KEYWORDS,
+  RESTRICTION_ACTIONS,
   type GrantKeywordStep,
   type ObjectRef,
+  type RestrictPlayerStep,
   type StepKinds,
 } from "@/lib/sim/engine";
 
@@ -155,6 +157,13 @@ export const swapMightStepSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<StepKinds["swapMight"]>;
 
+export const restrictPlayerStepSchema = z.strictObject({
+  kind: z.literal("restrictPlayer"),
+  player: playerExprSchema.optional(),
+  action: z.enum(RESTRICTION_ACTIONS),
+  duration: effectDurationSchema.optional(),
+}) satisfies z.ZodType<RestrictPlayerStep>;
+
 export const STATUS_STEP_SCHEMAS = [
   targeted("kill"),
   targeted("heal"),
@@ -176,4 +185,5 @@ export const STATUS_STEP_SCHEMAS = [
   grantKeywordStepSchema,
   doubleStepSchema,
   swapMightStepSchema,
+  restrictPlayerStepSchema,
 ] as const;

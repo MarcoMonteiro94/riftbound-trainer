@@ -29,6 +29,7 @@ import {
   getMight,
   mightForReference,
   sourceOnBoard,
+  thisTurnEnded,
   type EffectProvider,
 } from "../../layers";
 import { channel } from "../../runes";
@@ -45,6 +46,7 @@ import type { Amount, BoundRef } from "../amount";
 import type { PlayerExpr } from "../condition";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "../cost";
 import { EFFECT_DURATIONS, type EffectDuration } from "../duration";
+import type { RestrictionAction } from "../effect-ops";
 import { evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { CostPayer, StepEnv, StepHandler, StepOutcome } from "../interpreter";
@@ -209,6 +211,17 @@ export interface SwapMightStep extends TargetStep {
   readonly duration: EffectDuration;
 }
 
+/**
+ * "Its controller can't play spells this turn": a temporary restriction on a
+ * player (363–366), stored through `addEffect` with its own duration.
+ */
+export interface RestrictPlayerStep {
+  readonly kind: "restrictPlayer";
+  readonly player?: PlayerExpr;
+  readonly action: RestrictionAction;
+  readonly duration?: EffectDuration;
+}
+
 declare module "../step" {
   interface StepKinds {
     exhaust: ExhaustStep;
@@ -231,6 +244,7 @@ declare module "../step" {
     grantKeyword: GrantKeywordStep;
     double: DoubleStep;
     swapMight: SwapMightStep;
+    restrictPlayer: RestrictPlayerStep;
   }
 }
 
@@ -863,6 +877,28 @@ const swapMight: StepHandler<SwapMightStep> = {
   },
 };
 
+const restrictPlayer: StepHandler<RestrictPlayerStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const duration = checkedDuration(step.duration ?? "thisTurn");
+    if (duration === "thisTurn" && thisTurnEnded(state)) return { did: false, value: [] };
+    const seat = seatOf(state, env, step.player ?? "opponent");
+    addEffect(
+      draft,
+      env.ctx.defs,
+      {
+        sourceId: sourceOf(env, "restrictPlayer"),
+        target: seat,
+        op: { kind: "restriction", action: step.action },
+        duration,
+        controller: env.frame.controller,
+      },
+      env.ctx.rules.effectProviders,
+    );
+    return { did: true, value: seat };
+  },
+};
+
 /** The handlers of this file, by step kind, for `STEP_HANDLERS`. */
 export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   kill: {
@@ -929,4 +965,5 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
   grantKeyword: grantKeyword as StepHandler,
   double: double as StepHandler,
   swapMight: swapMight as StepHandler,
+  restrictPlayer: restrictPlayer as StepHandler,
 });

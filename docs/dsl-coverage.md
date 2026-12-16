@@ -43,7 +43,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 303             | 303           |
 | gear        | 107   | 87              | 87            |
-| spell       | 233   | 157             | 157           |
+| spell       | 233   | 163             | 163           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 42              | 42            |
 | legend      | 49    | 29              | 29            |
@@ -104,6 +104,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `recycle`
 - `remakeChoices`
 - `removeCounter`
+- `restrictPlayer`
 - `returnToHand`
 - `reveal`
 - `revealHand`
@@ -122,7 +123,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Card                                 | Type        | Supported keywords                      | Unsupported keywords | Script | Validation |
 | ------------------------------------ | ----------- | --------------------------------------- | -------------------- | ------ | ---------- |
-| Abandon                              | spell       | Reaction                                | —                    | No     | —          |
+| Abandon                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Abandoned Hall                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Acceleration Gate                    | spell       | —                                       | —                    | Yes    | Pass       |
 | Acceptable Losses                    | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -452,7 +453,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Hall of Legends                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Hallowed Tomb                        | battlefield | —                                       | —                    | No     | —          |
 | Hand Hammer                          | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Hard Bargain                         | spell       | Reaction, Repeat                        | —                    | No     | —          |
+| Hard Bargain                         | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
 | Harnessed Dragon                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Harpoon Squad                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Heart of Dark Ice                    | gear        | —                                       | —                    | Yes    | Pass       |
@@ -570,7 +571,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lillia - Bashful Bloom               | legend      | —                                       | —                    | No     | —          |
 | Lillia - Fae Fawn                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Lillia - Protector of Dreams         | unit        | —                                       | —                    | Yes    | Pass       |
-| Lilting Lullaby                      | spell       | Reaction                                | —                    | No     | —          |
+| Lilting Lullaby                      | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Lonely Poro                          | unit        | Deathknell                              | —                    | No     | —          |
 | Long Sword                           | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
 | Lord Broadmane                       | unit        | Ambush                                  | —                    | Yes    | Pass       |
@@ -636,7 +637,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mushroom Pouch                       | gear        | —                                       | —                    | No     | —          |
 | Mutated Mouser                       | unit        | Shield 2, Tank                          | —                    | Yes    | Pass       |
 | Mystic Poro                          | unit        | Vision                                  | —                    | Yes    | Pass       |
-| Mystic Reversal                      | spell       | Reaction                                | —                    | No     | —          |
+| Mystic Reversal                      | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Mystic Vortex                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Nami - Headstrong                    | unit        | —                                       | —                    | No     | —          |
 | Nasus - Ascended                     | unit        | Deflect 2, Empower, Empowered           | —                    | Yes    | Pass       |
@@ -648,7 +649,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Nidalee - Cat Form                   | unit        | Ambush                                  | —                    | No     | —          |
 | Nilah - Joyful Ascetic               | unit        | Accelerate, Ganking                     | —                    | Yes    | Pass       |
 | Nocturne - Horrifying                | unit        | Ganking                                 | —                    | No     | —          |
-| Not So Fast                          | spell       | Reaction                                | —                    | No     | —          |
+| Not So Fast                          | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Noxian Demolitionist                 | unit        | —                                       | —                    | No     | —          |
 | Noxian Drummer                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Noxian Emissary                      | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
@@ -754,7 +755,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rengar - Trophy Hunter               | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Rengar - Unseen                      | unit        | Accelerate, Assault 2, Deflect, Ganking | —                    | Yes    | Pass       |
 | Repair Specialist                    | unit        | —                                       | —                    | No     | —          |
-| Repulse                              | spell       | Reaction                                | —                    | No     | —          |
+| Repulse                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Resonating Strike                    | spell       | Hidden, Reaction                        | —                    | Yes    | Pass       |
 | Retreat                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Revna the Lorekeeper                 | unit        | Ganking                                 | —                    | No     | —          |

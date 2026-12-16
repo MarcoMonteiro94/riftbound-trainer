@@ -29,7 +29,7 @@ describe("compact catalog index", () => {
       domains: catalog[0]!.domains,
       energyCost: catalog[0]!.energyCost,
       tags: catalog[0]!.tags,
-      supported: false,
+      supported: true,
     });
     const serialized = JSON.stringify(index);
     expect(serialized).not.toContain("rulesText");

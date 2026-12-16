@@ -313,6 +313,7 @@ export function runFinalization(
         )));
   const events = affectsCost ? [] : payTotal(draft, request.item.controller, cost, request, env);
   checkLegality(draft, itemId, request, env);
+  itemOn(draft, itemId).paidCost = { energy: cost.energy, power: [...cost.power] };
   const item = structuredItem(itemOn(draft, itemId));
   return {
     itemId,

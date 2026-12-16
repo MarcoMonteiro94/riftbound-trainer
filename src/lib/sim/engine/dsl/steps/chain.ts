@@ -22,12 +22,23 @@
 
 import type { Draft } from "immer";
 import { chainExitZone, removeFromChain } from "../../chain";
-import { InternalEngineError } from "../../errors";
-import type { CardInstanceId, ChainItem, ChainItemId, DecisionValue, GameState } from "../../types";
+import { InternalEngineError, isIllegalIntentError } from "../../errors";
+import { canonicalPayment } from "../../payment";
 import { hasRestriction } from "../../restrictions";
-import { moveCard } from "../../zones";
+import { payCost } from "../../runes";
+import type {
+  CardDefinition,
+  CardInstanceId,
+  ChainItem,
+  ChainItemId,
+  DecisionValue,
+  GameState,
+} from "../../types";
+import { moveCard, type ZoneRef } from "../../zones";
 import type { BoundRef } from "../amount";
+import type { CostExpr } from "../cost";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
+import { isFreeCost } from "../interpreter";
 import { markModeChosen, modeRequest, modeStepOf } from "../modes";
 import {
   effectOfItem,
@@ -39,11 +50,21 @@ import {
   targetRequest,
 } from "../targets";
 
+/** 426.1.a.1: where a countered card goes instead of its owner's Trash. */
+export type CounterDestination = "hand" | "trash" | "banish";
+
 /** 426.3: "Counter [a spell or ability on the chain]", chosen as a target. */
 export interface CounterStep {
   readonly kind: "counter";
   readonly target: BoundRef;
   readonly bind?: string;
+  /** 426.1.a.1: an alternate destination for a countered card (default: Trash). */
+  readonly destination?: CounterDestination;
+  /**
+   * "Counter … unless its controller pays [cost]" (426): the target item's
+   * controller is asked to pay; paying negates the Counter.
+   */
+  readonly unlessPays?: CostExpr;
 }
 
 /** 751: "Choose new targets for [a spell or ability on the chain]", by its controller. */
@@ -91,54 +112,206 @@ function itemsOf(state: GameState, target: BoundRef, env: StepEnv): ChainItem[] 
 const counterHandler: StepHandler<CounterStep> = {
   run(draft, step, env): StepOutcome {
     const items = itemsOf(draft as GameState, step.target, env);
-    const countered: ChainItem[] = [];
-    for (const item of items) {
-      if (item.kind === "card") {
-        if (
-          hasRestriction(
-            draft as GameState,
-            env.ctx.defs,
-            item.sourceId!,
-            "counter",
-            env.ctx.rules.effectProviders,
-          )
-        ) {
-          continue;
+    return counterItems(draft, step, env, items.map(objectIdOf), []);
+  },
+  resume(draft, step, answer, env, memo): StepOutcome {
+    const saved = memo as unknown as CounterMemo;
+    const [current, ...rest] = saved.ids;
+    const done = [...saved.done];
+    if (current !== undefined) {
+      const item = liveItem(draft as GameState, current);
+      if (item !== undefined) {
+        if (answer === true) {
+          if (step.unlessPays !== undefined) payUnlessPays(draft, item, step.unlessPays, env);
+        } else if (!counterBlocked(draft as GameState, item, env)) {
+          done.push(counterItem(draft, item, step.destination, env));
         }
-        const card = draft.cards[item.sourceId!]!;
-        // 829.1.b.1: a Flow spell that leaves the chain is banished, not trashed.
-        const to = chainExitZone(item, card.owner);
-        moveCard(draft, item.sourceId!, to, {
-          events: env.ctx.events,
-          ...(to.zone === "banishment"
-            ? {
-                onArrival: (banishedId) =>
-                  env.ctx.events.push({
-                    kind: "banished",
-                    card: item.sourceId!,
-                    owner: card.owner,
-                    banishedId,
-                    by: item.controller,
-                  }),
-              }
-            : {}),
-        });
-      } else {
-        removeFromChain(draft, item.id, env.ctx);
       }
-      env.ctx.events.push({
-        kind: "countered",
-        seat: item.controller,
-        item: item.id,
-        itemKind: item.kind,
-        source: item.sourceId ?? null,
-        by: env.frame.controller,
-      });
-      countered.push(item);
     }
-    return { did: countered.length > 0, value: countered.map(objectIdOf) };
+    return counterItems(draft, step, env, rest, done);
   },
 };
+
+/** What `counter` keeps between the questions it asks. */
+interface CounterMemo {
+  /** The object id being answered first, then the ones still to counter. */
+  readonly ids: readonly CardInstanceId[];
+  readonly done: readonly CardInstanceId[];
+}
+
+/** The live Finalized item on the chain with object id `id`. */
+function liveItem(state: GameState, id: CardInstanceId): ChainItem | undefined {
+  return state.chain.items.find(
+    (item) =>
+      item.status === "finalized" &&
+      item.id !== state.chain.resolvingItem &&
+      objectIdOf(item) === id,
+  );
+}
+
+/** Whether a rule prohibits Countering `item` (426, "This can't be countered"). */
+function counterBlocked(state: GameState, item: ChainItem, env: StepEnv): boolean {
+  return (
+    item.kind === "card" &&
+    hasRestriction(state, env.ctx.defs, item.sourceId!, "counter", env.ctx.rules.effectProviders)
+  );
+}
+
+/** The domains of the effect's source, for a [C] symbol in its "unless pays" cost. */
+function sourceDomains(state: GameState, env: StepEnv): CardDefinition["domains"] {
+  const source = env.frame.source;
+  const instance = source === null ? undefined : state.cards[source];
+  const def = instance === undefined ? undefined : env.ctx.defs[instance.defId];
+  return def?.domains ?? [];
+}
+
+/** The env of the target item's controller, paying its own "unless pays" cost. */
+function payerEnv(env: StepEnv, item: ChainItem): StepEnv {
+  return {
+    ...env,
+    frame: { ...env.frame, controller: item.controller },
+    evalCtx: { ...env.evalCtx, controller: item.controller },
+  };
+}
+
+/** Whether the target item's controller can pay `cost` now (pool plus runes, or other parts). */
+function canPayUnless(state: GameState, item: ChainItem, cost: CostExpr, env: StepEnv): boolean {
+  const pool = { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
+  const domains = sourceDomains(state, env);
+  if (canonicalPayment(state, item.controller, pool, env.ctx.defs, domains) === null) {
+    return false;
+  }
+  const { energy: _energy, power: _power, ...rest } = cost;
+  void _energy;
+  void _power;
+  return (
+    isFreeCost(rest) ||
+    env.ctx.rules.costPayer.canPay(state, rest, item.controller, payerEnv(env, item))
+  );
+}
+
+/** Pay the "unless pays" cost for the item's controller, once they answered yes. */
+function payUnlessPays(
+  draft: Draft<GameState>,
+  item: ChainItem,
+  cost: CostExpr,
+  env: StepEnv,
+): void {
+  const state = draft as GameState;
+  const pool = { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
+  const domains = sourceDomains(state, env);
+  if (pool.energy > 0 || pool.power.length > 0) {
+    const left = payCost(draft.runePools[item.controller], pool, domains);
+    if (isIllegalIntentError(left)) throw left;
+    draft.runePools[item.controller] = left;
+  }
+  const { energy: _energy, power: _power, ...rest } = cost;
+  void _energy;
+  void _power;
+  if (!isFreeCost(rest)) {
+    env.ctx.rules.costPayer.pay(draft, rest, item.controller, payerEnv(env, item));
+  }
+}
+
+/** Run the Counter over `ids`, asking "unless pays" to a target's controller when needed. */
+function counterItems(
+  draft: Draft<GameState>,
+  step: CounterStep,
+  env: StepEnv,
+  ids: readonly CardInstanceId[],
+  done: readonly CardInstanceId[],
+): StepOutcome {
+  const queue = [...ids];
+  const countered = [...done];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    const item = liveItem(draft as GameState, id);
+    if (item === undefined) continue;
+    if (counterBlocked(draft as GameState, item, env)) continue;
+    if (
+      step.unlessPays !== undefined &&
+      canPayUnless(draft as GameState, item, step.unlessPays, env)
+    ) {
+      const pool = {
+        energy: step.unlessPays.energy ?? 0,
+        power: [...(step.unlessPays.power ?? [])],
+      };
+      const hasPool = pool.energy > 0 || pool.power.length > 0;
+      const memo: CounterMemo = { ids: [id, ...queue], done: countered };
+      return {
+        ask: {
+          kind: "yesNo",
+          yesViable: true,
+          ...(hasPool
+            ? {
+                pays: {
+                  cost: pool,
+                  domains: sourceDomains(draft as GameState, env),
+                },
+              }
+            : {}),
+        },
+        seat: item.controller,
+        memo: memo as unknown as DecisionValue,
+      };
+    }
+    countered.push(counterItem(draft, item, step.destination, env));
+  }
+  return { did: countered.length > 0, value: countered };
+}
+
+/** Counter one item: move its card to `destination`, remove an ability, emit `countered`. */
+function counterItem(
+  draft: Draft<GameState>,
+  item: ChainItem,
+  destination: CounterStep["destination"],
+  env: StepEnv,
+): CardInstanceId {
+  if (item.kind === "card") {
+    const sourceId = item.sourceId!;
+    const owner = draft.cards[sourceId]!.owner;
+    const to: ZoneRef =
+      destination === "hand"
+        ? { zone: "hand", seat: owner }
+        : destination === "trash"
+          ? { zone: "trash", seat: owner }
+          : destination === "banish"
+            ? { zone: "banishment", seat: owner }
+            : chainExitZone(item, owner);
+    moveCard(draft, sourceId, to, {
+      events: env.ctx.events,
+      ...(to.zone === "banishment"
+        ? {
+            onArrival: (banishedId) =>
+              env.ctx.events.push({
+                kind: "banished",
+                card: sourceId,
+                owner,
+                banishedId,
+                by: env.frame.controller,
+              }),
+          }
+        : {}),
+      ...(to.zone === "hand"
+        ? {
+            onArrival: (handId) =>
+              env.ctx.events.push({ kind: "returnedToHand", card: sourceId, owner, handId }),
+          }
+        : {}),
+    });
+  } else {
+    removeFromChain(draft, item.id, env.ctx);
+  }
+  env.ctx.events.push({
+    kind: "countered",
+    seat: item.controller,
+    item: item.id,
+    itemKind: item.kind,
+    source: item.sourceId ?? null,
+    by: env.frame.controller,
+  });
+  return objectIdOf(item);
+}
 
 /** What `newChoices` keeps between the questions it asks. */
 interface NewChoicesMemo {

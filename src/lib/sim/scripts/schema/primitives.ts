@@ -18,6 +18,7 @@ export const boundRefSchema = z.strictObject({ bound: nameSchema }) satisfies z.
 export const playerExprSchema: z.ZodType<PlayerExpr> = z.union([
   z.enum(["you", "opponent", "eventPlayer"]),
   z.strictObject({ ownerOf: boundRefSchema }),
+  z.strictObject({ controllerOf: boundRefSchema }),
   z.strictObject({ boundPlayer: boundRefSchema }),
 ]);
 

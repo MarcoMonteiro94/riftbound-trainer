@@ -10,9 +10,13 @@ import type { ObjectFilter } from "./filter";
 /** A player relative to the source's controller. */
 export type Whose = "you" | "opponent";
 
-/** A player a step acts for: relative to the controller, the owner of a bound object, or the event's player. */
+/** A player a step acts for: relative to the controller, the owner or controller of a bound object, or the event's player. */
 export type PlayerExpr =
-  Whose | { readonly ownerOf: BoundRef } | { readonly boundPlayer: BoundRef } | "eventPlayer";
+  | Whose
+  | { readonly ownerOf: BoundRef }
+  | { readonly controllerOf: BoundRef }
+  | { readonly boundPlayer: BoundRef }
+  | "eventPlayer";
 
 /**
  * Who makes a choice: any relative player expression, or `"each"` so every

@@ -142,6 +142,15 @@ export interface ObjectFilter {
   readonly self?: boolean;
   /** One of the objects a previous step bound. */
   readonly in?: BoundRef;
+  /**
+   * For a spell or ability on the chain: whether it has chosen at least one
+   * target matching this filter ("an enemy spell that chooses a friendly unit").
+   */
+  readonly chosen?: ObjectFilter;
+  /** For a spell or ability on the chain: the total Energy cost paid (356, 357). */
+  readonly paidCost?: NumberComparison;
+  /** For a spell or ability on the chain: the number of Power symbols paid. */
+  readonly paidPowerCost?: NumberComparison;
   readonly not?: ObjectFilter;
   readonly anyOf?: readonly ObjectFilter[];
 }

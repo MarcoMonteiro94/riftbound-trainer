@@ -244,6 +244,40 @@ function abilityItemOf(state: GameState, objectId: CardInstanceId): ChainItem | 
   );
 }
 
+/** The chain item of a card on the chain, if it is there. */
+function cardItemOf(state: GameState, objectId: CardInstanceId): ChainItem | undefined {
+  return state.chain.items.find((item) => item.kind === "card" && item.sourceId === objectId);
+}
+
+/** Every target a chain item has chosen, across its target bindings. */
+function chosenTargetsOf(item: ChainItem): CardInstanceId[] {
+  const targets = item.frame?.targets;
+  if (targets === undefined) return [];
+  return Object.values(targets).flat();
+}
+
+/** Whether the chain item chose at least one target matching `filter`. */
+function hasChosenMatching(
+  state: GameState,
+  item: ChainItem,
+  filter: ObjectFilter,
+  ctx: EvalContext,
+): boolean {
+  return chosenTargetsOf(item).some((id) => matchesFilter(state, id, filter, ctx));
+}
+
+/** Whether a chain item's paid cost satisfies the `paidCost`/`paidPowerCost` filter. */
+function paidCostMatches(item: ChainItem, filter: ObjectFilter): boolean {
+  if (filter.paidCost === undefined && filter.paidPowerCost === undefined) return true;
+  const paid = item.paidCost;
+  if (paid === undefined) return false;
+  if (filter.paidCost !== undefined && !compare(paid.energy, filter.paidCost)) return false;
+  if (filter.paidPowerCost !== undefined && !compare(paid.power.length, filter.paidPowerCost)) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Whether the ability item matches `filter`: only a filter that names the
  * type `ability` (directly or in every branch of `anyOf`) does, and only a
@@ -317,6 +351,10 @@ function abilityMatches(
     return false;
   }
   if (filter.in !== undefined && !boundObjects(ctx, filter.in).includes(id)) return false;
+  if (filter.chosen !== undefined && !hasChosenMatching(state, item, filter.chosen, ctx)) {
+    return false;
+  }
+  if (!paidCostMatches(item, filter)) return false;
   if (filter.not !== undefined && abilityMatches(state, item, filter.not, ctx, options, true)) {
     return false;
   }
@@ -609,6 +647,14 @@ export function matchesFilter(
       if (!(cost.energy < state.players[seat].points)) return false;
     }
   }
+  if (filter.chosen !== undefined) {
+    const item = cardItemOf(state, objectId);
+    if (item === undefined || !hasChosenMatching(state, item, filter.chosen, ctx)) return false;
+  }
+  if (filter.paidCost !== undefined || filter.paidPowerCost !== undefined) {
+    const item = cardItemOf(state, objectId);
+    if (item === undefined || !paidCostMatches(item, filter)) return false;
+  }
   if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;
   if (filter.empowered !== undefined && (instance.empowered === true) !== filter.empowered) {
     return false;
@@ -734,6 +780,25 @@ export function seatOfPlayer(
       throw new InternalEngineError(`"${ref.boundPlayer.bound}" is not bound to a player`);
     }
     return value;
+  }
+  if ("controllerOf" in ref) {
+    const value = bound(ctx, ref.controllerOf);
+    if (typeof value === "number" || typeof value === "string") {
+      throw new InternalEngineError(`"${ref.controllerOf.bound}" is not a set of objects`);
+    }
+    for (const id of value) {
+      const item = state.chain.items.find(
+        (candidate) =>
+          (candidate.kind === "card" && candidate.sourceId === id) ||
+          (candidate.kind === "ability" && String(candidate.id) === String(id)),
+      );
+      if (item !== undefined) return item.controller;
+      const instance = instanceOf(state, id);
+      if (instance !== undefined) return instance.controller;
+    }
+    throw new InternalEngineError(
+      `No bound object to read the controller of "${ref.controllerOf.bound}"`,
+    );
   }
   const value = bound(ctx, ref.ownerOf);
   if (typeof value === "number" || typeof value === "string") {

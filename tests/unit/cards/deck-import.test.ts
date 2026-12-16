@@ -30,9 +30,9 @@ describe("previewDeckImport", () => {
   it("lists cards without a rules script but keeps the list importable", () => {
     const lines = formatDeckText(annie).split("\n");
     const at = lines.indexOf("Main Deck:") + 1;
-    lines.splice(at, 0, "2 Abandon");
+    lines.splice(at, 0, "2 Shakedown");
     const preview = previewDeckImport(lines.join("\n"));
-    expect(preview.unsupported).toEqual([{ name: "Abandon", count: 2 }]);
+    expect(preview.unsupported).toEqual([{ name: "Shakedown", count: 2 }]);
     expect(preview.ready).toBe(true);
     expect(preview.issues).toEqual([]);
     expect(preview.warnings).toEqual([]);
