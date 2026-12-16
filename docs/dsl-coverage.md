@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 346             | 346           |
+| unit        | 468   | 352             | 352           |
 | gear        | 107   | 92              | 92            |
-| spell       | 233   | 188             | 188           |
+| spell       | 233   | 191             | 191           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 51              | 51            |
 | legend      | 49    | 39              | 39            |
@@ -142,7 +142,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Akali - Rogue Assassin               | legend      | Empower                                 | —                    | Yes    | Pass       |
 | Akali - Silent                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Akshan - Mischievous                 | unit        | Weaponmaster                            | —                    | No     | —          |
-| Albus Ferros                         | unit        | —                                       | —                    | No     | —          |
+| Albus Ferros                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Allay, Eager Admirer                 | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Alpha Strike                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Alpha Wildclaw                       | unit        | Tank                                    | —                    | No     | —          |
@@ -178,7 +178,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Astral Heron                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Atakhan                              | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Aurok General                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
-| Ava Achiever                         | unit        | —                                       | —                    | No     | —          |
+| Ava Achiever                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Azir - Ascendant                     | unit        | —                                       | —                    | No     | —          |
 | Azir - Emperor of the Sands          | legend      | —                                       | —                    | No     | —          |
 | Azir - Sovereign                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
@@ -210,7 +210,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Blastcone Fae                        | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Blazing Scorcher                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Blighted Battleaxe                   | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Blind Fury                           | spell       | Action                                  | —                    | No     | —          |
+| Blind Fury                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Blitzcrank - Impassive               | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Block                                | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Blood Money                          | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -348,7 +348,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dune Surfer                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Dunebreaker                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Dusk Rose Lab                        | battlefield | —                                       | —                    | Yes    | Pass       |
-| Eager Apprentice                     | unit        | —                                       | —                    | No     | —          |
+| Eager Apprentice                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Eager Drakehound                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Eclipse                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Eclipse Dragon                       | unit        | Accelerate                              | —                    | Yes    | Pass       |
@@ -466,7 +466,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Heimerdinger - Inventor              | unit        | —                                       | —                    | Yes    | Pass       |
 | Heisho, Shell of the World           | battlefield | —                                       | —                    | No     | —          |
 | Helm of Suppression                  | gear        | Empower                                 | —                    | Yes    | Pass       |
-| Herald of Scales                     | unit        | —                                       | —                    | No     | —          |
+| Herald of Scales                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Herald of Spring                     | unit        | Hunt                                    | —                    | Yes    | Pass       |
 | Here to Help                         | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Heroic Charge                        | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -525,7 +525,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Jinx - Demolitionist                 | unit        | Accelerate, Assault 2                   | —                    | Yes    | Pass       |
 | Jinx - Loose Cannon                  | legend      | —                                       | —                    | Yes    | Pass       |
 | Jinx - Rebel                         | unit        | —                                       | —                    | Yes    | Pass       |
-| Kadregrin the Infernal               | unit        | —                                       | —                    | No     | —          |
+| Kadregrin the Infernal               | unit        | —                                       | —                    | Yes    | Pass       |
 | Kai'Sa - Daughter of the Void        | legend      | —                                       | —                    | Yes    | Pass       |
 | Kai'Sa - Evolutionary                | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Kai'Sa - Survivor                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
@@ -674,7 +674,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ornn - Forge God                     | unit        | Deflect 2, Weaponmaster                 | —                    | No     | —          |
 | Ornn's Forge                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Otterpus                             | unit        | —                                       | —                    | Yes    | Pass       |
-| Overt Operation                      | spell       | Action                                  | —                    | No     | —          |
+| Overt Operation                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Overzealous Fan                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Pack of Wonders                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Pakaa Cub                            | unit        | Hidden                                  | —                    | Yes    | Pass       |
@@ -703,7 +703,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Poppy - Paragon                      | unit        | Deflect                                 | —                    | No     | —          |
 | Poro Herder                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Poro Snax                            | gear        | —                                       | —                    | Yes    | Pass       |
-| Portal Rescue                        | spell       | Action                                  | —                    | No     | —          |
+| Portal Rescue                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Possession                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Pouty Poro                           | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Power Nexus                          | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -814,7 +814,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Serene Ascetic                       | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Serrated Dirk                        | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Sett - Brawler                       | unit        | —                                       | —                    | Yes    | Pass       |
-| Sett - Kingpin                       | unit        | Tank                                    | —                    | No     | —          |
+| Sett - Kingpin                       | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Sett - The Boss                      | legend      | —                                       | —                    | Yes    | Pass       |
 | Shadow                               | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadow Assassin                      | unit        | —                                       | —                    | Yes    | Pass       |
