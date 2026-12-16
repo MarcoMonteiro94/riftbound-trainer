@@ -10,6 +10,7 @@ import type {
   MoveLookedStep,
   ObjectRef,
   PredictStep,
+  PutInTrashStep,
   PutOnDeckStep,
   RecycleStep,
   ReturnToHandStep,
@@ -157,6 +158,13 @@ const putOnDeckSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<PutOnDeckStep>;
 
+const putInTrashSchema = z.strictObject({
+  kind: z.literal("putInTrash"),
+  target: objectRefSchema,
+  amount: amount.optional(),
+  bind,
+}) satisfies z.ZodType<PutInTrashStep>;
+
 const revealUntilSchema = z.strictObject({
   kind: z.literal("revealUntil"),
   who: whoSchema.optional(),
@@ -180,5 +188,6 @@ export const ZONE_STEP_SCHEMAS = [
   chooseFromLookedSchema,
   moveLookedSchema,
   putOnDeckSchema,
+  putInTrashSchema,
   revealUntilSchema,
 ] as const;

@@ -871,6 +871,23 @@ import { GRIM_RESOLVE } from "./grim-resolve";
 import { TRAPPING_GROUNDS } from "./trapping-grounds";
 import { TORNADO_WARRIOR } from "./tornado-warrior";
 import { MOURNFUL_WITNESS } from "./mournful-witness";
+import { RAGING_SOUL } from "./raging-soul";
+import { KAYN_UNLEASHED } from "./kayn-unleashed";
+import { MISS_FORTUNE_CAPTAIN } from "./miss-fortune-captain";
+import { AZIR_EMPEROR_OF_THE_SANDS } from "./azir-emperor-of-the-sands";
+import { SIVIR_MERCENARY } from "./sivir-mercenary";
+import { LUCIAN_MERCILESS } from "./lucian-merciless";
+import { PREPARED_NEOPHYTE } from "./prepared-neophyte";
+import { REVNA_THE_LOREKEEPER } from "./revna-the-lorekeeper";
+import { CURTAIN_CALL } from "./curtain-call";
+import { JHIN_VIRTUOSO } from "./jhin-virtuoso";
+import { WILY_NEWTFISH } from "./wily-newtfish";
+import { SHARD_OF_UNDOING } from "./shard-of-undoing";
+import { HWEI_BROODING_PAINTER } from "./hwei-brooding-painter";
+import { FORGOTTEN_LIBRARY } from "./forgotten-library";
+import { STAR_SPRING } from "./star-spring";
+import { HUNGRY_WOLF } from "./hungry-wolf";
+import { JAYCE_BRILLIANT_INVENTOR } from "./jayce-brilliant-inventor";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1738,4 +1755,21 @@ export const CARD_SCRIPT_MODULES = [
   TRAPPING_GROUNDS,
   TORNADO_WARRIOR,
   MOURNFUL_WITNESS,
+  RAGING_SOUL,
+  KAYN_UNLEASHED,
+  MISS_FORTUNE_CAPTAIN,
+  AZIR_EMPEROR_OF_THE_SANDS,
+  SIVIR_MERCENARY,
+  LUCIAN_MERCILESS,
+  PREPARED_NEOPHYTE,
+  REVNA_THE_LOREKEEPER,
+  CURTAIN_CALL,
+  JHIN_VIRTUOSO,
+  WILY_NEWTFISH,
+  SHARD_OF_UNDOING,
+  HWEI_BROODING_PAINTER,
+  FORGOTTEN_LIBRARY,
+  STAR_SPRING,
+  HUNGRY_WOLF,
+  JAYCE_BRILLIANT_INVENTOR,
 ];

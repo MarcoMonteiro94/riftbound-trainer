@@ -178,8 +178,14 @@ export function applyTurnEvent(
   switch (event.kind) {
     case "cardPlayed": {
       const played = counters.cardPlayed[event.seat];
-      const type = info.defs[event.defId]?.type;
+      const definition = info.defs[event.defId];
+      const type = definition?.type;
       const token = info.state.cards[event.card]?.token === true;
+      for (const tag of definition?.tags ?? []) {
+        const key = `playedTag:${tag}`;
+        const bySeat = (counters.events[key] ??= { p1: 0, p2: 0 });
+        bySeat[event.seat] += 1;
+      }
       played.total += 1;
       if (token) played.token += 1;
       if (type === "unit") {
