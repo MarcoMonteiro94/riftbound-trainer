@@ -29,7 +29,9 @@ interface TokenInstruction {
     | "chosen"
     | "eventBattlefield"
     /** The origin/destination of the `unitMoved` event that triggered the effect ("there"). */
-    | { readonly eventLocation: "from" | "to" };
+    | { readonly eventLocation: "from" | "to" }
+    /** The battlefield a previous step bound ("to that battlefield"). */
+    | { readonly bound: string };
   /** Who plays the token ("they play a token"): relative to the effect's controller; default acting seat. */
   readonly actor?: PlayerExpr;
   readonly exhausted?: boolean;
@@ -84,6 +86,15 @@ function destination(
     return (
       (step.location.eventLocation === "from" ? env.frame.eventFrom : env.frame.eventTo) ?? null
     );
+  }
+  if (typeof step.location === "object" && "bound" in step.location) {
+    const value = env.evalCtx.bindings[step.location.bound];
+    if (value === undefined) {
+      throw new InternalEngineError(`"${step.location.bound}" is not bound`);
+    }
+    const candidates = typeof value === "number" || typeof value === "string" ? [] : value;
+    const battlefield = candidates.find((id) => state.battlefields.some((bf) => bf.card === id));
+    return battlefield === undefined ? null : { kind: "battlefield", id: battlefield };
   }
   if (typeof step.location === "object") return step.location;
   if (step.location !== "here") return step.location;
