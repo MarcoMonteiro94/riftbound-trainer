@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 359             | 359           |
+| unit        | 468   | 364             | 364           |
 | gear        | 107   | 92              | 92            |
-| spell       | 233   | 193             | 193           |
+| spell       | 233   | 196             | 196           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 51              | 51            |
-| legend      | 49    | 39              | 39            |
+| battlefield | 64    | 54              | 54            |
+| legend      | 49    | 40              | 40            |
 
 ## Registered steps
 
@@ -166,7 +166,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Aphelios - Exalted                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Applied Researchers                  | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Apprentice Mage                      | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
-| Apprentice Smith                     | unit        | —                                       | —                    | No     | —          |
+| Apprentice Smith                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Arachnoid Horror                     | unit        | Hunt 2                                  | —                    | No     | —          |
 | Arcane Shift                         | spell       | Action                                  | —                    | No     | —          |
 | Arena Bar                            | gear        | —                                       | —                    | Yes    | Pass       |
@@ -238,7 +238,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Caitlyn - Patrolling                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Call to Battle                       | spell       | —                                       | —                    | No     | —          |
 | Call to Glory                        | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Called Shot                          | spell       | Action, Repeat                          | —                    | No     | —          |
+| Called Shot                          | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Calm Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Cannon Barrage                       | spell       | Reaction                                | —                    | No     | —          |
 | Captain Farron                       | unit        | —                                       | —                    | Yes    | Pass       |
@@ -315,7 +315,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Desert's Call                        | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Determined Sentry                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Detonate                             | spell       | —                                       | —                    | Yes    | Pass       |
-| Diana - Lunari                       | unit        | —                                       | —                    | No     | —          |
+| Diana - Lunari                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Diana - No Longer Human              | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Diana - Scorn of the Moon            | legend      | —                                       | —                    | Yes    | Pass       |
 | Direwing                             | unit        | —                                       | —                    | Yes    | Pass       |
@@ -330,7 +330,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Doran's Blade                        | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Doran's Ring                         | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Doran's Shield                       | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Double Trouble                       | spell       | Repeat                                  | —                    | No     | —          |
+| Double Trouble                       | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Downstage Dramatics                  | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
 | Downwell                             | spell       | —                                       | —                    | Yes    | Pass       |
 | Dr. Mundo - Expert                   | unit        | —                                       | —                    | Yes    | Pass       |
@@ -508,7 +508,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Iterative Design                     | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Ivern - Friend to All                | unit        | —                                       | —                    | Yes    | Pass       |
 | Ivern - Green Father                 | legend      | —                                       | —                    | Yes    | Pass       |
-| Ivern - Nurturer                     | unit        | —                                       | —                    | No     | —          |
+| Ivern - Nurturer                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Jae Medarda                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Jagged Cutlass                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Janna - Savior                       | unit        | Reaction                                | —                    | Yes    | Pass       |
@@ -621,7 +621,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Minah Swiftfoot                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Mind Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Mindsplitter                         | unit        | —                                       | —                    | Yes    | Pass       |
-| Minefield                            | battlefield | —                                       | —                    | No     | —          |
+| Minefield                            | battlefield | —                                       | —                    | Yes    | Pass       |
 | Minotaur Reckoner                    | unit        | —                                       | —                    | No     | —          |
 | Mirror Image                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Mischievous Marai                    | unit        | Hidden                                  | —                    | Yes    | Pass       |
@@ -671,7 +671,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Onslaught                            | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Orb of Regret                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Order Rune                           | rune        | —                                       | —                    | Yes    | Pass       |
-| Ornn - Blacksmith                    | unit        | —                                       | —                    | No     | —          |
+| Ornn - Blacksmith                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Ornn - Fire Below the Mountain       | legend      | —                                       | —                    | Yes    | Pass       |
 | Ornn - Forge God                     | unit        | Deflect 2, Weaponmaster                 | —                    | No     | —          |
 | Ornn's Forge                         | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -680,7 +680,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Overzealous Fan                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Pack of Wonders                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Pakaa Cub                            | unit        | Hidden                                  | —                    | Yes    | Pass       |
-| Pakaa Protector                      | unit        | —                                       | —                    | No     | —          |
+| Pakaa Protector                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Party Favors                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Patched Porobot                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Peak Guardian                        | unit        | —                                       | —                    | Yes    | Pass       |
@@ -732,7 +732,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Raging Soul                          | unit        | —                                       | —                    | No     | —          |
 | Rally the Troops                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Rampage                              | spell       | —                                       | —                    | Yes    | Pass       |
-| Ravenbloom Conservatory              | battlefield | —                                       | —                    | No     | —          |
+| Ravenbloom Conservatory              | battlefield | —                                       | —                    | Yes    | Pass       |
 | Ravenbloom Prefect                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ravenbloom Student                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ravenborn Tome                       | gear        | —                                       | —                    | Yes    | Pass       |
@@ -747,7 +747,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Reinforce                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Rek'Sai - Breacher                   | unit        | Accelerate, Assault                     | —                    | Yes    | Pass       |
 | Rek'Sai - Swarm Queen                | unit        | —                                       | —                    | No     | —          |
-| Rek'sai - Void Burrower              | legend      | —                                       | —                    | No     | —          |
+| Rek'sai - Void Burrower              | legend      | —                                       | —                    | Yes    | Pass       |
 | Relentless Pursuit                   | spell       | Action                                  | —                    | No     | —          |
 | Rell - Magnetic                      | unit        | Tank                                    | —                    | No     | —          |
 | Reluctant Leader                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -886,7 +886,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sprite Mother                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Sprite Queen                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Square Up                            | spell       | Repeat                                  | —                    | Yes    | Pass       |
-| Stacked Deck                         | spell       | Action                                  | —                    | No     | —          |
+| Stacked Deck                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Stalking Wolf                        | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Stalwart Poro                        | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Stand United                         | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
@@ -929,7 +929,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Temptation                           | spell       | Repeat                                  | —                    | No     | —          |
 | The Academy                          | battlefield | —                                       | —                    | No     | —          |
 | The Arena's Greatest                 | battlefield | —                                       | —                    | Yes    | Pass       |
-| The Candlelit Sanctum                | battlefield | —                                       | —                    | No     | —          |
+| The Candlelit Sanctum                | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Dreaming Tree                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Grand Plaza                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Harrowing                        | spell       | —                                       | —                    | Yes    | Pass       |

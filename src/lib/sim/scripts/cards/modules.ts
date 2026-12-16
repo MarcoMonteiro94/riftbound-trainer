@@ -742,6 +742,19 @@ import { FROSTCOAT_CUB } from "./frostcoat-cub";
 import { ZAUN_PUNK } from "./zaun-punk";
 import { LEGION_QUARTERMASTER } from "./legion-quartermaster";
 
+import { STACKED_DECK } from "./stacked-deck";
+import { THE_CANDLELIT_SANCTUM } from "./the-candlelit-sanctum";
+import { REKSAI_VOID_BURROWER } from "./reksai-void-burrower";
+import { CALLED_SHOT } from "./called-shot";
+import { APPRENTICE_SMITH } from "./apprentice-smith";
+import { ORNN_BLACKSMITH } from "./ornn-blacksmith";
+import { MINEFIELD } from "./minefield";
+import { RAVENBLOOM_CONSERVATORY } from "./ravenbloom-conservatory";
+import { DOUBLE_TROUBLE } from "./double-trouble";
+import { IVERN_NURTURER } from "./ivern-nurturer";
+import { DIANA_LUNARI } from "./diana-lunari";
+import { PAKAA_PROTECTOR } from "./pakaa-protector";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BLUE_SENTINEL,
@@ -1479,4 +1492,16 @@ export const CARD_SCRIPT_MODULES = [
   COMMANDER_LEDROS,
   EZREAL_PRODIGY,
   AKSHAN_MISCHIEVOUS,
+  STACKED_DECK,
+  THE_CANDLELIT_SANCTUM,
+  REKSAI_VOID_BURROWER,
+  CALLED_SHOT,
+  APPRENTICE_SMITH,
+  ORNN_BLACKSMITH,
+  MINEFIELD,
+  RAVENBLOOM_CONSERVATORY,
+  DOUBLE_TROUBLE,
+  IVERN_NURTURER,
+  DIANA_LUNARI,
+  PAKAA_PROTECTOR,
 ];
