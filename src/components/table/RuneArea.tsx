@@ -6,6 +6,8 @@ import { DOMAINS, type ResourceRestriction } from "@/lib/sim/engine";
 import { CardImage } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
+import { Pile } from "./Pile";
+import pileStyles from "./pile.module.css";
 import styles from "./table.module.css";
 
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -36,7 +38,7 @@ function RuneFallback({ rune }: { readonly rune: RuneView }) {
   return <span className={styles.runeFallback}>{label}</span>;
 }
 
-/** Runes at the Base (ready and exhausted), the Rune Deck and the Rune Pool. */
+/** The Rune Deck pile at the outer edge, then the runes at the Base (ready and exhausted) and the Rune Pool. */
 export function RuneArea({ player }: { readonly player: PlayerView }) {
   const { runes, pool, runeDeckCard } = player;
   const interaction = useContext(RuneContext);
@@ -48,6 +50,23 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   if (pool.universal > 0) power.push(`${pool.universal} Universal`);
   return (
     <section aria-label={`${player.title}: Runes`} className={`${styles.zone} ${styles.areaRunes}`}>
+      <Pile
+        kind="rune-deck"
+        owner={player.title}
+        zone="Rune Deck"
+        count={player.runeDeckCount}
+        flipped={!player.isViewer}
+        face={
+          runeDeckCard ? (
+            <CardImage
+              src={runeDeckCard.imageUrl}
+              sizes="84px"
+              frameClassName={pileStyles.art}
+              fallback={<span className={styles.runeFallback}>R</span>}
+            />
+          ) : undefined
+        }
+      />
       <h3 className={styles.zoneLabel}>
         Runes
         <span className={styles.zoneCount}>
@@ -56,28 +75,6 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
         </span>
       </h3>
       <div className={styles.runeRow}>
-        <div
-          className={styles.runeDeck}
-          role="img"
-          aria-label={`${player.title}: Rune Deck, ${player.runeDeckCount} ${
-            player.runeDeckCount === 1 ? "card" : "cards"
-          }`}
-        >
-          {runeDeckCard ? (
-            <CardImage
-              src={runeDeckCard.imageUrl}
-              sizes="48px"
-              frameClassName={styles.runeArt}
-              fallback={<span className={styles.runeFallback}>R</span>}
-            />
-          ) : (
-            <span className={styles.runeFallback}>R</span>
-          )}
-          <span className={styles.runeDeckCount}>
-            <small>Rune Deck</small>
-            <b>{player.runeDeckCount}</b>
-          </span>
-        </div>
         {runes.length === 0 ? (
           <p className={styles.empty}>No runes</p>
         ) : (
