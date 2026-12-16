@@ -24,7 +24,8 @@ describe("DSL schemas read by the evaluator", () => {
       zone: "hand",
       mighty: true,
     });
-    expect(objectFilterSchema.safeParse({ zone: "mainDeck" }).success).toBe(false);
+    expect(objectFilterSchema.parse({ zone: "mainDeck" })).toEqual({ zone: "mainDeck" });
+    expect(objectFilterSchema.safeParse({ zone: "deck" }).success).toBe(false);
   });
 
   it("accepts `at` (the battlefields a step bound) and rejects a non-reference", () => {

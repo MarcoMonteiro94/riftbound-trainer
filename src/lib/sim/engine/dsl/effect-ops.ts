@@ -198,6 +198,17 @@ export type EffectOp =
     }
   /** How many extra cards may be hidden at the battlefield (`amount` each, 107.3.b). */
   | { readonly kind: "hideLimit"; readonly amount: number }
+  /**
+   * Changes to the cost to Hide (811.1.a, 422; 204.1.b). `ignore` makes Hide
+   * cost nothing ("You can hide cards ignoring costs this turn"); `alternative`
+   * adds a Base Cost the player may pay instead of [A] ("You may pay [1] to
+   * hide a card with [Hidden] instead of [A]").
+   */
+  | {
+      readonly kind: "hideCost";
+      readonly ignore?: true;
+      readonly alternative?: PoolCostExpr;
+    }
   /** Skip the affected player's Draw Phase (315.4, 414). */
   | { readonly kind: "skipPhase"; readonly phase: "draw" }
   /**

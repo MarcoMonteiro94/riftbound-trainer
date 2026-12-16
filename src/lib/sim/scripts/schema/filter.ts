@@ -16,6 +16,7 @@ const cardTypeSchema = z.enum([...CARD_TYPES, "ability"]);
 const boundComparisonSchema = z.strictObject({
   op: z.enum(["eq", "lt", "lte", "gt", "gte"]),
   bound: boundRefSchema,
+  offset: z.number().int().optional(),
 });
 
 const filterFields = () => ({

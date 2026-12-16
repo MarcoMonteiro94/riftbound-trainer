@@ -590,18 +590,28 @@ describe("Ancient Henge: 'Pay any amount of Energy to Add that much [A]' (204.3)
     ).toBe("cannot_pay_cost");
   });
 
-  it("'any amount of Power' is not offered: the instruction is skipped", () => {
+  it("'Pay any amount of Power' asks how much and Adds that much universal Power (204.3)", () => {
     const { state, ids } = setup([{ defId: "powerHenge", seat: "p1", zone: "base" }]);
     const funded = produce(state, (draft) => {
       draft.runePools.p1.power.fury = 2;
     });
-    const next = apply(funded, {
+    const asked = apply(funded, {
       type: "activateAbility",
       seat: "p1",
       sourceId: ids[0]!,
       abilityId: "add",
     });
-    expect(next.pendingDecision).toBeNull();
-    expect(next.runePools.p1).toMatchObject({ universal: 0, power: { fury: 2 } });
+    const decision = asked.pendingDecision!;
+    expect(decision.kind).toBe("chooseNumber");
+    expect(decision.options).toEqual([0, 1, 2]);
+    const done = apply(asked, {
+      type: "decide",
+      seat: "p1",
+      decisionId: decision.id,
+      answer: 2,
+    });
+    expect(done.pendingDecision).toBeNull();
+    expect(done.runePools.p1).toMatchObject({ universal: 2, power: { fury: 0 } });
+    expect(done.cards[ids[0]!]!.exhausted).toBe(true);
   });
 });

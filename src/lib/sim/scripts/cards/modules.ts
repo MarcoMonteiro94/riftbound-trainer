@@ -3,6 +3,11 @@ import { IVERN_GREEN_FATHER } from "./ivern-green-father";
 import { ENDLESS_RICHES } from "./endless-riches";
 import { BARON_NASHOR } from "./baron-nashor";
 import { BANDLE_TREE } from "./bandle-tree";
+import { BULLET_TIME } from "./bullet-time";
+import { GUERILLA_WARFARE } from "./guerilla-warfare";
+import { TEEMO_SWIFT_SCOUT } from "./teemo-swift-scout";
+import { BAITED_HOOK } from "./baited-hook";
+import { TEEMO_STRATEGIST } from "./teemo-strategist";
 import { ASPIRANTS_CLIMB } from "./aspirants-climb";
 import { GUTTER_PALACE } from "./gutter-palace";
 import { THE_GRAND_PLAZA } from "./the-grand-plaza";
@@ -918,6 +923,11 @@ export const CARD_SCRIPT_MODULES = [
   SCRAPHEAP,
   SEAL_OF_DISCORD,
   TEEMO_SCOUT,
+  BULLET_TIME,
+  GUERILLA_WARFARE,
+  TEEMO_SWIFT_SCOUT,
+  BAITED_HOOK,
+  TEEMO_STRATEGIST,
   THE_SYREN,
   UNDERCOVER_AGENT,
   ZAUNITE_BOUNCER,

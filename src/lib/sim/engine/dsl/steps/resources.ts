@@ -33,7 +33,7 @@ import type { Amount } from "../amount";
 import type { PlayerExpr } from "../condition";
 import { evaluateAmount, seatOfPlayer } from "../evaluate";
 import { isIllegalIntentError } from "../../errors";
-import { payCost, spendContext } from "../../runes";
+import { payCost, spendContext, usablePool } from "../../runes";
 import { recordSpent } from "../../turn-counters";
 import type { CostExpr } from "../cost";
 import type { CostPayer, StepEnv, StepHandler } from "../interpreter";
@@ -210,8 +210,15 @@ export function withPoolCosts(base: CostPayer): CostPayer {
       return base.pay(draft, nonPool(cost), payer, env);
     },
     maxAny: (state, cost, payer, env) => {
-      if (cost.payAny?.of !== "energy") return null;
-      return poolAfter(state, cost, payer, env)?.energy ?? 0;
+      const of = cost.payAny?.of;
+      if (of !== "energy" && of !== "power") return null;
+      const left = poolAfter(state, cost, payer, env);
+      if (left === null) return 0;
+      if (of === "energy") return left.energy;
+      const usable = usablePool(left, spendContext(state, { kind: "other" }));
+      return (
+        usable.universal + Object.values(usable.power).reduce((sum, amount) => sum + amount, 0)
+      );
     },
   });
 }

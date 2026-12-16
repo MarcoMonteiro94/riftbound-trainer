@@ -39,7 +39,7 @@ import { decisionKind } from "./decisions";
 import { paidCostOf } from "./decision-kinds";
 import type { IntentInput } from "./intents";
 import { hasKeyword, timingOf } from "./keywords";
-import { HIDE_COST } from "./hide";
+import { hideCostOptions } from "./hide";
 import { allEffects } from "./layers";
 import { hasRestriction } from "./restrictions";
 import { prospectiveCost } from "./play";
@@ -268,7 +268,8 @@ function priorityCandidates(
 /**
  * 811.1.a: each Hidden card of the hand and Champion Zone at each battlefield
  * the Turn Player controls with an empty Facedown Zone, with the canonical
- * payment of [A]. Only the Turn Player in an Open State may hide.
+ * payment of each affordable Hide cost (`costChoice` when there are several).
+ * Only the Turn Player in an Open State may hide.
  */
 function hideCandidates(
   state: GameState,
@@ -285,27 +286,38 @@ function hideCandidates(
         facedownLimitOf(state, defs, rules.effectProviders, bf.card, effects),
   );
   if (targets.length === 0) return [];
-  const payWith = canonicalPayment(
-    state,
-    seat,
-    HIDE_COST,
-    defs,
-    [],
-    spendContext(state, { kind: "other" }),
-  );
-  if (payWith === null) return [];
-  const pay = payWith.length > 0 ? { payWith } : {};
+  const costs = hideCostOptions(state, defs, rules.effectProviders, seat, effects);
+  const payable = costs.flatMap((cost, index) => {
+    const payWith = canonicalPayment(
+      state,
+      seat,
+      cost,
+      defs,
+      [],
+      spendContext(state, { kind: "other" }),
+    );
+    if (payWith === null) return [];
+    return [
+      {
+        ...(costs.length > 1 ? { costChoice: index } : {}),
+        ...(payWith.length > 0 ? { payWith } : {}),
+      },
+    ];
+  });
+  if (payable.length === 0) return [];
   const zones = state.players[seat];
   return [...zones.hand, ...zones.championZone]
     .filter((cardId) => hasKeyword(state, defs, cardId, "hidden", rules.effectProviders, effects))
     .flatMap((cardId) =>
-      targets.map((bf): IntentInput => ({
-        type: "hide",
-        seat,
-        cardId,
-        battlefieldId: bf.card,
-        ...pay,
-      })),
+      targets.flatMap((bf) =>
+        payable.map((option): IntentInput => ({
+          type: "hide",
+          seat,
+          cardId,
+          battlefieldId: bf.card,
+          ...option,
+        })),
+      ),
     );
 }
 
