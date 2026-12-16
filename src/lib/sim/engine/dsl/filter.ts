@@ -101,6 +101,11 @@ export interface ObjectFilter {
   readonly attacking?: boolean;
   /** 466.2.c.3: the designation in the ongoing Combat ("an attacking unit", "a defending unit"). */
   readonly role?: "attacker" | "defender";
+  /**
+   * A unit with no other friendly unit at its Location ("defends alone"):
+   * `false` requires at least one other friendly unit there.
+   */
+  readonly alone?: boolean;
   readonly keyword?: KeywordId;
   readonly might?: NumberComparison;
   /** "Less Might than the bound object" (Stare Down): compares effective Might (710). */
@@ -136,8 +141,15 @@ export interface ObjectFilter {
   readonly token?: boolean;
   /** For battlefields only (170.11). */
   readonly battlefieldStatus?: BattlefieldStatus;
+  /** For battlefields only: at least one unit is there (`false`: no units). */
+  readonly occupied?: boolean;
   /** For battlefields only: at least one unit controlled by `friendly` or `enemy` is there. */
   readonly occupiedByUnits?: "friendly" | "enemy";
+  /**
+   * For battlefields only: the source (a unit) has greater effective Might
+   * than the total Might of the units `friendly`/`enemy` controls there.
+   */
+  readonly totalMightBelowSource?: "friendly" | "enemy";
   /** Replacement only: the kind of Location a permanent enters when played ("played to a battlefield"). */
   readonly playedTo?: "base" | "battlefield";
   /** Attached to a unit (`true`) or detached (`false`), 718. */

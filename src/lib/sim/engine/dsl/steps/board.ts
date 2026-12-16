@@ -51,7 +51,7 @@ import { locateCard } from "../../zones";
 import type { Amount, BoundRef, FixedAmount } from "../amount";
 import type { PlayerExpr } from "../condition";
 import type { DelayedDuration, EffectDuration } from "../duration";
-import { evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
+import { evaluateAmount, matchesFilter, objectsMatching, seatOfPlayer } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import { boardObjects, referencedObjects, type ObjectRef } from "./status";
@@ -87,8 +87,15 @@ export interface DealStep {
  */
 export interface PreventStep {
   readonly kind: "prevent";
-  readonly target: ObjectRef;
+  /** The units to protect; absent when `all` is true (every unit). */
+  readonly target?: ObjectRef;
+  /** "Prevent all … damage this turn": one effect protecting every unit. */
+  readonly all?: true;
   readonly amount: number | "all";
+  /** Only damage whose source is a spell or an ability ("spell and ability damage"). */
+  readonly sourceType?: "spell" | "ability" | "spellOrAbility";
+  /** Only non-combat damage ("… damage this turn", never combat damage). */
+  readonly excludeCombat?: true;
   readonly duration?: DelayedDuration;
   readonly bind?: string;
 }
@@ -119,6 +126,11 @@ export interface MoveStep {
   readonly kind: "move";
   readonly units: ObjectRef;
   readonly to: MoveDestination;
+  /**
+   * With `to: "chosen"`: only the battlefields matching this filter are
+   * offered as destinations ("an occupied enemy battlefield if…").
+   */
+  readonly filter?: ObjectFilter;
   /** Who makes the Move ("they move …"): relative to the effect's controller; default acting seat. */
   readonly actor?: PlayerExpr;
   /** Bind the first moved unit's origin as a Location (for `boundLocation`). */
@@ -358,25 +370,35 @@ const prevent: StepHandler<PreventStep> = {
     if (duration === "thisTurn" && thisTurnEnded(state)) return { did: false, value: [] };
     const controller = env.frame.controller;
     const endsAfterTurn = turnWindowEnd(state, duration, controller);
-    const units = boardUnits(state, step.target, env);
-    for (const unit of units) {
+    const addPrevent = (target: CardInstanceId | undefined): void => {
       const effect: ReplacementEffect = {
-        id: `pv${state.nextInstance}`,
+        id: `pv${draft.nextInstance}`,
         kind: PREVENT_KIND,
-        timestamp: state.nextTimestamp,
+        timestamp: draft.nextTimestamp,
         sourceId: env.frame.source,
         controller,
         prevent: {
-          target: unit,
+          ...(target === undefined ? {} : { target }),
           remaining: step.amount,
           duration,
+          ...(step.sourceType === undefined ? {} : { sourceType: step.sourceType }),
+          ...(step.excludeCombat === true ? { excludeCombat: true } : {}),
           ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
         },
       };
       draft.nextInstance += 1;
       draft.nextTimestamp += 1;
       draft.replacements.push(JSON.parse(JSON.stringify(effect)));
+    };
+    if (step.all === true) {
+      addPrevent(undefined);
+      return { did: true, value: [] };
     }
+    if (step.target === undefined) {
+      throw new InternalEngineError("A prevent names a target or all units");
+    }
+    const units = boardUnits(state, step.target, env);
+    for (const unit of units) addPrevent(unit);
     return done(units);
   },
 };
@@ -441,17 +463,28 @@ function sameLocation(a: Location, b: Location): boolean {
     : b.kind === "battlefield" && a.id === b.id;
 }
 
-/** The locations `chosen` offers the controller: their Base or a battlefield. */
+/**
+ * The locations `chosen` offers the controller: their Base and every
+ * battlefield, or with `step.filter` only the battlefields matching it.
+ */
 function chosenLocations(state: GameState, step: MoveStep, env: StepEnv, actor: Seat) {
   const units = boardMovables(state, step.units, env);
   if (units.length === 0) return null;
   const baseSeat = state.cards[units[0]!]!.controller ?? actor;
+  const filter = step.filter;
+  const battlefieldMatches = (id: CardInstanceId): boolean =>
+    filter === undefined ||
+    matchesFilter(state, id, { ...filter, type: "battlefield" }, env.evalCtx);
   const candidates = [
-    { token: "base", walk: { kind: "base", seat: baseSeat } as Location },
-    ...state.battlefields.map((bf) => ({
-      token: String(bf.card),
-      walk: { kind: "battlefield", id: bf.card } as Location,
-    })),
+    ...(filter === undefined
+      ? [{ token: "base", walk: { kind: "base", seat: baseSeat } as Location }]
+      : []),
+    ...state.battlefields
+      .map((bf) => ({
+        token: String(bf.card),
+        walk: { kind: "battlefield", id: bf.card } as Location,
+      }))
+      .filter(({ walk }) => walk.kind === "battlefield" && battlefieldMatches(walk.id)),
   ].filter(({ walk }) => {
     // Do not offer a location every object is already at (a Move goes elsewhere, 447).
     return !units.every((id) => {

@@ -63,13 +63,27 @@ export const dealStepSchema = z
     }
   });
 
-export const preventStepSchema = z.strictObject({
-  kind: z.literal("prevent"),
-  target: objectRefSchema,
-  amount: z.union([z.number().int().positive(), z.literal("all")]),
-  duration: z.enum(DELAYED_DURATIONS).optional(),
-  bind,
-}) satisfies z.ZodType<StepKinds["prevent"]>;
+export const preventStepSchema = z
+  .strictObject({
+    kind: z.literal("prevent"),
+    target: objectRefSchema.optional(),
+    all: z.literal(true).optional(),
+    amount: z.union([z.number().int().positive(), z.literal("all")]),
+    sourceType: z.enum(["spell", "ability", "spellOrAbility"]).optional(),
+    excludeCombat: z.literal(true).optional(),
+    duration: z.enum(DELAYED_DURATIONS).optional(),
+    bind,
+  })
+  .check((ctx) => {
+    const step = ctx.value;
+    if ((step.target === undefined) === (step.all !== true)) {
+      ctx.issues.push({
+        code: "custom",
+        message: "a prevent names a target or all: true (not both)",
+        input: step,
+      });
+    }
+  }) satisfies z.ZodType<StepKinds["prevent"]>;
 
 const moveDestinationSchema = z.union([
   z.literal("base"),
@@ -83,14 +97,27 @@ const moveDestinationSchema = z.union([
   z.strictObject({ eventLocation: z.enum(["from", "to"]) }),
 ]);
 
-export const moveStepSchema = z.strictObject({
-  kind: z.literal("move"),
-  units: objectRefSchema,
-  to: moveDestinationSchema,
-  actor: playerExprSchema.optional(),
-  bindFrom: nameSchema.optional(),
-  bind,
-}) satisfies z.ZodType<StepKinds["move"]>;
+export const moveStepSchema = z
+  .strictObject({
+    kind: z.literal("move"),
+    units: objectRefSchema,
+    to: moveDestinationSchema,
+    filter: z.lazy(() => objectFilterSchema).optional(),
+    actor: playerExprSchema.optional(),
+    bindFrom: nameSchema.optional(),
+    bind,
+  })
+  .check((ctx) => {
+    const step = ctx.value;
+    if (step.filter !== undefined && step.to !== "chosen") {
+      ctx.issues.push({
+        code: "custom",
+        message: 'a move destination filter needs to: "chosen"',
+        path: ["filter"],
+        input: step,
+      });
+    }
+  }) satisfies z.ZodType<StepKinds["move"]>;
 
 export const gainControlStepSchema = z.strictObject({
   kind: z.literal("gainControl"),

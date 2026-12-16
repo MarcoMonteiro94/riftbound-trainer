@@ -132,6 +132,7 @@ function createReflexive(draft: Draft<GameState>, env: StepEnv, step: Step, may:
     step,
     may,
     bindings: env.evalCtx.bindings,
+    ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
     ...(env.frame.eventBattlefield === undefined
       ? {}
       : { eventBattlefield: env.frame.eventBattlefield }),

@@ -21,6 +21,7 @@ import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
 import { isOpen, locationOf } from "./query";
+import { hasRestriction } from "./restrictions";
 import {
   opponentOf,
   type CardDefinition,
@@ -364,10 +365,31 @@ export function validPlayLocations(
     if (locationChosen && !paid.includes(destination.effectId)) continue;
     found.push({ kind: "battlefield", id: destination.battlefield });
   }
+  // "Units can't be played here" (and "only to their base"): a restriction on
+  // the battlefield or on the seat removes those battlefields from a unit's
+  // legal Locations (355.2).
+  const allowed =
+    def.type === "unit"
+      ? found.filter(
+          (loc) =>
+            loc.kind !== "battlefield" ||
+            !hasRestriction(
+              state,
+              defs,
+              seat,
+              "playUnitToBattlefield",
+              providers,
+              {
+                battlefield: loc.id,
+              },
+              effects,
+            ),
+        )
+      : found;
   // Sem repetição (822.2), Base primeiro, battlefields na ordem do tabuleiro.
   const order = (loc: Location) =>
     loc.kind === "base" ? -1 : state.battlefields.findIndex((bf) => bf.card === loc.id);
   const unique: Location[] = [];
-  for (const loc of found) if (!includesLocation(unique, loc)) unique.push(loc);
+  for (const loc of allowed) if (!includesLocation(unique, loc)) unique.push(loc);
   return unique.sort((a, b) => order(a) - order(b));
 }

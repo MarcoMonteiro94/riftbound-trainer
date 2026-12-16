@@ -175,15 +175,6 @@ function priorityCandidates(
   let effects: ContinuousEffect[] | undefined;
   const active = () => (effects ??= activeEffects(state, defs, rules.effectProviders));
   const cantPlayCards = hasRestriction(state, defs, seat, "playCard", providers, {}, active());
-  const playsUnitsToBaseOnly = hasRestriction(
-    state,
-    defs,
-    seat,
-    "playUnitToBattlefield",
-    providers,
-    {},
-    active(),
-  );
   const zones = state.players[seat];
   // 811.1.b: a Hidden card in a Facedown Zone of a battlefield the seat controls is played from there.
   const facedown = state.battlefields.flatMap((bf) =>
@@ -201,6 +192,17 @@ function priorityCandidates(
         hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name }, active()))
     ) {
       continue;
+    }
+    if (facedown.includes(cardId)) {
+      const where = locateCard(state, cardId);
+      const battlefield =
+        where?.zone === "facedown" ? state.battlefields[where.battlefield]?.card : undefined;
+      if (
+        battlefield !== undefined &&
+        hasRestriction(state, defs, seat, "revealHidden", providers, { battlefield }, active())
+      ) {
+        continue;
+      }
     }
     let source: PlaySource | null = null;
     if (outside.includes(cardId)) {
@@ -242,7 +244,19 @@ function priorityCandidates(
         : ambush
     ).filter(
       (location) =>
-        !(def.type === "unit" && location.kind === "battlefield" && playsUnitsToBaseOnly),
+        !(
+          def.type === "unit" &&
+          location.kind === "battlefield" &&
+          hasRestriction(
+            state,
+            defs,
+            seat,
+            "playUnitToBattlefield",
+            providers,
+            { battlefield: location.id },
+            active(),
+          )
+        ),
     );
     const baseOnly = def.type === "gear" && locations.length === 1 && locations[0]!.kind === "base";
     if (def.type === "unit" || (def.type === "gear" && !baseOnly)) {

@@ -125,6 +125,12 @@ export type EffectOp =
        * the card's name (`RestrictionContext.cardName`).
        */
       readonly namedCard?: true;
+      /**
+       * "spells and abilities can't …": only restricts actions whose source
+       * is a spell or an ability (`RestrictionContext.sourceType`). Without it
+       * the restriction covers every source, including the rules' own Awaken.
+       */
+      readonly sourceType?: "spell" | "ability" | "spellOrAbility";
     }
   /**
    * 815.1.b: the player (`affects: { player }`) ignores [Tank] while assigning
@@ -273,15 +279,19 @@ export const RESTRICTION_ACTIONS = [
   "moveToBase",
   /** The card cannot become ready. */
   "ready",
+  /**
+   * The Hidden card cannot be revealed (played from the Facedown Zone) here
+   * ("Your opponents' [Hidden] cards can't be revealed here").
+   */
+  "revealHidden",
+  /** The unit doesn't deal combat damage: its Might is left out of its side's total. */
+  "dealCombatDamage",
   /** The player cannot Score battlefields. */
   "score",
   /** The card cannot be healed (419). */
   "heal",
   /** The card cannot be dealt damage. */
-  "dealDamage",
-  /** The unit doesn't deal combat damage (its Might is left out of the side's total). */
-  "dealCombatDamage",
-  /** The card cannot be Countered (426). */
+  "dealDamage" /** The card cannot be Countered (426). */,
   "counter",
 ] as const;
 

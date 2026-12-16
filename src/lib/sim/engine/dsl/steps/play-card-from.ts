@@ -267,7 +267,9 @@ function locationOptionList(
     if (
       def.type === "unit" &&
       location.kind === "battlefield" &&
-      hasRestriction(state, env.ctx.defs, controller, "playUnitToBattlefield", providers)
+      hasRestriction(state, env.ctx.defs, controller, "playUnitToBattlefield", providers, {
+        battlefield: location.id,
+      })
     ) {
       return false;
     }
@@ -284,7 +286,9 @@ function locationOptionList(
       const canAdd =
         def.type === "unit" &&
         here?.kind === "battlefield" &&
-        !hasRestriction(state, env.ctx.defs, controller, "playUnitToBattlefield", providers) &&
+        !hasRestriction(state, env.ctx.defs, controller, "playUnitToBattlefield", providers, {
+          battlefield: here.id,
+        }) &&
         !allowed.some((loc) => sameLocation(loc, here));
       locations = canAdd ? [...allowed, here] : allowed;
     } else {

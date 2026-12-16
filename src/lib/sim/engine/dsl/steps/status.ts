@@ -608,6 +608,7 @@ function exhaustOrReady(exhausted: boolean): StepHandler<ExhaustStep | ReadyStep
               id,
               "ready",
               env.ctx.rules.effectProviders,
+              env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType },
             )),
       );
       for (const id of changed) {

@@ -23,10 +23,12 @@ import { locateCard } from "./zones";
 export type RestrictionSubject = CardInstanceId | Seat;
 
 export interface RestrictionContext {
-  /** The battlefield a Score or combat assignment concerns ("at: here"). */
+  /** The battlefield a Score, a play or a Move destination concerns ("at: here"). */
   readonly battlefield?: CardInstanceId;
   /** The card a play restriction concerns ("spells with the named name"). */
   readonly cardName?: string;
+  /** What is performing the restricted action, when the restriction names a source kind. */
+  readonly sourceType?: "spell" | "ability";
 }
 
 function isAtBattlefield(
@@ -70,7 +72,11 @@ export function hasRestriction(
           isAtBattlefield(state, effect.sourceId, context.battlefield))) &&
       (effect.op.namedCard !== true ||
         (context.cardName !== undefined &&
-          state.cards[effect.sourceId]?.namedCard === context.cardName)),
+          state.cards[effect.sourceId]?.namedCard === context.cardName)) &&
+      (effect.op.sourceType === undefined ||
+        (context.sourceType !== undefined &&
+          (effect.op.sourceType === "spellOrAbility" ||
+            effect.op.sourceType === context.sourceType))),
   );
 }
 

@@ -835,6 +835,15 @@ import { WALKING_ROOST } from "./walking-roost";
 import { CALL_TO_BATTLE } from "./call-to-battle";
 import { FLURRY_OF_FEATHERS } from "./flurry-of-feathers";
 import { CRUMBLING_SANDS } from "./crumbling-sands";
+import { MASTER_YI_WUJU_BLADESMAN } from "./master-yi-wuju-bladesman";
+import { MASK_OF_FORESIGHT } from "./mask-of-foresight";
+import { NOXUS_SABOTEUR } from "./noxus-saboteur";
+import { UNYIELDING_SPIRIT } from "./unyielding-spirit";
+import { MAGESEEKER_WARDEN } from "./mageseeker-warden";
+import { EZREAL_DASHING } from "./ezreal-dashing";
+import { FORGOTTEN_MONUMENT } from "./forgotten-monument";
+import { ROCKFALL_PATH } from "./rockfall-path";
+import { MADULI_THE_GATEKEEPER } from "./maduli-the-gatekeeper";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1666,4 +1675,13 @@ export const CARD_SCRIPT_MODULES = [
   CALL_TO_BATTLE,
   FLURRY_OF_FEATHERS,
   CRUMBLING_SANDS,
+  MASTER_YI_WUJU_BLADESMAN,
+  MASK_OF_FORESIGHT,
+  NOXUS_SABOTEUR,
+  UNYIELDING_SPIRIT,
+  MAGESEEKER_WARDEN,
+  EZREAL_DASHING,
+  FORGOTTEN_MONUMENT,
+  ROCKFALL_PATH,
+  MADULI_THE_GATEKEEPER,
 ];

@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 409             | 409           |
-| gear        | 107   | 98              | 98            |
-| spell       | 233   | 220             | 220           |
+| unit        | 468   | 413             | 413           |
+| gear        | 107   | 99              | 99            |
+| spell       | 233   | 221             | 221           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 57              | 57            |
-| legend      | 49    | 43              | 43            |
+| battlefield | 64    | 59              | 59            |
+| legend      | 49    | 44              | 44            |
 
 ## Registered steps
 
@@ -377,7 +377,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Existential Dread                    | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Experimental Hexplate                | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Eye of the Herald                    | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Ezreal - Dashing                     | unit        | —                                       | —                    | No     | —          |
+| Ezreal - Dashing                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Ezreal - Prodigal Explorer           | legend      | —                                       | —                    | Yes    | Pass       |
 | Ezreal - Prodigy                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Facebreaker                          | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
@@ -413,7 +413,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Forge of the Future                  | gear        | —                                       | —                    | Yes    | Pass       |
 | Forgefire Cape                       | gear        | Unique, Equip                           | —                    | Yes    | Pass       |
 | Forgotten Library                    | battlefield | —                                       | —                    | No     | —          |
-| Forgotten Monument                   | battlefield | —                                       | —                    | No     | —          |
+| Forgotten Monument                   | battlefield | —                                       | —                    | Yes    | Pass       |
 | Forgotten Relic                      | gear        | —                                       | —                    | No     | —          |
 | Forgotten Signpost                   | gear        | —                                       | —                    | Yes    | Pass       |
 | Forsaken Baccai                      | unit        | —                                       | —                    | Yes    | Pass       |
@@ -597,22 +597,22 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lux - Lady of Luminosity             | legend      | —                                       | —                    | Yes    | Pass       |
 | Machine Evangel                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Maddened Marauder                    | unit        | Tank                                    | —                    | Yes    | Pass       |
-| Maduli the Gatekeeper                | unit        | —                                       | —                    | No     | —          |
+| Maduli the Gatekeeper                | unit        | —                                       | —                    | Yes    | Pass       |
 | Mageseeker Investigator              | unit        | —                                       | —                    | Yes    | Pass       |
-| Mageseeker Warden                    | unit        | —                                       | —                    | No     | —          |
+| Mageseeker Warden                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Magma Wurm                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Malzahar - Fanatic                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Marai Spire                          | battlefield | —                                       | —                    | Yes    | Pass       |
 | Marching Orders                      | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Masa, Crashing Thunder               | unit        | —                                       | —                    | Yes    | Pass       |
 | Mask Mother                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Mask of Foresight                    | gear        | —                                       | —                    | No     | —          |
+| Mask of Foresight                    | gear        | —                                       | —                    | Yes    | Pass       |
 | Master Bingwen                       | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Master Yi - Honed                    | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Master Yi - Meditative               | unit        | —                                       | —                    | Yes    | Pass       |
 | Master Yi - Tempered                 | unit        | Hunt 2, Level 6                         | —                    | Yes    | Pass       |
 | Master Yi - Unstoppable              | unit        | Level 3, Level 6, Level 11, Level 16    | —                    | Yes    | Pass       |
-| Master Yi - Wuju Bladesman           | legend      | —                                       | —                    | No     | —          |
+| Master Yi - Wuju Bladesman           | legend      | —                                       | —                    | Yes    | Pass       |
 | Master Yi - Wuju Master              | legend      | Level 6, Level 11                       | —                    | Yes    | Pass       |
 | Meditation                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Mega-Mech                            | unit        | —                                       | —                    | No     | —          |
@@ -665,7 +665,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Noxian Emissary                      | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Noxian Guillotine                    | spell       | Action, Legion                          | —                    | Yes    | Pass       |
 | Noxus Hopeful                        | unit        | Legion                                  | —                    | Yes    | Pass       |
-| Noxus Saboteur                       | unit        | —                                       | —                    | No     | —          |
+| Noxus Saboteur                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Oasis Raider                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Obelisk of Power                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Ocean Drake                          | unit        | —                                       | —                    | Yes    | Pass       |
@@ -780,7 +780,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Risen Altar                          | battlefield | Empower                                 | —                    | Yes    | Pass       |
 | Riven - Shattered                    | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Rocket Barrage                       | spell       | Repeat                                  | —                    | Yes    | Pass       |
-| Rockfall Path                        | battlefield | —                                       | —                    | No     | —          |
+| Rockfall Path                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Royal Entourage                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Royal Guard                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Ruin Runner                          | unit        | —                                       | —                    | Yes    | Pass       |
@@ -982,7 +982,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Undying Loyalty                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Unlicensed Armory                    | gear        | —                                       | —                    | No     | —          |
 | Unsung Hero                          | unit        | Deathknell                              | —                    | Yes    | Pass       |
-| Unyielding Spirit                    | spell       | Reaction                                | —                    | No     | —          |
+| Unyielding Spirit                    | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Up from the Deep                     | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Upstage Comedy                       | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Valley of Idols                      | battlefield | —                                       | —                    | Yes    | Pass       |
