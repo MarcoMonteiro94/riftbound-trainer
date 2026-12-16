@@ -2486,3 +2486,82 @@
   border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
   background: color-mix(in srgb, var(--color-bg-deep) 40%, transparent);
 }
+
+/* #533: a choice of objects is made on the table. Every candidate (card, rune,
+   battlefield) is a toggle with the target cyan, the rest dims to 0.45 as in
+   target mode, and a chosen one keeps the gold ring until the decision closes.
+   One ring per object: the button draws it, never the card inside too. */
+.table button[data-pick] > .card[data-target="target"]:not(.exhausted) {
+  outline: none;
+  box-shadow: none;
+}
+.rune[data-target="illegal"] {
+  opacity: 0.45;
+}
+.runeButton[data-pick] {
+  outline: none;
+}
+.runeButton[data-pick] > .rune {
+  outline: 2px solid var(--color-target);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+.runeButton[data-pick="chosen"] > .rune {
+  outline-color: var(--color-primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--color-primary-soft);
+}
+.runeButton[data-pick]:disabled > .rune {
+  outline: none;
+  box-shadow: none;
+  opacity: 0.55;
+}
+.runeButton[data-pick]:focus-visible > .rune {
+  outline-color: var(--color-focus);
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .runeButton[data-pick="eligible"]:not(:disabled):hover > .rune {
+    outline-color: color-mix(in srgb, var(--color-target) 80%, var(--color-text));
+  }
+}
+.bfPick {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  padding: 0;
+  border: 2px solid var(--color-target);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-target) 8%, transparent);
+  color: var(--color-target);
+  cursor: pointer;
+}
+.bfPick span {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-1);
+  padding: 1px var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.bfPick[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+.bfPick:disabled {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+}
+.bfPick:disabled span {
+  display: none;
+}
+.bfPick:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

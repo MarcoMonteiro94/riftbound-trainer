@@ -49,6 +49,9 @@ test("chooseObjects: the panel list chooses too (keyboard and screen readers)", 
   page,
 }) => {
   await page.goto("/practice?scenario=decision-choose-objects");
+  // On a phone the list folds behind "List" so the sheet stays a bar (#533).
+  const toggle = decision(page).getByRole("button", { name: "List", exact: true });
+  if (await toggle.isVisible()) await toggle.click();
   const list = decision(page).getByRole("list").getByRole("button");
   await expect(list).toHaveCount(4);
   await list.nth(2).click();

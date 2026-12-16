@@ -9,7 +9,7 @@
  * (`MatchController.check`): o confirmar só habilita quando ele aceita.
  */
 
-import { useState, type ComponentType, type CSSProperties } from "react";
+import { useId, useState, type ComponentType, type CSSProperties } from "react";
 import {
   ASSIGN_COMBAT_DAMAGE,
   type CardDefinitionMap,
@@ -362,11 +362,16 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   // in a row, in the sheet that drops from the top.
   const offBoard = offBoardOptions(view, decision);
   const lead = offBoard ? peekLead(view, defs, decision, bounds, seat) : objectsInstruction(bounds);
+  // #533: on a phone the table is where the objects are chosen; the list folds
+  // behind a toggle so the sheet stays a bar under the table.
+  const [listOpen, setListOpen] = useState(false);
+  const listId = useId();
   return (
     <form
       className={styles.panel}
       aria-label="Choose objects"
       data-off-board={offBoard ? "true" : undefined}
+      data-on-table={offBoard ? undefined : "true"}
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) send([...selected]);
@@ -375,7 +380,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
       <div className={offBoard ? styles.peekBar : styles.panel}>
         <p className={styles.lead}>{lead}</p>
         {offBoard ? null : (
-          <p className={styles.muted} data-objects-hint="">
+          <p className={`${styles.muted} ${styles.tableHint}`} data-objects-hint="">
             Tap them on the table or in the list.
           </p>
         )}
@@ -391,8 +396,10 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
         ) : null}
       </div>
       <ul
+        id={listId}
         className={offBoard ? styles.peekCards : styles.options}
         aria-label={offBoard ? "Looked cards" : undefined}
+        data-folded={offBoard || listOpen ? undefined : "true"}
         style={offBoard ? ({ "--peek-count": options.length } as CSSProperties) : undefined}
       >
         {options.map((id) => {
@@ -421,12 +428,27 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
       </ul>
       {offBoard ? null : (
         <>
-          <p className={styles.muted} role="status" data-testid="objects-counter">
+          <p
+            className={`${styles.muted} ${styles.objectsCount}`}
+            role="status"
+            data-testid="objects-counter"
+          >
             {objectsCounter(selected.length, bounds)}
           </p>
-          <button type="submit" className={styles.primary} disabled={!ready}>
-            Confirm
-          </button>
+          <div className={styles.objectsActions}>
+            <button
+              type="button"
+              className={`${styles.secondary} ${styles.listToggle}`}
+              aria-expanded={listOpen}
+              aria-controls={listId}
+              onClick={() => setListOpen((open) => !open)}
+            >
+              {listOpen ? "Hide list" : "List"}
+            </button>
+            <button type="submit" className={styles.primary} disabled={!ready}>
+              Confirm
+            </button>
+          </div>
         </>
       )}
       <ErrorLine error={error} />

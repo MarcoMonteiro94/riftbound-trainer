@@ -6,6 +6,7 @@ import { RuneArea } from "./RuneArea";
 import { PlayFromZones } from "./PlayFromZones";
 import { Zone } from "./Zone";
 import { UnplayableSummary } from "./play-interaction";
+import { PickCard } from "./pick-interaction";
 import styles from "./table.module.css";
 
 /** Main Deck, Trash and (when it holds cards) Banishment: card piles with a count chip. */
@@ -133,7 +134,11 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
               empty={player.legend === null}
               className={`${styles.areaLegend} ${styles.cornerZone}`}
             >
-              {player.legend ? <Card card={player.legend} /> : null}
+              {player.legend ? (
+                <PickCard card={player.legend} otherwise={<Card card={player.legend} />}>
+                  <Card card={player.legend} />
+                </PickCard>
+              ) : null}
             </Zone>
             <Zone
               label="Champion Zone"

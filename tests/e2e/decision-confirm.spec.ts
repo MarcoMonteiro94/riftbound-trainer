@@ -89,6 +89,9 @@ for (const viewport of VIEWPORTS) {
           }
           await page.waitForTimeout(100);
         }
+        // On a phone the list folds behind "List" (#533); open it to choose there.
+        const listToggle = decision(page).getByRole("button", { name: "List", exact: true });
+        if (await listToggle.isVisible()) await listToggle.click();
         const options = decision(page).locator("form > ul button");
         expect(await options.count(), label).toBeGreaterThanOrEqual(4);
 
