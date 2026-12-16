@@ -72,6 +72,8 @@ export type DynamicAmount =
   | { readonly empowerTimesOf: ObjectValueRef }
   /** How many times an object has dealt damage this turn (its source or a bound object). */
   | { readonly dealtDamageThisTurn: ObjectValueRef }
+  /** Sum of the base Might bonuses of the cards attached to the source or a bound object (137, 718.4). */
+  | { readonly attachmentMightOf: ObjectValueRef }
   /** Seats bound by an `eachPlayer` step, optionally only `you` or the `opponent`. */
   | { readonly countOfSeats: BoundRef; readonly whose?: "you" | "opponent" };
 
@@ -93,6 +95,7 @@ const DYNAMIC_AMOUNT_KEYS = [
   "multiply",
   "empowerTimesOf",
   "dealtDamageThisTurn",
+  "attachmentMightOf",
   "countOfSeats",
 ] as const;
 

@@ -224,6 +224,7 @@ const AMOUNT_MARKERS = [
   "excessDamage",
   "empowerTimesOf",
   "dealtDamageThisTurn",
+  "attachmentMightOf",
   "countOfSeats",
 ] as const;
 
@@ -265,6 +266,16 @@ function collectSnapshotExpressions(value: unknown, out: unknown[], seen: Set<un
   const costVsBound = record.costVsBound as BoundComparison | undefined;
   if (costVsBound !== undefined && typeof costVsBound === "object") {
     out.push({ costOf: costVsBound.bound });
+  }
+  if (
+    typeof record.costAtMostMightOf === "string" ||
+    typeof record.costAtMostMightOf === "object"
+  ) {
+    out.push({ mightOf: record.costAtMostMightOf });
+  }
+  const costVsMight = record.costVsMight as { of?: ObjectValueRef } | undefined;
+  if (costVsMight !== undefined && typeof costVsMight === "object") {
+    out.push({ mightOf: costVsMight.of ?? "self" });
   }
   if (record.kind === "attributeCompare") {
     for (const side of [record.left, record.right]) {
@@ -536,6 +547,9 @@ function abilityMatches(
     filter.role !== undefined ||
     filter.alone !== undefined ||
     filter.totalMightBelowSource !== undefined ||
+    filter.notAtEventLocation !== undefined ||
+    filter.costAtMostMightOf !== undefined ||
+    filter.costVsMight !== undefined ||
     filter.conqueredThisTurn !== undefined ||
     filter.playedFromHand !== undefined ||
     filter.playedFrom !== undefined ||
@@ -721,6 +735,25 @@ export function matchesFilter(
             (to !== undefined && sameLocation(at, to));
     if (!matches) return false;
   }
+  if (filter.notAtEventLocation !== undefined) {
+    const matchesLocation = (loc: Location | undefined): boolean => {
+      if (loc === undefined) return false;
+      if (where?.zone === "battlefieldCard") {
+        const card = state.battlefields[where.battlefield]?.card;
+        return loc.kind === "battlefield" && loc.id === card;
+      }
+      const at = locationOf(state, objectId);
+      return at !== null && sameLocation(at, loc);
+    };
+    const { eventFrom: from, eventTo: to } = ctx;
+    const matches =
+      filter.notAtEventLocation === "from"
+        ? matchesLocation(from)
+        : filter.notAtEventLocation === "to"
+          ? matchesLocation(to)
+          : matchesLocation(from) || matchesLocation(to);
+    if (matches) return false;
+  }
 
   if (filter.at !== undefined) {
     const at =
@@ -901,6 +934,8 @@ export function matchesFilter(
   if (
     filter.cost !== undefined ||
     filter.costVsBound !== undefined ||
+    filter.costAtMostMightOf !== undefined ||
+    filter.costVsMight !== undefined ||
     filter.powerCost !== undefined ||
     filter.costAtMostBound !== undefined ||
     filter.powerCostAtMostBound !== undefined ||
@@ -915,6 +950,15 @@ export function matchesFilter(
       const boundEnergy = evaluateAmount(state, { costOf: filter.costVsBound.bound }, ctx);
       const value = boundEnergy + (filter.costVsBound.offset ?? 0);
       if (!compare(cost.energy, { op: filter.costVsBound.op, value })) return false;
+    }
+    if (filter.costAtMostMightOf !== undefined) {
+      const might = evaluateAmount(state, { mightOf: filter.costAtMostMightOf }, ctx);
+      if (cost.energy > might) return false;
+    }
+    if (filter.costVsMight !== undefined) {
+      const might = evaluateAmount(state, { mightOf: filter.costVsMight.of ?? "self" }, ctx);
+      const value = might + (filter.costVsMight.offset ?? 0);
+      if (!compare(cost.energy, { op: filter.costVsMight.op, value })) return false;
     }
     if (filter.costAtMostBound !== undefined) {
       const limit = boundCost(state, ctx, filter.costAtMostBound, "energy");
@@ -1560,6 +1604,20 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
     const id = refObjectId(ctx, amount.dealtDamageThisTurn);
     if (id === null) return 0;
     return state.turnCounters.damageDealtBySource[id] ?? 0;
+  }
+  if ("attachmentMightOf" in amount) {
+    const id = refObjectId(ctx, amount.attachmentMightOf);
+    if (id === null) return 0;
+    const card = instanceOf(state, id);
+    if (card === undefined) return 0;
+    let total = 0;
+    for (const attachmentId of card.attachments ?? []) {
+      const attachment = instanceOf(state, attachmentId);
+      if (attachment === undefined || attachment.attachedTo !== id) continue;
+      const def = defOf(ctx, attachment);
+      total += def.mightBonus ?? 0;
+    }
+    return total;
   }
   if ("countOfSeats" in amount) {
     const value = bound(ctx, amount.countOfSeats);

@@ -882,7 +882,18 @@ const buffBonus: StepHandler<BuffBonusStep> = {
 const grantKeyword: StepHandler<GrantKeywordStep> = {
   run: (draft, step, env) => {
     const duration = checkedDuration(step.duration ?? "permanent");
-    const targets = boardObjects(draft as GameState, step.target, env);
+    const targets = referencedObjects(draft as GameState, step.target, env).filter((id) => {
+      const where = locateCard(draft as GameState, id);
+      if (where === null) return false;
+      // Hidden zones stay private: a granted keyword is only meaningful for
+      // public cards (board, Chain, Trash, Banishment).
+      return (
+        where.zone !== "hand" &&
+        where.zone !== "mainDeck" &&
+        where.zone !== "runeDeck" &&
+        where.zone !== "facedown"
+      );
+    });
     if (targets.length === 0) return { did: false, value: [] };
     if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     const sourceId = sourceOf(env, "grantKeyword");

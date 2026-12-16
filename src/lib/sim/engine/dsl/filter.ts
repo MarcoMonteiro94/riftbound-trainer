@@ -5,7 +5,13 @@
  */
 
 import type { CardType, Domain, PlayOrigin } from "../types";
-import type { BoundComparison, BoundRef, NumberComparison } from "./amount";
+import type {
+  BoundComparison,
+  BoundRef,
+  ComparisonOp,
+  NumberComparison,
+  ObjectValueRef,
+} from "./amount";
 import type { Whose } from "./condition";
 import type { KeywordId } from "./keyword";
 
@@ -72,6 +78,12 @@ export interface ObjectFilter {
    */
   readonly atEventLocation?: "from" | "to" | "either";
   /**
+   * Not at the origin/destination Location of the triggering `unitMoved` event
+   * ("to a different battlefield"). A battlefield card matches when it is the
+   * event Location itself; other objects by their Location.
+   */
+  readonly notAtEventLocation?: "from" | "to" | "either";
+  /**
    * At the same Location (Base or battlefield) as an object a previous step
    * bound ("up to three units at the same location").
    */
@@ -124,6 +136,14 @@ export interface ObjectFilter {
   readonly costAtMostBound?: BoundRef;
   /** "costs less/more Energy than the bound object" (printed Energy cost, 206). */
   readonly costVsBound?: BoundComparison;
+  /** "costs no more Energy than the Might of the source or a bound object" (Noxian Demolitionist). */
+  readonly costAtMostMightOf?: ObjectValueRef;
+  /** "costs less/more Energy than the Might of the source or a bound object". */
+  readonly costVsMight?: {
+    readonly op: ComparisonOp;
+    readonly of?: ObjectValueRef;
+    readonly offset?: number;
+  };
   /** "costs no more Power than the object `bound`" (its printed Power count). */
   readonly powerCostAtMostBound?: BoundRef;
   /** "Energy cost less than the controller's points" (or the given player's). */

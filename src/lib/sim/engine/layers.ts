@@ -440,6 +440,8 @@ export function expireThisCombatEffects(draft: Draft<GameState>, events?: GameEv
  * Remove the stored effects whose target is no longer on the board: it left
  * and became a new object (124), which the effect does not follow. A
  * `whileSourceOnBoard` effect also goes when its source left the board.
+ * A granted keyword on a card that is still in the game off the board (a
+ * spell in the Trash given [Flow] this turn) stays until its duration ends.
  * Returns whether any went.
  */
 export function removeEffectsOffBoard(
@@ -451,7 +453,9 @@ export function removeEffectsOffBoard(
   const state = draft as GameState;
   const kept = draft.effects.filter(
     (effect) =>
-      (isSeat(effect.target) || onBoard(effect.target as CardInstanceId)) &&
+      (isSeat(effect.target) ||
+        onBoard(effect.target as CardInstanceId) ||
+        (effect.op.kind === "grantKeyword" && Object.hasOwn(state.cards, effect.target))) &&
       (effect.duration !== "whileSourceOnBoard" || sourceOnBoard(state, effect.sourceId)) &&
       attachedEffectAlive(state, effect) &&
       (effect.onlyFor === undefined ||
