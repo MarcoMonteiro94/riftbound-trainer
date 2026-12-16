@@ -149,16 +149,20 @@ it("shows a rejected engine play without mutating the state", () => {
   expect(container.querySelector('[data-testid="play-action"]')).toBeNull();
 });
 
-it("keeps the prompt and its actions in the fixed action bar and cancels with Escape", () => {
+it("turns the prompt into one Play button by the card and cancels with Escape", () => {
   render();
   click("Select a-unit-2");
   const bar = container.querySelector('[data-testid="play-action"]');
   expect(bar).not.toBeNull();
-  expect(bar?.querySelector('[role="status"]')?.textContent).toBe(
-    "a-unit-2: choose a highlighted location to play.",
-  );
-  expect(bar?.textContent).toContain("Choose runes");
-  expect(bar?.textContent).toContain("Cancel");
+  expect(bar?.querySelector('[role="status"]')?.textContent).toBe("Play a-unit-2?");
+  // One main action (#536): Play, Choose runes only when there is a choice, and ✕; View
+  // card is for the keyboard (CSS hides it on touch).
+  expect([...bar!.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+    "View card",
+    "Choose runes",
+    "Confirm play",
+    "Cancel",
+  ]);
   act(() => {
     bar!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
@@ -233,9 +237,7 @@ describe("Chosen Champion in the Champion Zone", () => {
     expect(championButton().disabled).toBe(false);
     act(() => championButton().click());
     expect(championButton().getAttribute("aria-pressed")).toBe("true");
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(
-      "b-champion: choose a highlighted location to play.",
-    );
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Play b-champion?");
     click("Play here: Your Base");
     const state = c.getState();
     expect(state.players.p2.championZone).toHaveLength(0);
@@ -272,7 +274,7 @@ describe("Chosen Champion in the Champion Zone", () => {
     expect(championButton().getAttribute("aria-disabled")).toBe("true");
     expect(championButton().disabled).toBe(false);
     expect(championButton().title).toBe("Insufficient runes");
-    expect(championZone().querySelector("p")?.textContent).toBe("Can't play: Insufficient runes");
+    expect(championZone().querySelector("p")).toBeNull();
     act(() => championButton().click());
     expect(c.getState()).toBe(before);
   });
@@ -412,14 +414,12 @@ describe("playing from the Trash (#233)", () => {
     expect(after.players.p2.banishment.map((id) => after.cards[id]!.defId)).toEqual(["a-flow"]);
   });
 
-  it("supports choosing the runes and cancelling", () => {
+  it("offers no rune choice when only one rune can pay, and cancels", () => {
     const c = render(createScenarioController("flow-from-trash"));
     const before = c.getState();
     act(() => trashButton()!.click());
-    click("Choose runes");
-    expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      "the chosen runes cover the cost",
-    );
+    // One ready rune for a Flow cost of [1]: nothing to choose (#536).
+    expect(container.querySelector('button[aria-label="Choose runes"]')).toBeNull();
     click("Cancel");
     expect(container.querySelector('[role="status"]')).toBeNull();
     expect(c.getState()).toBe(before);

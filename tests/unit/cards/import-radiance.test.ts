@@ -346,11 +346,11 @@ describe("catalog.json with Radiance (issue #463)", () => {
     expect(rune.prints.some((p) => p.riftbound_id === "rad-r01a")).toBe(true);
   });
 
-  it("marks the new RAD cards as having no rules script", () => {
+  it("marks the scripted RAD Fury cards as having a rules script (#553)", () => {
     for (const name of ["Ziggs - Short-Fused", "Bilgewater Tracker", "Amateur Demolitionist"]) {
       const rad = findCatalogCard(name)!;
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(rad), name).toBe(false);
+      expect(hasRulesScript(name), name).toBe(true);
+      expect(cardRulesSupport(rad), name).toBe(true);
     }
     // The Basic Runes keep their existing script even with the RAD print.
     expect(cardRulesSupport(findCatalogCard("Fury Rune")!)).toBe(true);
@@ -360,7 +360,7 @@ describe("catalog.json with Radiance (issue #463)", () => {
     const report = (
       await readFile(path.resolve(process.cwd(), "docs/dsl-coverage.md"), "utf8")
     ).replace(/ +/g, " ");
-    expect(report).toMatch(/\| Bilgewater Tracker \| unit \| — \| — \| No \| — \|/);
-    expect(report).toMatch(/\| Ziggs - Short-Fused \| unit \| .*\| No \| — \|/);
+    expect(report).toMatch(/\| Bilgewater Tracker \| unit \| — \| — \| Yes \| Pass \|/);
+    expect(report).toMatch(/\| Ziggs - Short-Fused \| unit \| .*\| Yes \| Pass \|/);
   });
 });

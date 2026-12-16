@@ -359,6 +359,13 @@ export function validateScript(script: CardScript): ScriptIssue[] {
     if (cost.bind !== undefined) playBindings.add(cost.bind);
     if (cost.cost.payAny !== undefined) playBindings.add(cost.cost.payAny.bind);
   });
+  // 832.1.c.1: a [Show Off] binds the objects it showed as `showedOff` (and
+  // `showedOff2`, ...) for the card's effect and its Play Effects.
+  script.keywords?.forEach((keyword, i) => {
+    if (keyword.id !== "showOff") return;
+    const index = script.keywords!.slice(0, i).filter((k) => k.id === "showOff").length;
+    playBindings.add(index === 0 ? "showedOff" : `showedOff${index + 1}`);
+  });
   script.abilities.forEach((ability, i) => {
     const playEffect =
       ability.kind === "triggered" &&

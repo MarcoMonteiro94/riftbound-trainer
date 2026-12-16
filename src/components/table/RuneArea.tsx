@@ -161,6 +161,7 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
             className={styles.runes}
             data-laid={layout ? "true" : undefined}
             data-step={layout?.step ?? undefined}
+            style={{ "--rune-count": runes.length } as CSSProperties}
           >
             {runes.map((rune, index) => (
               <li

@@ -183,6 +183,35 @@ test.describe("board decisions and setup overlays (#474)", () => {
     }
   });
 
+  test("#574: the top sheet's buttons are never under the side panel and Confirm clicks", async ({
+    page,
+  }) => {
+    for (const viewport of [...VIEWPORTS, { width: 2560, height: 600 }]) {
+      const label = `${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      await page.goto("/practice?scenario=decision-look-top");
+      const sheet = page.getByTestId("decision");
+      await expect(sheet).toHaveAttribute("data-layout", "top");
+      await sheet.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)));
+      const buttons = sheet.getByRole("button");
+      for (let index = 0; index < (await buttons.count()); index++) {
+        const button = buttons.nth(index);
+        const box = (await button.boundingBox())!;
+        const onTop = await button.evaluate(
+          (node, point) => {
+            const hit = document.elementFromPoint(point.x, point.y);
+            return hit === node || node.contains(hit);
+          },
+          { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+        );
+        expect(onTop, `${label}: button ${index} is what a click reaches`).toBe(true);
+      }
+      await sheet.getByRole("list", { name: "Looked cards" }).getByRole("button").first().click();
+      await sheet.getByRole("button", { name: "Confirm" }).click();
+      await expect(sheet).not.toHaveAttribute("data-layout", "top");
+    }
+  });
+
   test("a Showdown offers Pass Focus once, beside the battlefield on desktop and in a strip on phones", async ({
     page,
   }) => {
