@@ -1981,10 +1981,6 @@
     width: min(30vw, calc(var(--placed-card-width) * 3.4));
   }
 
-  .handOpponent {
-    display: none;
-  }
-
   .cornerZone .cardName,
   .cornerZone .cardKeywords,
   .cornerZone .cardTop,
@@ -2331,5 +2327,62 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+/* ---------- opponent hand count and landscape strip (#500) ---------- */
+/* A dark chip over the bottom edge of the card backs, the side facing the table,
+   so the count reads in every viewport (rule 24). */
+.handCount {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  z-index: 2;
+  min-width: 20px;
+  padding: 2px 5px;
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-hover);
+  background: color-mix(in srgb, var(--color-bg-deep) 90%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Short layouts (1280x720, landscape phone) show only a strip of the hand, which
+   the centred target toast can cover: the chip moves just left of the card backs.
+   The backs only overlap past 5.5 cards, so that is the fan's widest spread. */
+@media (min-width: 900px) and (max-height: 760px), (max-height: 500px) and (min-width: 640px) {
+  .handCount {
+    left: calc(50% - min(var(--hand-n, 1), 5.5) * var(--thand-w) / 2 - 4px);
+    transform: translateX(-100%);
+  }
+}
+
+/* Landscape phone: the hand bleeds past the top edge and shows its lower 40%,
+   a strip of its own above the opponent's row (spec §3.5, rule 24). */
+@media (max-height: 500px) and (min-width: 640px) {
+  .playerOpponent .handZone {
+    justify-content: flex-end;
+    height: calc(var(--thand-h) * 0.4);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* Labels leave the layout here; the hand's stays for screen readers (clipped). */
+  .handZone .zoneLabel {
+    display: block;
+  }
+
+  .handCount {
+    bottom: 1px;
+    padding: 1px 4px;
+    font-size: 10px;
   }
 }
