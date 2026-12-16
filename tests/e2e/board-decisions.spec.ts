@@ -133,8 +133,12 @@ test.describe("board decisions and setup overlays (#474)", () => {
         } else {
           expect(centred || atEdge, `${label}: next to the battlefields`).toBe(true);
         }
-        // Never under the header: its title and Setup stay readable (review, 844x390).
-        expect(box.y, `${label}: below the header`).toBeGreaterThanOrEqual(top - 1);
+        // Never under the header: its title and Setup stay readable (review, 844x390). Since
+        // #503 the desktop header lives in the side rail, so only a sheet across it counts.
+        const acrossHeader = box.x < header.x + header.width && box.x + box.width > header.x;
+        if (acrossHeader) {
+          expect(box.y, `${label}: below the header`).toBeGreaterThanOrEqual(top - 1);
+        }
         if (scenario === "assign-damage") {
           // Over the other half of the row: the units that take the damage stay in sight.
           const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
