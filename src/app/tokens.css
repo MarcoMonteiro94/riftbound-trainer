@@ -62,6 +62,9 @@
   --color-danger-text: #f29a88;
   /* target mode: legal targets and the curved target arrow */
   --color-target: #87e7ff;
+  /* playable cards: the action teal (the gold stays for selected) */
+  --color-playable: #45bfae;
+  --color-playable-hover: #6fd3c4;
   /* game domains (semantic, never the brand) */
   --color-domain-fury: #e05a41;
   --color-domain-calm: #45bfae;
@@ -113,6 +116,8 @@
   --color-danger-bg: #c2413a14;
   --color-danger-text: #9e322c;
   --color-target: #0b6d86;
+  --color-playable: #1f8a7c;
+  --color-playable-hover: #16756a;
   --shadow: 0 6px 18px #1d272c1f;
   --shadow-strong: 0 18px 48px #1d272c33;
 }
