@@ -61,6 +61,7 @@ import { keywordsOf } from "../keywords";
 import { allEffects, getMight } from "../layers";
 import { canonicalPayment } from "../payment";
 import { payCost } from "../runes";
+import { recordSpent } from "../turn-counters";
 import {
   opponentOf,
   type CardDefinition,
@@ -114,6 +115,8 @@ import {
   markAbilityUsed,
 } from "./passives";
 import { pushCarriedTrigger } from "./reflexive";
+import { applyTurnEvent, cloneTurnCounters, countForTriggerOrdinal } from "../turn-counters";
+import type { TurnCounters } from "../types";
 
 /** The `payload.type` of an ability item (`play.ts`'s `PLAY_ABILITY`). */
 const PLAY_ABILITY = "playAbility";
@@ -953,8 +956,53 @@ export function collectTriggers(
     }
     return keywords;
   };
+  const needsOrdinal =
+    Object.values(defs).some((def) =>
+      def.abilities?.some(
+        (ability) =>
+          ability.kind === "triggered" &&
+          (ability.trigger.first === true || ability.trigger.nth !== undefined),
+      ),
+    ) ||
+    delayedTriggers(after, true).some(
+      (delayed) =>
+        delayed.ability.kind === "triggered" &&
+        (delayed.ability.trigger.first === true || delayed.ability.trigger.nth !== undefined),
+    );
+  const runningCounters = needsOrdinal ? cloneTurnCounters((before ?? after).turnCounters) : null;
   for (const event of events) {
     if (UNTRIGGERABLE_EVENTS.has(event.kind)) continue;
+    let previousCounters: ReturnType<typeof cloneTurnCounters> | null = null;
+    if (runningCounters !== null) {
+      previousCounters = cloneTurnCounters(runningCounters as unknown as TurnCounters);
+      applyTurnEvent(runningCounters, event, {
+        defs,
+        state: after,
+        ...(before === undefined ? {} : { before }),
+      });
+    }
+    const ordinalMatches = (
+      trigger: TriggerCondition,
+      controller: Seat,
+      already: boolean,
+    ): boolean => {
+      const nth = trigger.nth ?? (trigger.first === true ? 1 : undefined);
+      if (nth === undefined || already) return true;
+      if (previousCounters === null || runningCounters === null) return true;
+      const previous = countForTriggerOrdinal(
+        previousCounters as unknown as TurnCounters,
+        trigger,
+        event,
+        controller,
+      );
+      const current = countForTriggerOrdinal(
+        runningCounters as unknown as TurnCounters,
+        trigger,
+        event,
+        controller,
+      );
+      return previous < nth && current >= nth;
+    };
     // A token can become a copy after it was played. Play Effects see the
     // definition it had at play time, including when matching other sources.
     const played = event.kind === "cardPlayed" ? after.cards[event.card] : undefined;
@@ -1080,6 +1128,7 @@ export function collectTriggers(
           lookBack,
         );
         if (subjects === null) continue;
+        if (!ordinalMatches(ability.trigger, controller, alreadyBatched)) continue;
         if (alreadyBatched) {
           // "one or more": the same batch trigger already fired; add the subjects for "it".
           if (subjects.length > 0 && readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)) {
@@ -1160,6 +1209,7 @@ export function collectTriggers(
         lookBack,
       );
       if (subjects === null) continue;
+      if (!ordinalMatches(ability.trigger, delayed.controller, false)) continue;
       counted.set(delayed.id, 1);
       const bindings =
         subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
@@ -1688,6 +1738,7 @@ function payTriggerCost(
     );
   }
   draft.runePools[actor] = paid;
+  recordSpent(draft, actor, { energy: pool.energy, power: pool.power.length });
   const { discard, ...others } = rest;
   if (discard !== undefined) {
     const bound = item.frame?.bindings[TRIGGER_COST_DISCARD_BINDING];

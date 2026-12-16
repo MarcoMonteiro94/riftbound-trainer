@@ -22,6 +22,7 @@ import { DEFAULT_RULES } from "./rules";
 import { GameConfigError } from "./errors";
 import { nextInt, seedRng, shuffle, type RngState } from "./rng";
 import { emptyRunePool } from "./runes";
+import { emptyTurnCounters } from "./turn-counters";
 import {
   SEATS,
   cardInstanceId,
@@ -210,6 +211,7 @@ export function createGame(
     activatedAbilitiesThisTurn: { p1: [], p2: [] },
     unitDeathsThisTurn: { p1: 0, p2: 0 },
     unitDeathsDuringBeginningThisTurn: { p1: 0, p2: 0 },
+    turnCounters: emptyTurnCounters(),
     replacements: [],
     effects: [],
     nextTimestamp: 0,

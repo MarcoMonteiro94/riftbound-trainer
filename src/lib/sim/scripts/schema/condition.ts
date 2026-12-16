@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { ATTRIBUTE_NAMES, GAME_PHASES, type Condition } from "@/lib/sim/engine";
+import {
+  ATTRIBUTE_NAMES,
+  CARD_TYPES,
+  GAME_PHASES,
+  TURN_COUNTER_EVENTS,
+  type Condition,
+} from "@/lib/sim/engine";
 
 import { numberComparisonSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
@@ -110,6 +116,38 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       kind: z.literal("playOrigin"),
       origin: playOriginSchema,
       different: z.literal(true).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal("playedThisTurn"),
+      whose: whoseSchema,
+      type: z.enum(CARD_TYPES).optional(),
+      token: z.boolean().optional(),
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("chosenCount"),
+      whose: whoseSchema,
+      target: z
+        .strictObject({
+          type: z.union([z.enum(CARD_TYPES), z.array(z.enum(CARD_TYPES)).min(1)]).optional(),
+          controller: z.enum(["friendly", "enemy"]).optional(),
+        })
+        .optional(),
+      source: z.enum(["spell", "unitAbility", "spellOrUnitAbility"]).optional(),
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("spentAtLeast"),
+      whose: whoseSchema,
+      resource: z.enum(["energy", "power"]).optional(),
+      on: z.enum(["any", "spell"]).optional(),
+      compare: numberComparisonSchema,
+    }),
+    z.strictObject({
+      kind: z.literal("firstTime"),
+      event: z.enum(TURN_COUNTER_EVENTS),
+      whose: whoseSchema,
+      perTurn: z.enum(["turn", "yourTurn"]).optional(),
     }),
   ]),
 );

@@ -21,6 +21,7 @@ import { allEffects, mightForReference } from "../layers";
 import { locationOf } from "../query";
 import { HIDDEN_DEF_ID } from "../projection";
 import { tagsOf } from "../tags";
+import { turnCounterValue } from "../turn-counters";
 import type { EngineRules } from "../chain";
 import {
   opponentOf,
@@ -1196,6 +1197,79 @@ export function evaluateCondition(
       return condition.different === true
         ? origin !== condition.origin
         : origin === condition.origin;
+    }
+    case "playedThisTurn": {
+      const seat = seatOf(ctx, condition.whose);
+      const plays = state.turnCounters.cardPlayed[seat];
+      let count: number;
+      if (condition.type === "unit") {
+        count =
+          condition.token === true
+            ? plays.tokenUnit
+            : condition.token === false
+              ? plays.nonTokenUnit
+              : plays.unit;
+      } else if (condition.type === "gear") {
+        count =
+          condition.token === true
+            ? plays.tokenGear
+            : condition.token === false
+              ? plays.nonTokenGear
+              : plays.gear;
+      } else if (condition.type === "spell") {
+        count = condition.token === true ? 0 : plays.spell;
+      } else if (condition.token === true) {
+        count = plays.token;
+      } else if (condition.token === false) {
+        count = plays.total - plays.token;
+      } else {
+        count = plays.total;
+      }
+      return compare(count, condition.compare);
+    }
+    case "chosenCount": {
+      const seat = seatOf(ctx, condition.whose);
+      const enemy = opponentOf(seat);
+      const source = condition.source ?? "spellOrUnitAbility";
+      const types =
+        condition.target?.type === undefined
+          ? null
+          : Array.isArray(condition.target.type)
+            ? condition.target.type
+            : [condition.target.type];
+      const controllerFilter = condition.target?.controller;
+      let count = 0;
+      for (const record of state.turnCounters.targeted[seat]) {
+        const isSpell = record.sourceType === "spell";
+        const isUnitAbility = record.sourceType === "ability" && record.sourceCardType === "unit";
+        if (source === "spell" && !isSpell) continue;
+        if (source === "unitAbility" && !isUnitAbility) continue;
+        if (source === "spellOrUnitAbility" && !isSpell && !isUnitAbility) continue;
+        if (types !== null && (record.type === null || !types.includes(record.type))) continue;
+        if (controllerFilter === "friendly" && record.controller !== seat) continue;
+        if (controllerFilter === "enemy" && record.controller !== enemy) continue;
+        count += 1;
+      }
+      return compare(count, condition.compare);
+    }
+    case "spentAtLeast": {
+      const seat = seatOf(ctx, condition.whose);
+      const resource = condition.resource ?? "energy";
+      const onSpell = condition.on === "spell";
+      const count =
+        resource === "energy"
+          ? onSpell
+            ? state.turnCounters.energySpentOnSpells[seat]
+            : state.turnCounters.energySpent[seat]
+          : onSpell
+            ? state.turnCounters.powerSpentOnSpells[seat]
+            : state.turnCounters.powerSpent[seat];
+      return compare(count, condition.compare);
+    }
+    case "firstTime": {
+      const seat = seatOf(ctx, condition.whose);
+      if (condition.perTurn === "yourTurn" && state.turn.turnPlayer !== seat) return false;
+      return turnCounterValue(state.turnCounters, condition.event, seat) === 1;
     }
   }
 }

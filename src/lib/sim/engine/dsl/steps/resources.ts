@@ -22,6 +22,7 @@ import type { PlayerExpr } from "../condition";
 import { evaluateAmount, seatOfPlayer } from "../evaluate";
 import { isIllegalIntentError } from "../../errors";
 import { payCost } from "../../runes";
+import { recordSpent } from "../../turn-counters";
 import type { CostExpr } from "../cost";
 import type { CostPayer, StepEnv, StepHandler } from "../interpreter";
 import type { Step } from "../step";
@@ -172,6 +173,10 @@ export function withPoolCosts(base: CostPayer): CostPayer {
         throw new InternalEngineError(`${payer} cannot pay ${JSON.stringify(cost)} from the pool`);
       }
       draft.runePools[payer] = left;
+      recordSpent(draft, payer, {
+        energy: cost.energy ?? 0,
+        power: cost.power?.length ?? 0,
+      });
       return base.pay(draft, nonPool(cost), payer, env);
     },
     maxAny: (state, cost, payer, env) => {
