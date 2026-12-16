@@ -679,7 +679,13 @@ import { SOLARI_CHIEF } from "./solari-chief";
 import { WIZENED_ELDER } from "./wizened-elder";
 import { EN_GARDE } from "./en-garde";
 import { ANGLE_SHOT } from "./angle-shot";
-
+import { DRAVEN_SHOWBOAT } from "./draven-showboat";
+import { LAST_BREATH } from "./last-breath";
+import { CARNIVOROUS_SNAP_VINE } from "./carnivorous-snapvine";
+import { DRAGON_S_RAGE } from "./dragon-s-rage";
+import { YASUO_REMORSEFUL } from "./yasuo-remorseful";
+import { LUCIAN_GUNSLINGER } from "./lucian-gunslinger";
+import { MARCHING_ORDERS } from "./marching-orders";
 import { LUX_CROWNGUARD } from "./lux-crownguard";
 import { KAISA_DAUGHTER_OF_THE_VOID } from "./kaisa-daughter-of-the-void";
 import { ORNN_FIRE_BELOW_THE_MOUNTAIN } from "./ornn-fire-below-the-mountain";
@@ -1384,4 +1390,11 @@ export const CARD_SCRIPT_MODULES = [
   PYKE_DOCKSIDE_BUTCHER,
   SAFETY_INSPECTOR,
   ZED_FROM_THE_SHADOWS,
+  DRAVEN_SHOWBOAT,
+  LAST_BREATH,
+  CARNIVOROUS_SNAP_VINE,
+  DRAGON_S_RAGE,
+  YASUO_REMORSEFUL,
+  LUCIAN_GUNSLINGER,
+  MARCHING_ORDERS,
 ];
