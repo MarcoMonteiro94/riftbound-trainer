@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   BUFF_COUNTER,
   isDynamicAmount,
+  isPrintedCostValue,
   KEYWORD_IDS,
   KEYWORDS,
   RESTRICTION_ACTIONS,
@@ -16,7 +17,12 @@ import { dynamicAmountSchema, fixedAmountSchema } from "../amount";
 import { costSchema } from "../cost";
 import { effectDurationSchema } from "../duration";
 import { objectFilterSchema } from "../filter";
-import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
+import {
+  boundRefSchema,
+  nameSchema,
+  playerExprSchema,
+  printedCostValueSchema,
+} from "../primitives";
 
 /*
  * Schemas of the status and resource steps (`engine/dsl/steps/status.ts`).
@@ -117,7 +123,12 @@ export const grantKeywordStepSchema = z
     target: objectRefSchema,
     keyword: z.enum(KEYWORD_IDS),
     value: z
-      .union([z.number().int().nonnegative(), z.lazy(() => costSchema), dynamicAmountSchema])
+      .union([
+        z.number().int().nonnegative(),
+        z.lazy(() => costSchema),
+        dynamicAmountSchema,
+        printedCostValueSchema,
+      ])
       .optional(),
     duration: effectDurationSchema.optional(),
     bind,
@@ -143,6 +154,14 @@ export const grantKeywordStepSchema = z
       ctx.issues.push({
         code: "custom",
         message: "only a summing keyword takes a dynamic value",
+        path: ["value"],
+        input: value,
+      });
+    }
+    if (isPrintedCostValue(value) && step.keyword !== "repeat" && step.keyword !== "flow") {
+      ctx.issues.push({
+        code: "custom",
+        message: "only [Repeat] and [Flow] take the card's printed cost",
         path: ["value"],
         input: value,
       });

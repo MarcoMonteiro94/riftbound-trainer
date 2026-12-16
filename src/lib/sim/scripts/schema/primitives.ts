@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import type { BoundRef, ChooserExpr, PlayerExpr, SeatOrder } from "@/lib/sim/engine";
+import type {
+  BoundRef,
+  ChooserExpr,
+  PlayerExpr,
+  PrintedCostValue,
+  SeatOrder,
+} from "@/lib/sim/engine";
 
 /**
  * A binding name, an ability id, a card name: non-empty and without
@@ -29,3 +35,8 @@ export const chooserExprSchema: z.ZodType<ChooserExpr> = z.union([
 ]);
 
 export const seatOrderSchema: z.ZodType<SeatOrder> = z.enum(["turnPlayer", "actor", "opponent"]);
+
+/** A keyword cost read from the card's printed cost ("[Repeat] equal to its cost"). */
+export const printedCostValueSchema = z.strictObject({
+  printedCost: z.literal(true),
+}) satisfies z.ZodType<PrintedCostValue>;

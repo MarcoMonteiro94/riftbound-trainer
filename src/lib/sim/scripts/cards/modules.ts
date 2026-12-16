@@ -1,3 +1,9 @@
+import { GEARHEAD } from "./gearhead";
+import { TEMPORAL_PORTAL } from "./temporal-portal";
+import { THE_ACADEMY } from "./the-academy";
+import { KENNEN_STORM_OF_SHURIKEN } from "./kennen-storm-of-shuriken";
+import { IMPOSING_CHALLENGER } from "./imposing-challenger";
+import { NOXIAN_DEMOLITIONIST } from "./noxian-demolitionist";
 import { HEXTECH_ANOMALY } from "./hextech-anomaly";
 import { JAULL_FISH } from "./jaull-fish";
 import { NEEDLESSLY_LARGE_YORDLE } from "./needlessly-large-yordle";
@@ -1800,4 +1806,10 @@ export const CARD_SCRIPT_MODULES = [
   SHEN_LEADER_OF_THE_KINKOU_ORDER,
   SHADOW_DASH,
   SHEN_SCOURGE_OF_SHADOWS,
+  GEARHEAD,
+  TEMPORAL_PORTAL,
+  THE_ACADEMY,
+  KENNEN_STORM_OF_SHURIKEN,
+  IMPOSING_CHALLENGER,
+  NOXIAN_DEMOLITIONIST,
 ];

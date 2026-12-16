@@ -24,6 +24,8 @@
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import { InternalEngineError } from "./errors";
 import { isDynamicAmount } from "./dsl/amount";
+import { isPrintedCostValue } from "./dsl/keyword";
+import { costOfCard } from "./card-cost";
 import { keywordsOf } from "./keywords";
 import type { EffectProvider } from "./layers";
 import {
@@ -64,6 +66,7 @@ function flowCostOf(
   const flow = keywordsOf(state, defs, cardId, providers).find((keyword) => keyword.id === "flow");
   if (flow === undefined) return undefined;
   const { value } = flow;
+  if (isPrintedCostValue(value)) return costOfCard(cardId, state, defs);
   if (typeof value !== "object" || isDynamicAmount(value)) {
     throw new InternalEngineError(`[Flow] of ${cardId} needs a cost`);
   }

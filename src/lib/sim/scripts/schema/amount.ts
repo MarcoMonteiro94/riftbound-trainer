@@ -39,6 +39,7 @@ export const dynamicAmountSchema: z.ZodType<DynamicAmount> = z.lazy(() =>
     }),
     z.strictObject({ empowerTimesOf: objectValueRefSchema }),
     z.strictObject({ dealtDamageThisTurn: objectValueRefSchema }),
+    z.strictObject({ attachmentMightOf: objectValueRefSchema }),
     z.strictObject({ countOfSeats: boundRefSchema, whose: z.enum(["you", "opponent"]).optional() }),
   ]),
 );

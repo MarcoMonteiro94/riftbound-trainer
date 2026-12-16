@@ -27,6 +27,7 @@ const filterFields = () => ({
   location: z.enum(["here", "hereBattlefield", "battlefield", "base"]).optional(),
   atEventBattlefield: z.literal(true).optional(),
   atEventLocation: z.enum(["from", "to", "either"]).optional(),
+  notAtEventLocation: z.enum(["from", "to", "either"]).optional(),
   at: boundRefSchema.optional(),
   atLocationOf: boundRefSchema.optional(),
   zone: z.enum(FILTER_ZONES).optional(),
@@ -56,6 +57,14 @@ const filterFields = () => ({
   mighty: z.boolean().optional(),
   cost: numberComparisonSchema.optional(),
   costVsBound: boundComparisonSchema.optional(),
+  costAtMostMightOf: objectValueRefSchema.optional(),
+  costVsMight: z
+    .strictObject({
+      op: z.enum(["eq", "lt", "lte", "gt", "gte"]),
+      of: objectValueRefSchema.optional(),
+      offset: z.number().int().optional(),
+    })
+    .optional(),
   powerCost: numberComparisonSchema.optional(),
   sameName: z.literal(true).optional(),
   costAtMostBound: boundRefSchema.optional(),

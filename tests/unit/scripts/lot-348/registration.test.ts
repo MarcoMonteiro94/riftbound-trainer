@@ -10,9 +10,9 @@ import { defsOf, free, makeGame, namedIn, resolveAll, setPool } from "./helpers"
  * SFD+UNL+VEN/fury+chaos+body+order+mind/colorless lote 2 (#348), with Riposte
  * and Deathgrip already covered by the E11 engine issue (#303).
  *
- * Out of the lot because the DSL/engine cannot express them yet (#497):
- * Gearhead, Temporal Portal, Imposing Challenger, The Academy, Kennen - Storm
- * of Shuriken and Noxian Demolitionist.
+ * The six cards that were out of the lot for DSL/engine gaps are covered by
+ * #497: Gearhead, Temporal Portal, Imposing Challenger, The Academy,
+ * Kennen - Storm of Shuriken and Noxian Demolitionist.
  */
 const LOT = [
   "Strike Down",

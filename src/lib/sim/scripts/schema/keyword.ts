@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   isDynamicAmount,
+  isPrintedCostValue,
   KEYWORD_IDS,
   KEYWORDS,
   type KeywordId,
@@ -14,6 +15,7 @@ import { dynamicAmountSchema } from "./amount";
 import { abilitySchema } from "./ability";
 import { costSchema } from "./cost";
 import { objectFilterSchema } from "./filter";
+import { printedCostValueSchema } from "./primitives";
 
 /** 832.1.c: what a [Show Off] reveals or picks. */
 export const showOffSpecSchema = z.strictObject({
@@ -35,7 +37,14 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
   z
     .strictObject({
       id: keywordIdSchema,
-      value: z.union([z.number().int().nonnegative(), costSchema, dynamicAmountSchema]).optional(),
+      value: z
+        .union([
+          z.number().int().nonnegative(),
+          costSchema,
+          dynamicAmountSchema,
+          printedCostValueSchema,
+        ])
+        .optional(),
       ability: abilitySchema.optional(),
       alternativeCosts: z.array(costSchema).min(1).optional(),
       showOff: showOffSpecSchema.optional(),
@@ -52,6 +61,14 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       (keyword) => !isDynamicAmount(keyword.value) || KEYWORDS[keyword.id].stacking === "sum",
       {
         message: "only a summing keyword takes a dynamic value",
+        path: ["value"],
+      },
+    )
+    .refine(
+      (keyword) =>
+        !isPrintedCostValue(keyword.value) || keyword.id === "repeat" || keyword.id === "flow",
+      {
+        message: "only [Repeat] and [Flow] take the card's printed cost",
         path: ["value"],
       },
     )
@@ -97,9 +114,20 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       (keyword) =>
         keyword.id !== "repeat" ||
         (typeof keyword.value === "object" &&
-          !isDynamicAmount(keyword.value) &&
-          isRepeatCost(keyword.value)),
+          (isPrintedCostValue(keyword.value) ||
+            (!isDynamicAmount(keyword.value) && isRepeatCost(keyword.value)))),
       { message: "[Repeat] needs an additional cost", path: ["value"] },
+    )
+    .refine(
+      (keyword) =>
+        keyword.id !== "flow" ||
+        (typeof keyword.value === "object" &&
+          (isPrintedCostValue(keyword.value) ||
+            (!isDynamicAmount(keyword.value) &&
+              Object.entries(keyword.value as Record<string, unknown>).every(
+                ([key, part]) => part === undefined || key === "energy" || key === "power",
+              )))),
+      { message: "[Flow] needs a cost of Energy and Power", path: ["value"] },
     )
     .refine((keyword) => (keyword.id === "showOff") === (keyword.showOff !== undefined), {
       message: "[Show Off] needs what it reveals or picks, and only it takes one",

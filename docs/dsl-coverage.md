@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 450             | 450           |
-| gear        | 107   | 102             | 102           |
+| unit        | 468   | 454             | 454           |
+| gear        | 107   | 103             | 103           |
 | spell       | 233   | 230             | 230           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 63              | 63            |
+| battlefield | 64    | 64              | 64            |
 | legend      | 49    | 49              | 49            |
 
 ## Registered steps
@@ -437,7 +437,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Garen - Commander                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Garen - Might of Demacia             | legend      | —                                       | —                    | Yes    | Pass       |
 | Garen - Rugged                       | unit        | Assault 2, Shield 2                     | —                    | Yes    | Pass       |
-| Gearhead                             | unit        | Accelerate                              | —                    | No     | —          |
+| Gearhead                             | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Gem Jammer                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Gemcraft Seer                        | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Gemhand Hunter                       | unit        | Hunt, Level 6                           | —                    | Yes    | Pass       |
@@ -497,7 +497,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Illaoi - Prophet of the Great Kraken | unit        | —                                       | —                    | Yes    | Pass       |
 | Immortal Phoenix                     | unit        | Assault 2                               | —                    | Yes    | Pass       |
 | Imperial Decree                      | spell       | Action                                  | —                    | Yes    | Pass       |
-| Imposing Challenger                  | unit        | —                                       | —                    | No     | —          |
+| Imposing Challenger                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Incinerate                           | spell       | Action                                  | —                    | Yes    | Pass       |
 | Inferna                              | unit        | Ambush, Assault 2                       | —                    | Yes    | Pass       |
 | Insightful Investigator              | unit        | —                                       | —                    | Yes    | Pass       |
@@ -546,7 +546,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Keeper's Verdict                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Kennen - Heart of the Tempest        | legend      | —                                       | —                    | Yes    | Pass       |
 | Kennen - Keeper of Balance           | unit        | Hidden                                  | —                    | Yes    | Pass       |
-| Kennen - Storm of Shuriken           | unit        | —                                       | —                    | No     | —          |
+| Kennen - Storm of Shuriken           | unit        | —                                       | —                    | Yes    | Pass       |
 | Kha'Zix - Evolving Hunter            | unit        | Hunt                                    | —                    | Yes    | Pass       |
 | Kha'Zix - Mutating Horror            | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Kha'Zix - Voidreaver                 | legend      | —                                       | —                    | Yes    | Pass       |
@@ -661,7 +661,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Nilah - Joyful Ascetic               | unit        | Accelerate, Ganking                     | —                    | Yes    | Pass       |
 | Nocturne - Horrifying                | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Not So Fast                          | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Noxian Demolitionist                 | unit        | —                                       | —                    | No     | —          |
+| Noxian Demolitionist                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Noxian Drummer                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Noxian Emissary                      | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Noxian Guillotine                    | spell       | Action, Legion                          | —                    | Yes    | Pass       |
@@ -929,9 +929,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Teemo - Strategist                   | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Teemo - Swift Scout                  | legend      | —                                       | —                    | Yes    | Pass       |
 | Temporal Breach                      | spell       | Hidden                                  | —                    | Yes    | Pass       |
-| Temporal Portal                      | gear        | —                                       | —                    | No     | —          |
+| Temporal Portal                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Temptation                           | spell       | Repeat                                  | —                    | No     | —          |
-| The Academy                          | battlefield | —                                       | —                    | No     | —          |
+| The Academy                          | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Arena's Greatest                 | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Candlelit Sanctum                | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Dreaming Tree                    | battlefield | —                                       | —                    | Yes    | Pass       |
