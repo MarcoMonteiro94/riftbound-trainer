@@ -126,6 +126,8 @@ export function Battlefield({
           </section>
         ) : null}
       </div>
+      <MightBadge side="opponent" might={battlefield.opponentMight} />
+      <MightBadge side="you" might={battlefield.yourMight} />
       {portal}
       {feedback ? (
         <span
@@ -136,5 +138,34 @@ export function Battlefield({
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * #506: a side's total Might, in a notch of the battlefield edge on its
+ * owner's side (bottom for you, top for the opponent). None without units.
+ */
+function MightBadge({
+  side,
+  might,
+}: {
+  readonly side: "you" | "opponent";
+  readonly might: number | null;
+}) {
+  if (might === null) return null;
+  const whose = side === "you" ? "Your" : "Opponent's";
+  return (
+    <span
+      className={styles.bfMight}
+      data-side={side}
+      data-testid="battlefield-might"
+      role="img"
+      aria-label={`${whose} Might here: ${might}`}
+    >
+      <svg viewBox="0 0 12 12" aria-hidden="true" className={styles.bfMightIcon}>
+        <path d="M1.5 1.5L8 8M10.5 1.5L4 8M6.8 9.6l3-3M2.2 6.6l3 3M8.6 8.6l1.9 1.9M3.4 8.6l-1.9 1.9" />
+      </svg>
+      <b>{might}</b>
+    </span>
   );
 }

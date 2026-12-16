@@ -351,6 +351,7 @@ export function MatchTable({
           {tip !== null ? (
             <div className={styles.tipOverlay} ref={observeTip}>
               <OnboardingTip
+                key={tip}
                 tip={tip}
                 context={tips}
                 seat={seat}
