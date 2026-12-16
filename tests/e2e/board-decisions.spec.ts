@@ -251,12 +251,14 @@ test.describe("board decisions and setup overlays (#474)", () => {
     }
   });
 
-  test("setup: the mulligan shows large cards (2 × 2 on portrait phones), then who starts", async ({
-    page,
-  }) => {
+  test("setup: the mulligan shows large cards in one row, then who starts", async ({ page }) => {
+    // #544, spec §9: 77x108 at 390 and 69x98 at 360.
+    const PHONE_CARD: Record<number, { width: number; height: number }> = {
+      390: { width: 77, height: 108 },
+      360: { width: 69, height: 98 },
+    };
     for (const viewport of VIEWPORTS) {
       const label = `${viewport.width}x${viewport.height}`;
-      const portrait = viewport.width < 900 && viewport.height > 500;
       await page.setViewportSize(viewport);
       await page.goto("/practice?seed=1&vs=hotseat");
       const mulligan = page.getByTestId("mulligan");
@@ -268,16 +270,48 @@ test.describe("board decisions and setup overlays (#474)", () => {
       for (let index = 0; index < 4; index++) {
         const box = (await cards.nth(index).boundingBox())!;
         await expectInViewport(page, cards.nth(index), `${label} card ${index}`);
-        const row = portrait ? Math.floor(index / 2) : 0;
-        const sameRow = (await cards.nth(row * 2).boundingBox())!;
-        expect(Math.abs(box.y - sameRow.y), `${label}: card ${index} row`).toBeLessThanOrEqual(1);
-        if (portrait && index >= 2) {
-          expect(box.y, `${label}: second row`).toBeGreaterThan(first.y + first.height - 1);
+        expect(Math.abs(box.y - first.y), `${label}: card ${index} in the row`).toBeLessThanOrEqual(
+          1,
+        );
+        if (index > 0) {
+          const previous = (await cards.nth(index - 1).boundingBox())!;
+          expect(box.x, `${label}: card ${index} after card ${index - 1}`).toBeGreaterThan(
+            previous.x + previous.width - 1,
+          );
         }
       }
-      if (portrait) {
-        expect(first.width, `${label}: card width`).toBeGreaterThanOrEqual(100);
+      const size = PHONE_CARD[viewport.width];
+      if (size && viewport.height > 500) {
+        expect(Math.abs(first.width - size.width), `${label}: card width`).toBeLessThanOrEqual(2);
+        expect(Math.abs(first.height - size.height), `${label}: card height`).toBeLessThanOrEqual(
+          3,
+        );
       }
+      // A marked card shrinks and nudges toward the centre without covering the title box,
+      // the instruction or the 1st/2nd badge.
+      await cards.nth(1).click();
+      await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
+      await page.waitForTimeout(250);
+      const marked = (await cards.nth(1).boundingBox())!;
+      expect(marked.y, `${label}: marked card nudged up`).toBeLessThan(first.y);
+      const above = [
+        mulligan.getByRole("heading", { name: "Your mulligan" }),
+        mulligan.locator("p", { hasText: "Choose up to" }),
+        mulligan.locator('[data-side="you"] > span'),
+      ];
+      for (const locator of above) {
+        const box = await locator.boundingBox();
+        if (!box) continue;
+        const overlapX =
+          Math.min(box.x + box.width, marked.x + marked.width) > Math.max(box.x, marked.x);
+        if (overlapX) {
+          expect(marked.y, `${label}: marked card clear of the text above`).toBeGreaterThanOrEqual(
+            box.y + box.height,
+          );
+        }
+      }
+      await cards.nth(1).click();
+      await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "false");
       // The printed card has its name: no caption over the art.
       for (const name of await mulligan.locator('[data-testid="card-art-frame"] ~ span').all()) {
         await expect(name).toBeHidden();
