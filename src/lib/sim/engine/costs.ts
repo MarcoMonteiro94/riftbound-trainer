@@ -386,19 +386,30 @@ export function applyIncreases(work: Work, effects: readonly CostEffect[]): void
   }
 }
 
+/** The component stored for `key` in `payload.costComponents`, when chosen. */
+function storedComponentOf(item: ChainItem, key: string): "energy" | "power" | undefined {
+  const raw = item.payload.costComponents;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const chosen = (raw as Record<string, unknown>)[key];
+  return chosen === "energy" || chosen === "power" ? chosen : undefined;
+}
+
 /**
  * The component an "either" discount reduces: the one the play's controller
  * chose in step 2 (`payload.costComponents`), or, when pricing before the
  * choice (prospective costs), Power if the cost has Power and Energy
  * otherwise.
  */
-function chosenComponentOf(item: ChainItem, effectId: string, cost: Cost): "energy" | "power" {
-  const raw = item.payload.costComponents;
-  if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
-    const chosen = (raw as Record<string, unknown>)[effectId];
-    if (chosen === "energy" || chosen === "power") return chosen;
-  }
-  return cost.power.length > 0 ? "power" : "energy";
+function chosenComponentOf(item: ChainItem, key: string, cost: Cost): "energy" | "power" {
+  return storedComponentOf(item, key) ?? (cost.power.length > 0 ? "power" : "energy");
+}
+
+/** The key of an optional-additional discount's component choice for one additional cost. */
+export function optionalAdditionalComponentKey(
+  additionalEffectId: string,
+  modifierId: string,
+): string {
+  return `optionalAdditional:${additionalEffectId}:${modifierId}`;
 }
 
 /** 356.4: the discounts of a component (356.4.c), then the ones of the total (356.4.d). */
@@ -408,6 +419,7 @@ export function applyDiscounts(
   effects: readonly CostEffect[],
   context: CostContext,
   item: ChainItem,
+  componentKeyOf?: (effect: CostEffect) => string,
 ): void {
   const discounts = effects.filter((effect) => discountOf(effect.op) !== undefined);
   // The shorthand becomes a plain discount, so the resolver reads `op.discount`.
@@ -421,7 +433,11 @@ export function applyDiscounts(
       discount.min === undefined ? undefined : costAmountOf(state, effect, discount.min, context);
     const component =
       discount.component === "either"
-        ? chosenComponentOf(item, effect.id, work.cost)
+        ? chosenComponentOf(
+            item,
+            componentKeyOf === undefined ? effect.id : componentKeyOf(effect),
+            work.cost,
+          )
         : discount.component;
     return {
       effect,
@@ -591,7 +607,7 @@ export function costEffectsFor(
       const appliesTo = effect.op.appliesTo;
       const inScope =
         item.kind === "card"
-          ? appliesTo === undefined || appliesTo === "repeat"
+          ? appliesTo === undefined || appliesTo === "repeat" || appliesTo === "optionalAdditional"
           : appliesTo === scope;
       const keyword = effect.op.abilityKeyword;
       if (
@@ -702,28 +718,40 @@ export function totalCost(
   });
   mine.push(...playCostEffect(item));
   const repeatModifiers = mine.filter((effect) => effect.op.appliesTo === "repeat");
+  const optionalAdditionalModifiers = mine.filter(
+    (effect) => effect.op.appliesTo === "optionalAdditional",
+  );
+  const scopedAdditionalModifiers = [...repeatModifiers, ...optionalAdditionalModifiers].sort(
+    byTimestamp,
+  );
   const totalEffects =
-    repeatModifiers.length === 0
+    scopedAdditionalModifiers.length === 0
       ? mine
       : mine
+          .filter(
+            (effect) =>
+              effect.op.appliesTo !== "repeat" && effect.op.appliesTo !== "optionalAdditional",
+          )
           .map((effect) => {
-            if (
-              effect.op.appliesTo === "repeat" ||
-              !effect.op.additional ||
-              !effect.id.startsWith("kw:repeat:")
-            ) {
-              return effect;
-            }
-            // 820.1.d, 356.4: a "[Repeat] costs cost [N] less" modifier reduces
-            // the Repeat's own additional cost, not the card's total.
-            const repeatWork: Work = {
+            if (!effect.op.additional?.optional) return effect;
+            const mods = effect.id.startsWith("kw:repeat:")
+              ? scopedAdditionalModifiers
+              : optionalAdditionalModifiers;
+            if (mods.length === 0) return effect;
+            // 356.4: modifiers scoped to optional additional costs reduce this
+            // additional cost itself, not the card's base cost.
+            const additionalWork: Work = {
               cost: poolCostOf(effect.op.additional.cost),
               modifiers: [],
             };
-            applyBaseModifications(repeatWork, repeatModifiers);
-            applyIncreases(repeatWork, repeatModifiers);
-            applyDiscounts(state, repeatWork, repeatModifiers, context, item);
-            applyTotalModifications(repeatWork, repeatModifiers);
+            applyBaseModifications(additionalWork, mods);
+            applyIncreases(additionalWork, mods);
+            applyDiscounts(state, additionalWork, mods, context, item, (modifier) =>
+              modifier.op.appliesTo === "optionalAdditional"
+                ? optionalAdditionalComponentKey(effect.id, modifier.id)
+                : modifier.id,
+            );
+            applyTotalModifications(additionalWork, mods);
             return {
               ...effect,
               op: {
@@ -731,14 +759,13 @@ export function totalCost(
                 additional: {
                   ...effect.op.additional,
                   cost: {
-                    energy: repeatWork.cost.energy,
-                    power: [...repeatWork.cost.power],
+                    energy: additionalWork.cost.energy,
+                    power: [...additionalWork.cost.power],
                   },
                 },
               },
             };
-          })
-          .filter((effect) => effect.op.appliesTo !== "repeat");
+          });
   const work: Work = {
     cost: { energy: choices.baseCost.energy, power: [...choices.baseCost.power] },
     modifiers: [],
@@ -842,7 +869,10 @@ export const chooseCostComponents: ChooseHook = (draft, item, env) => {
     env.defs,
     providers,
   ).filter(
-    (effect) => effect.op.kind === "modifyCost" && discountOf(effect.op)?.component === "either",
+    (effect) =>
+      effect.op.kind === "modifyCost" &&
+      effect.op.appliesTo !== "optionalAdditional" &&
+      discountOf(effect.op)?.component === "either",
   );
   const chosen: Record<string, "energy" | "power"> = {};
   const previous = item.payload.costComponents;
@@ -902,9 +932,138 @@ export function hasCostComponentChoice(
     providers,
     true,
   ).some(
-    (effect) => effect.op.kind === "modifyCost" && discountOf(effect.op)?.component === "either",
+    (effect) =>
+      effect.op.kind === "modifyCost" &&
+      effect.op.appliesTo !== "optionalAdditional" &&
+      discountOf(effect.op)?.component === "either",
   );
 }
+
+/**
+ * The optional-additional component choices still undecided for `item`: one
+ * per optional additional cost paid and optional-additional "either" discount
+ * that applies to it.
+ */
+export function undecidedOptionalAdditionalComponentKeys(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): string[] {
+  const effects = costEffectsFor(
+    item,
+    costPoolFor(state, item, defs, providers),
+    state,
+    defs,
+    providers,
+  );
+  const paid = new Set(optionalPaidOf(item));
+  const additions = effects.filter(
+    (effect) =>
+      effect.op.kind === "modifyCost" &&
+      effect.op.additional?.optional === true &&
+      paid.has(effect.id),
+  );
+  const modifiers = effects.filter(
+    (effect) =>
+      effect.op.kind === "modifyCost" &&
+      effect.op.appliesTo === "optionalAdditional" &&
+      discountOf(effect.op)?.component === "either",
+  );
+  const keys: string[] = [];
+  for (const addition of additions) {
+    if (addition.op.kind !== "modifyCost" || addition.op.additional === undefined) continue;
+    const pool = addition.op.additional.cost;
+    if ((pool.energy ?? 0) <= 0 && (pool.power ?? []).length === 0) continue;
+    for (const modifier of modifiers) {
+      const key = optionalAdditionalComponentKey(addition.id, modifier.id);
+      if (storedComponentOf(item, key) === undefined && !keys.includes(key)) keys.push(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Tries the combinations of undecided optional-additional components until
+ * `attempt` returns a value (the first affordable payment). The trial item is
+ * copied with the candidate components in `payload.costComponents`; nothing
+ * is stored unless the caller keeps it.
+ */
+export function tryOptionalAdditionalComponents<T>(
+  item: ChainItem,
+  keys: readonly string[],
+  attempt: (candidate: ChainItem) => T | null,
+): T | null {
+  if (keys.length === 0) return attempt(item);
+  const raw = item.payload.costComponents;
+  const existing =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+      ? { ...(raw as Record<string, unknown>) }
+      : {};
+  let found: T | null = null;
+  const chosen: Record<string, "energy" | "power"> = {};
+  const walk = (index: number): void => {
+    if (found !== null) return;
+    if (index === keys.length) {
+      const candidate: ChainItem = {
+        ...item,
+        payload: {
+          ...item.payload,
+          costComponents: { ...existing, ...chosen },
+        },
+      };
+      const result = attempt(candidate);
+      if (result !== null) found = result;
+      return;
+    }
+    const key = keys[index]!;
+    for (const component of ["power", "energy"] as const) {
+      chosen[key] = component;
+      walk(index + 1);
+      if (found !== null) return;
+    }
+    delete chosen[key];
+  };
+  walk(0);
+  return found;
+}
+
+/**
+ * Step 2 (356.4.c): for each optional additional cost the play pays that an
+ * "optional additional costs cost [E] or [A] less" modifier reduces, its
+ * controller chooses the component reduced. Runs after the optional cost
+ * choices, so it is only asked for costs actually paid.
+ */
+export const chooseOptionalAdditionalComponents: ChooseHook = (draft, item, env) => {
+  if (item.kind !== "card" || item.origin === "triggered") return;
+  const state = draft as GameState;
+  const providers = env.rules?.effectProviders ?? EFFECT_PROVIDERS;
+  if (!env.choose)
+    throw new InternalEngineError("chooseOptionalAdditionalComponents needs a chooser");
+  const keys = undecidedOptionalAdditionalComponentKeys(
+    state,
+    item as ChainItem,
+    env.defs,
+    providers,
+  );
+  if (keys.length === 0) return;
+  const raw = item.payload.costComponents;
+  const existing =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+      ? { ...(raw as Record<string, unknown>) }
+      : {};
+  for (const key of keys) {
+    const answer = env.choose(costComponentKey(key), item.controller, {
+      kind: "chooseCostComponent",
+    });
+    if (answer === undefined) return;
+    if (answer !== "Energy" && answer !== "Power") {
+      throw new InternalEngineError(`Unexpected cost component answer ${String(answer)}`);
+    }
+    existing[key] = answer === "Energy" ? "energy" : "power";
+    item.payload = { ...item.payload, costComponents: { ...existing } };
+  }
+};
 
 /**
  * The built-in cost hook (step 3 of the pipeline, `finalize.ts`): `totalCost`

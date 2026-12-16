@@ -442,6 +442,7 @@ export function expireThisCombatEffects(draft: Draft<GameState>, events?: GameEv
 export function removeEffectsOffBoard(
   draft: Draft<GameState>,
   onBoard: (id: CardInstanceId) => boolean,
+  events?: GameEvent[],
 ): boolean {
   // A player never leaves, so an effect on a player stays.
   const state = draft as GameState;
@@ -457,5 +458,6 @@ export function removeEffectsOffBoard(
   const gone = draft.effects.filter((effect) => !kept.includes(effect)) as ContinuousEffect[];
   draft.effects = kept;
   restoreCopiedTraits(draft, gone);
+  restoreControl(draft, gone, events);
   return true;
 }

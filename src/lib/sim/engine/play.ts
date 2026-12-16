@@ -122,7 +122,11 @@ import {
   hasAdditionalCosts,
   payAdditionalCosts,
 } from "./additional-costs";
-import { hasCostComponentChoice, type PlayCostOverride } from "./costs";
+import {
+  chooseOptionalAdditionalComponents,
+  hasCostComponentChoice,
+  type PlayCostOverride,
+} from "./costs";
 
 /* ---------------------------------------------------------------- */
 /*  Timing (152–155, 159.2, 310.1.a)                                */
@@ -935,6 +939,7 @@ export function playCardFromEffect(
     confirmCosts: (d, item, env) => {
       chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
       if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
+      chooseOptionalAdditionalComponents(d, item, env);
       applyForcedDestination(d, item, def, env, options.forceLocation === true);
     },
     checkLegal: (d, chained) => {
@@ -1140,6 +1145,7 @@ function playWithAnswers(
     confirmCosts: (d, item, env) => {
       chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
       if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
+      chooseOptionalAdditionalComponents(d, item, env);
       applyForcedDestination(d, item, def, env, false);
     },
     // 358: the Location must still be valid after paying (355.2); an Ambush

@@ -1,7 +1,8 @@
 /**
- * Board primitives: Moving units between Locations (447–455) and changing a
- * permanent's controller (191, 190.3.a.2). No intent here; the Standard Move
- * intent (cost, timing, Priority) and Moves by keyword build on these.
+ * Board primitives: Moving units between Locations (447–455), moving gear by
+ * an effect (421) and changing a permanent's controller (191, 190.3.a.2). No
+ * intent here; the Standard Move intent (cost, timing, Priority) and Moves by
+ * keyword build on these.
  *
  * A Move between Locations of the board keeps the object (124): same id,
  * damage and statuses. A Move is instantaneous and does not use the chain
@@ -23,7 +24,7 @@ import type {
   Location,
   Seat,
 } from "./types";
-import { locateCard, moveAttachmentsWith, moveCard } from "./zones";
+import { detachCard, locateCard, moveAttachmentsWith, moveCard } from "./zones";
 
 /** Who asked for the Move: a player's Standard Move (448) or an effect. */
 export type MoveCause = "standard" | "effect";
@@ -187,6 +188,81 @@ function executeMovePlan(
   }
   if (moved.length > 0 || recalled.length > 0) markCleanup(draft, "moveCompleted");
   return { moved, recalled };
+}
+
+export interface MoveGearsOptions {
+  readonly cause: MoveCause;
+  /** Who caused the Move; defaults to each gear's controller. */
+  readonly by?: Seat;
+  readonly defs?: CardDefinitionMap;
+}
+
+export interface MoveGearsResult {
+  /** Gears that Moved to the destination. */
+  readonly moved: readonly CardInstanceId[];
+}
+
+/**
+ * Move `gearIds` between Locations of the board (421: an effect moves a gear).
+ * A Move keeps the object (124): same id, damage and statuses. An attached
+ * gear is detached from its top first (an attached card does not move on its
+ * own, 718.5.c). A gear can only enter its controller's Base; the caller checks
+ * that the Move is allowed (cost, timing). A bad call is an engine bug and
+ * throws.
+ */
+export function moveGears(
+  draft: Draft<GameState>,
+  gearIds: readonly CardInstanceId[],
+  destination: Location,
+  options: MoveGearsOptions,
+  events?: GameEvent[],
+): MoveGearsResult {
+  void events;
+  const moving = new Set(gearIds);
+  if (moving.size !== gearIds.length) {
+    throw new ConservationError(`moveGears: repeated gear in ${gearIds.join(", ")}`);
+  }
+  const state = draft as GameState;
+  const bfIndex = destination.kind === "battlefield" ? battlefieldIndex(state, destination.id) : -1;
+  if (destination.kind === "battlefield" && bfIndex < 0) {
+    throw new ConservationError(`moveGears: no battlefield ${destination.id}`);
+  }
+  const plan = gearIds.map((gear) => {
+    const where = locateCard(state, gear);
+    const from = locationOf(state, gear);
+    const def =
+      state.cards[gear] === undefined ? undefined : options.defs?.[state.cards[gear]!.defId];
+    if (options.defs !== undefined && def?.type !== "gear") {
+      throw new ConservationError(`moveGears: ${gear} is not a gear`);
+    }
+    if (!from || (where?.zone === "battlefield" && where.slot !== "gear")) {
+      throw new ConservationError(`moveGears: ${gear} is not a gear on the board`);
+    }
+    if (sameLocation(from, destination)) {
+      throw new ConservationError(`moveGears: ${gear} is already at its destination`);
+    }
+    const seat = state.cards[gear]!.controller;
+    if (destination.kind === "base" && destination.seat !== seat) {
+      throw new ConservationError(
+        `moveGears: ${gear} is controlled by ${seat}, not ${destination.seat}`,
+      );
+    }
+    return { gear, from, seat };
+  });
+  const moved: CardInstanceId[] = [];
+  for (const { gear } of plan) {
+    if (state.cards[gear]?.attachedTo !== undefined) detachCard(draft, gear);
+    moveCard(
+      draft,
+      gear,
+      destination.kind === "base"
+        ? { zone: "base", seat: destination.seat }
+        : { zone: "battlefield", battlefield: bfIndex, slot: "gear" },
+    );
+    moved.push(gear);
+  }
+  if (moved.length > 0) markCleanup(draft, "moveCompleted");
+  return { moved };
 }
 
 /** Execute a Move that survived interception. An earlier replacement in the

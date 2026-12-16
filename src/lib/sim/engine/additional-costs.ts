@@ -25,7 +25,7 @@ import type { Draft } from "immer";
 import { markCleanup } from "./cleanup";
 import { killUnits } from "./damage";
 import { recycleInOrder } from "./deck";
-import type { AdditionalCostSpec, CostExpr, ObjectCost } from "./dsl/cost";
+import type { AdditionalCostSpec, CostExpr, ObjectCost, ObjectCostCount } from "./dsl/cost";
 import { evaluateCondition, objectsMatching, type EvalContext } from "./dsl/evaluate";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { frameOfItem, targetSpecsOf } from "./dsl/targets";
@@ -35,6 +35,7 @@ import type { ExecutorFrame } from "./dsl/interpreter";
 import type { EngineRules } from "./chain";
 import type { EffectProvider } from "./layers";
 import { InternalEngineError, type Reject } from "./errors";
+import { tryOptionalAdditionalComponents, undecidedOptionalAdditionalComponentKeys } from "./costs";
 import { totalCostOf, type ChooseHook } from "./finalize";
 import { decisionPayment } from "./payment";
 import { spendContext } from "./runes";
@@ -188,7 +189,7 @@ const OBJECT_KINDS = [
 
 interface ObjectCostPart {
   readonly kind: ObjectCostKind;
-  readonly count: number;
+  readonly count: ObjectCostCount;
   readonly filter: ObjectCost["filter"] | undefined;
 }
 
@@ -285,10 +286,20 @@ function canSelectParts(
   const used = new Set<CardInstanceId>();
   for (const part of parts) {
     const options = optionsOf(state, seat, source, defs, rules, part, used);
+    if (part.count === "anyNumber") {
+      if (options.length === 0) return false;
+      continue;
+    }
     if (options.length < part.count) return false;
     for (const id of options.slice(0, part.count)) used.add(id);
   }
   return true;
+}
+
+/** The [min, max] objects a part chooses: fixed count, or 0 to all matching for "any number". */
+function partRange(part: ObjectCostPart, available: number): { min: number; max: number } {
+  if (part.count === "anyNumber") return { min: 0, max: available };
+  return { min: part.count, max: part.count };
 }
 
 function cloneItem(
@@ -354,11 +365,12 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
             ? [...firstOptions]
             : optionsOf(state, seat, item.sourceId ?? null, env.defs, rules, part, used);
         const key = `addcost:${spec.id}:${part.kind}`;
+        const { min, max } = partRange(part, options.length);
         const chosen = choose(key, seat, {
           kind: "chooseObjects",
           options,
-          min: part.count,
-          max: part.count,
+          min,
+          max,
         });
         if (chosen === undefined) return "waiting";
         const picked = (chosen as string[]).map(cardInstanceId);
@@ -439,15 +451,13 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
       const hasFromPaid = (spec.paid ?? []).some(
         (modifier) => modifier.discount?.fromPaid !== undefined,
       );
+      const hasPerPaid = (spec.paid ?? []).some(
+        (modifier) => modifier.discount?.perPaid !== undefined,
+      );
+      const dependsOnPaid = hasFromPaid || hasPerPaid;
       const single = parts.length === 1 && parts[0]!.count === 1 ? parts[0]! : undefined;
-      const totalWith = (tentative: ChoiceMap) =>
-        totalCostOf(
-          state,
-          cloneItem(item, [...optionalIds, choiceId], [...paidIds, spec.id], tentative),
-          baseCost,
-          rules.finalization,
-          env,
-        );
+      const candidateWith = (tentative: ChoiceMap) =>
+        cloneItem(item, [...optionalIds, choiceId], [...paidIds, spec.id], tentative);
       const affordable = (total: Cost) =>
         decisionPayment(
           state,
@@ -458,6 +468,22 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
           rules,
           spendContext(state, { kind: "playCard", cardType: def.type }),
         ) !== null;
+      const affordableTotal = (tentative: ChoiceMap): Cost | null => {
+        const candidate = candidateWith(tentative);
+        return tryOptionalAdditionalComponents(
+          candidate,
+          undecidedOptionalAdditionalComponentKeys(
+            state,
+            candidate,
+            env.defs,
+            rules.effectProviders,
+          ),
+          (trying) => {
+            const next = totalCostOf(state, trying, baseCost, rules.finalization, env);
+            return affordable(next) ? next : null;
+          },
+        );
+      };
       let firstOptions: CardInstanceId[] | undefined;
       if (single !== undefined && hasFromPaid) {
         // Which paid objects make the total payable depends on their printed
@@ -470,20 +496,21 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
           rules,
           single,
           new Set(),
-        ).filter((candidate) =>
-          affordable(totalWith({ ...choices, [spec.id]: { [single.kind]: [candidate] } })),
+        ).filter(
+          (candidate) =>
+            affordableTotal({ ...choices, [spec.id]: { [single.kind]: [candidate] } }) !== null,
         );
         if (firstOptions.length === 0) continue;
-      } else if (!hasFromPaid) {
+      } else if (!dependsOnPaid) {
         // Viability before the object choices: the most the total can be (no
-        // `fromPaid` discount yet). A paid modifier only ignores or discounts.
-        if (!affordable(totalWith(choices))) continue;
+        // `fromPaid` / `perPaid` discount yet). A paid modifier only ignores or discounts.
+        if (affordableTotal(choices) === null) continue;
       }
       const before = { ...(choices[spec.id] ?? {}) };
       const beforeLocations = [...(locations[spec.id] ?? [])];
       if (select(spec, parts, firstOptions) === "waiting") return;
-      const total = totalWith(choices);
-      if (!affordable(total)) {
+      const total = affordableTotal(choices);
+      if (total === null) {
         if (Object.keys(before).length === 0) delete choices[spec.id];
         else choices[spec.id] = before;
         if (beforeLocations.length === 0) delete locations[spec.id];
@@ -624,9 +651,11 @@ export function additionalCostEffects(
       if (discount === undefined) return;
       const amount =
         discount.amount ??
-        (discount.fromPaid === undefined
-          ? 0
-          : paidAttribute(state, defs, item, spec, discount.fromPaid));
+        (discount.fromPaid !== undefined
+          ? paidAttribute(state, defs, item, spec, discount.fromPaid)
+          : discount.perPaid !== undefined
+            ? discount.perPaid * paidObjects(item, spec).length
+            : 0);
       if (amount <= 0) return;
       out.push({
         id,
@@ -692,7 +721,7 @@ export function payAdditionalCosts(
     const paidObjects: CardInstanceId[] = [];
     for (const part of parts) {
       const ids = idsFrom(item.payload, spec.id, part.kind);
-      if (ids.length !== part.count) {
+      if (part.count !== "anyNumber" && ids.length !== part.count) {
         return reject(
           "cannot_pay_cost",
           `The additional cost "${spec.id}" chose no objects to pay with (203.3)`,

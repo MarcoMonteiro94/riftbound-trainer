@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 355             | 355           |
+| unit        | 468   | 359             | 359           |
 | gear        | 107   | 92              | 92            |
 | spell       | 233   | 193             | 193           |
 | rune        | 6     | 6               | 6             |
@@ -143,7 +143,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Akali - Deadly Weapon                | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Akali - Rogue Assassin               | legend      | Empower                                 | —                    | Yes    | Pass       |
 | Akali - Silent                       | unit        | —                                       | —                    | Yes    | Pass       |
-| Akshan - Mischievous                 | unit        | Weaponmaster                            | —                    | No     | —          |
+| Akshan - Mischievous                 | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Albus Ferros                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Allay, Eager Admirer                 | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Alpha Strike                         | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -263,7 +263,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Cloud Drake                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Combat Chef                          | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Combat Experience                    | spell       | Reaction, Level 6                       | —                    | Yes    | Pass       |
-| Commander Ledros                     | unit        | Deflect, Ganking                        | —                    | No     | —          |
+| Commander Ledros                     | unit        | Deflect, Ganking                        | —                    | Yes    | Pass       |
 | Concentrate                          | spell       | Level 6, Level 11                       | —                    | Yes    | Pass       |
 | Confront                             | spell       | Action                                  | —                    | Yes    | Pass       |
 | Conscription                         | spell       | —                                       | —                    | Yes    | Pass       |
@@ -376,7 +376,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Eye of the Herald                    | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Ezreal - Dashing                     | unit        | —                                       | —                    | No     | —          |
 | Ezreal - Prodigal Explorer           | legend      | —                                       | —                    | Yes    | Pass       |
-| Ezreal - Prodigy                     | unit        | —                                       | —                    | No     | —          |
+| Ezreal - Prodigy                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Facebreaker                          | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Factory Recall                       | spell       | Action                                  | —                    | Yes    | Pass       |
 | Fading Memories                      | spell       | —                                       | —                    | Yes    | Pass       |
@@ -554,7 +554,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kinkou Monk                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Kinkou Temple                        | battlefield | —                                       | —                    | Yes    | Pass       |
 | Kog'Maw - Caustic                    | unit        | Deathknell                              | —                    | Yes    | Pass       |
-| Kraken Hunter                        | unit        | Accelerate, Assault                     | —                    | No     | —          |
+| Kraken Hunter                        | unit        | Accelerate, Assault                     | —                    | Yes    | Pass       |
 | Lacerate                             | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Last Breath                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Last Rites                           | gear        | Equip                                   | —                    | Yes    | Pass       |

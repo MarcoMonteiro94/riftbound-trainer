@@ -38,7 +38,7 @@ import type { Draft } from "immer";
 import type { ChainContext, EngineRules } from "./chain";
 import { DELAYED_STEP_HANDLERS } from "./dsl/delayed";
 import { isDynamicAmount } from "./dsl/amount";
-import type { CostExpr } from "./dsl/cost";
+import type { CostExpr, ObjectCostCount } from "./dsl/cost";
 import type { PoolCostExpr } from "./dsl/effect-ops";
 import { objectsMatching, type BoundValue, type EvalContext } from "./dsl/evaluate";
 import type { ObjectFilter } from "./dsl/filter";
@@ -59,7 +59,11 @@ import { totalCostOf, type ChooseHook } from "./finalize";
 import { keywordsOf } from "./keywords";
 import type { EffectProvider } from "./layers";
 import { activeEffects } from "./dsl/passives";
-import { costEffectsFor } from "./costs";
+import {
+  costEffectsFor,
+  tryOptionalAdditionalComponents,
+  undecidedOptionalAdditionalComponentKeys,
+} from "./costs";
 import { decisionPayment } from "./payment";
 import { spendContext } from "./runes";
 import { perform } from "./replacement";
@@ -315,7 +319,7 @@ function chosenIdsOf(item: Pick<ChainItem, "payload">, id: string, kind: string)
 
 interface KeywordCostPart {
   readonly kind: "discard" | CostObjectKind;
-  readonly count: number;
+  readonly count: ObjectCostCount;
   readonly filter?: ObjectFilter;
   readonly object?: ObjectCostPart;
 }
@@ -377,6 +381,10 @@ function canPayKeywordCost(
   const used = new Set<CardInstanceId>();
   for (const part of parts) {
     const options = partOptions(state, seat, sourceId, defs, rules, part, used);
+    if (part.count === "anyNumber") {
+      if (options.length === 0) return false;
+      continue;
+    }
     if (options.length < part.count) return false;
     for (const id of options.slice(0, part.count)) used.add(id);
   }
@@ -412,11 +420,14 @@ function selectKeywordCostParts(
   const choice: Record<string, CardInstanceId[]> = { ...(choices[choiceId] ?? {}) };
   for (const [index, part] of parts.entries()) {
     const options = partOptions(state, seat, sourceId, env.defs, rules, part, used);
+    const range =
+      part.count === "anyNumber"
+        ? { min: 0, max: options.length }
+        : { min: part.count, max: part.count };
     const chosen = choose(`optionalcost:${choiceId}:${part.kind}:${index}`, seat, {
       kind: "chooseObjects",
       options,
-      min: part.count,
-      max: part.count,
+      ...range,
     });
     if (chosen === undefined) return "waiting";
     const picked = (chosen as string[]).map((id) => id as CardInstanceId);
@@ -468,7 +479,7 @@ export function payOptionalKeywordCosts(
     const objectParts = objectCostParts(cost);
     for (const part of objectParts) {
       const count = chosenIdsOf(item, id, part.kind).length;
-      if (count !== part.count) {
+      if (part.count !== "anyNumber" && count !== part.count) {
         return reject("cannot_pay_cost", `The [Repeat] cost chose no objects to pay with (203.3)`);
       }
     }
@@ -557,28 +568,35 @@ export function chooseOptionalKeywords(
             return null;
           }
           // What "yes" pays: the total with this one, in `yesNo`'s `pays` (383.3.b).
-          const total = totalCostOf(
-            state,
-            {
-              ...structured(item),
-              payload: { ...item.payload, optionalCosts: [...taken, choice.id] },
-            },
-            baseCost,
-            rules.finalization,
-            env,
-          );
-          if (
-            decisionPayment(
+          const candidate: ChainItem = {
+            ...structured(item),
+            payload: { ...item.payload, optionalCosts: [...taken, choice.id] },
+          };
+          const payment = tryOptionalAdditionalComponents(
+            candidate,
+            undecidedOptionalAdditionalComponentKeys(
               state,
-              seat,
-              total,
+              candidate,
               env.defs,
-              def.domains,
-              rules,
-              spendContext(state, { kind: "playCard", cardType: def.type }),
-            ) === null
-          )
-            return null;
+              rules.effectProviders,
+            ),
+            (trying) => {
+              const total = totalCostOf(state, trying, baseCost, rules.finalization, env);
+              return decisionPayment(
+                state,
+                seat,
+                total,
+                env.defs,
+                def.domains,
+                rules,
+                spendContext(state, { kind: "playCard", cardType: def.type }),
+              ) === null
+                ? null
+                : { total };
+            },
+          );
+          if (payment === null) return null;
+          const total = payment.total;
           return {
             kind: "yesNo" as const,
             yesViable: true,

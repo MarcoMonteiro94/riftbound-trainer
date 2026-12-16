@@ -17,7 +17,7 @@ import { recycleInOrder } from "../deck";
 import { InternalEngineError } from "../errors";
 import type { CardInstanceId, GameState, Seat } from "../types";
 import { locateCard, moveCard } from "../zones";
-import type { CostExpr, ObjectCost } from "./cost";
+import type { CostExpr, ObjectCost, ObjectCostCount } from "./cost";
 import { objectsMatching, type EvalContext } from "./evaluate";
 import type { CostPayer, StepEnv } from "./interpreter";
 
@@ -33,7 +33,7 @@ export type CostObjectKind = (typeof OBJECT_COST_KINDS)[number];
 
 export interface ObjectCostPart {
   readonly kind: CostObjectKind;
-  readonly count: number;
+  readonly count: ObjectCostCount;
   readonly filter: ObjectCost["filter"];
 }
 
@@ -87,18 +87,24 @@ export function objectCostOptions(
   }
 }
 
+function partCount(part: ObjectCostPart, options: readonly CardInstanceId[]): number {
+  return part.count === "anyNumber" ? options.length : part.count;
+}
+
 function chosenIds(
   env: StepEnv,
   part: ObjectCostPart,
   options: readonly CardInstanceId[],
 ): CardInstanceId[] {
+  const count = partCount(part, options);
   const bound = env.frame.bindings[objectCostBinding(part.kind)];
   if (Array.isArray(bound)) {
     const chosen = bound.filter((id) => options.includes(id));
-    if (chosen.length >= part.count) return chosen.slice(0, part.count);
+    if (part.count === "anyNumber") return chosen.slice(0, count);
+    if (chosen.length >= count) return chosen.slice(0, count);
     return [];
   }
-  return options.slice(0, part.count);
+  return options.slice(0, count);
 }
 
 function payPart(
@@ -208,7 +214,9 @@ export function withObjectCosts(base: CostPayer): CostPayer {
     canPay: (state, cost, payer, env) => {
       for (const part of objectCostParts(cost)) {
         const options = objectCostOptions(state, part, payer, env.evalCtx);
-        if (chosenIds(env, part, options).length < part.count) return false;
+        if (part.count !== "anyNumber" && chosenIds(env, part, options).length < part.count) {
+          return false;
+        }
       }
       return base.canPay(state, rest(cost), payer, env);
     },
@@ -216,7 +224,7 @@ export function withObjectCosts(base: CostPayer): CostPayer {
       for (const part of objectCostParts(cost)) {
         const options = objectCostOptions(draft as GameState, part, payer, env.evalCtx);
         const ids = chosenIds(env, part, options);
-        if (ids.length < part.count) {
+        if (part.count !== "anyNumber" && ids.length < part.count) {
           throw new InternalEngineError(`${payer} cannot pay the ${part.kind} cost (203.3)`);
         }
         payPart(draft, part, ids, payer, env);

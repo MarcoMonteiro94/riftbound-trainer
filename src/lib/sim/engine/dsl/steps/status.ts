@@ -464,19 +464,24 @@ export function withSpendBuffCosts(base: CostPayer): CostPayer {
       const spec = cost.spendBuff;
       if (spec !== undefined) {
         const count = spec.count ?? 1;
-        if (spendBuffChoices(state, cost, payer, env.evalCtx).length < count) return false;
+        if (
+          count !== "anyNumber" &&
+          spendBuffChoices(state, cost, payer, env.evalCtx).length < count
+        )
+          return false;
       }
       return base.canPay(state, rest(cost), payer, env);
     },
     pay: (draft, cost, payer, env) => {
       const spec = cost.spendBuff;
       if (spec !== undefined) {
-        const count = spec.count ?? 1;
+        const raw = spec.count ?? 1;
         const options = spendBuffChoices(draft as GameState, cost, payer, env.evalCtx);
+        const count = raw === "anyNumber" ? options.length : raw;
         const bound = env.frame.bindings[COST_SPEND_BUFF_BINDING];
         const chosen = Array.isArray(bound) ? bound.filter((id) => options.includes(id)) : null;
         const ids = (chosen ?? options).slice(0, count);
-        if (ids.length < count) {
+        if (raw !== "anyNumber" && ids.length < count) {
           throw new InternalEngineError(`${payer} has no buff to spend (203.3)`);
         }
         for (const id of ids) {

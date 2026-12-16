@@ -1833,7 +1833,7 @@ function resumeCost(
   const ability = abilityOfItem(ctx.defs, item as ChainItem);
   const { rest } = splitCost(ability.cost ?? {});
   if (rest.spendBuff !== undefined) {
-    const count = rest.spendBuff.count ?? 1;
+    const raw = rest.spendBuff.count ?? 1;
     const actor = item.frame?.actor ?? item.controller;
     const options = spendBuffChoices(
       draft as GameState,
@@ -1841,7 +1841,8 @@ function resumeCost(
       actor,
       stepEnvFor(item as ChainItem, ctx).evalCtx,
     );
-    if (options.length > count) {
+    const count = raw === "anyNumber" ? options.length : raw;
+    if (raw !== "anyNumber" && options.length > count) {
       askDecision(
         draft,
         actor,
@@ -1852,7 +1853,7 @@ function resumeCost(
       );
       return;
     }
-    if (options.length === 0) {
+    if (raw !== "anyNumber" && options.length === 0) {
       throw new InternalEngineError("A trigger cost spends a buff with none to spend");
     }
     if (item.frame === undefined) {

@@ -310,6 +310,8 @@ export function runFinalization(
   const affectsCost =
     awaiting !== undefined &&
     (awaiting.key.startsWith("cost:component:") ||
+      awaiting.key.startsWith("addcost:") ||
+      awaiting.key.startsWith("optionalcost:") ||
       (awaiting.key.startsWith("target:") &&
         costModifierDependsOnTargets(
           draft as GameState,

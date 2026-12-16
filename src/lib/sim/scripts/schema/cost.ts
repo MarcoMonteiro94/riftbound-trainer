@@ -10,7 +10,7 @@ export const powerSymbolSchema = z.enum(POWER_SYMBOLS) satisfies z.ZodType<Power
 
 /** An object cost part of a cost (kill, exhaust, recycle…). */
 const objectCostSchema = z.strictObject({
-  count: z.number().int().positive().optional(),
+  count: z.union([z.number().int().positive(), z.literal("anyNumber")]).optional(),
   filter: z.lazy(() => objectFilterSchema),
 });
 
@@ -93,10 +93,14 @@ const additionalCostModifierSchema = z
         component: z.enum(["energy", "power"]).optional(),
         amount: z.number().int().positive().optional(),
         fromPaid: z.enum(["energy", "power"]).optional(),
+        perPaid: z.number().int().positive().optional(),
       })
       .refine(
-        (discount) => (discount.amount === undefined) !== (discount.fromPaid === undefined),
-        "a discount takes an amount or fromPaid (not both)",
+        (discount) =>
+          [discount.amount, discount.fromPaid, discount.perPaid].filter(
+            (value) => value !== undefined,
+          ).length === 1,
+        "a discount takes exactly one of amount, fromPaid or perPaid",
       )
       .optional(),
   })
