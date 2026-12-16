@@ -318,16 +318,6 @@ export function MatchTable({
             onToggleLog={() => setLogOpen((open) => !open)}
             onPlayLinkClick={protectPlayLink}
             onOpenHelp={() => setHelpOpen(true)}
-            botStatus={
-              bot ? (
-                <BotStatus
-                  viewer={seat}
-                  bot={botSeat}
-                  skipAnimation={prefs.skipBotDelay}
-                  onSkipAnimationChange={(skip) => setPrefs({ ...prefs, skipBotDelay: skip })}
-                />
-              ) : null
-            }
           />
           {leave && live && (
             <AbandonConfirmation
@@ -359,6 +349,14 @@ export function MatchTable({
                 )}
               </div>
               <aside className={styles.panel} aria-label="Match panel" data-area="panel">
+                {bot ? (
+                  <BotStatus
+                    viewer={seat}
+                    bot={botSeat}
+                    skipAnimation={prefs.skipBotDelay}
+                    onSkipAnimationChange={(skip) => setPrefs({ ...prefs, skipBotDelay: skip })}
+                  />
+                ) : null}
                 <ChainPanel key={seat} seat={seat} defs={defs} />
                 <BattlefieldPrompt key={`prompt-${seat}`} seat={seat} defs={defs} />
                 <DecisionSection seat={seat} setupButton={modalDecision ? setupButton : null} />
@@ -635,7 +633,6 @@ function MatchHeader({
   onToggleLog,
   onPlayLinkClick,
   onOpenHelp,
-  botStatus,
 }: {
   sourceLabel: string;
   sourceKind: "deck" | "scenario";
@@ -657,7 +654,6 @@ function MatchHeader({
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
-  botStatus?: React.ReactNode;
 }) {
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const newlyScored = (who: Seat) => scoreFeedback?.seat === who;
@@ -770,7 +766,6 @@ function MatchHeader({
           <ConcedeControl key={seat} seat={seat} />
         </div>
       </div>
-      {botStatus}
     </header>
   );
 }

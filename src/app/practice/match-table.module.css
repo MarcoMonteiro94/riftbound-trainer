@@ -369,9 +369,6 @@
   .header > .level + .seat {
     display: none;
   }
-  .header > [data-testid="bot-status"] {
-    grid-column: 1 / -1;
-  }
   .helpToggle,
   .logToggle,
   .setupToggle {
@@ -416,9 +413,6 @@
   .header > .concedeArea {
     align-self: center;
     margin-left: 0;
-  }
-  .header > [data-testid="bot-status"] {
-    display: none;
   }
 }
 
@@ -780,6 +774,24 @@
   }
 }
 
+/* One header row from 1200px (#501): a wrapped row would take height from the
+   board, so the status and the chips shrink with an ellipsis instead. */
+@media (min-width: 1200px) and (min-height: 501px) {
+  .header {
+    flex-wrap: nowrap;
+  }
+  .header > .source {
+    flex: 0 6 auto;
+    min-width: 3rem;
+  }
+  .header > .level {
+    flex: none;
+  }
+  .header > .status {
+    flex: 1 1 11rem;
+  }
+}
+
 /* Wide screens: board + narrow right rail (chain and decision). */
 @media (min-width: 900px) and (min-height: 501px) {
   .header {
@@ -1094,15 +1106,6 @@
     min-height: var(--touch-min);
     padding: 0 var(--space-2);
     font-size: var(--text-caption);
-  }
-  .header > [data-testid="bot-status"] {
-    position: fixed;
-    top: calc(var(--header-height, 48px) + 4px);
-    left: var(--space-2);
-    z-index: 24;
-    width: min(230px, calc(100vw - 2 * var(--space-2)));
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow);
   }
 }
 
@@ -1441,6 +1444,18 @@
   .rail {
     justify-content: flex-end;
     padding: 4px 0 8px;
+  }
+}
+
+/* Portrait phones (#501): the bot status sits in the bottom rail, so the rail
+   buttons move to the right edge. The Log button opens the full log. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table:has([data-testid="bot-status"]) .rail {
+    justify-content: flex-end;
+  }
+  /* The strip already shows the bot's last line: no toast over the opponent's hand. */
+  .table:has([data-testid="bot-status"]) [data-testid="log-toast"] {
+    display: none;
   }
 }
 
