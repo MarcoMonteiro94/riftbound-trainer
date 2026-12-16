@@ -42,7 +42,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 454             | 454           |
-| gear        | 107   | 103             | 103           |
+| gear        | 107   | 104             | 104           |
 | spell       | 233   | 230             | 230           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 64              | 64            |
@@ -881,7 +881,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Spiderling                           | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Spinning Axe                         | gear        | Quick-Draw, Equip, Temporary            | —                    | Yes    | Pass       |
 | Spirit Wheel                         | gear        | —                                       | —                    | Yes    | Pass       |
-| Spirit's Refuge                      | gear        | —                                       | —                    | No     | —          |
+| Spirit's Refuge                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Spoils of War                        | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Sprite // Buff                       | unit        | Temporary                               | —                    | Yes    | Pass       |
 | Sprite Burst                         | spell       | —                                       | —                    | Yes    | Pass       |

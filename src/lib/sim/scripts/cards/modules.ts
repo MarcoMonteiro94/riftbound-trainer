@@ -908,6 +908,7 @@ import { KENNEN_KEEPER_OF_BALANCE } from "./kennen-keeper-of-balance";
 import { SHEN_LEADER_OF_THE_KINKOU_ORDER } from "./shen-leader-of-the-kinkou-order";
 import { SHADOW_DASH } from "./shadow-dash";
 import { SHEN_SCOURGE_OF_SHADOWS } from "./shen-scourge-of-shadows";
+import { SPIRITS_REFUGE } from "./spirit-s-refuge";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1812,4 +1813,5 @@ export const CARD_SCRIPT_MODULES = [
   KENNEN_STORM_OF_SHURIKEN,
   IMPOSING_CHALLENGER,
   NOXIAN_DEMOLITIONIST,
+  SPIRITS_REFUGE,
 ];

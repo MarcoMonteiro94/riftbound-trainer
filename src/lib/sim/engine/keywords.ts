@@ -8,11 +8,13 @@
  * the ones layer-3 effects grant, minus the ones they remove (801.3, 479.3).
  * Grants and removals are applied in timestamp order (482): a removal takes
  * away every instance of the keyword present at that point, and a later grant
- * brings it back, so the most recent effect wins. The dependency check of
- * 480–481 is left as an extension point, as in `layers.ts`. Until it lands,
- * a provider must not ask for keywords (a keyword filter, `hasKeyword`) of the
- * objects it grants to: providers are read on every query, so that recursion
- * never ends.
+ * brings it back, so the most recent effect wins. A `grantKeyword` with
+ * `onlyIfMissing` ("have [Deflect] if they didn't already") is applied after
+ * the other keyword changes, in timestamp order (481.2, `keywordsOf`). The
+ * rest of the dependency check of 480–481 is left as an extension point, as
+ * in `layers.ts`. Until it lands, a provider must not ask for keywords (a
+ * keyword filter, `hasKeyword`) of the objects it grants to: providers are
+ * read on every query, so that recursion never ends.
  *
  * How each keyword acts (combat, movement, triggers) is not here: those rules
  * read `hasKeyword` and `keywordValue`.
@@ -187,12 +189,24 @@ export function keywordsOf(
   )
     .filter((effect) => effect.layer === 3)
     .sort(byTimestamp);
-  for (const effect of altering) {
+  // 481.2: a grant that only applies "if they didn't already" depends on every
+  // other keyword change (its condition reads them), so those changes apply
+  // first; among themselves the conditional grants keep timestamp order, and
+  // the first one to apply keeps the keyword from the rest.
+  const conditional = (effect: ContinuousEffect) =>
+    effect.op.kind === "grantKeyword" && effect.op.onlyIfMissing === true;
+  for (const effect of altering.filter((candidate) => !conditional(candidate))) {
     const { op } = effect;
     if (op.kind === "grantKeyword") current.push(op.keyword);
     else if (op.kind === "removeKeyword") {
       const removed = op.keyword;
       current = current.filter((keyword) => keyword.id !== removed);
+    }
+  }
+  for (const effect of altering.filter(conditional)) {
+    const { op } = effect;
+    if (op.kind === "grantKeyword" && !current.some((keyword) => keyword.id === op.keyword.id)) {
+      current.push(op.keyword);
     }
   }
   // After the effects: a Hidden granted by an effect counts, one removed does not.
