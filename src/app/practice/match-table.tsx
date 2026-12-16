@@ -264,6 +264,20 @@ export function MatchTable({
   const seenTips = useSeenTips();
   const tips = tipContext(view);
   const tip = activeTip(tips, seenTips);
+  // #532: on desktop the tip floats over the bottom of the rail; the rail
+  // reserves its height so a decision's Confirm is never under it.
+  const [tipHeight, setTipHeight] = useState(0);
+  const observeTip = useCallback((node: HTMLDivElement | null) => {
+    if (node === null || typeof ResizeObserver === "undefined") return;
+    const update = () => setTipHeight(Math.ceil(node.getBoundingClientRect().height));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      setTipHeight(0);
+    };
+  }, []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
   const replay = useCallback(() => {
     replayTips();
@@ -296,6 +310,11 @@ export function MatchTable({
           data-decision={pending ? "pending" : undefined}
           data-status={view.status.kind}
           data-tip-muted={view.turn.number > 1 ? "true" : undefined}
+          style={
+            tip !== null && tipHeight > 0
+              ? ({ "--tip-height": `${tipHeight}px` } as React.CSSProperties)
+              : undefined
+          }
         >
           <MatchHeader
             sourceLabel={sourceLabel}
@@ -327,7 +346,7 @@ export function MatchTable({
             />
           )}
           {tip !== null ? (
-            <div className={styles.tipOverlay}>
+            <div className={styles.tipOverlay} ref={observeTip}>
               <OnboardingTip
                 tip={tip}
                 context={tips}

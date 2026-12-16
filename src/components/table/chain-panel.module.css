@@ -609,3 +609,15 @@
     padding-right: var(--touch-min);
   }
 }
+
+/* #532: while a decision waits in the rail below, the stage card shrinks so
+   the decision and its Confirm fit. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .panel:has(~ [data-testid="decision"][data-preview-avoid]) {
+    --chain-stage-h: min(30vh, 200px);
+  }
+  /* The first-match tip also takes the bottom of the rail. */
+  [style*="--tip-height"] .panel:has(~ [data-testid="decision"][data-preview-avoid]) {
+    --chain-stage-h: min(18vh, 150px);
+  }
+}
