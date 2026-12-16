@@ -174,6 +174,33 @@ test("Repeat asks for a new mode after its optional cost is paid", async ({ page
   );
 });
 
+test("chooseTopOrBottom: Top and Bottom buttons on a dedicated panel", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-top-or-bottom");
+  await expect(decision(page)).toContainText("Put the card on the top or bottom of the Main Deck.");
+  await expect(decision(page).getByRole("group", { name: "Top or bottom" })).toBeVisible();
+  await expect(decision(page)).not.toContainText("Choose an option.");
+  await decision(page).getByRole("button", { name: "Bottom" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("chooseOption: the panel names the options and sends the picked one", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-choose-option");
+  await expect(decision(page)).toContainText("Choose one: Cards or Runes.");
+  await expect(decision(page).getByRole("group", { name: "Choose an option" })).toBeVisible();
+  await decision(page).getByRole("button", { name: "Runes" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("choosePlayer: the seats read You and Opponent, not p1 and p2", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-choose-player");
+  await expect(decision(page)).toContainText("Choose a player.");
+  await expect(decision(page).getByRole("group", { name: "Choose a player" })).toBeVisible();
+  await expect(decision(page).getByRole("button", { name: "p1" })).toHaveCount(0);
+  await expect(decision(page).getByRole("button", { name: "p2" })).toHaveCount(0);
+  await decision(page).getByRole("button", { name: "Opponent" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
 test("chooseLocation: lists the destination names and sends decide", async ({ page }) => {
   await page.goto("/practice?scenario=decision-choose-location");
   await expect(decision(page)).toContainText("Choose a location.");

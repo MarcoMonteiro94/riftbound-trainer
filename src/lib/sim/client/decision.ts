@@ -177,6 +177,31 @@ export function chooseNameProblem(value: string | null): string | null {
   return value !== null && value.trim().length > 0 ? null : "Enter a name.";
 }
 
+const joinOr = (parts: readonly string[]) =>
+  parts.length <= 1
+    ? (parts[0] ?? "")
+    : parts.length === 2
+      ? `${parts[0]} or ${parts[1]}`
+      : `${parts.slice(0, -1).join(", ")}, or ${parts.at(-1)}`;
+
+/** `chooseOption`: the named options to pick from ("Cards or Runes"). */
+export function chooseOptionQuestion(decision: PendingDecision): string {
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  if (options.length === 0) return "Choose an option.";
+  if (options.length === 1) return `Choose ${options[0]}.`;
+  return `Choose one: ${joinOr(options)}.`;
+}
+
+/** `chooseTopOrBottom`: the card goes on the top or the bottom of its owner's Main Deck. */
+export const topOrBottomQuestion = "Put the card on the top or bottom of the Main Deck.";
+
+/** A seat in a `choosePlayer` decision, from the deciding player's point of view. */
+export function playerChoiceLabel(option: string, viewer: Seat): string {
+  if (option === viewer) return "You";
+  if (option === "p1" || option === "p2") return "Opponent";
+  return option;
+}
+
 /** The legal `decide` intents for decision `id` (the fallback lists them). */
 export function decisionOffers(intents: readonly IntentInput[], id: DecisionId): DecideIntent[] {
   return intents.filter(

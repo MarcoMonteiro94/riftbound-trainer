@@ -23,6 +23,7 @@ import {
   chooseNameInputLabel,
   chooseNameProblem,
   chooseNameQuestion,
+  chooseOptionQuestion,
   describeAnswer,
   describeItems,
   distributeBounds,
@@ -39,7 +40,9 @@ import {
   modeProblem,
   numberBounds,
   numberProblem,
+  playerChoiceLabel,
   replacementOrderOptions,
+  topOrBottomQuestion,
   yesNoQuestion,
 } from "@/lib/sim/client";
 import {
@@ -598,6 +601,79 @@ export function FallbackPanel({ seat, decision, defs }: DecisionPanelProps) {
   );
 }
 
+/** `chooseTopOrBottom`: the card goes on the top or the bottom of the Main Deck. */
+export function ChooseTopOrBottomPanel({ seat, decision }: DecisionPanelProps) {
+  const { send, error } = useDecide(seat, decision);
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  return (
+    <div className={styles.panel} role="group" aria-label="Top or bottom">
+      <p className={styles.lead}>{topOrBottomQuestion}</p>
+      <ul className={styles.options}>
+        {options.map((option) => (
+          <li key={option}>
+            <button type="button" className={styles.secondary} onClick={() => send(option)}>
+              {option}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
+
+/** `chooseOption`: pick one of the options named by the effect ("Cards or Runes"). */
+export function ChooseOptionPanel({ seat, decision }: DecisionPanelProps) {
+  const { accepts, send, error } = useDecide(seat, decision);
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  return (
+    <div className={styles.panel} role="group" aria-label="Choose an option">
+      <p className={styles.lead}>{chooseOptionQuestion(decision)}</p>
+      <ul className={styles.options}>
+        {options.map((option) => (
+          <li key={option}>
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={!accepts(option)}
+              onClick={() => send(option)}
+            >
+              {option}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
+
+/** `choosePlayer`: the seats relative to the deciding player ("You" / "Opponent"). */
+export function ChoosePlayerPanel({ seat, decision }: DecisionPanelProps) {
+  const { accepts, send, error } = useDecide(seat, decision);
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  return (
+    <div className={styles.panel} role="group" aria-label="Choose a player">
+      <p className={styles.lead}>Choose a player.</p>
+      <ul className={styles.options}>
+        {options.map((option) => (
+          <li key={option}>
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={!accepts(option)}
+              onClick={() => send(option)}
+            >
+              {playerChoiceLabel(option, seat)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
+
 /** `chooseName`: buttons for fixed options, or a free text input for a name. */
 export function ChooseNamePanel({ seat, decision }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
@@ -667,5 +743,8 @@ export const decisionPanels: Readonly<Record<string, DecisionPanel>> = Object.fr
   distribute: DistributePanel,
   chooseLocation: ChooseLocationPanel,
   chooseName: ChooseNamePanel,
+  chooseTopOrBottom: ChooseTopOrBottomPanel,
+  chooseOption: ChooseOptionPanel,
+  choosePlayer: ChoosePlayerPanel,
   [ASSIGN_COMBAT_DAMAGE]: CombatDamageDecision,
 });

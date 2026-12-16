@@ -1163,6 +1163,7 @@
 .deckReveal summary {
   display: flex;
   align-items: center;
+  min-width: var(--touch-min);
   min-height: var(--touch-min);
   color: var(--color-text-muted);
   cursor: pointer;
@@ -1292,12 +1293,14 @@
     flex: 1 1 100%;
   }
   .playerOpponent .runes {
-    flex-wrap: nowrap;
-    gap: 2px;
+    flex-wrap: wrap;
+    gap: 1px;
+    box-sizing: border-box;
+    padding-right: 28px;
   }
   .playerOpponent .rune {
-    width: clamp(16px, 3dvh, 22px);
-    height: calc(clamp(16px, 3dvh, 22px) * 7 / 5);
+    width: clamp(16px, 2.7dvh, 20px);
+    height: calc(clamp(16px, 2.7dvh, 20px) * 7 / 5);
   }
   .areaRunes .runeDeck {
     position: absolute;
@@ -1348,8 +1351,8 @@
   [data-testid="match-table"] .bfUnitsYou .card,
   [data-testid="match-table"] .bfUnits .boardCard,
   [data-testid="match-table"] .bfUnitsYou .boardCard {
-    width: 34px;
-    height: 48px;
+    width: clamp(38px, calc((100cqw - 8px) / 4), 44px);
+    height: calc(clamp(38px, calc((100cqw - 8px) / 4), 44px) * 7 / 5);
   }
   .bfArtWrap .bfArt {
     width: min(88%, max(64px, calc((100cqh - 134px) * 7 / 5)));
@@ -1374,7 +1377,16 @@
     display: none;
   }
   .table .fan > .cardSlot + .cardSlot {
-    margin-left: calc(var(--thand-w) * -0.25);
+    margin-left: calc(var(--thand-w) * -0.2);
+  }
+  .table [data-area="hand"] .fan > .cardSlot:not(:last-child) .cardName {
+    display: block;
+    box-sizing: border-box;
+    width: calc(var(--thand-w) * 0.8 - 2px);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    -webkit-line-clamp: unset;
+    hyphens: none;
   }
   .cornerZone {
     width: var(--touch-min);
@@ -1464,7 +1476,7 @@
     display: none;
   }
   .deckReveal summary {
-    min-height: 28px;
+    min-height: var(--touch-min);
     font-size: 10px;
   }
   .piles {

@@ -202,6 +202,49 @@ test("zero scroll and no scrollable board zone in every viewport and match state
   }
 });
 
+test("new decision panels and a restricted Rune Pool fit desktop and phone viewports", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "viewport pass");
+  test.setTimeout(120_000);
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 360, height: 740 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const scenario of [
+      "decision-top-or-bottom",
+      "decision-choose-option",
+      "decision-choose-player",
+      "restricted-pool",
+    ]) {
+      await page.goto(`/practice?scenario=${scenario}`);
+      await expect(page.locator(TABLE)).toBeVisible();
+      const metrics = await boardMetrics(page);
+      const label = `${viewport.width}x${viewport.height} ${scenario}`;
+      expect(metrics.docHeight, `${label}: vertical page scroll`).toBeLessThanOrEqual(
+        metrics.innerHeight,
+      );
+      expect(metrics.docWidth, `${label}: horizontal page scroll`).toBeLessThanOrEqual(
+        metrics.innerWidth,
+      );
+      expect(metrics.scrollableZones, `${label}: scrollable board zone`).toEqual([]);
+      expect(metrics.outOfBounds, `${label}: visible board element outside the viewport`).toEqual(
+        [],
+      );
+      if (scenario === "restricted-pool") {
+        const pool = page.getByRole("group", { name: "You: Rune Pool" });
+        await expect(pool).toContainText("Spells only");
+        await expect(pool).toContainText("Energy 2");
+      } else {
+        await expect(page.getByTestId("decision")).toBeVisible();
+      }
+    }
+  }
+});
+
 test("mobile portrait: the hand is a fixed overlapping band, actions stay reachable and targets are 44px", async ({
   page,
 }, testInfo) => {

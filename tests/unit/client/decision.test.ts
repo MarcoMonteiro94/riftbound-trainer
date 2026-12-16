@@ -4,6 +4,7 @@ import {
   chooseNameInputLabel,
   chooseNameProblem,
   chooseNameQuestion,
+  chooseOptionQuestion,
   createScenarioController,
   decideIntentFor,
   decisionOffers,
@@ -21,7 +22,9 @@ import {
   modeProblem,
   numberBounds,
   numberProblem,
+  playerChoiceLabel,
   replacementOrderOptions,
+  topOrBottomQuestion,
   yesNoQuestion,
 } from "@/lib/sim/client";
 
@@ -39,6 +42,9 @@ describe("decision scenarios", () => {
     ["decision-order-items", "orderItems", "p1"],
     ["decision-distribute", "distribute", "p1"],
     ["decision-opponent", "yesNo", "p2"],
+    ["decision-top-or-bottom", "chooseTopOrBottom", "p1"],
+    ["decision-choose-option", "chooseOption", "p1"],
+    ["decision-choose-player", "choosePlayer", "p1"],
   ] as const)("%s leaves a %s decision pending for %s", (id, kind, seat) => {
     const pending = createScenarioController(id).getState().pendingDecision;
     expect(pending?.kind).toBe(kind);
@@ -111,6 +117,27 @@ describe("decision helpers", () => {
     expect(chooseNameProblem("  ")).toBe("Enter a name.");
     expect(chooseNameProblem("Poro")).toBeNull();
     expect(chooseNameProblem(null)).toBe("Enter a name.");
+  });
+
+  it("chooseOption asks which labelled option to pick", () => {
+    expect(chooseOptionQuestion(decision("chooseOption", {}, ["Cards", "Runes"] as never))).toBe(
+      "Choose one: Cards or Runes.",
+    );
+    expect(chooseOptionQuestion(decision("chooseOption", {}, ["Cards"] as never))).toBe(
+      "Choose Cards.",
+    );
+    expect(chooseOptionQuestion(decision("chooseOption", {}))).toBe("Choose an option.");
+  });
+
+  it("chooseTopOrBottom asks where the card goes", () => {
+    expect(topOrBottomQuestion).toBe("Put the card on the top or bottom of the Main Deck.");
+  });
+
+  it("choosePlayer labels the seats from the deciding player's view", () => {
+    expect(playerChoiceLabel("p1", "p1")).toBe("You");
+    expect(playerChoiceLabel("p2", "p1")).toBe("Opponent");
+    expect(playerChoiceLabel("p2", "p2")).toBe("You");
+    expect(playerChoiceLabel("p1", "p2")).toBe("Opponent");
   });
 
   it("chooseNumber rejects a number outside the range or not a whole number", () => {

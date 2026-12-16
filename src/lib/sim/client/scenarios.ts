@@ -323,6 +323,10 @@ export const SCENARIO_IDS = [
   "decision-order-items",
   "decision-distribute",
   "decision-choose-location",
+  "decision-top-or-bottom",
+  "decision-choose-option",
+  "decision-choose-player",
+  "restricted-pool",
   "incinerate",
   "irelia-discount",
 ] as const;
@@ -588,6 +592,36 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passPriority", seat: "p2" },
     ],
   },
+  "decision-top-or-bottom": {
+    description: "p1 plays a unit whose trigger asks top or bottom of the Main Deck.",
+    config: spellsConfig("p1", "a-top-or-bottom"),
+    defs: DECK_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1 },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "decision-choose-option": decisionScenario(
+    "p1's spell resolves and chooses Cards or Runes (chooseOption).",
+    "p1",
+    "a-choose-option",
+    P1_RESOLVES_C73,
+  ),
+  "decision-choose-player": decisionScenario(
+    "p1's spell resolves and chooses a player (choosePlayer).",
+    "p1",
+    "a-choose-player",
+    P1_RESOLVES_C73,
+  ),
+  "restricted-pool": decisionScenario(
+    "p1's spell adds 2 Energy and 1 Power to the pool, only to play spells.",
+    "p1",
+    "a-restricted-energy",
+    P1_RESOLVES_C73,
+  ),
   "decision-order-items": {
     description:
       "p1 has two units that trigger when a card is played; playing a third asks the order of the two triggers (orderItems).",

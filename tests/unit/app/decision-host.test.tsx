@@ -262,6 +262,36 @@ describe("DecisionHost", () => {
     expect(c.getState().pendingDecision).toBeNull();
   });
 
+  it("chooseTopOrBottom has its own panel with Top and Bottom buttons", () => {
+    const c = render(createScenarioController("decision-top-or-bottom"));
+    expect(container.querySelector('[aria-label="Top or bottom"]')).not.toBeNull();
+    expect(container.textContent).toContain("Put the card on the top or bottom of the Main Deck.");
+    expect(container.textContent).not.toContain("Choose an option.");
+    click(button("Bottom"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", seat: "p1", answer: "Bottom" });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
+  it("chooseOption has its own panel naming the options", () => {
+    const c = render(createScenarioController("decision-choose-option"));
+    expect(container.querySelector('[aria-label="Choose an option"]')).not.toBeNull();
+    expect(container.textContent).toContain("Choose one: Cards or Runes.");
+    expect(container.textContent).not.toContain("Choose an option.");
+    click(button("Runes"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", seat: "p1", answer: "Runes" });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
+  it("choosePlayer labels the seats You and Opponent", () => {
+    const c = render(createScenarioController("decision-choose-player"));
+    expect(container.querySelector('[aria-label="Choose a player"]')).not.toBeNull();
+    expect(container.textContent).toContain("Choose a player.");
+    expect(button("p2")).toBeUndefined();
+    click(button("Opponent"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", seat: "p1", answer: "p2" });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
   it("combat damage keeps its own panel", () => {
     render(createScenarioController("assign-damage"));
     expect(container.querySelector('form[aria-label="Assign combat damage"]')).not.toBeNull();

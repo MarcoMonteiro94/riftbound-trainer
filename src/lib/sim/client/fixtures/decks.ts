@@ -28,8 +28,14 @@ const decisionSpell = (id: string, domain: Domain, effect: CardDefinition["effec
 
 const DRAW_1 = { kind: "draw", amount: 1 } as const;
 
-const unit = (id: string, domain: Domain, energy: number, power: Domain[], might: number) =>
-  card(id, "unit", [domain], energy, power, { might });
+const unit = (
+  id: string,
+  domain: Domain,
+  energy: number,
+  power: Domain[],
+  might: number,
+  extra: Partial<CardDefinition> = {},
+) => card(id, "unit", [domain], energy, power, { might, ...extra });
 
 /** Every definition the two decks use. */
 export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
@@ -100,6 +106,33 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
       kind: "chooseName",
       among: "tag",
       bind: "tag",
+    }),
+    // #464: decisions that get their own panel (top/bottom, option, player).
+    decisionSpell("a-choose-option", "fury", {
+      kind: "chooseOption",
+      options: ["Cards", "Runes"],
+      bind: "pick",
+    }),
+    decisionSpell("a-choose-player", "fury", {
+      kind: "choosePlayer",
+      among: "any",
+      bind: "who",
+    }),
+    unit("a-top-or-bottom", "fury", 0, [], 1, {
+      abilities: [
+        {
+          id: "topOrBottom",
+          kind: "triggered",
+          trigger: { event: "cardPlayed", filter: { self: true } },
+          effect: { kind: "putOnDeck", target: "self", position: "chosen" },
+        },
+      ],
+    }),
+    decisionSpell("a-restricted-energy", "fury", {
+      kind: "add",
+      energy: 2,
+      power: ["A"],
+      spendOnly: "spells",
     }),
     rune("b-rune-body", "body"),
     card("b-bf-1", "battlefield", []),
