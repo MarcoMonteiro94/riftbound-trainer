@@ -8,18 +8,18 @@ ao mover ou apagar um arquivo, atualize o mapa.
 
 As dependências só descem: `client`/`online` → `ai` → `scripts`/`cards` → `engine`.
 
-| Camada                | Pasta                     | Papel                                                               |
-| --------------------- | ------------------------- | ------------------------------------------------------------------- |
-| engine                | `src/lib/sim/engine/`     | Regras do jogo, TypeScript puro, `(state, intent) => state`         |
-| dsl (parte do engine) | `src/lib/sim/engine/dsl/` | AST e interpretador dos card scripts                                |
-| scripts               | `src/lib/sim/scripts/`    | Schemas Zod da DSL, validação semântica e um script por carta       |
-| cards                 | `src/lib/sim/cards/`      | Catálogo impresso (Riftcodex), decks, adapter para `CardDefinition` |
-| ai                    | `src/lib/sim/ai/`         | Bots e runner bot × bot                                             |
-| client                | `src/lib/sim/client/`     | Controller da partida, modelos de leitura e hooks React             |
-| online                | `src/lib/sim/online/`     | Transporte/persistência Supabase (ainda vazio)                      |
-| app                   | `src/app/`                | Rotas Next.js (App Router) e telas                                  |
-| components            | `src/components/`         | Componentes React de UI (mesa)                                      |
-| db                    | `src/lib/db/`             | Drizzle: schema (`schema.ts`), só servidor                          |
+| Camada                | Pasta                     | Papel                                                                                         |
+| --------------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
+| engine                | `src/lib/sim/engine/`     | Regras do jogo, TypeScript puro, `(state, intent) => state`                                   |
+| dsl (parte do engine) | `src/lib/sim/engine/dsl/` | AST e interpretador dos card scripts                                                          |
+| scripts               | `src/lib/sim/scripts/`    | Schemas Zod da DSL, validação semântica e um script por carta                                 |
+| cards                 | `src/lib/sim/cards/`      | Catálogo impresso (Riftcodex + RAD do Piltover Archive), decks, adapter para `CardDefinition` |
+| ai                    | `src/lib/sim/ai/`         | Bots e runner bot × bot                                                                       |
+| client                | `src/lib/sim/client/`     | Controller da partida, modelos de leitura e hooks React                                       |
+| online                | `src/lib/sim/online/`     | Transporte/persistência Supabase (ainda vazio)                                                |
+| app                   | `src/app/`                | Rotas Next.js (App Router) e telas                                                            |
+| components            | `src/components/`         | Componentes React de UI (mesa)                                                                |
+| db                    | `src/lib/db/`             | Drizzle: schema (`schema.ts`), só servidor                                                    |
 
 ## Engine (`src/lib/sim/engine/`)
 
@@ -79,7 +79,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `src/lib/sim/scripts/schema/`: schemas Zod da DSL (espelham `src/lib/sim/engine/dsl/`); `card-script.ts` é o schema de uma carta.
 - `src/lib/sim/scripts/validate.ts`: checagens semânticas que o Zod não expressa (bindings, inclusive `cost:<kind>` dos objetos pagos como custo de habilidade ativada).
 - `src/lib/sim/scripts/cards/`: um módulo por carta; `index.ts` monta `CARD_SCRIPTS`; guia em `src/lib/sim/scripts/cards/README.md`.
-- `src/lib/sim/cards/data/catalog.json`: snapshot da Riftcodex (não edite à mão; `pnpm cards:import`); `imageUrl` é a URL da arte oficial (CDN `cmsassets.rgpub.io`, liberado em `next.config.ts`; nunca baixada para o repo).
+- `src/lib/sim/cards/data/catalog.json`: snapshot do catálogo (não edite à mão; `pnpm cards:import` atualiza a partir da Riftcodex, fonte principal, e `pnpm cards:import:radiance` acrescenta a RADIANCE (RAD) do Piltover Archive enquanto a Riftcodex não publica o set, sem reescrever as cartas existentes; ids RAD no padrão da Riftcodex `set-número-total`); `imageUrl` é a URL da arte oficial (CDN `cmsassets.rgpub.io`; RAD usa `cdn.piltoverarchive.com`; ambos liberados em `next.config.ts`; nunca baixada para o repo).
 - `src/lib/sim/cards/tokens.ts`: definições dos tokens (`TOKEN_DEFINITIONS`), escritas à mão; `withTokenDefinitions(defs)` as junta ao mapa de uma partida (`starterDefinitionMap` já o faz). Um teste cruza com o catálogo; o Shadow Clone leva a habilidade de ataque. Os steps de token aceitam `copyFrom` para jogar/criar o token já como cópia (446), `copyTraits` para transformar uma unidade já no board em cópia de outra (`playToken.bind` leva o id do token da Chain para o board numa Reflexive Trigger), `location: "chosen"` (o jogador escolhe, token a token, a Base ou um battlefield que controla), `location: "eventBattlefield"` (o battlefield do evento que disparou o efeito) e `location: { eventLocation: "from" | "to" }` (a origem/destino do `unitMoved`, `src/lib/sim/engine/dsl/steps/tokens.ts`).
 - `src/lib/sim/cards/data/overrides.json`: ajustes manuais (`powerCost`, `textSource`, `rulesText`).
 - `src/lib/sim/cards/catalog.ts`, `catalog-schema.ts`: catálogo validado (`CatalogSummary` é o subconjunto lógico); `catalog-index.ts` codifica o índice compacto (inclui suporte de regras) enviado às páginas cliente; `catalog-page.ts` corta páginas e filtros no servidor (`src/app/api/cards/route.ts`, `src/app/api/cards/details/route.ts`, `src/app/api/decks/catalog/route.ts`); `to-card-definition.ts`: catálogo → `CardDefinition`; `rules-support.ts`: fonte única de cobertura de regras (`cardRulesSupport`, `unsupportedCards`) usada por biblioteca, editor, import e prática (#271).
@@ -140,7 +140,8 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
 - `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E, incluindo `incinerate` com os starters reais, `annie-ready-runes` (Annie pede para preparar até 2 runas, escolhidas na mesa), `chain-stack` (chain de 3) e `decision-look-top` (deck `a-look-top`).
 - `tests/e2e/`: Playwright contra o build de produção (porta 3100); `decks-unavailable.spec.ts` roda no projeto `no-db` (porta 3101, sem `DATABASE_URL`); `performance-budget.spec.ts` mede documento, payload RSC e LCP das rotas de cartas e de deck novo em desktop e mobile; `board-decisions.spec.ts` cobre chain, decisões, sheet do topo e mulligan nos 5 viewports sem scroll; `game-over-overlay.spec.ts` cobre o resultado sobre o tabuleiro congelado (minimizar, reabrir, ações) sem scroll; config em `playwright.config.ts`.
-- `tools/import-riftcodex.ts`: único código que acessa a rede (`pnpm cards:import`).
+- `tools/import-riftcodex.ts`: importador principal (`pnpm cards:import`, acessa a rede); `tools/riftcodex.ts`: parte pura testada com fixture.
+- `tools/import-radiance.ts`: importador secundário da RADIANCE a partir da API pública do Piltover Archive (`pnpm cards:import:radiance`, acessa a rede e faz merge sem alterar cartas existentes); `tools/piltover-archive.ts`: parte pura (schema Zod, ids no padrão da Riftcodex, normalização de texto e merge), testada com fixture.
 - `tools/dsl-coverage.ts`: gera `docs/dsl-coverage.md` com `pnpm cards:coverage`.
 - `tests/unit/scripts/starter-combat-keywords.test.ts`: lote #100 (Garen - Rugged, Daring Poro, Petty Officer, Vanguard Attendant, Vanguard Sergeant): Assault/Shield no Combat Damage Step e "I enter ready" com intents reais.
 - `tests/unit/scripts/starter-passives.test.ts`: lote #103 (Annie - Fiery, Garen - Commander): Might "here" em camada e Bonus Damage em spell/ability (não em Combat Damage), ligando e desligando com a carta no board.

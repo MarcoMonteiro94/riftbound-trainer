@@ -199,10 +199,13 @@ describe("workspace filters and breakdown", () => {
   it("offers only the domains of the Legend that have cards, plus Colorless when present", () => {
     const legend = card(annie.legend);
     const main = candidatesFor(catalog, legend, "main");
-    expect(catalogDomains(main, legend)).toEqual(["fury", "chaos"]);
+    // Radiance (issue #463) brought neutral cards, so Colorless is present for every Legend.
+    expect(catalogDomains(main, legend)).toEqual(["fury", "chaos", "colorless"]);
     const colorless = { ...card("Gust"), domains: [] as CatalogCard["domains"] };
     expect(catalogDomains([...main, colorless], legend)).toEqual(["fury", "chaos", "colorless"]);
-    expect(filterByDomain([...main, colorless], "colorless")).toEqual([colorless]);
+    const filtered = filterByDomain([...main, colorless], "colorless");
+    expect(filtered).toContain(colorless);
+    expect(filtered.every((c) => c.domains.length === 0)).toBe(true);
   });
 
   it("breaks the Main Deck down by type and domain, Chosen Champion included", () => {
