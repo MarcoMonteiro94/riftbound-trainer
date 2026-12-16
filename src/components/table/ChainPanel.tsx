@@ -92,15 +92,23 @@ function ItemArt({
   sizes,
   className,
   depth,
+  chainSource,
 }: {
   readonly name: string;
   readonly sizes: string;
   readonly className: string | undefined;
   readonly depth?: number;
+  /** Marks the element the target arrow starts from. */
+  readonly chainSource?: string;
 }) {
   const art = findCatalogCard(name)?.imageUrl ?? null;
   return (
-    <span className={className} aria-hidden="true" data-depth={depth}>
+    <span
+      className={className}
+      aria-hidden="true"
+      data-depth={depth}
+      data-chain-source={chainSource}
+    >
       <CardImage
         src={art}
         sizes={sizes}
@@ -172,7 +180,12 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
         <span className={styles.toggleText}>{open ? "Hide chain" : "Show chain"}</span>
       </button>
       {top !== undefined ? (
-        <ItemArt name={sourceName(top)} sizes="36px" className={styles.summaryThumb} />
+        <ItemArt
+          name={sourceName(top)}
+          sizes="36px"
+          className={styles.summaryThumb}
+          chainSource={top.kind === "card" ? top.id : undefined}
+        />
       ) : null}
       <div className={styles.summary}>
         <h2 className={styles.heading}>
@@ -243,7 +256,12 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
                   depth={under.length - index}
                 />
               ))}
-            <ItemArt name={sourceName(top)} sizes="211px" className={styles.stageCard} />
+            <ItemArt
+              name={sourceName(top)}
+              sizes="211px"
+              className={styles.stageCard}
+              chainSource={top.kind === "card" ? top.id : undefined}
+            />
           </div>
           <div className={styles.stageText}>
             <strong>{topName}</strong>
