@@ -2,13 +2,20 @@
 
 import { useContext, type CSSProperties } from "react";
 import type { PlayerView, RuneView } from "@/lib/sim/client";
-import { DOMAINS } from "@/lib/sim/engine";
+import { DOMAINS, type ResourceRestriction } from "@/lib/sim/engine";
 import { CardImage } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import styles from "./table.module.css";
 
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const RESTRICTION_LABELS: Readonly<Record<ResourceRestriction, string>> = {
+  spells: "Spells only",
+  gearOrGearAbilities: "Gear or gear abilities only",
+  unitsOrUnitAbilities: "Units or unit abilities only",
+  showdowns: "Showdowns only",
+};
 
 function RuneArt({ rune }: { readonly rune: RuneView }) {
   if (rune.imageUrl) {
@@ -106,6 +113,21 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
           <span>
             Power <b>{power.length > 0 ? power.join(", ") : 0}</b>
           </span>
+          {(pool.restricted ?? []).map((entry, index) => {
+            const amounts: string[] = [];
+            if (entry.energy > 0) amounts.push(`Energy ${entry.energy}`);
+            for (const domain of DOMAINS) {
+              const count = entry.power[domain] ?? 0;
+              if (count > 0) amounts.push(`${count} ${titleCase(domain)}`);
+            }
+            if (entry.universal > 0) amounts.push(`${entry.universal} Universal`);
+            if (amounts.length === 0) return null;
+            return (
+              <span key={`${entry.only}-${index}`} data-restricted={entry.only}>
+                {RESTRICTION_LABELS[entry.only]}: <b>{amounts.join(", ")}</b>
+              </span>
+            );
+          })}
         </p>
       </div>
       {mine ? (

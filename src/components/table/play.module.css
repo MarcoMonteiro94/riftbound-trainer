@@ -213,6 +213,13 @@
 }
 
 @media (max-height: 500px) {
+  .playBadge {
+    top: 2px;
+    right: 2px;
+    padding: 1px 3px;
+    font-size: 8px;
+    line-height: 10px;
+  }
   .cardButton {
     display: flex;
     align-items: center;

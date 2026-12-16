@@ -216,10 +216,11 @@ const decisionScenario = (
   seat: Seat,
   spell: string,
   intents: readonly IntentInput[],
+  defs: CardDefinitionMap = DECK_DEFS,
 ): Scenario => ({
   description,
   config: spellsConfig(seat, spell),
-  defs: DECK_DEFS,
+  defs,
   viewer: "p1",
   intents,
 });
@@ -294,6 +295,53 @@ const INCINERATE_INTENTS: readonly IntentInput[] = [
   { type: "endTurn", seat: "p2" },
 ];
 
+/**
+ * Real printed names for the synthetic fixture deck, for the scenarios used in
+ * visual review: the board shows the catalogue art and rules text instead of
+ * text-only fixture tiles. The effects and ids stay the fixtures'.
+ */
+const SCENIC_NAMES: Readonly<Record<string, string>> = {
+  "a-legend": "Annie - Dark Child",
+  "a-champion": "Vi - Destructive",
+  "a-unit-1": "Daring Poro",
+  "a-unit-2": "Pouty Poro",
+  "a-unit-3": "Vi - Destructive",
+  "a-unit-5": "Shadow Watcher",
+  "a-gear": "Doran's Shield",
+  "a-spell": "Blood Rush",
+  "a-reaction": "Flash",
+  "a-action": "Sabotage",
+  "a-unit-6": "Shen - Scourge of Shadows",
+  "a-rune-fury": "Fury Rune",
+  "a-rune-calm": "Calm Rune",
+  "a-bf-1": "Windswept Hillock",
+  "a-bf-2": "Trifarian War Camp",
+  "a-bf-3": "Grove of the God-Willow",
+  "b-legend": "Garen - Might of Demacia",
+  "b-champion": "Ahri - Inquisitive",
+  "b-unit-1": "Brutal Hunter",
+  "b-unit-3": "Apprentice Mage",
+  "b-unit-4": "Nidalee - Cat Form",
+  "b-gear": "Ancient Henge",
+  "b-spell": "Convergent Mutation",
+  "b-action": "Bullet Time",
+  "b-reaction": "Stupefy",
+  "b-unit-2": "Keeper of Masks",
+  "b-unit-5": "Jayce - Hammer in Hand",
+  "b-rune-mind": "Mind Rune",
+  "b-rune-body": "Body Rune",
+  "b-bf-1": "Altar to Unity",
+  "b-bf-2": "Void Gate",
+  "b-bf-3": "Navori Fighting Pit",
+};
+
+const SCENIC_DEFS: CardDefinitionMap = Object.fromEntries(
+  Object.entries(DECK_DEFS).map(([id, def]) => [
+    id,
+    SCENIC_NAMES[id] === undefined ? def : { ...def, name: SCENIC_NAMES[id]! },
+  ]),
+);
+
 export const SCENARIO_IDS = [
   "opening",
   "main-phase",
@@ -323,6 +371,10 @@ export const SCENARIO_IDS = [
   "decision-order-items",
   "decision-distribute",
   "decision-choose-location",
+  "decision-top-or-bottom",
+  "decision-choose-option",
+  "decision-choose-player",
+  "restricted-pool",
   "incinerate",
   "irelia-discount",
 ] as const;
@@ -584,6 +636,49 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     intents: [
       ...OPPONENT_HOLDS_A_BATTLEFIELD,
       { type: "playCard", seat: "p1", cardId: "c73" },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "decision-top-or-bottom": {
+    description: "p1 plays a gear whose trigger asks top or bottom of the Main Deck.",
+    config: spellsConfig("p1", "a-top-or-bottom"),
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1 },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "decision-choose-option": decisionScenario(
+    "p1's spell resolves and chooses Cards or Runes (chooseOption).",
+    "p1",
+    "a-choose-option",
+    P1_RESOLVES_C73,
+    SCENIC_DEFS,
+  ),
+  "decision-choose-player": {
+    description: "p1 plays a unit whose trigger asks to choose a player (choosePlayer).",
+    config: spellsConfig("p1", "a-choose-player"),
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1 },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "restricted-pool": {
+    description: "p1 plays Lux - Crownguard, adding 2 Energy that can only pay for spells.",
+    config: spellsConfig("p1", "a-restricted-energy"),
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1 },
       { type: "passPriority", seat: "p1" },
       { type: "passPriority", seat: "p2" },
     ],

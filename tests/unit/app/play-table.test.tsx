@@ -363,6 +363,16 @@ it("exhausts a ready rune for Energy outside a play", () => {
   );
 });
 
+it("shows restricted Rune Pool resources with the use they are limited to", () => {
+  const c = render(createScenarioController("restricted-pool"));
+  expect(c.getState().runePools.p1.restricted).toEqual([
+    { only: "spells", energy: 2, power: {}, universal: 0 },
+  ]);
+  const pool = container.querySelector('[aria-label="You: Rune Pool"]');
+  expect(pool?.textContent).toContain("Spells only");
+  expect(pool?.textContent).toContain("Energy 2");
+});
+
 describe("playing from the Trash (#233)", () => {
   const trashZone = () =>
     container.querySelector<HTMLElement>('section[aria-label="Playable from Trash"]');

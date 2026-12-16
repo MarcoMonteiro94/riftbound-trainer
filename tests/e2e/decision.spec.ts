@@ -60,7 +60,8 @@ for (const [pick, exhausted] of [
       .getByRole("img", { name: /^a-unit-2/ });
     await expect(unit).toHaveCount(0);
     await expect(decision(page)).toContainText("Choose which replacement effect applies first.");
-    await expect(decision(page).getByRole("button")).toHaveCount(2);
+    const orderPanel = decision(page).getByRole("group", { name: "Replacement order" });
+    await expect(orderPanel.getByRole("button")).toHaveCount(2);
     await decision(page).getByRole("button", { name: pick }).click();
     await expect(decision(page)).toContainText("No decision pending.");
     await expect(unit).toHaveCount(1);
@@ -135,26 +136,49 @@ test("the Opponent's decision: you wait and no other action is enabled", async (
   await expect(decision(page)).toContainText("No decision pending.");
 });
 
-test("phone: the decision is a bottom sheet that leaves the source card in view", async ({
+test("phone: the decision is a compact bottom sheet with source context and collapse", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "the sheet is the phone layout");
-  await page.goto("/practice?scenario=decision-yes-no");
+  await page.goto("/practice?scenario=decision-choose-option");
   const sheet = decision(page);
   await expect(sheet).toBeInViewport();
   const viewport = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
   expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
-  expect(box.height).toBeLessThanOrEqual(viewport.height * 0.5);
+  expect(box.height).toBeLessThanOrEqual(viewport.height * 0.4 + 1);
+  await expect(sheet.getByTestId("decision-source")).toContainText("Party Favors");
+  await expect(sheet.getByTestId("decision-source")).toContainText(
+    "Each other player chooses Cards or Runes",
+  );
+  await expect(sheet.getByRole("button", { name: "Runes" })).toBeInViewport();
+  // The Chain stays a chip in its bar instead of floating over the battlefield.
+  const chainBar = chain(page);
+  await expect(chainBar.getByTestId("chain-chip")).toContainText("Top: Party Favors");
+  await expect(chainBar.getByRole("list", { name: "Chain items" })).toBeHidden();
+  // The first-match tip is not clipped and nothing sits on top of it.
+  const tip = page.getByTestId("onboarding-tip");
+  await expect(tip).toBeVisible();
+  const tipBody = tip.locator('[class*="tipBody"]');
+  expect(await tipBody.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  const setup = sheet.getByTestId("setup-toggle");
+  await expect(setup).toBeVisible();
+  const tipBox = (await tip.boundingBox())!;
+  const setupBox = (await setup.boundingBox())!;
+  expect(setupBox.y).toBeGreaterThanOrEqual(tipBox.y + tipBox.height - 1);
 
-  // The resolving spell is the source: at the end of the page it sits above the sheet.
-  const source = chain(page).getByRole("list", { name: "Chain items" }).getByRole("listitem");
-  await expect(source).toHaveCount(1);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const sourceBox = (await source.boundingBox())!;
-  const sheetTop = (await sheet.boundingBox())!.y;
-  expect(sourceBox.y + sourceBox.height).toBeLessThanOrEqual(sheetTop + 1);
-  await expect(sheet.getByRole("button", { name: "Yes" })).toBeInViewport();
+  // Collapsing frees the table and stops being modal.
+  await sheet.getByRole("button", { name: "Minimize" }).click();
+  await expect(sheet).toHaveAttribute("data-collapsed", "true");
+  await expect(sheet).not.toHaveAttribute("role", "dialog");
+  const collapsed = (await sheet.boundingBox())!;
+  expect(collapsed.height).toBeLessThanOrEqual(72);
+  await expect(page.getByTestId("match-header")).not.toHaveAttribute("inert", "");
+  const battlefield = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
+  expect(battlefield.y + battlefield.height).toBeLessThanOrEqual(collapsed.y + 1);
+  await sheet.getByRole("button", { name: "Show decision" }).click();
+  await expect(sheet).toHaveAttribute("role", "dialog");
+  await expect(sheet.getByRole("button", { name: "Runes" })).toBeVisible();
 });
 
 test("Repeat asks for a new mode after its optional cost is paid", async ({ page }) => {
@@ -172,6 +196,47 @@ test("Repeat asks for a new mode after its optional cost is paid", async ({ page
   await expect(page.getByRole("region", { name: "Chain", exact: true })).toContainText(
     "Nothing on the chain.",
   );
+});
+
+test("chooseTopOrBottom: source card and Top/Bottom buttons on a dedicated panel", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=decision-top-or-bottom");
+  await expect(decision(page)).toContainText("Put the card on the top or bottom of the Main Deck.");
+  await expect(decision(page).getByRole("group", { name: "Top or bottom" })).toBeVisible();
+  const source = decision(page).getByTestId("decision-source");
+  await expect(source).toContainText("Altar of Memories");
+  await expect(source).toContainText("top or bottom of your Main Deck");
+  await expect(source.getByTestId("card-art-frame")).toBeVisible();
+  await expect(decision(page)).not.toContainText("Choose an option.");
+  await decision(page).getByRole("button", { name: "Bottom" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("chooseOption: the panel shows the source card and sends the picked option", async ({
+  page,
+}) => {
+  await page.goto("/practice?scenario=decision-choose-option");
+  await expect(decision(page)).toContainText("Choose one: Cards or Runes.");
+  await expect(decision(page).getByRole("group", { name: "Choose an option" })).toBeVisible();
+  const source = decision(page).getByTestId("decision-source");
+  await expect(source).toContainText("Party Favors");
+  await expect(source).toContainText("Each other player chooses Cards or Runes");
+  await decision(page).getByRole("button", { name: "Runes" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
+});
+
+test("choosePlayer: source card and You/Opponent labels, not p1 and p2", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-choose-player");
+  await expect(decision(page)).toContainText("Choose a player.");
+  await expect(decision(page).getByRole("group", { name: "Choose a player" })).toBeVisible();
+  const source = decision(page).getByTestId("decision-source");
+  await expect(source).toContainText("Bewitching Spirit");
+  await expect(source).toContainText("choose a player");
+  await expect(decision(page).getByRole("button", { name: "p1" })).toHaveCount(0);
+  await expect(decision(page).getByRole("button", { name: "p2" })).toHaveCount(0);
+  await decision(page).getByRole("button", { name: "Opponent" }).click();
+  await expect(decision(page)).toContainText("No decision pending.");
 });
 
 test("chooseLocation: lists the destination names and sends decide", async ({ page }) => {

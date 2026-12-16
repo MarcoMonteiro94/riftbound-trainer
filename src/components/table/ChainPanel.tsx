@@ -13,7 +13,7 @@
 
 import { useId, useState } from "react";
 import type { CardDefinitionMap, CardInstanceId, IntentInput, Seat } from "@/lib/sim/engine";
-import { useDispatch, useLegalIntents, useView } from "@/lib/sim/client/react";
+import { useDispatch, useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/react";
 import styles from "./chain-panel.module.css";
 
 export interface ChainPanelProps {
@@ -53,6 +53,8 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
   }
 
   const sheetId = useId();
+  const pendingDecision = usePendingDecision(seat);
+  const decisionPending = pendingDecision !== null;
   const intent = intents.find(isMainAction);
   const over = view.status.kind === "finished";
   // Sem intent legal o botão fica desabilitado com o rótulo que o estado pede.
@@ -64,13 +66,30 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
     const card = id ? view.cards[id] : undefined;
     return card ? (defs[card.defId]?.name ?? "Unknown card") : "Unknown card";
   };
+  const topItem = items.at(-1);
+  const topName =
+    topItem === undefined
+      ? null
+      : topItem.kind === "ability"
+        ? `${name(topItem.sourceId)} · ${topItem.origin === "triggered" ? "Triggered ability" : "Ability"}`
+        : name(topItem.sourceId);
 
   return (
-    <section className={styles.panel} aria-label="Chain" data-open={open}>
+    <section
+      className={styles.panel}
+      aria-label="Chain"
+      data-open={open}
+      data-pending={decisionPending ? "true" : undefined}
+    >
       <div className={styles.header}>
         <h2 className={styles.heading}>
           Chain <span className={styles.count}>{count}</span>
         </h2>
+        {decisionPending && topName !== null ? (
+          <span className={styles.chip} data-testid="chain-chip">
+            Top: {topName}
+          </span>
+        ) : null}
         <button
           type="button"
           className={styles.toggle}
