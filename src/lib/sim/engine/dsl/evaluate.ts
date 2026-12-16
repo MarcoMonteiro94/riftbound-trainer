@@ -40,15 +40,16 @@ import {
   type Seat,
 } from "../types";
 import { locateCard, playOriginOf, type CardLocation } from "../zones";
-import type {
-  Amount,
-  AttributeExpr,
-  AttributeOperand,
-  BoundComparison,
-  BoundRef,
-  FixedAmount,
-  NumberComparison,
-  ObjectValueRef,
+import {
+  isDynamicAmount,
+  type Amount,
+  type AttributeExpr,
+  type AttributeOperand,
+  type BoundComparison,
+  type BoundRef,
+  type FixedAmount,
+  type NumberComparison,
+  type ObjectValueRef,
 } from "./amount";
 import type { ChooserExpr, Condition, PlayerExpr, SeatOrder, Whose } from "./condition";
 import type { EffectOp, ResolvedEffectOp } from "./effect-ops";
@@ -1472,6 +1473,18 @@ export function resolveEffectOp(
       throw new InternalEngineError(`modifyMight needs a whole number, not ${amount}`);
     }
     return { ...op, amount };
+  }
+  if (op.kind === "grantKeyword") {
+    const value = op.keyword.value;
+    if (value !== undefined && typeof value === "object" && isDynamicAmount(value)) {
+      const amount = evaluateAmount(state, value, ctx);
+      if (!Number.isInteger(amount) || amount < 0) {
+        throw new InternalEngineError(
+          `grantKeyword needs a non-negative whole number, not ${amount}`,
+        );
+      }
+      return { ...op, keyword: { ...op.keyword, value: amount } };
+    }
   }
   return op;
 }

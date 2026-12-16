@@ -24,6 +24,7 @@ import { hasScriptReplacement, perform } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import { healUnits, killUnits, isOnBoard as onBoard } from "../../damage";
 import { InternalEngineError } from "../../errors";
+import { keywordsOf } from "../../keywords";
 import {
   addEffect,
   getMight,
@@ -42,7 +43,7 @@ import {
   type Seat,
 } from "../../types";
 import { locateCard } from "../../zones";
-import type { Amount, BoundRef } from "../amount";
+import { isDynamicAmount, type Amount, type BoundRef } from "../amount";
 import type { PlayerExpr } from "../condition";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "../cost";
 import { EFFECT_DURATIONS, type EffectDuration } from "../duration";
@@ -192,6 +193,28 @@ export interface GrantKeywordStep extends TargetStep {
 }
 
 /**
+ * "Give a friendly unit my keywords": reads the effective keywords of the
+ * object `from` names now (`keywordsOf`, printed and granted, minus removed)
+ * and grants each of them to `target` for the duration.
+ */
+export interface GrantKeywordsFromStep extends TargetStep {
+  readonly kind: "grantKeywordsFrom";
+  readonly from: ObjectRef;
+  readonly duration?: EffectDuration;
+}
+
+/**
+ * "Increase its Might to the Might of another unit this turn": raises each
+ * target unit that is below the reference unit's Might by the difference
+ * (`modifyMight`, layer 4), keeping the rest of its layers.
+ */
+export interface RaiseMightToStep extends TargetStep {
+  readonly kind: "raiseMightTo";
+  readonly to: ObjectRef;
+  readonly duration: EffectDuration;
+}
+
+/**
  * 433: "double a unit's Might this turn". Increases it by its current value,
  * fixed now (433.1.a): a `modifyMight` of that amount for the duration.
  */
@@ -242,6 +265,8 @@ declare module "../step" {
     giveMight: GiveMightStep;
     buffBonus: BuffBonusStep;
     grantKeyword: GrantKeywordStep;
+    grantKeywordsFrom: GrantKeywordsFromStep;
+    raiseMightTo: RaiseMightToStep;
     double: DoubleStep;
     swapMight: SwapMightStep;
     restrictPlayer: RestrictPlayerStep;
@@ -826,8 +851,18 @@ const grantKeyword: StepHandler<GrantKeywordStep> = {
     if (targets.length === 0) return { did: false, value: [] };
     if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     const sourceId = sourceOf(env, "grantKeyword");
+    const rawValue = step.value;
+    const value =
+      rawValue !== undefined && typeof rawValue === "object" && isDynamicAmount(rawValue)
+        ? evaluateAmount(draft as GameState, rawValue, env.evalCtx)
+        : rawValue;
+    if (typeof value === "number" && (!Number.isInteger(value) || value < 0)) {
+      throw new InternalEngineError(`grantKeyword needs a non-negative whole number, not ${value}`);
+    }
     const keyword: KeywordInstance =
-      step.value === undefined ? { id: step.keyword } : { id: step.keyword, value: step.value };
+      value === undefined
+        ? { id: step.keyword }
+        : { id: step.keyword, value: value as KeywordInstance["value"] };
     for (const target of targets) {
       addEffect(
         draft,
@@ -837,6 +872,67 @@ const grantKeyword: StepHandler<GrantKeywordStep> = {
       );
     }
     return done(targets);
+  },
+};
+
+const grantKeywordsFrom: StepHandler<GrantKeywordsFromStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const duration = checkedDuration(step.duration ?? "permanent");
+    const targets = boardObjects(state, step.target, env);
+    const sources = referencedObjects(state, step.from, env).filter((id) => onBoard(state, id));
+    if (targets.length === 0 || sources.length === 0) return { did: false, value: [] };
+    if (!canStart(state, env, duration)) return { did: false, value: [] };
+    const providers = env.ctx.rules.effectProviders;
+    const keywords = keywordsOf(state, env.ctx.defs, sources[0]!, providers);
+    if (keywords.length === 0) return { did: false, value: [] };
+    const sourceId = sourceOf(env, "grantKeywordsFrom");
+    for (const target of targets) {
+      for (const keyword of keywords) {
+        addEffect(
+          draft,
+          env.ctx.defs,
+          { sourceId, target, op: { kind: "grantKeyword", keyword }, duration },
+          providers,
+        );
+      }
+    }
+    return done(targets);
+  },
+};
+
+const raiseMightTo: StepHandler<RaiseMightToStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const duration = checkedDuration(step.duration);
+    if (!canStart(state, env, duration)) return { did: false, value: [] };
+    const providers = env.ctx.rules.effectProviders;
+    const targets = boardObjects(state, step.target, env).filter((id) => isUnit(state, id, env));
+    const references = boardObjects(state, step.to, env).filter((id) => isUnit(state, id, env));
+    if (targets.length === 0 || references.length === 0) return { did: false, value: [] };
+    const reference = references[0]!;
+    const referenceMight = mightForReference(state, env.ctx.defs, reference, providers);
+    const sourceId = sourceOf(env, "raiseMightTo");
+    const changed: CardInstanceId[] = [];
+    for (const target of targets) {
+      if (target === reference) continue;
+      const current = getMight(draft as GameState, env.ctx.defs, target, providers);
+      const delta = referenceMight - current;
+      if (delta <= 0) continue;
+      addEffect(
+        draft,
+        env.ctx.defs,
+        {
+          sourceId,
+          target,
+          op: { kind: "modifyMight", amount: delta },
+          duration,
+        },
+        providers,
+      );
+      changed.push(target);
+    }
+    return done(changed);
   },
 };
 
@@ -1002,6 +1098,8 @@ export const STATUS_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Objec
   giveMight: giveMight as StepHandler,
   buffBonus: buffBonus as StepHandler,
   grantKeyword: grantKeyword as StepHandler,
+  grantKeywordsFrom: grantKeywordsFrom as StepHandler,
+  raiseMightTo: raiseMightTo as StepHandler,
   double: double as StepHandler,
   swapMight: swapMight as StepHandler,
   restrictPlayer: restrictPlayer as StepHandler,

@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 352             | 352           |
+| unit        | 468   | 355             | 355           |
 | gear        | 107   | 92              | 92            |
-| spell       | 233   | 191             | 191           |
+| spell       | 233   | 193             | 193           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 51              | 51            |
 | legend      | 49    | 39              | 39            |
@@ -86,6 +86,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `gainXp`
 - `giveMight`
 - `grantKeyword`
+- `grantKeywordsFrom`
 - `grantPlayFrom`
 - `heal`
 - `kill`
@@ -100,6 +101,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `predict`
 - `prevent`
 - `putOnDeck`
+- `raiseMightTo`
 - `readLinked`
 - `ready`
 - `recall`
@@ -154,7 +156,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ambessa - Respected and Feared       | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Ambessa - The Wolf                   | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Ancient Henge                        | gear        | —                                       | —                    | No     | —          |
-| Ancient Warmonger                    | unit        | Accelerate                              | —                    | No     | —          |
+| Ancient Warmonger                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Angle Shot                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Angler Beast                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Anivia - Primal                      | unit        | —                                       | —                    | Yes    | Pass       |
@@ -267,7 +269,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Conscription                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Consult the Past                     | spell       | Hidden, Reaction                        | —                    | Yes    | Pass       |
 | Consuming Curse                      | spell       | Action                                  | —                    | No     | —          |
-| Convergent Mutation                  | spell       | Reaction                                | —                    | No     | —          |
+| Convergent Mutation                  | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Corina Veraza                        | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Corrupt Enforcer                     | unit        | —                                       | —                    | No     | —          |
 | Corrupted Dragon                     | unit        | —                                       | —                    | No     | —          |
@@ -436,7 +438,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Gemcraft Seer                        | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Gemhand Hunter                       | unit        | Hunt, Level 6                           | —                    | Yes    | Pass       |
 | Gentle Gemdragon                     | unit        | —                                       | —                    | Yes    | Pass       |
-| Gentlemen's Duel                     | spell       | Action                                  | —                    | No     | —          |
+| Gentlemen's Duel                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Get Excited!                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Glasc Mixologist                     | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Glowstone                            | gear        | Empower                                 | —                    | No     | —          |
@@ -532,7 +534,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Karma - Channeler                    | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Karthus - Eternal                    | unit        | —                                       | —                    | No     | —          |
 | Katarina - Reckless                  | unit        | —                                       | —                    | No     | —          |
-| Kato the Arm                         | unit        | Deflect                                 | —                    | No     | —          |
+| Kato the Arm                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Kayle - Justified                    | unit        | Empower                                 | —                    | No     | —          |
 | Kayn - Unleashed                     | unit        | Ganking                                 | —                    | No     | —          |
 | Keeper of Law                        | unit        | —                                       | —                    | No     | —          |
@@ -1042,7 +1044,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Yasuo - Unforgiven                   | legend      | —                                       | —                    | Yes    | Pass       |
 | Yasuo - Windrider                    | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Yeti Brawler                         | unit        | —                                       | —                    | No     | —          |
-| Yone - Blademaster                   | unit        | Weaponmaster                            | —                    | No     | —          |
+| Yone - Blademaster                   | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Yordle Explorer                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Yuumi - Magical Cat                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Zaun Punk                            | unit        | —                                       | —                    | Yes    | Pass       |

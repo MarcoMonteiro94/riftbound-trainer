@@ -60,6 +60,31 @@ export type DynamicAmount =
   /** 468: the excess damage the triggering event (or combat) assigned. */
   | { readonly excessDamage: true };
 
+/** Whether a value is a dynamic amount expression (not a cost or a literal). */
+const DYNAMIC_AMOUNT_KEYS = [
+  "bound",
+  "countOf",
+  "highestMightOf",
+  "playedThisTurn",
+  "mightOf",
+  "costOf",
+  "damageOn",
+  "assaultOf",
+  "countersOn",
+  "points",
+  "tagsAmong",
+  "excessDamage",
+] as const;
+
+export function isDynamicAmount(value: unknown): value is DynamicAmount {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    DYNAMIC_AMOUNT_KEYS.some((key) => Object.hasOwn(value, key))
+  );
+}
+
 /** An amount known when it is read: fixed or derived from the state now. */
 export type FixedAmount =
   | number

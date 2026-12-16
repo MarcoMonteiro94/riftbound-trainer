@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  isDynamicAmount,
   KEYWORD_IDS,
   KEYWORDS,
   type KeywordId,
@@ -9,6 +10,7 @@ import {
   type ShowOffSpec,
 } from "@/lib/sim/engine";
 
+import { dynamicAmountSchema } from "./amount";
 import { abilitySchema } from "./ability";
 import { costSchema } from "./cost";
 import { objectFilterSchema } from "./filter";
@@ -33,15 +35,25 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
   z
     .strictObject({
       id: keywordIdSchema,
-      value: z.union([z.number().int().nonnegative(), costSchema]).optional(),
+      value: z.union([z.number().int().nonnegative(), costSchema, dynamicAmountSchema]).optional(),
       ability: abilitySchema.optional(),
       alternativeCosts: z.array(costSchema).min(1).optional(),
       showOff: showOffSpecSchema.optional(),
     })
     .refine(
-      // A summing keyword's value is a number (807.2, 809.2, 814.2, 823.2, 831.2).
-      (keyword) => KEYWORDS[keyword.id].stacking !== "sum" || typeof keyword.value !== "object",
+      // A summing keyword's value is a number or a dynamic amount (807.2, 809.2, 814.2, 823.2, 831.2).
+      (keyword) =>
+        KEYWORDS[keyword.id].stacking !== "sum" ||
+        typeof keyword.value !== "object" ||
+        isDynamicAmount(keyword.value),
       { message: "a summing keyword takes a number, not a cost", path: ["value"] },
+    )
+    .refine(
+      (keyword) => !isDynamicAmount(keyword.value) || KEYWORDS[keyword.id].stacking === "sum",
+      {
+        message: "only a summing keyword takes a dynamic value",
+        path: ["value"],
+      },
     )
     .refine(
       (keyword) =>
@@ -56,14 +68,18 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       message: "[Level] needs an XP threshold",
       path: ["value"],
     })
-    .refine((keyword) => keyword.id !== "equip" || typeof keyword.value === "object", {
-      message: "Equip needs a cost",
-      path: ["value"],
-    })
-    .refine((keyword) => keyword.id !== "empower" || typeof keyword.value === "object", {
-      message: "[Empower] needs a cost",
-      path: ["value"],
-    })
+    .refine(
+      (keyword) =>
+        keyword.id !== "equip" ||
+        (typeof keyword.value === "object" && !isDynamicAmount(keyword.value)),
+      { message: "Equip needs a cost", path: ["value"] },
+    )
+    .refine(
+      (keyword) =>
+        keyword.id !== "empower" ||
+        (typeof keyword.value === "object" && !isDynamicAmount(keyword.value)),
+      { message: "[Empower] needs a cost", path: ["value"] },
+    )
     .refine((keyword) => keyword.alternativeCosts === undefined || keyword.id === "empower", {
       message: "Only [Empower] takes alternative costs here",
       path: ["alternativeCosts"],
@@ -82,7 +98,9 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
       // 820.1.d: "[Repeat] [Cost]": an additional cost of Energy/Power or objects.
       (keyword) =>
         keyword.id !== "repeat" ||
-        (typeof keyword.value === "object" && isRepeatCost(keyword.value)),
+        (typeof keyword.value === "object" &&
+          !isDynamicAmount(keyword.value) &&
+          isRepeatCost(keyword.value)),
       { message: "[Repeat] needs an additional cost", path: ["value"] },
     )
     .refine((keyword) => (keyword.id === "showOff") === (keyword.showOff !== undefined), {

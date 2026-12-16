@@ -1,10 +1,13 @@
 import type { CardDefinitionMap, CardInstanceId, GameState } from "../types";
 import type { Ability, ActivatedAbility, TriggeredAbility } from "./ability";
+import { isDynamicAmount } from "./amount";
 import type { KeywordInstance } from "./keyword";
 
 export function equipAbilities(keywords: readonly KeywordInstance[]): ActivatedAbility[] {
   return keywords
-    .filter(({ id, value }) => id === "equip" && typeof value === "object")
+    .filter(
+      ({ id, value }) => id === "equip" && typeof value === "object" && !isDynamicAmount(value),
+    )
     .map((keyword, index) => ({
       id: `kw:equip:${index}`,
       kind: "activated",

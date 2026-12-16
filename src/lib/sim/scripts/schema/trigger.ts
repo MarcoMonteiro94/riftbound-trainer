@@ -96,6 +96,7 @@ export const triggerConditionSchema = z.strictObject({
   role: z.enum(["attacker", "defender"]).optional(),
   player: z.enum(["you", "opponent"]).optional(),
   method: z.enum(["conquer", "hold"]).optional(),
+  beforeBattlefieldStatus: z.enum(["occupied", "uncontrolled", "open"]).optional(),
   here: z.literal(true).optional(),
   fromHere: z.literal(true).optional(),
   from: z.enum(["base", "battlefield"]).optional(),
