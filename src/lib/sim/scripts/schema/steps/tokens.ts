@@ -4,7 +4,7 @@ import { COPY_DURATIONS, PLAYABLE_TOKEN_NAMES, cardInstanceId } from "@/lib/sim/
 import { amountSchema } from "../amount";
 import { keywordInstanceSchema } from "../keyword";
 import { objectRefSchema } from "./status";
-import { nameSchema } from "../primitives";
+import { nameSchema, playerExprSchema } from "../primitives";
 
 const instruction = {
   token: z.enum(PLAYABLE_TOKEN_NAMES),
@@ -15,6 +15,7 @@ const instruction = {
     z.strictObject({ kind: z.literal("battlefield"), id: nameSchema.transform(cardInstanceId) }),
     z.strictObject({ eventLocation: z.enum(["from", "to"]) }),
   ]),
+  actor: playerExprSchema.optional(),
   exhausted: z.boolean().optional(),
   copyFrom: objectRefSchema.optional(),
   keywords: z.array(keywordInstanceSchema).optional(),

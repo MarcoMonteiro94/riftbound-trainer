@@ -67,7 +67,7 @@ describe("LibraryCard", () => {
   });
 
   it("marks a card without a rules script", () => {
-    const card = findCatalogCard("Shakedown")!;
+    const card = findCatalogCard("Temptation")!;
     const el = render(<LibraryCard card={card} />);
     const tile = el.querySelector('[data-testid="card-tile"]')!;
     expect(tile.getAttribute("data-rules-support")).toBe("none");

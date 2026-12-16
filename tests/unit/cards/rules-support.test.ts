@@ -17,9 +17,9 @@ const annieList = {
 describe("rules support (#271)", () => {
   it("uses CARD_SCRIPTS and treats vanilla cards as supported", () => {
     expect(hasRulesScript("Incinerate")).toBe(true);
-    expect(hasRulesScript("Shakedown")).toBe(false);
+    expect(hasRulesScript("Evelynn - Entrancing")).toBe(false);
     expect(cardRulesSupport(findCatalogCard("Incinerate")!)).toBe(true);
-    expect(cardRulesSupport(findCatalogCard("Shakedown")!)).toBe(false);
+    expect(cardRulesSupport(findCatalogCard("Evelynn - Entrancing")!)).toBe(false);
     // Vanguard Sergeant has no rules text: in the starter deck, yet fully playable.
     expect(hasRulesScript("Vanguard Sergeant")).toBe(false);
     expect(cardRulesSupport(findCatalogCard("Vanguard Sergeant")!)).toBe(true);
@@ -39,12 +39,17 @@ describe("rules support (#271)", () => {
   it("lists unsupported main deck cards with copy counts and scope", () => {
     const list = {
       ...annieList,
-      mainDeck: [...annieList.mainDeck, { name: "Shakedown", count: 2 }],
+      mainDeck: [...annieList.mainDeck, { name: "Evelynn - Entrancing", count: 2 }],
     };
-    expect(unsupportedCards(list, undefined, "main")).toEqual([{ name: "Shakedown", count: 2 }]);
+    expect(unsupportedCards(list, undefined, "main")).toEqual([
+      { name: "Evelynn - Entrancing", count: 2 },
+    ]);
     expect(unsupportedCardCount(list, undefined, "main")).toBe(2);
     // A rune or battlefield outside the main deck counts only in the full setup.
-    const withBattlefield = { ...list, battlefields: [...list.battlefields, "Shakedown"] };
+    const withBattlefield = {
+      ...list,
+      battlefields: [...list.battlefields, "Evelynn - Entrancing"],
+    };
     expect(unsupportedCardCount(withBattlefield, undefined, "main")).toBe(2);
     expect(unsupportedCardCount(withBattlefield, undefined, "all")).toBe(3);
   });

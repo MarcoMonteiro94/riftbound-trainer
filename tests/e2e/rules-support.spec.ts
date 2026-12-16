@@ -3,7 +3,7 @@ import { openSetup } from "./helpers";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
-const unsupported = "Shakedown";
+const unsupported = "Temptation";
 const uniqueName = (label: string) => `${label} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
@@ -37,9 +37,9 @@ test("library badges and the Playable in trainer filter persist across reload", 
   await expect(abandon).toHaveAttribute("data-rules-support", "ready");
 
   await page.getByRole("searchbox", { name: "Search" }).fill(unsupported);
-  const shakedown = page.locator(`[data-testid="card-tile"][data-card-name="${unsupported}"]`);
-  await expect(shakedown.getByTestId("rules-support")).toHaveText("No rules script");
-  await expect(shakedown).toHaveAttribute("data-rules-support", "none");
+  const temptation = page.locator(`[data-testid="card-tile"][data-card-name="${unsupported}"]`);
+  await expect(temptation.getByTestId("rules-support")).toHaveText("No rules script");
+  await expect(temptation).toHaveAttribute("data-rules-support", "none");
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/cards$/);
@@ -77,11 +77,11 @@ test("deck builder marks unsupported cards, warns on add and summarizes support"
   await page.getByTestId("champion-select").selectOption(annie.champion);
 
   await page.getByRole("searchbox", { name: "Search" }).fill(unsupported);
-  const shakedown = page
+  const temptation = page
     .getByTestId("catalog")
     .locator(`[data-testid="card-tile"][data-card-name="${unsupported}"]`);
-  await expect(shakedown.getByTestId("rules-support")).toHaveText("No rules script");
-  await shakedown.getByRole("button", { name: `Add ${unsupported}` }).click();
+  await expect(temptation.getByTestId("rules-support")).toHaveText("No rules script");
+  await temptation.getByRole("button", { name: `Add ${unsupported}` }).click();
   await expect(page.getByTestId("deck-notice")).toContainText(`${unsupported} has no rules script`);
   await expect(page.getByTestId("deck-notice")).toHaveAttribute("data-tone", "warning");
 
