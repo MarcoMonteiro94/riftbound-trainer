@@ -39,6 +39,17 @@ export interface ScoreFeedback {
   readonly nonce: string;
 }
 
+/** Um ponto ganho numa battlefield (#537): mostrado junto a ela, não só no placar. */
+export interface ConquestFeedback {
+  readonly seat: Seat;
+  readonly battlefield: CardInstanceId;
+  /** O nome público da battlefield. */
+  readonly name: string;
+  readonly method: "conquer" | "hold";
+  readonly amount: number;
+  readonly nonce: string;
+}
+
 export interface TurnFeedback {
   readonly seat: Seat;
   readonly number: number;
@@ -58,6 +69,8 @@ export interface MatchFeedback {
   readonly battlefields: ReadonlyMap<string, BattlefieldFeedback>;
   readonly score: ScoreFeedback | null;
   readonly turn: TurnFeedback | null;
+  /** O último ponto ganho por conquistar ou segurar uma battlefield neste lote. */
+  readonly conquest: ConquestFeedback | null;
   /** Avisos do último intent, na ordem dos eventos, sem repetir. */
   readonly notices: readonly MatchNotice[];
 }
@@ -67,6 +80,7 @@ export const EMPTY_FEEDBACK: MatchFeedback = {
   battlefields: new Map(),
   score: null,
   turn: null,
+  conquest: null,
   notices: [],
 };
 
@@ -103,6 +117,7 @@ export function buildMatchFeedback(
   const noticeKeys = new Set<string>();
   let score: ScoreFeedback | null = null;
   let turn: TurnFeedback | null = null;
+  let conquest: ConquestFeedback | null = null;
 
   const scoredSeats = new Set<Seat>();
   const showdownBattlefields = new Set<CardInstanceId>();
@@ -196,6 +211,14 @@ export function buildMatchFeedback(
         const amount = pointGains.get(event.seat) ?? 1;
         score = { seat: event.seat, amount, nonce };
         setBattlefield(event.battlefield, "score", nonce);
+        conquest = {
+          seat: event.seat,
+          battlefield: event.battlefield,
+          name: nameOf(view, defs, event.battlefield),
+          method: event.method,
+          amount,
+          nonce,
+        };
         addNotice(
           `score:${event.seat}`,
           "score",
@@ -233,5 +256,5 @@ export function buildMatchFeedback(
     }
   }
 
-  return { cards, battlefields, score, turn, notices };
+  return { cards, battlefields, score, turn, conquest, notices };
 }

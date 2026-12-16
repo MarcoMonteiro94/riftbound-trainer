@@ -460,12 +460,13 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   await expect(
     page.locator('[aria-label="Your Champion Zone"] [class*="cardName"]').first(),
   ).toBeHidden();
-  // With a chain, the floating card stays compact.
+  // With a chain, the floating card stays compact: its name and state, then
+  // its Pass/Resolve button on a row of its own (#537).
   await page.goto("/practice?scenario=chain-stack");
   const chainCard = page.getByRole("region", { name: "Chain", exact: true });
   await expect(chainCard).toBeVisible();
   const chainBox = (await chainCard.boundingBox())!;
-  expect(chainBox.height).toBeLessThanOrEqual(70);
+  expect(chainBox.height).toBeLessThanOrEqual(116);
   expect(chainBox.width).toBeLessThanOrEqual(210);
 });
 
