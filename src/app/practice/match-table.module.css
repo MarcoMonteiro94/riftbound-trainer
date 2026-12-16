@@ -1448,6 +1448,28 @@
   );
 }
 
+/* #537: desktop combat damage sits right beside the contested battlefield,
+   on the side facing the rest of the row, its top level with the
+   battlefield's. The table is not dimmed: the units being hit stay readable. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .sheet[data-layout="prompt"][data-anchored][data-beside]:not([data-collapsed]) {
+    --beside-width: min(340px, calc(100vw - 16px));
+    top: max(8px, var(--bf-target-top));
+    left: max(8px, calc(var(--bf-target-left) - var(--beside-width) - 8px));
+    width: var(--beside-width);
+    max-height: calc(100dvh - max(8px, var(--bf-target-top)) - 8px);
+    box-shadow: var(--shadow-strong);
+    transform: none;
+  }
+
+  .sheet[data-layout="prompt"][data-anchored][data-beside="right"]:not([data-collapsed]) {
+    left: min(
+      calc(var(--bf-target-left) + var(--bf-target-width) + 8px),
+      calc(100vw - var(--beside-width) - 8px)
+    );
+  }
+}
+
 /* The rail is a stacking context on desktop: lift it while it holds a
    decision placed over the table, so the table's cards stay underneath. */
 .panel:has(> .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed])),

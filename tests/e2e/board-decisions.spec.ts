@@ -71,7 +71,13 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const phone = viewport.width < 900 || viewport.height <= 500;
       if (phone) {
         const box = (await card.boundingBox())!;
-        expect(box.height, `${label}: chain card height`).toBeLessThanOrEqual(80);
+        // #537: landscape stacks the Pass/Resolve button under the name and state.
+        const tall = viewport.height <= 500 ? 116 : 80;
+        expect(box.height, `${label}: chain card height`).toBeLessThanOrEqual(tall);
+        // Its own Pass/Resolve button, a full touch target, inside the card.
+        const action = card.getByTestId("chain-action");
+        await expect(action).toBeVisible();
+        expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
         // Never a modal: the table stays usable around it.
         await expect(card).not.toHaveAttribute("role", "dialog");
         await card.getByRole("button", { name: "Show chain" }).click();
@@ -106,7 +112,19 @@ test.describe("board decisions and setup overlays (#474)", () => {
         // units they act on stay in sight and tappable.
         const portraitPhone = viewport.width < 900 && viewport.height > 500;
         const onTable = (await sheet.getAttribute("data-table-prompt")) === "true";
-        if (portraitPhone && onTable) {
+        const beside = await sheet.getAttribute("data-beside");
+        if (beside !== null) {
+          // #537: on desktop, combat damage sits right beside the contested battlefield.
+          const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
+          const gap =
+            beside === "left" ? target.x - (box.x + box.width) : box.x - (target.x + target.width);
+          expect(gap, `${label}: beside the battlefield`).toBeGreaterThanOrEqual(0);
+          expect(gap, `${label}: beside the battlefield`).toBeLessThanOrEqual(12);
+          expect(
+            Math.abs(box.y - target.y),
+            `${label}: level with the battlefield`,
+          ).toBeLessThanOrEqual(2);
+        } else if (portraitPhone && onTable) {
           expect(box.y, `${label}: under the battlefields`).toBeGreaterThanOrEqual(
             row.y + row.height - 1,
           );
@@ -159,7 +177,7 @@ test.describe("board decisions and setup overlays (#474)", () => {
     }
   });
 
-  test("a Showdown offers Pass Focus once, labelled beside the battlefield on desktop", async ({
+  test("a Showdown offers Pass Focus once, beside the battlefield on desktop and in a strip on phones", async ({
     page,
   }) => {
     for (const viewport of VIEWPORTS) {
@@ -167,18 +185,33 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const phone = viewport.width < 900 || viewport.height <= 500;
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=showdown");
+      // #537: the one Pass Focus sits on the showdown prompt, not in the action column.
       const pass = page.getByRole("button", { name: "Pass Focus" });
       await expect(pass).toHaveCount(1);
-      await expectInViewport(page, pass, `${label} pass`);
-      await expectNoPageScroll(page, label);
       const prompt = page.getByTestId("battlefield-prompt");
+      await expect(prompt).toHaveAttribute("data-mode", "showdown");
+      await expect(prompt).toHaveAttribute("data-anchored", "true");
+      await expect(prompt.getByRole("button", { name: "Pass Focus" })).toHaveCount(1);
+      await expect(page.getByTestId("chain-dock").first()).toBeAttached();
+      await expect(prompt).toContainText("Focus: You");
+      await expectInViewport(page, pass, `${label} pass`);
+      await expectInViewport(page, prompt, `${label} prompt`);
+      await expectNoPageScroll(page, label);
       if (phone) {
-        await expect(prompt).toBeHidden();
+        expect((await pass.boundingBox())!.height, `${label}: pass touch`).toBeGreaterThanOrEqual(
+          43.5,
+        );
       } else {
-        await expect(prompt).toHaveAttribute("data-anchored", "true");
-        await expect(prompt).toContainText("Focus: You");
-        await expect(prompt.getByRole("button")).toHaveCount(0);
-        await expectInViewport(page, prompt, `${label} prompt`);
+        // Right of the contested battlefield's card.
+        const art = (await page
+          .locator(
+            `[data-battlefield-id="${await prompt.getAttribute("data-battlefield")}"] [data-bf-art]`,
+          )
+          .boundingBox())!;
+        const box = (await prompt.boundingBox())!;
+        expect(box.x, `${label}: right of the battlefield card`).toBeGreaterThanOrEqual(
+          art.x + art.width - 1,
+        );
       }
     }
   });

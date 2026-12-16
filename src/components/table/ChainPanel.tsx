@@ -1,20 +1,22 @@
 "use client";
 
 /**
- * The chain panel (#116, #474). It shows the items on the chain (top first),
- * who has Priority or Focus, the chain state (Open/Closed, Neutral/Showdown)
- * and the primary button. The button is derived only from the `legalIntents`
- * of the seat the screen plays: passPriority ("Pass"), passFocus ("Pass
- * Focus") or endTurn ("End Turn").
+ * The chain panel (#116, #474, #537). It shows the items on the chain (top
+ * first), who has Priority or Focus, the chain state (Open/Closed,
+ * Neutral/Showdown) and, while the chain holds something, the primary button.
+ * The button is derived only from the `legalIntents` of the seat the screen
+ * plays: passPriority ("Pass", or "Resolve" when the other player has passed),
+ * passFocus ("Pass Focus") or endTurn ("End Turn").
  *
  * Desktop: it sits in the side column. The status lines come first, then the
- * large top card with the cards under it fanned behind, then a strip of 36x50
- * thumbnails in chain order.
+ * Resolve/Pass button, the large top card with the cards under it fanned
+ * behind, then a strip of 36x50 thumbnails in chain order.
  *
- * Phones: a compact floating card over the table (never a modal). It only
- * appears while the chain holds something. The state lines wrap instead of
- * truncating. Tapping the card opens the item list; it starts closed so the
- * board stays visible, and the card itself names the top item.
+ * Phones: a compact floating card over the table (never a modal), with its
+ * own Resolve/Pass button. It only appears while the chain holds something.
+ * The state lines wrap instead of truncating. Tapping the card opens the item
+ * list; it starts closed so the board stays visible, and the card itself
+ * names the top item.
  *
  * Which seat the screen plays comes from outside (the hot-seat of #123); "You" is that seat.
  */
@@ -51,23 +53,66 @@ function isMainAction(intent: IntentInput): intent is MainAction {
   return intent.type === "passPriority" || intent.type === "passFocus" || intent.type === "endTurn";
 }
 
-/** Primary turn/chain action (End Turn, Pass, Pass Focus), placed on the board. */
-export function ChainAction({ seat }: { readonly seat: Seat }) {
+/** Where the primary action sits (#537): the chain, the showdown prompt or the action column. */
+export type ActionPlace = "column" | "chain" | "showdown";
+
+/**
+ * The primary action and where it sits (#537, spec §7). It lives in one place
+ * at a time, next to what it decides: on the chain panel while the chain holds
+ * something ("Pass", or "Resolve" once the other player has passed), on the
+ * showdown prompt beside the contested battlefield while a Showdown is open
+ * ("Pass Focus"), and in the action column otherwise ("End Turn").
+ */
+export function useMainAction(seat: Seat) {
   const view = useView(seat);
   const intents = useLegalIntents(seat);
-  const dispatch = useDispatch();
-  const [error, setError] = useState<string | null>(null);
   const count = view.chain.items.length;
+  const over = view.status.kind === "finished";
   const intent = intents.find(isMainAction);
   const kind: MainAction["type"] =
     intent?.type ?? (count > 0 ? "passPriority" : view.showdown ? "passFocus" : "endTurn");
+  const place: ActionPlace = over
+    ? "column"
+    : count > 0
+      ? "chain"
+      : view.showdown !== null
+        ? "showdown"
+        : "column";
+  // 339.1: once every other player has passed in sequence, this pass resolves the top item.
+  const resolves =
+    kind === "passPriority" && count > 0 && view.chain.passes.some((other) => other !== seat);
+  return { intent, kind, place, label: resolves ? "Resolve" : LABELS[kind] };
+}
+
+/**
+ * The primary turn/chain action (End Turn, Pass, Resolve, Pass Focus). Each
+ * place renders it; only the place `useMainAction` names shows the button.
+ * The column keeps its empty dock, so the board does not shift.
+ */
+export function ChainAction({
+  seat,
+  place = "column",
+}: {
+  readonly seat: Seat;
+  readonly place?: ActionPlace;
+}) {
+  const action = useMainAction(seat);
+  const dispatch = useDispatch();
+  const [error, setError] = useState<string | null>(null);
+  if (action.place !== place) {
+    return place === "column" ? (
+      <div className={styles.actionDock} data-testid="chain-dock" data-moved={action.place} />
+    ) : null;
+  }
+  const { intent } = action;
   return (
-    <div className={styles.actionDock} data-testid="chain-dock">
+    <div className={styles.actionDock} data-testid="chain-dock" data-place={place}>
       <button
         type="button"
         className={styles.action}
         data-testid="chain-action"
-        data-kind={kind}
+        data-kind={action.kind}
+        data-place={place}
         disabled={!intent}
         onClick={() => {
           if (!intent) return;
@@ -75,7 +120,7 @@ export function ChainAction({ seat }: { readonly seat: Seat }) {
           setError(result.ok ? null : result.error.message);
         }}
       >
-        {LABELS[kind]}
+        {action.label}
       </button>
       {error && (
         <p role="alert" className={styles.error}>
@@ -240,6 +285,9 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
             )}
           </p>
         </div>
+      </div>
+      <div className={styles.resolve}>
+        <ChainAction seat={seat} place="chain" />
       </div>
       {top !== undefined ? (
         <div className={styles.stage} aria-hidden="true">

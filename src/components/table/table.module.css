@@ -1778,10 +1778,11 @@
     transform: none;
   }
 
+  /* Wide enough for the chain card or the showdown strip with its button (#537). */
   .chainSlot {
     display: block;
     flex: none;
-    width: 127px;
+    width: min(236px, calc(100% - 108px));
     height: 62px;
     margin-inline: auto;
   }
@@ -1947,7 +1948,8 @@
     align-self: center;
     justify-self: center;
     width: 160px;
-    height: 62px;
+    /* The card's name and state, with the button on its own row (#537). */
+    height: 112px;
   }
 
   .player {

@@ -386,7 +386,12 @@ export function MatchTable({
                   />
                 ) : null}
                 <ChainPanel key={seat} seat={seat} defs={defs} />
-                <BattlefieldPrompt key={`prompt-${seat}`} seat={seat} defs={defs} />
+                <BattlefieldPrompt
+                  key={`prompt-${seat}`}
+                  seat={seat}
+                  defs={defs}
+                  conquest={feedback.conquest}
+                />
                 <DecisionSection seat={seat} setupButton={modalDecision ? setupButton : null} />
                 {selectedPreview !== null && !finished ? (
                   <section
@@ -853,6 +858,10 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   // #534: on a phone, a prompt about units on the table (damage, distribution)
   // sits beside their battlefield, not over it.
   const tablePrompt = sheetOpen && layout === "prompt" && promptOnTable(decision);
+  // #537: on desktop, combat damage is assigned right beside the contested
+  // battlefield, on the side facing the rest of the row, with its units in sight.
+  const beside =
+    !mobile && layout === "prompt" && promptOnTable(decision) && target !== null ? side : undefined;
   const [collapsedId, setCollapsedId] = useState<string | null>(null);
   const decisionId = decision?.id;
   const collapsed = sheetOpen && decisionId !== undefined && collapsedId === decisionId;
@@ -959,11 +968,13 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-anchored={bfRow !== null ? "true" : undefined}
       data-side={side}
       data-table-prompt={tablePrompt ? "true" : undefined}
+      data-beside={beside}
       style={
         bfRow !== null
           ? {
               ...anchorVars("bf-row", bfRow),
               ...(field !== null ? anchorVars("field", field) : {}),
+              ...(beside !== undefined && target !== null ? anchorVars("bf-target", target) : {}),
             }
           : undefined
       }
