@@ -96,6 +96,7 @@ export function layerOf(op: ContinuousEffectOp | EffectOp): EffectLayer | null {
     case "control":
     case "copyText":
     case "additionalTrigger":
+    case "bonusAdd":
     case "hideLimit":
     case "hideCost":
     case "skipPhase":

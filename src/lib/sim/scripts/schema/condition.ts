@@ -115,6 +115,11 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       whose: whoseSchema,
       compare: numberComparisonSchema,
     }),
+    z.strictObject({
+      kind: z.literal("withinVictoryScore"),
+      whose: whoseSchema,
+      distance: z.number().int().nonnegative(),
+    }),
     z.strictObject({ kind: z.literal("youPlayedAnotherCardThisTurn") }),
     z.strictObject({ kind: z.literal("sourceEmpowered") }),
     z.strictObject({ kind: z.literal("boundEmpowered"), bound: nameSchema }),

@@ -150,13 +150,30 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     z.strictObject({ kind: z.literal("buffBonus"), amount: z.number().int().positive() }),
     // 315.3.b: the most runes a player channels in their Channel Phase.
     z.strictObject({ kind: z.literal("channelLimit"), amount: z.number().int().nonnegative() }),
-    z.strictObject({
-      kind: z.literal("additionalTrigger"),
-      event: gameEventKindSchema,
-      method: z.enum(["conquer", "hold"]).optional(),
-      at: z.literal("here").optional(),
-      amount: z.number().int().positive().optional(),
-    }),
+    z
+      .strictObject({
+        kind: z.literal("additionalTrigger"),
+        event: gameEventKindSchema.optional(),
+        keyword: keywordIdSchema.optional(),
+        method: z.enum(["conquer", "hold"]).optional(),
+        at: z.literal("here").optional(),
+        amount: z.number().int().positive().optional(),
+      })
+      .refine(
+        (op) => (op.event === undefined) !== (op.keyword === undefined),
+        "additionalTrigger needs either event or keyword",
+      ),
+    z
+      .strictObject({
+        kind: z.literal("bonusAdd"),
+        source: objectFilterSchema,
+        energy: z.number().int().positive().optional(),
+        power: z.array(powerSymbolSchema).min(1).optional(),
+      })
+      .refine(
+        (op) => op.energy !== undefined || op.power !== undefined,
+        "bonusAdd needs energy or power",
+      ),
     z.strictObject({ kind: z.literal("hideLimit"), amount: z.number().int().positive() }),
     z
       .strictObject({

@@ -120,6 +120,12 @@ export type Condition =
   | { readonly kind: "handSize"; readonly whose: Whose; readonly compare: NumberComparison }
   /** A player's points (194). */
   | { readonly kind: "points"; readonly whose: Whose; readonly compare: NumberComparison }
+  /** "A player's score is within `distance` points of the Victory Score" (194–196). */
+  | {
+      readonly kind: "withinVictoryScore";
+      readonly whose: Whose;
+      readonly distance: number;
+    }
   /**
    * "If you have played another card this turn" (Legion, 812.1.b.1): a card
    * other than the source was Finalized by you this turn (812.1.c).
