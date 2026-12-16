@@ -46,6 +46,7 @@ import type { ShowdownRules } from "./showdown";
 import type { StandardMoveRule } from "./standard-move";
 import { passFocusOn } from "./showdown";
 import { advanceTurnWalk, noteFinalizedDuringWalk } from "./turn";
+import { recordTurnEvents } from "./turn-counters";
 import {
   opponentOf,
   SEATS,
@@ -565,6 +566,7 @@ export function settleChain(
   const watching = () => printed || delayedTriggers(draft as GameState).length > 0;
   if (prior !== undefined) {
     const priorEvents = unsettledEvents(prior.events);
+    recordTurnEvents(draft, priorEvents, defs, prior.before);
     consumeOncePassives(draft, priorEvents, defs, rules);
     if (watching() || delayedTriggers(prior.before).length > 0) {
       queueTriggers(draft, priorEvents, prior.before, ctx);
@@ -578,10 +580,11 @@ export function settleChain(
     }
     // The state before this step, for the look-back of 383.2.c.3.
     const watchedBefore = watching();
-    const before = watchedBefore ? (current(draft) as GameState) : undefined;
+    const before = current(draft) as GameState;
     const from = events.length;
     const progressed = settleStep(draft, ctx);
     const stepEvents = unsettledEvents(events.slice(from));
+    recordTurnEvents(draft, stepEvents, defs, before);
     consumeOncePassives(draft, stepEvents, defs, rules);
     const triggered =
       watchedBefore || watching() ? queueTriggers(draft, stepEvents, before, ctx) : 0;

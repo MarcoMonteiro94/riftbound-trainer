@@ -20,6 +20,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import { DECK_A, DECK_B } from "./decks";
+import { emptyTurnCounters } from "@/lib/sim/engine/turn-counters";
 
 export interface SeatSetup {
   readonly hand?: readonly string[];
@@ -129,6 +130,7 @@ export function buildState(options: BuildOptions = {}): GameState {
     activatedAbilitiesThisTurn: { p1: [], p2: [] },
     unitDeathsThisTurn: { p1: 0, p2: 0 },
     unitDeathsDuringBeginningThisTurn: { p1: 0, p2: 0 },
+    turnCounters: emptyTurnCounters(),
     replacements: [],
     effects: [],
     nextTimestamp: 0,

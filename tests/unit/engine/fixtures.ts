@@ -8,6 +8,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 import { BASIC_RUNE_ABILITIES } from "@/lib/sim/scripts/cards";
+import { emptyTurnCounters } from "@/lib/sim/engine/turn-counters";
 
 /** Card definitions used by the engine tests. */
 export const DEFS: CardDefinitionMap = {
@@ -169,6 +170,7 @@ export function makeState(seed = 42): GameState {
     activatedAbilitiesThisTurn: { p1: [], p2: [] },
     unitDeathsThisTurn: { p1: 0, p2: 0 },
     unitDeathsDuringBeginningThisTurn: { p1: 0, p2: 0 },
+    turnCounters: emptyTurnCounters(),
     replacements: [],
     effects: [],
     nextTimestamp: 0,

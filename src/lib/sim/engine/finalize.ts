@@ -26,6 +26,7 @@ import { costModifierDependsOnTargets } from "./costs";
 import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
 import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
 import { payCost } from "./runes";
+import { recordSpent } from "./turn-counters";
 import { canonicalPayment } from "./payment";
 import { activatePayWith } from "./rune-abilities";
 import type {
@@ -312,6 +313,21 @@ export function runFinalization(
           baseEnv.rules?.effectProviders,
         )));
   const events = affectsCost ? [] : payTotal(draft, request.item.controller, cost, request, env);
+  if (!affectsCost) {
+    const paidItem = itemOn(draft, itemId);
+    const defId =
+      paidItem.kind === "card"
+        ? draft.cards[paidItem.sourceId!]?.defId
+        : (paidItem.payload as { readonly defId?: string }).defId;
+    const def =
+      defId !== undefined && Object.hasOwn(baseEnv.defs, defId) ? baseEnv.defs[defId] : undefined;
+    recordSpent(
+      draft,
+      request.item.controller,
+      { energy: cost.energy, power: cost.power.length },
+      paidItem.kind === "card" && def?.type === "spell",
+    );
+  }
   checkLegality(draft, itemId, request, env);
   itemOn(draft, itemId).paidCost = { energy: cost.energy, power: [...cost.power] };
   const item = structuredItem(itemOn(draft, itemId));

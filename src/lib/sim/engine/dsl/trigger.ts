@@ -90,6 +90,10 @@ export interface TriggerCondition {
    * the implicit "it" binding.
    */
   readonly batch?: true;
+  /** "the first time each turn": trigger only when the matching occurrence is the first this turn. */
+  readonly first?: true;
+  /** "when you play your second card in a turn": trigger only on occurrence `nth` this turn. */
+  readonly nth?: number;
   /**
    * `unitMoved` only: the Destination must be a battlefield matching this
    * filter ("to a battlefield other than mine"; Bases never match).

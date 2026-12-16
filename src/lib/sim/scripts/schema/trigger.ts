@@ -107,6 +107,8 @@ export const triggerConditionSchema = z.strictObject({
   ability: z.enum(["exhaust", "recycle"] satisfies RuneAbility[]).optional(),
   abilityCost: numberComparisonSchema.optional(),
   batch: z.literal(true).optional(),
+  first: z.literal(true).optional(),
+  nth: z.number().int().positive().optional(),
   destination: z.lazy(() => objectFilterSchema).optional(),
   phase: z.enum(GAME_PHASES).optional(),
   // No card names the Expiration Step (317.1.b: effects reference the Ending

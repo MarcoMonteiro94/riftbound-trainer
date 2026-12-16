@@ -7,6 +7,14 @@ import { ASPIRANTS_CLIMB } from "./aspirants-climb";
 import { GUTTER_PALACE } from "./gutter-palace";
 import { THE_GRAND_PLAZA } from "./the-grand-plaza";
 import { HALLOWED_TOMB } from "./hallowed-tomb";
+import { ASTRAL_HERON } from "./astral-heron";
+import { DARIUS_TRIFARIAN } from "./darius-trifarian";
+import { FRIGID_JEWEL } from "./frigid-jewel";
+import { EZREAL_PRODIGAL_EXPLORER } from "./ezreal-prodigal-explorer";
+import { JHIN_METICULOUS_KILLER } from "./jhin-meticulous-killer";
+import { SWAIN_VISIONARY } from "./swain-visionary";
+import { UDYR_WILDMAN } from "./udyr-wildman";
+import { WRAITH_OF_ECHOES } from "./wraith-of-echoes";
 import { FIZZ_TRICKSTER } from "./fizz-trickster";
 import { GLASC_MIXOLOGIST } from "./glasc-mixologist";
 import { HEEDLESS_RESURRECTION } from "./heedless-resurrection";
@@ -1314,4 +1322,12 @@ export const CARD_SCRIPT_MODULES = [
   IVERN_FRIEND_TO_ALL,
   THE_LIST,
   FALLEN_FELINE,
+  ASTRAL_HERON,
+  DARIUS_TRIFARIAN,
+  FRIGID_JEWEL,
+  EZREAL_PRODIGAL_EXPLORER,
+  JHIN_METICULOUS_KILLER,
+  SWAIN_VISIONARY,
+  UDYR_WILDMAN,
+  WRAITH_OF_ECHOES,
 ];

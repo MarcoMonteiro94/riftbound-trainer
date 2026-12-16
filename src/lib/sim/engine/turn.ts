@@ -38,6 +38,7 @@ import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
 import { queuePosition } from "./extra-turns";
 import { resetReplacementUses } from "./replacement";
+import { emptyTurnCounters } from "./turn-counters";
 import { channel, emptyRunePools } from "./runes";
 import { channelPhaseLimit, hasRestriction } from "./restrictions";
 import { holdControlledBattlefields } from "./scoring";
@@ -253,6 +254,7 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     draft.activatedAbilitiesThisTurn = { p1: [], p2: [] };
     draft.unitDeathsThisTurn = { p1: 0, p2: 0 };
     draft.unitDeathsDuringBeginningThisTurn = { p1: 0, p2: 0 };
+    draft.turnCounters = emptyTurnCounters() as unknown as Draft<GameState>["turnCounters"];
     delete draft.hiddenFinalizedCards;
     // A previous Combat is no longer "the last Combat" of the current turn.
     delete draft.lastCombat;

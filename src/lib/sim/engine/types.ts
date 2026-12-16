@@ -203,6 +203,56 @@ export interface ActivatedAbilityRecord {
   readonly abilityId: string;
 }
 
+/** Cards played by one seat this turn, by type and token status (E12). */
+export interface TurnCardPlayCounts {
+  readonly total: number;
+  readonly unit: number;
+  readonly gear: number;
+  readonly spell: number;
+  readonly token: number;
+  readonly tokenUnit: number;
+  readonly tokenGear: number;
+  readonly nonTokenUnit: number;
+  readonly nonTokenGear: number;
+}
+
+/** One target chosen by a spell or ability this turn, with the facts a condition reads (E12). */
+export interface TargetedChoiceRecord {
+  readonly target: CardInstanceId;
+  readonly owner: Seat;
+  readonly controller: Seat;
+  readonly type: CardType | null;
+  readonly sourceType: "spell" | "ability";
+  readonly sourceCardType: CardType | null;
+}
+
+/**
+ * Turn history counters (E12, Rules 315–317, 383.3.e/386, 356, 414, 423,
+ * 437, 823): what each seat did or what happened to its objects this turn.
+ * Everything is reset when any turn starts (including an Additional Turn).
+ * Public and deterministic: only derived from game events and payments.
+ */
+export interface TurnCounters {
+  readonly cardPlayed: Readonly<Record<Seat, TurnCardPlayCounts>>;
+  readonly targeted: Readonly<Record<Seat, readonly TargetedChoiceRecord[]>>;
+  readonly energySpent: Readonly<Record<Seat, number>>;
+  readonly powerSpent: Readonly<Record<Seat, number>>;
+  readonly energySpentOnSpells: Readonly<Record<Seat, number>>;
+  readonly powerSpentOnSpells: Readonly<Record<Seat, number>>;
+  readonly discarded: Readonly<Record<Seat, number>>;
+  readonly recycled: Readonly<Record<Seat, number>>;
+  readonly banished: Readonly<Record<Seat, number>>;
+  readonly xpGained: Readonly<Record<Seat, number>>;
+  readonly moved: Readonly<Record<Seat, number>>;
+  readonly combatStarted: Readonly<Record<Seat, number>>;
+  readonly combatEnded: Readonly<Record<Seat, number>>;
+  readonly unitDied: Readonly<Record<Seat, number>>;
+  readonly hidden: Readonly<Record<Seat, number>>;
+  readonly drawn: Readonly<Record<Seat, number>>;
+  /** Raw count per event kind and seat, for `firstTime`/`nth` on any event. */
+  readonly events: Readonly<Record<string, Readonly<Record<Seat, number>>>>;
+}
+
 /** A permission granted by a card's own effect to play it from another zone (#412). */
 export interface GrantedPlayFrom {
   readonly zone: "trash" | "banishment";
@@ -984,6 +1034,8 @@ export interface GameState {
    * Public. Read by the "died during your Beginning Phase this turn" condition.
    */
   readonly unitDeathsDuringBeginningThisTurn: Readonly<Record<Seat, number>>;
+  /** Turn history counters (E12), reset when a turn starts. Public. */
+  readonly turnCounters: TurnCounters;
   /** Server-only: identities behind the null entries, by seat and index (Legion, 812.1.c). */
   readonly hiddenFinalizedCards?: Readonly<Record<Seat, Readonly<Record<number, CardInstanceId>>>>;
   /**

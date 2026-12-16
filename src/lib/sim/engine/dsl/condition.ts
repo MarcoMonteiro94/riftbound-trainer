@@ -3,12 +3,43 @@
  * I'm at a battlefield", "if it's your turn").
  */
 
-import type { GamePhase, PlayOrigin } from "../types";
+import type { CardType, GamePhase, PlayOrigin } from "../types";
 import type { AttributeOperand, BoundRef, ComparisonOp, NumberComparison } from "./amount";
 import type { ObjectFilter } from "./filter";
 
 /** A player relative to the source's controller. */
 export type Whose = "you" | "opponent";
+
+/** The turn-counter metrics a `firstTime` condition can read (E12). */
+export const TURN_COUNTER_EVENTS = [
+  "cardPlayed",
+  "unitPlayed",
+  "gearPlayed",
+  "spellPlayed",
+  "drawn",
+  "targeted",
+  "energySpent",
+  "powerSpent",
+  "discarded",
+  "recycled",
+  "banished",
+  "xpGained",
+  "moved",
+  "combatStarted",
+  "combatEnded",
+  "unitDied",
+  "cardHidden",
+] as const;
+export type TurnCounterEvent = (typeof TURN_COUNTER_EVENTS)[number];
+
+/** What a `chosenCount` reads about the chosen targets. */
+export interface ChosenCountTarget {
+  readonly type?: CardType | readonly CardType[];
+  readonly controller?: "friendly" | "enemy";
+}
+
+/** Which source kind a `chosenCount` reads: a spell, a unit ability, or both. */
+export type ChosenCountSource = "spell" | "unitAbility" | "spellOrUnitAbility";
 
 /** A player a step acts for: relative to the controller, the owner or controller of a bound object, or the event's player. */
 export type PlayerExpr =
@@ -144,4 +175,36 @@ export type Condition =
       readonly origin: PlayOrigin;
       /** `true`: any origin other than `origin` ("anywhere other than your hand"). */
       readonly different?: true;
+    }
+  /** Cards `whose` played this turn, optionally by type or token status (E12). */
+  | {
+      readonly kind: "playedThisTurn";
+      readonly whose: Whose;
+      readonly type?: CardType;
+      /** `false`: only non-token cards ("a non-token unit"); `true`: only tokens. */
+      readonly token?: boolean;
+      readonly compare: NumberComparison;
+    }
+  /** How many times `whose` chose a matching target this turn (E12). */
+  | {
+      readonly kind: "chosenCount";
+      readonly whose: Whose;
+      readonly target?: ChosenCountTarget;
+      readonly source?: ChosenCountSource;
+      readonly compare: NumberComparison;
+    }
+  /** Resources `whose` spent this turn, optionally only to play spells (E12, 356). */
+  | {
+      readonly kind: "spentAtLeast";
+      readonly whose: Whose;
+      readonly resource?: "energy" | "power";
+      readonly on?: "any" | "spell";
+      readonly compare: NumberComparison;
+    }
+  /** Whether `event` happened for the first time this turn for `whose` (E12). */
+  | {
+      readonly kind: "firstTime";
+      readonly event: TurnCounterEvent;
+      readonly whose: Whose;
+      readonly perTurn?: "turn" | "yourTurn";
     };
