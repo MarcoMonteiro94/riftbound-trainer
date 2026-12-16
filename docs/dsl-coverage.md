@@ -46,7 +46,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | spell       | 233   | 227             | 227           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 62              | 62            |
-| legend      | 49    | 48              | 48            |
+| legend      | 49    | 49              | 49            |
 
 ## Registered steps
 
@@ -591,7 +591,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Loyal Pup                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Lucian - Gunslinger                  | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Lucian - Merciless                   | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
-| Lucian - Purifier                    | legend      | —                                       | —                    | No     | —          |
+| Lucian - Purifier                    | legend      | —                                       | —                    | Yes    | Pass       |
 | Lunar Boon                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Lux - Crownguard                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Lux - Illuminated                    | unit        | —                                       | —                    | Yes    | Pass       |

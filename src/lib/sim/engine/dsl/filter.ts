@@ -156,6 +156,8 @@ export interface ObjectFilter {
   readonly attached?: boolean;
   /** Attached to the object(s) a bound ref names, or to the source itself ("Equipment attached to me"). */
   readonly attachedTo?: import("./amount").ObjectValueRef;
+  /** Has the object(s) a ref names attached to it ("the unit this Equipment is attached to"). */
+  readonly hasAttached?: import("./amount").ObjectValueRef;
   /** A unit with an Equipment attached (`false`: no Equipment attached). */
   readonly equipped?: boolean;
   /** Same controller as the object(s) `bound` names, read for the matched object. */

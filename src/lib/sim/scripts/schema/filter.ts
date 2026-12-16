@@ -75,6 +75,7 @@ const filterFields = () => ({
   playedTo: z.enum(["base", "battlefield"]).optional(),
   attached: z.boolean().optional(),
   attachedTo: objectValueRefSchema.optional(),
+  hasAttached: objectValueRefSchema.optional(),
   equipped: z.boolean().optional(),
   sameControllerAs: boundRefSchema.optional(),
   conqueredThisTurn: z.boolean().optional(),

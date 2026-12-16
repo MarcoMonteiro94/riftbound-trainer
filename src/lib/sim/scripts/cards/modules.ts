@@ -503,6 +503,7 @@ import { VAULT_BREAKER } from "./vault-breaker";
 import { VI_HOTHEADED } from "./vi-hotheaded";
 import { XERATH_FREED } from "./xerath-freed";
 
+import { LUCIAN_PURIFIER } from "./lucian-purifier";
 import { PYKE_BLOODHARBOR_RIPPER } from "./pyke-bloodharbor-ripper";
 import { RENGAR_PRIESTALKER } from "./rengar-pridestalker";
 import { ANGLER_BEAST } from "./angler-beast";
@@ -1772,4 +1773,5 @@ export const CARD_SCRIPT_MODULES = [
   STAR_SPRING,
   HUNGRY_WOLF,
   JAYCE_BRILLIANT_INVENTOR,
+  LUCIAN_PURIFIER,
 ];

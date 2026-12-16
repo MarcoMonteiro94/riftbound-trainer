@@ -529,6 +529,7 @@ function abilityMatches(
     filter.playedTo !== undefined ||
     filter.attached !== undefined ||
     filter.attachedTo !== undefined ||
+    filter.hasAttached !== undefined ||
     filter.equipped !== undefined ||
     filter.sameControllerAs !== undefined ||
     filter.attacking !== undefined ||
@@ -976,6 +977,23 @@ export function matchesFilter(
     } else if (!boundObjects(ctx, filter.attachedTo).includes(top)) {
       return false;
     }
+  }
+  if (filter.hasAttached !== undefined) {
+    const refs =
+      filter.hasAttached === "self"
+        ? ctx.source === null
+          ? []
+          : [ctx.source]
+        : boundObjects(ctx, filter.hasAttached);
+    const has = refs.some((ref) => {
+      const attachment = instanceOf(state, ref);
+      return (
+        attachment !== undefined &&
+        attachment.attachedTo === objectId &&
+        (instance.attachments ?? []).includes(ref)
+      );
+    });
+    if (!has) return false;
   }
   if (filter.equipped !== undefined) {
     if (def.type !== "unit") return false;
