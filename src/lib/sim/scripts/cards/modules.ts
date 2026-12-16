@@ -700,6 +700,16 @@ import { SMITE } from "./smite";
 import { TACTICAL_RETREAT } from "./tactical-retreat";
 import { ZHONYAS_HOURGLASS } from "./zhonyas-hourglass";
 import { OTTERPUS } from "./otterpus";
+import { WALLOP } from "./wallop";
+import { CRUEL_PATRON } from "./cruel-patron";
+import { CLOCKWORK_KEEPER } from "./clockwork-keeper";
+import { MEDITATION } from "./meditation";
+import { BLAST_CORPS_CADET } from "./blast-corps-cadet";
+import { SEA_MONKEY } from "./sea-monkey";
+import { POPPY_DEFENDER_OF_THE_MEEK } from "./poppy-defender-of-the-meek";
+import { FROSTCOAT_CUB } from "./frostcoat-cub";
+import { ZAUN_PUNK } from "./zaun-punk";
+import { LEGION_QUARTERMASTER } from "./legion-quartermaster";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1397,4 +1407,14 @@ export const CARD_SCRIPT_MODULES = [
   YASUO_REMORSEFUL,
   LUCIAN_GUNSLINGER,
   MARCHING_ORDERS,
+  WALLOP,
+  CRUEL_PATRON,
+  CLOCKWORK_KEEPER,
+  MEDITATION,
+  BLAST_CORPS_CADET,
+  SEA_MONKEY,
+  POPPY_DEFENDER_OF_THE_MEEK,
+  FROSTCOAT_CUB,
+  ZAUN_PUNK,
+  LEGION_QUARTERMASTER,
 ];

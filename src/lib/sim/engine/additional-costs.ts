@@ -203,9 +203,24 @@ function optionsOf(
       (id) => !exclude.has(id) && counterCount(state.cards[id]!, BUFF_COUNTER) > 0,
     );
   }
-  return objectsMatching(state, part.filter ?? {}, ctx).filter(
-    (id) => !exclude.has(id) && (part.kind !== "exhaust" || state.cards[id]?.exhausted !== true),
-  );
+  const matching = objectsMatching(state, part.filter ?? {}, ctx);
+  const onBoard = (id: CardInstanceId) => {
+    const where = locateCard(state, id);
+    return where?.zone === "base" || where?.zone === "battlefield";
+  };
+  if (part.kind === "exhaust") {
+    return matching.filter((id) => {
+      if (exclude.has(id) || state.cards[id]?.exhausted === true) return false;
+      const where = locateCard(state, id);
+      return (
+        where?.zone === "base" || where?.zone === "battlefield" || where?.zone === "legendZone"
+      );
+    });
+  }
+  if (part.kind === "kill" || part.kind === "returnToHand") {
+    return matching.filter((id) => !exclude.has(id) && onBoard(id));
+  }
+  return matching.filter((id) => !exclude.has(id));
 }
 
 function canSelectParts(
