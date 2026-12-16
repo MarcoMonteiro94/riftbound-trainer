@@ -35,6 +35,9 @@ import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider } from "@/components/table/pick-interaction";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
+import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
+import { decisionLayout } from "@/components/table/decision-layout";
+import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
 import {
@@ -357,6 +360,7 @@ export function MatchTable({
               </div>
               <aside className={styles.panel} aria-label="Match panel" data-area="panel">
                 <ChainPanel key={seat} seat={seat} defs={defs} />
+                <BattlefieldPrompt key={`prompt-${seat}`} seat={seat} defs={defs} />
                 <DecisionSection seat={seat} setupButton={modalDecision ? setupButton : null} />
                 {selectedPreview !== null && !finished ? (
                   <section
@@ -800,6 +804,26 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   const decision = usePendingDecision(seat);
   const pending = decision !== null;
   const mobile = useMobileSheet();
+  const view = useView(seat);
+  // #474: where the decision sits: over the battlefields (prompt), in a sheet
+  // from the top (deck peek) or out of the way of the table's targets.
+  const layout =
+    decision !== null && decision.seat === seat ? decisionLayout(view, decision) : null;
+  const bfRow = useAnchorRect(layout === null ? null : '[data-area="battlefields"]', decision?.id);
+  const field = useAnchorRect(layout === "top" ? '[data-area="field"]' : null, decision?.id);
+  // A prompt during a Showdown (combat damage, a reaction's choice) keeps the
+  // contested battlefield in sight: it sits over the other half of the row.
+  const contested = layout === "prompt" ? (view.showdown?.battlefield ?? null) : null;
+  const target = useAnchorRect(
+    contested === null ? null : `[data-battlefield-id="${contested}"]`,
+    decision?.id,
+  );
+  const side =
+    bfRow === null || target === null
+      ? undefined
+      : target.left + target.width / 2 >= bfRow.left + bfRow.width / 2
+        ? "left"
+        : "right";
   const sheetOpen = mobile && decision !== null && decision.seat === seat;
   const [collapsedId, setCollapsedId] = useState<string | null>(null);
   const decisionId = decision?.id;
@@ -903,6 +927,17 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-preview-avoid={pending ? true : undefined}
       data-modal={modal ? "true" : undefined}
       data-collapsed={collapsed ? "true" : undefined}
+      data-layout={layout ?? undefined}
+      data-anchored={bfRow !== null ? "true" : undefined}
+      data-side={side}
+      style={
+        bfRow !== null
+          ? {
+              ...anchorVars("bf-row", bfRow),
+              ...(field !== null ? anchorVars("field", field) : {}),
+            }
+          : undefined
+      }
     >
       <div className={styles.sheetHead}>
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles.panelTitle}>

@@ -578,7 +578,8 @@
 .drawerBackdrop {
   position: absolute;
   inset: 0;
-  z-index: 40;
+  /* Above the rail lifted for a decision (46), below the header and its menu (50). */
+  z-index: 47;
   display: flex;
   justify-content: flex-start;
   align-items: flex-start;
@@ -634,7 +635,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 41;
+  z-index: 48;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -676,9 +677,29 @@
   justify-content: center;
   padding: var(--space-3);
   box-sizing: border-box;
-  background: var(--color-bg);
+  /* #474: setup overlays dim the table without hiding it. */
+  background: color-mix(in srgb, var(--color-overlay) 82%, transparent);
   pointer-events: auto;
   overflow: hidden;
+}
+
+/* Mulligan and ready: the board behind is context, not content; dim it far
+   enough that its labels and the hand under the overlay stop reading. */
+.lifecycleLayer:has(> [data-testid="mulligan"], > [data-testid="ready-to-start"]) {
+  background: color-mix(in srgb, var(--color-bg) 93%, transparent);
+}
+
+/* Portrait phones: the bot status floats under the header; start the setup
+   overlay below it instead of under it. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table:has([data-testid="bot-status"])
+    .lifecycleLayer:has(> [data-testid="mulligan"], > [data-testid="ready-to-start"]) {
+    padding-top: 84px;
+  }
+}
+
+.lifecycleLayer:has([data-testid="game-result"]) {
+  background: var(--color-bg);
 }
 
 .lifecycleLayer:empty {
@@ -1426,4 +1447,124 @@
 /* The result screen owns the viewport: the board panel must not intercept it. */
 .table[data-status="finished"] .panel {
   display: none;
+}
+
+/* #474: a pending decision sits on the table (spec §9). A prompt (options, a
+   player, a name, top or bottom) floats over the battlefield row; a deck peek
+   drops as a sheet from the top, covering the opponent's half and leaving
+   ours and the hand in sight. Targets on the table keep the rail (desktop) or
+   the bottom sheet (phones), out of the way of what is being targeted. */
+.sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+  position: fixed;
+  top: calc(var(--bf-row-top) + var(--bf-row-height) / 2);
+  right: auto;
+  bottom: auto;
+  left: calc(var(--bf-row-left) + var(--bf-row-width) / 2);
+  z-index: 45;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-deep);
+  /* The table dims around the prompt but stays visible (spec §9). */
+  box-shadow:
+    var(--shadow-strong),
+    0 0 0 100vmax color-mix(in srgb, var(--color-bg-deep) 45%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+/* During a Showdown the prompt keeps off the contested battlefield: it sits
+   over the other half of the row, held inside the viewport. */
+.sheet[data-layout="prompt"][data-anchored][data-side]:not([data-collapsed]) {
+  --prompt-half: calc(min(380px, 100vw - 16px) / 2 + 8px);
+  left: clamp(
+    var(--prompt-half),
+    calc(var(--bf-row-left) + var(--bf-row-width) / 4),
+    calc(100vw - var(--prompt-half))
+  );
+}
+
+.sheet[data-layout="prompt"][data-anchored][data-side="right"]:not([data-collapsed]) {
+  left: clamp(
+    var(--prompt-half),
+    calc(var(--bf-row-left) + var(--bf-row-width) * 3 / 4),
+    calc(100vw - var(--prompt-half))
+  );
+}
+
+/* The rail is a stacking context on desktop: lift it while it holds a
+   decision placed over the table, so the table's cards stay underneath. */
+.panel:has(> .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed])),
+.panel:has(> .sheet[data-layout="top"]:not([data-collapsed])) {
+  z-index: 46;
+}
+
+.sheet[data-layout="top"]:not([data-collapsed]) {
+  position: fixed;
+  top: var(--field-top, 0px);
+  right: 0;
+  bottom: auto;
+  left: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 41dvh;
+  max-height: none;
+  overflow: hidden;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--color-primary-line);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background-color: var(--color-bg-deep);
+  box-shadow: var(--shadow-strong);
+  animation: decisionDrop var(--dur-quick) var(--ease);
+}
+
+.sheet[data-layout="top"]:not([data-collapsed]) > :last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@keyframes decisionDrop {
+  from {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .sheet[data-layout="top"]:not([data-collapsed]) {
+    height: 35dvh;
+    padding: var(--space-2) var(--space-2) var(--space-2);
+  }
+}
+
+@media (max-height: 500px) {
+  .sheet[data-layout="top"]:not([data-collapsed]) {
+    height: 62dvh;
+    padding: 4px var(--space-3) var(--space-2);
+  }
+  /* Landscape phones: the prompt starts under the header, so its title and
+     Minimize stay in sight, and keeps to the room below it. */
+  .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+    top: calc(var(--header-height, 51px) + 4px);
+    width: min(420px, calc(100vw - 16px));
+    max-height: calc(100dvh - var(--header-height, 51px) - 8px);
+    padding: var(--space-1) var(--space-2) var(--space-2);
+    transform: translateX(-50%);
+  }
+  .sheet[data-layout="prompt"][data-anchored][data-side]:not([data-collapsed]) {
+    --prompt-half: calc(min(420px, 100vw - 16px) / 2 + 8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[data-layout="top"] {
+    animation: none;
+  }
 }

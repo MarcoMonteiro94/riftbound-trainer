@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openChainList } from "./helpers";
 
 // "flow-from-trash": the viewer (p2) played a-flow (cost 2) and it sits in their Trash;
 // its Flow cost is 1, and 1 of their 3 runes is still ready.
@@ -19,6 +20,7 @@ test("a Flow card in the Trash is offered and played for its Flow cost", async (
   await page.getByRole("button", { name: "Confirm play" }).click();
   await expect(runes(page)).toContainText("0 ready · 3 exhausted");
   await expect(zone).toHaveCount(0);
+  await openChainList(page);
   await expect(
     page.getByRole("region", { name: "Chain", exact: true }).getByRole("listitem"),
   ).toHaveCount(1);

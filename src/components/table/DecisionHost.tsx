@@ -9,11 +9,12 @@
  * (`MatchController.check`): o confirmar só habilita quando ele aceita.
  */
 
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type CSSProperties } from "react";
 import {
   ASSIGN_COMBAT_DAMAGE,
   type CardDefinitionMap,
   type DecisionValue,
+  type GameState,
   type PendingDecision,
   type Seat,
 } from "@/lib/sim/engine";
@@ -34,6 +35,7 @@ import {
   objectsCounter,
   objectsInstruction,
   objectsProblem,
+  peekInstruction,
   locationLabel,
   modeBounds,
   modeInstruction,
@@ -56,6 +58,7 @@ import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, RulesText } from "@/components/cards";
 import { CombatDamagePanel } from "./CombatDamagePanel";
 import { usePick } from "./pick-interaction";
+import { offBoardOptions } from "./decision-layout";
 import styles from "./decision.module.css";
 
 export interface DecisionPanelProps {
@@ -348,45 +351,116 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   };
   const options = decision.options.filter((option): option is string => typeof option === "string");
   const names = describeItems(view, defs, options);
+  // A card off the board (the top of a deck) shows its art under its printed name.
+  const peekName = (id: string, fallback: string) => {
+    const card = (view.cards as Readonly<Record<string, { defId: string } | undefined>>)[id];
+    return card ? (defs[card.defId]?.name ?? fallback) : fallback;
+  };
   const problem = objectsProblem(selected.length, bounds);
   const ready = problem === null && accepts([...selected]);
+  // #474: cards the table doesn't show (the top of a deck) are laid out large,
+  // in a row, in the sheet that drops from the top.
+  const offBoard = offBoardOptions(view, decision);
+  const lead = offBoard ? peekLead(view, defs, decision, bounds, seat) : objectsInstruction(bounds);
   return (
     <form
       className={styles.panel}
       aria-label="Choose objects"
+      data-off-board={offBoard ? "true" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) send([...selected]);
       }}
     >
-      <p className={styles.lead}>{objectsInstruction(bounds)}</p>
-      <p className={styles.muted}>Tap them on the table or in the list.</p>
-      <ul className={styles.options}>
+      <div className={offBoard ? styles.peekBar : styles.panel}>
+        <p className={styles.lead}>{lead}</p>
+        {offBoard ? null : <p className={styles.muted}>Tap them on the table or in the list.</p>}
+        {offBoard ? (
+          <p className={styles.muted} role="status" data-testid="objects-counter">
+            {objectsCounter(selected.length, bounds)}
+          </p>
+        ) : null}
+        {offBoard ? (
+          <button type="submit" className={styles.primary} disabled={!ready}>
+            Confirm
+          </button>
+        ) : null}
+      </div>
+      <ul
+        className={offBoard ? styles.peekCards : styles.options}
+        aria-label={offBoard ? "Looked cards" : undefined}
+        style={offBoard ? ({ "--peek-count": options.length } as CSSProperties) : undefined}
+      >
         {options.map((id) => {
           const chosen = selected.includes(id);
+          const name = names[id] ?? id;
           return (
             <li key={id}>
               <button
                 type="button"
-                className={styles.toggle}
+                className={offBoard ? styles.peekCard : styles.toggle}
                 aria-pressed={chosen}
+                aria-label={offBoard ? name : undefined}
                 disabled={!chosen && selected.length >= bounds.max}
                 onClick={() => toggle(id)}
               >
-                {names[id]}
+                {offBoard ? <PeekArt name={peekName(id, name)} /> : name}
+                {offBoard ? (
+                  <span className={styles.peekTag} aria-hidden="true">
+                    {chosen ? "Selected" : "Select"}
+                  </span>
+                ) : null}
               </button>
             </li>
           );
         })}
       </ul>
-      <p className={styles.muted} role="status" data-testid="objects-counter">
-        {objectsCounter(selected.length, bounds)}
-      </p>
-      <button type="submit" className={styles.primary} disabled={!ready}>
-        Confirm
-      </button>
+      {offBoard ? null : (
+        <>
+          <p className={styles.muted} role="status" data-testid="objects-counter">
+            {objectsCounter(selected.length, bounds)}
+          </p>
+          <button type="submit" className={styles.primary} disabled={!ready}>
+            Confirm
+          </button>
+        </>
+      )}
       <ErrorLine error={error} />
     </form>
+  );
+}
+
+/** The peek's heading: the resolving card's name and whose deck was looked at. */
+function peekLead(
+  view: GameState,
+  defs: CardDefinitionMap,
+  decision: PendingDecision,
+  bounds: ReturnType<typeof objectBounds>,
+  seat: Seat,
+): string {
+  const resolving = view.chain.items.find((item) => item.id === view.chain.resolvingItem);
+  const card =
+    resolving?.sourceId === undefined
+      ? undefined
+      : (view.cards as Readonly<Record<string, { defId: string } | undefined>>)[resolving.sourceId];
+  const source = card ? (defs[card.defId]?.name ?? null) : null;
+  const first = decision.options.find((option): option is string => typeof option === "string");
+  const yours =
+    first !== undefined && (view.players[seat].mainDeck as readonly string[]).includes(first);
+  return peekInstruction(bounds, source, yours ? "yours" : "opponent's");
+}
+
+/** A looked-at card's printed art, or its name on a plain face. */
+function PeekArt({ name }: { name: string }) {
+  const art = findCatalogCard(name)?.imageUrl ?? null;
+  return (
+    <span className={styles.peekArt}>
+      <CardImage
+        src={art}
+        sizes="(max-width: 899.98px) 100px, 220px"
+        fallback={<span className={styles.peekFallback}>{name}</span>}
+      />
+    </span>
   );
 }
 

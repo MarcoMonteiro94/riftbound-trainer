@@ -18,6 +18,7 @@ import {
   objectsCounter,
   objectsInstruction,
   objectsProblem,
+  peekInstruction,
   modeBounds,
   modeProblem,
   numberBounds,
@@ -218,6 +219,21 @@ describe("#119 helpers", () => {
     expect(objectsInstruction(exact)).toBe("Choose 1 object.");
     expect(objectsCounter(0, exact)).toBe("0 of 1 chosen");
     expect(objectsInstruction({ min: 1, max: 3, options: 4 })).toBe("Choose 1 to 3 objects.");
+  });
+
+  it("peek: the heading names the source, the deck and how many to choose (#474)", () => {
+    expect(peekInstruction({ min: 1, max: 1, options: 3 }, "Stacked Deck", "yours")).toBe(
+      "Stacked Deck: top 3 of your Main Deck · choose 1",
+    );
+    expect(peekInstruction({ min: 0, max: 2, options: 4 }, null, "opponent's")).toBe(
+      "Top 4 of the opponent's Main Deck · choose up to 2",
+    );
+    expect(peekInstruction({ min: 0, max: 3, options: 3 }, "X", "yours")).toBe(
+      "X: top 3 of your Main Deck · choose any",
+    );
+    expect(peekInstruction({ min: 1, max: 2, options: 3 }, "X", "yours")).toBe(
+      "X: top 3 of your Main Deck · choose 1 to 2",
+    );
   });
 
   it("moveItem moves one item and keeps the rest in order", () => {

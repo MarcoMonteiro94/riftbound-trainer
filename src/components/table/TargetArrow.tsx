@@ -100,8 +100,15 @@ export function TargetArrow({ seat, show }: { readonly seat: Seat; readonly show
   useLayoutEffect(() => {
     if (!show || itemId === null || targetIds === "") return;
     const measure = () => {
-      const sourceEl = document.querySelector<HTMLElement>(`[data-chain-source="${itemId}"]`);
-      if (sourceEl === null) {
+      // The chain shows its top item in more than one place (the desktop list, the phone's
+      // floating card): start from whichever is on screen.
+      const sourceEl = [
+        ...document.querySelectorAll<HTMLElement>(`[data-chain-source="${itemId}"]`),
+      ].find((element) => {
+        const box = element.getBoundingClientRect();
+        return box.width > 1 && box.height > 1;
+      });
+      if (sourceEl === undefined) {
         setPaths([]);
         return;
       }

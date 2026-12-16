@@ -1,24 +1,26 @@
-/* Chain panel (#116). Desktop: beside the board, list always shown.
-   Phone portrait: a fixed bottom bar with the primary action docked (#272)
-   and the item list as a popover above the hand. Landscape phone: compact
-   rail column. Tokens only. */
+/* Chain panel (#116, #474).
+   Desktop: in the side column, with the status lines, the large top card
+   (the cards under it fanned behind) and a strip of thumbnails in chain order.
+   Phones: a compact floating card placed in the board's chain slot (the
+   --chain-slot-* box measured by PlayTable). It is shown only while the chain
+   holds something and never truncates the state. Tokens only. */
 
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--color-divider);
 }
 
-.header {
+.summary {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .heading {
@@ -46,41 +48,161 @@
   vertical-align: middle;
 }
 
-.toggle {
-  min-height: var(--touch-min);
-  min-width: var(--touch-min);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-fill-1);
+.summaryName,
+.chip {
+  min-width: 0;
   color: var(--color-text);
-  font: inherit;
-  font-size: var(--text-caption);
-  cursor: pointer;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.summaryName,
+.summaryThumb {
+  display: none;
+}
+
+.chip {
+  display: none;
+  padding: 1px var(--space-1);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
 }
 
 .states {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
+/* The state never truncates: it wraps. */
 .state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
   margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: normal;
+}
+
+.state[data-you="true"] {
+  color: var(--color-primary);
+}
+
+.stateIcon {
+  flex: none;
+}
+
+.focus {
+  white-space: nowrap;
+}
+
+.toggle {
+  display: none;
+}
+
+.toggleText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.artFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  border: 1px solid var(--color-border-hover);
+  border-radius: inherit;
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: 9px;
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Desktop stage: large top card, the ones under it fanned behind ---- */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.stageCards {
+  position: relative;
+  width: min(100%, 211px, calc(var(--chain-stage-h, 294px) / 1.393));
+  aspect-ratio: 211 / 294;
+  margin: 12px 0 0 16px;
+}
+
+.stageCard {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-2);
+}
+
+.stageCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stageUnder {
+  border-color: var(--color-border);
+  filter: brightness(0.7);
+}
+
+/* The cards under the top one peek out up and to the left, inside the margin. */
+.stageUnder[data-depth="1"] {
+  transform: translate(-8px, -6px);
+}
+
+.stageUnder[data-depth="2"] {
+  transform: translate(-16px, -12px);
+}
+
+.stageText {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  text-align: center;
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
 }
 
-.panel[data-open="false"] .sheet {
-  display: none;
+.stageText strong {
+  color: var(--color-text);
+  font-size: var(--text-small);
 }
 
+/* ---- Thumbnail strip, newest first ---- */
 .items {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -88,13 +210,47 @@
 
 .item {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-md);
-  background: var(--color-primary-soft);
   color: var(--color-text-muted);
+}
+
+.item + .item::before {
+  content: "←" / "";
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+
+.thumb,
+.summaryThumb {
+  flex: none;
+  width: 36px;
+  height: 50px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+.item:first-child .thumb {
+  border-color: var(--color-primary);
+}
+
+.thumb img,
+.summaryThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* On the strip the text is for screen readers and the tooltip. */
+.itemText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .top {
@@ -114,266 +270,18 @@
 .muted {
   margin: 0;
   color: var(--color-text-muted);
+  font-size: var(--text-caption);
 }
 
-.chip {
+.panel[data-empty="true"] .sheet {
   display: none;
-  min-width: 0;
-  padding: 1px var(--space-1);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-  background: var(--color-primary-soft);
-  color: var(--color-text);
-  font-size: 10px;
-  line-height: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
+/* ---- The primary action, on the board ---- */
 .actionDock {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-
-.action {
-  min-height: var(--touch-min);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--dur-quick) var(--ease);
-}
-
-.action:disabled {
-  border-color: transparent;
-  background: var(--color-fill-2);
-  color: var(--color-text-disabled);
-  cursor: default;
-}
-
-.action:focus-visible,
-.toggle:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.toggle:active {
-  background-color: var(--color-fill-2);
-}
-
-.action:enabled:active {
-  background-color: var(--color-primary-pressed);
-}
-
-.error {
-  margin: 0;
-  color: var(--color-danger-text);
-}
-
-@media (hover: hover) {
-  .action:enabled:hover {
-    background-color: var(--color-primary-hover);
-  }
-
-  .toggle:hover {
-    border-color: var(--color-border-hover);
-  }
-}
-
-@media (min-width: 900px) {
-  .toggle {
-    display: none;
-  }
-
-  .panel[data-open="false"] .sheet {
-    display: block;
-  }
-}
-
-/* Phone portrait / tablet portrait: fixed bottom bar. Its height matches
-   --chain-dock (124px) so the hand docks right above it and the field reserves
-   both. The list pops above the hand instead of pushing the board. */
-@media (max-width: 899.98px) and (min-height: 501px) {
-  .panel {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 4;
-    height: calc(68px + env(safe-area-inset-bottom));
-    box-sizing: border-box;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(112px, auto);
-    grid-template-rows: auto auto;
-    grid-template-areas:
-      "header action"
-      "states action";
-    align-items: center;
-    column-gap: var(--space-2);
-    gap: 0 var(--space-2);
-    padding: 2px var(--space-3) calc(2px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-border);
-    border-bottom: 0;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-
-  .header {
-    grid-area: header;
-    min-height: var(--touch-min);
-  }
-
-  .toggle {
-    min-height: var(--touch-min);
-    padding-inline: var(--space-2);
-  }
-
-  .states {
-    grid-area: states;
-  }
-
-  .state {
-    font-size: 10px;
-    line-height: 12px;
-  }
-
-  .chip {
-    display: inline-flex;
-    flex: 1 1 auto;
-    max-width: 100%;
-  }
-
-  .panel[data-pending="true"] .sheet,
-  .panel[data-pending="true"] .toggle {
-    display: none;
-  }
-
-  .sheet {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + var(--hand-dock-height, 76px));
-    left: 0;
-    z-index: 5;
-    max-height: 30dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-2) var(--space-3);
-    border-top: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-
-  .actionDock {
-    grid-area: action;
-    align-self: center;
-  }
-
-  .action {
-    width: 100%;
-  }
-}
-
-/* Landscape phone: compact fixed actions bar along the bottom. */
-@media (max-height: 500px) and (min-width: 640px) {
-  .panel {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 4;
-    height: calc(44px + env(safe-area-inset-bottom));
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-2);
-    padding: 0 var(--space-2) env(safe-area-inset-bottom);
-    border-top: 1px solid var(--color-border);
-    border-bottom: 0;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-
-  .header {
-    flex: none;
-    min-height: var(--touch-min);
-    gap: var(--space-1);
-  }
-
-  .toggle {
-    min-height: var(--touch-min);
-    padding-inline: var(--space-1);
-  }
-
-  .states {
-    flex: 1 1 auto;
-    min-width: 0;
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-    overflow: hidden;
-  }
-
-  .state {
-    font-size: 10px;
-    line-height: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .chip {
-    display: inline-flex;
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: 220px;
-  }
-
-  .panel[data-pending="true"] .sheet,
-  .panel[data-pending="true"] .toggle {
-    display: none;
-  }
-
-  .sheet {
-    position: absolute;
-    right: 0;
-    bottom: 100%;
-    left: 0;
-    z-index: 5;
-    max-height: 40dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-2) var(--space-3);
-    border-top: 1px solid var(--color-border);
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-strong);
-  }
-
-  .actionDock {
-    flex: none;
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .action {
-    min-width: 112px;
-    width: auto;
-    padding: 0 var(--space-3);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .action {
-    transition: none;
-  }
-}
-
-/* ---- RiftAtlas board grammar (#472) ---- */
-.actionDock {
   width: 100%;
 }
 
@@ -384,14 +292,33 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
   color: var(--color-on-primary);
+  font: inherit;
   font-weight: 700;
   letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease);
 }
 
 .action:disabled {
   border-color: var(--color-border);
   background: color-mix(in srgb, var(--color-fill-2) 70%, transparent);
   color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.action:enabled:active {
+  background: color-mix(in srgb, var(--color-success) 68%, var(--color-bg-deep));
+}
+
+.action:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-text);
 }
 
 @media (hover: hover) {
@@ -400,215 +327,193 @@
   }
 }
 
-.action:enabled:active {
-  background: color-mix(in srgb, var(--color-success) 68%, var(--color-bg-deep));
+/* Short desktop: the stage shrinks so the column never scrolls. */
+@media (min-width: 900px) and (max-height: 800px) {
+  .panel {
+    --chain-stage-h: 30vh;
+  }
 }
 
-/* Portrait phone: the chain is a compact floating card, never a modal. */
-@media (max-width: 899.98px) and (min-height: 501px) {
+@media (min-width: 900px) and (min-height: 501px) {
+  .panel[data-empty="true"] {
+    gap: var(--space-1);
+  }
+}
+
+/* ---- Phones: the compact floating card ---- */
+@media (max-width: 899.98px), (max-height: 500px) {
   .panel {
     position: fixed;
     top: var(--chain-slot-top, 60%);
     left: var(--chain-slot-left, 50%);
-    right: auto;
-    bottom: auto;
     z-index: 3;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    width: var(--chain-slot-width, 132px);
-    min-height: var(--chain-slot-height, 62px);
-    height: auto;
-    max-height: none;
-    padding: 4px 6px;
-    transform: none;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 6px;
     box-sizing: border-box;
-    border: 1px solid var(--color-border-hover);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
-    box-shadow: var(--shadow);
-  }
-
-  .header {
-    position: static;
-    min-height: 0;
-    gap: 2px;
-    padding-right: 40px;
-  }
-
-  .heading {
-    font-size: 9px;
-    letter-spacing: 0.06em;
-  }
-
-  .count {
-    min-width: 1.2em;
-  }
-
-  .toggle {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: var(--touch-min);
-    height: var(--touch-min);
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-    padding: 0 2px;
-    font-size: 8px;
-    line-height: 1.1;
-    white-space: normal;
-  }
-
-  .states {
-    gap: 0 4px;
-  }
-
-  .state {
-    font-size: 8px;
-    line-height: 11px;
-  }
-
-  .sheet {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    padding: 2px 0 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .items {
-    gap: 2px;
-  }
-
-  .item {
-    padding: 3px 4px;
-    font-size: 8px;
-    line-height: 11px;
-  }
-
-  .chip {
-    font-size: 8px;
-    line-height: 10px;
-    max-width: 100%;
-  }
-}
-
-/* Landscape phone: compact card left of the action column. */
-@media (max-height: 500px) and (min-width: 640px) {
-  .panel {
-    position: fixed;
-    top: var(--chain-slot-top, 50%);
-    left: var(--chain-slot-left, 50%);
-    right: auto;
-    bottom: auto;
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    width: var(--chain-slot-width, 132px);
+    width: var(--chain-slot-width, 127px);
     min-height: var(--chain-slot-height, 62px);
-    height: auto;
-    max-height: none;
-    padding: 4px 6px;
-    transform: none;
-    box-sizing: border-box;
-    border: 1px solid var(--color-border-hover);
+    padding: 5px 16px 5px 5px;
+    border: 1px solid color-mix(in srgb, var(--color-border-hover) 80%, transparent);
     border-radius: 6px;
     background: color-mix(in srgb, var(--color-surface) 93%, transparent);
     box-shadow: var(--shadow);
   }
 
-  .header {
-    position: static;
-    min-height: 0;
-    padding-right: 40px;
-  }
-
-  .heading {
-    font-size: 9px;
-  }
-
-  .toggle {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: var(--touch-min);
-    height: var(--touch-min);
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-    padding: 0 2px;
-    font-size: 8px;
-    line-height: 1.1;
-    white-space: normal;
-  }
-
-  .states {
-    gap: 0 4px;
-  }
-
-  .state {
-    font-size: 8px;
-    line-height: 10px;
-  }
-
-  .sheet {
+  .panel[data-empty="true"] {
     display: none;
   }
 
+  .summaryThumb {
+    display: block;
+  }
+
+  .summary {
+    gap: 1px;
+  }
+
+  .heading {
+    display: none;
+  }
+
+  .summaryName,
   .chip {
-    font-size: 8px;
-  }
-}
-
-@media (max-height: 500px) and (min-width: 640px) {
-  .action {
-    width: 100%;
-    min-width: 0;
-    min-height: var(--touch-min);
-    padding: 0 2px;
-    font-size: 8px;
-    line-height: 1.05;
-    white-space: normal;
-  }
-}
-
-/* Round 3: compact chain card never lets the toggle cover the state text. */
-@media (max-width: 899.98px) {
-  .header {
-    padding-right: 50px;
+    display: block;
+    font-size: 10px;
+    line-height: 12px;
   }
 
-  .states {
-    flex: none;
-    box-sizing: border-box;
-    width: 100%;
-    padding-right: 50px;
-    max-width: 100%;
+  .chip {
+    padding: 0 3px;
   }
 
   .state {
+    font-size: 9px;
+    line-height: 11px;
+  }
+
+  .stage {
+    display: none;
+  }
+
+  /* The whole card is the toggle; the chevron marks it. */
+  .toggle {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 4px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+  }
+
+  .toggle:active {
+    background: var(--color-tint-pressed);
+  }
+
+  .panel[data-pending="true"] .toggle,
+  .panel[data-pending="true"] .sheet,
+  .panel[data-open="false"] .sheet {
+    display: none;
+  }
+
+  /* The open list pops above the card, as rows with their text. */
+  .sheet {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    z-index: 2;
+    box-sizing: border-box;
+    width: min(260px, calc(100vw - 16px));
+    max-height: 30dvh;
+    padding: 6px;
+    transform: translateX(-50%);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 1px solid color-mix(in srgb, var(--color-border-hover) 80%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+    box-shadow: var(--shadow);
+  }
+
+  .items {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .item + .item::before {
+    content: none;
+  }
+
+  .item {
+    gap: 6px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .item .thumb {
+    width: 26px;
+    height: 36px;
+  }
+
+  .itemText {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: auto;
     min-width: 0;
-    white-space: nowrap;
     overflow: hidden;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .itemText > * {
+    overflow: hidden;
+    white-space: nowrap;
     text-overflow: ellipsis;
   }
 
-  .toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text);
+  .top {
+    font-size: 8px;
+    line-height: 10px;
   }
+}
 
-  .toggleText {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+/* Landscape phone: the card sits left of the action column; the list opens
+   to its left, bottom-aligned with it, so it stays on screen. */
+@media (max-height: 500px) {
+  .sheet {
+    right: calc(100% + 4px);
+    bottom: 0;
+    left: auto;
+    max-height: calc(var(--chain-slot-top, 0px) + var(--chain-slot-height, 62px) - 8px);
+    transform: none;
+  }
+}
+
+/* Landscape phones: the action sits in a 44px column at the right edge, so a
+   two-word label ("Pass Focus", "End Turn") breaks onto two short lines. */
+@media (max-height: 500px) {
+  .action {
+    padding: 2px;
+    font-size: 11px;
+    line-height: 1.15;
+    letter-spacing: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
   }
 }
 

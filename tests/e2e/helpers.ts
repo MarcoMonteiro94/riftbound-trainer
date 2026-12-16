@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /** Phone: the header controls (Undo, Help, Log, Setup, Concede) live behind Menu. */
 export async function openMenu(page: Page): Promise<void> {
@@ -46,4 +46,21 @@ export async function toggleSetup(page: Page): Promise<void> {
 export async function clickHeaderButton(page: Page, name: string, exact = true): Promise<void> {
   await openMenu(page);
   await page.getByTestId("match-header").getByRole("button", { name, exact }).click();
+}
+
+const chainRegion = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
+
+/** On a phone the chain list sits behind the chain card's toggle (#474); open it first. */
+export async function openChainList(page: Page): Promise<void> {
+  await expect(chainRegion(page).getByTestId("chain-state")).toBeVisible();
+  const show = chainRegion(page).getByRole("button", { name: "Show chain" });
+  if (await show.isVisible()) await show.click();
+}
+
+/** An empty chain says so in the desktop column; on a phone the floating card goes away (#474). */
+export async function expectChainEmpty(page: Page): Promise<void> {
+  const size = page.viewportSize();
+  const phone = size !== null && (size.width < 900 || size.height <= 500);
+  if (phone) await expect(chainRegion(page)).toBeHidden();
+  else await expect(chainRegion(page)).toContainText("Nothing on the chain.");
 }

@@ -1,0 +1,71 @@
+/* Showdown label next to its battlefield (#474). Desktop: a small note to the
+   right of the battlefield card. It holds no button: Pass Focus lives in the
+   action column. Phones hide it; the battlefield's own tags say the same. */
+
+.prompt {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1px;
+  width: 132px;
+  padding: 5px 8px;
+  /* Until it is measured it waits, centred over the table. */
+  top: calc(var(--bf-art-top, 50vh) + var(--bf-art-height, 0px) / 2 - 20px);
+  left: min(calc(var(--bf-art-left, 50vw) + var(--bf-art-width, 0px) + 8px), calc(100vw - 140px));
+  border: 1px solid color-mix(in srgb, var(--color-primary-line) 70%, var(--color-border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-bg-deep) 94%, transparent);
+  box-shadow: var(--shadow);
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+.prompt:not([data-anchored]) {
+  visibility: hidden;
+}
+
+.title {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.titleText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.focus {
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: 16px;
+  color: var(--color-text-muted);
+}
+
+.focus strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+@media (max-width: 899.98px), (max-height: 500px) {
+  .prompt {
+    display: none;
+  }
+}

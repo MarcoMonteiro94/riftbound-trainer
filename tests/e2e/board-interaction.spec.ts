@@ -171,6 +171,7 @@ test("desktop: auto pay chip plays a card with a single legal location", async (
 
 test("target mode: toast with Cancel, cyan legal targets, then a chosen target keeps the curved arrow on the chain", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
@@ -198,9 +199,10 @@ test("target mode: toast with Cancel, cyan legal targets, then a chosen target k
   await toast.getByRole("button", { name: "Cancel" }).click();
   await expect(toast).toHaveCount(0);
   await expect(hand.getByRole("img", { name: /Incinerate/ })).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Chain", exact: true })).toContainText(
-    "Nothing on the chain.",
-  );
+  // On phones the empty chain is hidden, so read it with hidden elements included.
+  await expect(
+    page.getByRole("region", { name: "Chain", exact: true, includeHidden: true }),
+  ).toContainText("Nothing on the chain.");
 
   // Play again, choose a legal target and confirm.
   await playIncinerate();
@@ -218,6 +220,8 @@ test("target mode: toast with Cancel, cyan legal targets, then a chosen target k
   const arrowBox = (await arrow.boundingBox())!;
   expect(arrowBox.width).toBeGreaterThan(100);
   expect(arrowBox.height).toBeGreaterThan(50);
+  // On phones the arrow starts at the floating chain card; the toggle lives in the item list.
+  if (isMobile) await page.getByRole("button", { name: "Show chain" }).click();
   const toggle = page.getByRole("button", { name: /Show target arrow for Incinerate/ });
   await expect(toggle).toBeVisible();
   await toggle.click();

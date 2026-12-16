@@ -1,18 +1,32 @@
 "use client";
 
 /**
- * O painel da chain (#116): os itens da chain, topo primeiro, quem tem
- * Priority/Focus, o estado (Open/Closed, Neutral/Showdown) e o botão
- * principal, derivado só dos `legalIntents` do assento que a tela joga:
- * passPriority ("Pass"), passFocus ("Pass Focus") ou endTurn ("End Turn").
- * Também fora do Main Phase (triggers do turn walk, #163) o botão segue o
- * intent legal. No celular a lista é uma folha recolhível que abre sozinha
- * quando a chain deixa de estar vazia; a partir de 900px fica sempre aberta.
- * Qual assento a tela joga vem de fora (o hot-seat da #123); "You" é ele.
+ * The chain panel (#116, #474). It shows the items on the chain (top first),
+ * who has Priority or Focus, the chain state (Open/Closed, Neutral/Showdown)
+ * and the primary button. The button is derived only from the `legalIntents`
+ * of the seat the screen plays: passPriority ("Pass"), passFocus ("Pass
+ * Focus") or endTurn ("End Turn").
+ *
+ * Desktop: it sits in the side column. The status lines come first, then the
+ * large top card with the cards under it fanned behind, then a strip of 36x50
+ * thumbnails in chain order.
+ *
+ * Phones: a compact floating card over the table (never a modal). It only
+ * appears while the chain holds something. The state lines wrap instead of
+ * truncating. Tapping the card opens the item list; it starts closed so the
+ * board stays visible, and the card itself names the top item.
+ *
+ * Which seat the screen plays comes from outside (the hot-seat of #123); "You" is that seat.
  */
 
 import { useId, useState } from "react";
-import type { CardDefinitionMap, CardInstanceId, IntentInput, Seat } from "@/lib/sim/engine";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ChainItem,
+  IntentInput,
+  Seat,
+} from "@/lib/sim/engine";
 import { useDispatch, useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/react";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage } from "@/components/cards";
@@ -20,7 +34,7 @@ import { TargetArrow } from "./TargetArrow";
 import styles from "./chain-panel.module.css";
 
 export interface ChainPanelProps {
-  /** O assento que a tela joga agora: "You" nos textos. */
+  /** The seat the screen plays now: "You" in the copy. */
   readonly seat: Seat;
   readonly defs: CardDefinitionMap;
 }
@@ -72,19 +86,44 @@ export function ChainAction({ seat }: { readonly seat: Seat }) {
   );
 }
 
+/** The art of an item's source card, or its name on a plain tile. */
+function ItemArt({
+  name,
+  sizes,
+  className,
+  depth,
+  chainSource,
+}: {
+  readonly name: string;
+  readonly sizes: string;
+  readonly className: string | undefined;
+  readonly depth?: number;
+  /** Marks the element the target arrow starts from. */
+  readonly chainSource?: string;
+}) {
+  const art = findCatalogCard(name)?.imageUrl ?? null;
+  return (
+    <span
+      className={className}
+      aria-hidden="true"
+      data-depth={depth}
+      data-chain-source={chainSource}
+    >
+      <CardImage
+        src={art}
+        sizes={sizes}
+        fallback={<span className={styles.artFallback}>{name}</span>}
+      />
+    </span>
+  );
+}
+
 export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const view = useView(seat);
   const items = view.chain.items;
   const count = items.length;
-  // A folha abre sozinha sempre que a chain cresce (um item novo, inclusive
-  // a resposta do oponente); fora isso o jogador recolhe ou abre à vontade
-  // (estado ajustado no render).
-  const [open, setOpen] = useState(count > 0);
-  const [seenCount, setSeenCount] = useState(count);
-  if (seenCount !== count) {
-    setSeenCount(count);
-    if (count > seenCount) setOpen(true);
-  }
+  // Phones only: the item list opens on demand (desktop always shows it).
+  const [open, setOpen] = useState(false);
 
   const sheetId = useId();
   const pendingDecision = usePendingDecision(seat);
@@ -97,103 +136,167 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
     const card = id ? view.cards[id] : undefined;
     return card ? (defs[card.defId]?.name ?? "Unknown card") : "Unknown card";
   };
-  const topItem = items.at(-1);
-  const topName =
-    topItem === undefined
-      ? null
-      : topItem.kind === "ability"
-        ? `${name(topItem.sourceId)} · ${topItem.origin === "triggered" ? "Triggered ability" : "Ability"}`
-        : name(topItem.sourceId);
+  const sourceName = (item: ChainItem) => (item.sourceId ? name(item.sourceId) : "Game");
+  const itemLabel = (item: ChainItem) =>
+    item.kind === "ability"
+      ? `${sourceName(item)} · ${item.origin === "triggered" ? "Triggered ability" : "Ability"}`
+      : name(item.sourceId);
+  const targetsOf = (item: ChainItem) => Object.values(item.frame?.targets ?? {}).flat();
+  const newestFirst = [...items].reverse();
+  const top = newestFirst[0];
+  const under = newestFirst.slice(1, 3);
+  const topName = top === undefined ? null : itemLabel(top);
+  const priorityHolder = over ? null : view.chain.priority;
+  const youAct = priorityHolder === seat || (view.showdown?.focus === seat && !over);
 
   return (
     <section
       className={styles.panel}
       aria-label="Chain"
       data-open={open}
+      data-empty={count === 0 ? "true" : undefined}
       data-pending={decisionPending ? "true" : undefined}
     >
-      <div className={styles.header}>
+      <button
+        type="button"
+        className={styles.toggle}
+        aria-label={open ? "Hide chain" : "Show chain"}
+        aria-expanded={open}
+        aria-controls={sheetId}
+        onClick={() => setOpen(!open)}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="12"
+          height="12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          className={styles.chevron}
+        >
+          {open ? <path d="m6 9 6 6 6-6" /> : <path d="m6 15 6-6 6 6" />}
+        </svg>
+        <span className={styles.toggleText}>{open ? "Hide chain" : "Show chain"}</span>
+      </button>
+      {top !== undefined ? (
+        <ItemArt
+          name={sourceName(top)}
+          sizes="36px"
+          className={styles.summaryThumb}
+          chainSource={top.kind === "card" ? top.id : undefined}
+        />
+      ) : null}
+      <div className={styles.summary}>
         <h2 className={styles.heading}>
           Chain <span className={styles.count}>{count}</span>
         </h2>
-        {decisionPending && topName !== null ? (
-          <span className={styles.chip} data-testid="chain-chip">
-            Top: {topName}
-          </span>
+        {topName !== null ? (
+          decisionPending ? (
+            <span className={styles.chip} data-testid="chain-chip">
+              Top: {topName}
+            </span>
+          ) : (
+            <span className={styles.summaryName}>{topName}</span>
+          )
         ) : null}
-        <button
-          type="button"
-          className={styles.toggle}
-          aria-label={open ? "Hide chain" : "Show chain"}
-          aria-expanded={open}
-          aria-controls={sheetId}
-          onClick={() => setOpen(!open)}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
+        <div className={styles.states}>
+          <p
+            className={styles.state}
+            aria-live="polite"
+            data-testid="chain-state"
+            data-closed={count > 0 ? "true" : undefined}
           >
-            {open ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
-          </svg>
-          <span className={styles.toggleText}>{open ? "Hide chain" : "Show chain"}</span>
-        </button>
+            {count > 0 ? "Closed" : "Open"} · {view.showdown ? "Showdown" : "Neutral"}
+          </p>
+          <p
+            className={styles.state}
+            aria-live="polite"
+            data-testid="chain-priority"
+            data-you={youAct ? "true" : undefined}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="10"
+              height="10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              className={styles.stateIcon}
+            >
+              {youAct ? (
+                <>
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </>
+              ) : (
+                <path d="m5 12 5 5 9-10" />
+              )}
+            </svg>
+            <span>Priority: {who(priorityHolder)}</span>
+            {view.showdown && !over && (
+              <span className={styles.focus}> · Focus: {who(view.showdown.focus)}</span>
+            )}
+          </p>
+        </div>
       </div>
-      <div className={styles.states}>
-        <p className={styles.state} aria-live="polite" data-testid="chain-state">
-          {count > 0 ? "Closed" : "Open"} · {view.showdown ? "Showdown" : "Neutral"}
-        </p>
-        <p className={styles.state} aria-live="polite" data-testid="chain-priority">
-          Priority: {over ? "None" : who(view.chain.priority)}
-          {view.showdown && !over && <> · Focus: {who(view.showdown.focus)}</>}
-        </p>
-      </div>
+      {top !== undefined ? (
+        <div className={styles.stage} aria-hidden="true">
+          <div className={styles.stageCards}>
+            {under
+              .slice()
+              .reverse()
+              .map((item, index) => (
+                <ItemArt
+                  key={item.id}
+                  name={sourceName(item)}
+                  sizes="211px"
+                  className={`${styles.stageCard} ${styles.stageUnder}`}
+                  depth={under.length - index}
+                />
+              ))}
+            <ItemArt
+              name={sourceName(top)}
+              sizes="211px"
+              className={styles.stageCard}
+              chainSource={top.kind === "card" ? top.id : undefined}
+            />
+          </div>
+          <div className={styles.stageText}>
+            <strong>{topName}</strong>
+            <span>
+              {who(top.controller)}
+              {targetsOf(top).length > 0
+                ? ` → ${targetsOf(top)
+                    .map((id) => name(id))
+                    .join(", ")}`
+                : ""}
+            </span>
+          </div>
+        </div>
+      ) : null}
       <div id={sheetId} className={styles.sheet}>
         {count > 0 ? (
           <ol aria-label="Chain items" className={styles.items}>
-            {[...items].reverse().map((item, index) => {
-              const targets = Object.values(item.frame?.targets ?? {}).flat();
-              const sourceCard = item.sourceId ? view.cards[item.sourceId] : undefined;
-              const sourceDef = sourceCard ? defs[sourceCard.defId] : undefined;
-              const art =
-                item.kind === "card" && sourceDef
-                  ? (findCatalogCard(sourceDef.name)?.imageUrl ?? null)
-                  : null;
+            {newestFirst.map((item, index) => {
+              const targets = targetsOf(item);
               return (
                 <li
                   key={item.id}
                   className={styles.item}
+                  title={itemLabel(item)}
                   data-chain-source={item.kind === "card" ? item.id : undefined}
                 >
-                  {item.kind === "card" ? (
-                    <span className={styles.chainThumb} aria-hidden="true">
-                      {art !== null ? (
-                        <CardImage
-                          src={art}
-                          sizes="36px"
-                          fallback={<span>{sourceDef?.name}</span>}
-                        />
-                      ) : (
-                        <span>{sourceDef?.name ?? ""}</span>
-                      )}
-                    </span>
-                  ) : null}
-                  <div className={styles.itemBody}>
+                  <ItemArt name={sourceName(item)} sizes="36px" className={styles.thumb} />
+                  <span className={styles.itemText}>
                     {index === 0 && <span className={styles.top}>Top</span>}
-                    <strong className={styles.source}>
-                      {item.kind === "ability"
-                        ? `${item.sourceId ? name(item.sourceId) : "Game"} · ${item.origin === "triggered" ? "Triggered ability" : "Ability"}`
-                        : name(item.sourceId)}
-                    </strong>
+                    <strong className={styles.source}>{itemLabel(item)}</strong>
                     <span>Controller: {who(item.controller)}</span>
                     <span>
                       Targets: {targets.length ? targets.map((id) => name(id)).join(", ") : "None"}
                     </span>
-                  </div>
+                  </span>
                   {index === 0 && targets.length > 0 ? (
                     <button
                       type="button"

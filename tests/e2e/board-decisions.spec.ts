@@ -1,0 +1,218 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+// #474 (spec §7, §9): the chain card, the decisions next to the battlefields,
+// the top sheet for cards off the board and the setup overlays, in the five
+// viewports the game screen must fit with no page scroll.
+const VIEWPORTS = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+  { width: 360, height: 740 },
+  { width: 844, height: 390 },
+] as const;
+
+const PROMPT_SCENARIOS = [
+  "decision-yes-no",
+  "decision-choose-mode",
+  "decision-choose-number",
+  "decision-choose-name",
+  "decision-order-items",
+  "decision-distribute",
+  "decision-choose-location",
+  "decision-top-or-bottom",
+  "decision-choose-option",
+  "decision-choose-player",
+  "assign-damage",
+] as const;
+
+const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
+
+async function expectNoPageScroll(page: Page, label: string) {
+  const size = await page.evaluate(() => ({
+    sh: document.scrollingElement!.scrollHeight,
+    sw: document.scrollingElement!.scrollWidth,
+    h: window.innerHeight,
+    w: window.innerWidth,
+  }));
+  expect(size.sh, `${label}: vertical page scroll`).toBeLessThanOrEqual(size.h);
+  expect(size.sw, `${label}: horizontal page scroll`).toBeLessThanOrEqual(size.w);
+}
+
+async function expectInViewport(page: Page, locator: Locator, label: string) {
+  const box = (await locator.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box, `${label}: on screen`).not.toBeNull();
+  expect(box.x, `${label}: left edge`).toBeGreaterThanOrEqual(-1);
+  expect(box.y, `${label}: top edge`).toBeGreaterThanOrEqual(-1);
+  expect(box.x + box.width, `${label}: right edge`).toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.y + box.height, `${label}: bottom edge`).toBeLessThanOrEqual(viewport.height + 1);
+}
+
+test.describe("board decisions and setup overlays (#474)", () => {
+  test.skip(({ isMobile }) => isMobile, "one pass sets each viewport itself");
+  test.setTimeout(180_000);
+
+  test("a chain of 3 items: side column on desktop, floating card on phones", async ({ page }) => {
+    for (const viewport of VIEWPORTS) {
+      const label = `${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      await page.goto("/practice?scenario=chain-stack");
+      const card = chain(page);
+      await expect(card).toBeVisible();
+      await expectNoPageScroll(page, label);
+      await expectInViewport(page, card, `${label} chain`);
+      // The state reads whole: no "Closed · …" cut short (PR #486 review, 844x390).
+      const state = page.getByTestId("chain-state");
+      await expect(state).toHaveText("Closed · Neutral");
+      expect(
+        await state.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        `${label}: chain state truncated`,
+      ).toBe(true);
+      const phone = viewport.width < 900 || viewport.height <= 500;
+      if (phone) {
+        const box = (await card.boundingBox())!;
+        expect(box.height, `${label}: chain card height`).toBeLessThanOrEqual(80);
+        // Never a modal: the table stays usable around it.
+        await expect(card).not.toHaveAttribute("role", "dialog");
+        await card.getByRole("button", { name: "Show chain" }).click();
+      }
+      const items = card.getByRole("list", { name: "Chain items" });
+      await expect(items.getByRole("listitem")).toHaveCount(3);
+      await expect(page.getByTestId("chain-action")).toHaveText("Pass");
+      await expectNoPageScroll(page, `${label} open`);
+    }
+  });
+
+  test("each decision kind sits next to the battlefields with a green action", async ({ page }) => {
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      for (const scenario of PROMPT_SCENARIOS) {
+        const label = `${viewport.width}x${viewport.height} ${scenario}`;
+        await page.goto(`/practice?scenario=${scenario}`);
+        const sheet = page.getByTestId("decision");
+        await expect(sheet).toHaveAttribute("data-layout", "prompt");
+        await expect(sheet).toHaveAttribute("data-anchored", "true");
+        await expectNoPageScroll(page, label);
+        await expectInViewport(page, sheet, label);
+        const row = (await page.locator('[data-area="battlefields"]').boundingBox())!;
+        const box = (await sheet.boundingBox())!;
+        const viewportSize = page.viewportSize()!;
+        // Centred on the battlefield row, unless the screen edge holds it in.
+        const centred = Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)) <= 2;
+        const header = (await page.getByTestId("match-header").boundingBox())!;
+        const top = header.y + header.height;
+        const atEdge = box.y <= top + 9 || box.y + box.height >= viewportSize.height - 9;
+        expect(centred || atEdge, `${label}: next to the battlefields`).toBe(true);
+        // Never under the header: its title and Setup stay readable (review, 844x390).
+        expect(box.y, `${label}: below the header`).toBeGreaterThanOrEqual(top - 1);
+        if (scenario === "assign-damage") {
+          // Over the other half of the row: the units that take the damage stay in sight.
+          const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
+          const overlap =
+            Math.max(
+              0,
+              Math.min(box.x + box.width, target.x + target.width) - Math.max(box.x, target.x),
+            ) / target.width;
+          if (viewport.width >= 900 && viewport.height > 500) {
+            expect(overlap, `${label}: covers the target battlefield`).toBeLessThanOrEqual(0.25);
+          }
+        }
+      }
+    }
+  });
+
+  test("a choice among cards off the board drops a top sheet of large cards", async ({ page }) => {
+    for (const viewport of VIEWPORTS) {
+      const label = `${viewport.width}x${viewport.height}`;
+      await page.setViewportSize(viewport);
+      await page.goto("/practice?scenario=decision-look-top");
+      const sheet = page.getByTestId("decision");
+      await expect(sheet).toHaveAttribute("data-layout", "top");
+      await expect(sheet).toBeVisible();
+      // The heading says what the effect did, not a generic "Choose 1 object.".
+      await expect(sheet).toContainText("Stacked Deck: top 3 of your Main Deck · choose 1");
+      await expectNoPageScroll(page, label);
+      await expectInViewport(page, sheet, `${label} sheet`);
+      const box = (await sheet.boundingBox())!;
+      expect(box.height, `${label}: sheet height`).toBeLessThanOrEqual(viewport.height * 0.65);
+      const looked = sheet.getByRole("list", { name: "Looked cards" });
+      const cards = looked.getByRole("button");
+      expect(await cards.count(), `${label}: looked cards`).toBe(3);
+      for (let index = 0; index < 3; index++) {
+        await expectInViewport(page, cards.nth(index), `${label} card ${index}`);
+      }
+      const confirm = sheet.getByRole("button", { name: "Confirm" });
+      await expect(confirm).toBeDisabled();
+      await cards.first().click();
+      await expect(looked.getByRole("button", { pressed: true })).toHaveCount(1);
+      await expect(confirm).toBeEnabled();
+    }
+  });
+
+  test("a Showdown offers Pass Focus once, labelled beside the battlefield on desktop", async ({
+    page,
+  }) => {
+    for (const viewport of VIEWPORTS) {
+      const label = `${viewport.width}x${viewport.height}`;
+      const phone = viewport.width < 900 || viewport.height <= 500;
+      await page.setViewportSize(viewport);
+      await page.goto("/practice?scenario=showdown");
+      const pass = page.getByRole("button", { name: "Pass Focus" });
+      await expect(pass).toHaveCount(1);
+      await expectInViewport(page, pass, `${label} pass`);
+      await expectNoPageScroll(page, label);
+      const prompt = page.getByTestId("battlefield-prompt");
+      if (phone) {
+        await expect(prompt).toBeHidden();
+      } else {
+        await expect(prompt).toHaveAttribute("data-anchored", "true");
+        await expect(prompt).toContainText("Focus: You");
+        await expect(prompt.getByRole("button")).toHaveCount(0);
+        await expectInViewport(page, prompt, `${label} prompt`);
+      }
+    }
+  });
+
+  test("setup: the mulligan shows large cards (2 × 2 on portrait phones), then who starts", async ({
+    page,
+  }) => {
+    for (const viewport of VIEWPORTS) {
+      const label = `${viewport.width}x${viewport.height}`;
+      const portrait = viewport.width < 900 && viewport.height > 500;
+      await page.setViewportSize(viewport);
+      await page.goto("/practice?seed=1&vs=hotseat");
+      const mulligan = page.getByTestId("mulligan");
+      await expect(mulligan).toBeVisible();
+      await expectNoPageScroll(page, label);
+      const cards = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+      expect(await cards.count()).toBe(4);
+      const first = (await cards.nth(0).boundingBox())!;
+      for (let index = 0; index < 4; index++) {
+        const box = (await cards.nth(index).boundingBox())!;
+        await expectInViewport(page, cards.nth(index), `${label} card ${index}`);
+        const row = portrait ? Math.floor(index / 2) : 0;
+        const sameRow = (await cards.nth(row * 2).boundingBox())!;
+        expect(Math.abs(box.y - sameRow.y), `${label}: card ${index} row`).toBeLessThanOrEqual(1);
+        if (portrait && index >= 2) {
+          expect(box.y, `${label}: second row`).toBeGreaterThan(first.y + first.height - 1);
+        }
+      }
+      if (portrait) {
+        expect(first.width, `${label}: card width`).toBeGreaterThanOrEqual(100);
+      }
+      // The printed card has its name: no caption over the art.
+      for (const name of await mulligan.locator('[data-testid="card-art-frame"] ~ span').all()) {
+        await expect(name).toBeHidden();
+      }
+      await expectInViewport(page, page.getByRole("button", { name: "Keep hand" }), label);
+      await page.getByRole("button", { name: "Keep hand" }).click();
+      await page.getByRole("button", { name: "Keep hand" }).click();
+      const ready = page.getByTestId("ready-to-start");
+      await expect(ready).toBeVisible();
+      await expect(ready.getByRole("heading", { name: "Ready to start" })).toBeVisible();
+      await expect(ready.locator("[data-starts]")).toHaveCount(1);
+      await expectNoPageScroll(page, `${label} ready`);
+      await expectInViewport(page, page.getByRole("button", { name: "Start game" }), label);
+    }
+  });
+});
