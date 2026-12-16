@@ -42,6 +42,32 @@ test("each pile shows its count chip, and Banishment only when it holds cards", 
   await expect(page.locator(TABLE).getByText(/Main Deck\s*\d+\s*Trash/)).toHaveCount(0);
 });
 
+test("an empty pile is a dashed slot of the pile's size with its chip inside", async ({ page }) => {
+  await page.goto(SCENARIO);
+  const trash = pile(page, "Opponent", "Trash");
+  await expect(trash).toHaveAttribute("data-empty", "true");
+  const slot = await trash.evaluate((el) => {
+    const stack = el.querySelector('[aria-hidden="true"]')!;
+    const chip = el.querySelector('[data-testid="pile-count"]')!.getBoundingClientRect();
+    const r = stack.getBoundingClientRect();
+    return {
+      style: getComputedStyle(stack).borderTopStyle,
+      width: r.width,
+      height: r.height,
+      inside:
+        chip.left >= r.left &&
+        chip.right <= r.right &&
+        chip.top >= r.top &&
+        chip.bottom <= r.bottom,
+    };
+  });
+  const deck = await pile(page, "Opponent", "Main Deck").boundingBox();
+  expect(slot.style).toBe("dashed");
+  expect(Math.abs(slot.width - deck!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(slot.height - deck!.height)).toBeLessThanOrEqual(1);
+  expect(slot.inside).toBe(true);
+});
+
 test("piles sit where the reference puts them on both sides", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop layout");
   await page.goto(SCENARIO);

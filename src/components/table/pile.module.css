@@ -46,10 +46,10 @@ summary.pile::before {
   overflow: hidden;
 }
 
-/* Empty: the pile keeps its place but shows only its chip "0". */
+/* Empty: the pile keeps its place as a dashed slot of the same size, chip "0" inside. */
 .pile[data-empty] .stack {
-  background: transparent;
-  border-color: transparent;
+  border: 1px dashed var(--color-border-hover);
+  background: color-mix(in srgb, var(--color-fill-1) 35%, transparent);
   box-shadow: none;
 }
 

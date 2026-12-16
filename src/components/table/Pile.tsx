@@ -22,7 +22,7 @@ export function PileTop({ card }: { readonly card: CardView }) {
 /**
  * What a pile looks like: a stack of cards with a dark count chip and, on
  * hover or focus, its zone name and count. `face` is the top card shown face up;
- * without one the pile shows card backs, and an empty pile only its chip.
+ * without one the pile shows card backs, and an empty pile a dashed slot with its chip.
  */
 function PileBody({
   zone,
