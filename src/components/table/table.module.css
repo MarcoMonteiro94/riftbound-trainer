@@ -2565,3 +2565,43 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* #506: each side's total Might sits in a notch of the battlefield edge on its
+   owner's side, as in the reference: the bottom edge for you, the top one for
+   the opponent (left of the unit count). Read-only, so it never takes a tap. */
+.bfMight {
+  --might-accent: var(--color-domain-calm);
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--might-accent) 55%, transparent);
+  border-radius: 3px;
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.bfMight[data-side="opponent"] {
+  --might-accent: var(--color-primary);
+  top: 0;
+  right: 22px;
+  bottom: auto;
+}
+.bfMightIcon {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: var(--might-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}

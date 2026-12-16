@@ -13,6 +13,7 @@ import {
   keywordsOf,
   opponentOf,
   resolveMight,
+  sumCombatMight,
   victoryScoreOf,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -130,9 +131,22 @@ export interface BattlefieldView {
   /** Units by side, the viewer's first. */
   readonly yourUnits: readonly CardView[];
   readonly opponentUnits: readonly CardView[];
+  /**
+   * Total Might of each side's units here, from their Effective Might (buffs and
+   * modifiers included), a negative Might counting as 0 (143.2.c, 467.2.a). Null
+   * when that side has no unit here.
+   */
+  readonly yourMight: number | null;
+  readonly opponentMight: number | null;
   readonly gear: readonly CardView[];
   /** The Facedown Zone: null when empty. */
   readonly facedown: CardView | null;
+}
+
+/** The Might badge of one side of a battlefield: null without units there. */
+function sideMight(units: readonly CardView[]): number | null {
+  if (units.length === 0) return null;
+  return sumCombatMight(units.map((unit) => unit.might?.effective ?? 0));
 }
 
 export interface TableView {
@@ -396,6 +410,8 @@ export function buildTableView(
           ? `Controlled by ${whose(bf.controller!, viewer)}`
           : "Uncontrolled";
     const units = bf.units.map(view);
+    const yourUnits = units.filter((unit) => unit.controller === viewer);
+    const opponentUnits = units.filter((unit) => unit.controller !== viewer);
     const name = defs[state.cards[bf.card]?.defId ?? ""]?.name ?? "Battlefield";
     return {
       id: bf.card,
@@ -420,8 +436,10 @@ export function buildTableView(
             ]
               .filter(Boolean)
               .join(" · "),
-      yourUnits: units.filter((unit) => unit.controller === viewer),
-      opponentUnits: units.filter((unit) => unit.controller !== viewer),
+      yourUnits,
+      opponentUnits,
+      yourMight: sideMight(yourUnits),
+      opponentMight: sideMight(opponentUnits),
       gear: bf.gear.map(view),
       facedown: bf.facedown === null ? null : facedownView(view(bf.facedown)),
     };
