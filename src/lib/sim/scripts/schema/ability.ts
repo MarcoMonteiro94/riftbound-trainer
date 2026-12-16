@@ -104,14 +104,16 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                     points: eventNumberEditSchema.optional(),
                     mightAmount: eventNumberEditSchema.optional(),
                     destination: z.enum(["hand", "trash", "banishment"]).optional(),
+                    extraExhaustedRunes: eventNumberEditSchema.optional(),
                   })
                   .refine(
                     (edit) =>
                       edit.damageAmount !== undefined ||
                       edit.points !== undefined ||
                       edit.mightAmount !== undefined ||
-                      edit.destination !== undefined,
-                    "Specify a damage, points, Might or destination edit for the event",
+                      edit.destination !== undefined ||
+                      edit.extraExhaustedRunes !== undefined,
+                    "Specify a damage, points, Might, destination or channel edit for the event",
                   ),
                 stepSchema,
               ]),
@@ -225,6 +227,13 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                 message: "Only a wouldGoToTrash event goes to Banishment",
               });
             }
+            if (step.extraExhaustedRunes !== undefined && ability.event !== "channelRunes") {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "extraExhaustedRunes edits a channelRunes event",
+              });
+            }
           }
         }
       }),
@@ -279,11 +288,11 @@ export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
           message: "A Delayed Ability must be a Triggered, Passive, or Replacement Ability",
         });
       }
-      if (ability.kind === "triggered" && (ability.cost !== undefined || ability.limit)) {
+      if (ability.kind === "triggered" && ability.cost !== undefined) {
         ctx.addIssue({
           code: "custom",
           path: ["ability"],
-          message: "a delayed trigger has no cost or limit",
+          message: "a delayed trigger has no cost",
         });
       }
       if (window.filter !== undefined && !window.once) {

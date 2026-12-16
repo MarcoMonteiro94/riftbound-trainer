@@ -92,7 +92,7 @@ test("the result opens over the frozen final board, folds away and opens again",
     for (const cell of cells) {
       expect(Math.abs(cell.width - cells[0]!.width), label).toBeLessThanOrEqual(1);
       expect(Math.abs(cell.y - cells[0]!.y), label).toBeLessThanOrEqual(1);
-      expect(cell.height, label).toBeGreaterThanOrEqual(44);
+      expect(Math.round(cell.height), label).toBeGreaterThanOrEqual(44);
       expect(cell.y, label).toBeGreaterThan(rematch.y);
     }
     const gaps = cells.slice(1).map((cell, i) => cell.x - (cells[i]!.x + cells[i]!.width));

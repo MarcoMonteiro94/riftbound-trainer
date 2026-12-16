@@ -26,9 +26,19 @@ export async function closeMenu(page: Page): Promise<void> {
 export async function openSetup(page: Page): Promise<void> {
   await page.getByTestId("match-table").waitFor({ state: "visible" });
   let toggle = page.getByTestId("setup-toggle");
-  if (!(await toggle.isVisible().catch(() => false))) {
-    await page.waitForTimeout(80);
-    if (!(await toggle.isVisible().catch(() => false))) await openMenu(page);
+  const menu = page.getByTestId("match-menu-toggle");
+  // A modal decision sheet carries its own Setup button and makes the header
+  // (and its Menu) inert: wait until either Setup shows or Menu is usable.
+  for (let attempt = 0; attempt < 25; attempt++) {
+    if (await toggle.isVisible().catch(() => false)) break;
+    const menuUsable = await menu
+      .evaluate((element) => element.closest("[inert]") === null)
+      .catch(() => false);
+    if (attempt >= 2 && menuUsable) {
+      await openMenu(page);
+      break;
+    }
+    await page.waitForTimeout(40);
   }
   toggle = page.getByTestId("setup-toggle");
   if (!(await toggle.isVisible().catch(() => false))) return;

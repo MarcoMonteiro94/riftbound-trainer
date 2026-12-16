@@ -129,7 +129,13 @@ export type Condition =
    */
   | { readonly kind: "phase"; readonly phase: GamePhase; readonly whose?: Whose }
   /** Cards in a player's hand, relative to the source's controller. */
-  | { readonly kind: "handSize"; readonly whose: Whose; readonly compare: NumberComparison }
+  | {
+      readonly kind: "handSize";
+      readonly whose: Whose;
+      readonly compare: NumberComparison;
+      /** "…other cards in your hand" after drawing: do not count the cards the event drew. */
+      readonly excludingEvent?: true;
+    }
   /** A player's points (194). */
   | { readonly kind: "points"; readonly whose: Whose; readonly compare: NumberComparison }
   /** "A player's score is within `distance` points of the Victory Score" (194–196). */
@@ -182,6 +188,10 @@ export type Condition =
    * the triggering event names (a Combat, a Score) is `whose`.
    */
   | { readonly kind: "controlEventBattlefield"; readonly whose: Whose }
+  /** `whose` controls the battlefield the source is at ("if you control this battlefield"). */
+  | { readonly kind: "controlSourceBattlefield"; readonly whose: Whose }
+  /** `whose` played a unit or gear to a battlefield this turn (still there, not moved). */
+  | { readonly kind: "playedToBattlefieldThisTurn"; readonly whose: Whose }
   /** The source's controller is the attacker of the Combat the event names (a `combatTie`). */
   | { readonly kind: "attacker" }
   | { readonly kind: "xp"; readonly whose: Whose; readonly compare: NumberComparison }

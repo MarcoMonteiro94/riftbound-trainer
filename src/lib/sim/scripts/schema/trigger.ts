@@ -109,6 +109,7 @@ export const triggerConditionSchema = z.strictObject({
   ability: z.enum(["exhaust", "recycle"] satisfies RuneAbility[]).optional(),
   abilityCost: numberComparisonSchema.optional(),
   batch: z.literal(true).optional(),
+  batchAtLeast: z.number().int().positive().optional(),
   first: z.literal(true).optional(),
   nth: z.number().int().positive().optional(),
   destination: z.lazy(() => objectFilterSchema).optional(),

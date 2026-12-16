@@ -204,13 +204,17 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     z
       .strictObject({
         kind: z.literal("standardMoveCost"),
-        perAdditionalUnit: poolCostSchema,
+        perAdditionalUnit: poolCostSchema.optional(),
+        flat: poolCostSchema.optional(),
         at: z.literal("here").optional(),
       })
       .refine(
         (op) =>
-          op.perAdditionalUnit.energy !== undefined || op.perAdditionalUnit.power !== undefined,
-        "standardMoveCost needs a per-unit cost",
+          (op.perAdditionalUnit !== undefined &&
+            (op.perAdditionalUnit.energy !== undefined ||
+              op.perAdditionalUnit.power !== undefined)) ||
+          (op.flat !== undefined && (op.flat.energy !== undefined || op.flat.power !== undefined)),
+        "standardMoveCost needs a per-unit or flat cost",
       ),
   ]),
 );
