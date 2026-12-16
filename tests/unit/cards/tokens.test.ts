@@ -31,6 +31,7 @@ it("defines every named token referenced in the catalog", () => {
   expect([...references.keys()].sort()).toEqual([
     "Baron Pit",
     "Bird",
+    "Bomb",
     "Brush",
     "Gold",
     "Mech",

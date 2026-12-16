@@ -214,6 +214,39 @@
     ]
   },
   {
+    "name": "Ahri - Confident",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["calm"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-038.webp",
+    "tags": ["Ahri", "Ionia"],
+    "rulesText": [
+      "[Disarm] (When I attack, give an enemy unit here -1:rb_might: this turn.)",
+      "When you reduce the Might of an enemy unit here by 1 or more, give me +1:rb_might: this turn."
+    ],
+    "printedKeywords": [{ "name": "Disarm" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-038-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-sp1-005",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Ahri - Inquisitive",
     "type": "unit",
     "supertype": "champion",
@@ -306,6 +339,39 @@
       {
         "riftbound_id": "opp-255-298",
         "set": "OPP",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Akali - Brash",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["fury"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-015.webp",
+    "tags": ["Akali", "Ionia"],
+    "rulesText": [
+      "The first time I move each turn, [Add] :rb_energy_1: :rb_rune_rainbow:.",
+      "The second time I move each turn, banish the top card of your Main Deck. Until your next Ending Phase, you may play that card. (You still pay its costs.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-015-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-sp2-005",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -616,6 +682,31 @@
     ]
   },
   {
+    "name": "Amateur Demolitionist",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 1,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-001.webp",
+    "tags": ["Bandle City", "Yordle"],
+    "rulesText": [
+      "When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-001-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Amateur Recital",
     "type": "battlefield",
     "supertype": null,
@@ -746,6 +837,32 @@
     ]
   },
   {
+    "name": "An Offer You Can't Refuse",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-101.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "Kill a gear. Its controller plays a Gold gear token exhausted. (Gold has \"[Reaction] Kill this, :rb_exhaust:: [Add] :rb_rune_rainbow:.\")"
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-101-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Ancient Henge",
     "type": "gear",
     "supertype": null,
@@ -841,6 +958,32 @@
       {
         "riftbound_id": "unl-132-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Angler Wyrm",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 8,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 8,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-113.webp",
+    "tags": ["Bilgewater", "Dragon"],
+    "rulesText": [
+      "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell of ability.)",
+      ":rb_exhaust:: Choose an opponent. They must move a unit they control to my battlefield."
+    ],
+    "printedKeywords": [{ "name": "Deflect" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-113-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -963,6 +1106,32 @@
     ]
   },
   {
+    "name": "Antagonistic Apparatus",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 6,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-009.webp",
+    "tags": ["Bandle City", "Yordle", "Mech"],
+    "rulesText": [
+      "I enter ready.",
+      "When you play me, play a ready 3 :rb_might: Mech unit token here."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-009-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Aphelios - Exalted",
     "type": "unit",
     "supertype": "champion",
@@ -981,6 +1150,13 @@
     ],
     "printedKeywords": [],
     "prints": [
+      {
+        "riftbound_id": "rad-179-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      },
       {
         "riftbound_id": "sfd-049-221",
         "set": "SFD",
@@ -1242,6 +1418,33 @@
     ]
   },
   {
+    "name": "Armored Tusker",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 6,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-078.webp",
+    "tags": ["Noxus"],
+    "rulesText": [
+      "[Shield 3] (+3 :rb_might: while I'm a defender.)",
+      "[Tank] (I must be assigned combat damage first.)",
+      "When I move, you may deal damage equal to my [Shield] to a unit at a battlefield."
+    ],
+    "printedKeywords": [{ "name": "Shield", "value": 3 }, { "name": "Tank" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-078-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Ashe - Focused",
     "type": "unit",
     "supertype": "champion",
@@ -1448,6 +1651,29 @@
       {
         "riftbound_id": "ogn-107-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Avalanche",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 5,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-079.webp",
+    "tags": [],
+    "rulesText": ["Deal 3 to all units in bases."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-079-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -1763,6 +1989,31 @@
     ]
   },
   {
+    "name": "Bandle Scouts' Academy",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-157.webp",
+    "tags": [],
+    "rulesText": [
+      "When you hide a card here, play a Gold gear token exhausted. (It has \" [Reaction] Kill this, :rb_exhaust: : [Add] :rb_rune_rainbow: \")"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-157-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Bandle Soldier",
     "type": "unit",
     "supertype": null,
@@ -1809,6 +2060,32 @@
       {
         "riftbound_id": "pr-278a-298",
         "set": "PR",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Banner of Conquest",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 1,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-002.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "Friendly units here have [Assault]. (+1 :rb_might: while they're attackers.)"
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-002-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -1922,6 +2199,58 @@
     ]
   },
   {
+    "name": "Battle Preparations",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-032.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "[Show Off] a gear. (As you play this, you may reveal a gear from hand or pick a friendly gear.)",
+      "Give a unit +2 :rb_might: this turn. If you showed off, ready up to 2 runes."
+    ],
+    "printedKeywords": [{ "name": "Reaction" }, { "name": "Show Off" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-032-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Battlefield Armorer",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-130.webp",
+    "tags": ["Demacia"],
+    "rulesText": [
+      "When a friendly gear at a battlefield does, you may pay :rb_energy_1: to return it to its owner's hand."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-130-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Beast Below",
     "type": "unit",
     "supertype": null,
@@ -1940,6 +2269,32 @@
       {
         "riftbound_id": "sfd-132-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Bedeviling Stranger",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-107.webp",
+    "tags": ["Shadow Isles", "Demon"],
+    "rulesText": [
+      "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+      "When you play me, choose a battlefield. If there are 4 or more units there, you may return an enemy unit there to its owners hand."
+    ],
+    "printedKeywords": [{ "name": "Hidden" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-107-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -2022,6 +2377,29 @@
     ]
   },
   {
+    "name": "Bilgewater Tracker",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-003.webp",
+    "tags": ["Bilgewater"],
+    "rulesText": ["When you play me, deal 1 to each of up to 2 units."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-003-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Black Flame Altar",
     "type": "battlefield",
     "supertype": null,
@@ -2040,6 +2418,31 @@
       {
         "riftbound_id": "unl-208-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Black Market",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-158.webp",
+    "tags": [],
+    "rulesText": [
+      ":rb_rune_rainbow: :rb_rune_rainbow:: Draw 1. Each player may use this ability once on their turn (even if they don't control this battlefield)."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-158-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -2096,6 +2499,31 @@
     ]
   },
   {
+    "name": "Black Rose Sanctum",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-159.webp",
+    "tags": [],
+    "rulesText": [
+      "For each player, the first time each turn a non–token unit they control dies here, they play a 1 :rb_might: Recruit unit token to their base."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-159-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Blade Twirler",
     "type": "unit",
     "supertype": null,
@@ -2114,6 +2542,32 @@
       {
         "riftbound_id": "ven-002-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Blade of the Exile",
+    "type": "gear",
+    "supertype": "signature",
+    "domains": ["calm", "chaos"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-150.webp",
+    "tags": ["Equipment", "Riven"],
+    "rulesText": [
+      "[Equip] – :rb_rune_rainbow: or exhaust a friendly unit (Pay the cost: Attach this to a unit you control.)",
+      "[Ganking] (I can move from battlefield to battlefield.)"
+    ],
+    "printedKeywords": [{ "name": "Equip" }, { "name": "Ganking" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-150-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -2477,6 +2931,55 @@
     ]
   },
   {
+    "name": "Bloodscent Swarm",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 8,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": 8,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-080.webp",
+    "tags": ["Shurima"],
+    "rulesText": ["I cost :rb_energy_2: less for each battlefield you've conquered this turn."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-080-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Blossoming Dreamroot",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-024.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you win a combat here, draw 1."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-024-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Blue Sentinel",
     "type": "unit",
     "supertype": null,
@@ -2553,8 +3056,41 @@
         "signature": false
       },
       {
+        "riftbound_id": "rad-r04a",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
         "riftbound_id": "ven-r04",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Bomb",
+    "type": "gear",
+    "supertype": "token",
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/temporary/1790379094995-j8jntogrzbo.png",
+    "tags": ["Bomb"],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "[Deathknell] Deal 2 to an enemy unit here and kill all other Bombs you control here."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }, { "name": "Deathknell" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-t02",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -2688,6 +3224,32 @@
       {
         "riftbound_id": "ven-067-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Brawl",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-004.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "GIve a unit [Assault] this turn equal to its Might. (1+ :rb_might: for each instance of Assault while it's an attacker.)"
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-004-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -2918,6 +3480,31 @@
     ]
   },
   {
+    "name": "Burn Away",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-124.webp",
+    "tags": [],
+    "rulesText": [
+      "Banish a unit with 3 :rb_might: or less or a gear. [Burn 2]. (Put the top 2 cards of your Main Deck into your trash.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-124-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Bushwhack",
     "type": "spell",
     "supertype": null,
@@ -2937,6 +3524,32 @@
       {
         "riftbound_id": "sfd-004-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Bushwhack Trap",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-108.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "While you or an ally control this battlefield, that player may hide an additional card here."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-108-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -3091,6 +3704,13 @@
         "signature": false
       },
       {
+        "riftbound_id": "rad-r02a",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
         "riftbound_id": "ven-r02",
         "set": "VEN",
         "alternateArt": false,
@@ -3219,6 +3839,32 @@
       {
         "riftbound_id": "unl-153-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Cataclysm",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-084.webp",
+    "tags": [],
+    "rulesText": [
+      "Opponents can't play spells this turn.",
+      "Move a friendly unit to an occupied enemy battlefield."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-084-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -3389,6 +4035,13 @@
         "signature": false
       },
       {
+        "riftbound_id": "rad-r05a",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
         "riftbound_id": "ven-r05",
         "set": "VEN",
         "alternateArt": false,
@@ -3472,6 +4125,32 @@
     ]
   },
   {
+    "name": "Chronobreak",
+    "type": "spell",
+    "supertype": "signature",
+    "domains": ["fury", "mind"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-140.webp",
+    "tags": ["Ekko"],
+    "rulesText": [
+      "As an additional cost to play this, pay any amount of Power.",
+      "Banish that many units you control, then for each, its owner plays that unit back to the same location or to their base, ignoring its cost. (You choose the order.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-140-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Cithria of Cloudfield",
     "type": "unit",
     "supertype": null,
@@ -3524,6 +4203,31 @@
     ]
   },
   {
+    "name": "Clanging Sentry",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-055.webp",
+    "tags": ["Piltover", "Mech"],
+    "rulesText": [
+      "Your Mechs have [Disarm]. (When each of us attacks, give an enemy unit there -1 :rb_might: this turn.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-055-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Clash of Giants",
     "type": "spell",
     "supertype": null,
@@ -3566,6 +4270,32 @@
       {
         "riftbound_id": "ogn-004-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Clocktower Guardian",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 8,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": 8,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-067.webp",
+    "tags": ["Shurima"],
+    "rulesText": [
+      "When you play me or when I hold, [Predict 3].",
+      "[Deathknell] Banish the top card of your Main Deck. You may play it, ignoring its Energy cost."
+    ],
+    "printedKeywords": [{ "name": "Deathknell" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-067-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -3654,6 +4384,31 @@
     ]
   },
   {
+    "name": "Coalesced Energy",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 4,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-016.webp",
+    "tags": ["Shurima"],
+    "rulesText": [
+      "At the end of your turn, recycle all your runes, then channel 4 runes exhausted."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-016-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Combat Chef",
     "type": "unit",
     "supertype": null,
@@ -3699,6 +4454,33 @@
       {
         "riftbound_id": "unl-031-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Command: Attack",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 1,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-033.webp",
+    "tags": [],
+    "rulesText": [
+      "Choose one –",
+      "• Move a friendly gear with [Deploy] to a battlefield.",
+      "• Look at the top 5 cards of your Main Deck. You may reveal a gear from among them and draw it. Recycle the rest."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-033-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -3763,6 +4545,32 @@
     ]
   },
   {
+    "name": "Concert Poster",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-116.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you play this or when you conquer here, you may pay :rb_energy_1: to play a 1 :rb_might: Recruit unit token to your base."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-116-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Confront",
     "type": "spell",
     "supertype": null,
@@ -3808,6 +4616,33 @@
       {
         "riftbound_id": "unl-140-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Consult the Heavens",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-025.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "Give a unit [Shield 2] this turn. (+2 :rb_might: while it's a defender.)",
+      "[Predict]. (Look at the top card of your Main Deck. You may recycle it.)"
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-025-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -3969,6 +4804,29 @@
       {
         "riftbound_id": "ven-091-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Cosmic Vista",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-160.webp",
+    "tags": [],
+    "rulesText": ["When you hold here, if your Rune Deck is empty, you score 1 point."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-160-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -5032,6 +5890,86 @@
     ]
   },
   {
+    "name": "Demacian Illuminators",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-131.webp",
+    "tags": ["Demacia"],
+    "rulesText": [
+      "When one or more friendly units die, [Buff] a friendly unit. (Give it a +1:rb_might: buff if it doesn't have one.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-131-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Demacian Standard",
+    "type": "gear",
+    "supertype": "signature",
+    "domains": ["body", "order"],
+    "energyCost": 2,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-156.webp",
+    "tags": ["Jarvan IV"],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When one or more friendly units attack here, give one of them +2 :rb_might: this turn.",
+      "When you hold here, you may return this to its owner's hand."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-156-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Demon Shade",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-102.webp",
+    "tags": [],
+    "rulesText": [
+      "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+      "Choose a friendly unit, then choose one –",
+      "• Move it to an open battlefield.",
+      "• Give it [Ganking] this turn if there are no open battlefields. (It can move from battlefield to battlefield."
+    ],
+    "printedKeywords": [{ "name": "Hidden" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-102-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Desert's Call",
     "type": "spell",
     "supertype": null,
@@ -5097,6 +6035,33 @@
       {
         "riftbound_id": "sfd-005-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Detonation Amplifier",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-017.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you play this, you may kill another friendly unit or gear to draw 1.",
+      "Friendly [Deathknell] effects here trigger an additional time."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-017-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -5346,6 +6311,32 @@
     ]
   },
   {
+    "name": "Disposal Expert",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-093.webp",
+    "tags": ["Bandle City", "Yordle"],
+    "rulesText": [
+      "I enter ready if you control no other units.",
+      "[Disarm 2] (When I attack, give an enemy unit here -2:rb_might: this turn.)"
+    ],
+    "printedKeywords": [{ "name": "Disarm", "value": 2 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-093-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Disposal Order",
     "type": "spell",
     "supertype": null,
@@ -5418,6 +6409,33 @@
       {
         "riftbound_id": "unl-161-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Dockside Lock-Up",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 6,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-136.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you play this, banish a unit here.",
+      "When you hold here, kill this to play the banished card, ignoring its cost. (Tokens aren't cards.)"
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-136-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -5785,6 +6803,31 @@
     ]
   },
   {
+    "name": "Drakehound Packmaster",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 9,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": 9,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-018.webp",
+    "tags": ["Noxus"],
+    "rulesText": [
+      "When you play me, reveal the top card of each opponent's Main Deck. Choose one and banish it, then play it, ignoring its cost. Recycle the rest."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-018-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Dramatic Visionary",
     "type": "unit",
     "supertype": null,
@@ -5995,6 +7038,32 @@
     ]
   },
   {
+    "name": "Dune Devourer",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 7,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 7,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-125.webp",
+    "tags": ["The Void"],
+    "rulesText": [
+      "You may kill a friendly unit as an additional cost to play me. If you do, I cost :rb_energy_2: less.",
+      "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)"
+    ],
+    "printedKeywords": [{ "name": "Deflect" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-125-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Dune Drake",
     "type": "unit",
     "supertype": null,
@@ -6062,6 +7131,31 @@
       {
         "riftbound_id": "sfd-027-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Durand Memorial",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-161.webp",
+    "tags": [],
+    "rulesText": [
+      "When you defend here, choose a unit you control here. Give it [Tank] this combat. (It must be assigned combat damage first.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-161-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -6245,6 +7339,79 @@
     ]
   },
   {
+    "name": "Ekko - Boy Who Shattered Time",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["fury", "mind"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-139.webp",
+    "tags": ["Ekko"],
+    "rulesText": [
+      "[Empower] – :rb_energy_1:, :rb_exhaust: (Use only if not Empowered.)",
+      "Disempower me, :rb_exhaust:: Reduce the cost of the next unit you play this turn by :rb_energy_2: :rb_rune_rainbow: and give it \"Kill me at end of turn.\""
+    ],
+    "printedKeywords": [{ "name": "Empower" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-139-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-168-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-168*-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": true
+      }
+    ]
+  },
+  {
+    "name": "Ekko - Ingenious",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["mind"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-061.webp",
+    "tags": ["Ekko", "Zaun"],
+    "rulesText": [
+      "As an additional cost to play me, return a friendly unit to its owner's hand.",
+      "[Ganking] (I can move from battlefield to battlefield.)"
+    ],
+    "printedKeywords": [{ "name": "Ganking" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-061-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-061a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Ekko - Recurrent",
     "type": "unit",
     "supertype": "champion",
@@ -6266,6 +7433,47 @@
         "set": "OGN",
         "alternateArt": false,
         "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Ekko - Revolutionary",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["fury"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-021.webp",
+    "tags": ["Ekko", "Zaun"],
+    "rulesText": [
+      "I enter ready.",
+      "[Assault] (+1 while I'm an attacker.)",
+      "[Action] Discard 1, :rb_energy_1: :rb_rune_fury:: Banish me, then play me to your base, ignoring my cost."
+    ],
+    "printedKeywords": [{ "name": "Assault" }, { "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-021-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-021a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-177-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
         "signature": false
       }
     ]
@@ -6298,6 +7506,32 @@
         "riftbound_id": "unl-118a-219",
         "set": "UNL",
         "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Elnuk Herd",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 6,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-081.webp",
+    "tags": ["Freljord"],
+    "rulesText": [
+      "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+      "When you play me, give a friendly unit +3 :rb_might: this turn, then recycle me if I was played from face down."
+    ],
+    "printedKeywords": [{ "name": "Hidden" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-081-167",
+        "set": "RAD",
+        "alternateArt": false,
         "overnumbered": false,
         "signature": false
       }
@@ -6428,6 +7662,35 @@
     ]
   },
   {
+    "name": "Encore",
+    "type": "spell",
+    "supertype": "signature",
+    "domains": ["order", "mind"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-152.webp",
+    "tags": ["Seraphine"],
+    "rulesText": [
+      "Choose two –",
+      "• Deal 2 to a unit.",
+      "• Play two 1 :rb_might: Recruit unit tokens.",
+      "• Give up to two units each +1 :rb_might: this turn.",
+      "• Look at the top 2 cards of your Main Deck, draw 1 and recycle the other."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-152-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Endless Riches",
     "type": "gear",
     "supertype": null,
@@ -6533,6 +7796,52 @@
     ]
   },
   {
+    "name": "Entrenched Boar",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-026.webp",
+    "tags": ["Freljord"],
+    "rulesText": ["You may have me enter ready. If you do, I can't move this turn."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-026-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Ephemeral Ward",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 4,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-039.webp",
+    "tags": [],
+    "rulesText": ["Your units have +2 :rb_might:.", "When you play a unit, kill this."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-039-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Escaped Grayback",
     "type": "unit",
     "supertype": null,
@@ -6584,6 +7893,71 @@
     ]
   },
   {
+    "name": "Evelynn - Agony's Embrace",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["body", "chaos"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-153.webp",
+    "tags": ["Evelynn"],
+    "rulesText": [
+      "Once each turn, when you play a card from face down, draw 1. Then, if it;s not your turn, discard 1."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-153-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-175-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Evelynn - Consuming",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["body"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-090.webp",
+    "tags": ["Evelynn", "Demon"],
+    "rulesText": [
+      "[Ambush] (You may play me as a [Reaction] to a battlefield where you have units.)",
+      "When you play a card from face down, ready me and give me +1:rb_might: this turn."
+    ],
+    "printedKeywords": [{ "name": "Ambush" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-090-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-090a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Evelynn - Entrancing",
     "type": "unit",
     "supertype": "champion",
@@ -6604,6 +7978,46 @@
       {
         "riftbound_id": "unl-141-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Evelynn - In Control",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["chaos"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-109.webp",
+    "tags": ["Evelynn", "Demon"],
+    "rulesText": [
+      "[Disarm] (When I attack, give an enemy unit here -1 :rb_might: this turn.)",
+      "When I hold, if you control a facedown card here, score 1 point."
+    ],
+    "printedKeywords": [{ "name": "Disarm" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-109-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-109a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-sp3-005",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -6684,6 +8098,31 @@
     ]
   },
   {
+    "name": "Explosimian",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 6,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 6,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-094.webp",
+    "tags": ["Zaun"],
+    "rulesText": [
+      "When I hold, play three Bomb gear tokens to a single battlefield. (They have [Deploy]. When each dies, deal 2 to an enemy there and kill your other Bombs there."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-094-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Eye of the Herald",
     "type": "gear",
     "supertype": null,
@@ -6731,6 +8170,13 @@
     ],
     "printedKeywords": [],
     "prints": [
+      {
+        "riftbound_id": "rad-180-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      },
       {
         "riftbound_id": "sfd-082-221",
         "set": "SFD",
@@ -7061,6 +8507,29 @@
     ]
   },
   {
+    "name": "Fanfare",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-047.webp",
+    "tags": [],
+    "rulesText": ["The next three times you play a unit this turn, draw 1."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-047-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Fate Weaver",
     "type": "unit",
     "supertype": null,
@@ -7371,6 +8840,59 @@
     ]
   },
   {
+    "name": "Firebrand Raider",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 6,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 6,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-019.webp",
+    "tags": ["Freljord"],
+    "rulesText": [
+      "I enter ready.",
+      "When you play me, ready all enemy units.",
+      "Other units enter ready.",
+      "Units don;t ready during the Awaken Phase."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-019-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Firelights' Hideout",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-162.webp",
+    "tags": [],
+    "rulesText": [
+      "When you conquer here, the next unit you play this turn has [Accelerate]. (You may pay :rb_energy_1: and a Power of its Domain as an additional cost to have it enter ready.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-162-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Firestorm",
     "type": "spell",
     "supertype": null,
@@ -7545,6 +9067,58 @@
       {
         "riftbound_id": "unl-044-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "For Demacia!",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-117.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "Choose a battlefield. Give friendly units here [Shield 2] this turn. (+2 :rb_might: while they're defenders.)"
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-117-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Forbidden Technique",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-010.webp",
+    "tags": [],
+    "rulesText": [
+      "Ready a unit.",
+      "When you play a card with Energy cost :rb_energy_7: or more, you may play this from your trash for :rb_energy_1::rb_rune_fury::rb_rune_fury:. Then banish this."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-010-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -8122,6 +9696,13 @@
         "signature": false
       },
       {
+        "riftbound_id": "rad-r01a",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
         "riftbound_id": "ven-r01",
         "set": "VEN",
         "alternateArt": false,
@@ -8618,6 +10199,59 @@
     ]
   },
   {
+    "name": "Graves - Blasting Through",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["body"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-085.webp",
+    "tags": ["Graves", "Bilgewater"],
+    "rulesText": [
+      "When I attack or defend, deal damage equal to my Might to all enemy units here.",
+      "I don't deal combat damage."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-085-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Gravity Field",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-062.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds where, kill this.)",
+      "Opponents must pay :rb_energy_1: :rb_rune_rainbow: to move one or more units to this battlefield.",
+      "[Deathknell] Draw 1. (When I die, get the effect.)"
+    ],
+    "printedKeywords": [{ "name": "Deploy" }, { "name": "Deathknell" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-062-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Grim Apothecary",
     "type": "unit",
     "supertype": null,
@@ -8904,6 +10538,33 @@
     ]
   },
   {
+    "name": "Gutter Guardian",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-103.webp",
+    "tags": ["Zaun"],
+    "rulesText": [
+      "[Hidden] (Hide now for :rb_rune_rainbow: to react later for :rb_energy_0:.)",
+      "[Show Off] a card with [Hidden]. (As you play me, you may reveal such a card from your hand or pick another friendly one on the board.)",
+      "When you play me, if you showed off, [Add] :rb_rune_rainbow:."
+    ],
+    "printedKeywords": [{ "name": "Hidden" }, { "name": "Show Off" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-103-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Gutter Palace",
     "type": "gear",
     "supertype": null,
@@ -9130,6 +10791,32 @@
     ]
   },
   {
+    "name": "Heartening Soul",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 7,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 7,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-040.webp",
+    "tags": [],
+    "rulesText": [
+      "When you play me, ready a friendly legend.",
+      "Friendly legends have \":rb_exhaust: : Give a unit +3 :rb_might: this turn.\""
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-040-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Heedless Resurrection",
     "type": "spell",
     "supertype": null,
@@ -9150,6 +10837,31 @@
       {
         "riftbound_id": "unl-142-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Heimerdinger - Academy Instructor",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["order"],
+    "energyCost": 6,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-132.webp",
+    "tags": ["Heimerdiner", "Piltover", "Yordle"],
+    "rulesText": [
+      "If you would play a unit token to a location while I'm at a battlefield, you may play a 3 :rb_might: Mech unit token to that same location instead."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-132-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -9293,6 +11005,29 @@
     ]
   },
   {
+    "name": "Herald of the Emperor",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 5,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-118.webp",
+    "tags": ["Shurima"],
+    "rulesText": ["When you play me, choose a friendly unit. Its base Might becomes 5 this turn."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-118-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Here to Help",
     "type": "spell",
     "supertype": null,
@@ -9362,6 +11097,32 @@
       {
         "riftbound_id": "sfd-102-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Hexplosive Minefield",
+    "type": "spell",
+    "supertype": "signature",
+    "domains": ["fury", "chaos"],
+    "energyCost": 2,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-142.webp",
+    "tags": ["Ziggs"],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "Kill any number of friendly Bomb tokens. At end of turn, play that many Bomb tokens to a single battlefield."
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-142-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -9524,6 +11285,32 @@
     ]
   },
   {
+    "name": "High Note",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-048.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play at any time, even before spells and abilities resolve.)",
+      "Give a unit -:rb_might: this turn equal to the number of exhausted units you control."
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-048-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Highlander",
     "type": "spell",
     "supertype": "signature",
@@ -9550,6 +11337,33 @@
       {
         "riftbound_id": "opp-020-024",
         "set": "OPP",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Hold 'Em",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-070.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "This costs :rb_energy_2: less if you've played a unit or gear to a battlefield this turn.",
+      "Give a unit +3 :rb_might: this turn."
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-070-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -9682,6 +11496,33 @@
     ]
   },
   {
+    "name": "Hunker Down",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-034.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "Ready a friendly unit. It can't move this turn.",
+      "Draw 1."
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-034-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Hunter's Machete",
     "type": "gear",
     "supertype": null,
@@ -9698,6 +11539,109 @@
       {
         "riftbound_id": "unl-096-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Hunters' Circle",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-163.webp",
+    "tags": [],
+    "rulesText": [
+      "For each player, the first unit or gear they play here on their turn costs :rb_energy_1: less."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-163-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Hunting Blind",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 4,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-044.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you play this, you may move an enemy unit to this battlefield.",
+      "Friendly units here have [Shield 2]. (+2:rb_might: while they're defenders.)"
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-044-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Hunting Dog",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-119.webp",
+    "tags": ["Demacia", "Dog"],
+    "rulesText": [
+      "[Deathknell] Play a 1 :rb_might: Bird unit token with [Deflect] to your base. (When I die, get the efefct. Opponents must pay :rb_rune_rainbow: to choose a [Deflect] unit with a spell or ability.)"
+    ],
+    "printedKeywords": [{ "name": "Deathknell" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-119-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Hush",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 1,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-041.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "Counter a spell with Power cost :rb_rune_rainbow: :rb_rune_rainbow: or more."
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-041-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -9930,6 +11874,32 @@
     ]
   },
   {
+    "name": "Improvised Projectile",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-056.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "Choose a friendly gear. Deal damage equal to its Energy cost to a unit at a battlefield."
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-056-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Incinerate",
     "type": "spell",
     "supertype": null,
@@ -9949,6 +11919,55 @@
       {
         "riftbound_id": "ogs-003-024",
         "set": "OGS",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Incorrigible Construct",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-011.webp",
+    "tags": ["Piltover", "Mech"],
+    "rulesText": [
+      "[Show Off] a Mech. (As you play me, you may reveal a Mech from hand or pick another friendly Mech.)",
+      "I enter ready if you showed off."
+    ],
+    "printedKeywords": [{ "name": "Show Off" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-011-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Industrious Mechsmith",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 1,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-049.webp",
+    "tags": ["Zaun"],
+    "rulesText": ["When you play me, play a 3 :rb_might: Mech unit token here."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-049-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -10023,6 +12042,32 @@
       {
         "riftbound_id": "ogn-201-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Invigorating Bloom",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-035.webp",
+    "tags": [],
+    "rulesText": [
+      "When you play this, give a friendly unit +3 :rb_might: this turn.",
+      "Exhaust a friendly [Mighty] unit, :rb_exhaust:: Draw 1. (A unit is Mighty while it has 5+ :rb_might:.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-035-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -10171,6 +12216,32 @@
         "riftbound_id": "sfd-141a-221",
         "set": "SFD",
         "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Iridescent Avian",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-027.webp",
+    "tags": ["Ixtal", "Bird"],
+    "rulesText": [
+      ":rb_exhaust:: [Buff] a friendly unit. If it's already buffed, give it +2:rb_might: this turn instead.",
+      "(To buff a unit, give it a +1:rb_might: buff if it doesn't have one.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-027-167",
+        "set": "RAD",
+        "alternateArt": false,
         "overnumbered": false,
         "signature": false
       }
@@ -10444,6 +12515,105 @@
         "riftbound_id": "sfd-053-221",
         "set": "SFD",
         "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Jarvan IV - Exemplar of Demacia",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["body", "order"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-155.webp",
+    "tags": ["Jarvan IV"],
+    "rulesText": [
+      "When you play a gear with [Deploy], you may exhaust me and pay :rb_rune_rainbow: to move a friendly unit to that battlefield."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-155-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-176-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Jarvan IV - Martial Paragon",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["body"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-091.webp",
+    "tags": ["Jarvan IV", "Demacia"],
+    "rulesText": [
+      "Your gear with [Deploy] have [Action]. (They can be played on your turn or in showdowns.)",
+      "When I conquer, if there is a friendly gear with [Deploy] here, channel 1 rune exhausted."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-091-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-091a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Jarvan IV - Royal Heir",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["order"],
+    "energyCost": 7,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 7,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-133.webp",
+    "tags": ["Jarvan IV", "Demacia"],
+    "rulesText": [
+      "[Assault] (+1 :rb_might: while I'm an attacker.)",
+      "[Tank] (I must be assigned combat damage first.)",
+      "When I attack, you may move a unit you control to my battlefield."
+    ],
+    "printedKeywords": [{ "name": "Assault" }, { "name": "Tank" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-133-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-133a-167",
+        "set": "RAD",
+        "alternateArt": true,
         "overnumbered": false,
         "signature": false
       }
@@ -10987,6 +13157,112 @@
     ]
   },
   {
+    "name": "K'Sante - Courageous",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["body"],
+    "energyCost": 5,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-086.webp",
+    "tags": ["K'Sante", "Shurima"],
+    "rulesText": [
+      "[Accelerate] (You may pay :rb_energy_1: :rb_rune_body: as an additional cost to have me enter ready.)",
+      "[Shield 2] (+2 :rb_might: while I'm a defender.)",
+      "When I hold, channel 1 rune."
+    ],
+    "printedKeywords": [{ "name": "Accelerate" }, { "name": "Shield", "value": 2 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-086-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-086a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-178-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "K'Sante - Dauntless",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["calm"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-045.webp",
+    "tags": ["K'Sante", "Shurima"],
+    "rulesText": [
+      "[Shield] (+1 :rb_might: while I'm a defender.)",
+      "When I attack or defend, double the [Shield] of a unit you control here this turn."
+    ],
+    "printedKeywords": [{ "name": "Shield" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-045-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-045a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "K'Sante - Pride of Nazumah",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["body", "calm"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-147.webp",
+    "tags": ["K'Sante"],
+    "rulesText": [
+      ":rb_energy_1:, :rb_exhaust:: Give a friendly unit \"I have [Assault] equal to my [Shield]\" this turn."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-147-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-172-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Kadregrin the Infernal",
     "type": "unit",
     "supertype": null,
@@ -11085,6 +13361,39 @@
         "riftbound_id": "ogn-112a-298",
         "set": "OGN",
         "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Kai'Sa - Rebel",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["mind"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-063.webp",
+    "tags": ["Kai'Sa", "The Void"],
+    "rulesText": [
+      "[Disarm] (When I attack, give an enemy unit here -1:rb_might: this turn.)",
+      "While I'm in a showdown, your spells have [Reaction]. (Play them any time, even before spells and abilities resolve.)"
+    ],
+    "printedKeywords": [{ "name": "Disarm" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-063-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-sp4-005",
+        "set": "RAD",
+        "alternateArt": false,
         "overnumbered": false,
         "signature": false
       }
@@ -11302,6 +13611,13 @@
         "set": "OGN",
         "alternateArt": false,
         "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-182-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
         "signature": false
       }
     ]
@@ -11651,6 +13967,33 @@
     ]
   },
   {
+    "name": "Ki Burst",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-028.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "As an additional cost to play this, exhaust a friendly unit.",
+      "[Stun] a unit. (It doesn't deal combat damage this turn.)"
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-028-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "King's Edict",
     "type": "spell",
     "supertype": null,
@@ -11870,6 +14213,32 @@
       {
         "riftbound_id": "ogn-260-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Last Caress",
+    "type": "spell",
+    "supertype": "signature",
+    "domains": ["body", "chaos"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-154.webp",
+    "tags": ["Evelynn"],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "The next unit you play this turn, even from face down, can be played to any battlefield. When you play it, [Buff] it. (Give it a +1 :rb_might: buff if it doesn't have one.)"
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-154-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -12422,6 +14791,33 @@
     ]
   },
   {
+    "name": "Life from Stone",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-029.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "As an additional cost to play this, exhaust a friendly unit.",
+      "Draw 1 and channel 1 rune exhausted."
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-029-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Lightning Rush",
     "type": "spell",
     "supertype": "signature",
@@ -12586,6 +14982,29 @@
     ]
   },
   {
+    "name": "Lingering Animus",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-005.webp",
+    "tags": ["Shadow Isles", "Spirit"],
+    "rulesText": ["I enter ready if a friendly unit or gear died this turn."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-005-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Lonely Poro",
     "type": "unit",
     "supertype": null,
@@ -12661,6 +15080,34 @@
       {
         "riftbound_id": "unl-012-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Lost to the Sands",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-013.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "Choose one –",
+      "• Deal 4 to a unit at a battlefield.",
+      "• Kill a gear"
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-013-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -12850,6 +15297,29 @@
         "set": "SFD",
         "alternateArt": false,
         "overnumbered": true,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Lulu - Whimsical",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["chaos"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-110.webp",
+    "tags": ["Lulu", "Bandle City", "Yordle"],
+    "rulesText": ["When I move, you may have another unit's base Might become 4 this turn."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-110-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
         "signature": false
       }
     ]
@@ -13527,6 +15997,31 @@
     ]
   },
   {
+    "name": "Mechanical Bandit",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-111.webp",
+    "tags": [],
+    "rulesText": [
+      "At the start of your Beginning Phase, each player reveals the top card of their Main Deck. If you revealed a card with the lowest energy cost, draw it. Recycle the rest."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-111-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Meditation",
     "type": "spell",
     "supertype": null,
@@ -13736,6 +16231,31 @@
     ]
   },
   {
+    "name": "Meticulous Restorationist",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-120.webp",
+    "tags": ["Piltover"],
+    "rulesText": [
+      "When you play a card with Energy cost :rb_energy_7: or more, you may play me from your trash for :rb_rune_rainbow:."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-120-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Minah Swiftfoot",
     "type": "unit",
     "supertype": null,
@@ -13794,6 +16314,13 @@
         "riftbound_id": "opp-089b-298",
         "set": "OPP",
         "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-r03a",
+        "set": "RAD",
+        "alternateArt": true,
         "overnumbered": false,
         "signature": false
       },
@@ -14130,6 +16657,32 @@
     ]
   },
   {
+    "name": "Momentary Companion",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-095.webp",
+    "tags": ["Shadow Isles", "Demon"],
+    "rulesText": [
+      "[Hidden] (Hide now for :rb_rune_rainbow: to react later for :rb_energy_0:.)",
+      "When you play me, if it's not your turn, give me [Temporary]. (Kill me at the start of my controller's Beginning Phase, before scoring.)"
+    ],
+    "printedKeywords": [{ "name": "Hidden" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-095-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Monastery of Hirana",
     "type": "battlefield",
     "supertype": null,
@@ -14282,6 +16835,109 @@
     ]
   },
   {
+    "name": "Mordekaiser - Dominating",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["order"],
+    "energyCost": 9,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": 8,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-137.webp",
+    "tags": ["Mordekaiser", "Noxus", "Spirit"],
+    "rulesText": ["When you play me or when I attack, you may discard 1 to kill a unit or gear."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-137-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-137a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Mordekaiser - Iron Revenant",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["fury", "order"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-143.webp",
+    "tags": ["Mordekaiser"],
+    "rulesText": [
+      "[Reaction] Banish a unit or gear from your trash, :rb_exhaust:: [Add]:rb_rune_rainbow:. Spend this Power only to play units or gear. (Abilities that add resources can't be reacted to.)"
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-143-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-170-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-170*-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": true
+      }
+    ]
+  },
+  {
+    "name": "Mordekaiser - Twice Slain",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["fury"],
+    "energyCost": 7,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-020.webp",
+    "tags": ["Mordekaiser", "Noxus", "Spirit"],
+    "rulesText": [
+      "[Accelerate] (You may pay :rb_energy_1: :rb_rune_fury: as an additional cost to have me enter ready.)",
+      "[Assault 3] (+3 :rb_might: while I'm an attacker.)",
+      "Once each turn, if I would die, you may kill a friendly unit to heal me, exhaust me, and recall me instead."
+    ],
+    "printedKeywords": [{ "name": "Accelerate" }, { "name": "Assault", "value": 3 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-020-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-020a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Morgana - Vindictive",
     "type": "unit",
     "supertype": "champion",
@@ -14374,6 +17030,29 @@
     ]
   },
   {
+    "name": "Mournful Spirit",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 1,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-126.webp",
+    "tags": ["Shadow Isles", "Spirit"],
+    "rulesText": ["[Deathknell] You may kill a unit or gear here. (When I die, get the effect.)"],
+    "printedKeywords": [{ "name": "Deathknell" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-126-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Mournful Witness",
     "type": "unit",
     "supertype": null,
@@ -14451,6 +17130,32 @@
       {
         "riftbound_id": "unl-036-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Mysterious Chronomancer",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 5,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-050.webp",
+    "tags": ["Shurima"],
+    "rulesText": [
+      "When you play me, [Predict 2]. (Look at the top 2 cards of your Main Deck. Recycle any of them and put the rest back in any order.)",
+      "[Disarm 2] (When I attack, give an enemy unit here -2:rb_might: this turn.)"
+    ],
+    "printedKeywords": [{ "name": "Disarm", "value": 2 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-050-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -14732,6 +17437,32 @@
     ]
   },
   {
+    "name": "Nazuman Ntofo",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-071.webp",
+    "tags": ["Equipment"],
+    "rulesText": [
+      "[Equip] :rb_energy_1: (:rb_energy_1: : Attach this to a unit you control.)",
+      "[Shield 2] (+2 while I'm the defender.)"
+    ],
+    "printedKeywords": [{ "name": "Equip" }, { "name": "Shield", "value": 2 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-071-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Needlessly Large Yordle",
     "type": "unit",
     "supertype": null,
@@ -14752,6 +17483,33 @@
       {
         "riftbound_id": "sfd-055-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Neeko - Blending In",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": [],
+    "energyCost": 6,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-167.webp",
+    "tags": ["Neeko", "Ixtal"],
+    "rulesText": [
+      "(Neutral cards can go in decks of any Domain.)",
+      "If Neeko is in your deck, choose up to 3 different legends in addition to your starting legend. (Different means none match names.)",
+      "When you play me, choose one of those Legends and add it to your Legend Zone while I'm on the board."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-167-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -15013,6 +17771,32 @@
     ]
   },
   {
+    "name": "Ntofo Strikes",
+    "type": "spell",
+    "supertype": "signature",
+    "domains": ["body", "calm"],
+    "energyCost": 2,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-148.webp",
+    "tags": ["K'Sante"],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "Give a friendly unit [Shield 2] this turn, then deal damage equal to its [Shield] to an enemy unit. (A unit with Shield has a +1 :rb_might: for each instance of Shield while it's a defender.)"
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-148-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Oasis Raider",
     "type": "unit",
     "supertype": null,
@@ -15135,6 +17919,32 @@
     ]
   },
   {
+    "name": "One-Two Punch",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-121.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "[Buff] a friendly unit and [Stun] an enemy unit. (Give the friendly unit a +1 :rb_might: buff if it doesn't have one. The enemy unit doesn't deal combat damage this turn.)"
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-121-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Onslaught",
     "type": "spell",
     "supertype": null,
@@ -15221,9 +18031,121 @@
         "signature": false
       },
       {
+        "riftbound_id": "rad-r06a",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
         "riftbound_id": "ven-r06",
         "set": "VEN",
         "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Orianna - Exquisite",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["calm"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-042.webp",
+    "tags": ["Orianna", "Piltover"],
+    "rulesText": [
+      "[Shield] (+1 :rb_might: while I'm a defender.)",
+      "I don't deal combat damage unless there's a friendly gear here."
+    ],
+    "printedKeywords": [{ "name": "Shield" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-042-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-042a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Orianna - Lady of Clockwork",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["calm", "mind"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-145.webp",
+    "tags": ["Orianna"],
+    "rulesText": [
+      "At the start of your Main Phase, you may pay :rb_energy_1: to choose a friendly gear.",
+      "It becomes a unit gear with Might equal to its Energy cost until you choose another gear with me."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-145-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-171-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-171*-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": true
+      }
+    ]
+  },
+  {
+    "name": "Orianna - Mechanical Marvel",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["mind"],
+    "energyCost": 5,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-068.webp",
+    "tags": ["Orianna", "Piltover"],
+    "rulesText": [
+      "Once each turn, while I'm at a battlefield, you may pay :rb_energy_1: :rb_rune_rainbow: ;ess to play a gear."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-068-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-068a-167",
+        "set": "RAD",
+        "alternateArt": true,
         "overnumbered": false,
         "signature": false
       }
@@ -15385,6 +18307,31 @@
     ]
   },
   {
+    "name": "Overloaded Traveler",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-072.webp",
+    "tags": ["Bandle City", "Yordle"],
+    "rulesText": [
+      "While there's a friendly gear with [Deploy] at my battlefield, I have +1 :rb_might:."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-072-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Overt Operation",
     "type": "spell",
     "supertype": null,
@@ -15459,6 +18406,36 @@
     ]
   },
   {
+    "name": "Packed Amphitheater",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-164.webp",
+    "tags": [],
+    "rulesText": ["Champion units here have +1 :rb_might:."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-164-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-184-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Pakaa Cub",
     "type": "unit",
     "supertype": null,
@@ -15509,6 +18486,58 @@
       {
         "riftbound_id": "ven-033-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Parallel Convergence",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 2,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-051.webp",
+    "tags": [],
+    "rulesText": [
+      "As an additional cost to play this, return a friendly unit to its owner's hand.",
+      "Deal 5 to a unit at a battlefield."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-051-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Party Crasher",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 9,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 6,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-122.webp",
+    "tags": [],
+    "rulesText": [
+      "I cost :rb_energy_1: less for each exhausted unit you control.",
+      "[Tank] (I must be assigned combat damage first.)"
+    ],
+    "printedKeywords": [{ "name": "Tank" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-122-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -15791,6 +18820,33 @@
     ]
   },
   {
+    "name": "Pillaged Armory",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-073.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you play this or when you conquer here,",
+      "[Buff] a friendly unit. (Give it a +1:rb_might: buff if it doesn't have one.)"
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-073-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Piltovan Forge",
     "type": "battlefield",
     "supertype": null,
@@ -15809,6 +18865,31 @@
       {
         "riftbound_id": "ven-161-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Piltovan Guidebot",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-057.webp",
+    "tags": ["Piltover", "Mech"],
+    "rulesText": [
+      "When you play a card, you may have my base Might become equal to that card's Energy cost this turn."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-057-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -15880,6 +18961,29 @@
       {
         "riftbound_id": "ogn-136-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Pitiless Stalker",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-104.webp",
+    "tags": ["Shadow Isles", "Cat"],
+    "rulesText": [":rb_exhaust:: [Stun] an enemy unit. (It doesn't deal combat damage this turn.)"],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-104-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -16155,6 +19259,33 @@
     ]
   },
   {
+    "name": "Portable Portal",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-087.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you play this, you may pay :rb_rune_body: to ready a unit here.",
+      "Friendly units here have [Ganking]. (They can move from battlefield to battlefield.)"
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-087-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Portal Rescue",
     "type": "spell",
     "supertype": null,
@@ -16348,6 +19479,32 @@
     ]
   },
   {
+    "name": "Primordial Roar",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 4,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-082.webp",
+    "tags": [],
+    "rulesText": [
+      "[Show Off] a unit (As you play this, you may reveal a unit from your hand or pick a friendly unit.)",
+      "If you showed off a unit, deal damage equal to that unit's Might to a unit."
+    ],
+    "printedKeywords": [{ "name": "Show Off" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-082-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Prize of Progress",
     "type": "unit",
     "supertype": null,
@@ -16496,6 +19653,33 @@
       {
         "riftbound_id": "ven-162-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Protector's Shield",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 2,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-123.webp",
+    "tags": ["Equipment"],
+    "rulesText": [
+      "[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)",
+      "[Equip] :rb_energy_1: (:rb_energy_1:: Attach this to a unit you control.)",
+      "[Tank] (I must be assigned combat damage first.)"
+    ],
+    "printedKeywords": [{ "name": "Quick-Draw" }, { "name": "Equip" }, { "name": "Tank" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-123-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -16841,6 +20025,56 @@
     ]
   },
   {
+    "name": "Rakelstake",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-165.webp",
+    "tags": [],
+    "rulesText": [
+      "For each player, the first time they play a unit or gear here each turn, they [Predict]. (They look at the top card of their Main Deck. They may recycle it.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-165-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Rally for War",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-007.webp",
+    "tags": [],
+    "rulesText": [
+      "Choose an occupied enemy battlefield. Play three 1 :rb_might: Recruit unit tokens there."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-007-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Rally the Troops",
     "type": "spell",
     "supertype": null,
@@ -16887,6 +20121,29 @@
       {
         "riftbound_id": "ven-083-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Raucous Anthem",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 7,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-134.webp",
+    "tags": [],
+    "rulesText": ["Ready your units and give them +3 :rb_might: this turn."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-134-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -16997,6 +20254,56 @@
     ]
   },
   {
+    "name": "Raving Witness",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-074.webp",
+    "tags": ["Freljord"],
+    "rulesText": [
+      "When I move, reveal the top card of your Main Deck. If it's [Mighty], draw it. Otherwise, recycle it. (A unit is Mighty while it has 5+ :rb_might:."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-074-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Realm of Death",
+    "type": "spell",
+    "supertype": "signature",
+    "domains": ["fury", "order"],
+    "energyCost": 2,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-144.webp",
+    "tags": ["Mordekaiser"],
+    "rulesText": [
+      "Give an enemy unit -2 :rb_might: this turn and a friendly unit +2 :rb_might: this turn. They deal damage equal to their Mights to each other."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-144-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Reaver's Row",
     "type": "battlefield",
     "supertype": null,
@@ -17065,6 +20372,34 @@
       {
         "riftbound_id": "ven-152-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Reckless Innovator",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-105.webp",
+    "tags": ["Piltover"],
+    "rulesText": [
+      "[Accelerate] (You may pay :rb_energy_1: :rb_rune_chaos: as an additional cost to have me enter ready.)",
+      "When I become exhausted choose one –",
+      "• Play a Gold gear token exhausted. (It has \"[Reaction] Kill this, :rb_exhaust:: [Add] :rb_rune_rainbow:\")",
+      "• Pay :rb_rune_chaos: to draw 1."
+    ],
+    "printedKeywords": [{ "name": "Accelerate" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-105-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -17413,6 +20748,31 @@
       {
         "riftbound_id": "ven-121-166",
         "set": "VEN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Remember the Fallen",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 8,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-135.webp",
+    "tags": [],
+    "rulesText": [
+      "Play up to 3 units and/or gear from your trash, each with Energy cost no more than :rb_energy_3: and Power cost no more than :rb_rune_rainbow:, ignoring their costs."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-135-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -17859,6 +21219,58 @@
     ]
   },
   {
+    "name": "Resource Extractor",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-052.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "At the end of your turn, if you control this battlefield, play a Gold gear token exhausted. (It has \"[Reaction] Kill this, :rb_exhaust:: [Add] :rb_rune_rainbow:.\")"
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-052-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Resplendent Rostrum",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 8,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-046.webp",
+    "tags": [],
+    "rulesText": [
+      ":rb_exhaust:: Draw 1 and channel 1 rune exhausted.",
+      "When this becomes exhausted, give a friendly unit +3 :rb_might: this turn."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-046-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Retreat",
     "type": "spell",
     "supertype": null,
@@ -18092,6 +21504,32 @@
     ]
   },
   {
+    "name": "Riptide Mage",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-058.webp",
+    "tags": ["Bilgewater"],
+    "rulesText": [
+      "[Accelerate] (You may pay as an additional cost to have me enter ready.)",
+      "When you play me, give an enemy unit -3 :rb_might: this turn."
+    ],
+    "printedKeywords": [{ "name": "Accelerate" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-058-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Riptide Rex",
     "type": "unit",
     "supertype": null,
@@ -18147,6 +21585,74 @@
     ]
   },
   {
+    "name": "Riven - Broken Blade",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["calm"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-043.webp",
+    "tags": ["Riven", "Noxus"],
+    "rulesText": [
+      "When I become exhausted, choose one that hasn't been chosen this turn –",
+      "• [Buff] me. (Give me a +1 :rb_might: buff if i don't have one.)",
+      "• Spend my buff to [Stun] an enemy unit. (It doesn't deal combat damage this turn.)",
+      "• Spend my buff to ready me."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-043-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-043a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Riven - Deserter",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["chaos"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-114.webp",
+    "tags": ["Riven", "Noxus"],
+    "rulesText": [
+      "When another friendly unit becomes exhausted, give me +1 :rb_might: this turn.",
+      "Exhaust a friendly unit: Ready a unit. Use this ability only once per turn."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-114-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-114a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Riven - Shattered",
     "type": "unit",
     "supertype": "champion",
@@ -18175,6 +21681,36 @@
         "set": "VEN",
         "alternateArt": false,
         "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Riven - The Exile",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["calm", "chaos"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-149.webp",
+    "tags": ["Riven"],
+    "rulesText": ["Units you play to battlefields you control enter ready."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-149-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-173-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
         "signature": false
       }
     ]
@@ -18224,6 +21760,32 @@
       {
         "riftbound_id": "sfd-216-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Rousing Display",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 5,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-127.webp",
+    "tags": [],
+    "rulesText": [
+      "[Show Off] a card with Energy cost :rb_energy_7: or more. (As you play this, you may reveal such a card from your hand or pick a friendly one.)",
+      "Play two 1 :rb_might: Recruit unit tokens to your base. If you showed off, play four to your base instead."
+    ],
+    "printedKeywords": [{ "name": "Show Off" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-127-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -18293,6 +21855,29 @@
       {
         "riftbound_id": "sfd-105-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Ruined Monastery",
+    "type": "battlefield",
+    "supertype": null,
+    "domains": [],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-166.webp",
+    "tags": [],
+    "rulesText": ["When you conquer here, you may discard 1 and channel 1 rune exhausted."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-166-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -18445,6 +22030,33 @@
       {
         "riftbound_id": "ogn-050-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Runeblade Anvil",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-012.webp",
+    "tags": [],
+    "rulesText": [
+      "When you play this or when this leaves the board, banish the top card of your Main Deck.",
+      "Until your next Ending Phase, you may play that card. (You still pay its costs.)",
+      ":rb_energy_2: :rb_rune_fury:, :rb_exhaust:: Kill this."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-012-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -18682,6 +22294,29 @@
     ]
   },
   {
+    "name": "Sanctum Conservator",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 5,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-030.webp",
+    "tags": ["Shurima"],
+    "rulesText": ["When you play a card with Energy cost :rb_energy_7: or more, ready me."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-030-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Sandshifter",
     "type": "unit",
     "supertype": null,
@@ -18755,6 +22390,32 @@
     ]
   },
   {
+    "name": "Satchel Charge",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-096.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "Move a friendly unit, then play a Bomb gear token to a battlefield. (it has [Deploy]. When it dies, deal 2 to an enemy there and kill your other bombs there.)"
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-096-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Scorchclaw",
     "type": "unit",
     "supertype": null,
@@ -18784,6 +22445,32 @@
       {
         "riftbound_id": "unl-016-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Scorched Earth",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-006.webp",
+    "tags": [],
+    "rulesText": [
+      "[Action] (Play on your turn or in showdowns.)",
+      "Deal 5 damage split among units at a single battlefield."
+    ],
+    "printedKeywords": [{ "name": "Action" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-006-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -18832,6 +22519,31 @@
       {
         "riftbound_id": "ogn-020-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Scrutinizing Scope",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-064.webp",
+    "tags": [],
+    "rulesText": [
+      ":rb_energy_1:, :rb_exhaust:: Choose an opponent. They guess a card type. Reveal the top card of your Main Deck. If it has that type, recycle it. Otherwise, draw it. (Unit, gear and spell are types.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-064-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -19190,6 +22902,143 @@
     ]
   },
   {
+    "name": "Seraphic Wyvern",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 7,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 7,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-092.webp",
+    "tags": ["Mount Targon", "Dragon"],
+    "rulesText": [
+      "If you would channel runes, channel that many runes plus 1 exhausted rune instead."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-092-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Seraphine - Inspiring",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["mind"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-065.webp",
+    "tags": ["Seraphine", "Piltover"],
+    "rulesText": [
+      "[Disarm 2] (When I attack, give an enemy unit here -2 :rb_might: this turn.)",
+      "Once each turn, when you exhaust three or more friendly units at the same time, you may draw 1."
+    ],
+    "printedKeywords": [{ "name": "Disarm", "value": 2 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-065-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-065a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Seraphine - Not Alone",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["order"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 1,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-138.webp",
+    "tags": ["Seraphine", "Piltover"],
+    "rulesText": [
+      "When you play me or when I become exhausted, play a 1:rb_might: Recruit unit token to your base.",
+      "I have +1:rb_might: for each other exhausted unit you control."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-138-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-138a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-sp5-005",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Seraphine - Starry-Eyed Songstress",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["order", "mind"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-151.webp",
+    "tags": ["Seraphine"],
+    "rulesText": [
+      "As an additional cost to play a spell, you may exhaust me and three friendly units to reduce the cost of the spell by :rb_energy_2:."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-151-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-174-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-174*-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": true
+      }
+    ]
+  },
+  {
     "name": "Serene Ascetic",
     "type": "unit",
     "supertype": null,
@@ -19328,6 +23177,13 @@
         "set": "OGN",
         "alternateArt": true,
         "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-183-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
         "signature": false
       }
     ]
@@ -19887,6 +23743,32 @@
     ]
   },
   {
+    "name": "Shimmering Swimmer",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-014.webp",
+    "tags": ["Bilgewater"],
+    "rulesText": [
+      "You may kill a friendly unit or gear as an additional cost to play me.",
+      "When you play me, if you paid the additional cost, deal 2 to a unit."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-014-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Shipyard Skulker",
     "type": "unit",
     "supertype": null,
@@ -20193,6 +24075,58 @@
     ]
   },
   {
+    "name": "Siren of the Shallows",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 1,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-097.webp",
+    "tags": [],
+    "rulesText": [
+      "[Disarm] (When I attack, give an enemy unit here -1 :rb_might: this turn.)",
+      "[Ganking] (I can move from battlefield to battlefield.)"
+    ],
+    "printedKeywords": [{ "name": "Disarm" }, { "name": "Ganking" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-097-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Siren's Song",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-098.webp",
+    "tags": [],
+    "rulesText": [
+      "[Reaction] (Play any time, even before spells and abilities resolve.)",
+      "Move an enemy unit that moved this turn."
+    ],
+    "printedKeywords": [{ "name": "Reaction" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-098-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Sivir - Ambitious",
     "type": "unit",
     "supertype": "champion",
@@ -20376,6 +24310,32 @@
     ]
   },
   {
+    "name": "Skystrike Squadron",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 5,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-075.webp",
+    "tags": ["Demacia", "Elite", "Bird"],
+    "rulesText": [
+      "You may return a friendly gear to its owner's hand as an additional cost to play me. If you do, I cost :rb_energy_2: less.",
+      "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)"
+    ],
+    "printedKeywords": [{ "name": "Deflect" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-075-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Skyward Strike",
     "type": "spell",
     "supertype": null,
@@ -20497,6 +24457,31 @@
       {
         "riftbound_id": "ogn-176-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Sneaky Zeebles",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 1,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-076.webp",
+    "tags": ["Mount Targon"],
+    "rulesText": [
+      "When I conquer, [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-076-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -20949,6 +24934,32 @@
     ]
   },
   {
+    "name": "Spirit of the Forge",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 6,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-066.webp",
+    "tags": ["Freljord", "Spirit"],
+    "rulesText": [
+      "You may return a friendly gear to its owner's hand as an additional cost to play me.",
+      "When you play me, if you paid the additional cost, ready me and give me +:rb_might: this turn equal to the Energy cost of the gear you returned."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-066-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Spirit's Refuge",
     "type": "gear",
     "supertype": null,
@@ -21239,6 +25250,32 @@
     ]
   },
   {
+    "name": "Stalwart Goatherd",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-083.webp",
+    "tags": ["Mount Targon"],
+    "rulesText": [
+      "[Shield 2] (+2 :rb_might: while I'm a defender.)",
+      "When you play me, you may kill a gear with Energy cost :rb_energy_4: or less."
+    ],
+    "printedKeywords": [{ "name": "Shield", "value": 2 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-083-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Stalwart Poro",
     "type": "unit",
     "supertype": null,
@@ -21452,6 +25489,58 @@
     ]
   },
   {
+    "name": "Staunch Survivor",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 2,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-088.webp",
+    "tags": ["Freljord"],
+    "rulesText": ["[Assault 2], [Shield 2] (+2:rb_might: while I'm an attacker or defender.)"],
+    "printedKeywords": [
+      { "name": "Assault", "value": 2 },
+      { "name": "Shield", "value": 2 }
+    ],
+    "prints": [
+      {
+        "riftbound_id": "rad-088-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Steadfast Outrider",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-128.webp",
+    "tags": ["Demacia"],
+    "rulesText": [
+      "[Tank] (I must be assigned combat damage first.)",
+      "While there are 2 or more other friendly units and/or gear at my battlefield, I have +2 :rb_might:."
+    ],
+    "printedKeywords": [{ "name": "Tank" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-128-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Stealthy Pursuer",
     "type": "unit",
     "supertype": null,
@@ -21565,6 +25654,58 @@
     ]
   },
   {
+    "name": "Stoic Ferryman",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-031.webp",
+    "tags": ["Bilgewater", "Sentinel"],
+    "rulesText": [
+      "[Shield 3] (+3 :rb_might: while I'm a defender.)",
+      "When you play me to a battlefield, you may move another unit you control here to your base."
+    ],
+    "printedKeywords": [{ "name": "Shield", "value": 3 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-031-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Storm Raptor",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 6,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 6,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-036.webp",
+    "tags": ["Freljord", "Bird"],
+    "rulesText": [
+      "[Deflect] (Opponents must pay :rb_rune_rainbow: to choose me with a spell or ability.)",
+      "When a stunned enemy unit dies here, draw 1."
+    ],
+    "printedKeywords": [{ "name": "Deflect" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-036-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Stormbringer",
     "type": "spell",
     "supertype": "signature",
@@ -21623,6 +25764,31 @@
     ]
   },
   {
+    "name": "Strigian Oracle",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-053.webp",
+    "tags": ["Freljord", "Bird"],
+    "rulesText": [
+      "When I become exhausted, [Predict]. (Look at the top card of your Main Deck. You may recycle it.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-053-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Strike Down",
     "type": "spell",
     "supertype": null,
@@ -21667,6 +25833,29 @@
       {
         "riftbound_id": "ogn-095-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Suave Negotiator",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-099.webp",
+    "tags": ["Bilgewater", "Demon"],
+    "rulesText": ["When you play me, choose an opponent. You and that player each draw 1."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-099-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -21823,6 +26012,29 @@
       {
         "riftbound_id": "ogn-252-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Supernova",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 9,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-059.webp",
+    "tags": [],
+    "rulesText": ["Deal 10 to a unit. Draw 2."],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-059-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -22399,6 +26611,35 @@
     ]
   },
   {
+    "name": "The Ball",
+    "type": "gear",
+    "supertype": "signature",
+    "domains": ["calm", "mind"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": false,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-146.webp",
+    "tags": ["Orianna"],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "[Ganking] (While this is a unit, it can move from battlefield to battlefield.)",
+      "When you play or move this, choose one:",
+      "• Draw 1.",
+      "• Deal 2 to enemy units here."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }, { "name": "Ganking" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-146-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "The Candlelit Sanctum",
     "type": "battlefield",
     "supertype": null,
@@ -22442,6 +26683,59 @@
       {
         "riftbound_id": "ogn-292-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "The Empyrean",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 8,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 8,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-060.webp",
+    "tags": ["Ionia", "Dragon"],
+    "rulesText": [
+      "[Show Off] a card. (As you play me, you may reveal a card from your hand or pick another friendly one.)",
+      "When you play me, if you showed off a card, [Predict] equal to its Power cost, then draw 2. (Look at that many cards from your Main Deck. Recycle any of them and put the rest back in any order.)"
+    ],
+    "printedKeywords": [{ "name": "Show Off" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-060-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "The Good Stuff",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-106.webp",
+    "tags": [],
+    "rulesText": [
+      "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)",
+      "When you play this, discard 1, then draw 3.",
+      "When you hold here, return this to its owner's hand."
+    ],
+    "printedKeywords": [{ "name": "Deploy" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-106-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -22594,6 +26888,32 @@
       {
         "riftbound_id": "ogn-184-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "The Waters' Wage",
+    "type": "spell",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 1,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-100.webp",
+    "tags": [],
+    "rulesText": [
+      "[Hidden] (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+      "Play a Gold gear token exhausted. If it's your turn and you played this from face down, play three ready Gold gear tokens instead. (Gold tokens have \"[Reaction] Kill this,:rb_exhaust: : [Add] :rb_rune_rainbow:.\")"
+    ],
+    "printedKeywords": [{ "name": "Hidden" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-100-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -22859,6 +27179,31 @@
     ]
   },
   {
+    "name": "Titanic Shrine",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-089.webp",
+    "tags": [],
+    "rulesText": [
+      "When you play a unit with Might greater than each other unit on the board, exhaust me to draw 1."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-089-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Tomb-Raider Barbara",
     "type": "unit",
     "supertype": null,
@@ -22981,6 +27326,31 @@
       {
         "riftbound_id": "unl-008-219",
         "set": "UNL",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Transpositionist",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["chaos"],
+    "energyCost": 6,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-115.webp",
+    "tags": ["Bilgewater"],
+    "rulesText": [
+      ":rb_rune_chaos:, :rb_exhaust:: Return a friendly unit to its owner's hand. You may play a unit with less Might than that unit had, ignoring its cost."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-115-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -23168,6 +27538,31 @@
     ]
   },
   {
+    "name": "Trifarian Captain",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["order"],
+    "energyCost": 2,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 1,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-129.webp",
+    "tags": ["Noxus", "Trifarian"],
+    "rulesText": [
+      "When you play me, look at the top 4 cards of your Main Deck. You may reveal from among them a unit or gear with Energy cost no more than :rb_energy_3: and with Power cost no more than :rb_rune_rainbow: and draw it. Recycle the rest."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-129-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Trifarian Gloryseeker",
     "type": "unit",
     "supertype": null,
@@ -23232,6 +27627,29 @@
       {
         "riftbound_id": "sfd-115-221",
         "set": "SFD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Trinket Peddler",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 3,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-054.webp",
+    "tags": ["Bandle City", "Yordle"],
+    "rulesText": ["[Disarm] (When I attack, give an enemy unit here -1 :rb_might: this turn.)"],
+    "printedKeywords": [{ "name": "Disarm" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-054-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -24979,6 +29397,32 @@
     ]
   },
   {
+    "name": "War Scout",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 3,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 2,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-008.webp",
+    "tags": ["Demacia", "Yordle"],
+    "rulesText": [
+      "[Accelerate] (You may pay :rb_energy_1: :rb_rune_fury: as an additional cost to have me enter ready.)",
+      "When you play me, give a unit +2 :rb_might: this turn."
+    ],
+    "printedKeywords": [{ "name": "Accelerate" }],
+    "prints": [
+      {
+        "riftbound_id": "rad-008-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Warmog's Armor",
     "type": "gear",
     "supertype": null,
@@ -25032,6 +29476,31 @@
     ]
   },
   {
+    "name": "Watchful Curator",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["calm"],
+    "energyCost": 3,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-037.webp",
+    "tags": ["Piltover"],
+    "rulesText": [
+      "Your gear have [Deflect]. (Opponents must pay :rb_rune_rainbow: to choose each with a spell or ability.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-037-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Watchful Sentry",
     "type": "unit",
     "supertype": null,
@@ -25048,6 +29517,33 @@
       {
         "riftbound_id": "ogn-096-298",
         "set": "OGN",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Whirling Twirligig",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["fury"],
+    "energyCost": 4,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-022.webp",
+    "tags": [],
+    "rulesText": [
+      ":rb_exhaust:: Play a Gold gear token exhausted. (It has \"[Reaction] Kill this, :rb_exhaust:: [Add] :rb_rune_rainbow:.\")",
+      "Kill a friendly gear, :rb_exhaust:: Play a 1 :rb_might: Recruit unit token.",
+      "Kill a friendly unit, :rb_exhaust:: Play a 3 :rb_might: Mech unit token."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-022-167",
+        "set": "RAD",
         "alternateArt": false,
         "overnumbered": false,
         "signature": false
@@ -25385,6 +29881,29 @@
     ]
   },
   {
+    "name": "Wrath of the Freljord",
+    "type": "unit",
+    "supertype": null,
+    "domains": ["body"],
+    "energyCost": 9,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 7,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-077.webp",
+    "tags": ["Freljord", "Spirit"],
+    "rulesText": ["I enter ready.", "[Shield 3] (+3 :rb_might: while I'm a defender.)"],
+    "printedKeywords": [{ "name": "Shield", "value": 3 }],
+    "prints": [
+      {
+        "riftbound_id": "rad-077-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Wuju Apprentice",
     "type": "unit",
     "supertype": null,
@@ -25629,6 +30148,13 @@
         "set": "OPP",
         "alternateArt": false,
         "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-181-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
         "signature": false
       },
       {
@@ -25939,6 +30465,33 @@
     ]
   },
   {
+    "name": "Zero Point Inflection",
+    "type": "gear",
+    "supertype": null,
+    "domains": ["mind"],
+    "energyCost": 9,
+    "powerCount": 2,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-069.webp",
+    "tags": [],
+    "rulesText": [
+      "When you play a card, draw 2.",
+      "When you draw 1 or more cards with 9 or more other cards in your hand, discard your hand, kill this, and choose an opponent.",
+      "They score 1 point."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-069-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
     "name": "Zhonya's Hourglass",
     "type": "gear",
     "supertype": null,
@@ -25959,6 +30512,112 @@
         "riftbound_id": "ogn-077-298",
         "set": "OGN",
         "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Ziggs - Explosive",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["chaos"],
+    "energyCost": 4,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": 4,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-112.webp",
+    "tags": ["Ziggs", "Zaun", "Yordle"],
+    "rulesText": [
+      ":rb_energy_1:,:rb_exhaust:: Play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies deal 2 to an enemy there and kill your other Bombs there.)",
+      "When I defend, you may kill a friendly gear to give me +2:rb_might: this turn."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-112-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-112a-167",
+        "set": "RAD",
+        "alternateArt": true,
+        "overnumbered": false,
+        "signature": false
+      }
+    ]
+  },
+  {
+    "name": "Ziggs - Hexplosives Expert",
+    "type": "legend",
+    "supertype": null,
+    "domains": ["fury", "chaos"],
+    "energyCost": null,
+    "powerCount": 0,
+    "powerCostVerified": true,
+    "might": null,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-141.webp",
+    "tags": ["Ziggs"],
+    "rulesText": [
+      ":rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield.",
+      "(It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)"
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-141-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-169-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": true,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-169*-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": true
+      }
+    ]
+  },
+  {
+    "name": "Ziggs - Short-Fused",
+    "type": "unit",
+    "supertype": "champion",
+    "domains": ["fury"],
+    "energyCost": 5,
+    "powerCount": 1,
+    "powerCostVerified": true,
+    "might": 5,
+    "imageUrl": "https://cdn.piltoverarchive.com/cards/RAD-023.webp",
+    "tags": ["Ziggs", "Zaun", "Yordle"],
+    "rulesText": [
+      "When you play me, play a Bomb gear token to a battlefield.",
+      "Abilities of friendly gear deal 1 Bonus damage."
+    ],
+    "printedKeywords": [],
+    "prints": [
+      {
+        "riftbound_id": "rad-023-167",
+        "set": "RAD",
+        "alternateArt": false,
+        "overnumbered": false,
+        "signature": false
+      },
+      {
+        "riftbound_id": "rad-023a-167",
+        "set": "RAD",
+        "alternateArt": true,
         "overnumbered": false,
         "signature": false
       }

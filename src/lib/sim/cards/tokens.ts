@@ -68,6 +68,7 @@ const characteristics = {
       },
     ],
   },
+  Bomb: { type: "gear", tags: ["Bomb"] },
   Brush: {
     type: "battlefield",
     tags: [],

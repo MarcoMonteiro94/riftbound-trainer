@@ -9,6 +9,7 @@ export const SET_NAMES: Readonly<Record<string, string>> = {
   SFD: "Spiritforged",
   UNL: "Unleashed",
   VEN: "Vendetta",
+  RAD: "Radiance",
   OPP: "Organized Play Promos",
   PR: "Promos",
   JDG: "Judge Promos",
