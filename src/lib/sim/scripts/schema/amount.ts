@@ -25,6 +25,7 @@ export const dynamicAmountSchema: z.ZodType<DynamicAmount> = z.lazy(() =>
     z.strictObject({ assaultOf: objectValueRefSchema }),
     z.strictObject({ countersOn: objectValueRefSchema, counter: nameSchema.optional() }),
     z.strictObject({ points: z.enum(["you", "opponent"]) }),
+    z.strictObject({ heldPointsThisTurn: z.enum(["you", "opponent"]) }),
     z.strictObject({
       tagsAmong: z.array(nameSchema).min(1),
       of: z.lazy(() => objectFilterSchema).optional(),
@@ -37,6 +38,8 @@ export const dynamicAmountSchema: z.ZodType<DynamicAmount> = z.lazy(() =>
       }),
     }),
     z.strictObject({ empowerTimesOf: objectValueRefSchema }),
+    z.strictObject({ dealtDamageThisTurn: objectValueRefSchema }),
+    z.strictObject({ countOfSeats: boundRefSchema, whose: z.enum(["you", "opponent"]).optional() }),
   ]),
 );
 

@@ -231,7 +231,7 @@ class Checker {
         return { next: scope };
       case "eachPlayer":
         this.step(scope, step.step, `${path}.step`, ctx);
-        return { next: scope };
+        return { next: with_(scope, step.bind) };
       case "repeat":
         this.reads(scope, step.times, `${path}.times`);
         this.step(scope, step.step, `${path}.step`, ctx);

@@ -9,8 +9,8 @@ import { defsOf, free, makeGame, namedIn, resolveAll } from "./helpers";
 /**
  * OPP+SFD+UNL/fury+chaos+body+order+calm+mind+colorless lote 1 (#338).
  * Jaull-Fish, Needlessly Large Yordle, Card Sharp, Hextech Anomaly and
- * Dancing Grenade ficaram de fora pelas lacunas de engine registradas na issue
- * do lote.
+ * Dancing Grenade ficaram de fora pelas lacunas de engine da issue #479 e
+ * foram adicionadas com os scripts novos.
  */
 const LOT = [
   "Ornn - Fire Below the Mountain",
@@ -33,6 +33,11 @@ const LOT = [
   "Bone Skewer",
   "Cursed Sarcophagus",
   "Diana - Scorn of the Moon",
+  "Jaull-Fish",
+  "Needlessly Large Yordle",
+  "Card Sharp",
+  "Hextech Anomaly",
+  "Dancing Grenade",
 ];
 
 describe("lot #338: registry and rules support", () => {

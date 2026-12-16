@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 390             | 390           |
-| gear        | 107   | 96              | 96            |
-| spell       | 233   | 211             | 211           |
+| unit        | 468   | 393             | 393           |
+| gear        | 107   | 97              | 97            |
+| spell       | 233   | 212             | 212           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 57              | 57            |
 | legend      | 49    | 42              | 42            |
@@ -96,6 +96,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `move`
 - `moveLooked`
 - `newChoices`
+- `playAgain`
 - `playCardFrom`
 - `playToken`
 - `predict`
@@ -243,7 +244,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Calm Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Cannon Barrage                       | spell       | Reaction                                | —                    | No     | —          |
 | Captain Farron                       | unit        | —                                       | —                    | Yes    | Pass       |
-| Card Sharp                           | unit        | —                                       | —                    | No     | —          |
+| Card Sharp                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Carnivorous Snapvine                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Carrion Dredger                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Cataclysmic Duel                     | spell       | —                                       | —                    | Yes    | Pass       |
@@ -289,7 +290,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Curtain Call                         | spell       | Repeat                                  | —                    | No     | —          |
 | Daisy!                               | unit        | —                                       | —                    | Yes    | Pass       |
 | Dame the Despoiler                   | unit        | Empower, Empowered                      | —                    | No     | —          |
-| Dancing Grenade                      | spell       | —                                       | —                    | No     | —          |
+| Dancing Grenade                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Danger Zone                          | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
 | Dangerous Duo                        | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Daring Poro                          | unit        | Assault                                 | —                    | Yes    | Pass       |
@@ -474,7 +475,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Here to Help                         | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Heroic Charge                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Hexdrinker                           | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Hextech Anomaly                      | gear        | —                                       | —                    | No     | —          |
+| Hextech Anomaly                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Hextech Disc                         | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Hextech Formula                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Hextech Gauntlets                    | gear        | Equip                                   | —                    | Yes    | Pass       |
@@ -513,7 +514,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Jae Medarda                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Jagged Cutlass                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Janna - Savior                       | unit        | Reaction                                | —                    | Yes    | Pass       |
-| Jaull-Fish                           | unit        | Accelerate                              | —                    | No     | —          |
+| Jaull-Fish                           | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Jax - Grandmaster At Arms            | legend      | —                                       | —                    | Yes    | Pass       |
 | Jax - Unmatched                      | unit        | Deflect                                 | —                    | No     | —          |
 | Jax - Unrelenting                    | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
@@ -653,7 +654,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | Yes    | Pass       |
 | Navori Fighting Pit                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Navori Scout                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
-| Needlessly Large Yordle              | unit        | Shield 5, Tank                          | —                    | No     | —          |
+| Needlessly Large Yordle              | unit        | Shield 5, Tank                          | —                    | Yes    | Pass       |
 | Nidalee - Cat Form                   | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Nilah - Joyful Ascetic               | unit        | Accelerate, Ganking                     | —                    | Yes    | Pass       |
 | Nocturne - Horrifying                | unit        | Ganking                                 | —                    | Yes    | Pass       |

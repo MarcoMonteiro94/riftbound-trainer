@@ -260,6 +260,10 @@ export interface TurnCounters {
   readonly unitDied: Readonly<Record<Seat, number>>;
   readonly hidden: Readonly<Record<Seat, number>>;
   readonly drawn: Readonly<Record<Seat, number>>;
+  /** Points each seat scored from Holding this turn (471.2, 473.1). */
+  readonly heldPoints: Readonly<Record<Seat, number>>;
+  /** How many times each source object has dealt damage this turn. */
+  readonly damageDealtBySource: Readonly<Record<string, number>>;
   /** Raw count per event kind and seat, for `firstTime`/`nth` on any event. */
   readonly events: Readonly<Record<string, Readonly<Record<Seat, number>>>>;
 }

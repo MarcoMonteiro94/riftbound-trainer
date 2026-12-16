@@ -56,6 +56,7 @@ function carriedFrame(
   known: Readonly<Record<string, BoundValue>>,
   program: Step,
   eventBattlefield?: CardInstanceId,
+  sourceType?: "spell" | "ability",
 ): ExecutorFrame {
   const modes = modeStepOf(program)?.modes.map((_, i) => i) ?? [];
   const own = new Set(targetSpecsOf(program, modes).map((spec) => spec.bind));
@@ -67,6 +68,7 @@ function carriedFrame(
   }
   return {
     source,
+    ...(sourceType === undefined ? {} : { sourceType }),
     controller,
     bindings,
     targets: {},
@@ -87,6 +89,8 @@ export interface CarriedTrigger {
   readonly bindings: Readonly<Record<string, BoundValue>>;
   /** The battlefield the creating effect's triggering event names, if any. */
   readonly eventBattlefield?: CardInstanceId;
+  /** Whether the carried steps are a spell's or an ability's, when that matters. */
+  readonly sourceType?: "spell" | "ability";
 }
 
 /**
@@ -113,6 +117,7 @@ export function pushCarriedTrigger(draft: Draft<GameState>, trigger: CarriedTrig
       trigger.bindings,
       trigger.step,
       trigger.eventBattlefield,
+      trigger.sourceType,
     ),
   });
 }

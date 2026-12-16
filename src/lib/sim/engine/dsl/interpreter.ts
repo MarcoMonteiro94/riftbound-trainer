@@ -301,6 +301,7 @@ type Cursor =
       index: number;
       actorBefore?: Seat;
       any: boolean;
+      did: Seat[];
     };
 
 /** The node a decision was asked for, and why. */
@@ -386,6 +387,7 @@ const runSchema = z.object({
         index: z.number().int().nonnegative(),
         actorBefore: z.enum(["p1", "p2"]).optional(),
         any: z.boolean(),
+        did: z.array(z.enum(["p1", "p2"])),
       }),
     ]),
   ),
@@ -745,6 +747,7 @@ function execute(
         index: 0,
         ...(run.frame.actor === undefined ? {} : { actorBefore: run.frame.actor }),
         any: false,
+        did: [],
       });
       return true;
     }
@@ -812,11 +815,21 @@ function drive(draft: Draft<GameState>, run: ExecutorRun, ctx: ExecutorContext):
         break;
       case "each": {
         // The `did` of the iteration that just ended, before the next one runs.
-        if (top.index > 0) top.any = top.any || run.did;
+        if (top.index > 0) {
+          top.any = top.any || run.did;
+          const doneSeat = top.seats[top.index - 1];
+          if (run.did && doneSeat !== undefined && !top.did.includes(doneSeat)) {
+            top.did.push(doneSeat);
+          }
+        }
         if (top.index >= top.seats.length) {
           if (top.actorBefore === undefined) delete run.frame.actor;
           else run.frame.actor = top.actorBefore;
           run.did = top.any;
+          const bind = (stepAt(run, top.path) as EachPlayerStep).bind;
+          if (bind !== undefined) {
+            run.frame.bindings[bind] = [...top.did] as unknown as CardInstanceId[];
+          }
           run.stack.pop();
         } else {
           run.frame.actor = top.seats[top.index]!;

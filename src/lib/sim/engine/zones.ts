@@ -509,6 +509,13 @@ export function moveCard(
         if (record.sourceId === id) activated[i] = { ...record, sourceId: follow };
       });
     }
+    if (follow !== null) {
+      const damage = draft.turnCounters.damageDealtBySource as Record<string, number>;
+      if (Object.hasOwn(damage, id)) {
+        damage[follow] = (damage[follow] ?? 0) + damage[id]!;
+        delete damage[id];
+      }
+    }
   } else {
     instance.controller = controller;
   }

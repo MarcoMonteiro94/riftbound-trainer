@@ -44,9 +44,9 @@ export function gainPoints(
   source: PointSource,
 ): GameEvent[] {
   assertAmount("gainPoints", amount);
-  void source;
   if (amount === 0) return [];
   draft.players[seat].points += amount;
+  if (source === "hold") draft.turnCounters.heldPoints[seat] += amount;
   return [{ kind: "pointsGained", seat, amount }];
 }
 

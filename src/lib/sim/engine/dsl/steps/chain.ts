@@ -33,6 +33,7 @@ import type {
   ChainItemId,
   DecisionValue,
   GameState,
+  Seat,
 } from "../../types";
 import { moveCard, type ZoneRef } from "../../zones";
 import type { BoundRef } from "../amount";
@@ -40,6 +41,9 @@ import type { CostExpr } from "../cost";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import { isFreeCost } from "../interpreter";
 import { markModeChosen, modeRequest, modeStepOf } from "../modes";
+import { seatOfPlayer } from "../evaluate";
+import { pushCarriedTrigger } from "../reflexive";
+import type { PlayerExpr } from "../condition";
 import {
   effectOfItem,
   recordNewTargets,
@@ -67,6 +71,17 @@ export interface CounterStep {
   readonly unlessPays?: CostExpr;
 }
 
+/**
+ * "Its controller may play this spell again for [cost]": the chosen player may
+ * pay `cost` to put a new Chain item for this spell's effect on the chain,
+ * controlled by them (with its targets chosen again when it is finalized).
+ */
+export interface PlayAgainStep {
+  readonly kind: "playAgain";
+  readonly player?: PlayerExpr;
+  readonly cost?: CostExpr;
+}
+
 /** 751: "Choose new targets for [a spell or ability on the chain]", by its controller. */
 export interface NewChoicesStep {
   readonly kind: "newChoices";
@@ -86,6 +101,7 @@ export interface RemakeChoicesStep {
 declare module "../step" {
   interface StepKinds {
     counter: CounterStep;
+    playAgain: PlayAgainStep;
     newChoices: NewChoicesStep;
     remakeChoices: RemakeChoicesStep;
   }
@@ -474,8 +490,71 @@ const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
   },
 };
 
+function envAs(env: StepEnv, seat: Seat): StepEnv {
+  return {
+    ...env,
+    frame: { ...env.frame, controller: seat },
+    evalCtx: { ...env.evalCtx, controller: seat },
+  };
+}
+
+const playAgainHandler: StepHandler<PlayAgainStep> = {
+  run(draft, step, env): StepOutcome {
+    const state = draft as GameState;
+    const seat = seatOfPlayer(state, env.evalCtx, step.player ?? "you", env.ctx.events);
+    const cost = step.cost ?? {};
+    if (!isFreeCost(cost) && !env.ctx.rules.costPayer.canPay(state, cost, seat, envAs(env, seat))) {
+      return { did: false };
+    }
+    const energy = cost.energy ?? 0;
+    const power = [...(cost.power ?? [])];
+    const pays =
+      energy > 0 || power.length > 0
+        ? {
+            cost: { energy, power },
+            domains: sourceDomains(state, env),
+            use: { kind: "other" as const },
+          }
+        : undefined;
+    return {
+      ask: { kind: "yesNo", yesViable: true, ...(pays === undefined ? {} : { pays }) },
+      seat,
+      memo: seat as unknown as DecisionValue,
+    };
+  },
+  resume(draft, step, answer, env, memo): StepOutcome {
+    if (answer !== true) return { did: false };
+    const actor = memo as Seat;
+    const source = env.frame.source;
+    if (source === null) return { did: false };
+    const state = draft as GameState;
+    if (!Object.hasOwn(state.cards, source)) return { did: false };
+    const defId = state.cards[source]!.defId;
+    const def = Object.hasOwn(env.ctx.defs, defId) ? env.ctx.defs[defId] : undefined;
+    if (def?.effect === undefined) return { did: false };
+    const cost = step.cost ?? {};
+    if (!isFreeCost(cost)) {
+      env.ctx.rules.costPayer.pay(draft, cost, actor, envAs(env, actor));
+    }
+    pushCarriedTrigger(draft, {
+      controller: actor,
+      source,
+      defId,
+      step: def.effect,
+      may: false,
+      bindings: {},
+      sourceType: "spell",
+      ...(env.frame.eventBattlefield === undefined
+        ? {}
+        : { eventBattlefield: env.frame.eventBattlefield }),
+    });
+    return { did: true };
+  },
+};
+
 export const CHAIN_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   counter: counterHandler as StepHandler,
+  playAgain: playAgainHandler as StepHandler,
   newChoices: newChoicesHandler as StepHandler,
   remakeChoices: remakeChoicesHandler as StepHandler,
 });
