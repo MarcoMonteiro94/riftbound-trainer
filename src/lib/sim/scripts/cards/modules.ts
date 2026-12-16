@@ -647,6 +647,15 @@ import { FIORA_GRAND_DUELIST } from "./fiora-grand-duelist";
 import { BACK_OFF } from "./back-off";
 import { KENNEN_HEART_OF_THE_TEMPEST } from "./kennen-heart-of-the-tempest";
 import { DECREE_OF_FOCUS } from "./decree-of-focus";
+import { ALPHA_STRIKE } from "./alpha-strike";
+import { DEATHGRIP } from "./deathgrip";
+import { CHALLENGE } from "./challenge";
+import { CAITLYN_PATROLLING } from "./caitlyn-patrolling";
+import { RIPOSTE } from "./riposte";
+import { STORMBRINGER } from "./stormbringer";
+import { GET_EXCITED } from "./get-excited";
+import { DR_MUNDO_EXPERT } from "./dr-mundo-expert";
+import { STARE_DOWN } from "./stare-down";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1290,4 +1299,13 @@ export const CARD_SCRIPT_MODULES = [
   BACK_OFF,
   KENNEN_HEART_OF_THE_TEMPEST,
   DECREE_OF_FOCUS,
+  ALPHA_STRIKE,
+  DEATHGRIP,
+  CHALLENGE,
+  CAITLYN_PATROLLING,
+  RIPOSTE,
+  STORMBRINGER,
+  GET_EXCITED,
+  DR_MUNDO_EXPERT,
+  STARE_DOWN,
 ];

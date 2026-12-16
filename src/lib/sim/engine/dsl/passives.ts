@@ -54,7 +54,7 @@ import { attachedAbilities } from "./equipment";
 import type { Ability, AbilityZone, PassiveAbility } from "./ability";
 import { dependentKeywordAbilities } from "./dependent-keywords";
 import type { EffectSpec } from "./effect";
-import { evaluateCondition, objectsMatching, type EvalContext } from "./evaluate";
+import { evaluateCondition, objectsMatching, resolveEffectOp, type EvalContext } from "./evaluate";
 import { delayedEvalContext } from "./delayed";
 import { buffProvider } from "./steps/status";
 
@@ -394,13 +394,14 @@ function derivePassives(
             }
             continue;
           }
+          const op = resolveEffectOp(state, spec.op, ctx);
           effects.push({
             id: `passive:${id}:${pad(index)}:${pad(effectIndex)}:${target}`,
             timestamp: timestampOf(id),
             sourceId: id,
             target,
-            layer: layerOf(spec.op),
-            op: spec.op,
+            layer: layerOf(op),
+            op,
             duration: "whileActive",
           });
         }
@@ -460,14 +461,15 @@ export const delayedEffects: EffectProvider = (state, defs) => {
     const ctx = delayedEvalContext(instance, defs, { effectProviders: [buffProvider] });
     if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
     ability.effects.forEach((spec, index) => {
+      const op = resolveEffectOp(state, spec.op, ctx);
       for (const target of delayedTargetsOf(state, instance, spec, ctx)) {
         effects.push({
           id: `delayed:${instance.id}:${pad(index)}:${target}`,
           timestamp: instance.timestamp,
           sourceId: instance.sourceId,
           target,
-          layer: layerOf(spec.op),
-          op: spec.op,
+          layer: layerOf(op),
+          op,
           duration: "whileActive",
           ...(instance.once && instance.onceFilter !== undefined
             ? { onlyCards: instance.onceFilter }

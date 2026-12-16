@@ -12,15 +12,17 @@ import type { FilterLocation, ObjectFilter } from "./filter";
 import type { KeywordId, KeywordInstance } from "./keyword";
 
 export type EffectOp =
-  /** Layer 2 (479.2): the Base Might becomes `value`. */
-  | { readonly kind: "setBaseMight"; readonly value: number }
+  /** Layer 2 (479.2): the Base Might becomes `value` (fixed or a dynamic amount read now). */
+  | { readonly kind: "setBaseMight"; readonly value: FixedAmount }
   /**
    * Layer 4 (479.4). `min`/`max` limit the result ("+3, max 5"): the amount
-   * shrinks so the Might ends at the limit, never past 0 (479.4.c).
+   * shrinks so the Might ends at the limit, never past 0 (479.4.c). The amount
+   * may be a dynamic expression read when the effect is created (spell) or on
+   * every read (passive).
    */
   | {
       readonly kind: "modifyMight";
-      readonly amount: number;
+      readonly amount: FixedAmount;
       readonly min?: number;
       readonly max?: number;
     }
@@ -190,6 +192,20 @@ export type EffectOp =
   | { readonly kind: "replaceTrash" }
   /** Increase the points needed to win the game by `amount` (194–196). */
   | { readonly kind: "victoryScore"; readonly amount: number };
+
+/**
+ * An `EffectOp` with its Might expressions already resolved to numbers: what a
+ * stored or derived `ContinuousEffect` holds.
+ */
+export type ResolvedEffectOp =
+  | Exclude<EffectOp, { readonly kind: "setBaseMight" } | { readonly kind: "modifyMight" }>
+  | { readonly kind: "setBaseMight"; readonly value: number }
+  | {
+      readonly kind: "modifyMight";
+      readonly amount: number;
+      readonly min?: number;
+      readonly max?: number;
+    };
 
 /** The actions a `restriction` op can prohibit (see `EffectOp`). */
 export const RESTRICTION_ACTIONS = [

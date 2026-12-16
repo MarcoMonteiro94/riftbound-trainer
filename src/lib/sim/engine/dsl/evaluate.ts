@@ -16,7 +16,7 @@
 
 import { costOfCard } from "../card-cost";
 import { InternalEngineError } from "../errors";
-import { hasKeyword } from "../keywords";
+import { hasKeyword, keywordValue } from "../keywords";
 import { allEffects, mightForReference } from "../layers";
 import { locationOf } from "../query";
 import { HIDDEN_DEF_ID } from "../projection";
@@ -38,8 +38,18 @@ import {
   type Seat,
 } from "../types";
 import { locateCard, playOriginOf, type CardLocation } from "../zones";
-import type { Amount, BoundRef, NumberComparison } from "./amount";
+import type {
+  Amount,
+  AttributeExpr,
+  AttributeOperand,
+  BoundComparison,
+  BoundRef,
+  FixedAmount,
+  NumberComparison,
+  ObjectValueRef,
+} from "./amount";
 import type { ChooserExpr, Condition, PlayerExpr, SeatOrder, Whose } from "./condition";
+import type { EffectOp, ResolvedEffectOp } from "./effect-ops";
 import type { ChosenByFilter, FilterZone, ObjectFilter } from "./filter";
 
 /** What a step bound with `bind: name`: a set of objects, a number, a Seat or a chosen option. */
@@ -76,6 +86,14 @@ export interface EvalContext {
   readonly playedTo?: "base" | "battlefield";
   /** The printed additional costs the play paid (`paidAdditional`, 356.2). */
   readonly paidAdditional?: readonly string[];
+  /** 468: the excess damage the triggering event (or combat) assigned, if any. */
+  readonly excessDamage?: number;
+  /**
+   * 359.3: dynamic values snapshotted when this effect began resolving, keyed
+   * by the expression and the bound values it read. A pass through them
+   * (`snapshotAmounts`) fixes the values for every step of the effect.
+   */
+  readonly snapshots?: Readonly<Record<string, number>>;
   /**
    * The source's Location when it triggered or left the board: `here` falls
    * back to it when the source is no longer on the board (Deathknell, 383.2.c.3).
@@ -113,6 +131,151 @@ function boundObjects(ctx: EvalContext, ref: BoundRef): readonly CardInstanceId[
     throw new InternalEngineError(`"${ref.bound}" is not a set of objects`);
   }
   return value;
+}
+
+/** The first object a value reference names (`self` or the first bound object); null when none. */
+function refObjectId(ctx: EvalContext, ref: ObjectValueRef): CardInstanceId | null {
+  if (ref === "self") return ctx.source;
+  const value = bound(ctx, ref);
+  if (typeof value === "number" || typeof value === "string") {
+    throw new InternalEngineError(`"${ref.bound}" is not a set of objects`);
+  }
+  return value[0] ?? null;
+}
+
+/** A stable JSON string for an AST value, so snapshot keys never depend on key insertion order. */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? "null";
+  }
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort();
+  return `{${keys
+    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+    .join(",")}}`;
+}
+
+/** Every `{ bound: name }` an expression reads. */
+function boundNamesOf(value: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    for (const item of value) boundNamesOf(item, out);
+    return out;
+  }
+  if (typeof value !== "object" || value === null) return out;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "bound" && typeof child === "string") out.add(child);
+    else boundNamesOf(child, out);
+  }
+  return out;
+}
+
+/**
+ * The key of a dynamic value in `EvalContext.snapshots`: the expression, the
+ * source and controller it is read for, and the bound values it reads.
+ */
+export function snapshotKey(expression: unknown, ctx: EvalContext): string {
+  const refs = [...boundNamesOf(expression)]
+    .sort()
+    .map((name) => [name, Object.hasOwn(ctx.bindings, name) ? ctx.bindings[name] : null]);
+  return stableStringify({
+    expression,
+    source: ctx.source,
+    controller: ctx.controller,
+    refs,
+  });
+}
+
+const AMOUNT_MARKERS = [
+  "countOf",
+  "highestMightOf",
+  "playedThisTurn",
+  "mightOf",
+  "costOf",
+  "damageOn",
+  "assaultOf",
+  "countersOn",
+  "points",
+  "tagsAmong",
+  "excessDamage",
+] as const;
+
+/** The amount expression an object attribute read stands for. */
+function attributeAmount(expr: AttributeExpr): FixedAmount {
+  switch (expr.attribute) {
+    case "might":
+      return { mightOf: expr.of };
+    case "cost":
+      return { costOf: expr.of };
+    case "damage":
+      return { damageOn: expr.of };
+    case "assault":
+      return { assaultOf: expr.of };
+    case "counters":
+      return {
+        countersOn: expr.of,
+        ...(expr.counter === undefined ? {} : { counter: expr.counter }),
+      };
+  }
+}
+
+/** Collect the dynamic amounts of a program (including synthetic bound comparisons). */
+function collectSnapshotExpressions(value: unknown, out: unknown[], seen: Set<unknown>): void {
+  if (Array.isArray(value)) {
+    for (const item of value) collectSnapshotExpressions(item, out, seen);
+    return;
+  }
+  if (typeof value !== "object" || value === null || seen.has(value)) return;
+  seen.add(value);
+  const record = value as Record<string, unknown>;
+  if (AMOUNT_MARKERS.some((key) => Object.hasOwn(record, key))) out.push(value);
+  const mightVsBound = record.mightVsBound as BoundComparison | undefined;
+  if (mightVsBound !== undefined && typeof mightVsBound === "object") {
+    out.push({ mightOf: mightVsBound.bound });
+  }
+  const costVsBound = record.costVsBound as BoundComparison | undefined;
+  if (costVsBound !== undefined && typeof costVsBound === "object") {
+    out.push({ costOf: costVsBound.bound });
+  }
+  if (record.kind === "attributeCompare") {
+    for (const side of [record.left, record.right]) {
+      if (typeof side === "object" && side !== null)
+        out.push(attributeAmount(side as AttributeExpr));
+    }
+  }
+  for (const child of Object.values(record)) collectSnapshotExpressions(child, out, seen);
+}
+
+/**
+ * 359.3: read every dynamic value of `program` that only needs what is already
+ * bound now, so the effect keeps those values for all its steps. Values that
+ * read a binding made during resolution (a discard, a sacrifice) are read when
+ * the step that uses them runs instead.
+ */
+export function snapshotAmounts(
+  state: GameState,
+  program: unknown,
+  ctx: EvalContext,
+): Record<string, number> {
+  const expressions: unknown[] = [];
+  collectSnapshotExpressions(program, expressions, new Set());
+  const snapshots: Record<string, number> = {};
+  const bare: EvalContext = { ...ctx, snapshots: undefined };
+  for (const expression of expressions) {
+    const names = [...boundNamesOf(expression)];
+    if (!names.every((name) => Object.hasOwn(ctx.bindings, name))) continue;
+    const key = snapshotKey(expression, ctx);
+    if (Object.hasOwn(snapshots, key)) continue;
+    try {
+      const value = evaluateAmount(state, expression as Amount, bare);
+      if (Number.isFinite(value)) snapshots[key] = value;
+    } catch (error) {
+      if (!(error instanceof InternalEngineError)) throw error;
+    }
+  }
+  return snapshots;
 }
 
 export function compare(value: number, comparison: NumberComparison): boolean {
@@ -314,8 +477,10 @@ function abilityMatches(
     filter.tags !== undefined ||
     filter.keyword !== undefined ||
     filter.might !== undefined ||
+    filter.mightVsBound !== undefined ||
     filter.mighty !== undefined ||
     filter.cost !== undefined ||
+    filter.costVsBound !== undefined ||
     filter.powerCost !== undefined ||
     filter.exhausted !== undefined ||
     filter.empowered !== undefined ||
@@ -616,14 +781,23 @@ export function matchesFilter(
     return false;
   }
 
-  if (filter.might !== undefined || filter.mighty !== undefined) {
+  if (
+    filter.might !== undefined ||
+    filter.mightVsBound !== undefined ||
+    filter.mighty !== undefined
+  ) {
     if (def.type !== "unit") return false;
     const might = mightOf(state, ctx, objectId, def, where);
     if (filter.might !== undefined && !compare(might, filter.might)) return false;
+    if (filter.mightVsBound !== undefined) {
+      const boundMight = evaluateAmount(state, { mightOf: filter.mightVsBound.bound }, ctx);
+      if (!compare(might, { op: filter.mightVsBound.op, value: boundMight })) return false;
+    }
     if (filter.mighty !== undefined && might >= MIGHTY_THRESHOLD !== filter.mighty) return false;
   }
   if (
     filter.cost !== undefined ||
+    filter.costVsBound !== undefined ||
     filter.powerCost !== undefined ||
     filter.costAtMostBound !== undefined ||
     filter.powerCostAtMostBound !== undefined ||
@@ -633,6 +807,10 @@ export function matchesFilter(
     if (filter.cost !== undefined && !compare(cost.energy, filter.cost)) return false;
     if (filter.powerCost !== undefined && !compare(cost.power.length, filter.powerCost)) {
       return false;
+    }
+    if (filter.costVsBound !== undefined) {
+      const boundEnergy = evaluateAmount(state, { costOf: filter.costVsBound.bound }, ctx);
+      if (!compare(cost.energy, { op: filter.costVsBound.op, value: boundEnergy })) return false;
     }
     if (filter.costAtMostBound !== undefined) {
       const limit = boundCost(state, ctx, filter.costAtMostBound, "energy");
@@ -904,6 +1082,16 @@ export function evaluateCondition(
       const value = bound(ctx, condition);
       return !Array.isArray(value) && value === condition.value;
     }
+    case "attributeCompare": {
+      const value = (operand: AttributeOperand): number =>
+        typeof operand === "number"
+          ? operand
+          : evaluateAmount(state, attributeAmount(operand), ctx);
+      return compare(value(condition.left), {
+        op: condition.op,
+        value: value(condition.right),
+      });
+    }
     case "bound":
     case "dealtLethal": {
       // `dealtLethal` is a binding of the units a Deal dealt lethal damage to (#148).
@@ -1009,6 +1197,10 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
   if (typeof amount === "number") return amount;
   if (amount === "any") return Number.POSITIVE_INFINITY;
   if ("upTo" in amount) return amount.upTo;
+  if (ctx.snapshots !== undefined) {
+    const key = snapshotKey(amount, ctx);
+    if (Object.hasOwn(ctx.snapshots, key)) return ctx.snapshots[key]!;
+  }
   if ("countOf" in amount) return objectsMatching(state, amount.countOf, ctx).length;
   if ("highestMightOf" in amount) {
     let highest = 0;
@@ -1026,9 +1218,95 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
     const seat = amount.playedThisTurn === "you" ? ctx.controller : opponentOf(ctx.controller);
     return state.finalizedThisTurn[seat].length;
   }
+  if ("mightOf" in amount) {
+    const id = refObjectId(ctx, amount.mightOf);
+    return id === null ? 0 : mightOfObject(state, ctx, id);
+  }
+  if ("costOf" in amount) {
+    const id = refObjectId(ctx, amount.costOf);
+    if (id === null) return 0;
+    const cost = costOfCard(id, state, ctx.defs);
+    return amount.part === "power" ? cost.power.length : cost.energy;
+  }
+  if ("damageOn" in amount) {
+    const id = refObjectId(ctx, amount.damageOn);
+    return id === null ? 0 : (state.cards[id]?.damage ?? 0);
+  }
+  if ("assaultOf" in amount) {
+    const id = refObjectId(ctx, amount.assaultOf);
+    if (id === null || !Object.hasOwn(state.cards, id)) return 0;
+    return keywordValue(state, ctx.defs, id, "assault", ctx.rules.effectProviders);
+  }
+  if ("countersOn" in amount) {
+    const id = refObjectId(ctx, amount.countersOn);
+    if (id === null) return 0;
+    const counters = state.cards[id]?.counters ?? {};
+    if (amount.counter !== undefined) return counters[amount.counter] ?? 0;
+    return Object.values(counters).reduce((sum, count) => sum + count, 0);
+  }
+  if ("points" in amount) {
+    const seat = amount.points === "you" ? ctx.controller : opponentOf(ctx.controller);
+    return state.players[seat].points;
+  }
+  if ("tagsAmong" in amount) {
+    const filter = amount.of ?? { type: "unit", controller: "friendly" };
+    const tags = new Set<string>();
+    for (const id of objectsMatching(state, filter, ctx)) {
+      const instance = instanceOf(state, id);
+      if (!instance) continue;
+      const def = defOf(ctx, instance);
+      for (const tag of def.tags) if (amount.tagsAmong.includes(tag)) tags.add(tag);
+    }
+    return tags.size;
+  }
+  if ("excessDamage" in amount) {
+    if (ctx.excessDamage !== undefined) return ctx.excessDamage;
+    const seat = ctx.controller;
+    const fromEvent = ctx.eventExcessDamage?.[seat];
+    if (fromEvent !== undefined) return fromEvent;
+    const ongoing =
+      ctx.eventBattlefield !== undefined && state.showdown?.battlefield === ctx.eventBattlefield
+        ? state.showdown.combat
+        : null;
+    if (ongoing !== null) return ongoing.excessDamage?.[seat] ?? 0;
+    const last =
+      ctx.eventBattlefield !== undefined && state.lastCombat?.battlefield === ctx.eventBattlefield
+        ? state.lastCombat
+        : undefined;
+    return last?.excessDamage[seat] ?? 0;
+  }
   const value = bound(ctx, amount);
   if (typeof value === "string") {
     throw new InternalEngineError(`"${amount.bound}" is a player, not an amount`);
   }
   return typeof value === "number" ? value : value.length;
+}
+
+/**
+ * Resolve a script `EffectOp` into the concrete op a `ContinuousEffect` stores:
+ * dynamic `modifyMight`/`setBaseMight` expressions are read now (the snapshot
+ * value when the effect runs inside a resolution), while printed passives keep
+ * calling this on every read so they follow the board.
+ */
+export function resolveEffectOp(
+  state: GameState,
+  op: EffectOp,
+  ctx: EvalContext,
+): ResolvedEffectOp {
+  if (op.kind === "setBaseMight") {
+    const value = typeof op.value === "number" ? op.value : evaluateAmount(state, op.value, ctx);
+    if (!Number.isInteger(value) || value < 0) {
+      throw new InternalEngineError(`setBaseMight needs a non-negative whole number, not ${value}`);
+    }
+    return { ...op, value };
+  }
+  if (op.kind === "modifyMight") {
+    const amount =
+      typeof op.amount === "number" ? op.amount : evaluateAmount(state, op.amount, ctx);
+    if (!Number.isInteger(amount)) {
+      throw new InternalEngineError(`modifyMight needs a whole number, not ${amount}`);
+    }
+    return { ...op, amount };
+  }
+  return op;
 }

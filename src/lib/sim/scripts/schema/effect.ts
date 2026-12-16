@@ -4,7 +4,7 @@ import { CARD_TYPES, RESTRICTION_ACTIONS, type EffectOp, type EffectSpec } from 
 
 import { powerSymbolSchema } from "./cost";
 import { durationSchema } from "./duration";
-import { dynamicAmountSchema } from "./amount";
+import { dynamicAmountSchema, fixedAmountSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
 import { keywordIdSchema, keywordInstanceSchema } from "./keyword";
 import { boundRefSchema } from "./primitives";
@@ -82,10 +82,10 @@ const modifyCostSchema = z
 
 export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
   z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("setBaseMight"), value: z.number().int().nonnegative() }),
+    z.strictObject({ kind: z.literal("setBaseMight"), value: fixedAmountSchema }),
     z.strictObject({
       kind: z.literal("modifyMight"),
-      amount: z.number().int(),
+      amount: z.union([z.number().int(), dynamicAmountSchema]),
       min: z.number().int().optional(),
       max: z.number().int().optional(),
     }),

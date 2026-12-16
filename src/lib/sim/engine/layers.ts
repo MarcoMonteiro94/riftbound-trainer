@@ -26,6 +26,7 @@ import { changeController } from "./movement";
 import { InternalEngineError } from "./errors";
 import { untilYourNextTurnEnd } from "./extra-turns";
 import { readable } from "./readable";
+import type { EffectOp } from "./dsl";
 import type {
   CardDefinitionMap,
   GameEvent,
@@ -65,7 +66,7 @@ export interface ResolvedMight {
 }
 
 /** The layer each op belongs to (479); null for the ops outside the layers. */
-export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
+export function layerOf(op: ContinuousEffectOp | EffectOp): EffectLayer | null {
   switch (op.kind) {
     case "setBaseMight":
       return 2;

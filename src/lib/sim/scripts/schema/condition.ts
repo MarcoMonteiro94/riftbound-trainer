@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import { GAME_PHASES, type Condition } from "@/lib/sim/engine";
+import { ATTRIBUTE_NAMES, GAME_PHASES, type Condition } from "@/lib/sim/engine";
 
 import { numberComparisonSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
-import { nameSchema } from "./primitives";
+import { boundRefSchema, nameSchema } from "./primitives";
 
 const playOriginSchema = z.enum([
   "hand",
@@ -16,6 +16,17 @@ const playOriginSchema = z.enum([
 ]);
 
 const whoseSchema = z.enum(["you", "opponent"]);
+
+const objectValueRefSchema = z.union([z.literal("self"), boundRefSchema]);
+
+const attributeOperandSchema = z.union([
+  z.number().int(),
+  z.strictObject({
+    attribute: z.enum(ATTRIBUTE_NAMES),
+    of: objectValueRefSchema,
+    counter: nameSchema.optional(),
+  }),
+]);
 
 export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.discriminatedUnion("kind", [
@@ -51,6 +62,12 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       kind: z.literal("boundIs"),
       bound: nameSchema,
       value: z.union([z.string(), z.number()]),
+    }),
+    z.strictObject({
+      kind: z.literal("attributeCompare"),
+      left: attributeOperandSchema,
+      op: z.enum(["eq", "lt", "lte", "gt", "gte"]),
+      right: attributeOperandSchema,
     }),
     z.strictObject({ kind: z.literal("dealtLethal"), bound: nameSchema }),
     z.strictObject({ kind: z.literal("paidAdditional"), id: nameSchema.optional() }),

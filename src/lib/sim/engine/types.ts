@@ -11,10 +11,10 @@ import type {
   AdditionalCostSpec,
   BoundValue,
   CopyDuration,
-  EffectOp,
   ExecutorFrame,
   KeywordInstance,
   ObjectFilter,
+  ResolvedEffectOp,
   Step,
   TriggeredAbility,
 } from "./dsl";
@@ -748,7 +748,7 @@ export type EffectLayer = 1 | 2 | 3 | 4;
  * played or targeted, not its traits: they belong to no layer (`layer: null`)
  * and the rules that need them read them from `activeEffects`.
  */
-export type ContinuousEffectOp = EffectOp | ControlOp | CopyTraitsOp | CopyTextOp;
+export type ContinuousEffectOp = ResolvedEffectOp | ControlOp | CopyTraitsOp | CopyTextOp;
 
 /**
  * Layer 1 (Copy, 479.1): `copyTraits` with a duration stores the copy snapshot

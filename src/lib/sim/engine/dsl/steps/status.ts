@@ -729,7 +729,7 @@ const giveMight: StepHandler<GiveMightStep> = {
     const amount =
       typeof step.amount === "number"
         ? step.amount
-        : wholeAmount(draft as GameState, step.amount, env, "giveMight");
+        : evaluateAmount(draft as GameState, step.amount, env.evalCtx);
     if (!Number.isInteger(amount)) throw new InternalEngineError("giveMight needs a whole number");
     const units = boardObjects(draft as GameState, step.target, env).filter((id) =>
       isUnit(draft as GameState, id, env),
