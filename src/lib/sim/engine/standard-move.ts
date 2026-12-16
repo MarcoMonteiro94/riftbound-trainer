@@ -248,7 +248,10 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
     draft.runePools[seat] = paid;
     recordSpent(draft, seat, { energy: cost.energy, power: cost.power.length });
   }
-  for (const unit of unitIds) (draft as Draft<GameState>).cards[unit]!.exhausted = true;
+  for (const unit of unitIds) {
+    (draft as Draft<GameState>).cards[unit]!.exhausted = true;
+    events.push({ kind: "exhausted", card: unit, by: seat });
+  }
   moveUnits(draft, unitIds, destination, { cause: "standard", by: seat, rules, defs }, events);
   return events;
 };

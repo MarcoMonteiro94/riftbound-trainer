@@ -8,6 +8,7 @@
  */
 import type { CardDefinition, CardDefinitionMap } from "../engine";
 import { tokenDefinitionId, type PlayableTokenName } from "../engine/dsl/token";
+import { BOMB } from "../scripts/cards/bomb";
 
 type Characteristics = Pick<CardDefinition, "type" | "tags" | "might" | "keywords" | "abilities">;
 
@@ -68,7 +69,12 @@ const characteristics = {
       },
     ],
   },
-  Bomb: { type: "gear", tags: ["Bomb"] },
+  Bomb: {
+    type: "gear",
+    tags: ["Bomb"],
+    ...(BOMB.keywords === undefined ? {} : { keywords: BOMB.keywords }),
+    ...(BOMB.abilities.length === 0 ? {} : { abilities: BOMB.abilities }),
+  },
   Brush: {
     type: "battlefield",
     tags: [],

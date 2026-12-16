@@ -184,7 +184,12 @@ export type EffectOp =
    * of either player, gets `amount` more damage on each of those units; it is
    * summed with the player's (714). A split Deal takes none of it (715.3).
    */
-  | { readonly kind: "bonusDamage"; readonly amount: number }
+  | {
+      readonly kind: "bonusDamage";
+      readonly amount: number;
+      /** "Abilities of friendly gear": only an ability whose source card is a gear. */
+      readonly sourceKind?: "gearAbility";
+    }
   /**
    * "You can look at their facedown cards this turn": the player (`target` is
    * the seat) sees the opponent's facedown cards in the projection. Public

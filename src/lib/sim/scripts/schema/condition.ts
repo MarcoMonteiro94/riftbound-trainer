@@ -129,6 +129,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ kind: z.literal("youPlayedAnotherCardThisTurn") }),
     z.strictObject({ kind: z.literal("sourceEmpowered") }),
     z.strictObject({ kind: z.literal("boundEmpowered"), bound: nameSchema }),
+    z.strictObject({ kind: z.literal("boundBuffed"), bound: nameSchema }),
     z.strictObject({
       kind: z.literal("empowerTimes"),
       of: objectValueRefSchema.optional(),

@@ -24,7 +24,7 @@ import { hasScriptReplacement, perform } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
 import { healUnits, killUnits, isOnBoard as onBoard } from "../../damage";
 import { InternalEngineError } from "../../errors";
-import { keywordsOf } from "../../keywords";
+import { keywordsOf, keywordValue } from "../../keywords";
 import {
   addEffect,
   getMight,
@@ -221,7 +221,7 @@ export interface RaiseMightToStep extends TargetStep {
  */
 export interface DoubleStep extends TargetStep {
   readonly kind: "double";
-  readonly attribute: "might";
+  readonly attribute: "might" | "shield";
   readonly duration: EffectDuration;
 }
 
@@ -992,6 +992,25 @@ const double: StepHandler<DoubleStep> = {
     const changed: CardInstanceId[] = [];
     if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     for (const target of units) {
+      if (step.attribute === "shield") {
+        // "Double the [Shield]": adds a Shield instance equal to the current
+        // Shield value, fixed now (like Might, 433.1.a).
+        const shield = keywordValue(draft as GameState, env.ctx.defs, target, "shield", providers);
+        if (shield === 0) continue;
+        addEffect(
+          draft,
+          env.ctx.defs,
+          {
+            sourceId: sourceOf(env, "double"),
+            target,
+            op: { kind: "grantKeyword", keyword: { id: "shield", value: shield } },
+            duration,
+          },
+          providers,
+        );
+        changed.push(target);
+        continue;
+      }
       // 433.1.a: by the current value, fixed now; a negative Might counts as 0 (143.2.c).
       const amount = mightForReference(draft as GameState, env.ctx.defs, target, providers);
       if (amount === 0) continue;

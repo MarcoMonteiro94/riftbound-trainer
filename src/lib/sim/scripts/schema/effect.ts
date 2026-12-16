@@ -151,7 +151,11 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     z.strictObject({ kind: z.literal("anyDamageKills") }),
     // 714.1: Bonus Damage is a positive value.
     z.strictObject({ kind: z.literal("seeFacedown") }),
-    z.strictObject({ kind: z.literal("bonusDamage"), amount: z.number().int().positive() }),
+    z.strictObject({
+      kind: z.literal("bonusDamage"),
+      amount: z.number().int().positive(),
+      sourceKind: z.literal("gearAbility").optional(),
+    }),
     // 703: an additional positive Might on each Buff.
     z.strictObject({ kind: z.literal("buffBonus"), amount: z.number().int().positive() }),
     // 315.3.b: the most runes a player channels in their Channel Phase.

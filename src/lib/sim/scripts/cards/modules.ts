@@ -1,3 +1,50 @@
+import { WAR_SCOUT } from "./war-scout";
+import { MORDEKAISER_TWICE_SLAIN } from "./mordekaiser-twice-slain";
+import { BRAWL } from "./brawl";
+import { LOST_TO_THE_SANDS } from "./lost-to-the-sands";
+import { SCORCHED_EARTH } from "./scorched-earth";
+import { EKKO_REVOLUTIONARY } from "./ekko-revolutionary";
+import { BANNER_OF_CONQUEST } from "./banner-of-conquest";
+import { DETONATION_AMPLIFIER } from "./detonation-amplifier";
+import { INCORRIGIBLE_CONSTRUCT } from "./incorrigible-construct";
+import { AKALI_BRASH } from "./akali-brash";
+import { AMATEUR_DEMOLITIONIST } from "./amateur-demolitionist";
+import { ANTAGONISTIC_APPARATUS } from "./antagonistic-apparatus";
+import { BILGEWATER_TRACKER } from "./bilgewater-tracker";
+import { COALESCED_ENERGY } from "./coalesced-energy";
+import { DRAKEHOUND_PACKMASTER } from "./drakehound-packmaster";
+import { FIREBRAND_RAIDER } from "./firebrand-raider";
+import { FORBIDDEN_TECHNIQUE } from "./forbidden-technique";
+import { LINGERING_ANIMUS } from "./lingering-animus";
+import { RALLY_FOR_WAR } from "./rally-for-war";
+import { RUNEBLADE_ANVIL } from "./runeblade-anvil";
+import { SHIMMERING_SWIMMER } from "./shimmering-swimmer";
+import { WHIRLING_TWIRLIGIG } from "./whirling-twirligig";
+import { ZIGGS_SHORT_FUSED } from "./ziggs-short-fused";
+import { KI_BURST } from "./ki-burst";
+import { STORM_RAPTOR } from "./storm-raptor";
+import { BLOSSOMING_DREAMROOT } from "./blossoming-dreamroot";
+import { HUNTING_BLIND } from "./hunting-blind";
+import { AHRI_CONFIDENT } from "./ahri-confident";
+import { CONSULT_THE_HEAVENS } from "./consult-the-heavens";
+import { HUNKER_DOWN } from "./hunker-down";
+import { HUSH } from "./hush";
+import { LIFE_FROM_STONE } from "./life-from-stone";
+import { BATTLE_PREPARATIONS } from "./battle-preparations";
+import { KSANTE_DAUNTLESS } from "./ksante-dauntless";
+import { ORIANNA_EXQUISITE } from "./orianna-exquisite";
+import { STOIC_FERRYMAN } from "./stoic-ferryman";
+import { COMMAND_ATTACK } from "./command-attack";
+import { ENTRENCHED_BOAR } from "./entrenched-boar";
+import { EPHEMERAL_WARD } from "./ephemeral-ward";
+import { HEARTENING_SOUL } from "./heartening-soul";
+import { INVIGORATING_BLOOM } from "./invigorating-bloom";
+import { IRIDESCENT_AVIAN } from "./iridescent-avian";
+import { RESPLENDENT_ROSTRUM } from "./resplendent-rostrum";
+import { RIVEN_BROKEN_BLADE } from "./riven-broken-blade";
+import { SANCTUM_CONSERVATOR } from "./sanctum-conservator";
+import { WATCHFUL_CURATOR } from "./watchful-curator";
+import { BOMB } from "./bomb";
 import { GEARHEAD } from "./gearhead";
 import { TEMPORAL_PORTAL } from "./temporal-portal";
 import { THE_ACADEMY } from "./the-academy";
@@ -1842,4 +1889,51 @@ export const CARD_SCRIPT_MODULES = [
   TEMPTATION,
   VEX_CHEERLESS,
   UNLICENSED_ARMORY,
+  WAR_SCOUT,
+  MORDEKAISER_TWICE_SLAIN,
+  BRAWL,
+  LOST_TO_THE_SANDS,
+  SCORCHED_EARTH,
+  EKKO_REVOLUTIONARY,
+  BANNER_OF_CONQUEST,
+  DETONATION_AMPLIFIER,
+  INCORRIGIBLE_CONSTRUCT,
+  AKALI_BRASH,
+  AMATEUR_DEMOLITIONIST,
+  ANTAGONISTIC_APPARATUS,
+  BILGEWATER_TRACKER,
+  COALESCED_ENERGY,
+  DRAKEHOUND_PACKMASTER,
+  FIREBRAND_RAIDER,
+  FORBIDDEN_TECHNIQUE,
+  LINGERING_ANIMUS,
+  RALLY_FOR_WAR,
+  RUNEBLADE_ANVIL,
+  SHIMMERING_SWIMMER,
+  WHIRLING_TWIRLIGIG,
+  ZIGGS_SHORT_FUSED,
+  KI_BURST,
+  STORM_RAPTOR,
+  BLOSSOMING_DREAMROOT,
+  HUNTING_BLIND,
+  AHRI_CONFIDENT,
+  CONSULT_THE_HEAVENS,
+  HUNKER_DOWN,
+  HUSH,
+  LIFE_FROM_STONE,
+  BATTLE_PREPARATIONS,
+  KSANTE_DAUNTLESS,
+  ORIANNA_EXQUISITE,
+  STOIC_FERRYMAN,
+  COMMAND_ATTACK,
+  ENTRENCHED_BOAR,
+  EPHEMERAL_WARD,
+  HEARTENING_SOUL,
+  INVIGORATING_BLOOM,
+  IRIDESCENT_AVIAN,
+  RESPLENDENT_ROSTRUM,
+  RIVEN_BROKEN_BLADE,
+  SANCTUM_CONSERVATOR,
+  WATCHFUL_CURATOR,
+  BOMB,
 ];

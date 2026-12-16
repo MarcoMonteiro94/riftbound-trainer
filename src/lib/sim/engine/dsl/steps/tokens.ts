@@ -29,7 +29,9 @@ interface TokenInstruction {
     | "chosen"
     | "eventBattlefield"
     /** The origin/destination of the `unitMoved` event that triggered the effect ("there"). */
-    | { readonly eventLocation: "from" | "to" };
+    | { readonly eventLocation: "from" | "to" }
+    /** A battlefield a previous step bound ("there", a chosen battlefield). */
+    | { readonly bound: string };
   /** Who plays the token ("they play a token"): relative to the effect's controller; default acting seat. */
   readonly actor?: PlayerExpr;
   readonly exhausted?: boolean;
@@ -85,6 +87,12 @@ function destination(
       (step.location.eventLocation === "from" ? env.frame.eventFrom : env.frame.eventTo) ?? null
     );
   }
+  if (typeof step.location === "object" && "bound" in step.location) {
+    const value = env.evalCtx.bindings[step.location.bound];
+    if (value === undefined || typeof value === "number" || typeof value === "string") return null;
+    const battlefield = value.find((id) => state.battlefields.some((bf) => bf.card === id));
+    return battlefield === undefined ? null : { kind: "battlefield", id: battlefield };
+  }
   if (typeof step.location === "object") return step.location;
   if (step.location !== "here") return step.location;
   const from = source === null ? null : locateCard(state, source);
@@ -100,6 +108,7 @@ interface Plan {
   readonly type: "unit" | "gear";
   readonly count: number;
   readonly exhausted: boolean;
+  readonly deploy: boolean;
   readonly model: ReturnType<typeof boardObjects>[number] | undefined;
 }
 
@@ -121,11 +130,15 @@ function plan(draft: Draft<GameState>, step: TokenInstruction, env: StepEnv): Pl
   }
   const models =
     step.copyFrom === undefined ? [] : boardObjects(draft as GameState, step.copyFrom, env);
+  const deploy =
+    def.keywords?.some((keyword) => keyword.id === "deploy") === true ||
+    step.keywords?.some((keyword) => keyword.id === "deploy") === true;
   return {
     defId,
     type: def.type,
     count,
     exhausted: step.exhausted ?? def.type === "unit",
+    deploy,
     model: models.length === 1 ? models[0] : undefined,
   };
 }
@@ -209,7 +222,9 @@ function done(
   total: number,
   created: readonly CardInstanceId[],
 ) {
-  return { did: step.kind === "createToken" ? created.length > 0 : total > 0, value: [...created] };
+  void step;
+  void total;
+  return { did: created.length > 0, value: [...created] };
 }
 
 /** The progress of a `chosen` instruction between its questions (plain data, kept in the decision). */
@@ -231,10 +246,30 @@ function chooseNext(
   progress: Progress,
   controller: Seat,
 ): StepOutcome {
+  if (progress.left <= 0) return done(step, progress.total, progress.created as CardInstanceId[]);
+  if (p.deploy) {
+    // 830.1.b: a gear with Deploy is played only to a battlefield, never the Base.
+    const options = draft.battlefields.map((bf) => bf.card);
+    if (options.length === 0) {
+      return done(step, progress.total, progress.created as CardInstanceId[]);
+    }
+    return {
+      ask: { kind: "chooseObjects", options, min: 1, max: 1 },
+      memo: progress as unknown as DecisionValue,
+    };
+  }
+  if (p.type === "gear") {
+    // A gear without Deploy is played only to its controller's Base (355.2.b).
+    const base: Location = { kind: "base", seat: controller };
+    const created = [
+      ...progress.created,
+      ...place(draft, step, env, p, base, progress.left, controller),
+    ];
+    return done(step, progress.total, created as CardInstanceId[]);
+  }
   const options = draft.battlefields
     .filter((bf) => bf.controller === controller)
     .map((bf) => bf.card);
-  if (progress.left <= 0) return done(step, progress.total, progress.created as CardInstanceId[]);
   if (options.length === 0) {
     const base: Location = { kind: "base", seat: controller };
     const created = [
@@ -282,11 +317,14 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
     const progress = memo as unknown as Progress;
     const chosen = Array.isArray(answer) ? answer[0] : undefined;
     const controller = tokenController(draft as GameState, step, env);
+    const p = plan(draft, step, env);
+    if (p.deploy && typeof chosen !== "string") {
+      return done(step, progress.total, progress.created as CardInstanceId[]);
+    }
     const location: Location =
       typeof chosen === "string"
         ? { kind: "battlefield", id: chosen as CardInstanceId }
         : { kind: "base", seat: controller };
-    const p = plan(draft, step, env);
     const placed = place(draft, step, env, p, location, 1, controller);
     return chooseNext(
       draft,

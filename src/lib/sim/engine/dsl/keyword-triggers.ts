@@ -306,6 +306,7 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
   ) {
     return;
   }
+  const dyingField = sourceLocation?.kind === "battlefield" ? sourceLocation.id : undefined;
   let extraOccurrences = 0;
   if (abilities.length > 0) {
     for (const effect of activeEffects(state, ctx.defs, ctx.rules.effectProviders)) {
@@ -315,6 +316,11 @@ export const DEATHKNELL_HOOK: DeathHook = (draft, death, _events, ctx) => {
         effect.target !== card.controller
       ) {
         continue;
+      }
+      if (effect.op.at === "here") {
+        const at = locationOf(state, effect.sourceId);
+        const field = at?.kind === "battlefield" ? at.id : undefined;
+        if (dyingField === undefined || field !== dyingField) continue;
       }
       extraOccurrences += effect.op.amount ?? 1;
     }

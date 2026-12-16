@@ -50,9 +50,14 @@ export function queueExtraTurn(draft: Draft<GameState>, seat: Seat): void {
 /** Recalculate `endsAfterTurn` of the open "until your next turn" windows. */
 function recalculateNextTurnWindows(draft: Draft<GameState>): void {
   const endFor = (controller: Seat) => untilYourNextTurnEnd(draft.turn, controller);
+  const endingPhaseEndFor = (controller: Seat) =>
+    draft.turn.turnPlayer === controller ? draft.turn.number : endFor(controller);
   for (const effect of draft.effects) {
-    if (effect.duration === "untilYourNextTurn" && effect.controller !== undefined) {
+    if (effect.controller === undefined) continue;
+    if (effect.duration === "untilYourNextTurn") {
       effect.endsAfterTurn = endFor(effect.controller);
+    } else if (effect.duration === "untilYourNextEndingPhase") {
+      effect.endsAfterTurn = endingPhaseEndFor(effect.controller);
     }
   }
   for (const effect of draft.replacements) {
@@ -60,14 +65,20 @@ function recalculateNextTurnWindows(draft: Draft<GameState>): void {
     if (controller === null) continue;
     if (effect.script?.duration === "untilYourNextTurn") {
       effect.script.endsAfterTurn = endFor(controller);
+    } else if (effect.script?.duration === "untilYourNextEndingPhase") {
+      effect.script.endsAfterTurn = endingPhaseEndFor(controller);
     }
     if (effect.prevent?.duration === "untilYourNextTurn") {
       effect.prevent.endsAfterTurn = endFor(controller);
+    } else if (effect.prevent?.duration === "untilYourNextEndingPhase") {
+      effect.prevent.endsAfterTurn = endingPhaseEndFor(controller);
     }
   }
   for (const instance of draft.delayed) {
     if (instance.duration === "untilYourNextTurn") {
       instance.endsAfterTurn = endFor(instance.controller);
+    } else if (instance.duration === "untilYourNextEndingPhase") {
+      instance.endsAfterTurn = endingPhaseEndFor(instance.controller);
     }
   }
 }

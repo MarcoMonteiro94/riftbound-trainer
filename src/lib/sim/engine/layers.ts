@@ -280,6 +280,12 @@ export function turnWindowEnd(
     case "untilYourNextTurn":
       // The controller's next turn in the queue: Additional Turns first (738).
       return untilYourNextTurnEnd(state.turn, controller);
+    case "untilYourNextEndingPhase":
+      // "Until your next Ending Phase": this turn's if it is the controller's,
+      // otherwise the controller's next turn in the queue (734–738).
+      return state.turn.turnPlayer === controller
+        ? number
+        : untilYourNextTurnEnd(state.turn, controller);
     default:
       return undefined;
   }
@@ -345,7 +351,9 @@ export function addEffect(
     duration: input.duration,
     ...(snapshot === undefined ? {} : { snapshot }),
     ...(endsAfterTurn === undefined ? {} : { endsAfterTurn }),
-    ...(input.duration === "untilYourNextTurn" ? { controller } : {}),
+    ...(input.duration === "untilYourNextTurn" || input.duration === "untilYourNextEndingPhase"
+      ? { controller }
+      : {}),
     ...(input.onlyFor === undefined ? {} : { onlyFor: input.onlyFor }),
   };
   draft.effects.push(castDraft(effect));

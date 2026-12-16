@@ -104,6 +104,7 @@ export const triggerConditionSchema = z.strictObject({
   counter: z.string().min(1).optional(),
   counterChange: z.enum(["added", "removed", "spent"]).optional(),
   mightAtLeast: z.number().int().optional(),
+  mightDecreasedBy: z.number().int().positive().optional(),
   combatResult: z.enum(["win", "lose", "noResult"]).optional(),
   ability: z.enum(["exhaust", "recycle"] satisfies RuneAbility[]).optional(),
   abilityCost: numberComparisonSchema.optional(),
