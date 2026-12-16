@@ -449,6 +449,7 @@ import { SWITCHEROO } from "./switcheroo";
 import { SYMBOL_OF_THE_SOLARI } from "./symbol-of-the-solari";
 
 import { EMPERORS_DAIS } from "./emperors-dais";
+import { GLOWSTONE } from "./glowstone";
 import { GOLD_BUFF } from "./gold-buff";
 import { HALL_OF_LEGENDS } from "./hall-of-legends";
 import { POWER_NEXUS } from "./power-nexus";
@@ -1169,6 +1170,7 @@ export const CARD_SCRIPT_MODULES = [
   FRESH_BEANS,
   SQUARE_UP,
   EMPERORS_DAIS,
+  GLOWSTONE,
   GOLD_BUFF,
   HALL_OF_LEGENDS,
   POWER_NEXUS,

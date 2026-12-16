@@ -42,7 +42,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 364             | 364           |
-| gear        | 107   | 92              | 92            |
+| gear        | 107   | 93              | 93            |
 | spell       | 233   | 196             | 196           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 54              | 54            |
@@ -441,7 +441,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Gentlemen's Duel                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Get Excited!                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Glasc Mixologist                     | unit        | Deathknell                              | —                    | Yes    | Pass       |
-| Glowstone                            | gear        | Empower                                 | —                    | No     | —          |
+| Glowstone                            | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Gold // Buff                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Grand Strategem                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Grim Apothecary                      | unit        | Ambush                                  | —                    | Yes    | Pass       |

@@ -21,6 +21,7 @@ const VALID: readonly Step[] = [
   { kind: "move", units: { bound: "u" }, to: { locationOf: { bound: "other" } } },
   { kind: "move", units: "self", to: { type: "battlefield", battlefieldStatus: "open" } },
   { kind: "gainControl", target: { bound: "t" } },
+  { kind: "gainControl", target: "self", player: { boundPlayer: { bound: "chosen" } } },
   { kind: "gainPoint" },
   { kind: "gainPoint", amount: 2, player: "opponent" },
 ];
@@ -108,6 +109,32 @@ describe("bridge steps in a script", () => {
     expect(
       validateScript(card([{ kind: "move", units: { bound: "t" }, to: { bound: "b" } }])),
     ).toHaveLength(2);
+  });
+
+  it("gainControl names the player who gains control, and reads a bound player (#461)", () => {
+    expect(
+      validateScript(
+        card([
+          { kind: "choosePlayer", among: "any", bind: "chosen" },
+          {
+            kind: "gainControl",
+            target: "self",
+            player: { boundPlayer: { bound: "chosen" } },
+          },
+        ]),
+      ),
+    ).toEqual([]);
+    expect(
+      validateScript(
+        card([
+          { kind: "gainControl", target: "self", player: { boundPlayer: { bound: "missing" } } },
+        ]),
+      ),
+    ).toMatchObject([{ message: '"missing" is used before it is bound' }]);
+    expect(
+      accepts({ kind: "gainControl", target: "self", player: { boundPlayer: { bound: "x" } } }),
+    ).toBe(true);
+    expect(accepts({ kind: "gainControl", target: "self", player: "anyone" })).toBe(false);
   });
 
   it('"If this kills it": dealtLethal reads what a deal bound in bindLethal (#148)', () => {

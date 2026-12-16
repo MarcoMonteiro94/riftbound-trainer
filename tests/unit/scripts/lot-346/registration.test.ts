@@ -4,8 +4,9 @@ import { buildScriptMap } from "@/lib/sim/scripts";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 
-/** Lote B de #346 implementado no PR (Glowstone fica para a issue de engine #461). */
+/** Lote B de #346 (Glowstone fechou na issue de engine #461). */
 const LOT = [
+  "Glowstone",
   "Acceptable Losses",
   "Invert Timelines",
   "Whirlwind",
