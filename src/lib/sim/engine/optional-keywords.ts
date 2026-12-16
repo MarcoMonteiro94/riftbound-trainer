@@ -124,13 +124,14 @@ function keywordChoicesOf(
   defs: CardDefinitionMap,
   cardId: CardInstanceId,
   providers: readonly EffectProvider[] = [],
+  effects?: readonly ContinuousEffect[],
 ): OptionalChoice[] {
   const card = Object.hasOwn(state.cards, cardId) ? state.cards[cardId] : undefined;
   const def = card !== undefined && Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
   if (def === undefined) return [];
   const out: OptionalChoice[] = [];
   const seen = new Map<KeywordId, number>();
-  for (const keyword of keywordsOf(state, defs, cardId, providers)) {
+  for (const keyword of keywordsOf(state, defs, cardId, providers, effects)) {
     if (keyword.id !== "accelerate" && keyword.id !== "repeat" && keyword.id !== "showOff") {
       continue;
     }
@@ -169,18 +170,14 @@ export function optionalChoicesOf(
   const card = Object.hasOwn(state.cards, cardId) ? state.cards[cardId] : undefined;
   if (!card) return [];
   const item = { kind: "card", sourceId: cardId, controller: card.controller } as ChainItem;
-  const scripted = costEffectsFor(
-    item,
-    activeEffects(state, defs, providers),
-    state,
-    defs,
-    providers,
-  ).flatMap((effect, index): OptionalChoice[] =>
-    effect.op.additional?.optional === true
-      ? [{ id: effect.id, choiceKey: `script:${index}`, cost: effect.op.additional.cost }]
-      : [],
+  const effects = activeEffects(state, defs, providers);
+  const scripted = costEffectsFor(item, effects, state, defs, providers).flatMap(
+    (effect, index): OptionalChoice[] =>
+      effect.op.additional?.optional === true
+        ? [{ id: effect.id, choiceKey: `script:${index}`, cost: effect.op.additional.cost }]
+        : [],
   );
-  return [...keywordChoicesOf(state, defs, cardId, providers), ...scripted];
+  return [...keywordChoicesOf(state, defs, cardId, providers, effects), ...scripted];
 }
 
 /* ---------------------------------------------------------------- */
@@ -198,10 +195,11 @@ export function keywordCostEffects(
   item: ChainItem,
   defs: CardDefinitionMap,
   providers: readonly EffectProvider[] = [],
+  effects?: readonly ContinuousEffect[],
 ): ContinuousEffect[] {
   if (item.kind !== "card" || item.sourceId === undefined) return [];
   const source = item.sourceId;
-  return keywordChoicesOf(state, defs, source, providers)
+  return keywordChoicesOf(state, defs, source, providers, effects)
     .filter((choice) => choice.cost !== undefined && hasPoolPart(choice.cost))
     .map((choice): ContinuousEffect => ({
       id: choice.id,

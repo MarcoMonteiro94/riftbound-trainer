@@ -36,7 +36,7 @@
 
 import type { Draft } from "immer";
 import { InternalEngineError } from "../errors";
-import { keywordValue, keywordsOf } from "../keywords";
+import { KEYWORDS, keywordValue, keywordsOf } from "../keywords";
 import { allEffects, layerOf, type EffectProvider } from "../layers";
 import { HIDDEN_DEF_ID } from "../projection";
 import {
@@ -49,7 +49,7 @@ import {
   type GameState,
   type Seat,
 } from "../types";
-import { locateCard, type CardLocation } from "../zones";
+import { locatorOf, type CardLocation } from "../zones";
 import { attachedAbilities } from "./equipment";
 import type { Ability, AbilityZone, PassiveAbility } from "./ability";
 import { dependentKeywordAbilities } from "./dependent-keywords";
@@ -303,37 +303,73 @@ function derivePassives(
   const order = (a: CardInstanceId, b: CardInstanceId) =>
     timestampOf(a) - timestampOf(b) || numberOf(a) - numberOf(b) || (a < b ? -1 : a > b ? 1 : 0);
 
-  const effects: ContinuousEffect[] = [];
-  const sources =
-    equipSource === undefined
-      ? (Object.keys(state.cards) as CardInstanceId[]).sort(order)
-      : [equipSource];
-  for (const id of sources) {
+  // Targets of stored grantKeyword effects, collected once instead of scanning
+  // state.effects per card (#471).
+  let grantedKeywordTargets: Set<CardInstanceId> | undefined;
+  const hasGrantedKeyword = (id: CardInstanceId): boolean => {
+    if (state.effects.length === 0) return false;
+    if (grantedKeywordTargets === undefined) {
+      grantedKeywordTargets = new Set();
+      for (const effect of state.effects) {
+        if (effect.op.kind === "grantKeyword" && typeof effect.target === "string") {
+          grantedKeywordTargets.add(effect.target as CardInstanceId);
+        }
+      }
+    }
+    return grantedKeywordTargets.has(id);
+  };
+  let locate: ((id: CardInstanceId) => CardLocation | null) | undefined;
+  interface Candidate {
+    readonly id: CardInstanceId;
+    readonly instance: CardInstance;
+    readonly passives: readonly { ability: PassiveAbility; index: number }[];
+  }
+  const candidates: Candidate[] = [];
+  const ids =
+    equipSource === undefined ? (Object.keys(state.cards) as CardInstanceId[]) : [equipSource];
+  for (const id of ids) {
     const instance = state.cards[id]!;
     // A projected state's hidden card (`projectState`): its text is unknown.
     if (instance.defId === HIDDEN_DEF_ID) continue;
     const def = Object.hasOwn(defs, instance.defId) ? defs[instance.defId] : undefined;
     if (!def) throw new InternalEngineError(`passiveEffects: no definition ${instance.defId}`);
     // Reading passive keyword grants here would recurse into this layer calculation (481.2).
-    const mightHaveKeyword =
-      def.keywords?.length ||
-      state.effects.some((effect) => effect.target === id && effect.op.kind === "grantKeyword");
+    const grantedKeyword = hasGrantedKeyword(id);
+    const mightHaveKeyword = Boolean(def.keywords?.length) || grantedKeyword;
     if (equipSource === undefined && isInactive(state, id)) continue;
-    const printed = instance.attachments?.length
-      ? [...(def.abilities ?? []), ...attachedAbilities(state, defs, id)]
-      : (def.abilities ?? []);
+    const attached = instance.attachments?.length ? attachedAbilities(state, defs, id) : undefined;
+    const printed = attached ? [...(def.abilities ?? []), ...attached] : (def.abilities ?? []);
     if (printed.length === 0 && !mightHaveKeyword) continue;
-    const abilities = mightHaveKeyword
-      ? [...printed, ...dependentKeywordAbilities(keywordsOf(state, defs, id))]
-      : printed;
-    const passives = abilities
-      .map((ability, index) => ({ ability, index }))
-      .filter(
-        (entry): entry is { ability: PassiveAbility; index: number } =>
-          entry.ability.kind === "passive",
-      );
+    // Only dependent keywords (Legion/Level/Empowered/Empower) expand into
+    // abilities: skip reading keywords when no printed or stored keyword can
+    // be one (#471).
+    const dependentKeywords =
+      grantedKeyword ||
+      (def.keywords?.some(
+        (keyword) => keyword.id === "empower" || KEYWORDS[keyword.id].class === "dependent",
+      ) ??
+        false);
+    const passives: { ability: PassiveAbility; index: number }[] = [];
+    printed.forEach((ability, index) => {
+      if (ability.kind === "passive") passives.push({ ability, index });
+    });
+    if (dependentKeywords) {
+      const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id));
+      expanded.forEach((ability, offset) => {
+        if (ability.kind === "passive") {
+          passives.push({ ability, index: printed.length + offset });
+        }
+      });
+    }
     if (passives.length === 0) continue;
-    const where = locateCard(state, id);
+    candidates.push({ id, instance, passives });
+  }
+  // Only the cards that may have a passive are ordered, instead of sorting
+  // every card of the match on each read (#471).
+  candidates.sort((a, b) => order(a.id, b.id));
+  const effects: ContinuousEffect[] = [];
+  for (const { id, instance, passives } of candidates) {
+    const where = (locate ??= locatorOf(state))(id);
     if (where === null || where.zone === "facedown") continue;
 
     // 190.2, 378.1: a battlefield's text belongs to whoever controls it; the

@@ -486,18 +486,38 @@ function happenedHere(event: GameEvent, source: Source): boolean {
  * granted by a passive or a step). Deathknell is queued by its death hook,
  * whatever this says.
  */
+const TRIGGER_MARKERS: ReadonlySet<string> = new Set(
+  [...TRIGGERED_KEYWORDS, "quickDraw", "weaponmaster"].filter((id) => id !== "deathknell"),
+);
+
+/** Whether a definition object mentions a triggering keyword as `id` or `keyword` (#368). */
+function mentionsTriggerMarker(value: unknown, seen = new Set<object>()): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  if (seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) return value.some((item) => mentionsTriggerMarker(item, seen));
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "kind" && child === "triggered") return true;
+    if (
+      (key === "id" || key === "keyword") &&
+      typeof child === "string" &&
+      TRIGGER_MARKERS.has(child)
+    ) {
+      return true;
+    }
+    if (typeof child === "object" && child !== null && mentionsTriggerMarker(child, seen)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
   // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
   // `{"keyword":"temporary"}` (#368); both must count.
-  const markers = [...TRIGGERED_KEYWORDS, "quickDraw", "weaponmaster"]
-    .filter((id) => id !== "deathknell")
-    .flatMap((id) => [`"id":"${id}"`, `"keyword":"${id}"`]);
   const all = Object.values(defs);
   if (all.some((def) => triggeredAbilities(def).length > 0)) return true;
-  return all.some((def) => {
-    const text = JSON.stringify(def);
-    return text.includes('"kind":"triggered"') || markers.some((mark) => text.includes(mark));
-  });
+  return all.some((def) => mentionsTriggerMarker(def));
 }
 
 /** One object whose triggered abilities may trigger, with the state it is read on. */

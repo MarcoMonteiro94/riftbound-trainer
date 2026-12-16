@@ -207,8 +207,9 @@ export function hasKeyword(
   id: CardInstanceId,
   kw: KeywordId,
   providers: readonly EffectProvider[] = [],
+  effects?: readonly ContinuousEffect[],
 ): boolean {
-  return keywordsOf(state, defs, id, providers).some((keyword) => keyword.id === kw);
+  return keywordsOf(state, defs, id, providers, effects).some((keyword) => keyword.id === kw);
 }
 
 /**
@@ -254,7 +255,10 @@ export function timingOf(
   defs: CardDefinitionMap,
   subject: CardInstanceId | Ability,
   providers: readonly EffectProvider[] = [],
+  effects?: readonly ContinuousEffect[],
 ): KeywordTiming {
-  if (typeof subject === "string") return timingFrom(keywordsOf(state, defs, subject, providers));
+  if (typeof subject === "string") {
+    return timingFrom(keywordsOf(state, defs, subject, providers, effects));
+  }
   return timingFrom(subject.keywords ?? []);
 }

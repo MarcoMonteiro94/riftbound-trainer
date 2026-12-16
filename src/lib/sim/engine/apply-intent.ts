@@ -89,7 +89,7 @@ export function applyIntent(
   options: ApplyOptions = {},
 ): ApplyResult {
   const trusted = options.trusted === true;
-  const result = runIntent(state, input, defs, rules, trusted ? "trusted" : "strict");
+  const result = runIntent(state, input, defs, rules, trusted ? "trusted" : "strict", false);
   if (!trusted && process.env.NODE_ENV !== "production") assertConservation(result.state);
   return result;
 }
@@ -105,10 +105,40 @@ export function checkIntent(
   rules: EngineRules = DEFAULT_RULES,
   options: ApplyOptions = {},
 ): CheckResult {
-  const trusted = options.trusted === true;
+  return checkWithMode(state, input, defs, rules, options.trusted === true ? "dry" : "strict");
+}
+
+/**
+ * Internal confirmation of an intent `legalIntents` built itself (#471): the
+ * candidate already has the canonical shape, so it takes the dry fast path
+ * (no Zod parse, no settle and no freeze of the discarded state). The verdict
+ * is the same as the strict path and `legalIntents` checks conservation once
+ * on the starting state in dev. Used only by `legalIntents`; never for an
+ * intent that came from outside the engine.
+ */
+export function checkCanonicalIntent(
+  state: GameState,
+  input: IntentInput,
+  defs: CardDefinitionMap,
+  rules: EngineRules = DEFAULT_RULES,
+): CheckResult {
+  // The verdict is the one of the strict path: nothing after the reducer can
+  // reject an intent, and the conservation invariant is checked once on the
+  // starting state by `legalIntents` (dev only).
+  return checkWithMode(state, input, defs, rules, "canonical");
+}
+
+function checkWithMode(
+  state: GameState,
+  input: IntentInput,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+  mode: "strict" | "canonical" | "dry",
+): CheckResult {
+  const trusted = mode !== "strict";
   let result: ApplyResult;
   try {
-    result = runIntent(state, input, defs, rules, trusted ? "dry" : "strict");
+    result = runIntent(state, input, defs, rules, mode === "canonical" ? "dry" : mode, true);
   } catch (error) {
     if (isIllegalIntentError(error)) return { ok: false, error };
     throw error;
@@ -139,6 +169,7 @@ function runIntent(
   defs: CardDefinitionMap,
   rules: EngineRules,
   mode: Mode,
+  checking: boolean,
 ): ApplyResult {
   const reject = rejecter(input);
   if (mode !== "strict") {
@@ -158,6 +189,9 @@ function runIntent(
   const intent = parsed.data;
   checkPreconditions(state, intent, reject);
 
+  if (checking) {
+    return performIntent(state, intent, defs, rules, reject, produceUnfrozen, true);
+  }
   return performIntent(state, intent, defs, rules, reject, produce, true);
 }
 
