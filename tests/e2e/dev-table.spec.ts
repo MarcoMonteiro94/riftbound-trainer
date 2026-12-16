@@ -69,3 +69,28 @@ test("the scenario menu opens, lists every preview and closes after a pick", asy
   await expect(nav).toBeHidden();
   await expect(page.getByTestId("battlefield-status")).toHaveText(["Uncontrolled", "Uncontrolled"]);
 });
+
+test("Escape and a click outside close the scenario menu and return focus to its button", async ({
+  page,
+}) => {
+  await page.goto(PREVIEW);
+  const summary = page.getByTestId("preview-picker").locator("summary");
+  const nav = page.getByRole("navigation", { name: "Previews" });
+
+  await summary.click();
+  await expect(nav).toBeVisible();
+  await nav.getByRole("link", { name: "opening", exact: true }).focus();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(summary).toBeFocused();
+  await expect(page).toHaveURL(/scenario=full-board/);
+
+  await summary.click();
+  await expect(nav).toBeVisible();
+  const field = await page
+    .locator('[data-testid="table-preview"] [data-area="field"]')
+    .boundingBox();
+  await page.mouse.click(field!.x + 8, field!.y + field!.height - 8);
+  await expect(nav).toBeHidden();
+  await expect(summary).toBeFocused();
+});

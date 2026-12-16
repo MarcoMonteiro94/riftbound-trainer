@@ -11,6 +11,7 @@ import {
   TABLE_PREVIEW_IDS,
 } from "@/lib/sim/client/fixtures/table-previews";
 import styles from "./page.module.css";
+import { ScenarioMenu } from "./scenario-menu";
 
 export const metadata: Metadata = { title: "Table preview · Riftbound Trainer" };
 
@@ -45,11 +46,16 @@ export default async function TablePreviewPage({
       <header className={`${shell.header} ${styles.header}`}>
         <h1 className={`${shell.title} ${styles.title}`}>Table preview</h1>
         {/* `key` remounts the menu closed after picking a scenario. */}
-        <details key={id} className={styles.picker} data-testid="preview-picker">
-          <summary className={styles.pickerButton}>
-            <span className={styles.pickerLabel}>Scenario</span>
-            <span className={styles.pickerValue}>{id}</span>
-          </summary>
+        <ScenarioMenu
+          key={id}
+          className={styles.picker}
+          summary={
+            <summary className={styles.pickerButton}>
+              <span className={styles.pickerLabel}>Scenario</span>
+              <span className={styles.pickerValue}>{id}</span>
+            </summary>
+          }
+        >
           <nav aria-label="Previews" className={styles.menu}>
             {TABLE_PREVIEW_IDS.map((preview) => (
               <Link
@@ -62,7 +68,7 @@ export default async function TablePreviewPage({
               </Link>
             ))}
           </nav>
-        </details>
+        </ScenarioMenu>
       </header>
       <div className={shell.body}>
         <div className={shell.field} data-area="field">
