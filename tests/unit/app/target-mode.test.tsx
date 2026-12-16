@@ -53,7 +53,9 @@ describe("target mode (§8)", () => {
     expect(container.querySelectorAll('[data-target="illegal"]').length).toBeGreaterThan(0);
 
     // Cancel is an undo of the play that opened the target choice.
-    const cancel = [...toast!.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!;
+    const cancel = [...toast!.querySelectorAll("button")].find(
+      (b) => b.getAttribute("aria-label") === "Cancel",
+    )!;
     act(() => cancel.click());
     expect(container.querySelector('[data-testid="target-toast"]')).toBeNull();
     expect(container.querySelectorAll("[data-target]")).toHaveLength(0);

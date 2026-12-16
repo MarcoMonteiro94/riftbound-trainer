@@ -157,7 +157,7 @@ export function PlayDestination({ location, label }: { location: PlayLocation; l
           play.play(location);
       }}
     >
-      <span>Play here</span>
+      <span data-action-avoid>Play here</span>
     </button>
   );
 }

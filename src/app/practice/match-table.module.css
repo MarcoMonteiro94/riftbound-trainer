@@ -2052,3 +2052,10 @@
     line-height: 16px;
   }
 }
+/* The top toast (#536) sits over the phone header's middle: the chips it would
+   cut in half step out of sight while it is up, keeping their space. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  :global(body:has([data-top-toast])) .header :is(.score, .source, .level, .seat, .status) {
+    visibility: hidden;
+  }
+}
