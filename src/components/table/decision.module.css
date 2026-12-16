@@ -502,3 +502,70 @@
     transition: none;
   }
 }
+
+/* #533: choosing objects on the table. On desktop the list stays under the
+   prompt as the keyboard's way in; on a phone it folds behind "List" and the
+   rest takes the grid areas of the bottom bar (`.sheet[data-layout="objects"]`). */
+.objectsActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.listToggle {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  .panel[data-on-table],
+  .panel[data-on-table] > .panel {
+    display: contents;
+  }
+  .panel[data-on-table] .lead {
+    grid-area: lead;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .panel[data-on-table] .tableHint {
+    display: none;
+  }
+  /* Open, the list scrolls inside itself: the bar above stays put. */
+  .panel[data-on-table] > .options {
+    grid-area: list;
+    max-height: calc(40dvh - 120px);
+    overflow-y: auto;
+  }
+  .panel[data-on-table] > .options[data-folded] {
+    display: none;
+  }
+  .panel[data-on-table] .objectsCount {
+    grid-area: count;
+    white-space: nowrap;
+  }
+  .panel[data-on-table] .objectsActions {
+    grid-area: act;
+    flex-direction: row;
+  }
+  .panel[data-on-table] .listToggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-min);
+    padding: 0 var(--space-3);
+  }
+  .panel[data-on-table] .objectsActions > .primary {
+    min-width: 112px;
+  }
+  .panel[data-on-table] > .problem {
+    grid-area: err;
+  }
+}
+
+@media (max-width: 899.98px) and (max-height: 500px) {
+  .panel[data-on-table] > .options {
+    max-height: calc(55dvh - 64px);
+  }
+}

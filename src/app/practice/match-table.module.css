@@ -1647,3 +1647,46 @@
     display: none;
   }
 }
+
+/* #533: a choice of objects on the table. On a phone the sheet is a bar under
+   the table: the prompt and its controls, then the counter, "List" and
+   Confirm; in landscape one row. The table above stays live and in sight. */
+@media (max-width: 899.98px) {
+  .sheet[data-layout="objects"]:not([data-collapsed]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lead head"
+      "count act"
+      "list list"
+      "err err";
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: 4px;
+    padding-top: var(--space-1);
+  }
+  .sheet[data-layout="objects"]:not([data-collapsed]) > .sheetHead {
+    display: contents;
+  }
+  .sheet[data-layout="objects"]:not([data-collapsed]) .panelTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sheet[data-layout="objects"]:not([data-collapsed]) .sheetControls {
+    grid-area: head;
+  }
+}
+
+@media (max-width: 899.98px) and (max-height: 500px) {
+  .sheet[data-layout="objects"]:not([data-collapsed]) {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "lead count act head"
+      "list list list list"
+      "err err err err";
+  }
+}

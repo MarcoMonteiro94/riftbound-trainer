@@ -393,6 +393,7 @@ export const SCENARIO_IDS = [
   "decision-look-top",
   "restricted-pool",
   "incinerate",
+  "annie-ready-runes",
   "irelia-discount",
   "large-hand",
 ] as const;
@@ -825,6 +826,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: INCINERATE_DEFS,
     viewer: "p1",
     intents: INCINERATE_INTENTS,
+  },
+  "annie-ready-runes": {
+    description:
+      "Annie × Garen starters (seed 31): p1 ended turn 1 with 2 runes exhausted; Annie - Dark Child asks which to ready (chooseObjects, up to 2 runes on the table).",
+    config: INCINERATE,
+    defs: INCINERATE_DEFS,
+    viewer: "p1",
+    intents: INCINERATE_INTENTS.slice(0, 5),
   },
   "screenshot-combat": {
     description:

@@ -2,6 +2,7 @@
 
 import { PlayDestination } from "./play-interaction";
 import { MoveDestination } from "./move-interaction";
+import { PickTarget } from "./pick-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
 import type { BattlefieldView } from "@/lib/sim/client";
 import { findCatalogCard } from "@/lib/sim/cards";
@@ -59,6 +60,9 @@ export function Battlefield({
         location={{ kind: "battlefield", id: cardInstanceId(battlefield.id) }}
         label={name}
       />
+      <PickTarget id={battlefield.id} label={name} className={styles.bfPick} otherwise={null}>
+        <span aria-hidden="true">Choose</span>
+      </PickTarget>
       <header className={styles.bfHead}>
         <div className={styles.bfTitle}>
           <h3 className={styles.bfName}>{name}</h3>

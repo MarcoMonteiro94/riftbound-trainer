@@ -114,3 +114,18 @@ describe("incinerate (starter scenario)", () => {
     expect(controller.getState().cards[target!]!.damage).toBe(2);
   });
 });
+
+describe("annie-ready-runes (starter scenario)", () => {
+  it("Annie - Dark Child asks p1 to ready up to 2 of their exhausted runes", () => {
+    const controller = createScenarioController("annie-ready-runes");
+    const state = controller.getState();
+    const decision = state.pendingDecision;
+    expect(decision).toMatchObject({ seat: "p1", kind: "chooseObjects" });
+    const options = decision!.options as readonly CardInstanceId[];
+    expect(options).toHaveLength(2);
+    for (const id of options) {
+      expect(state.players.p1.base).toContain(id);
+      expect(state.cards[id]!.exhausted).toBe(true);
+    }
+  });
+});

@@ -6,6 +6,7 @@ import { DOMAINS, type ResourceRestriction } from "@/lib/sim/engine";
 import { CardImage } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
+import { PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { Pile } from "./Pile";
 import pileStyles from "./pile.module.css";
 import styles from "./table.module.css";
@@ -45,6 +46,8 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   const { runes, pool, runeDeckCard } = player;
   const interaction = useContext(RuneContext);
   const mine = player.isViewer ? interaction : null;
+  // A choice of runes on the table (#533) takes the tap: no Exhaust or Recycle meanwhile.
+  const pick = usePick();
   const ready = runes.filter((rune) => !rune.exhausted).length;
   const power = DOMAINS.filter((domain) => pool.power[domain] > 0).map(
     (domain) => `${pool.power[domain]} ${titleCase(domain)}`,
@@ -105,9 +108,19 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
                 data-exhausted={rune.exhausted || undefined}
                 className={mine ? styles.runeSlot : undefined}
               >
-                {mine &&
-                (mine.canActivate(rune.id, "exhaust") ||
-                  (mine.picked !== null && mine.canActivate(rune.id, "recycle"))) ? (
+                {pick?.eligible.has(rune.id) ? (
+                  <PickTarget
+                    id={rune.id}
+                    label={rune.label}
+                    className={styles.runeButton}
+                    otherwise={null}
+                  >
+                    <RuneDot rune={rune} />
+                  </PickTarget>
+                ) : pick === null &&
+                  mine &&
+                  (mine.canActivate(rune.id, "exhaust") ||
+                    (mine.picked !== null && mine.canActivate(rune.id, "recycle"))) ? (
                   <>
                     {mine.canActivate(rune.id, "exhaust") ? (
                       <RuneButton rune={rune} ability="exhaust" interaction={mine} />
@@ -159,8 +172,11 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
 
 function RuneDot({ rune }: { readonly rune: RuneView }) {
   const highlight = useLogHighlight<HTMLSpanElement>(rune.id);
+  const mark = useTargetMark(rune.id);
   return (
     <span
+      data-card-id={rune.id}
+      data-target={mark}
       role="img"
       aria-label={rune.label}
       title={rune.label}

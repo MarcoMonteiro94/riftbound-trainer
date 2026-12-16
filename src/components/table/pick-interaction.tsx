@@ -12,7 +12,8 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { objectBounds, type CardView } from "@/lib/sim/client";
-import { usePendingDecision } from "@/lib/sim/client/react";
+import { usePendingDecision, useView } from "@/lib/sim/client/react";
+import { offBoardOptions } from "./decision-layout";
 import { useTargeting } from "./targeting";
 import styles from "./play.module.css";
 
@@ -25,6 +26,12 @@ export interface PickInteraction {
   readonly selected: readonly string[];
   /** The most that can be chosen. */
   readonly max: number;
+  /**
+   * The objects are on the table (#533): the candidates get the cyan outline
+   * and everything else dims, as in target mode. False when they are cards
+   * looked at from a deck, which the top sheet shows instead.
+   */
+  readonly onTable: boolean;
   toggle(id: string): void;
   clear(): void;
 }
@@ -39,6 +46,7 @@ export function usePick(): PickInteraction | null {
 /** Holds the selection of the pending `chooseObjects` that `seat` answers. */
 export function PickProvider({ seat, children }: { seat: Seat; children: ReactNode }) {
   const decision = usePendingDecision(seat);
+  const view = useView(seat);
   const [draft, setDraft] = useState<{ id: string; ids: readonly string[] }>({ id: "", ids: [] });
   const active = decision?.kind === "chooseObjects" && decision.seat === seat ? decision : null;
   // A new decision never inherits the choice of the last.
@@ -49,13 +57,16 @@ export function PickProvider({ seat, children }: { seat: Seat; children: ReactNo
         eligible: new Set(active.options.filter((o): o is string => typeof o === "string")),
         selected,
         max: objectBounds(active).max,
+        onTable: !offBoardOptions(view, active),
         toggle: (id) => {
           const { max } = objectBounds(active);
-          if (selected.includes(id)) {
-            setDraft({ id: active.id, ids: selected.filter((other) => other !== id) });
-          } else if (selected.length < max) {
-            setDraft({ id: active.id, ids: [...selected, id] });
-          }
+          // Functional, so two taps in one tick both count.
+          setDraft((prev) => {
+            const ids = prev.id === active.id ? prev.ids : [];
+            if (ids.includes(id))
+              return { id: active.id, ids: ids.filter((other) => other !== id) };
+            return ids.length < max ? { id: active.id, ids: [...ids, id] } : prev;
+          });
         },
         clear: () => setDraft({ id: active.id, ids: [] }),
       }
@@ -64,29 +75,63 @@ export function PickProvider({ seat, children }: { seat: Seat; children: ReactNo
 }
 
 /**
- * A card on the table: a toggle button while it is one of the objects to choose
- * from, `children` (the card as it is otherwise) when not. A client component
- * so the read-only table (also rendered on the server) can hold it.
+ * Whether `id` shows as a legal target (cyan), an illegal one (dimmed), or
+ * neither: in target mode, or while a choice of objects on the table is open.
  */
-export function PickCard({ card, children, otherwise }: PickCardProps) {
-  const pick = usePick();
+export function useTargetMark(id: string): "target" | "illegal" | undefined {
   const targeting = useTargeting();
-  if (!pick || card.hidden || !pick.eligible.has(card.id)) return otherwise;
-  const chosen = pick.selected.includes(card.id);
+  const pick = usePick();
+  const eligible = targeting?.eligible ?? (pick?.onTable ? pick.eligible : null);
+  if (eligible === null) return undefined;
+  return eligible.has(id) ? "target" : "illegal";
+}
+
+/**
+ * An object on the table (a card, a rune, a battlefield): a toggle button
+ * while it is one of the objects to choose from, `otherwise` when not. A
+ * client component so the read-only table (also rendered on the server) can
+ * hold it.
+ */
+export function PickTarget({ id, label, className, children, otherwise }: PickTargetProps) {
+  const pick = usePick();
+  const mark = useTargetMark(id);
+  if (!pick || !pick.eligible.has(id)) return otherwise;
+  const chosen = pick.selected.includes(id);
   const full = !chosen && pick.selected.length >= pick.max;
   return (
     <button
       type="button"
-      aria-label={`Choose ${card.label}`}
+      aria-label={`Choose ${label}`}
       aria-pressed={chosen}
       disabled={full}
-      className={styles.cardButton}
+      className={className ?? styles.cardButton}
       data-pick={chosen ? "chosen" : "eligible"}
-      data-target={targeting === null ? undefined : "target"}
-      onClick={() => pick.toggle(card.id)}
+      data-target={mark}
+      data-pick-id={id}
+      onClick={() => pick.toggle(id)}
     >
       {children}
     </button>
+  );
+}
+
+interface PickTargetProps {
+  readonly id: string;
+  readonly label: string;
+  readonly className?: string;
+  /** The object, inside the toggle button. */
+  readonly children: ReactNode;
+  /** What to render when the object is not one of those to choose from. */
+  readonly otherwise: ReactNode;
+}
+
+/** A card on the table as a `PickTarget`; a hidden card is never one. */
+export function PickCard({ card, children, otherwise }: PickCardProps) {
+  if (card.hidden) return otherwise;
+  return (
+    <PickTarget id={card.id} label={card.label} otherwise={otherwise}>
+      {children}
+    </PickTarget>
   );
 }
 

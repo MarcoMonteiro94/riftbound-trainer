@@ -138,7 +138,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/engine/fixtures.ts`, `tests/unit/engine/fixtures/build-state.ts`, `tests/unit/engine/fixtures/decks.ts`: montam estados e decks de teste do engine.
 - `tests/unit/scripts/fixtures.ts`: scripts de exemplo para os schemas.
 - `tests/unit/cards/fixtures/riftcodex-page.json`: resposta gravada da API; testes nunca acessam a rede.
-- `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E, incluindo `incinerate` com os starters reais, `chain-stack` (chain de 3) e `decision-look-top` (deck `a-look-top`).
+- `src/lib/sim/client/scenarios.ts`: cenários compartilhados com o E2E, incluindo `incinerate` com os starters reais, `annie-ready-runes` (Annie pede para preparar até 2 runas, escolhidas na mesa), `chain-stack` (chain de 3) e `decision-look-top` (deck `a-look-top`).
 - `tests/e2e/`: Playwright contra o build de produção (porta 3100); `decks-unavailable.spec.ts` roda no projeto `no-db` (porta 3101, sem `DATABASE_URL`); `performance-budget.spec.ts` mede documento, payload RSC e LCP das rotas de cartas e de deck novo em desktop e mobile; `board-decisions.spec.ts` cobre chain, decisões, sheet do topo e mulligan nos 5 viewports sem scroll; `game-over-overlay.spec.ts` cobre o resultado sobre o tabuleiro congelado (minimizar, reabrir, ações) sem scroll; config em `playwright.config.ts`.
 - `tools/import-riftcodex.ts`: único código que acessa a rede (`pnpm cards:import`).
 - `tools/dsl-coverage.ts`: gera `docs/dsl-coverage.md` com `pnpm cards:coverage`.

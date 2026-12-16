@@ -6,8 +6,7 @@ import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
 import { HandCard, UnplayableReasonContext } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
-import { PickCard } from "./pick-interaction";
-import { useTargeting } from "./targeting";
+import { PickCard, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import type { CSSProperties } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
@@ -69,7 +68,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
   const feedback = useCardFeedback(card.id);
   const preview = previewOf(card);
   const unplayableReason = useContext(UnplayableReasonContext);
-  const targeting = useTargeting();
+  const targetMark = useTargetMark(card.id);
   const { bind, portal } = useCardPreview(preview, {
     notice: unplayableReason ? `Can't play: ${unplayableReason}` : null,
     placement: previewPlacement ?? (size === "hand" ? "hand" : "center"),
@@ -115,9 +114,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
         data-card-type={card.type ?? undefined}
         data-owner={card.owner}
         data-card-id={card.id}
-        data-target={
-          targeting === null ? undefined : targeting.eligible.has(card.id) ? "target" : "illegal"
-        }
+        data-target={targetMark}
         {...highlight}
         {...bind}
       >
