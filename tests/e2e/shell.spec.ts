@@ -149,7 +149,11 @@ test("/practice keeps the shell off the board and offers the way back to /play",
   await expect(page.getByTestId("mobile-tab-bar")).toHaveCount(0);
   await expect(page.getByTestId("site-header")).toHaveCount(0);
   await expect(page.getByTestId("site-sidebar")).toHaveCount(0);
-  const back = page.getByTestId("match-header").getByRole("link", { name: "Play" });
+  // On a phone the header's Play link yields to Leave in the board rail (#504).
+  const back = page
+    .getByRole("link", { name: /^(Play|Leave)$/ })
+    .filter({ visible: true })
+    .first();
   await expect(back).toBeVisible();
   await expect(back).toHaveAttribute("href", "/play");
   await back.click();

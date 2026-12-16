@@ -292,7 +292,8 @@ test("phones keep the compact header; the mulligan leaves its name to the overla
   await expect(header).toHaveAttribute("data-phase", "mulligan");
   await expect(page.getByTestId("turn-block")).toBeHidden();
   await expect(header.locator("p[aria-live]")).toHaveCSS("visibility", "hidden");
+  // #504: the header is the Menu cell at the top of the icon column.
   const box = (await header.boundingBox())!;
-  expect(box.y).toBe(0);
+  expect(box.y).toBeLessThanOrEqual(8);
   expect(box.height).toBeLessThanOrEqual(52);
 });

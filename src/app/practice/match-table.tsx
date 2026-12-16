@@ -30,7 +30,12 @@ import { HighlightContext } from "@/components/table/highlight";
 import { FeedbackContext } from "@/components/table/feedback";
 import { botLevelLabel, type PracticeOpponent } from "./practice-params";
 import type { ScoreFeedback } from "@/lib/sim/client/feedback";
-import { usePendingDecision, useMatchController, useView } from "@/lib/sim/client/react";
+import {
+  usePendingDecision,
+  useMatchController,
+  useUndoRedo,
+  useView,
+} from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider } from "@/components/table/pick-interaction";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
@@ -103,6 +108,14 @@ export function turnHeading(
   if (phase === "ready") return { title: "Ready to start", detail: "Setup" };
   const who = turnPlayer === viewer ? "Your turn" : "Opponent's turn";
   return { title: `Turn ${number}`, detail: `${who} · ${PHASES[phase]} phase` };
+}
+
+/** The turn in the phone's icon column (#504): "T5", or one short word. */
+function shortHeading(title: string): string {
+  if (title.startsWith("Turn ")) return `T${title.slice(5)}`;
+  if (title === "Game over") return "Over";
+  if (title === "Mulligan") return "Mull.";
+  return "Ready";
 }
 
 /** Which first-match tips the player already dismissed, from localStorage. */
@@ -554,35 +567,72 @@ export function MatchTable({
               ) : null}
             </div>
           </PickProvider>
+          {/* Phones (#504): the bottom rail holds pills in groups, the turn's
+              actions and the tools; the icon column at the top right holds
+              Log, Help and Setup under the Menu. Desktop shows neither. */}
           <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
+            <RailUndoRedo enabled={undoEnabled && !finished} />
+            <div className={styles.railGroup} role="group" aria-label="Tools">
+              <Link
+                href="/play"
+                className={styles.boardRailButton}
+                data-testid="board-leave"
+                onClick={protectPlayLink}
+              >
+                Leave
+              </Link>
+            </div>
+          </nav>
+          <nav className={styles.icons} aria-label="Board tools" data-testid="board-icons">
             <button
               type="button"
-              className={styles.boardRailButton}
+              className={styles.boardIcon}
               aria-label="Board log"
               aria-expanded={logOpen}
               aria-controls="practice-turn-log"
               onClick={() => setLogOpen((open) => !open)}
             >
-              Log
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Log</span>
             </button>
             <button
               type="button"
-              className={styles.boardRailButton}
+              className={styles.boardIcon}
+              aria-label="Board help"
+              aria-haspopup="dialog"
+              onClick={() => setHelpOpen(true)}
+            >
+              <span aria-hidden="true" className={styles.boardIconMark}>
+                ?
+              </span>
+              <span>Help</span>
+            </button>
+            <button
+              type="button"
+              className={styles.boardIcon}
               aria-label="Board setup"
               aria-expanded={setupOpen}
               aria-controls="practice-setup"
               onClick={() => setSetupOpen((open) => !open)}
             >
-              Setup
-            </button>
-            <button
-              type="button"
-              className={styles.boardRailButton}
-              aria-label="Board help"
-              aria-haspopup="dialog"
-              onClick={() => setHelpOpen(true)}
-            >
-              Help
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+                <path
+                  d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Setup</span>
             </button>
           </nav>
           <div className={styles.toasts} data-testid="match-toasts">
@@ -643,6 +693,38 @@ function AbandonConfirmation({
           {confirmLabel}
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The turn's actions in the phone's bottom rail (#504): Undo and Redo as pills.
+ * The Menu keeps the full history control and binds the keyboard shortcuts;
+ * these only run the same commands.
+ */
+function RailUndoRedo({ enabled }: { readonly enabled: boolean }) {
+  const { canUndo, canRedo, undo, redo } = useUndoRedo();
+  if (!enabled) return null;
+  return (
+    <div className={styles.railGroup} role="group" aria-label="Turn actions">
+      <button
+        type="button"
+        className={styles.boardRailButton}
+        aria-label="Board undo"
+        disabled={!canUndo}
+        onClick={() => undo()}
+      >
+        Undo
+      </button>
+      <button
+        type="button"
+        className={styles.boardRailButton}
+        aria-label="Board redo"
+        disabled={!canRedo}
+        onClick={() => redo()}
+      >
+        Redo
+      </button>
     </div>
   );
 }
@@ -753,6 +835,7 @@ function MatchHeader({
         data-testid="turn-block"
         data-title={heading.title}
         data-detail={heading.detail}
+        data-short={shortHeading(heading.title)}
         aria-hidden="true"
       >
         <span className={styles.turnBar} />

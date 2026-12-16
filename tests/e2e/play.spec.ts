@@ -136,7 +136,11 @@ test("the tutorial block becomes Replay tutorial after a completed match", async
 
 test("/practice has a way back to /play", async ({ page }) => {
   await page.goto("/practice?seed=1");
-  const back = page.getByTestId("match-header").getByRole("link", { name: "Play" });
+  // On a phone the header's Play link yields to Leave in the board rail (#504).
+  const back = page
+    .getByRole("link", { name: /^(Play|Leave)$/ })
+    .filter({ visible: true })
+    .first();
   await expect(back).toBeVisible();
   await expect(back).toHaveAttribute("href", "/play");
   await back.click();

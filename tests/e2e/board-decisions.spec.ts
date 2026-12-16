@@ -108,7 +108,11 @@ test.describe("board decisions and setup overlays (#474)", () => {
         // Centred on the battlefield row, unless the screen edge holds it in.
         const centred = Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)) <= 2;
         const header = (await page.getByTestId("match-header").boundingBox())!;
-        const top = header.y + header.height;
+        // On phones the header is the corner cell of the icon column (#504): nothing above it.
+        const headerFixed = await page
+          .getByTestId("match-header")
+          .evaluate((el) => getComputedStyle(el).position === "fixed");
+        const top = headerFixed ? 0 : header.y + header.height;
         const atEdge = box.y <= top + 9 || box.y + box.height >= viewportSize.height - 9;
         // #534: on a portrait phone, damage and distribution sit under the row instead, so the
         // units they act on stay in sight and tappable.
@@ -138,6 +142,14 @@ test.describe("board decisions and setup overlays (#474)", () => {
         const acrossHeader = box.x < header.x + header.width && box.x + box.width > header.x;
         if (acrossHeader) {
           expect(box.y, `${label}: below the header`).toBeGreaterThanOrEqual(top - 1);
+        }
+        if (headerFixed) {
+          const covers =
+            box.x < header.x + header.width &&
+            box.x + box.width > header.x &&
+            box.y < header.y + header.height &&
+            box.y + box.height > header.y;
+          expect(covers, `${label}: clear of the turn cell`).toBe(false);
         }
         if (scenario === "assign-damage") {
           // Over the other half of the row: the units that take the damage stay in sight.

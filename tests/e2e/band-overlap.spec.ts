@@ -211,10 +211,10 @@ test("the bot status sits in the match panel on desktop and in the bottom rail o
     await expect(status, label).toBeVisible();
     const box = (await status.boundingBox())!;
     const rail = (await page.getByTestId("board-rail").boundingBox())!;
-    const log = (await page.getByRole("button", { name: "Board log" }).boundingBox())!;
+    const pills = (await page.getByTestId("board-rail").getByRole("group").first().boundingBox())!;
     expect(box.y, `${label}: status in the rail`).toBeGreaterThanOrEqual(rail.y - 1);
     expect(box.x + box.width, `${label}: status ends before the rail buttons`).toBeLessThanOrEqual(
-      log.x,
+      pills.x,
     );
     await expect(page.getByTestId("bot-speed-toggle"), label).toBeVisible();
   }

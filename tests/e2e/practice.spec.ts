@@ -56,7 +56,7 @@ test("a long bad value wraps instead of widening the page", async ({ page }) => 
 });
 
 test("the header controls stay in reach at the hand on a phone", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "mobile", "the sticky header is a phone layout");
+  test.skip(testInfo.project.name !== "mobile", "the turn cell is a phone layout");
   await page.goto("/practice?seed=1&vs=hotseat");
   await expect(table(page)).toBeVisible();
   const hand = page.locator('[data-area="hand"]');
@@ -66,14 +66,17 @@ test("the header controls stay in reach at the hand on a phone", async ({ page }
   for (const name of ["Undo", "Redo", "Log", "Concede"]) {
     await expect(header.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
-  // The bar sits at the top of the viewport and never over the hand.
-  const bar = (await header.boundingBox())!;
-  expect(bar.y).toBeLessThanOrEqual(1);
+  // #504: no app header; the turn and Menu are the top cell of the icon column, top right,
+  // never over the hand.
+  const cell = (await header.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(cell.y).toBeLessThanOrEqual(8);
+  expect(cell.x + cell.width).toBeGreaterThanOrEqual(viewport.width - 8);
+  expect(cell.width).toBeLessThanOrEqual(48);
+  expect(cell.height).toBeLessThanOrEqual(44);
   const handBox = (await hand.boundingBox())!;
-  expect(handBox.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(handBox.y).toBeGreaterThanOrEqual(cell.y + cell.height);
   await expect(hand).toBeInViewport({ ratio: 1 });
-  // Not a lot of the screen: a compact bar.
-  expect(bar.height).toBeLessThan(140);
 });
 
 test("Undo and Redo sit in the header on every viewport", async ({ page }) => {

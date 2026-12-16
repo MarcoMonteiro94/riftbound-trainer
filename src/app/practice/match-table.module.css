@@ -2071,3 +2071,288 @@
     visibility: hidden;
   }
 }
+
+/* ---- #504: phone rails. Portrait: no app header; a column of four icons at
+   the top right (the turn over Menu, Log, Help, Setup) and a bottom rail of
+   42px pills in groups (the turn's actions | tools). Landscape: one 44px
+   vertical rail on the right with the turn and Menu, the icons, Leave and End
+   Turn at the foot. Desktop keeps the side panel (#503). ---- */
+.icons {
+  display: none;
+}
+
+.railGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.boardRailButton:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+a.boardRailButton {
+  text-decoration: none;
+}
+
+.boardIcon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-sizing: border-box;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 10px;
+  cursor: pointer;
+}
+
+.boardIcon[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.boardIcon:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.boardIcon:active {
+  background: var(--color-tint-pressed);
+}
+
+.boardIconMark {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+@media (hover: hover) {
+  .boardIcon:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px), (max-height: 500px) and (min-width: 640px) {
+  /* The header is the head of the icon column: the turn over the Menu. Its
+     other parts stay for screen readers; the board shows the score tracks. */
+  .header:has(> .menuToggle) {
+    position: fixed;
+    top: calc(4px + env(safe-area-inset-top));
+    right: 3px;
+    z-index: 50;
+    display: block;
+    box-sizing: border-box;
+    width: 44px;
+    height: 40px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .header:has(> .menuToggle) > :not(.turnBlock, .menuToggle, .headerMenu) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Leave in the rail goes to /play: no second, hidden but focusable link. */
+  .header:has(> .menuToggle) > .back {
+    display: none;
+  }
+  .header:has(> .menuToggle) > .turnBlock {
+    position: absolute;
+    top: 3px;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  /* #503: the mulligan leaves its name to the overlay; no chip either. */
+  .header:has(> .menuToggle)[data-phase="mulligan"] > .turnBlock {
+    display: none;
+  }
+  .header:has(> .menuToggle) > .turnBlock > * {
+    display: none;
+  }
+  .header:has(> .menuToggle) > .turnBlock::after {
+    content: attr(data-short);
+    padding: 0 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-border-hover);
+    color: var(--color-text);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 15px;
+    white-space: nowrap;
+  }
+  .header:has(> .menuToggle)[data-turn="self"] > .turnBlock::after {
+    background: var(--color-domain-calm);
+    color: var(--color-on-primary);
+  }
+  .header:has(> .menuToggle)[data-turn="other"] > .turnBlock::after {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+  .menuToggle {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 44px;
+    min-width: 0;
+    height: 40px;
+    min-height: 0;
+    padding: 0 0 4px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 8px;
+    font-weight: 600;
+    line-height: 10px;
+    cursor: pointer;
+  }
+  .menuToggle[aria-expanded="true"] {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+  .menuToggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .headerMenu {
+    display: none;
+  }
+  /* The menu keeps its contents (Undo, Redo, Help, Log, Setup, Concede) and
+     opens beside the column, never over it. */
+  .headerMenu[data-open="true"] {
+    position: fixed;
+    top: calc(4px + env(safe-area-inset-top));
+    right: 51px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: min(250px, calc(100vw - 59px));
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+  .icons {
+    position: fixed;
+    top: calc(46px + env(safe-area-inset-top));
+    right: 3px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 44px;
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table {
+    --bot-rail-buttons: 190px;
+  }
+  .field {
+    padding-bottom: calc(46px + env(safe-area-inset-bottom));
+  }
+  .rail {
+    gap: 6px;
+    height: calc(46px + env(safe-area-inset-bottom));
+    padding: 2px 6px env(safe-area-inset-bottom);
+  }
+  .table:has([data-testid="bot-status"]) .rail {
+    justify-content: flex-end;
+  }
+  .railGroup {
+    padding: 0 1px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-bg) 60%, transparent);
+  }
+  .rail .boardRailButton {
+    box-sizing: border-box;
+    min-width: 46px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    border-color: transparent;
+    background: transparent;
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .header:has(> .menuToggle) {
+    right: 0;
+  }
+  .icons {
+    right: 0;
+  }
+  .rail {
+    top: 0;
+    justify-content: flex-start;
+    padding: calc(174px + env(safe-area-inset-top)) 0 0;
+  }
+  .rail .railGroup[aria-label="Turn actions"] {
+    display: none;
+  }
+  .rail .boardRailButton {
+    box-sizing: border-box;
+    width: 44px;
+    height: 40px;
+    min-height: 40px;
+    border-radius: var(--radius-md);
+  }
+}
+
+/* #504: the rails stay in reach over the log and the setup overlays. The log
+   drawer opens beside the icon column; the overlays end at the rail, which
+   rides above them, so Leave and the icons answer during the mulligan. */
+@media (max-width: 899.98px) and (min-height: 501px), (max-height: 500px) and (min-width: 640px) {
+  .logDrawer {
+    right: 50px;
+    width: min(420px, calc(100% - 50px));
+  }
+}
+
+/* Portrait only: the landscape rail spans the height and would cover the icons
+   and End Turn; there the overlays stop at its edge instead. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .rail {
+    z-index: 21;
+  }
+  .lifecycleLayer {
+    bottom: calc(46px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .lifecycleLayer {
+    right: 44px;
+  }
+}
