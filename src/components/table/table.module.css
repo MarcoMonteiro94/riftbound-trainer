@@ -2169,17 +2169,17 @@
 
 /* ---------- #473: short desktop (1280x720) fits without overlap ----------
    The app header leaves the field about 660px: the opponent hand shows its
-   lower 60% like a hand bleeding past the top edge, the rune-pool reminder
-   leaves the layout (it stays for screen readers) and the battlefields take
-   the rest of the height instead of a fixed 251px. */
+   lower 40% like a hand bleeding past the top edge, the rune-pool reminder
+   leaves the layout (it stays for screen readers) and the battlefields keep
+   232px, within 10% of the 251px reference. */
 @media (min-width: 900px) and (max-height: 760px) {
   .table {
-    --bf-h: 212px;
+    --bf-h: 232px;
   }
 
   .playerOpponent .handZone {
     justify-content: flex-end;
-    height: calc(var(--thand-h) * 0.6);
+    height: calc(var(--thand-h) * 0.4);
     padding-top: 0;
     overflow: hidden;
   }
