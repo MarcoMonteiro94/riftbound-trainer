@@ -21,7 +21,7 @@ describe("landing model", () => {
       starters: STARTER_DECKS.length,
       domains: DOMAINS.length,
     });
-    expect(landingStats(cards).cards).toBe(1095);
+    expect(landingStats(cards).cards).toBe(1121);
   });
 
   it("resolves every curated name to a real catalog card with art", () => {

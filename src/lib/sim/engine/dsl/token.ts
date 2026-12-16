@@ -21,6 +21,8 @@ export const PLAYABLE_TOKEN_NAMES = [
   "Shadow Clone",
   "Reflection",
   "Bomb",
+  "Ionian",
+  "Scrap",
 ] as const;
 
 export type PlayableTokenName = (typeof PLAYABLE_TOKEN_NAMES)[number];

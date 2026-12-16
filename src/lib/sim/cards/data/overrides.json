@@ -1,18 +1,9 @@
 {
   "powerCost": {
-    "Neeko - Blending In": ["A"]
+    "Neeko - Blending In": ["A"],
+    "Wanderer's Seal": ["A"]
   },
-  "textSource": {
-    "Akali - Deadly Weapon": "ven-021-166",
-    "Azir - Emperor of the Sands": "sfd-197-221",
-    "Lonely Poro": "unl-221-219",
-    "Lux - Crownguard": "opp-014-024",
-    "Rek'sai - Void Burrower": "sfd-187-221",
-    "Renekton - Brute": "ven-092-166",
-    "Sett - Brawler": "ven-sp4-006",
-    "Sona - Harmonious": "ven-sp2-006",
-    "Viktor - Innovator": "ven-176-166"
-  },
+  "textSource": {},
   "rulesText": {
     "The Zero Drive": [
       "[Equip] :rb_energy_1::rb_rune_mind: (:rb_energy_1::rb_rune_mind:: Attach this to a unit you control.)",

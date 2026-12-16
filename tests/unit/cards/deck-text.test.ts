@@ -33,7 +33,11 @@ const lists = (list: DeckList): DeckList => ({
 });
 
 /** O código `OGN-202-298` (riftbound_id) de uma carta, em maiúsculas. */
-const codeOf = (name: string) => byName.get(name)!.prints[0]!.riftbound_id.toUpperCase();
+const codeOf = (name: string) =>
+  byName
+    .get(name)!
+    .prints.find((print) => /^[a-z]+-\d+-\d+$/.test(print.riftbound_id))!
+    .riftbound_id.toUpperCase();
 
 type Row = { name: string; count: number };
 const rows = (list: DeckList): { section: string; row: Row }[] => [
@@ -199,7 +203,7 @@ describe("tolerant input", () => {
   });
 
   it("reads set codes, with or without the printing number, alone or beside a name", () => {
-    const incinerate = byName.get("Incinerate")!.prints[0]!.riftbound_id.toUpperCase();
+    const incinerate = codeOf("Incinerate");
     const short = incinerate.split("-").slice(0, 2).join("-");
     for (const line of [
       `3 ${incinerate}`,
