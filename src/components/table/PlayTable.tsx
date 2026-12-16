@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   cardInstanceId,
   coversPlayCost,
@@ -28,6 +28,7 @@ import {
 } from "@/lib/sim/client/react";
 import { useCardPreview, type PreviewCard } from "@/components/cards";
 import { previewOf } from "./Card";
+import { CardAction } from "./card-action";
 import { PlayContext } from "./play-interaction";
 import { CardDetail } from "./help/CardDetail";
 import { unplayableNextStep } from "./help/unplayable-help";
@@ -50,6 +51,53 @@ export interface PlayTableProps {
   /** The primary turn action, rendered on the board (rule 22). */
   readonly turnAction?: ReactNode;
 }
+
+type ToastIconKind = "target" | "error" | "runes" | "view" | "close" | "check";
+
+/** The toast and card action glyphs: decorative, the buttons carry their own names. */
+function ToastIcon({ kind }: { kind: ToastIconKind }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {kind === "target" ? (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="1" />
+          <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+        </>
+      ) : kind === "error" ? (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v6M12 16.5v.5" />
+        </>
+      ) : kind === "view" ? (
+        <>
+          <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+          <circle cx="12" cy="12" r="2.5" />
+        </>
+      ) : kind === "check" ? (
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      ) : kind === "runes" ? (
+        <path d="M12 2l8 10-8 10-8-10z M12 7v10" />
+      ) : (
+        <path d="M6 6l12 12M18 6L6 18" />
+      )}
+    </svg>
+  );
+}
+
+/** A click inside one of these is a choice, not a tap away from the play. */
+const KEEPS_SELECTION =
+  'button, a, input, select, textarea, label, [role="button"], [role="dialog"], [role="menu"], [data-card-action], [data-preview-avoid]';
 
 function findCard(table: TableView, id: string): CardView | null {
   const groups: readonly CardView[] = [
@@ -96,6 +144,23 @@ export function PlayTable({
     payWith?: readonly RuneActivation[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The brief check where a play or a move was confirmed (#536); the last press says where.
+  const [confirmFx, setConfirmFx] = useState<{ x: number; y: number; n: number } | null>(null);
+  const lastPress = useRef<{ x: number; y: number; at: number } | null>(null);
+  function confirmed() {
+    const press = lastPress.current;
+    let point: { x: number; y: number } | null = null;
+    if (press !== null && performance.now() - press.at < 1500) point = press;
+    else if (
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+    ) {
+      const box = document.activeElement.getBoundingClientRect();
+      point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }
+    if (point === null) return;
+    setConfirmFx((current) => ({ x: point.x, y: point.y, n: (current?.n ?? 0) + 1 }));
+  }
   // Card whose play opened the target choice (the projection hides the resume data).
   const [targetSource, setTargetSource] = useState<{
     decisionId: string;
@@ -188,6 +253,7 @@ export function PlayTable({
       }
       const result = dispatch(intent);
       setError(result.ok ? null : `Couldn't move: ${result.error.message}`);
+      if (result.ok) confirmed();
     },
   };
   const cancelMove = () => setMoving(null);
@@ -239,6 +305,20 @@ export function PlayTable({
         context: spendContext(state, { kind: "playCard", cardType: def.type }),
       })
     );
+  };
+  // "Choose runes" only when there is a real choice: some rune the auto payment leaves
+  // could pay instead (a spare ready rune, or another rune to recycle).
+  const hasRuneChoice = (id: string) => {
+    const picks = payment(view, id);
+    if (!picks || picks.length === 0) return false;
+    const runes = view.players[me].base.filter((runeId) => {
+      const card = view.cards[runeId];
+      return card !== undefined && card.controller === me && defs[card.defId]?.type === "rune";
+    });
+    const ready = runes.filter((runeId) => !view.cards[runeId]!.exhausted).length;
+    const exhausts = picks.filter((pick) => pick.ability === "exhaust").length;
+    const recycles = picks.filter((pick) => pick.ability === "recycle").length;
+    return ready > exhausts || (recycles > 0 && runes.length > recycles);
   };
   const chosen = selection?.view === view ? (selection.payWith ?? null) : null;
   const covers =
@@ -309,6 +389,7 @@ export function PlayTable({
     const name = defs[current.cards[cardId]?.defId ?? ""]?.name ?? "the card";
     setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
     if (result.ok) {
+      confirmed();
       const pending = controller.getView(me).pendingDecision;
       if (
         pending !== null &&
@@ -343,6 +424,7 @@ export function PlayTable({
     const result = dispatch({ ...intent, payWith });
     setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
     if (result.ok) {
+      confirmed();
       const pending = controller.getView(me).pendingDecision;
       if (
         pending !== null &&
@@ -392,15 +474,10 @@ export function PlayTable({
       ].find((card) => card.id === detailId) ?? null)
     : null;
   const detailReason = detailId ? reason(detailId) : null;
-  const locationName = (location: PlayLocation | Location): string => {
-    if (location.kind === "base") return location.seat === me ? "Your Base" : "Opponent's Base";
-    return (
-      table.battlefields.find((battlefield) => battlefield.id === String(location.id))?.name ??
-      "Battlefield"
-    );
-  };
   const cardName = selected ? defs[view.cards[cardInstanceId(selected)]!.defId]?.name : null;
   const selectedCard = selected === null ? null : findCard(table, selected);
+  // Touch and mouse see the card on the card itself (tap, hover); the keyboard keeps a
+  // View card button in the action (#536).
   const viewCard = useCardPreview(selectedCard === null ? null : previewOf(selectedCard), {
     clickToOpen: true,
     hover: false,
@@ -418,9 +495,43 @@ export function PlayTable({
   const noLocation =
     selected !== null && playIntentFor(intents, cardInstanceId(selected)) !== undefined;
   const onlyLocation = selected ? legalLocationsFor(intents, cardInstanceId(selected)) : [];
-  // Choosing runes: Confirm plays where it can only be played; otherwise tap a destination.
+  // Play straight from the card when it has one place to go; otherwise tap a destination.
   const canConfirm = noLocation || onlyLocation.length === 1;
-  const showDestinations = selected !== null && !noLocation && !canConfirm;
+  const runeChoice = selected !== null && chosen === null && hasRuneChoice(selected);
+  const acting = targetMode === null && (selected !== null || group.length > 0);
+  const dismiss = useRef(() => {});
+  dismiss.current = () => {
+    setError(null);
+    cancel();
+    cancelMove();
+  };
+  useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      lastPress.current = { x: event.clientX, y: event.clientY, at: performance.now() };
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, []);
+  useEffect(() => {
+    if (!acting) return;
+    // Cancel is a tap on the table away from any control, or Esc, as well as the ✕.
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.isConnected) return;
+      if (target.closest(KEEPS_SELECTION) !== null) return;
+      dismiss.current();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) dismiss.current();
+    };
+    document.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [acting]);
+  const endFx = useCallback(() => setConfirmFx(null), []);
   return (
     <PlayContext.Provider
       value={{
@@ -467,138 +578,153 @@ export function PlayTable({
             <TargetProvider value={targetMode}>
               <Table table={table} turnAction={turnAction} />
             </TargetProvider>
-            {targetMode !== null ? (
+            {error ? (
               <div
-                className={styles.targetToast}
-                role="status"
-                data-testid="target-toast"
-                data-preview-avoid
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <circle cx="12" cy="12" r="1" />
-                  <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
-                </svg>
-                <p>Choose target from {targetMode.sourceName}</p>
-                <button type="button" onClick={targetMode.cancel}>
-                  Cancel
-                </button>
-              </div>
-            ) : null}
-            {selected || group.length > 0 || error ? (
-              <div
-                className={styles.actionBar}
+                className={`${styles.topToast} ${styles.toastError}`}
                 data-testid="play-action"
+                data-top-toast
                 data-preview-avoid
                 role="region"
                 aria-label="Play action"
               >
-                {selected ? (
-                  <div className={styles.prompt}>
-                    <p role="status">
-                      {chosen
-                        ? covers
-                          ? `${cardName}: the chosen runes cover the cost.${canConfirm ? "" : " Choose a highlighted location to play."}`
-                          : `${cardName}: choose runes to cover the cost.`
-                        : noLocation
-                          ? `Play ${cardName}?`
-                          : `${cardName}: choose a highlighted location to play.`}
-                    </p>
-                    {showDestinations ? (
-                      <div className={styles.destinationRow}>
-                        {onlyLocation.map((location) => (
-                          <button
-                            key={
-                              location.kind === "base"
-                                ? `base-${location.seat}`
-                                : `battlefield-${location.id}`
-                            }
-                            type="button"
-                            onClick={() => play(location)}
-                          >
-                            Play at {locationName(location)}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div className={styles.promptActions}>
-                      {selectedCard !== null && previewOf(selectedCard) !== null ? (
-                        <button type="button" aria-haspopup="dialog" {...viewCard.bind}>
-                          View card
-                        </button>
-                      ) : null}
-                      {(chosen ? canConfirm : noLocation) ? (
-                        <button
-                          type="button"
-                          className={styles.confirm}
-                          disabled={chosen !== null && !covers}
-                          onClick={() => play(noLocation ? undefined : onlyLocation[0])}
-                        >
-                          Confirm play
-                        </button>
-                      ) : null}
-                      {chosen ? null : (
-                        <button type="button" onClick={startChoosing}>
-                          Choose runes
-                        </button>
-                      )}
-                      <button type="button" onClick={cancel}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-                {group.length > 0 ? (
-                  <div className={styles.prompt}>
-                    <p role="status">
-                      {destinations.length === 0
-                        ? "These units can't move to the same place. Deselect one."
-                        : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a highlighted destination or another ready unit.`}
-                    </p>
-                    {destinations.length > 0 ? (
-                      <div className={styles.destinationRow}>
-                        {destinations.map((destination) => (
-                          <button
-                            key={
-                              destination.kind === "base"
-                                ? `base-${destination.seat}`
-                                : `battlefield-${destination.id}`
-                            }
-                            type="button"
-                            onClick={() => moveInteraction.moveTo(destination)}
-                          >
-                            Move to {locationName(destination)}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div className={styles.promptActions}>
-                      <button type="button" onClick={cancelMove}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-                {error ? (
-                  <div className={styles.notice} role="alert">
-                    <p>{error}</p>
-                    <div className={styles.promptActions}>
-                      <button type="button" onClick={() => setError(null)}>
-                        Dismiss
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
+                <ToastIcon kind="error" />
+                <p role="alert" title={error}>
+                  {error}
+                </p>
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  title="Dismiss"
+                  onClick={() => setError(null)}
+                >
+                  <ToastIcon kind="close" />
+                </button>
+              </div>
+            ) : targetMode !== null ? (
+              <div
+                className={styles.topToast}
+                role="status"
+                data-testid="target-toast"
+                data-top-toast
+                data-preview-avoid
+              >
+                <ToastIcon kind="target" />
+                <p>Choose target from {targetMode.sourceName}</p>
+                <button
+                  type="button"
+                  aria-label="Cancel"
+                  title="Cancel"
+                  onClick={targetMode.cancel}
+                >
+                  <ToastIcon kind="close" />
+                </button>
               </div>
             ) : null}
+            {targetMode === null && selected !== null ? (
+              <CardAction
+                key={selected}
+                anchorId={selected}
+                scope={rootRef}
+                label="Play action"
+                testId="play-action"
+              >
+                <p role="status" className={styles.srOnly}>
+                  {chosen
+                    ? covers
+                      ? canConfirm
+                        ? `Cost covered. Play ${cardName}?`
+                        : `Cost covered. Choose where to play ${cardName}`
+                      : `Choose runes to pay for ${cardName}`
+                    : canConfirm
+                      ? `Play ${cardName}?`
+                      : `Choose where to play ${cardName}`}
+                </p>
+                <button
+                  type="button"
+                  className={`${styles.actionIcon} ${styles.actionView}`}
+                  aria-haspopup="dialog"
+                  aria-label="View card"
+                  title="View card"
+                  {...viewCard.bind}
+                >
+                  <ToastIcon kind="view" />
+                </button>
+                {runeChoice ? (
+                  <button
+                    type="button"
+                    className={styles.actionIcon}
+                    aria-label="Choose runes"
+                    title="Choose runes"
+                    onClick={startChoosing}
+                  >
+                    <ToastIcon kind="runes" />
+                  </button>
+                ) : null}
+                {canConfirm ? (
+                  <button
+                    type="button"
+                    className={styles.actionPrimary}
+                    aria-label="Confirm play"
+                    disabled={chosen !== null && !covers}
+                    onClick={() => play(noLocation ? undefined : onlyLocation[0])}
+                  >
+                    Play
+                  </button>
+                ) : (
+                  <span className={styles.actionHint} aria-hidden="true">
+                    {chosen !== null && !covers ? "Pick runes" : "Tap where to play"}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={styles.actionClose}
+                  aria-label="Cancel"
+                  title="Cancel"
+                  onClick={cancel}
+                >
+                  <ToastIcon kind="close" />
+                </button>
+              </CardAction>
+            ) : null}
+            {targetMode === null && selected === null && group.length > 0 ? (
+              <CardAction
+                anchorId={group[group.length - 1]!}
+                scope={rootRef}
+                label="Move action"
+                testId="play-action"
+              >
+                <p role="status" className={styles.srOnly}>
+                  {destinations.length === 0
+                    ? "These units can't move together. Deselect one."
+                    : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a destination.`}
+                </p>
+                <span className={styles.actionHint} aria-hidden="true">
+                  {destinations.length === 0 ? "Can't move together" : "Tap where to move"}
+                </span>
+                <button
+                  type="button"
+                  className={styles.actionClose}
+                  aria-label="Cancel"
+                  title="Cancel"
+                  onClick={cancelMove}
+                >
+                  <ToastIcon kind="close" />
+                </button>
+              </CardAction>
+            ) : null}
+            {confirmFx !== null ? (
+              <span
+                key={confirmFx.n}
+                className={styles.confirmFx}
+                aria-hidden="true"
+                data-testid="confirm-fx"
+                style={{ left: confirmFx.x, top: confirmFx.y }}
+                onAnimationEnd={endFx}
+              >
+                <ToastIcon kind="check" />
+              </span>
+            ) : null}
+            {viewCard.portal}
             {detailCard && detailReason ? (
               <CardDetail
                 card={detailCard}
@@ -607,7 +733,6 @@ export function PlayTable({
                 onClose={() => setDetail(null)}
               />
             ) : null}
-            {viewCard.portal}
           </div>
         </MoveContext.Provider>
       </RuneContext.Provider>

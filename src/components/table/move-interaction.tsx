@@ -52,7 +52,7 @@ export function MoveDestination({ location, label }: { location: Location; label
       aria-label={`Move here: ${label}`}
       onClick={() => move.moveTo(location)}
     >
-      <span>Move here</span>
+      <span data-action-avoid>Move here</span>
     </button>
   );
 }
