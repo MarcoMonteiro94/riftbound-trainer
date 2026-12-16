@@ -374,7 +374,11 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
     >
       <div className={offBoard ? styles.peekBar : styles.panel}>
         <p className={styles.lead}>{lead}</p>
-        {offBoard ? null : <p className={styles.muted}>Tap them on the table or in the list.</p>}
+        {offBoard ? null : (
+          <p className={styles.muted} data-objects-hint="">
+            Tap them on the table or in the list.
+          </p>
+        )}
         {offBoard ? (
           <p className={styles.muted} role="status" data-testid="objects-counter">
             {objectsCounter(selected.length, bounds)}

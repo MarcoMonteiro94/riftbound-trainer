@@ -1583,3 +1583,55 @@
     animation: none;
   }
 }
+
+/* #532: a decision in the desktop rail always keeps its Confirm in view. The
+   rail reserves the height of the first-match tip floating over its bottom;
+   while a decision is pending the recent activity steps aside, the selected
+   card preview shrinks first, and a long option list scrolls inside itself
+   while the lead, the counter and Confirm stay put. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .table[style*="--tip-height"] .panel {
+    padding-bottom: calc(var(--tip-height) + var(--space-2));
+  }
+  /* The rail is lifted over the table while it holds a placed decision; the
+     tip over its bottom goes up with it. */
+  .table:has(.panel > .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]))
+    .tipOverlay,
+  .table:has(.panel > .sheet[data-layout="top"]:not([data-collapsed])) .tipOverlay {
+    z-index: 47;
+  }
+  .table[data-decision="pending"] .panel > .activitySection {
+    display: none;
+  }
+  .table[data-decision="pending"] .panel > .railPreview {
+    flex: 0 1000 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+/* #532: on every viewport a long option list scrolls inside itself, so the
+   counter and Confirm stay in view in the rail and in the phone sheet. */
+.panel > .sheet:not([data-layout="top"]) {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.panel > .sheet:not([data-layout="top"]) > form {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.panel > .sheet:not([data-layout="top"]) > form > ul {
+  flex: 0 1 auto;
+  min-height: var(--touch-min);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* #532: in a landscape phone sheet the hint line gives its height to the list
+   so Confirm stays above the bottom edge; the table still marks the targets. */
+@media (max-width: 899.98px) and (max-height: 500px) {
+  .sheet [data-objects-hint] {
+    display: none;
+  }
+}
