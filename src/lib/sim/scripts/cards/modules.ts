@@ -1,3 +1,12 @@
+import { BLUE_SENTINEL } from "./blue-sentinel";
+import { IVERN_GREEN_FATHER } from "./ivern-green-father";
+import { ENDLESS_RICHES } from "./endless-riches";
+import { BARON_NASHOR } from "./baron-nashor";
+import { BANDLE_TREE } from "./bandle-tree";
+import { ASPIRANTS_CLIMB } from "./aspirants-climb";
+import { GUTTER_PALACE } from "./gutter-palace";
+import { THE_GRAND_PLAZA } from "./the-grand-plaza";
+import { HALLOWED_TOMB } from "./hallowed-tomb";
 import { FIZZ_TRICKSTER } from "./fizz-trickster";
 import { GLASC_MIXOLOGIST } from "./glasc-mixologist";
 import { HEEDLESS_RESURRECTION } from "./heedless-resurrection";
@@ -641,6 +650,15 @@ import { DECREE_OF_FOCUS } from "./decree-of-focus";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
+  BLUE_SENTINEL,
+  IVERN_GREEN_FATHER,
+  ENDLESS_RICHES,
+  BARON_NASHOR,
+  BANDLE_TREE,
+  ASPIRANTS_CLIMB,
+  GUTTER_PALACE,
+  THE_GRAND_PLAZA,
+  HALLOWED_TOMB,
   BRAZEN_BUCCANEER,
   CALL_TO_GLORY,
   CONSCRIPTION,

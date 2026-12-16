@@ -74,6 +74,7 @@ import {
   type Seat,
 } from "./types";
 import { locateCard, moveCard } from "./zones";
+import { trashZoneFor } from "./trash";
 
 /** The keywords of this module. */
 export type OptionalKeywordId = Extract<KeywordId, "accelerate" | "repeat" | "showOff">;
@@ -450,12 +451,13 @@ export function payOptionalKeywordCosts(
       if (ids.length !== cost.discard.count) {
         return reject("cannot_pay_cost", `The [Repeat] cost chose no cards to discard (203.3)`);
       }
+      const zone = trashZoneFor(draft as GameState, env.defs, env.rules.effectProviders, seat);
       const moved: CardInstanceId[] = [];
       for (const cardId of ids) {
         if (!draft.players[seat].hand.includes(cardId)) {
           return reject("cannot_pay_cost", `The card to discard is not in hand (203.3)`);
         }
-        moved.push(moveCard(draft, cardId, { zone: "trash", seat }));
+        moved.push(moveCard(draft, cardId, { zone, seat }));
       }
       events.push({ kind: "discarded", seat, cards: moved, random: false });
     }

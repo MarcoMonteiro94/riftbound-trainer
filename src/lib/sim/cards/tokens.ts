@@ -68,7 +68,34 @@ const characteristics = {
       },
     ],
   },
-  Brush: { type: "battlefield", tags: [] },
+  Brush: {
+    type: "battlefield",
+    tags: [],
+    // "Bird, Cat, Dog, Poro, and Ivern units have +1 Might in Brush."
+    abilities: [
+      {
+        id: "brushMight",
+        kind: "passive",
+        effects: [
+          {
+            affects: {
+              type: "unit",
+              location: "here",
+              anyOf: [
+                { tags: ["Bird"] },
+                { tags: ["Cat"] },
+                { tags: ["Dog"] },
+                { tags: ["Poro"] },
+                { tags: ["Ivern"] },
+              ],
+            },
+            op: { kind: "modifyMight", amount: 1 },
+            duration: "whileSourceOnBoard",
+          },
+        ],
+      },
+    ],
+  },
   "Baron Pit": { type: "battlefield", tags: [] },
 } as const satisfies Record<PlayableTokenName | "Brush" | "Baron Pit", Characteristics>;
 

@@ -163,6 +163,10 @@ export interface CardInstance {
   readonly counters?: Readonly<Record<string, number>>;
   /** How many times this unit Moved this turn (`unitMoved` events); reset when a turn starts. */
   readonly movesThisTurn?: number;
+  /** The turn this card was put into a Facedown Zone (an extra slot, Bandle Tree). */
+  readonly hiddenOnTurn?: number;
+  /** 112: the deck's Chosen Champion, followed when it changes zones (Hallowed Tomb). */
+  readonly chosenChampion?: true;
   /**
    * A permission to play this card from another zone granted by its own effect
    * while it is on the Chain (Death from Below, #412). When the card leaves the
@@ -285,6 +289,13 @@ export interface BattlefieldState {
   readonly gear: readonly CardInstanceId[];
   /** The Facedown Zone: one card at most (107.3.b), controlled by the battlefield's controller (107.3.c). */
   readonly facedown: CardInstanceId | null;
+  /** Extra cards hidden here by "hide an additional card here" (Bandle Tree). */
+  readonly facedownExtra?: readonly CardInstanceId[];
+  /**
+   * The battlefield card this token battlefield replaced (Ivern's Brush), kept
+   * out of play so it can be swapped back and conservation still accounts for it.
+   */
+  readonly replacedCard?: CardInstanceId;
   /**
    * The turn number (`TurnState.number`) in which the card now in the Facedown
    * Zone was put there; set and cleared with it by `moveCard`. A Hidden card

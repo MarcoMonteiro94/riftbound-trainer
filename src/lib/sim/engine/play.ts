@@ -96,7 +96,7 @@ import {
 } from "./types";
 import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
 import { playSourceOf, type PlaySource } from "./play-from";
-import { locateCard, moveCard } from "./zones";
+import { hiddenOnTurnOf, locateCard, moveCard } from "./zones";
 import { perform, type ExecutedEvent } from "./replacement";
 import {
   acceleratedEntry,
@@ -498,8 +498,7 @@ function playableCard(
     if (!hasKeyword(draft as GameState, defs, cardId, "hidden", rules.effectProviders)) {
       return reject("invalid_target", `${def.name} is not a Hidden card`);
     }
-    const hiddenOnTurn =
-      where.zone === "facedown" ? draft.battlefields[where.battlefield]!.hiddenOnTurn : undefined;
+    const hiddenOnTurn = hiddenOnTurnOf(draft as GameState, cardId);
     // 811.1.b: "beginning on the next turn", of either player.
     if (hiddenOnTurn === undefined || hiddenOnTurn >= draft.turn.number) {
       return reject(
@@ -712,7 +711,7 @@ export function prospectiveCost(
   // for a card played from the Trash or Banishment (366.1): its passive reads
   // the zone it is played from. A card from the Champion Zone is not from the
   // hand either (Rek'Sai - Breacher), so it is priced on the chain too.
-  const facedown = state.battlefields.some((bf) => bf.facedown === cardId);
+  const facedown = locateCard(state, cardId)?.zone === "facedown";
   const where = locateCard(state, cardId);
   const origin: PlayOrigin = facedown
     ? "facedown"

@@ -92,6 +92,11 @@ export function layerOf(op: ContinuousEffectOp): EffectLayer | null {
     case "channelLimit":
     case "control":
     case "copyText":
+    case "additionalTrigger":
+    case "hideLimit":
+    case "skipPhase":
+    case "replaceTrash":
+    case "victoryScore":
       return null;
   }
 }

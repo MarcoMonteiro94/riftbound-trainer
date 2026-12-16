@@ -6,8 +6,9 @@ import type { Draft } from "immer";
 import { markCleanup } from "./cleanup";
 import { ConservationError } from "./errors";
 import { battlefieldIndex } from "./query";
-import type { CardInstanceId, GameState, Location, Seat } from "./types";
-import { isBoardZone, locateCard, moveCard, type MoveOptions } from "./zones";
+import { tokenDefinitionId, type BattlefieldTokenName } from "./dsl/token";
+import { SEATS, type CardInstanceId, type GameState, type Location, type Seat } from "./types";
+import { isBoardZone, locateCard, mintInstanceId, moveCard, type MoveOptions } from "./zones";
 
 /**
  * 190.3.a.1: a unit of `seat` arriving at a battlefield applies Contested if
@@ -59,4 +60,118 @@ export function placeUnit(
   }
   markCleanup(draft, onBoard ? "moveCompleted" : "boardChange");
   return placed;
+}
+
+/**
+ * 170: a new battlefield token enters the Battlefield Zone, uncontrolled and
+ * open, owned by `owner`. Returns the new battlefield card's id.
+ */
+function newBattlefieldToken(
+  draft: Draft<GameState>,
+  token: BattlefieldTokenName,
+  owner: Seat,
+): CardInstanceId {
+  const id = mintInstanceId(draft);
+  draft.cards[id] = {
+    id,
+    defId: tokenDefinitionId(token),
+    owner,
+    controller: owner,
+    token: true,
+    exhausted: false,
+    damage: 0,
+    damageBy: {},
+    lastDamage: null,
+    timestamp: draft.nextTimestamp++,
+  };
+  draft.battlefields.push({
+    card: id,
+    owner,
+    controller: null,
+    contestedBy: null,
+    units: [],
+    gear: [],
+    facedown: null,
+    staged: { showdown: false, combat: false },
+  });
+  markCleanup(draft, "boardChange");
+  return id;
+}
+
+/**
+ * Add the battlefield token `token` to the board (170), or return the one
+ * already there when `ifAbsent` is true. Binds the battlefield card's id.
+ */
+export function addBattlefieldToken(
+  draft: Draft<GameState>,
+  token: BattlefieldTokenName,
+  owner: Seat,
+  options: { readonly ifAbsent?: boolean } = {},
+): { readonly card: CardInstanceId; readonly added: boolean } {
+  if (options.ifAbsent === true) {
+    const existing = draft.battlefields.find(
+      (bf) => draft.cards[bf.card]?.defId === tokenDefinitionId(token),
+    );
+    if (existing !== undefined) return { card: existing.card, added: false };
+  }
+  return { card: newBattlefieldToken(draft, token, owner), added: true };
+}
+
+/**
+ * Replace the battlefield `battlefield` with the battlefield token `token`
+ * (Ivern's Brush): the units, gear, Facedown Zone, control and Staged state
+ * stay at the same battlefield index (170, 190). The replaced card is kept in
+ * `BattlefieldState.replacedCard` (a non-token) or ceases to exist (a token);
+ * the Score records and the ongoing Showdown follow the new battlefield id.
+ * Returns the new card id, or null when `battlefield` is not a battlefield.
+ */
+export function replaceBattlefieldWithToken(
+  draft: Draft<GameState>,
+  battlefield: CardInstanceId,
+  token: BattlefieldTokenName,
+): CardInstanceId | null {
+  const index = draft.battlefields.findIndex((bf) => bf.card === battlefield);
+  if (index < 0) return null;
+  const bf = draft.battlefields[index]!;
+  const old = bf.card;
+  const oldCard = draft.cards[old];
+  const replaced = bf.replacedCard ?? (oldCard?.token === true ? undefined : old);
+  const id = mintInstanceId(draft);
+  draft.cards[id] = {
+    id,
+    defId: tokenDefinitionId(token),
+    owner: bf.owner,
+    controller: bf.owner,
+    token: true,
+    exhausted: false,
+    damage: 0,
+    damageBy: {},
+    lastDamage: null,
+    timestamp: draft.nextTimestamp++,
+  };
+  bf.card = id;
+  if (replaced === undefined) delete bf.replacedCard;
+  else bf.replacedCard = replaced;
+  for (const seat of SEATS) {
+    const scored = draft.scoredThisTurn[seat];
+    if (scored.includes(old)) {
+      draft.scoredThisTurn[seat] = [...new Set(scored.map((card) => (card === old ? id : card)))];
+    }
+    const conquered = draft.conqueredThisTurn[seat];
+    if (conquered.includes(old)) {
+      draft.conqueredThisTurn[seat] = [
+        ...new Set(conquered.map((card) => (card === old ? id : card))),
+      ];
+    }
+  }
+  if (draft.showdown?.battlefield === old) draft.showdown.battlefield = id;
+  for (const trigger of draft.pendingTriggers) {
+    if (trigger.eventBattlefield === old) trigger.eventBattlefield = id;
+  }
+  for (const item of draft.chain.items) {
+    if (item.frame?.eventBattlefield === old) item.frame.eventBattlefield = id;
+  }
+  if (oldCard?.token === true) delete draft.cards[old];
+  markCleanup(draft, "boardChange");
+  return id;
 }

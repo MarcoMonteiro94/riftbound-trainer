@@ -50,6 +50,7 @@ import {
   type Seat,
 } from "./types";
 import { locateCard, moveCard } from "./zones";
+import { trashZoneFor } from "./trash";
 
 /** The optional choice id of an additional cost (`optionalCosts`, `optionalChoiceKey`). */
 export function additionalCostChoiceId(id: string): string {
@@ -587,12 +588,13 @@ export function payAdditionalCosts(
         );
       }
       if (part.kind === "discard") {
+        const zone = trashZoneFor(draft as GameState, env.defs, env.rules.effectProviders, seat);
         const moved: CardInstanceId[] = [];
         for (const id of ids) {
           if (!draft.players[seat].hand.includes(id)) {
             return reject("cannot_pay_cost", `The card to discard is not in hand (203.3)`);
           }
-          moved.push(moveCard(draft, id, { zone: "trash", seat }));
+          moved.push(moveCard(draft, id, { zone, seat }));
         }
         events.push({ kind: "discarded", seat, cards: moved, random: false });
         paidObjects.push(...moved);

@@ -33,6 +33,7 @@
 import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { markCleanup, runTasks } from "./cleanup";
+import { activeEffects } from "./dsl/passives";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
 import { queuePosition } from "./extra-turns";
@@ -288,11 +289,16 @@ const STAGES: Readonly<Record<WalkStage, Stage>> = {
     walk.next = "drawPhase";
     channelPhase(draft, draft.turn.turnPlayer, ctx);
   },
-  // 315.4: Draw Phase.
+  // 315.4: Draw Phase. A "skip your Draw Phase" effect skips the phase whole.
   drawPhase: (draft, walk, ctx) => {
-    setPhase(draft, "draw", ctx);
-    walk.next = "mainPhase";
     const seat = draft.turn.turnPlayer;
+    const skipped = activeEffects(draft as GameState, ctx.defs, ctx.rules.effectProviders).some(
+      (effect) =>
+        effect.op.kind === "skipPhase" && effect.op.phase === "draw" && effect.target === seat,
+    );
+    walk.next = "mainPhase";
+    if (skipped) return;
+    setPhase(draft, "draw", ctx);
     const drawn = drawCards(draft, seat, CARDS_PER_DRAW_PHASE, ctx.rules, ctx.events);
     if (drawn.length > 0) ctx.events.push({ kind: "cardsDrawn", seat, cards: drawn });
   },

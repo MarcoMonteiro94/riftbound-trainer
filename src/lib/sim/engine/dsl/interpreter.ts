@@ -61,6 +61,7 @@ import { REFLEXIVE_STEP_HANDLERS } from "./reflexive";
 import { RESOURCE_STEP_HANDLERS } from "./steps/resources";
 import { STATUS_STEP_HANDLERS } from "./steps/status";
 import { TURN_STEP_HANDLERS } from "./steps/turns";
+import { GAME_STEP_HANDLERS } from "./steps/game";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
 import { HIDDEN_STEP_HANDLERS } from "./steps/hidden";
 import { TOKEN_STEP_HANDLERS } from "./steps/tokens";
@@ -248,6 +249,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...TOKEN_STEP_HANDLERS,
   ...BOARD_STEP_HANDLERS,
   ...TURN_STEP_HANDLERS,
+  ...GAME_STEP_HANDLERS,
 });
 
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */

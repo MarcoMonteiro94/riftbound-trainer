@@ -50,7 +50,7 @@
  */
 
 import type { Draft } from "immer";
-import { applyContested, placeUnit } from "./battlefields";
+import { addBattlefieldToken, applyContested, placeUnit } from "./battlefields";
 import { pushPending } from "./chain";
 import { markCleanup } from "./cleanup";
 import {
@@ -60,14 +60,14 @@ import {
 } from "./dsl/replacements";
 import type { ReplacementAbility } from "./dsl/ability";
 import type { BoundValue } from "./dsl/evaluate";
-import { tokenDefinitionId } from "./dsl/token";
+import { tokenDefinitionId, type BattlefieldTokenName } from "./dsl/token";
 import type { KeywordInstance } from "./dsl/keyword";
 import { markAbilityUsed } from "./dsl/passives";
 import type { EngineRules } from "./chain";
 import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import { executeMove, type MoveCause } from "./movement";
-import { gainPoints, victoryWinner, winGame, type PointSource } from "./points";
+import { gainPoints, victoryScoreOf, victoryWinner, winGame, type PointSource } from "./points";
 import { shuffle } from "./rng";
 import {
   opponentOf,
@@ -204,6 +204,8 @@ export type ReplaceableEvent =
       readonly controller?: Seat;
       readonly permanent?: "unit" | "gear";
       readonly location: Location;
+      /** Enter the named battlefield token instead, adding it first if absent (Baron Nashor). */
+      readonly addedBattlefield?: BattlefieldTokenName;
     };
 
 /** "Once each turn" / "N times each turn" (371). */
@@ -662,7 +664,13 @@ function execute(
     }
     case "enterBoard": {
       const controller = event.controller ?? draft.cards[event.card]!.controller;
-      const location = event.location;
+      let location = event.location;
+      if (event.addedBattlefield !== undefined) {
+        const added = addBattlefieldToken(draft, event.addedBattlefield, controller, {
+          ifAbsent: true,
+        });
+        location = { kind: "battlefield", id: added.card };
+      }
       let placed: CardInstanceId;
       if (event.created) {
         placed = placeCreated(draft, event.card, location, controller, event.permanent === "gear");
@@ -766,7 +774,11 @@ function burnOut(draft: Draft<GameState>, seat: Seat, first: boolean, ctx: Perfo
     { kind: "gainPoints", seat: pointTo, amount: 1, source: "burnOut", irreplaceable: !first },
     ctx,
   );
-  if (!first && draft.status.kind !== "finished" && victoryWinner(draft) === pointTo) {
+  if (
+    !first &&
+    draft.status.kind !== "finished" &&
+    victoryWinner(draft, ctx.defs, ctx.rules.effectProviders) === pointTo
+  ) {
     const ended = winGame(draft, pointTo, "victory");
     ctx.events?.push(ended);
   }
@@ -810,7 +822,7 @@ function completeAfterBurnOut(
       continue;
     }
     repeats += 1;
-    if (repeats > draft.victoryScore + 1) {
+    if (repeats > victoryScoreOf(draft, ctx.defs, ctx.rules.effectProviders) + 1) {
       throw new InternalEngineError(
         `Burn Out repeated ${repeats} times for ${seat} with no winner (432.3.a)`,
       );

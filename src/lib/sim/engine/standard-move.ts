@@ -21,6 +21,7 @@ import { battlefieldIndex, locationOf } from "./query";
 import type { Reducer } from "./reducers";
 import type { CardDefinitionMap, CardInstanceId, GameState, Location, Seat } from "./types";
 import { locateCard } from "./zones";
+import { tokenDefinitionId } from "./dsl/token";
 
 /** What a Standard Move rule looks at for one unit. */
 export interface StandardMoveCandidate {
@@ -65,6 +66,18 @@ export const gankingBattlefieldToBattlefield: StandardMoveRule = ({
   hasKeyword(state, defs, unit, "ganking", providers ?? []);
 
 /**
+ * The Baron Pit battlefield token: "Units can move here from anywhere." It
+ * adds a Destination (`to`) allowed from any board Location, for either
+ * player's units.
+ */
+export const baronPitFromAnywhere: StandardMoveRule = ({ state, to }) => {
+  if (to.kind !== "battlefield") return false;
+  const field = state.battlefields.find((bf) => bf.card === to.id);
+  const card = field === undefined ? undefined : state.cards[field.card];
+  return card !== undefined && card.defId === tokenDefinitionId("Baron Pit");
+};
+
+/**
  * The Origin → Destination pairs a Standard Move allows; a unit may Move when
  * any rule allows it. The default `EngineRules.standardMoveDestinations`.
  */
@@ -72,6 +85,7 @@ export const STANDARD_MOVE_DESTINATIONS: readonly StandardMoveRule[] = Object.fr
   baseToBattlefield,
   battlefieldToBase,
   gankingBattlefieldToBattlefield,
+  baronPitFromAnywhere,
 ]);
 
 /** 144.1: the Turn Player, in their Main Phase, Neutral Open, with Priority. */

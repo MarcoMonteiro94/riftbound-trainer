@@ -54,6 +54,7 @@ import type {
   Seat,
 } from "./types";
 import { locateCard, moveAttachmentsWith, moveCard } from "./zones";
+import { trashZoneFor } from "./trash";
 
 /* ---------------------------------------------------------------- */
 /*  Deal                                                            */
@@ -475,10 +476,14 @@ export function executeKill(
   const owner = draft.cards[death.unit]!.owner;
   const lookBack = tokenLookBack(draft, death.unit);
   // The event goes out on arrival, before a token ceases to exist there (186.1).
+  const zone =
+    ctx.defs === undefined
+      ? "trash"
+      : trashZoneFor(draft as GameState, ctx.defs, ctx.rules.effectProviders, owner);
   const trashId = moveCard(
     draft,
     death.unit,
-    { zone: "trash", seat: owner },
+    { zone, seat: owner },
     {
       ...(events ? { events } : {}),
       onArrival: (id) =>

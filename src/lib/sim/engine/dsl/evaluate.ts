@@ -682,6 +682,12 @@ export function matchesFilter(
     return false;
   }
   if (filter.self !== undefined && (objectId === ctx.source) !== filter.self) return false;
+  if (
+    filter.chosenChampion !== undefined &&
+    (instance.chosenChampion === true) !== filter.chosenChampion
+  ) {
+    return false;
+  }
   if (filter.in !== undefined && !boundObjects(ctx, filter.in).includes(objectId)) return false;
   if (filter.not !== undefined && matchesFilter(state, objectId, filter.not, ctx, options)) {
     return false;

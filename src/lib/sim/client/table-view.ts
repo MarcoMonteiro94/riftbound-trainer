@@ -13,6 +13,7 @@ import {
   keywordsOf,
   opponentOf,
   resolveMight,
+  victoryScoreOf,
   type CardDefinitionMap,
   type CardInstanceId,
   type CardType,
@@ -388,7 +389,7 @@ export function buildTableView(
       turn.number === 0
         ? PHASE_NAMES[turn.phase]
         : `Turn ${turn.number} · ${turnWhose} · ${PHASE_NAMES[turn.phase]}`,
-    victoryScore: state.victoryScore,
+    victoryScore: victoryScoreOf(state, defs, providers),
     you: playerView(ctx, viewer, viewer),
     opponent: playerView(ctx, opponentOf(viewer), viewer, options.revealOpponentDeck === true),
     battlefields,

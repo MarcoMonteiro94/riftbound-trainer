@@ -66,6 +66,7 @@ const filterFields = () => ({
     .enum(["hand", "championZone", "facedown", "trash", "banishment", "mainDeck"])
     .optional(),
   self: z.boolean().optional(),
+  chosenChampion: z.boolean().optional(),
   in: boundRefSchema.optional(),
   chosen: z.lazy(() => objectFilterSchema).optional(),
   paidCost: numberComparisonSchema.optional(),

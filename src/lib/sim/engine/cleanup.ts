@@ -43,7 +43,8 @@ import type {
   Seat,
   SpecialCleanup,
 } from "./types";
-import { moveCard } from "./zones";
+import { facedownCardsOf, moveCard } from "./zones";
+import { trashZoneFor } from "./trash";
 
 /**
  * How many Cleanups one `runTasks` call may run. The rules set no limit (322);
@@ -261,8 +262,8 @@ function unitsOnBoard(state: GameState, defs: CardDefinitionMap): CardInstanceId
  * more points than every opponent wins; the game ends here (196). A tie at
  * the top wins nothing.
  */
-function victory(draft: Draft<GameState>, { events }: CleanupContext): boolean {
-  const winner = victoryWinner(draft as GameState);
+function victory(draft: Draft<GameState>, { events, defs, rules }: CleanupContext): boolean {
+  const winner = victoryWinner(draft as GameState, defs, rules.effectProviders);
   if (winner === null) return false;
   events.push(winGame(draft, winner, "victory"));
   return true;
@@ -385,7 +386,7 @@ function recallAndRemoveHidden(
 
   let hiddenRemoved = false;
   for (const bf of draft.battlefields) {
-    if (removeForeignHidden(draft, bf, events)) hiddenRemoved = true;
+    if (removeForeignHidden(draft, bf, events, { defs, rules })) hiddenRemoved = true;
   }
   return recalls.length > 0 || hiddenRemoved;
 }
@@ -398,14 +399,23 @@ export function removeForeignHidden(
   draft: Draft<GameState>,
   bf: Draft<BattlefieldState>,
   events: GameEvent[],
+  context?: Pick<CleanupContext, "defs" | "rules">,
 ): boolean {
-  const hidden = bf.facedown;
-  if (hidden === null) return false;
-  const { owner, controller } = draft.cards[hidden]!;
-  if (bf.controller === controller) return false;
-  const trashId = moveCard(draft, hidden, { zone: "trash", seat: owner }, { events });
-  events.push({ kind: "hiddenRemoved", battlefield: bf.card, owner, trashId });
-  return true;
+  const hidden = facedownCardsOf(bf);
+  let removed = false;
+  for (const id of hidden) {
+    const card = draft.cards[id];
+    if (card === undefined || bf.controller === card.controller) continue;
+    const { owner } = card;
+    const zone =
+      context === undefined
+        ? "trash"
+        : trashZoneFor(draft as GameState, context.defs, context.rules.effectProviders, owner);
+    const trashId = moveCard(draft, id, { zone, seat: owner }, { events });
+    events.push({ kind: "hiddenRemoved", battlefield: bf.card, owner, trashId });
+    removed = true;
+  }
+  return removed;
 }
 
 /**

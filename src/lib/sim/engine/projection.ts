@@ -68,6 +68,7 @@
 
 import { IllegalIntentError } from "./errors";
 import type { IntentInput } from "./intents";
+import { facedownCardsOf } from "./zones";
 import {
   SEATS,
   cardInstanceId,
@@ -141,10 +142,13 @@ function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
     (effect) => effect.op.kind === "seeFacedown" && effect.target === viewer,
   );
   state.battlefields.forEach((bf, index) => {
-    if (bf.facedown === null) return;
-    const card = state.cards[bf.facedown];
-    if (!card || card.controller === viewer || seesFacedown) return;
-    push(card.owner, card.controller, `facedown.${index}`, [bf.facedown]);
+    const hidden = facedownCardsOf(bf).filter((id) => {
+      const card = state.cards[id];
+      return card !== undefined && card.controller !== viewer;
+    });
+    if (hidden.length === 0 || seesFacedown) return;
+    const first = state.cards[hidden[0]!]!;
+    push(first.owner, first.controller, `facedown.${index}`, hidden);
   });
   return zones;
 }
@@ -313,10 +317,22 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   const players = Object.fromEntries(
     SEATS.map((seat) => [seat, projectPlayer(state, seat, view)]),
   ) as Record<Seat, PlayerZones>;
-  const battlefields = state.battlefields.map((bf, index) => {
-    if (bf.facedown === null) return bf;
-    const hidden = view.zones.get(`${state.cards[bf.facedown]?.owner}:facedown.${index}`);
-    return hidden ? { ...bf, facedown: hidden.projected[0]! } : bf;
+  const projectHidden = (id: CardInstanceId): CardInstanceId => {
+    for (const zone of view.zones.values()) {
+      const index = zone.cards.indexOf(id);
+      if (index >= 0) return zone.handles[index]!;
+    }
+    return id;
+  };
+  const battlefields = state.battlefields.map((bf) => {
+    if (bf.facedown === null && (bf.facedownExtra ?? []).length === 0) return bf;
+    return {
+      ...bf,
+      facedown: bf.facedown === null ? null : projectHidden(bf.facedown),
+      ...(bf.facedownExtra === undefined
+        ? {}
+        : { facedownExtra: bf.facedownExtra.map(projectHidden) }),
+    };
   });
 
   // A pending decision is public (who decides what, among how many); its

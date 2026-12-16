@@ -25,6 +25,7 @@ import { drawCards, recycleInOrder } from "../../deck";
 import { InternalEngineError } from "../../errors";
 import { removeEffectsOffBoard } from "../../layers";
 import { markCleanup } from "../../cleanup";
+import { trashZoneFor } from "../../trash";
 import { perform } from "../../replacement";
 import { nextInt, shuffle } from "../../rng";
 import type { CardInstanceId, DecisionValue, GameEvent, GameState, Seat } from "../../types";
@@ -378,7 +379,8 @@ function discardCards(
   random: boolean,
   env: StepEnv,
 ): StepOutcome {
-  const moved = cards.map((id) => moveCard(draft, id, { zone: "trash", seat }));
+  const zone = trashZoneFor(draft as GameState, env.ctx.defs, env.ctx.rules.effectProviders, seat);
+  const moved = cards.map((id) => moveCard(draft, id, { zone, seat }));
   if (moved.length > 0) env.ctx.events.push({ kind: "discarded", seat, cards: moved, random });
   return done(moved);
 }

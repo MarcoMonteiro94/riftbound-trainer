@@ -9,6 +9,7 @@ import { objectFilterSchema } from "./filter";
 import { keywordIdSchema, keywordInstanceSchema } from "./keyword";
 import { boundRefSchema } from "./primitives";
 import { abilitySchema } from "./ability";
+import { gameEventKindSchema } from "./trigger";
 
 /** An Energy and Power cost of a cost modifier (`PoolCostExpr`). */
 const poolCostSchema = z.strictObject({
@@ -135,6 +136,17 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     z.strictObject({ kind: z.literal("buffBonus"), amount: z.number().int().positive() }),
     // 315.3.b: the most runes a player channels in their Channel Phase.
     z.strictObject({ kind: z.literal("channelLimit"), amount: z.number().int().nonnegative() }),
+    z.strictObject({
+      kind: z.literal("additionalTrigger"),
+      event: gameEventKindSchema,
+      method: z.enum(["conquer", "hold"]).optional(),
+      at: z.literal("here").optional(),
+      amount: z.number().int().positive().optional(),
+    }),
+    z.strictObject({ kind: z.literal("hideLimit"), amount: z.number().int().positive() }),
+    z.strictObject({ kind: z.literal("skipPhase"), phase: z.literal("draw") }),
+    z.strictObject({ kind: z.literal("replaceTrash") }),
+    z.strictObject({ kind: z.literal("victoryScore"), amount: z.number().int().positive() }),
   ]),
 );
 

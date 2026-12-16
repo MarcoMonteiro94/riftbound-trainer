@@ -24,6 +24,11 @@ export const PLAYABLE_TOKEN_NAMES = [
 
 export type PlayableTokenName = (typeof PLAYABLE_TOKEN_NAMES)[number];
 
+/** Battlefield tokens an effect can add to or put in place of a battlefield (170). */
+export const BATTLEFIELD_TOKEN_NAMES = ["Brush", "Baron Pit"] as const;
+
+export type BattlefieldTokenName = (typeof BATTLEFIELD_TOKEN_NAMES)[number];
+
 /** The definition id of the token called `name`. */
 export function tokenDefinitionId(name: string): string {
   return `token:${name}`;

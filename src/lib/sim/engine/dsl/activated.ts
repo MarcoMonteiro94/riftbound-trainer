@@ -67,7 +67,9 @@ import {
   type GameState,
   type Seat,
 } from "../types";
+import type { EffectProvider } from "../layers";
 import { locateCard, moveCard, type CardLocation } from "../zones";
+import { trashZoneFor } from "../trash";
 import type { Ability, ActivatedAbility } from "./ability";
 import { attachedAbilities, equipAbilities } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
@@ -253,14 +255,21 @@ function chooseCostObjects(
 }
 
 /** Step 4 (357.2): discards the cards chosen in step 2 (`chooseCostDiscards`). */
-function payCostDiscards(draft: Draft<GameState>, item: Draft<ChainItem>, seat: Seat): GameEvent[] {
+function payCostDiscards(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  seat: Seat,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): GameEvent[] {
   const chosen = item.payload.costDiscards;
   if (!Array.isArray(chosen) || chosen.length === 0) return [];
+  const zone = trashZoneFor(draft as GameState, defs, providers, seat);
   const cards = (chosen as CardInstanceId[]).map((id) => {
     if (!draft.players[seat].hand.includes(id)) {
       throw new InternalEngineError(`Cost discard ${id} is not in ${seat}'s hand`);
     }
-    return moveCard(draft, id, { zone: "trash", seat });
+    return moveCard(draft, id, { zone, seat });
   });
   return [{ kind: "discarded", seat, cards, random: false }];
 }
@@ -671,7 +680,8 @@ function activateWithAnswers(
           reject,
         });
         added.push(...recycleEvents);
-        if (baseCost.discard) added.push(...payCostDiscards(d, item(), seat));
+        if (baseCost.discard)
+          added.push(...payCostDiscards(d, item(), seat, defs, rules.effectProviders));
         if (baseCost.recycleFromTrash) {
           added.push(...payCostRecycles(d, item(), seat, defs));
         }

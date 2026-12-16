@@ -10,8 +10,17 @@
  */
 
 import type { Draft } from "immer";
+import { activeEffects, definitionsMayHavePassiveOp } from "./dsl/passives";
 import { InternalEngineError } from "./errors";
-import { SEATS, type GameEndReason, type GameEvent, type GameState, type Seat } from "./types";
+import type { EffectProvider } from "./layers";
+import {
+  SEATS,
+  type CardDefinitionMap,
+  type GameEndReason,
+  type GameEvent,
+  type GameState,
+  type Seat,
+} from "./types";
 
 /** Where a change of points comes from (194.1): read by future replacement effects. */
 export type PointSource = "burnOut" | "conquer" | "hold" | "effect";
@@ -80,13 +89,43 @@ export function winGame(draft: Draft<GameState>, seat: Seat, reason: GameEndReas
 }
 
 /**
+ * 194–196: the Victory Score now, including rule modifiers in play ("Increase
+ * the points needed to win the game by 1", Aspirant's Climb). Without
+ * definitions (a test or a bare state) it is the printed `victoryScore`.
+ */
+export function victoryScoreOf(
+  state: GameState,
+  defs?: CardDefinitionMap,
+  providers?: readonly EffectProvider[],
+): number {
+  if (defs === undefined) return state.victoryScore;
+  if (
+    !definitionsMayHavePassiveOp(defs, "victoryScore") &&
+    !state.effects.some((effect) => effect.op.kind === "victoryScore") &&
+    state.delayed.length === 0
+  ) {
+    return state.victoryScore;
+  }
+  let bonus = 0;
+  for (const effect of activeEffects(state, defs, providers)) {
+    if (effect.op.kind === "victoryScore") bonus += effect.op.amount;
+  }
+  return state.victoryScore + bonus;
+}
+
+/**
  * 323.1, 474: the player at or above the Victory Score with more points than
  * every opponent, or null (a tie at the top wins nothing).
  */
-export function victoryWinner(state: GameState): Seat | null {
+export function victoryWinner(
+  state: GameState,
+  defs?: CardDefinitionMap,
+  providers?: readonly EffectProvider[],
+): Seat | null {
+  const needed = victoryScoreOf(state, defs, providers);
   for (const seat of SEATS) {
     const points = state.players[seat].points;
-    if (points < state.victoryScore) continue;
+    if (points < needed) continue;
     if (SEATS.every((other) => other === seat || state.players[other].points < points)) {
       return seat;
     }

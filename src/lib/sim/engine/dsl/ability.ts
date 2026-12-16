@@ -8,6 +8,7 @@
 
 import type { ScriptReplacementEvent } from "../replacement";
 import type { CardInstanceId } from "../types";
+import type { BattlefieldTokenName } from "./token";
 import type { ObjectFilter } from "./filter";
 import type { BoundRef } from "./amount";
 import type { Condition } from "./condition";
@@ -60,6 +61,8 @@ export interface ModifyEntry {
   readonly kind: "modifyEntry";
   readonly exhausted?: boolean;
   readonly destination?: BoundRef | ObjectFilter;
+  /** "Add the [X] battlefield token to the board if it's not there already; I enter there" (Baron Nashor). */
+  readonly addBattlefield?: BattlefieldTokenName;
 }
 
 /**

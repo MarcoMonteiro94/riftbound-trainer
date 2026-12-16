@@ -61,6 +61,7 @@ import {
   type Seat,
 } from "./types";
 import { locateCard, mintChainItemId, moveCard, type ZoneRef } from "./zones";
+import { trashZoneFor } from "./trash";
 
 /**
  * The effect of a spell when it resolves (359.3.d). The card goes to its
@@ -425,7 +426,13 @@ function finishResolution(
   if (item?.kind === "card" && locateCard(draft as GameState, item.sourceId!)?.zone === "chain") {
     const old = item.sourceId!;
     const card = draft.cards[old]!;
-    const to = chainExitZone(item, card.owner);
+    const baseTo = chainExitZone(item, card.owner);
+    const to: ZoneRef =
+      baseTo.zone === "trash" &&
+      trashZoneFor(draft as GameState, ctx.defs, ctx.rules.effectProviders, card.owner) ===
+        "banishment"
+        ? { zone: "banishment", seat: card.owner }
+        : baseTo;
     const moved = moveCard(draft, old, to, {
       events: ctx.events,
       ...(to.zone === "banishment"
