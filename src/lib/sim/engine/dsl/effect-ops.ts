@@ -87,6 +87,13 @@ export type EffectOp =
        * player, is there; whoever controls the battlefield.
        */
       readonly occupiedByUnits?: "friendly" | "enemy";
+      /**
+       * "…to an occupied battlefield if an enemy unit is alone there": at
+       * least one unit at the destination battlefield matches this filter,
+       * evaluated relative to the permission's player ("enemy" is the
+       * opponent of that player, `alone` reads that battlefield).
+       */
+      readonly battlefieldContains?: ObjectFilter;
       /** "…to a battlefield you conquered this turn": only those battlefields (471.1). */
       readonly conqueredThisTurn?: true;
       /** "…to a battlefield you're attacking": the ongoing Combat's battlefield, for its Attacker. */

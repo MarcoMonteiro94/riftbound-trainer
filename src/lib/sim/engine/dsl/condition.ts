@@ -79,6 +79,18 @@ export type Condition =
       readonly compare: NumberComparison;
       readonly atLocationOf?: BoundRef;
     }
+  /**
+   * Some battlefield controlled by `whose` ("you control a battlefield with
+   * exactly two units there") has a number of units matching `filter` there
+   * satisfying `compare`. Unlike `countAtLocation`, it asks whether any
+   * controlled battlefield qualifies, not the count at one Location.
+   */
+  | {
+      readonly kind: "battlefieldWithUnits";
+      readonly whose: Whose;
+      readonly filter: ObjectFilter;
+      readonly compare: NumberComparison;
+    }
   /** The total Might of the units matching `filter`, read through the layers. */
   | { readonly kind: "sumMight"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
   /** Compares the size of two object sets ("fewer runes than an opponent"). */

@@ -41,7 +41,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 455             | 455           |
+| unit        | 468   | 457             | 457           |
 | gear        | 107   | 104             | 104           |
 | spell       | 233   | 230             | 230           |
 | rune        | 6     | 6               | 6             |
@@ -171,7 +171,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Applied Researchers                  | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Apprentice Mage                      | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Apprentice Smith                     | unit        | —                                       | —                    | Yes    | Pass       |
-| Arachnoid Horror                     | unit        | Hunt 2                                  | —                    | No     | —          |
+| Arachnoid Horror                     | unit        | Hunt 2                                  | —                    | Yes    | Pass       |
 | Arcane Shift                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Arena Bar                            | gear        | —                                       | —                    | Yes    | Pass       |
 | Arena Kingpin                        | unit        | —                                       | —                    | Yes    | Pass       |
@@ -541,7 +541,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kato the Arm                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Kayle - Justified                    | unit        | Empower                                 | —                    | Yes    | Pass       |
 | Kayn - Unleashed                     | unit        | Ganking                                 | —                    | Yes    | Pass       |
-| Keeper of Law                        | unit        | —                                       | —                    | No     | —          |
+| Keeper of Law                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Keeper of Masks                      | unit        | Hidden, Temporary                       | —                    | Yes    | Pass       |
 | Keeper's Verdict                     | spell       | Action                                  | —                    | Yes    | Pass       |
 | Kennen - Heart of the Tempest        | legend      | —                                       | —                    | Yes    | Pass       |

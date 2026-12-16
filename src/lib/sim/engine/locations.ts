@@ -122,6 +122,9 @@ function allowsBattlefield(
   seat: Seat,
   op: PermissionEffect["op"],
   id: CardInstanceId,
+  sourceId: CardInstanceId,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
 ): boolean {
   if (op.openOnly === true && !isOpen(state, id)) return false;
   const bf = state.battlefields.find((candidate) => candidate.card === id);
@@ -133,6 +136,18 @@ function allowsBattlefield(
   if (op.occupiedByUnits !== undefined) {
     const wanted = op.occupiedByUnits === "friendly" ? seat : opponentOf(seat);
     if (!bf.units.some((unit) => state.cards[unit]?.controller === wanted)) return false;
+  }
+  if (op.battlefieldContains !== undefined) {
+    const ctx = {
+      defs,
+      rules: { effectProviders: providers },
+      source: sourceId,
+      controller: seat,
+      bindings: {},
+      sourceLocation: { kind: "battlefield" as const, id },
+    };
+    const wanted = op.battlefieldContains;
+    if (!bf.units.some((unit) => matchesFilter(state, unit, wanted, ctx))) return false;
   }
   if (op.conqueredThisTurn === true && !state.conqueredThisTurn[seat].includes(id)) {
     return false;
@@ -279,6 +294,8 @@ function permittedLocations(
   cardId: CardInstanceId,
   sourceId: CardInstanceId,
   op: PermissionEffect["op"],
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
 ): Location[] {
   const result: Location[] = [];
   if (op.locationOfPaidCost !== undefined) {
@@ -290,12 +307,23 @@ function permittedLocations(
   else if (op.toLocation === "battlefield") {
     result.push(
       ...battlefields(state, (index) =>
-        allowsBattlefield(state, seat, op, state.battlefields[index]!.card),
+        allowsBattlefield(
+          state,
+          seat,
+          op,
+          state.battlefields[index]!.card,
+          sourceId,
+          defs,
+          providers,
+        ),
       ),
     );
   } else {
     const here = locationOf(state, sourceId);
-    if (here?.kind === "battlefield" && allowsBattlefield(state, seat, op, here.id)) {
+    if (
+      here?.kind === "battlefield" &&
+      allowsBattlefield(state, seat, op, here.id, sourceId, defs, providers)
+    ) {
       result.push(here);
     } else if (here?.kind === "base" && here.seat === seat) result.push(here);
   }
@@ -307,10 +335,12 @@ function locationsOfPermissions(
   seat: Seat,
   cardId: CardInstanceId,
   permissions: readonly PermissionEffect[],
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
 ): Location[] {
   const result: Location[] = [];
   for (const { sourceId, op } of permissions) {
-    result.push(...permittedLocations(state, seat, cardId, sourceId, op));
+    result.push(...permittedLocations(state, seat, cardId, sourceId, op, defs, providers));
   }
   return result;
 }
@@ -339,18 +369,18 @@ export function validPlayLocations(
   const exclusive = permissions.filter(({ op }) => op.only === true);
   const found: Location[] = [];
   if (exclusive.length > 0) {
-    found.push(...locationsOfPermissions(state, seat, cardId, exclusive));
+    found.push(...locationsOfPermissions(state, seat, cardId, exclusive, defs, providers));
   } else if (def.type === "unit") {
     found.push({ kind: "base", seat });
     found.push(...battlefields(state, (index) => state.battlefields[index]!.controller === seat));
     found.push(...ambushLocations(state, seat, cardId, defs, providers, effects));
-    found.push(...locationsOfPermissions(state, seat, cardId, permissions));
+    found.push(...locationsOfPermissions(state, seat, cardId, permissions, defs, providers));
   } else {
     const deploy = hasKeyword(state, defs, cardId, "deploy", providers, effects);
     if (deploy) found.push(...battlefields(state, () => true));
     else found.push({ kind: "base", seat });
     // 830.1.b: "Play this only to a battlefield", whatever else permits.
-    const permitted = locationsOfPermissions(state, seat, cardId, permissions);
+    const permitted = locationsOfPermissions(state, seat, cardId, permissions, defs, providers);
     found.push(...(deploy ? permitted.filter((loc) => loc.kind === "battlefield") : permitted));
   }
   // "If they do, they play it to this battlefield": the battlefield is a legal
