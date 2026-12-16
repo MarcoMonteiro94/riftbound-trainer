@@ -98,7 +98,13 @@ export function ChainAction({
 }) {
   const action = useMainAction(seat);
   const dispatch = useDispatch();
+  const decision = usePendingDecision(seat);
   const [error, setError] = useState<string | null>(null);
+  // #578: while a decision is open the chain and the showdown wait on it; their
+  // button would only sit there disabled next to the prompt, so it steps aside.
+  if (place !== "column" && action.place === place && !action.intent && decision !== null) {
+    return null;
+  }
   if (action.place !== place) {
     return place === "column" ? (
       <div className={styles.actionDock} data-testid="chain-dock" data-moved={action.place} />
@@ -138,6 +144,7 @@ function ItemArt({
   className,
   depth,
   chainSource,
+  chainTop,
 }: {
   readonly name: string;
   readonly sizes: string;
@@ -145,6 +152,8 @@ function ItemArt({
   readonly depth?: number;
   /** Marks the element the target arrow starts from. */
   readonly chainSource?: string;
+  /** #578: marks the large top card a decision from the chain sits beside. */
+  readonly chainTop?: boolean;
 }) {
   const art = findCatalogCard(name)?.imageUrl ?? null;
   return (
@@ -153,6 +162,7 @@ function ItemArt({
       aria-hidden="true"
       data-depth={depth}
       data-chain-source={chainSource}
+      data-chain-top={chainTop ? "true" : undefined}
     >
       <CardImage
         src={art}
@@ -309,6 +319,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
               sizes="211px"
               className={styles.stageCard}
               chainSource={top.kind === "card" ? top.id : undefined}
+              chainTop
             />
           </div>
           <div className={styles.stageText}>

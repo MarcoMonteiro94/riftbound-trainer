@@ -58,7 +58,7 @@ import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, RulesText } from "@/components/cards";
 import { CombatDamagePanel } from "./CombatDamagePanel";
 import { usePick } from "./pick-interaction";
-import { offBoardOptions } from "./decision-layout";
+import { decisionFromChain, offBoardOptions } from "./decision-layout";
 import styles from "./decision.module.css";
 
 export interface DecisionPanelProps {
@@ -163,11 +163,14 @@ export function DecisionSource({ seat, defs }: { seat: Seat; defs: CardDefinitio
 }
 
 /** "You may …": Yes (it may pay a cost) or No. */
-export function YesNoPanel({ seat, decision }: DecisionPanelProps) {
+export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
+  const view = useView(seat);
   const canYes = accepts(true);
   return (
     <div className={styles.panel} role="group" aria-label="Yes or no">
+      {/* #578: the card of the resolving chain item that asks. */}
+      {decisionFromChain(view, decision) ? <DecisionSource seat={seat} defs={defs} /> : null}
       <p className={styles.lead}>{yesNoQuestion(decision)}</p>
       {canYes ? null : <p className={styles.muted}>You can&apos;t do it now.</p>}
       <div className={styles.actions}>

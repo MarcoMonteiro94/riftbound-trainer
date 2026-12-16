@@ -70,3 +70,19 @@ export function targetPickSheet(
   if (confirmsOnTap(pick)) return pick.selected === 0 ? "hidden" : "open";
   return "collapsed";
 }
+
+/**
+ * #578 (spec §7, §9): the optional effect ("you may") of the resolving Chain
+ * item. It is asked next to that item, naming its card, instead of in the
+ * middle of the battlefields. A keyword's choice while playing a card or a
+ * replacement's choice is not asked by the top of the Chain.
+ */
+export function decisionFromChain(view: GameState, decision: PendingDecision | null): boolean {
+  return (
+    decision !== null &&
+    decision.kind === "yesNo" &&
+    decision.params.keyword === undefined &&
+    decision.params.replacement !== true &&
+    view.chain.items.length > 0
+  );
+}

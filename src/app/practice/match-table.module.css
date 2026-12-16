@@ -1555,6 +1555,45 @@
   }
 }
 
+/* #578 (spec §7, §9): the optional effect of the resolving chain item. On
+   phones, where the chain is a small floating card, it sits at the top of the
+   field, off the battlefields; on desktop it sits at the field's right edge,
+   level with the chain's large top card in the side column, and points at it.
+   The table stays dimmed around it. */
+.sheet[data-layout="prompt"][data-anchored][data-at-chain]:not([data-collapsed]) {
+  top: calc(var(--field-top, var(--header-height, 51px)) + 4px);
+  left: calc(var(--field-left, 0px) + var(--field-width, 100vw) / 2);
+  max-height: calc(100dvh - var(--field-top, var(--header-height, 51px)) - 8px);
+  transform: translateX(-50%);
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .sheet[data-layout="prompt"][data-anchored][data-at-chain="card"]:not([data-collapsed]) {
+    --chain-prompt-width: min(340px, calc(100vw - 16px));
+    top: calc(var(--chain-card-top) + var(--chain-card-height) / 2);
+    left: max(
+      8px,
+      calc(var(--field-left, 0px) + var(--field-width, 100vw) - var(--chain-prompt-width) - 14px)
+    );
+    width: var(--chain-prompt-width);
+    overflow: visible;
+    transform: translateY(-50%);
+  }
+  /* The pointer toward the chain item it comes from. */
+  .sheet[data-layout="prompt"][data-anchored][data-at-chain="card"]:not([data-collapsed])::after {
+    position: absolute;
+    top: 50%;
+    right: -7px;
+    width: 12px;
+    height: 12px;
+    border-top: 1px solid var(--color-primary-line);
+    border-right: 1px solid var(--color-primary-line);
+    background-color: var(--color-bg-deep);
+    content: "";
+    transform: translateY(-50%) rotate(45deg);
+  }
+}
+
 /* #532: a decision in the desktop rail always keeps its Confirm in view. The
    rail reserves the height of the first-match tip floating over its bottom;
    while a decision is pending the recent activity steps aside, the selected
