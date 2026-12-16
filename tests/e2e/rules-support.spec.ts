@@ -24,7 +24,7 @@ test("library badges and the Playable in trainer filter persist across reload", 
 }) => {
   await page.goto("/cards");
   await expect(tiles(page).first()).toBeVisible();
-  await expect(page.getByTestId("result-count")).toHaveText("1095");
+  await expect(page.getByTestId("result-count")).toHaveText("1121");
 
   await page.getByRole("searchbox", { name: "Search" }).fill("Incinerate");
   const incinerate = tiles(page).filter({ hasText: "Incinerate" });
