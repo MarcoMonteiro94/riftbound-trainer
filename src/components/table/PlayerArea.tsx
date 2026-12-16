@@ -46,7 +46,7 @@ function Piles({ player }: { readonly player: PlayerView }) {
   );
 }
 
-/** One player's side: hand, Base, Legend, Champion Zone, runes and piles. */
+/** One player's side: Base, Legend, Champion Zone, runes, piles and hand. */
 export function PlayerArea({ player }: { readonly player: PlayerView }) {
   const whose = player.isViewer ? "Your" : "Opponent's";
   const hand = (
@@ -73,51 +73,50 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       data-seat={player.seat}
       data-area={player.isViewer ? "you" : "opponent"}
     >
-      {!player.isViewer ? hand : null}
       <div className={styles.playerRow}>
-        <div className={styles.cornerSide}>
-          <Zone
-            label="Legend"
-            name={`${whose} Legend`}
-            empty={player.legend === null}
-            className={`${styles.areaLegend} ${styles.cornerZone}`}
-          >
-            {player.legend ? <Card card={player.legend} /> : null}
-          </Zone>
-          <Zone
-            label="Champion Zone"
-            name={`${whose} Champion Zone`}
-            empty={player.champion.length === 0}
-            className={`${styles.areaChampion} ${styles.cornerZone}`}
-          >
-            {player.isViewer ? <UnplayableSummary cards={player.champion} counts={false} /> : null}
-            <CardList cards={player.champion} size="board" playable={player.isViewer} fan />
-          </Zone>
+        <div className={styles.plate} aria-hidden="true">
+          <span>{player.isViewer ? "You" : "Opponent"}</span>
         </div>
+        <RuneArea player={player} />
         <div className={styles.baseColumn}>
           <Zone
             location={player.isViewer ? { kind: "base", seat: player.seat } : undefined}
             label={player.isViewer ? "Your Base" : "Opponent's Base"}
             count={player.base.length}
-            hint={
-              player.isViewer
-                ? "Played here first. Ready units move to a battlefield."
-                : "Played here first. Units move out to a battlefield."
-            }
             empty={player.base.length === 0}
             grow
             className={`${styles.areaBase} ${styles.baseBand}`}
           >
             <CardList cards={player.base} fan />
           </Zone>
-          <Piles player={player} />
           <PlayFromZones player={player} />
         </div>
-        <div className={styles.cornerSide}>
-          <RuneArea player={player} />
+        <div className={styles.cornerRight}>
+          <div className={styles.heroCards}>
+            <Zone
+              label="Legend"
+              name={`${whose} Legend`}
+              empty={player.legend === null}
+              className={`${styles.areaLegend} ${styles.cornerZone}`}
+            >
+              {player.legend ? <Card card={player.legend} /> : null}
+            </Zone>
+            <Zone
+              label="Champion Zone"
+              name={`${whose} Champion Zone`}
+              empty={player.champion.length === 0}
+              className={`${styles.areaChampion} ${styles.cornerZone}`}
+            >
+              {player.isViewer ? (
+                <UnplayableSummary cards={player.champion} counts={false} />
+              ) : null}
+              <CardList cards={player.champion} size="board" playable={player.isViewer} fan />
+            </Zone>
+          </div>
+          <Piles player={player} />
         </div>
       </div>
-      {player.isViewer ? hand : null}
+      {hand}
     </section>
   );
 }

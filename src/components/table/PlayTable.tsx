@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   cardInstanceId,
   coversPlayCost,
@@ -46,6 +46,8 @@ export interface PlayTableProps {
   readonly reveal?: boolean;
   /** The selected card for the desktop rail preview, or null. */
   readonly onSelectedPreview?: (card: PreviewCard | null) => void;
+  /** The primary turn action, rendered on the board (rule 22). */
+  readonly turnAction?: ReactNode;
 }
 
 function findCard(table: TableView, id: string): CardView | null {
@@ -73,7 +75,12 @@ function findCard(table: TableView, id: string): CardView | null {
 }
 
 /** Interaction layer over the read-only table; only the driver commits a play. */
-export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTableProps = {}) {
+export function PlayTable({
+  seat,
+  reveal = false,
+  onSelectedPreview,
+  turnAction,
+}: PlayTableProps = {}) {
   const controller = useMatchController();
   const rootRef = useRef<HTMLDivElement>(null);
   const { defs, rules } = controller;
@@ -352,7 +359,7 @@ export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTable
               }
             }}
           >
-            <Table table={table} />
+            <Table table={table} turnAction={turnAction} />
             {selected || group.length > 0 || error ? (
               <div
                 className={styles.actionBar}

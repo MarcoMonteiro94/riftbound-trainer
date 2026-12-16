@@ -20,6 +20,10 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
+  const mightOf = (cards: readonly { might: { effective: number } | null }[]) =>
+    cards.reduce((sum, card) => sum + (card.might?.effective ?? 0), 0);
+  const yourMight = mightOf(yourUnits);
+  const opponentMight = mightOf(opponentUnits);
   const { bind, portal } = useCardPreview(
     {
       name,
@@ -73,7 +77,10 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
           {opponentUnits.length > 0 ? (
             <div className={styles.bfUnits}>
               {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
-              <CardList cards={opponentUnits} label={`Opponent's units at ${name}`} />
+              <CardList cards={opponentUnits} fan label={`Opponent's units at ${name}`} />
+              <span className={styles.bfMight} aria-hidden="true">
+                ⚔ {opponentMight}
+              </span>
             </div>
           ) : null}
           {printed?.imageUrl ? (
@@ -96,7 +103,10 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
           {yourUnits.length > 0 ? (
             <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
               {bothSides ? <span className={styles.unitOwner}>You</span> : null}
-              <CardList cards={yourUnits} label={`Your units at ${name}`} />
+              <CardList cards={yourUnits} fan label={`Your units at ${name}`} />
+              <span className={styles.bfMight} aria-hidden="true">
+                ⚔ {yourMight}
+              </span>
             </div>
           ) : null}
           {gear.length > 0 ? <CardList cards={gear} label={`Gear at ${name}`} /> : null}

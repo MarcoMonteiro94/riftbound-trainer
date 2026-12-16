@@ -263,3 +263,15 @@
     justify-content: center;
   }
 }
+
+/* Landscape phone: the Play badge sits under the cost so they never collide. */
+@media (max-height: 500px) {
+  .playBadge {
+    top: 17px;
+    right: 1px;
+    padding: 0 2px;
+    font-size: 7px;
+    line-height: 10px;
+    letter-spacing: 0;
+  }
+}
