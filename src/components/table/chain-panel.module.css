@@ -371,3 +371,243 @@
     transition: none;
   }
 }
+
+/* ---- RiftAtlas board grammar (#472) ---- */
+.actionDock {
+  width: 100%;
+}
+
+.action {
+  width: 100%;
+  min-height: 54px;
+  border: 1px solid color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
+  color: var(--color-on-primary);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.action:disabled {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-fill-2) 70%, transparent);
+  color: var(--color-text-disabled);
+}
+
+@media (hover: hover) {
+  .action:enabled:hover {
+    background: color-mix(in srgb, var(--color-success) 88%, var(--color-bg-deep));
+  }
+}
+
+.action:enabled:active {
+  background: color-mix(in srgb, var(--color-success) 68%, var(--color-bg-deep));
+}
+
+/* Portrait phone: the chain is a compact floating card, never a modal. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .panel {
+    position: fixed;
+    top: var(--chain-slot-top, 60%);
+    left: var(--chain-slot-left, 50%);
+    right: auto;
+    bottom: auto;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: var(--chain-slot-width, 132px);
+    min-height: var(--chain-slot-height, 62px);
+    height: auto;
+    max-height: none;
+    padding: 4px 6px;
+    transform: none;
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-hover);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+    box-shadow: var(--shadow);
+  }
+
+  .header {
+    position: static;
+    min-height: 0;
+    gap: 2px;
+    padding-right: 40px;
+  }
+
+  .heading {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+
+  .count {
+    min-width: 1.2em;
+  }
+
+  .toggle {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .states {
+    gap: 0 4px;
+  }
+
+  .state {
+    font-size: 8px;
+    line-height: 11px;
+  }
+
+  .sheet {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 2px 0 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .items {
+    gap: 2px;
+  }
+
+  .item {
+    padding: 3px 4px;
+    font-size: 8px;
+    line-height: 11px;
+  }
+
+  .chip {
+    font-size: 8px;
+    line-height: 10px;
+    max-width: 100%;
+  }
+}
+
+/* Landscape phone: compact card left of the action column. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .panel {
+    position: fixed;
+    top: var(--chain-slot-top, 50%);
+    left: var(--chain-slot-left, 50%);
+    right: auto;
+    bottom: auto;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: var(--chain-slot-width, 132px);
+    min-height: var(--chain-slot-height, 62px);
+    height: auto;
+    max-height: none;
+    padding: 4px 6px;
+    transform: none;
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-hover);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-surface) 93%, transparent);
+    box-shadow: var(--shadow);
+  }
+
+  .header {
+    position: static;
+    min-height: 0;
+    padding-right: 40px;
+  }
+
+  .heading {
+    font-size: 9px;
+  }
+
+  .toggle {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .states {
+    gap: 0 4px;
+  }
+
+  .state {
+    font-size: 8px;
+    line-height: 10px;
+  }
+
+  .sheet {
+    display: none;
+  }
+
+  .chip {
+    font-size: 8px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .action {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--touch-min);
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 1.05;
+    white-space: normal;
+  }
+}
+
+/* Round 3: compact chain card never lets the toggle cover the state text. */
+@media (max-width: 899.98px) {
+  .header {
+    padding-right: 50px;
+  }
+
+  .states {
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    padding-right: 50px;
+    max-width: 100%;
+  }
+
+  .state {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text);
+  }
+
+  .toggleText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

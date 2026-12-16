@@ -95,7 +95,7 @@ describe("full-board preview", () => {
     expect(held!.opponentUnits).toEqual([]);
 
     expect(contested!.status).toBe("contested");
-    expect(contested!.statusText).toBe("Contested by you · Controlled by the opponent");
+    expect(contested!.statusText).toBe("Contested");
     expect(contested!.yourUnits.map((u) => u.label)).toEqual([
       "Maddened Marauder, unit, cost 5, 4 Might, ready, 1 damage, Tank",
     ]);

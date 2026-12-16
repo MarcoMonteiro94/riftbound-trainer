@@ -69,9 +69,7 @@ test.describe("/dev/table full board", () => {
     const held = battlefield(page, "Windswept Hillock");
     const contested = battlefield(page, "Navori Fighting Pit");
     await expect(held.getByTestId("battlefield-status")).toHaveText("Controlled by you");
-    await expect(contested.getByTestId("battlefield-status")).toHaveText(
-      "Contested by you · Controlled by the opponent",
-    );
+    await expect(contested.getByTestId("battlefield-status")).toHaveText("Contested");
     const borderOf = (locator: typeof held) =>
       locator.evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(await borderOf(contested)).not.toBe(await borderOf(held));

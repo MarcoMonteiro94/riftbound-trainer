@@ -34,7 +34,7 @@ import { usePendingDecision, useMatchController, useView } from "@/lib/sim/clien
 import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider } from "@/components/table/pick-interaction";
 import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
-import { ChainPanel } from "@/components/table/ChainPanel";
+import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
 import {
@@ -351,6 +351,7 @@ export function MatchTable({
                     seat={seat}
                     reveal={prefs.reveal}
                     onSelectedPreview={setSelectedPreview}
+                    turnAction={<ChainAction seat={seat} />}
                   />
                 )}
               </div>
@@ -473,6 +474,37 @@ export function MatchTable({
               </aside>
             </div>
           </PickProvider>
+          <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
+            <button
+              type="button"
+              className={styles.boardRailButton}
+              aria-label="Board log"
+              aria-expanded={logOpen}
+              aria-controls="practice-turn-log"
+              onClick={() => setLogOpen((open) => !open)}
+            >
+              Log
+            </button>
+            <button
+              type="button"
+              className={styles.boardRailButton}
+              aria-label="Board setup"
+              aria-expanded={setupOpen}
+              aria-controls="practice-setup"
+              onClick={() => setSetupOpen((open) => !open)}
+            >
+              Setup
+            </button>
+            <button
+              type="button"
+              className={styles.boardRailButton}
+              aria-label="Board help"
+              aria-haspopup="dialog"
+              onClick={() => setHelpOpen(true)}
+            >
+              Help
+            </button>
+          </nav>
           <div className={styles.toasts} data-testid="match-toasts">
             <MatchNotice notices={feedback.notices} />
             {bot && (

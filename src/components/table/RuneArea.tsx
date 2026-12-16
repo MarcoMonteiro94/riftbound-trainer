@@ -56,10 +56,35 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
         </span>
       </h3>
       <div className={styles.runeRow}>
+        <div
+          className={styles.runeDeck}
+          role="img"
+          aria-label={`${player.title}: Rune Deck, ${player.runeDeckCount} ${
+            player.runeDeckCount === 1 ? "card" : "cards"
+          }`}
+        >
+          {runeDeckCard ? (
+            <CardImage
+              src={runeDeckCard.imageUrl}
+              sizes="48px"
+              frameClassName={styles.runeArt}
+              fallback={<span className={styles.runeFallback}>R</span>}
+            />
+          ) : (
+            <span className={styles.runeFallback}>R</span>
+          )}
+          <span className={styles.runeDeckCount}>
+            <small>Rune Deck</small>
+            <b>{player.runeDeckCount}</b>
+          </span>
+        </div>
         {runes.length === 0 ? (
           <p className={styles.empty}>No runes</p>
         ) : (
-          <ul className={styles.runes}>
+          <ul
+            className={styles.runes}
+            style={{ "--rune-count": Math.max(runes.length, 1) } as CSSProperties}
+          >
             {runes.map((rune) => (
               <li
                 key={rune.id}
@@ -84,28 +109,6 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
             ))}
           </ul>
         )}
-        <div
-          className={styles.runeDeck}
-          role="img"
-          aria-label={`${player.title}: Rune Deck, ${player.runeDeckCount} ${
-            player.runeDeckCount === 1 ? "card" : "cards"
-          }`}
-        >
-          {runeDeckCard ? (
-            <CardImage
-              src={runeDeckCard.imageUrl}
-              sizes="48px"
-              frameClassName={styles.runeArt}
-              fallback={<span className={styles.runeFallback}>R</span>}
-            />
-          ) : (
-            <span className={styles.runeFallback}>R</span>
-          )}
-          <span className={styles.runeDeckCount}>
-            <small>Rune Deck</small>
-            <b>{player.runeDeckCount}</b>
-          </span>
-        </div>
         <p className={styles.pool} role="group" aria-label={`${player.title}: Rune Pool`}>
           <span>
             Energy <b>{pool.energy}</b>

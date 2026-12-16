@@ -254,7 +254,7 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
   }
 });
 
-test("mobile portrait: the hand is a fixed overlapping band, actions stay reachable and targets are 44px", async ({
+test("mobile portrait: the hand sits above the rail, the battlefield art is a landscape card and targets are 44px", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "phone layout");
@@ -265,27 +265,37 @@ test("mobile portrait: the hand is a fixed overlapping band, actions stay reacha
     await page.setViewportSize(viewport);
     await page.goto("/practice?scenario=incinerate");
     await expect(page.locator(TABLE)).toBeVisible();
-    // Battlefield units are large and the battlefield art is the background.
     const fieldUnit = page
       .locator('[data-area="battlefield"] [class*="bfUnits"] [role="img"]')
       .first();
     const unitBox = (await fieldUnit.boundingBox())!;
-    expect(unitBox.width).toBeGreaterThanOrEqual(viewport.width === 390 ? 63.5 : 57.5);
+    expect(unitBox.width).toBeGreaterThanOrEqual(15);
+    const zoneBox = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
+    expect(unitBox.x).toBeGreaterThanOrEqual(zoneBox.x - 1);
+    expect(unitBox.x + unitBox.width).toBeLessThanOrEqual(zoneBox.x + zoneBox.width + 1);
+    expect(unitBox.y).toBeGreaterThanOrEqual(zoneBox.y - 1);
+    expect(unitBox.y + unitBox.height).toBeLessThanOrEqual(zoneBox.y + zoneBox.height + 1);
+    // The battlefield art is a landscape card centered in the zone, not a background.
     const art = page.locator('[data-area="battlefield"] [class*="bfArtWrap"]').first();
-    expect(await art.evaluate((el) => getComputedStyle(el).position)).toBe("absolute");
+    expect(await art.evaluate((el) => getComputedStyle(el).position)).not.toBe("absolute");
     const artBox = (await art.boundingBox())!;
     const bfBox = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
-    expect(artBox.width).toBeGreaterThanOrEqual(bfBox.width * 0.8);
-    expect(artBox.height).toBeGreaterThanOrEqual(bfBox.height * 0.6);
+    expect(artBox.width).toBeLessThanOrEqual(bfBox.width * 0.6);
+    expect(artBox.height).toBeLessThanOrEqual(bfBox.height * 0.6);
+    expect(artBox.width).toBeGreaterThan(artBox.height);
     const hand = page.locator('[data-area="hand"]');
     const handBox = (await hand.boundingBox())!;
-    expect(handBox.y + handBox.height).toBeLessThanOrEqual(viewport.height);
-    expect(handBox.y).toBeGreaterThan(viewport.height * 0.65);
-    const chainAction = page.getByTestId("chain-action");
-    const chainBox = (await chainAction.boundingBox())!;
-    expect(chainBox.y + chainBox.height).toBeLessThanOrEqual(viewport.height + 1);
-    expect(handBox.y + handBox.height).toBeLessThanOrEqual(chainBox.y + 1);
-    expect(await hand.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
+    const rail = page.getByTestId("board-rail");
+    const railBox = (await rail.boundingBox())!;
+    expect(handBox.y + handBox.height).toBeLessThanOrEqual(railBox.y + 1);
+    expect(handBox.y).toBeGreaterThan(viewport.height * 0.6);
+    expect(await hand.evaluate((el) => getComputedStyle(el).position)).not.toBe("fixed");
+    expect(await rail.evaluate((el) => getComputedStyle(el).display)).toBe("flex");
+
+    const action = page.getByTestId("chain-action");
+    const actionBox = (await action.boundingBox())!;
+    expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(viewport.height + 1);
+    expect(actionBox.height).toBeGreaterThanOrEqual(44);
 
     const targets = page.locator(
       `${TABLE} button:not([disabled]), ${TABLE} a[href], ${TABLE} summary`,
@@ -307,6 +317,77 @@ test("mobile portrait: the hand is a fixed overlapping band, actions stay reacha
   }
 });
 
+test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides and tracks", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "all reference viewports in one pass");
+  test.setTimeout(120_000);
+  const reference = [
+    { width: 1440, height: 900, card: 82.75, bf: [451, 291] },
+    { width: 1280, height: 720, card: 79.5, bf: [375, 251] },
+    { width: 390, height: 844, card: 43, bf: [183, 155] },
+    { width: 360, height: 740, card: 37.6, bf: [168, 127] },
+    { width: 844, height: 390, card: 40.9, bf: [289, 83] },
+  ] as const;
+  for (const ref of reference) {
+    await page.setViewportSize({ width: ref.width, height: ref.height });
+    await page.goto("/practice?scenario=incinerate");
+    await expect(page.locator(TABLE)).toBeVisible();
+    const m = await page.evaluate((TABLE) => {
+      const root = document.querySelector(TABLE) as HTMLElement;
+      const table = root.querySelector<HTMLElement>('[data-testid="table"]')!;
+      const card = parseFloat(getComputedStyle(table).getPropertyValue("--card-width"));
+      const zones = [...root.querySelectorAll<HTMLElement>('[data-area="battlefield"]')].map(
+        (el) => {
+          const box = el.getBoundingClientRect();
+          return { width: box.width, height: box.height };
+        },
+      );
+      const opponent = root.querySelector<HTMLElement>('[data-area="opponent"]')!;
+      const opponentCard = opponent.querySelector<HTMLElement>(
+        '[aria-label="Opponent\'s Legend"] [role="img"]',
+      )!;
+      const opponentLabel = opponent.querySelector<HTMLElement>("h3")!;
+      const tracks = ["you", "opponent"].map((side) => {
+        const el = root.querySelector<HTMLElement>(`[data-testid="score-track-${side}"]`);
+        return el === null ? null : el.getBoundingClientRect().toJSON();
+      });
+      const header = root.querySelector<HTMLElement>('[data-testid="match-header"]');
+      return {
+        card,
+        zones,
+        opponentCardTransform: getComputedStyle(opponentCard).transform,
+        opponentLabelTransform: getComputedStyle(opponentLabel).transform,
+        tracks,
+        tracksInHeader: header?.querySelector('[data-testid^="score-track-"]') !== null,
+      };
+    }, TABLE);
+    const label = `${ref.width}x${ref.height}`;
+    expect(Math.abs(m.card - ref.card) / ref.card, `${label} card width`).toBeLessThanOrEqual(0.1);
+    expect(m.zones, `${label}: two battlefields`).toHaveLength(2);
+    for (const zone of m.zones) {
+      expect(Math.abs(zone.width - ref.bf[0]) / ref.bf[0], `${label} bf width`).toBeLessThanOrEqual(
+        0.1,
+      );
+      expect(
+        Math.abs(zone.height - ref.bf[1]) / ref.bf[1],
+        `${label} bf height`,
+      ).toBeLessThanOrEqual(0.1);
+    }
+    // Mirrored sides: the opponent's cards face the other way; labels stay upright.
+    const matrix = m.opponentCardTransform
+      .match(/matrix\(([^)]+)\)/)?.[1]
+      ?.split(",")
+      .map(Number);
+    expect(matrix?.[0], `${label}: opponent card rotated`).toBeCloseTo(-1, 1);
+    expect(matrix?.[3], `${label}: opponent card rotated`).toBeCloseTo(-1, 1);
+    expect(m.opponentLabelTransform, `${label}: opponent label upright`).toBe("none");
+    // Score tracks are on the board, never in the header.
+    expect(m.tracksInHeader).toBe(false);
+    expect(m.tracks.filter(Boolean)).toHaveLength(2);
+  }
+});
+
 test("landscape phone: its own layout keeps a full-width board, compact actions bar and legible hand fan", async ({
   page,
 }, testInfo) => {
@@ -318,10 +399,13 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   expect(hand.x).toBeGreaterThanOrEqual(0);
   expect(hand.x + hand.width).toBeLessThanOrEqual(845);
   expect(hand.y + hand.height).toBeLessThanOrEqual(391);
-  const chainBar = (await page.getByRole("region", { name: "Chain", exact: true }).boundingBox())!;
-  expect(chainBar.height).toBeLessThanOrEqual(52);
-  expect(chainBar.width).toBeGreaterThan(700);
-  expect(hand.y + hand.height).toBeLessThanOrEqual(chainBar.y + 1);
+  const chainCard = (await page.getByRole("region", { name: "Chain", exact: true }).boundingBox())!;
+  expect(chainCard.height).toBeLessThanOrEqual(70);
+  expect(chainCard.width).toBeLessThanOrEqual(210);
+  const rail = (await page.getByTestId("board-rail").boundingBox())!;
+  expect(rail.x + rail.width).toBeCloseTo(844, 0);
+  expect(rail.width).toBeCloseTo(44, 0);
+  expect(rail.height).toBeGreaterThan(300);
   await expect(page.locator('[aria-label="Selected card"]')).toBeHidden();
   await expect(page.locator('[aria-label="Recent activity"]')).toBeHidden();
   const battlefields = await page.locator('[data-area="battlefield"]').all();

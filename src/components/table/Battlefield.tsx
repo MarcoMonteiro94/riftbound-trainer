@@ -12,7 +12,13 @@ import { useBattlefieldFeedback } from "./feedback";
 import styles from "./table.module.css";
 
 /** One battlefield: its name, control status, Facedown Zone and units by side. */
-export function Battlefield({ battlefield }: { readonly battlefield: BattlefieldView }) {
+export function Battlefield({
+  battlefield,
+  viewer,
+}: {
+  readonly battlefield: BattlefieldView;
+  readonly viewer?: string;
+}) {
   const { name, status, statusText, showdown, yourUnits, opponentUnits, gear, facedown } =
     battlefield;
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
@@ -20,6 +26,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
+  const flipped = battlefield.controller !== null && battlefield.controller !== viewer;
   const { bind, portal } = useCardPreview(
     {
       name,
@@ -73,7 +80,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
           {opponentUnits.length > 0 ? (
             <div className={styles.bfUnits}>
               {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
-              <CardList cards={opponentUnits} label={`Opponent's units at ${name}`} />
+              <CardList cards={opponentUnits} fan label={`Opponent's units at ${name}`} />
             </div>
           ) : null}
           {printed?.imageUrl ? (
@@ -87,7 +94,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
                 src={printed.imageUrl}
                 sizes="(min-width: 900px) 160px, 120px"
                 landscape
-                frameClassName={styles.bfArt}
+                frameClassName={`${styles.bfArt} ${flipped ? styles.bfArtFlipped : ""}`}
               />
             </button>
           ) : (
@@ -96,7 +103,7 @@ export function Battlefield({ battlefield }: { readonly battlefield: Battlefield
           {yourUnits.length > 0 ? (
             <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
               {bothSides ? <span className={styles.unitOwner}>You</span> : null}
-              <CardList cards={yourUnits} label={`Your units at ${name}`} />
+              <CardList cards={yourUnits} fan label={`Your units at ${name}`} />
             </div>
           ) : null}
           {gear.length > 0 ? <CardList cards={gear} label={`Gear at ${name}`} /> : null}

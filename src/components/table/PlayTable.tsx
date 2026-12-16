@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   cardInstanceId,
   coversPlayCost,
@@ -46,6 +46,8 @@ export interface PlayTableProps {
   readonly reveal?: boolean;
   /** The selected card for the desktop rail preview, or null. */
   readonly onSelectedPreview?: (card: PreviewCard | null) => void;
+  /** The primary turn action, rendered on the board (rule 22). */
+  readonly turnAction?: ReactNode;
 }
 
 function findCard(table: TableView, id: string): CardView | null {
@@ -73,7 +75,12 @@ function findCard(table: TableView, id: string): CardView | null {
 }
 
 /** Interaction layer over the read-only table; only the driver commits a play. */
-export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTableProps = {}) {
+export function PlayTable({
+  seat,
+  reveal = false,
+  onSelectedPreview,
+  turnAction,
+}: PlayTableProps = {}) {
   const controller = useMatchController();
   const rootRef = useRef<HTMLDivElement>(null);
   const { defs, rules } = controller;
@@ -97,6 +104,8 @@ export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTable
     if (!hand) return;
     const header = scope.querySelector<HTMLElement>('[data-testid="match-header"]');
     const holder = root.closest<HTMLElement>('[data-testid="match-table"]');
+    const chainSlot = scope.querySelector<HTMLElement>("[data-chain-slot]");
+    const tableEl = scope.querySelector<HTMLElement>('[data-testid="table"]');
     const update = () => {
       const value = `${Math.round(hand.getBoundingClientRect().height)}px`;
       root.style.setProperty("--hand-dock-height", value);
@@ -106,13 +115,30 @@ export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTable
         root.style.setProperty("--header-height", headerHeight);
         holder?.style.setProperty("--header-height", headerHeight);
       }
+      if (chainSlot) {
+        const box = chainSlot.getBoundingClientRect();
+        for (const target of [root, holder]) {
+          if (!target) continue;
+          target.style.setProperty("--chain-slot-top", `${box.top}px`);
+          target.style.setProperty("--chain-slot-left", `${box.left}px`);
+          target.style.setProperty("--chain-slot-width", `${box.width}px`);
+          target.style.setProperty("--chain-slot-height", `${box.height}px`);
+        }
+      }
     };
     update();
-    if (typeof ResizeObserver === "undefined") return;
+    window.addEventListener("resize", update);
+    const cleanup = () => window.removeEventListener("resize", update);
+    if (typeof ResizeObserver === "undefined") return cleanup;
     const observer = new ResizeObserver(update);
     observer.observe(hand);
     if (header) observer.observe(header);
-    return () => observer.disconnect();
+    if (chainSlot) observer.observe(chainSlot);
+    if (tableEl) observer.observe(tableEl);
+    return () => {
+      observer.disconnect();
+      cleanup();
+    };
   }, []);
   const selected = selection?.view === view ? selection.id : null;
   // A card that cannot be played now: its detail surface shows the card, the
@@ -352,7 +378,7 @@ export function PlayTable({ seat, reveal = false, onSelectedPreview }: PlayTable
               }
             }}
           >
-            <Table table={table} />
+            <Table table={table} turnAction={turnAction} />
             {selected || group.length > 0 || error ? (
               <div
                 className={styles.actionBar}

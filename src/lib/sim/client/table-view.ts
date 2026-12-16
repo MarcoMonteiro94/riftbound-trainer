@@ -121,7 +121,7 @@ export interface BattlefieldView {
   readonly controller: Seat | null;
   readonly contestedBy: Seat | null;
   readonly status: BattlefieldStatus;
-  /** Short status text: "Controlled by you", "Contested by you · Controlled by the opponent", "Uncontrolled". */
+  /** Short status text: "Controlled by you", "Contested", "Uncontrolled". */
   readonly statusText: string;
   /** The Showdown or Combat ongoing here, if any. */
   readonly showdown: "Showdown" | "Combat" | null;
@@ -391,9 +391,7 @@ export function buildTableView(
           : "uncontrolled";
     const statusText =
       status === "contested"
-        ? bf.controller !== null
-          ? `Contested by ${whose(bf.contestedBy!, viewer)} · Controlled by ${whose(bf.controller, viewer)}`
-          : `Contested by ${whose(bf.contestedBy!, viewer)}`
+        ? "Contested"
         : status === "controlled"
           ? `Controlled by ${whose(bf.controller!, viewer)}`
           : "Uncontrolled";

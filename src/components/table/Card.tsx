@@ -76,6 +76,7 @@ export function Card({ card, size = "board" }: CardProps) {
         aria-label={card.label}
         className={`${styles.card} ${styles.cardBack} ${sizeClass}`}
         data-hidden="true"
+        data-owner={card.owner}
       />
     );
   }
@@ -106,6 +107,7 @@ export function Card({ card, size = "board" }: CardProps) {
         data-buff={card.buffs > 0 ? card.buffs : undefined}
         data-feedback={feedback?.kind}
         data-card-type={card.type ?? undefined}
+        data-owner={card.owner}
         {...highlight}
         {...bind}
       >

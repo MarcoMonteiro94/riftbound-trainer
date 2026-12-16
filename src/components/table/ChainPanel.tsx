@@ -34,12 +34,43 @@ function isMainAction(intent: IntentInput): intent is MainAction {
   return intent.type === "passPriority" || intent.type === "passFocus" || intent.type === "endTurn";
 }
 
-export function ChainPanel({ seat, defs }: ChainPanelProps) {
+/** Primary turn/chain action (End Turn, Pass, Pass Focus), placed on the board. */
+export function ChainAction({ seat }: { readonly seat: Seat }) {
   const view = useView(seat);
   const intents = useLegalIntents(seat);
   const dispatch = useDispatch();
   const [error, setError] = useState<string | null>(null);
+  const count = view.chain.items.length;
+  const intent = intents.find(isMainAction);
+  const kind: MainAction["type"] =
+    intent?.type ?? (count > 0 ? "passPriority" : view.showdown ? "passFocus" : "endTurn");
+  return (
+    <div className={styles.actionDock} data-testid="chain-dock">
+      <button
+        type="button"
+        className={styles.action}
+        data-testid="chain-action"
+        data-kind={kind}
+        disabled={!intent}
+        onClick={() => {
+          if (!intent) return;
+          const result = dispatch(intent);
+          setError(result.ok ? null : result.error.message);
+        }}
+      >
+        {LABELS[kind]}
+      </button>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
+export function ChainPanel({ seat, defs }: ChainPanelProps) {
+  const view = useView(seat);
   const items = view.chain.items;
   const count = items.length;
   // A folha abre sozinha sempre que a chain cresce (um item novo, inclusive
@@ -55,11 +86,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const sheetId = useId();
   const pendingDecision = usePendingDecision(seat);
   const decisionPending = pendingDecision !== null;
-  const intent = intents.find(isMainAction);
   const over = view.status.kind === "finished";
-  // Sem intent legal o botão fica desabilitado com o rótulo que o estado pede.
-  const kind: MainAction["type"] =
-    intent?.type ?? (count > 0 ? "passPriority" : view.showdown ? "passFocus" : "endTurn");
   const who = (player: Seat | null) =>
     player === null ? "None" : player === seat ? "You" : "Opponent";
   const name = (id: CardInstanceId | null | undefined) => {
@@ -93,11 +120,23 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
         <button
           type="button"
           className={styles.toggle}
+          aria-label={open ? "Hide chain" : "Show chain"}
           aria-expanded={open}
           aria-controls={sheetId}
           onClick={() => setOpen(!open)}
         >
-          {open ? "Hide chain" : "Show chain"}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            {open ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
+          </svg>
+          <span className={styles.toggleText}>{open ? "Hide chain" : "Show chain"}</span>
         </button>
       </div>
       <div className={styles.states}>
@@ -132,26 +171,6 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
           </ol>
         ) : (
           <p className={styles.muted}>Nothing on the chain.</p>
-        )}
-      </div>
-      <div className={styles.actionDock} data-testid="chain-dock">
-        <button
-          type="button"
-          className={styles.action}
-          data-testid="chain-action"
-          disabled={!intent}
-          onClick={() => {
-            if (!intent) return;
-            const result = dispatch(intent);
-            setError(result.ok ? null : result.error.message);
-          }}
-        >
-          {LABELS[kind]}
-        </button>
-        {error && (
-          <p role="alert" className={styles.error}>
-            {error}
-          </p>
         )}
       </div>
     </section>
