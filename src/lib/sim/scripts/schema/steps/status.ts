@@ -186,7 +186,7 @@ export const raiseMightToStepSchema = z.strictObject({
 
 export const doubleStepSchema = z.strictObject({
   kind: z.literal("double"),
-  attribute: z.literal("might"),
+  attribute: z.enum(["might", "shield"]),
   target: objectRefSchema,
   duration: effectDurationSchema,
   bind,

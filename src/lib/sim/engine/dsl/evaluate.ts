@@ -1423,6 +1423,13 @@ export function evaluateCondition(
     }
     case "sourceBuffed":
       return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;
+    case "boundBuffed": {
+      const value = bound(ctx, condition);
+      if (typeof value === "number" || typeof value === "string") {
+        throw new InternalEngineError(`"${condition.bound}" is not a set of objects`);
+      }
+      return value.some((id) => (state.cards[id]?.counters?.buff ?? 0) > 0);
+    }
     case "hasBeenDealtDamageThisTurn": {
       const target =
         condition.of === undefined || condition.of === "self"

@@ -12,6 +12,7 @@ export const DURATIONS = [
   "thisCombat",
   "untilEndOfNextTurn",
   "untilYourNextTurn",
+  "untilYourNextEndingPhase",
   "whileSourceOnBoard",
   "permanent",
 ] as const;
@@ -48,6 +49,7 @@ export const DELAYED_DURATIONS = [
   "thisTurn",
   "untilEndOfNextTurn",
   "untilYourNextTurn",
+  "untilYourNextEndingPhase",
   "permanent",
 ] as const satisfies readonly Duration[];
 
