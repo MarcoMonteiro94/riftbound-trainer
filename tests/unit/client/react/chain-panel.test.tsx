@@ -66,7 +66,8 @@ it("shows the spell and passes Priority through both seats before resolving", ()
   // Hot-seat: Priority went to p2 and the screen followed it.
   expect(container.textContent).toContain("Priority: You");
   expect(container.textContent).toContain("Controller: Opponent");
-  act(() => button("Pass").click());
+  // #537: the last pass resolves the item, so the button says so.
+  act(() => button("Resolve").click());
   expect(controller.getState().chain.items).toHaveLength(0);
   expect(container.textContent).toContain("Nothing on the chain.");
 });
