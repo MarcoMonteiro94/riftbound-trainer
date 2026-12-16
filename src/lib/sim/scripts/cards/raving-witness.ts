@@ -19,7 +19,7 @@ export const RAVING_WITNESS: CardScript = {
             kind: "if",
             condition: {
               kind: "count",
-              filter: { type: "unit", mighty: true, in: { bound: "revealed" } },
+              filter: { type: "unit", mighty: true, zone: "mainDeck", in: { bound: "revealed" } },
               compare: { op: "gte", value: 1 },
             },
             then: { kind: "moveLooked", target: { bound: "revealed" }, to: "hand" },
