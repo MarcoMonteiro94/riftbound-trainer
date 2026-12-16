@@ -14,6 +14,7 @@ const instruction = {
     z.strictObject({ kind: z.literal("base"), seat: z.enum(["p1", "p2"]) }),
     z.strictObject({ kind: z.literal("battlefield"), id: nameSchema.transform(cardInstanceId) }),
     z.strictObject({ eventLocation: z.enum(["from", "to"]) }),
+    z.strictObject({ bound: nameSchema }),
   ]),
   actor: playerExprSchema.optional(),
   exhausted: z.boolean().optional(),

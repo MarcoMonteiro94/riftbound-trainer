@@ -104,6 +104,10 @@ export interface ObjectFilter {
   readonly namedCard?: boolean;
   /** A unit or card whose domains include this one ("a Calm unit"). */
   readonly domain?: Domain;
+  /** Whether the object Moved this turn (`unitMoved`, its `movesThisTurn`). */
+  readonly movedThisTurn?: boolean;
+  /** For battlefields only: the battlefield the source is at ("this battlefield"). */
+  readonly atSourceBattlefield?: true;
   /** In a Combat (a designation of the ongoing Combat, 466.2.c). */
   readonly inCombat?: boolean;
   /** In the ongoing Combat with another designated unit matching this filter ("in combat with an enemy Fury unit"). */

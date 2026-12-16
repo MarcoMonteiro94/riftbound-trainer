@@ -85,6 +85,8 @@ export interface EvalContext {
   readonly eventBy?: Seat;
   /** The numeric amount of a replaceable event, read by `eventAmount`. */
   readonly eventAmount?: number;
+  /** How many cards the triggering draw event drew, for `handSize.excludingEvent`. */
+  readonly eventCardCount?: number;
   /** Whether the causing spell/ability chose the event's subject, read by `eventChooses`. */
   readonly eventChooses?: boolean;
   /** The attacker of the Combat a `combatTie` event names, read by `attacker`. */
@@ -219,6 +221,7 @@ const AMOUNT_MARKERS = [
   "damageOn",
   "assaultOf",
   "shieldOf",
+  "negate",
   "countersOn",
   "points",
   "heldPointsThisTurn",
@@ -550,6 +553,8 @@ function abilityMatches(
     filter.alone !== undefined ||
     filter.totalMightBelowSource !== undefined ||
     filter.notAtEventLocation !== undefined ||
+    filter.movedThisTurn !== undefined ||
+    filter.atSourceBattlefield !== undefined ||
     filter.costAtMostMightOf !== undefined ||
     filter.costVsMight !== undefined ||
     filter.conqueredThisTurn !== undefined ||
@@ -703,7 +708,11 @@ export function matchesFilter(
 
   if (filter.location !== undefined) {
     const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+      where?.zone === "battlefieldCard"
+        ? null
+        : where?.zone === "facedown"
+          ? ({ kind: "battlefield", id: state.battlefields[where.battlefield]!.card } as Location)
+          : (locationOf(state, objectId) as Location | null);
     if (at === null) return false;
     if (filter.location === "here") {
       const here = hereOf(state, ctx);
@@ -826,6 +835,16 @@ export function matchesFilter(
   }
   if (filter.chosenBy !== undefined && !isChosenBy(state, objectId, filter.chosenBy, ctx)) {
     return false;
+  }
+  if (filter.movedThisTurn !== undefined) {
+    const moved = (state.cards[objectId]?.movesThisTurn ?? 0) > 0;
+    if (moved !== filter.movedThisTurn) return false;
+  }
+  if (filter.atSourceBattlefield === true) {
+    if (where?.zone !== "battlefieldCard") return false;
+    const here = hereOf(state, ctx);
+    if (here?.kind !== "battlefield") return false;
+    if (here.id !== state.battlefields[where.battlefield]!.card) return false;
   }
   if (filter.inShowdown !== undefined) {
     const at =
@@ -1367,8 +1386,13 @@ export function evaluateCondition(
       if (typeof value === "number") return value !== 0;
       return typeof value === "string" || value.length > 0;
     }
-    case "handSize":
-      return compare(state.players[seatOf(ctx, condition.whose)].hand.length, condition.compare);
+    case "handSize": {
+      const drawn = condition.excludingEvent === true ? (ctx.eventCardCount ?? 0) : 0;
+      return compare(
+        state.players[seatOf(ctx, condition.whose)].hand.length - drawn,
+        condition.compare,
+      );
+    }
     case "points":
       return compare(state.players[seatOf(ctx, condition.whose)].points, condition.compare);
     case "runeDeckEmpty":
@@ -1418,6 +1442,25 @@ export function evaluateCondition(
       if (id === undefined) return false;
       const battlefield = state.battlefields.find((candidate) => candidate.card === id);
       return battlefield?.controller === seatOf(ctx, condition.whose);
+    }
+    case "controlSourceBattlefield": {
+      if (ctx.source === null) return false;
+      const at = hereOf(state, ctx);
+      if (at?.kind !== "battlefield") return false;
+      const battlefield = state.battlefields.find((candidate) => candidate.card === at.id);
+      return battlefield?.controller === seatOf(ctx, condition.whose);
+    }
+    case "playedToBattlefieldThisTurn": {
+      const seat = seatOf(ctx, condition.whose);
+      return state.finalizedThisTurn[seat].some((id) => {
+        if (id === null) return false;
+        const card = state.cards[id];
+        if (card === undefined) return false;
+        const def = ctx.defs[card.defId];
+        if (def === undefined || (def.type !== "unit" && def.type !== "gear")) return false;
+        const where = locateCard(state, id);
+        return where?.zone === "battlefield";
+      });
     }
     case "attacker":
       return ctx.eventAttacker !== undefined && ctx.eventAttacker === ctx.controller;
@@ -1618,6 +1661,9 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
     const id = refObjectId(ctx, amount.shieldOf);
     if (id === null || !Object.hasOwn(state.cards, id)) return 0;
     return keywordValue(state, ctx.defs, id, "shield", ctx.rules.effectProviders);
+  }
+  if ("negate" in amount) {
+    return -evaluateAmount(state, amount.negate, ctx);
   }
   if ("countersOn" in amount) {
     const id = refObjectId(ctx, amount.countersOn);

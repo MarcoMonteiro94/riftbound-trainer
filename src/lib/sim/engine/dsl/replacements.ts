@@ -77,6 +77,8 @@ export function eventPlayerOf(state: GameState, event: ReplaceableEvent): Seat |
       return state.cards[event.unit]?.controller;
     case "wouldReturnToHand":
       return state.cards[event.card]?.controller;
+    case "channelRunes":
+      return event.seat;
     case "combatTie":
       return undefined;
   }
@@ -117,6 +119,12 @@ export function applyModifyEvent(event: ReplaceableEvent, edit: ModifyEvent): Re
     if (edit.destination === "trash" || edit.destination === "banishment") {
       return { ...event, to: edit.destination };
     }
+  }
+  if (edit.extraExhaustedRunes !== undefined && event.kind === "channelRunes") {
+    return {
+      ...event,
+      extraExhausted: number(event.extraExhausted ?? 0, edit.extraExhaustedRunes),
+    };
   }
   return event;
 }
@@ -393,11 +401,35 @@ export const scriptReplacementKind: ReplacementKind = {
     if (changed) return [modified];
     if (event.kind === "playToken") {
       let additional = 0;
+      let token = event.token;
+      let keywords = event.keywords;
+      let replaced = false;
       for (const step of ability.replaceWith) {
-        if (step.kind === "modifyPlayToken") additional += step.additionalCopies;
+        if (step.kind !== "modifyPlayToken") continue;
+        additional += step.additionalCopies ?? 0;
+        if (step.token !== undefined && step.token !== token) {
+          token = step.token;
+          keywords = step.keywords;
+          replaced = true;
+        } else if (step.keywords !== undefined) {
+          keywords = step.keywords;
+          replaced = true;
+        }
       }
-      if (additional === 0) return [event];
-      return [{ ...event, additionalCopies: (event.additionalCopies ?? 0) + additional }];
+      if (additional === 0 && !replaced) return [event];
+      // Another token in its place is no longer a copy of the original.
+      const base: typeof event = { ...event };
+      if (replaced) delete (base as { copyFrom?: unknown }).copyFrom;
+      return [
+        {
+          ...base,
+          token,
+          ...(additional === 0
+            ? {}
+            : { additionalCopies: (event.additionalCopies ?? 0) + additional }),
+          ...(keywords === undefined ? {} : { keywords }),
+        },
+      ];
     }
     if (event.kind !== "enterBoard") return [event];
     let entry = event;

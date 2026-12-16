@@ -39,6 +39,8 @@ const filterFields = () => ({
   namedTag: z.boolean().optional(),
   namedCard: z.boolean().optional(),
   domain: z.enum(DOMAINS).optional(),
+  movedThisTurn: z.boolean().optional(),
+  atSourceBattlefield: z.literal(true).optional(),
   inCombat: z.boolean().optional(),
   inCombatWith: z.lazy(() => objectFilterSchema).optional(),
   chosenBy: z

@@ -33,7 +33,6 @@ import {
   thisTurnEnded,
   type EffectProvider,
 } from "../../layers";
-import { channel } from "../../runes";
 import {
   type CardInstance,
   type CardInstanceId,
@@ -787,7 +786,14 @@ const channelStep: StepHandler<ChannelStep> = {
   run: (draft, step, env) => {
     const amount = wholeAmount(draft as GameState, step.amount, env, "channel");
     const seat = seatOf(draft as GameState, env, step.player);
-    const runes = channel(draft, seat, amount, { exhausted: step.exhausted === true });
+    const executed = perform(
+      draft,
+      { kind: "channelRunes", seat, amount, exhausted: step.exhausted === true },
+      { rules: env.ctx.rules, defs: env.ctx.defs },
+    );
+    const runes = executed
+      .filter(({ event }) => event.kind === "channelRunes")
+      .flatMap(({ cards }) => cards);
     if (runes.length > 0) {
       env.ctx.events.push({ kind: "runesChanneled", seat, runes });
       markCleanup(draft, "boardChange"); // 319.6

@@ -222,11 +222,19 @@ function eventFacts(event: GameEvent, state: GameState): Partial<EvalContext> {
       : null;
   type MutableFacts = {
     -readonly [
-      K in "eventOrigin" | "eventCombatResult" | "eventExcessDamage" | "eventAttacker"
+      K in
+        | "eventOrigin"
+        | "eventCombatResult"
+        | "eventExcessDamage"
+        | "eventAttacker"
+        | "eventCardCount"
     ]?: EvalContext[K];
   };
   const facts: MutableFacts = {};
   if (event.kind === "cardPlayed" && event.origin !== undefined) facts.eventOrigin = event.origin;
+  if (event.kind === "drew" || event.kind === "cardsDrawn") {
+    facts.eventCardCount = event.cards.length;
+  }
   if (event.kind === "combatEnded") {
     facts.eventCombatResult = event.result;
     if (event.excessDamage !== undefined) facts.eventExcessDamage = event.excessDamage;
@@ -518,6 +526,20 @@ function mentionsTriggerMarker(value: unknown, seen = new Set<object>()): boolea
   return false;
 }
 
+/** Whether any definition has a trigger on the `exhausted` event. */
+export function watchesExhausted(defs: CardDefinitionMap): boolean {
+  return Object.values(defs).some(
+    (def) =>
+      def.abilities?.some(
+        (ability) => ability.kind === "triggered" && ability.trigger.event === "exhausted",
+      ) === true ||
+      def.keywords?.some(
+        (keyword) =>
+          keyword.ability?.kind === "triggered" && keyword.ability.trigger.event === "exhausted",
+      ) === true,
+  );
+}
+
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
   // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
   // `{"keyword":"temporary"}` (#368); both must count.
@@ -789,9 +811,17 @@ function triggersOn(
   // 383.2.a.1, 383.2.c: the additional condition, read right after the event.
   if (
     trigger.condition !== undefined &&
-    !evaluateCondition(source.state, trigger.condition, evalCtx)
+    !evaluateCondition(source.state, trigger.condition, {
+      ...evalCtx,
+      bindings: { ...evalCtx.bindings, [TRIGGER_SUBJECT_BINDING]: concerned },
+    })
   ) {
     return null;
+  }
+  // 124: a dead unit is a new object in the Trash; "it" reads that one (a
+  // Deathknell's own `self` is already carried over to it, `executeKill`).
+  if (event.kind === "unitKilled" && trigger.filter?.self !== true) {
+    return concerned.map((id) => (id === event.unit ? event.trashId : id));
   }
   return concerned;
 }
@@ -839,6 +869,15 @@ function readsEventPlayer(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(readsEventPlayer);
   if (typeof value !== "object" || value === null) return value === "eventPlayer";
   return Object.values(value).some(readsEventPlayer);
+}
+
+/** Whether an effect reads `playOrigin` in one of its conditions. */
+function readsPlayOrigin(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(readsPlayOrigin);
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (record.kind === "playOrigin") return true;
+  return Object.values(record).some(readsPlayOrigin);
 }
 
 /** Whether a step program reads a `{ bound }` named `name`. */
@@ -964,8 +1003,8 @@ export function collectTriggers(
   const rules = options.rules ?? { effectProviders: [] };
   const found: TriggerMatch[] = [];
   const counted = new Map<string, number>();
-  /** "one or more": the index in `found` of a batch trigger already queued. */
-  const batches = new Map<string, number>();
+  /** "one or more": the index in `found` of a batch trigger already queued, and its subject count. */
+  const batches = new Map<string, { index: number; count: number; atLeast?: number }>();
   // The continuous effects of a state are derived once per state, and the keywords of an object
   // once per state, not once per event and source: both are pure reads of a state that is not
   // changed during the collection.
@@ -1177,14 +1216,21 @@ export function collectTriggers(
         if (!ordinalMatches(ability.trigger, controller, alreadyBatched)) continue;
         if (alreadyBatched) {
           // "one or more": the same batch trigger already fired; add the subjects for "it".
-          if (subjects.length > 0 && readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)) {
-            const previous = found[batches.get(batchKey!)!]!;
-            const raw = previous.bindings?.[TRIGGER_SUBJECT_BINDING];
-            const prior = Array.isArray(raw) ? (raw as readonly CardInstanceId[]) : [];
-            (previous as { bindings?: Record<string, readonly CardInstanceId[]> }).bindings = {
-              ...(previous.bindings as Record<string, readonly CardInstanceId[]> | undefined),
-              [TRIGGER_SUBJECT_BINDING]: [...prior, ...subjects],
-            };
+          const batch = batches.get(batchKey!)!;
+          if (subjects.length > 0) {
+            batch.count += subjects.length;
+            if (
+              readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING) ||
+              batch.atLeast !== undefined
+            ) {
+              const previous = found[batch.index]!;
+              const raw = previous.bindings?.[TRIGGER_SUBJECT_BINDING];
+              const prior = Array.isArray(raw) ? (raw as readonly CardInstanceId[]) : [];
+              (previous as { bindings?: Record<string, readonly CardInstanceId[]> }).bindings = {
+                ...(previous.bindings as Record<string, readonly CardInstanceId[]> | undefined),
+                [TRIGGER_SUBJECT_BINDING]: [...prior, ...subjects],
+              };
+            }
           }
           continue;
         }
@@ -1209,7 +1255,15 @@ export function collectTriggers(
             subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
               ? play.bindings
               : { ...(play.bindings ?? {}), [TRIGGER_SUBJECT_BINDING]: subjects };
-          if (batchKey !== null && occurrence === 0) batches.set(batchKey, found.length);
+          if (batchKey !== null && occurrence === 0) {
+            batches.set(batchKey, {
+              index: found.length,
+              count: subjects.length,
+              ...(ability.trigger.batchAtLeast === undefined
+                ? {}
+                : { atLeast: ability.trigger.batchAtLeast }),
+            });
+          }
           // 124: a unit killed by the event is a new object in the Trash; its
           // trigger reads the card there ("banish me", "recycle me").
           const sourceId =
@@ -1234,6 +1288,11 @@ export function collectTriggers(
               ? { eventPlayer: actor }
               : {}),
             ...(limitSeat === undefined ? {} : { limitSeat }),
+            ...(event.kind === "cardPlayed" &&
+            event.origin !== undefined &&
+            readsPlayOrigin(ability.effect)
+              ? { eventOrigin: event.origin }
+              : {}),
           });
         }
       }
@@ -1245,6 +1304,8 @@ export function collectTriggers(
       const evalCtx = { ...delayedEvalContext(delayed, defs, rules), ...facts };
       const source: Source = { id: delayed.sourceId, state };
       const { ability } = delayed;
+      const limitSeat = ability.limit?.perPlayer === true ? delayed.controller : undefined;
+      if (!withinLimit(ability, source, delayed.controller, state, counted, limitSeat)) continue;
       const subjects = triggersOn(
         ability,
         source,
@@ -1257,6 +1318,10 @@ export function collectTriggers(
       if (subjects === null) continue;
       if (!ordinalMatches(ability.trigger, delayed.controller, false)) continue;
       counted.set(delayed.id, 1);
+      if (ability.limit !== undefined) {
+        const key = abilityUseKey(delayed.sourceId, ability.id, limitSeat);
+        counted.set(key, (counted.get(key) ?? 0) + 1);
+      }
       const bindings =
         subjects.length === 0 || !readsBinding(ability.effect, TRIGGER_SUBJECT_BINDING)
           ? delayed.bindings
@@ -1267,6 +1332,7 @@ export function collectTriggers(
         // A PendingTrigger names a definition; a Delayed Trigger may have none.
         defId: delayed.defId ?? "",
         abilityId: ability.id,
+        ...(ability.limit === undefined ? {} : { ability }),
         ...(event.kind === "unitMoved" ? { eventFrom: event.from, eventTo: event.to } : {}),
         ...(named === null ? {} : { eventBattlefield: named }),
         ...((ability.actor === "eventPlayer" || readsEventPlayer(ability.effect)) && actor !== null
@@ -1282,7 +1348,11 @@ export function collectTriggers(
       });
     }
   }
-  return found;
+  const dropped = new Set<number>();
+  for (const batch of batches.values()) {
+    if (batch.atLeast !== undefined && batch.count < batch.atLeast) dropped.add(batch.index);
+  }
+  return dropped.size === 0 ? found : found.filter((_, index) => !dropped.has(index));
 }
 
 /** Queue collected triggers in `GameState.pendingTriggers`, recording limited uses (386.3). */
@@ -1299,6 +1369,9 @@ function enqueueMatches(
       JSON.parse(JSON.stringify({ id, ...trigger })) as Draft<PendingTrigger>,
     );
     if (trigger.delayed !== undefined) {
+      if (trigger.ability?.limit !== undefined) {
+        markAbilityUsed(draft, trigger.sourceId, trigger.abilityId, limitSeat);
+      }
       // A "next time" Delayed Trigger ends as it triggers.
       const instance = draft.delayed.find((candidate) => candidate.id === trigger.delayed!.id);
       if (instance?.once) removeDelayed(draft, instance.id);
@@ -1518,6 +1591,7 @@ function putTriggerOnChain(
     ...(trigger.paidAdditional === undefined
       ? {}
       : { paidAdditional: [...trigger.paidAdditional] }),
+    ...(trigger.eventOrigin === undefined ? {} : { eventOrigin: trigger.eventOrigin }),
     ...(trigger.sourceLocation === undefined ? {} : { sourceLocation: trigger.sourceLocation }),
     ...(trigger.eventFrom === undefined ? {} : { eventFrom: trigger.eventFrom }),
     ...(trigger.eventTo === undefined ? {} : { eventTo: trigger.eventTo }),
@@ -1641,6 +1715,7 @@ function stepEnvFor(item: ChainItem, ctx: ChainContext | ResumeContext): StepEnv
       ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
       ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
       ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
+      ...(frame.eventOrigin === undefined ? {} : { eventOrigin: frame.eventOrigin }),
     },
     ctx: { defs: ctx.defs, events: ctx.events, rules: ctx.rules },
   };

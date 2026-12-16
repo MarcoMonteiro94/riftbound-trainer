@@ -115,6 +115,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       kind: z.literal("handSize"),
       whose: whoseSchema,
       compare: numberComparisonSchema,
+      excludingEvent: z.literal(true).optional(),
     }),
     z.strictObject({ kind: z.literal("runeDeckEmpty"), whose: whoseSchema }),
     z.strictObject({
@@ -146,6 +147,8 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       during: z.literal("beginningPhase").optional(),
     }),
     z.strictObject({ kind: z.literal("controlEventBattlefield"), whose: whoseSchema }),
+    z.strictObject({ kind: z.literal("controlSourceBattlefield"), whose: whoseSchema }),
+    z.strictObject({ kind: z.literal("playedToBattlefieldThisTurn"), whose: whoseSchema }),
     z.strictObject({ kind: z.literal("attacker") }),
     z.strictObject({ kind: z.literal("xp"), whose: whoseSchema, compare: numberComparisonSchema }),
     z.strictObject({

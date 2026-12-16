@@ -1,17 +1,74 @@
 "use client";
 
-import { useContext, type CSSProperties } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { PlayerView, RuneView } from "@/lib/sim/client";
 import { DOMAINS, type ResourceRestriction } from "@/lib/sim/engine";
-import { CardImage } from "@/components/cards";
+import { CardImage, DomainGlyph } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { Pile } from "./Pile";
+import { runeRowLayout, type RuneRowLayout } from "./rune-row";
 import pileStyles from "./pile.module.css";
 import styles from "./table.module.css";
 
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Gap between runes while the row has room, in px. */
+const RUNE_GAP = 4;
+
+/**
+ * Lays the row out from its measured width and card size (#539): side by side with a gap
+ * while it fits, then one regular overlap step, never past the row. Null until measured;
+ * the CSS keeps a plain flex row meanwhile.
+ */
+function useRuneRow(ids: string, exhausted: readonly boolean[]) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [measure, setMeasure] = useState<{ available: number; w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    const read = () => {
+      const card = row.querySelector<HTMLElement>("[data-rune-card]");
+      if (!card) return;
+      // clientWidth rounds a fractional width up; floor the computed one so the row never
+      // passes its edge by a subpixel.
+      const available = Math.floor(parseFloat(getComputedStyle(row).width));
+      const next = { available, w: card.offsetWidth, h: card.offsetHeight };
+      setMeasure((prev) =>
+        prev && prev.available === next.available && prev.w === next.w && prev.h === next.h
+          ? prev
+          : next,
+      );
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    // The card size follows the board's scale, which can change while the row keeps its width.
+    observer.observe(row);
+    const card = row.querySelector("[data-rune-card]");
+    if (card) observer.observe(card);
+    return () => observer.disconnect();
+  }, [ids]);
+  const layout: RuneRowLayout | null =
+    measure && measure.w > 0
+      ? runeRowLayout({
+          available: measure.available,
+          cardWidth: measure.w,
+          cardHeight: measure.h,
+          gap: RUNE_GAP,
+          exhausted,
+        })
+      : null;
+  return { ref, layout };
+}
+
+/** The narrowest strip that still holds a legible domain badge; under it the badges would pile up. */
+const MARK_MIN = 7;
+
+function covered(layout: RuneRowLayout | null, index: number): boolean {
+  return layout !== null && layout.visible[index]! < layout.widths[index]!;
+}
 
 const POOL_NOTE = "The Rune Pool empties at the end of the Draw Phase and at the end of the turn.";
 
@@ -50,6 +107,12 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   // A choice of runes on the table (#533) takes the tap: no Exhaust or Recycle meanwhile.
   const pick = usePick();
   const ready = runes.filter((rune) => !rune.exhausted).length;
+  const { ref: rowRef, layout } = useRuneRow(
+    runes.map((rune) => rune.id).join(" "),
+    runes.map((rune) => rune.exhausted),
+  );
+  // The opponent's row runs from their Rune Deck on the right (the band is turned 180°).
+  const edge = player.isViewer ? "left" : "right";
   const power = DOMAINS.filter((domain) => pool.power[domain] > 0).map(
     (domain) => `${pool.power[domain]} ${titleCase(domain)}`,
   );
@@ -94,21 +157,35 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
           <p className={styles.empty}>No runes</p>
         ) : (
           <ul
+            ref={rowRef}
             className={styles.runes}
-            style={
-              {
-                "--rune-count": Math.max(runes.length, 1),
-                "--exhausted-count": runes.filter((rune) => rune.exhausted).length,
-              } as CSSProperties
-            }
+            data-laid={layout ? "true" : undefined}
+            data-step={layout?.step ?? undefined}
           >
-            {runes.map((rune) => (
+            {runes.map((rune, index) => (
               <li
                 key={rune.id}
                 data-rune-id={rune.id}
                 data-exhausted={rune.exhausted || undefined}
+                data-covered={covered(layout, index) || undefined}
+                data-marked={
+                  (covered(layout, index) && layout!.visible[index]! >= MARK_MIN) || undefined
+                }
                 className={mine ? styles.runeSlot : undefined}
+                style={
+                  layout
+                    ? ({
+                        [edge]: `${layout.offsets[index]}px`,
+                        "--rune-visible": `${layout.visible[index]}px`,
+                      } as CSSProperties)
+                    : undefined
+                }
               >
+                {rune.domain ? (
+                  <span className={styles.runeMark} aria-hidden="true">
+                    <DomainGlyph domain={rune.domain} />
+                  </span>
+                ) : null}
                 {pick?.eligible.has(rune.id) ? (
                   <PickTarget
                     id={rune.id}
@@ -177,6 +254,7 @@ function RuneDot({ rune }: { readonly rune: RuneView }) {
   return (
     <span
       data-card-id={rune.id}
+      data-rune-card=""
       data-target={mark}
       role="img"
       aria-label={rune.label}

@@ -68,11 +68,15 @@ export interface ModifyEntry {
 
 /**
  * An edit to a `playToken` event: play `additionalCopies` extra copies
- * alongside the original token (Zilean - Time Mage).
+ * alongside the original token (Zilean - Time Mage), or play another token
+ * (`token`, with optional `keywords`) in its place (Heimerdinger - Academy
+ * Instructor).
  */
 export interface ModifyPlayToken {
   readonly kind: "modifyPlayToken";
-  readonly additionalCopies: number;
+  readonly additionalCopies?: number;
+  readonly token?: string;
+  readonly keywords?: ReadonlyArray<KeywordInstance>;
 }
 
 /** A numeric edit to an event payload: a fixed value, or add/multiply. */
@@ -88,6 +92,8 @@ export interface ModifyEvent {
   readonly points?: EventNumberEdit;
   readonly mightAmount?: EventNumberEdit;
   readonly destination?: EventDestination;
+  /** Channel an additional number of runes exhausted ("channel that many runes plus 1 exhausted rune"). */
+  readonly extraExhaustedRunes?: EventNumberEdit;
 }
 
 /** "As" / "instead": replaces a game action before it happens (367–375). */

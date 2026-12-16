@@ -84,8 +84,9 @@ const characteristics = {
             steps: [
               {
                 kind: "choose",
-                filter: { type: "unit", controller: "enemy", location: "here" },
-                count: { exact: 1 },
+                when: "resolution",
+                filter: { type: "unit", controller: "enemy", location: "hereBattlefield" },
+                count: { upTo: 1 },
                 bind: "enemy",
               },
               { kind: "deal", target: { bound: "enemy" }, amount: 2 },
@@ -93,9 +94,10 @@ const characteristics = {
                 kind: "kill",
                 target: {
                   type: "gear",
-                  tags: ["Bomb"],
                   controller: "friendly",
-                  location: "here",
+                  token: true,
+                  tags: ["Bomb"],
+                  location: "hereBattlefield",
                 },
               },
             ],

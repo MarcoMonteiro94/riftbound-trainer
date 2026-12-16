@@ -223,3 +223,34 @@
     transition: none;
   }
 }
+
+/* #503: one glyph per line says what kind of event it was. */
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.line > span {
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+  margin-top: 0.3em;
+  color: var(--color-text-placeholder);
+}
+
+.icon[data-icon="combat"] {
+  color: var(--color-danger-text);
+}
+
+.icon[data-icon="score"] {
+  color: var(--color-primary);
+}
+
+.icon[data-icon="play"],
+.icon[data-icon="rune"] {
+  color: var(--color-domain-calm);
+}

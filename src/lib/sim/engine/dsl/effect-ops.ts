@@ -267,7 +267,10 @@ export type EffectOp =
    */
   | {
       readonly kind: "standardMoveCost";
-      readonly perAdditionalUnit: PoolCostExpr;
+      /** Charged for each unit past the first moved together to the battlefield. */
+      readonly perAdditionalUnit?: PoolCostExpr;
+      /** Charged once for any Standard Move to the battlefield ("to move one or more units"). */
+      readonly flat?: PoolCostExpr;
       readonly at?: "here";
     };
 

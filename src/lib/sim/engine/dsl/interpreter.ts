@@ -31,6 +31,7 @@ import type {
   GameState,
   Location,
   PendingDecision,
+  PlayOrigin,
   PowerSymbol,
   Seat,
 } from "../types";
@@ -125,6 +126,8 @@ export interface ExecutorFrame {
   readonly eventPlayer?: Seat;
   /** The battlefield the triggering event names (a Score, a Combat, a Showdown). */
   readonly eventBattlefield?: CardInstanceId;
+  /** Where the triggering card was played from, kept when the effect reads `playOrigin`. */
+  readonly eventOrigin?: PlayOrigin;
   /** The game object whose Linked Abilities set (394–398) this effect reads. */
   readonly linkSource?: CardInstanceId;
   /** 359.3: dynamic values fixed when this effect began resolving, by `snapshotKey`. */
@@ -366,6 +369,9 @@ const runSchema = z.object({
     eventTo: locationSchema.optional(),
     eventPlayer: z.enum(["p1", "p2"]).optional(),
     eventBattlefield: z.string().optional(),
+    eventOrigin: z
+      .enum(["hand", "championZone", "facedown", "trash", "banishment", "mainDeck"])
+      .optional(),
     linkSource: z.string().optional(),
     snapshots: z.record(z.string(), z.number()).optional(),
   }),
@@ -442,6 +448,7 @@ function envForFrame(snapshot: ExecutorFrame, ctx: ExecutorContext): StepEnv {
       ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
       ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
       ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
+      ...(frame.eventOrigin === undefined ? {} : { eventOrigin: frame.eventOrigin }),
       ...(frame.snapshots === undefined ? {} : { snapshots: frame.snapshots }),
     },
     ctx,

@@ -1182,6 +1182,8 @@ export interface PendingTrigger {
   readonly eventPlayer?: Seat;
   /** The battlefield the triggering event names (a Score, a Combat, a Showdown). */
   readonly eventBattlefield?: CardInstanceId;
+  /** Where the triggering card was played from, kept when the effect reads `playOrigin`. */
+  readonly eventOrigin?: PlayOrigin;
 }
 
 /* ---------------------------------------------------------------- */
@@ -1557,7 +1559,13 @@ export type GameEvent =
       readonly to: Seat;
     }
   /** 415: `by`'s effect exhausted `card` (it was ready). */
-  | { readonly kind: "exhausted"; readonly card: CardInstanceId; readonly by: Seat }
+  | {
+      readonly kind: "exhausted";
+      readonly card: CardInstanceId;
+      readonly by: Seat;
+      /** Synthesized from a status transition that already happened (no counter recording). */
+      readonly implicit?: true;
+    }
   /** 416: `by`'s effect readied `card` (it was exhausted). */
   | { readonly kind: "readied"; readonly card: CardInstanceId; readonly by: Seat }
   /** 424: `by`'s effect stunned `unit` (it was not stunned, 424.1.a.1). */

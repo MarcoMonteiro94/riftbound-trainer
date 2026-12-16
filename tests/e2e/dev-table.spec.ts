@@ -39,12 +39,15 @@ test("the preview fits each viewport and the scenario menu stays off the board",
     expect(size.scrollHeight, `${viewport.width}x${viewport.height}`).toBe(size.innerHeight);
     expect(size.scrollWidth, `${viewport.width}x${viewport.height}`).toBe(size.innerWidth);
 
-    // Collapsed by default: the links are not on screen and the header sits above the field.
+    // Collapsed by default: the links are not on screen and the header sits above the field
+    // (#503: on desktop it heads the side panel beside the field instead).
     const nav = page.getByRole("navigation", { name: "Previews" });
     await expect(nav).toBeHidden();
     const header = await box(page, '[data-testid="table-preview"] > header');
     const field = await box(page, '[data-testid="table-preview"] [data-area="field"]');
-    expect(header.bottom).toBeLessThanOrEqual(field.top + 1);
+    if (viewport.width >= 900 && viewport.height > 500)
+      expect(header.left).toBeGreaterThanOrEqual(field.right - 1);
+    else expect(header.bottom).toBeLessThanOrEqual(field.top + 1);
     expect(field.bottom).toBeLessThanOrEqual(viewport.height + 1);
     expect(field.right).toBeLessThanOrEqual(viewport.width + 1);
   }

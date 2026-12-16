@@ -32,6 +32,7 @@ import { evaluateCondition } from "./dsl/evaluate";
 import { runSteps, type ExecutorFrame } from "./dsl/interpreter";
 import { markAbilityUsed } from "./dsl/passives";
 import { addsUnresolvedC } from "./dsl/steps/resources";
+import { watchesExhausted } from "./dsl/triggers";
 import { isIllegalIntentError, type Reject } from "./errors";
 import type { PayWithEntry } from "./intents";
 import { timingOf } from "./keywords";
@@ -196,7 +197,7 @@ function payAddCost(
   events: GameEvent[],
 ): void {
   const { cost } = act.ability;
-  if (cost.exhaustSelf) exhaustSource(draft, act, reject);
+  if (cost.exhaustSelf) exhaustSource(draft, act, reject, events, watchesExhausted(defs));
   if (cost.recycleSelf) frame.source = recycleSource(draft, act, defs, events);
   const fromPool = poolCost(cost);
   if (fromPool.energy > 0 || fromPool.power.length > 0) {

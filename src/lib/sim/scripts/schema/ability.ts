@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   BATTLEFIELD_TOKEN_NAMES,
+  PLAYABLE_TOKEN_NAMES,
   DELAYED_DURATIONS,
   UNTRIGGERABLE_EVENTS,
   SCRIPT_REPLACEMENT_EVENTS,
@@ -93,10 +94,20 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                       edit.addBattlefield !== undefined,
                     "Specify readiness, a destination or an added battlefield for the entrance",
                   ),
-                z.strictObject({
-                  kind: z.literal("modifyPlayToken"),
-                  additionalCopies: z.number().int().positive(),
-                }),
+                z
+                  .strictObject({
+                    kind: z.literal("modifyPlayToken"),
+                    additionalCopies: z.number().int().positive().optional(),
+                    token: z.enum(PLAYABLE_TOKEN_NAMES).optional(),
+                    keywords: z.array(keywordInstanceSchema).min(1).optional(),
+                  })
+                  .refine(
+                    (edit) =>
+                      edit.additionalCopies !== undefined ||
+                      edit.token !== undefined ||
+                      edit.keywords !== undefined,
+                    "Specify additional copies, a token or keywords for the token play",
+                  ),
                 z
                   .strictObject({
                     kind: z.literal("modifyEvent"),
@@ -104,14 +115,16 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                     points: eventNumberEditSchema.optional(),
                     mightAmount: eventNumberEditSchema.optional(),
                     destination: z.enum(["hand", "trash", "banishment"]).optional(),
+                    extraExhaustedRunes: eventNumberEditSchema.optional(),
                   })
                   .refine(
                     (edit) =>
                       edit.damageAmount !== undefined ||
                       edit.points !== undefined ||
                       edit.mightAmount !== undefined ||
-                      edit.destination !== undefined,
-                    "Specify a damage, points, Might or destination edit for the event",
+                      edit.destination !== undefined ||
+                      edit.extraExhaustedRunes !== undefined,
+                    "Specify a damage, points, Might, destination or channel edit for the event",
                   ),
                 stepSchema,
               ]),
@@ -225,6 +238,13 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                 message: "Only a wouldGoToTrash event goes to Banishment",
               });
             }
+            if (step.extraExhaustedRunes !== undefined && ability.event !== "channelRunes") {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "extraExhaustedRunes edits a channelRunes event",
+              });
+            }
           }
         }
       }),
@@ -280,11 +300,11 @@ export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
           message: "A Delayed Ability must be a Triggered, Passive, or Replacement Ability",
         });
       }
-      if (ability.kind === "triggered" && (ability.cost !== undefined || ability.limit)) {
+      if (ability.kind === "triggered" && ability.cost !== undefined) {
         ctx.addIssue({
           code: "custom",
           path: ["ability"],
-          message: "a delayed trigger has no cost or limit",
+          message: "a delayed trigger has no cost",
         });
       }
       if (window.filter !== undefined && !window.once) {

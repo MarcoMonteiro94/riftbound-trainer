@@ -19,6 +19,7 @@ import {
   layerOf,
   objectCostBinding,
   objectCostParts,
+  SHOW_OFF_BINDING,
   TRIGGER_SUBJECT_BINDING,
   type Ability,
   type CostExpr,
@@ -189,7 +190,7 @@ class Checker {
         return;
       }
       case "triggered":
-        this.reads(scope, ability.trigger, `${path}.trigger`);
+        this.reads(with_(scope, TRIGGER_SUBJECT_BINDING), ability.trigger, `${path}.trigger`);
         this.step(with_(scope, TRIGGER_SUBJECT_BINDING), ability.effect, `${path}.effect`, {
           inEffect: true,
         });
@@ -342,6 +343,9 @@ export function validateScript(script: CardScript): ScriptIssue[] {
   const checker = new Checker();
   const seen = new Map<string, number>();
   const playBindings = new Set<string>();
+  if (script.keywords?.some((keyword) => keyword.id === "showOff")) {
+    playBindings.add(SHOW_OFF_BINDING);
+  }
   script.additionalCosts?.forEach((cost, i) => {
     const previous = seen.get(cost.id);
     if (previous !== undefined) {
