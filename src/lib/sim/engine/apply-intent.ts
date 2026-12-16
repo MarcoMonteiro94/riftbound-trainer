@@ -15,7 +15,7 @@ import { settleChain, type EngineRules } from "./chain";
 import { assertConservation } from "./conservation";
 import { syncPrintedReplacements } from "./dsl/replacements";
 import { visibleCards } from "./projection";
-import { askDecision } from "./decision-kinds";
+import { askDecision, soleDecisionAnswer, type DecisionRequest } from "./decision-kinds";
 import {
   InternalEngineError,
   isIllegalIntentError,
@@ -202,11 +202,15 @@ interface SavedReplacementChoice {
   readonly decision: PendingDecision | null;
   readonly originalSeq: number;
   readonly nextInstance: number;
-  /** `true`/`false` for a "may" (371), the chosen index for an order (372). */
+  /**
+   * The answers made so far in order: `true`/`false` for a "may" (371), the
+   * chosen index for an order (372) and the answer of a decision a
+   * replacement's instructions asked (Void Hatchling's "may recycle").
+   */
   readonly answers: readonly ReplacementAnswer[];
 }
 
-type ReplacementAnswer = boolean | number;
+type ReplacementAnswer = DecisionValue;
 
 /** Stop the entire transaction before an optional replacement changes the event. */
 class AwaitReplacementChoice {
@@ -215,18 +219,63 @@ class AwaitReplacementChoice {
     readonly sourceId: CardInstanceId | null,
     /** 372: the card name of each effect to put in order (null: not visible); absent for a "may". */
     readonly order?: readonly (string | null)[],
+    /** A decision a replacement's instructions asked, to be answered and replayed. */
+    readonly request?: DecisionRequest,
   ) {}
 }
 
-/** The answer of a replacement decision: yes/no for a "may", an index for an order. */
+/** The answer of a pending replacement decision, read by the kind it asked. */
 function replacementAnswer(
   pending: PendingDecision,
   answer: unknown,
 ): ReplacementAnswer | undefined {
-  if (pending.kind !== "chooseMode") return typeof answer === "boolean" ? answer : undefined;
-  const chosen = Array.isArray(answer) && answer.length === 1 ? answer[0] : undefined;
-  const index = typeof chosen === "string" ? Number(chosen) : Number.NaN;
-  return Number.isInteger(index) ? index : undefined;
+  if (answer === undefined) return undefined;
+  if (pending.kind === "chooseMode" && pending.params.replacementOrder === true) {
+    const chosen = Array.isArray(answer) && answer.length === 1 ? answer[0] : undefined;
+    const index = typeof chosen === "string" ? Number(chosen) : Number.NaN;
+    return Number.isInteger(index) ? index : undefined;
+  }
+  if (pending.kind === "yesNo") return typeof answer === "boolean" ? answer : undefined;
+  return answer as DecisionValue;
+}
+
+/** A deterministic answer for a step decision during a discarded preview run. */
+function previewStepAnswer(request: DecisionRequest): DecisionValue {
+  switch (request.kind) {
+    case "yesNo":
+      return false;
+    case "chooseObjects":
+      return [...request.options.slice(0, Math.min(request.min, request.options.length))];
+    case "chooseMode": {
+      const count = request.min ?? request.pick;
+      return [...request.modes.slice(0, Math.min(count, request.modes.length))];
+    }
+    case "orderItems":
+      return [...request.items];
+    case "chooseNumber":
+      return request.min;
+    case "distribute": {
+      const split: Record<string, number> = {};
+      for (const target of request.targets) split[target] = request.minEach;
+      const first = request.targets[0];
+      if (first !== undefined) {
+        split[first] = request.total - request.minEach * (request.targets.length - 1);
+      }
+      return split;
+    }
+    case "chooseLocation":
+      return request.options[0] ?? "";
+    case "chooseCostComponent":
+      return "Energy";
+    case "choosePlayer":
+      return request.options[0] ?? "p1";
+    case "chooseTopOrBottom":
+      return "Top";
+    case "chooseOption":
+      return request.options[0] ?? "";
+    case "chooseName":
+      return request.options?.[0] ?? "";
+  }
 }
 
 function performIntent(
@@ -251,7 +300,7 @@ function performIntent(
         "invalid_intent",
         pending.kind === "chooseMode"
           ? "Choose which replacement effect applies first"
-          : "Choose Yes or No to apply the replacement effect",
+          : "Not a legal answer to the replacement decision",
       );
     }
     // Validate with the normal decision reducer. The continuation itself is replayed below.
@@ -310,6 +359,17 @@ function performIntent(
       pay(draft, seat, cost, sourceId) {
         return payAppliedCost(draft, seat, cost, { defs, rules, events, source: sourceId });
       },
+      stepDecision(seat, request, draft) {
+        const answer = answers[index];
+        if (answer !== undefined) {
+          index += 1;
+          return answer;
+        }
+        if (previewing) return previewStepAnswer(request);
+        const sole = soleDecisionAnswer(draft, seat, request, { defs, rules, events });
+        if (sole !== undefined) return sole;
+        throw new AwaitReplacementChoice(seat, null, undefined, request);
+      },
       preview(run) {
         const before = index;
         const wasPreviewing = previewing;
@@ -355,14 +415,15 @@ function performIntent(
       askDecision(
         draft,
         error.seat,
-        error.order
-          ? {
-              kind: "chooseMode",
-              modes: error.order.map((_, i) => String(i)),
-              pick: 1,
-              replacementOrder: { sources: error.order },
-            }
-          : { kind: "yesNo", yesViable: true, replacement: { source: nameOf(error.sourceId) } },
+        error.request ??
+          (error.order
+            ? {
+                kind: "chooseMode",
+                modes: error.order.map((_, i) => String(i)),
+                pick: 1,
+                replacementOrder: { sources: error.order },
+              }
+            : { kind: "yesNo", yesViable: true, replacement: { source: nameOf(error.sourceId) } }),
         REPLACEMENT_CHOICE,
         saved as unknown as DecisionValue,
         { defs, rules: replacementDecisionRules(rules), events },

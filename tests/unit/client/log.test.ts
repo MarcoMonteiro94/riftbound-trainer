@@ -260,7 +260,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
   returnedToHand: { kind: "returnedToHand", card: id("c911"), owner: "p1", handId: id("c912") },
   leftBoard: { kind: "leftBoard", card: id("c915"), owner: "p1" },
   revealed: { kind: "revealed", seat: "p1", cards: [id("c913")], defIds: ["unit"] },
-  looked: { kind: "looked", seat: "p1", owner: "p2", count: 3 },
+  looked: { kind: "looked", seat: "p1", owner: "p2", count: 3, cards: [] },
   predicted: { kind: "predicted", seat: "p1", count: 2, recycled: 1 },
   burned: { kind: "burned", seat: "p2", cards: [id("c914")] },
 };

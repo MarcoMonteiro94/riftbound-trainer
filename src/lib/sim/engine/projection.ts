@@ -365,6 +365,37 @@ export function projectState(state: GameState, viewer: Seat): GameState {
           resume: {},
         };
 
+  // An ability on the Chain (or a pending trigger) whose source is hidden from
+  // the viewer must not name that card's definition: the source id is
+  // relabelled by the walk and the definition becomes the hidden placeholder
+  // (a trigger from a Main Deck card, Nocturne - Horrifying).
+  const hiddenSource = (id: CardInstanceId | undefined): boolean =>
+    id !== undefined && !view.visible.has(id);
+  const hidePayload = (payload: Record<string, unknown>): Record<string, unknown> => {
+    if (typeof payload.defId !== "string") return payload;
+    const { ability: _ability, ...rest } = payload;
+    void _ability;
+    return { ...rest, defId: HIDDEN_DEF_ID };
+  };
+  const chain = {
+    ...state.chain,
+    items: state.chain.items.map((item) => {
+      if (!hiddenSource(item.sourceId)) return item;
+      const { abilityId: _abilityId, ...rest } = item;
+      void _abilityId;
+      return {
+        ...rest,
+        payload: hidePayload(item.payload as unknown as Record<string, unknown>) as never,
+      };
+    }),
+  };
+  const pendingTriggers = state.pendingTriggers.map((trigger) => {
+    if (!hiddenSource(trigger.sourceId)) return trigger;
+    const { ability: _ability, ...rest } = trigger;
+    void _ability;
+    return { ...rest, defId: HIDDEN_DEF_ID };
+  });
+
   // Everything but `cards` goes through the generic walk, so a new field is
   // hidden by default. Handles are not ids of the match, so the projected
   // zones pass through unchanged.
@@ -376,6 +407,8 @@ export function projectState(state: GameState, viewer: Seat): GameState {
       cards: {},
       players,
       battlefields,
+      chain,
+      pendingTriggers,
       pendingDecision,
       replacements: state.replacements.filter((effect) => effect.script === undefined),
       abilityUses: Object.fromEntries(

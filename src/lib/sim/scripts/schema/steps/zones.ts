@@ -14,6 +14,7 @@ import type {
   RecycleStep,
   ReturnToHandStep,
   RevealStep,
+  RevealTopRuneStep,
   RevealUntilStep,
 } from "@/lib/sim/engine";
 
@@ -109,6 +110,12 @@ const lookSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<LookStep>;
 
+const revealTopRuneSchema = z.strictObject({
+  kind: z.literal("revealTopRune"),
+  who: whoSchema.optional(),
+  bind,
+}) satisfies z.ZodType<RevealTopRuneStep>;
+
 const predictSchema = z.strictObject({
   kind: z.literal("predict"),
   amount,
@@ -135,7 +142,7 @@ const chooseFromLookedSchema = z.strictObject({
 const moveLookedSchema = z.strictObject({
   kind: z.literal("moveLooked"),
   target: objectRefSchema,
-  to: z.enum(["hand", "top", "bottom"]),
+  to: z.enum(["hand", "top", "bottom", "trash"]),
   reveal: z.literal(true).optional(),
   bind,
 }) satisfies z.ZodType<MoveLookedStep>;
@@ -166,6 +173,7 @@ export const ZONE_STEP_SCHEMAS = [
   returnToHandSchema,
   revealSchema,
   lookSchema,
+  revealTopRuneSchema,
   predictSchema,
   burnSchema,
   chooseFromLookedSchema,

@@ -1157,6 +1157,8 @@ export function evaluateCondition(
       if (ctx.eventPlayer === undefined) return false;
       return compare(state.turn.turnsStarted[ctx.eventPlayer] ?? 0, condition.compare);
     }
+    case "eventPlayerIs":
+      return ctx.eventPlayer !== undefined && ctx.eventPlayer === seatOf(ctx, condition.player);
     case "boundMightBelowSource": {
       const value = bound(ctx, condition);
       if (typeof value === "number" || typeof value === "string") {

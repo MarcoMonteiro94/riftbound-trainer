@@ -262,8 +262,14 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
 /** The `EngineRules.decisionContinuations` entry that resumes the executor. */
 export const EXECUTOR_CONTINUATION = "dslExecutor";
 
-/** The rules, `defs` and the events list, as for any decision. */
-export type ExecutorContext = DecisionContext;
+/**
+ * The rules, `defs` and the events list, as for any decision. `replacementSteps`
+ * marks the instructions a replacement runs: their decisions go through
+ * `ReplacementRuntime.stepDecision` so the intent can ask and replay them.
+ */
+export interface ExecutorContext extends DecisionContext {
+  readonly replacementSteps?: true;
+}
 
 export interface RunResult {
   /** The events this call produced (also pushed to `ctx.events`). */
@@ -482,6 +488,17 @@ function ask(
   ctx: ExecutorContext,
 ): boolean {
   run.waiting = waiting;
+  if (ctx.replacementSteps === true) {
+    const decide = ctx.rules.replacementRuntime?.stepDecision;
+    if (decide === undefined) {
+      throw new InternalEngineError(
+        "A replacement instruction asked for a decision without a replay",
+      );
+    }
+    const value = decide(seat, request, draft);
+    run.waiting = null;
+    return answer(draft, run, waiting, value, ctx);
+  }
   const box: InlineBox = { answered: false, answer: null };
   const asking: InlineContext = { ...ctx, [INLINE]: box };
   askDecision(draft, seat, request, EXECUTOR_CONTINUATION, run as unknown as DecisionValue, asking);

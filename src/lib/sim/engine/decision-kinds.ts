@@ -47,6 +47,7 @@
 import type { Draft } from "immer";
 import { z } from "zod";
 import {
+  decisionKind,
   requestDecision,
   type DecisionContext,
   type DecisionKind,
@@ -54,8 +55,10 @@ import {
 } from "./decisions";
 import type { KeywordId } from "./dsl/keyword";
 import { InternalEngineError } from "./errors";
+import { locateCard, markSeen } from "./zones";
 import {
   DOMAINS,
+  decisionId,
   type CardDefinitionMap,
   type CardInstanceId,
   type Cost,
@@ -870,4 +873,56 @@ export function askDecision(
     frame: JSON.parse(JSON.stringify(frame)) as DecisionValue,
   };
   return requestDecision(draft, seat, request.kind, options, ctx, { ...resume }, params);
+}
+
+/**
+ * The sole legal answer to a `DecisionRequest`, or undefined when the player
+ * has a real choice. Used when a replacement's instructions run during the
+ * replay of an intent: a sole answer is made on its own, without a decision,
+ * while any real choice is asked and replayed through the intent like the
+ * replacement's "may" (371).
+ */
+export function soleDecisionAnswer(
+  draft: Draft<GameState>,
+  seat: Seat,
+  request: DecisionRequest,
+  ctx: DecisionContext,
+): DecisionValue | undefined {
+  const { options, params } = optionsAndParams(request);
+  const handler = decisionKind(request.kind, ctx.rules);
+  const decision: PendingDecision = {
+    id: decisionId("dc-sole"),
+    seat,
+    kind: request.kind,
+    options,
+    params,
+    resume: { continuation: "", frame: null },
+  };
+  handler.validate?.(decision);
+  const sole = handler.soleAnswer
+    ? handler.soleAnswer(draft as GameState, options, decision)
+    : options.length === 1
+      ? options[0]
+      : undefined;
+  if (sole === undefined) return undefined;
+  const parsed = handler.answerSchema.safeParse(sole);
+  if (!parsed.success || !handler.isLegal(draft as GameState, decision, parsed.data)) {
+    throw new InternalEngineError(`The sole answer to ${request.kind} is not a legal answer`);
+  }
+  if (request.kind === "chooseObjects") {
+    markSeen(
+      draft,
+      options.filter((option): option is CardInstanceId => {
+        if (typeof option !== "string" || !Object.hasOwn(draft.cards, option)) return false;
+        const location = locateCard(draft as GameState, option as CardInstanceId);
+        return (
+          location !== null &&
+          (location.zone === "mainDeck" || location.zone === "runeDeck") &&
+          location.seat === seat
+        );
+      }),
+      seat,
+    );
+  }
+  return parsed.data as DecisionValue;
 }

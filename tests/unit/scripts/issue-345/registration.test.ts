@@ -31,16 +31,8 @@ const LOT = [
   "Pakaa Protector",
 ] as const;
 
-/** Cards of the lot excluded because the current DSL cannot express them (issue #460). */
-const NOT_EXPRESSIBLE = [
-  "Nocturne - Horrifying",
-  "Twisted Fate - Gambler",
-  "Void Hatchling",
-  "Rek'Sai - Swarm Queen",
-  "Lightning Rush",
-] as const;
-
-const IMPLEMENTED = LOT.filter((name) => !(NOT_EXPRESSIBLE as readonly string[]).includes(name));
+/** Every card of the lot is expressible now (issue #460 closed the gaps). */
+const IMPLEMENTED = LOT;
 
 describe("issue #345: registry and rules support", () => {
   it("registers every expressible card of the lot as Trainer-ready", () => {

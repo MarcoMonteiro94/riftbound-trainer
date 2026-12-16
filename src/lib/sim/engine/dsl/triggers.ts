@@ -265,6 +265,7 @@ function subjectsOf(event: GameEvent, after: GameState): readonly CardInstanceId
     case "discarded":
     case "burned":
     case "revealed":
+    case "looked":
       return event.cards;
     case "runesChanneled":
       return event.runes;
@@ -410,6 +411,11 @@ function worksAt(where: CardLocation | null, ability: TriggeredAbility): boolean
   if (zone === "board") return onBoard(where);
   if (zone === "hand") return false;
   return where?.zone === zone;
+}
+
+/** Whether a card in the Main Deck is one of the cards the `looked` event saw. */
+function lookedInDeck(event: GameEvent, id: CardInstanceId): boolean {
+  return event.kind === "looked" && event.cards.includes(id);
 }
 
 function triggeredAbilities(def: CardDefinition | undefined): TriggeredAbility[] {
@@ -563,6 +569,7 @@ function sourcesFor(
       where?.zone === "trash" ||
       where?.zone === "banishment" ||
       where?.zone === "championZone" ||
+      (where?.zone === "mainDeck" && lookedInDeck(event, id)) ||
       (event.kind === "cardPlayed" && event.card === id)
     );
   };

@@ -136,6 +136,18 @@ export interface LookStep {
 }
 
 /**
+ * "Reveal the top rune of your Rune Deck, then recycle it": reveals it to
+ * every player, recycles it to the bottom of its owner's Rune Deck (417), and
+ * binds its domain (a string, "" when the Rune Deck is empty) so a condition
+ * can branch on it.
+ */
+export interface RevealTopRuneStep {
+  readonly kind: "revealTopRune";
+  readonly who?: PlayerExpr;
+  readonly bind?: string;
+}
+
+/**
  * 437: look at the top `amount` cards of your Main Deck, recycle any of them
  * (437.1.a; in the order you choose, 417.5.a) and put the others back on top
  * in the order you choose.
@@ -177,16 +189,17 @@ export interface ChooseFromLookedStep {
 }
 
 /**
- * Move looked cards to a hand or to the top/bottom of their owner's Main Deck
- * (417.5.a: when several go in an order, their owner chooses it). Only cards
- * the controller has seen in a Main Deck are eligible; moving renews the
- * objects (124). `reveal` makes the moved cards public before they leave the
- * deck (Fate Weaver, Rift Herald); moving to hand emits `drew`.
+ * Move looked cards to a hand, to their owner's Trash or to the top/bottom of
+ * their owner's Main Deck (417.5.a: when several go in an order, their owner
+ * chooses it). Only cards the controller has seen in a Main Deck are eligible;
+ * moving renews the objects (124). `reveal` makes the moved cards public before
+ * they leave the deck (Fate Weaver, Rift Herald); moving to hand emits `drew`;
+ * moving to the Trash puts exactly the chosen looked cards there (no Burn Out).
  */
 export interface MoveLookedStep {
   readonly kind: "moveLooked";
   readonly target: ObjectRef;
-  readonly to: "hand" | "top" | "bottom";
+  readonly to: "hand" | "top" | "bottom" | "trash";
   readonly reveal?: boolean;
   readonly bind?: string;
 }
@@ -230,6 +243,7 @@ declare module "../step" {
     returnToHand: ReturnToHandStep;
     reveal: RevealStep;
     look: LookStep;
+    revealTopRune: RevealTopRuneStep;
     predict: PredictStep;
     burn: BurnStep;
     chooseFromLooked: ChooseFromLookedStep;
@@ -564,51 +578,86 @@ function topOf(draft: Draft<GameState>, step: { who?: PlayerExpr; amount: Amount
   return { seat, cards: deck.slice(0, count) as CardInstanceId[] };
 }
 
+/** Keep a single Reveal log entry for consecutive cards revealed by one action. */
+export function combineRevealedEvents(events: readonly GameEvent[]): GameEvent[] {
+  const combined: GameEvent[] = [];
+  for (const event of events) {
+    const previous = combined.at(-1);
+    if (
+      event.kind === "revealed" &&
+      previous?.kind === "revealed" &&
+      event.seat === previous.seat
+    ) {
+      combined[combined.length - 1] = {
+        ...previous,
+        cards: [...previous.cards, ...event.cards],
+        defIds: [...previous.defIds, ...event.defIds],
+      };
+    } else {
+      combined.push(event);
+    }
+  }
+  return combined;
+}
+
 const reveal: StepHandler<RevealStep> = {
   run: (draft, step, env) => {
-    let cards: CardInstanceId[];
     if (step.target !== undefined) {
-      cards = selected(draft as GameState, step.target, env);
-    } else if (step.amount !== undefined) {
-      cards = topOf(draft, { ...step, amount: step.amount }, env).cards;
-    } else {
+      const cards = selected(draft as GameState, step.target, env);
+      const shown: CardInstanceId[] = [];
+      const events: GameEvent[] = [];
+      for (const card of cards) {
+        const executed = perform(
+          draft,
+          { kind: "reveal", card, seat: env.frame.controller },
+          { ...env.ctx, events },
+        );
+        shown.push(
+          ...executed.filter(({ event }) => event.kind === "reveal").flatMap(({ cards }) => cards),
+        );
+      }
+      if (shown.length > 0) {
+        for (const viewer of ["p1", "p2"] as const) markSeen(draft, shown, viewer);
+      }
+      env.ctx.events.push(...combineRevealedEvents(events));
+      return done(shown);
+    }
+    if (step.amount === undefined) {
       throw new InternalEngineError("reveal needs a target or an amount");
     }
-    const shown: CardInstanceId[] = [];
-    const events: GameEvent[] = [];
-    for (const card of cards) {
-      const executed = perform(
-        draft,
-        { kind: "reveal", card, seat: env.frame.controller },
-        { ...env.ctx, events },
-      );
-      shown.push(
-        ...executed.filter(({ event }) => event.kind === "reveal").flatMap(({ cards }) => cards),
-      );
-    }
-    if (shown.length > 0) {
-      for (const viewer of ["p1", "p2"] as const) markSeen(draft, shown, viewer);
-    }
-    // Keep a single Reveal log entry for consecutive cards revealed by this action.
-    const combined: GameEvent[] = [];
-    for (const event of events) {
-      const previous = combined.at(-1);
-      if (
-        event.kind === "revealed" &&
-        previous?.kind === "revealed" &&
-        event.seat === previous.seat
-      ) {
-        combined[combined.length - 1] = {
-          ...previous,
-          cards: [...previous.cards, ...event.cards],
-          defIds: [...previous.defIds, ...event.defIds],
-        };
-      } else {
-        combined.push(event);
-      }
-    }
-    env.ctx.events.push(...combined);
+    const seat = seatOf(draft as GameState, env, step.who);
+    const count = countOf(
+      draft as GameState,
+      step.amount,
+      env.evalCtx,
+      draft.players[seat].mainDeck.length,
+    );
+    if (count <= 0) return done([]);
+    const executed = perform(
+      draft,
+      { kind: "revealFromDeck", seat: env.frame.controller, owner: seat, count },
+      env.ctx,
+    );
+    const shown = executed
+      .filter(({ event }) => event.kind === "revealFromDeck")
+      .flatMap(({ cards }) => cards);
     return done(shown);
+  },
+};
+
+const revealTopRune: StepHandler<RevealTopRuneStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const seat = seatOf(state, env, step.who);
+    const top = draft.players[seat].runeDeck[0];
+    if (top === undefined) return { did: false, value: "" };
+    const defId = draft.cards[top]!.defId;
+    const domain = env.ctx.defs[defId]?.domains[0] ?? "";
+    perform(draft, { kind: "reveal", card: top, seat: env.frame.controller }, env.ctx);
+    for (const viewer of ["p1", "p2"] as const) markSeen(draft, [top], viewer);
+    const recycled = recycleInOrder(draft, seat, [top], env.ctx.defs, env.ctx.events);
+    if (recycled.length > 0) env.ctx.events.push({ kind: "recycled", seat, count: 1 });
+    return { did: true, value: domain };
   },
 };
 
@@ -622,6 +671,7 @@ const look: StepHandler<LookStep> = {
         seat: env.frame.controller,
         owner: seat,
         count: cards.length,
+        cards,
       });
     }
     return done(cards);
@@ -795,20 +845,26 @@ interface MoveLookedMemo {
 function moveLookedCards(
   draft: Draft<GameState>,
   cards: readonly CardInstanceId[],
-  to: "hand" | "top" | "bottom",
+  to: "hand" | "top" | "bottom" | "trash",
   env: StepEnv,
   reveal = false,
 ): StepOutcome {
   if (cards.length === 0) return { did: false, value: [] };
   const owner = sameOwner(draft, cards);
   if (reveal) revealCards(draft, cards, env.frame.controller, env.ctx.events);
-  if (to === "hand") {
+  if (to === "hand" || to === "trash") {
     const moved: CardInstanceId[] = [];
     for (const id of cards) {
       if (!Object.hasOwn(draft.cards, id)) continue;
-      moved.push(moveCard(draft, id, { zone: "hand", seat: owner }, { events: env.ctx.events }));
+      moved.push(moveCard(draft, id, { zone: to, seat: owner }, { events: env.ctx.events }));
     }
-    if (moved.length > 0) env.ctx.events.push({ kind: "drew", seat: owner, cards: moved });
+    if (moved.length > 0) {
+      env.ctx.events.push(
+        to === "hand"
+          ? { kind: "drew", seat: owner, cards: moved }
+          : { kind: "discarded", seat: owner, cards: moved, random: false },
+      );
+    }
     return doneMoved(draft, moved);
   }
   return placeOnDeck(draft, cards, to, env);
@@ -828,7 +884,7 @@ const moveLooked: StepHandler<MoveLookedStep> = {
       );
     });
     if (cards.length === 0) return { did: false, value: [] };
-    if (step.to !== "hand" && cards.length > 1) {
+    if ((step.to === "top" || step.to === "bottom") && cards.length > 1) {
       sameOwner(draft, cards);
       const owner = draft.cards[cards[0]!]!.owner;
       return {
@@ -1036,6 +1092,7 @@ export const ZONE_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.
   returnToHand: returnToHand as StepHandler,
   reveal: reveal as StepHandler,
   look: look as StepHandler,
+  revealTopRune: revealTopRune as StepHandler,
   predict: predict as StepHandler,
   burn: burn as StepHandler,
   chooseFromLooked: chooseFromLooked as StepHandler,
