@@ -107,7 +107,8 @@ test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page
   expect(url.searchParams.get("p1")).toBe("annie");
   expect(url.searchParams.get("p2")).toBe("garen");
   expect(await page.evaluate(() => localStorage.getItem("riftbound.seenTips"))).toBeNull();
-  await expect(page.getByTestId("onboarding-tip")).toBeVisible();
+  // #535: the tip shows as a card or, with no room beside its zone, as a chip.
+  await expect(page.locator('[data-testid="coach-mark"] [data-shown="true"]')).toBeVisible();
   await expect(page.getByTestId("onboarding-tip")).toContainText("Opening hand");
   await openSetup(page);
   await expect(

@@ -5,6 +5,13 @@ import { openMenu } from "./helpers";
 // surface and the header help drawer. Desktop and mobile projects.
 
 const tip = (page: Page) => page.getByTestId("onboarding-tip");
+// #535: a tip shows as a card beside its zone or, with no room (phones), as a chip.
+const shownTip = (page: Page) => page.locator('[data-testid="coach-mark"] [data-shown="true"]');
+async function dismissTip(page: Page) {
+  const chip = page.getByTestId("onboarding-tip-chip");
+  if (await chip.isVisible()) await chip.click();
+  await tip(page).getByRole("button", { name: "Dismiss tip" }).click();
+}
 const helpButton = (page: Page) =>
   page.getByTestId("match-header").getByRole("button", { name: "Help" });
 const drawer = (page: Page) => page.getByTestId("help-drawer");
@@ -19,14 +26,14 @@ test("Turn 1 shows the first-turn tip, dismisses it and remembers the choice acr
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
   await expect(page.getByTestId("match-header")).toContainText("Turn 1");
-  await expect(tip(page)).toBeVisible();
+  await expect(shownTip(page)).toBeVisible();
   await expect(tip(page)).toContainText("Your first turn");
   await expect(tip(page)).toContainText(/Channel runes/);
   await expect(tip(page)).toContainText(/Base/);
   await expect(tip(page)).toContainText(/Battlefield/);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-  await tip(page).getByRole("button", { name: "Dismiss tip" }).click();
+  await dismissTip(page);
   await expect(tip(page)).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("match-table")).toBeVisible();
@@ -104,8 +111,8 @@ test("Replay tips clears the seen state and brings the tip back in the current m
 }) => {
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
-  await expect(tip(page)).toBeVisible();
-  await tip(page).getByRole("button", { name: "Dismiss tip" }).click();
+  await expect(shownTip(page)).toBeVisible();
+  await dismissTip(page);
   await expect(tip(page)).toHaveCount(0);
 
   await openMenu(page);
@@ -113,12 +120,12 @@ test("Replay tips clears the seen state and brings the tip back in the current m
   await expect(drawer(page)).toBeVisible();
   await drawer(page).getByRole("button", { name: "Replay tips" }).click();
   await expect(drawer(page)).toHaveCount(0);
-  await expect(tip(page)).toBeVisible();
+  await expect(shownTip(page)).toBeVisible();
   await expect(tip(page)).toContainText("Your first turn");
 
   await page.reload();
   await expect(page.getByTestId("match-table")).toBeVisible();
-  await expect(tip(page)).toBeVisible();
+  await expect(shownTip(page)).toBeVisible();
 });
 
 test("the header Help control is reachable and at least 44px on a phone", async ({
