@@ -13,6 +13,11 @@ import { boundRefSchema, nameSchema } from "./primitives";
 
 const cardTypeSchema = z.enum([...CARD_TYPES, "ability"]);
 
+const boundComparisonSchema = z.strictObject({
+  op: z.enum(["eq", "lt", "lte", "gt", "gte"]),
+  bound: boundRefSchema,
+});
+
 const filterFields = () => ({
   type: z.union([cardTypeSchema, z.array(cardTypeSchema).min(1)]).optional(),
   controller: z.enum(["friendly", "enemy"]).optional(),
@@ -41,8 +46,10 @@ const filterFields = () => ({
   role: z.enum(["attacker", "defender"]).optional(),
   keyword: z.enum(KEYWORD_IDS).optional(),
   might: numberComparisonSchema.optional(),
+  mightVsBound: boundComparisonSchema.optional(),
   mighty: z.boolean().optional(),
   cost: numberComparisonSchema.optional(),
+  costVsBound: boundComparisonSchema.optional(),
   powerCost: numberComparisonSchema.optional(),
   sameName: z.literal(true).optional(),
   costAtMostBound: boundRefSchema.optional(),

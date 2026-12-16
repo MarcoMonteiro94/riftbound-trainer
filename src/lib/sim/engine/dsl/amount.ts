@@ -4,7 +4,9 @@
  * "deal 1 for each friendly unit here"), the highest Might among the units a
  * filter names (`{ highestMightOf }`, "reduced by the highest Might among
  * units you control"), or how many cards a player has played this turn
- * (`{ playedThisTurn }`, 812.1.c).
+ * (`{ playedThisTurn }`, 812.1.c), or an attribute of an object the effect
+ * names: its Might, cost, marked damage, Assault, counters, a player's points,
+ * the distinct tags among a set of objects or the excess damage of an event.
  */
 
 import type { ObjectFilter } from "./filter";
@@ -13,6 +15,24 @@ import type { ObjectFilter } from "./filter";
 export interface BoundRef {
   readonly bound: string;
 }
+
+/** An object an amount reads: the source itself or a bound object. */
+export type ObjectValueRef = "self" | BoundRef;
+
+/** The numeric attributes an amount or condition may read from an object. */
+export const ATTRIBUTE_NAMES = ["might", "cost", "damage", "assault", "counters"] as const;
+export type AttributeName = (typeof ATTRIBUTE_NAMES)[number];
+
+/** One attribute read of an object ("its Might", "costs of the bound spell"). */
+export interface AttributeExpr {
+  readonly attribute: AttributeName;
+  readonly of: ObjectValueRef;
+  /** For `counters`: one counter type; absent counts every counter. */
+  readonly counter?: string;
+}
+
+/** A number or an object attribute read, compared in a condition. */
+export type AttributeOperand = number | AttributeExpr;
 
 /** An amount known when it is read: fixed or derived from the state now. */
 export type FixedAmount =
@@ -23,7 +43,23 @@ export type FixedAmount =
   /** The highest effective Might among the matching units, or 0 when none match. */
   | { readonly highestMightOf: ObjectFilter }
   /** Cards `seat` played (Finalized) this turn, relative to the effect's controller (812.1.c). */
-  | { readonly playedThisTurn: "you" | "opponent" };
+  | { readonly playedThisTurn: "you" | "opponent" }
+  /** 137, 143.2, 710–711: the Might of the source or a bound object, 0 when absent. */
+  | { readonly mightOf: ObjectValueRef }
+  /** 206: the printed Energy (default) or Power count of the source or a bound object. */
+  | { readonly costOf: ObjectValueRef; readonly part?: "energy" | "power" }
+  /** 142.4: the marked damage on the source or a bound object. */
+  | { readonly damageOn: ObjectValueRef }
+  /** 807: the Assault value of the source or a bound object, 0 when it has none. */
+  | { readonly assaultOf: ObjectValueRef }
+  /** 741–749: the counters on the source or a bound object (one type, or all). */
+  | { readonly countersOn: ObjectValueRef; readonly counter?: string }
+  /** 194: a player's points, relative to the effect's controller. */
+  | { readonly points: "you" | "opponent" }
+  /** "For each of the following tags among your units" (Daisy, Friendship). */
+  | { readonly tagsAmong: readonly string[]; readonly of?: ObjectFilter }
+  /** 468: the excess damage the triggering event (or combat) assigned. */
+  | { readonly excessDamage: true };
 
 export type Amount =
   | FixedAmount
@@ -39,4 +75,10 @@ export type ComparisonOp = "eq" | "lt" | "lte" | "gt" | "gte";
 export interface NumberComparison {
   readonly op: ComparisonOp;
   readonly value: number;
+}
+
+/** A comparison against an attribute of a bound object ("less Might than the chosen unit"). */
+export interface BoundComparison {
+  readonly op: ComparisonOp;
+  readonly bound: BoundRef;
 }

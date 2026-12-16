@@ -11,6 +11,7 @@ import {
   type StepKinds,
 } from "@/lib/sim/engine";
 
+import { dynamicAmountSchema, fixedAmountSchema } from "../amount";
 import { costSchema } from "../cost";
 import { effectDurationSchema } from "../duration";
 import { objectFilterSchema } from "../filter";
@@ -28,19 +29,8 @@ export const objectRefSchema = z.union([
   z.lazy(() => objectFilterSchema),
 ]) satisfies z.ZodType<ObjectRef>;
 
-/** A number known when the step runs: fixed, bound or counted (no "up to", no "any"). */
-const fixedAmountSchema = z.union([
-  z.number().int().nonnegative(),
-  boundRefSchema,
-  z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
-]);
-
 /** Like `fixedAmountSchema`, but a written number may be negative ("give -2 :rb_might:"). */
-const signedAmountSchema = z.union([
-  z.number().int(),
-  boundRefSchema,
-  z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
-]);
+const signedAmountSchema = z.union([z.number().int(), dynamicAmountSchema]);
 
 const whoseSchema = playerExprSchema;
 const counterTypeSchema = nameSchema;

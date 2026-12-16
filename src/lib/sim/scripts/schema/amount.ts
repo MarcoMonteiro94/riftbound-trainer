@@ -3,15 +3,32 @@ import { z } from "zod";
 import type { Amount, FixedAmount, NumberComparison } from "@/lib/sim/engine";
 
 import { objectFilterSchema } from "./filter";
-import { boundRefSchema } from "./primitives";
+import { boundRefSchema, nameSchema } from "./primitives";
 
-/** A dynamic amount: bound, counted, highest Might or cards played this turn. */
+/** The source itself or a bound object, for an attribute amount. */
+export const objectValueRefSchema = z.union([z.literal("self"), boundRefSchema]);
+
+/** A dynamic amount: bound, counted, an object attribute or a turn/player value. */
 export const dynamicAmountSchema = z.union([
   boundRefSchema,
   // Lazy: `filter.ts` imports this module for `numberComparisonSchema`.
   z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
   z.strictObject({ highestMightOf: z.lazy(() => objectFilterSchema) }),
   z.strictObject({ playedThisTurn: z.enum(["you", "opponent"]) }),
+  z.strictObject({ mightOf: objectValueRefSchema }),
+  z.strictObject({
+    costOf: objectValueRefSchema,
+    part: z.enum(["energy", "power"]).optional(),
+  }),
+  z.strictObject({ damageOn: objectValueRefSchema }),
+  z.strictObject({ assaultOf: objectValueRefSchema }),
+  z.strictObject({ countersOn: objectValueRefSchema, counter: nameSchema.optional() }),
+  z.strictObject({ points: z.enum(["you", "opponent"]) }),
+  z.strictObject({
+    tagsAmong: z.array(nameSchema).min(1),
+    of: z.lazy(() => objectFilterSchema).optional(),
+  }),
+  z.strictObject({ excessDamage: z.literal(true) }),
 ]);
 
 /** A non-negative amount known when it is read (no "up to", no "any"). */

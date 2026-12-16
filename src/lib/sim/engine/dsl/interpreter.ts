@@ -38,6 +38,7 @@ import {
   evaluateAmount,
   evaluateCondition,
   orderedSeats,
+  snapshotAmounts,
   type BoundValue,
   type EvalContext,
 } from "./evaluate";
@@ -124,6 +125,8 @@ export interface ExecutorFrame {
   readonly eventBattlefield?: CardInstanceId;
   /** The game object whose Linked Abilities set (394–398) this effect reads. */
   readonly linkSource?: CardInstanceId;
+  /** 359.3: dynamic values fixed when this effect began resolving, by `snapshotKey`. */
+  readonly snapshots?: Readonly<Record<string, number>>;
 }
 
 /** The minimum an action step looks like: a kind, and a name for its result. */
@@ -318,6 +321,7 @@ export interface ExecutorRun {
     eventPlayer?: Seat;
     eventBattlefield?: CardInstanceId;
     linkSource?: CardInstanceId;
+    snapshots?: Record<string, number>;
   };
   /** The effect's steps, as one `sequence`. */
   program: Step;
@@ -352,6 +356,7 @@ const runSchema = z.object({
     eventPlayer: z.enum(["p1", "p2"]).optional(),
     eventBattlefield: z.string().optional(),
     linkSource: z.string().optional(),
+    snapshots: z.record(z.string(), z.number()).optional(),
   }),
   program: z.object({ kind: z.literal("sequence") }).passthrough(),
   stack: z.array(
@@ -406,9 +411,7 @@ export function actingSeat(frame: Pick<ExecutorFrame, "controller" | "actor">): 
   return frame.actor ?? frame.controller;
 }
 
-function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
-  // A snapshot: what a handler keeps does not change with later steps.
-  const snapshot = JSON.parse(JSON.stringify(run.frame)) as ExecutorFrame;
+function envForFrame(snapshot: ExecutorFrame, ctx: ExecutorContext): StepEnv {
   const controller = actingSeat(snapshot);
   const frame: ExecutorFrame = { ...snapshot, controller };
   return {
@@ -427,9 +430,16 @@ function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
       ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
       ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
       ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
+      ...(frame.snapshots === undefined ? {} : { snapshots: frame.snapshots }),
     },
     ctx,
   };
+}
+
+function envOf(run: ExecutorRun, ctx: ExecutorContext): StepEnv {
+  // A snapshot: what a handler keeps does not change with later steps.
+  const snapshot = JSON.parse(JSON.stringify(run.frame)) as ExecutorFrame;
+  return envForFrame(snapshot, ctx);
 }
 
 function handlerOf(kind: string, ctx: ExecutorContext): StepHandler {
@@ -814,10 +824,14 @@ export function runSteps(
   steps: readonly Step[],
   ctx: ExecutorContext,
 ): RunResult {
+  const program = { kind: "sequence" as const, steps };
+  const snapshots =
+    frame.snapshots ??
+    snapshotAmounts(draft as GameState, program, envForFrame(frame, ctx).evalCtx);
   const run = JSON.parse(
     JSON.stringify({
-      frame,
-      program: { kind: "sequence", steps },
+      frame: { ...frame, snapshots },
+      program,
       stack: [{ at: "exec", path: [] }],
       did: false,
       waiting: null,

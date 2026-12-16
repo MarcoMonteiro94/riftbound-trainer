@@ -4,7 +4,7 @@
  */
 
 import type { GamePhase, PlayOrigin } from "../types";
-import type { BoundRef, ComparisonOp, NumberComparison } from "./amount";
+import type { AttributeOperand, BoundRef, ComparisonOp, NumberComparison } from "./amount";
 import type { ObjectFilter } from "./filter";
 
 /** A player relative to the source's controller. */
@@ -95,6 +95,16 @@ export type Condition =
   | { readonly kind: "bound"; readonly bound: string }
   /** A previous step bound `name` to exactly `value` (a chosen option, a number). */
   | { readonly kind: "boundIs"; readonly bound: string; readonly value: string | number }
+  /**
+   * Compares an object attribute with a number or another object's attribute
+   * ("my Might is greater than the bound unit's", "cost vs bound").
+   */
+  | {
+      readonly kind: "attributeCompare";
+      readonly left: AttributeOperand;
+      readonly op: ComparisonOp;
+      readonly right: AttributeOperand;
+    }
   /**
    * "If this kills it" (#148): the `deal` that wrote `bound` in its `bindLethal`
    * dealt lethal damage (142.4.b) to some unit. Read at the moment of the

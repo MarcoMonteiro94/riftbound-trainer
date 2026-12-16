@@ -48,7 +48,7 @@ import {
   type Seat,
 } from "../types";
 import { locateCard } from "../zones";
-import type { Amount } from "./amount";
+import type { Amount, FixedAmount } from "./amount";
 import type { Ability } from "./ability";
 import type { ChooserExpr, Condition, PlayerExpr, SeatOrder } from "./condition";
 import {
@@ -120,7 +120,8 @@ export interface ChooseOptionStep {
 export interface SplitStep {
   readonly kind: "split";
   readonly filter: ObjectFilter;
-  readonly total: number;
+  /** "Deal `total`…": a fixed number or a dynamic amount read when the total is needed. */
+  readonly total: FixedAmount;
   readonly upTo?: number;
   readonly bind: string;
   /** Only chooses targets when this holds as the play is made. */
@@ -280,6 +281,7 @@ function evalCtxOf(
     ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
     ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
     ...(frame.eventTo === undefined ? {} : { eventTo: frame.eventTo }),
+    ...(frame.snapshots === undefined ? {} : { snapshots: frame.snapshots }),
   } satisfies EvalContext;
 }
 
@@ -334,6 +336,22 @@ export function splitBonusOf(
  * the most targets a split may have ("among any number of units", at most one damage each)
  * rises with it. An explicit "up to N" stays N.
  */
+function splitTotalOf(
+  spec: SplitStep,
+  state: GameState | undefined,
+  evalCtx: EvalContext | undefined,
+): number {
+  if (typeof spec.total === "number") return spec.total;
+  if (state === undefined || evalCtx === undefined) {
+    throw new InternalEngineError("A dynamic split total needs the state to read it");
+  }
+  const value = evaluateAmount(state, spec.total, evalCtx);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new InternalEngineError(`A split total needs a whole non-negative number, not ${value}`);
+  }
+  return value;
+}
+
 export function targetRequest(
   spec: TargetSpec,
   options: readonly CardInstanceId[],
@@ -344,7 +362,7 @@ export function targetRequest(
   let min: number;
   let max: number;
   if (spec.kind === "split") {
-    const total = spec.total + bonus;
+    const total = splitTotalOf(spec, state, evalCtx) + bonus;
     max = Math.min(spec.upTo ?? total, total);
     min = spec.upTo === undefined ? Math.min(1, max) : 0;
   } else if (spec.count === "anyNumber") {
@@ -383,9 +401,17 @@ export function targetRequest(
 }
 
 /** Whether `spec` cannot be satisfied with `options` (355.8, 403.3, 403.4). */
-function tooFew(spec: TargetSpec, options: readonly CardInstanceId[]): boolean {
-  if (spec.kind === "split")
-    return spec.upTo === undefined && options.length < Math.min(1, spec.total);
+function tooFew(
+  spec: TargetSpec,
+  options: readonly CardInstanceId[],
+  state?: GameState,
+  evalCtx?: EvalContext,
+): boolean {
+  if (spec.kind === "split") {
+    return (
+      spec.upTo === undefined && options.length < Math.min(1, splitTotalOf(spec, state, evalCtx))
+    );
+  }
   return (
     typeof spec.count === "object" && "exact" in spec.count && options.length < spec.count.exact
   );
@@ -479,7 +505,14 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     specs
       .slice(from)
       .every(
-        (spec) => readsOtherThan(spec, Object.keys(known)) || !tooFew(spec, optionsOf(spec, known)),
+        (spec) =>
+          readsOtherThan(spec, Object.keys(known)) ||
+          !tooFew(
+            spec,
+            optionsOf(spec, known),
+            state,
+            evalCtxOf(frame, env.defs, env.rules!, known),
+          ),
       );
 
   // The targets chosen so far. Once a choice is awaited, the later ones are
@@ -493,11 +526,12 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
     // One that reads a choice not made yet is checked once that is answered.
     if (readsOtherThan(spec, Object.keys(known))) continue;
     const all = optionsOf(spec, known);
-    if (tooFew(spec, all)) noTarget(spec, all);
+    const knownCtx = evalCtxOf(frame, env.defs, env.rules!, known);
+    if (tooFew(spec, all, state, knownCtx)) noTarget(spec, all);
     if (awaiting) continue;
     // 355.16: no option that makes a later choice impossible.
     const options = all.filter((id) => restPossible(index + 1, { ...known, [spec.bind]: [id] }));
-    if (tooFew(spec, options)) noTarget(spec, options);
+    if (tooFew(spec, options, state, knownCtx)) noTarget(spec, options);
     if (options.length === 0 && !restPossible(index + 1, { ...known, [spec.bind]: [] })) {
       noTarget(spec, options);
     }
@@ -537,9 +571,9 @@ function boundNames(value: unknown, out: Set<string> = new Set()): Set<string> {
   return out;
 }
 
-/** Whether `spec`'s filter reads a name that is not in `known`. */
+/** Whether `spec` reads a bound name that is not in `known` (filter, total, condition). */
 function readsOtherThan(spec: TargetSpec, known: readonly string[]): boolean {
-  return [...boundNames(spec.filter)].some((name) => !known.includes(name));
+  return [...boundNames(spec)].some((name) => !known.includes(name));
 }
 
 /* ---------------------------------------------------------------- */
@@ -578,8 +612,9 @@ export function finalizeTriggerTargets(
   )) {
     if (item.frame !== undefined && Object.hasOwn(item.frame.targets, spec.bind)) continue;
     const frame = frameOfItem(item as ChainItem);
-    const options = legalTargets(state, spec, evalCtxOf(frame, ctx.defs, ctx.rules));
-    if (tooFew(spec, options)) {
+    const optionsCtx = evalCtxOf(frame, ctx.defs, ctx.rules);
+    const options = legalTargets(state, spec, optionsCtx);
+    if (tooFew(spec, options, state, optionsCtx)) {
       removePending(draft, item.id, ctx);
       return "removed";
     }
@@ -588,7 +623,7 @@ export function finalizeTriggerTargets(
       options,
       splitBonusOf(state, spec, item.controller, ctx.defs, ctx.rules),
       state,
-      evalCtxOf(frame, ctx.defs, ctx.rules),
+      optionsCtx,
     );
     if (request.max === 0) {
       // "Up to" with nothing to choose: no target, and no decision (355.13).
@@ -682,13 +717,21 @@ export function remakeOptions(
     specs
       .slice(from)
       .every(
-        (spec) => readsOtherThan(spec, Object.keys(with_)) || !tooFew(spec, optionsOf(spec, with_)),
+        (spec) =>
+          readsOtherThan(spec, Object.keys(with_)) ||
+          !tooFew(
+            spec,
+            optionsOf(spec, with_),
+            state,
+            evalCtxOf(frame, ctx.defs, ctx.rules, with_),
+          ),
       );
   const spec = specs[index]!;
   const all = optionsOf(spec, known);
-  if (tooFew(spec, all)) return null;
+  const knownCtx = evalCtxOf(frame, ctx.defs, ctx.rules, known);
+  if (tooFew(spec, all, state, knownCtx)) return null;
   const options = all.filter((id) => restPossible(index + 1, { ...known, [spec.bind]: [id] }));
-  if (tooFew(spec, options)) return null;
+  if (tooFew(spec, options, state, knownCtx)) return null;
   if (options.length === 0 && !restPossible(index + 1, { ...known, [spec.bind]: [] })) return null;
   return options;
 }
@@ -859,16 +902,18 @@ const splitHandler: StepHandler<SplitStep> = {
     // 715.3: Bonus Damage raises the damage that is split, and with it the most targets
     // that could be chosen (355.14.c, `splitBonusOf`).
     const total =
-      step.total +
+      splitTotalOf(step, draft as GameState, env.evalCtx) +
       bonusDamageOf(
         draft as GameState,
         env.ctx.defs,
         env.frame.controller,
         env.ctx.rules.effectProviders,
       );
+    if (total <= 0) return { did: false, value: [] };
     // The Bonus Damage can be gone by now (its source left): each target needs at least 1
     // (355.14.g), so the last ones chosen, which the damage no longer reaches, get none.
     const reached = targets.slice(0, total);
+    if (reached.length === 0) return { did: false, value: [] };
     return { ask: { kind: "distribute", total, targets: reached, minEach: 1 } };
   },
   resume: (_draft, step, answer, env): StepOutcome => {

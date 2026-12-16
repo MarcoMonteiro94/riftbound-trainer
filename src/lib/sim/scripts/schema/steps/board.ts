@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CONTROL_DURATIONS, DELAYED_DURATIONS, type StepKinds } from "@/lib/sim/engine";
 
+import { fixedAmountSchema } from "../amount";
 import { objectFilterSchema } from "../filter";
 import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
 
@@ -19,13 +20,6 @@ const objectRefSchema = z.union([
 ]);
 
 const bind = nameSchema.optional();
-
-/** A number known when the step runs: written, bound or counted (no "up to", no "any"). */
-const fixedAmountSchema = z.union([
-  z.number().int().nonnegative(),
-  boundRefSchema,
-  z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
-]);
 
 /**
  * Two forms of one kind, so one object schema with the form checked after

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { StepKinds, TargetCount } from "@/lib/sim/engine";
 
-import { amountSchema } from "../amount";
+import { amountSchema, fixedAmountSchema } from "../amount";
 import { conditionSchema } from "../condition";
 import { objectFilterSchema } from "../filter";
 import { chooserExprSchema, nameSchema, playerExprSchema, seatOrderSchema } from "../primitives";
@@ -55,15 +55,18 @@ export const splitStepSchema = z
   .strictObject({
     kind: z.literal("split"),
     filter: z.lazy(() => objectFilterSchema),
-    total: positive,
+    total: fixedAmountSchema,
     upTo: positive.optional(),
     bind: nameSchema,
     condition: z.lazy(() => conditionSchema).optional(),
   })
-  .refine((step) => step.upTo === undefined || step.upTo <= step.total, {
-    message: "cannot split among more targets than the amount (355.14.c)",
-    path: ["upTo"],
-  }) satisfies z.ZodType<StepKinds["split"]>;
+  .refine(
+    (step) => typeof step.total !== "number" || step.upTo === undefined || step.upTo <= step.total,
+    {
+      message: "cannot split among more targets than the amount (355.14.c)",
+      path: ["upTo"],
+    },
+  ) satisfies z.ZodType<StepKinds["split"]>;
 
 export const TARGET_STEP_SCHEMAS = [
   chooseStepSchema,

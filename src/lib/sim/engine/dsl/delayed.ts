@@ -50,11 +50,12 @@ import {
   type Seat,
 } from "../types";
 import type { ReplacementEffect, ScriptReplacementEvent } from "../replacement";
-import { evaluateCondition, matchesFilter, objectsMatching } from "./evaluate";
+import { evaluateCondition, matchesFilter, objectsMatching, resolveEffectOp } from "./evaluate";
 import type { EngineRules } from "../chain";
 import type { ObjectFilter } from "./filter";
 import type { DelayedAbility, TriggeredAbility } from "./ability";
 import type { BoundRef } from "./amount";
+import type { Ability } from "./ability";
 import type { BoundValue, EvalContext } from "./evaluate";
 import type { StepHandler } from "./interpreter";
 import type { CreateDelayedStep } from "./step";
@@ -190,6 +191,17 @@ const createDelayed: StepHandler<CreateDelayedStep> = {
     for (const [name, value] of Object.entries(env.evalCtx.bindings)) {
       bindings[name] = typeof value === "number" || typeof value === "string" ? value : [...value];
     }
+    // 359.3: a Delayed Passive created by a spell fixes its dynamic Might values now.
+    const storedAbility: Ability =
+      ability.kind === "passive"
+        ? {
+            ...ability,
+            effects: ability.effects.map((spec) => ({
+              ...spec,
+              op: resolveEffectOp(state, spec.op, env.evalCtx),
+            })),
+          }
+        : ability;
     const instance: DelayedInstance = {
       id: `dl${state.nextInstance}`,
       timestamp: state.nextTimestamp,
@@ -202,7 +214,7 @@ const createDelayed: StepHandler<CreateDelayedStep> = {
       ...(window.once ? { once: true as const } : {}),
       ...(window.filter === undefined ? {} : { onceFilter: window.filter }),
       fresh: true,
-      ability,
+      ability: storedAbility,
     };
     draft.nextInstance += 1;
     draft.nextTimestamp += 1;

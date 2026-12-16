@@ -20,7 +20,6 @@ import {
   type ChainItem,
   type ContinuousEffect,
   type Cost,
-  type EffectOp,
   type EngineRules,
   type GameEvent,
   type GameState,
@@ -116,7 +115,11 @@ const item: ChainItem = {
   payload: { type: "playUnit" },
 };
 
-const effect = (op: EffectOp, timestamp = 0, target: ContinuousEffect["target"] = "p1") =>
+const effect = (
+  op: ContinuousEffect["op"],
+  timestamp = 0,
+  target: ContinuousEffect["target"] = "p1",
+) =>
   ({
     id: `effect:${timestamp}`,
     timestamp,
