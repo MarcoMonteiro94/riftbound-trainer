@@ -29,9 +29,7 @@ test("the Chosen Champion explains the cost reason when the runes can't pay it",
   const champion = championZone(page).getByRole("button", { name: /^Select a-champion/ });
   await expect(champion).toHaveAttribute("aria-disabled", "true");
   await expect(champion).toHaveAccessibleDescription("Insufficient runes");
-  await expect(championZone(page).getByText(/^Can't play:/)).toHaveText(
-    "Can't play: Insufficient runes",
-  );
+  await expect(page.getByText(/^Can't play:/)).toHaveCount(0);
   await champion.click({ force: true });
   await expect(page.getByTestId("card-detail")).toContainText("Insufficient runes");
 });

@@ -20,31 +20,6 @@ export interface PlayInteraction {
   /** Auto-pay a card straight away when its destination is unambiguous. */
   autoPay?(id: string): void;
 }
-/**
- * One line over the hand (or the Champion Zone) naming why cards can't be played: hand cards are too
- * narrow on phones for a reason under each one (it stays in each card's
- * tooltip and accessible description).
- */
-export function UnplayableSummary({
-  cards,
-  counts = true,
-}: {
-  cards: readonly CardView[];
-  /** Off for a zone of one card (the Champion Zone): "Insufficient runes", not "(1)". */
-  counts?: boolean;
-}) {
-  const play = useContext(PlayContext);
-  if (!play) return null;
-  const reasons = new Map<string, number>();
-  for (const card of cards) {
-    const reason = card.hidden ? null : play.reason(card.id);
-    if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
-  }
-  if (reasons.size === 0) return null;
-  const parts = [...reasons].map(([reason, n]) => (counts ? `${reason} (${n})` : reason));
-  return <p className={styles.summary}>Can&apos;t play: {parts.join(" · ")}</p>;
-}
-
 export const PlayContext = createContext<PlayInteraction | null>(null);
 
 /** Why the card inside a `HandCard` cannot be played now, for its preview. */

@@ -272,7 +272,7 @@ describe("Chosen Champion in the Champion Zone", () => {
     expect(championButton().getAttribute("aria-disabled")).toBe("true");
     expect(championButton().disabled).toBe(false);
     expect(championButton().title).toBe("Insufficient runes");
-    expect(championZone().querySelector("p")?.textContent).toBe("Can't play: Insufficient runes");
+    expect(championZone().querySelector("p")).toBeNull();
     act(() => championButton().click());
     expect(c.getState()).toBe(before);
   });
