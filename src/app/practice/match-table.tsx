@@ -53,7 +53,7 @@ import {
   type PracticeControlsProps,
 } from "./practice-controls";
 import { useLeaveGuard } from "@/components/use-leave-guard";
-import { activeTip, tipContext, type TipId } from "@/lib/sim/client/onboarding-tips";
+import { activeTip, tipContent, tipContext, type TipId } from "@/lib/sim/client/onboarding-tips";
 import {
   markTipSeen,
   parseSeenTips,
@@ -63,6 +63,7 @@ import {
 } from "@/lib/sim/client/onboarding-store";
 import { OnboardingTip } from "@/components/table/help/OnboardingTip";
 import { HelpDrawer } from "@/components/table/help/HelpDrawer";
+import { HelpOverlay } from "@/components/table/help/HelpOverlay";
 import styles from "./match-table.module.css";
 
 const FOCUSABLE =
@@ -286,7 +287,15 @@ export function MatchTable({
     event.preventDefault();
     ask({ kind: "link", confirmLabel: "Leave match", href: "/play" });
   };
-  const [helpOpen, setHelpOpen] = useState(false);
+  // #577: Help opens the board overlay; the glossary drawer opens from it.
+  const [helpView, setHelpView] = useState<"overlay" | "glossary" | null>(null);
+  const helpOpen = helpView !== null;
+  const helpOpener = useRef<HTMLElement | null>(null);
+  const openHelp = useCallback(() => {
+    helpOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setHelpView("overlay");
+  }, []);
   useEffect(() => {
     if (!menuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -315,10 +324,25 @@ export function MatchTable({
       setTipHeight(0);
     };
   }, []);
-  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const closeHelp = useCallback(() => setHelpView(null), []);
+  // Once help is gone (after its dialogs unmount), focus goes back to the control
+  // that opened it, or to the menu toggle when that control is folded away.
+  useEffect(() => {
+    if (helpView !== null) return;
+    const opener = helpOpener.current;
+    helpOpener.current = null;
+    if (opener === null) return;
+    if (opener.isConnected && opener.getClientRects().length > 0) opener.focus();
+    else {
+      const toggle = document.querySelector<HTMLElement>('[data-testid="match-menu-toggle"]');
+      if (toggle !== null && toggle.getClientRects().length > 0) toggle.focus();
+      else if (opener.isConnected) opener.focus();
+    }
+  }, [helpView]);
+  const openGlossary = useCallback(() => setHelpView("glossary"), []);
   const replay = useCallback(() => {
     replayTips();
-    setHelpOpen(false);
+    setHelpView(null);
   }, []);
   const opponent = seat === "p1" ? "p2" : "p1";
   const side = turnSide(view, seat);
@@ -386,7 +410,7 @@ export function MatchTable({
             onCloseMenu={() => setMenuOpen(false)}
             onToggleLog={() => setLogOpen((open) => !open)}
             onPlayLinkClick={protectPlayLink}
-            onOpenHelp={() => setHelpOpen(true)}
+            onOpenHelp={openHelp}
           />
           {leave && live && (
             <AbandonConfirmation
@@ -608,7 +632,7 @@ export function MatchTable({
               className={styles.boardIcon}
               aria-label="Board help"
               aria-haspopup="dialog"
-              onClick={() => setHelpOpen(true)}
+              onClick={openHelp}
             >
               <span aria-hidden="true" className={styles.boardIconMark}>
                 ?
@@ -646,7 +670,17 @@ export function MatchTable({
               />
             )}
           </div>
-          {helpOpen ? <HelpDrawer onClose={closeHelp} onReplayTips={replay} /> : null}
+          {helpView === "overlay" ? (
+            <HelpOverlay
+              tip={tip !== null ? tipContent(tip, tips, seat) : null}
+              onClose={closeHelp}
+              onOpenGlossary={openGlossary}
+              onReplayTips={replay}
+            />
+          ) : null}
+          {helpView === "glossary" ? (
+            <HelpDrawer onClose={closeHelp} onReplayTips={replay} />
+          ) : null}
         </main>
       </HighlightContext.Provider>
     </FeedbackContext.Provider>

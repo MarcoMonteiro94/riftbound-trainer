@@ -67,8 +67,8 @@ describe("onboarding tips", () => {
   });
 });
 
-describe("match help drawer", () => {
-  it("opens from the header with the glossary and turn flow, and returns focus on Escape", () => {
+describe("match help", () => {
+  it("Help opens the board overlay with the active tip; Glossary opens the drawer; Escape returns focus", () => {
     render({ kind: "scenario", id: "main-phase" });
     const help = [...container.querySelectorAll<HTMLButtonElement>("header button")].find(
       (el) => el.getAttribute("aria-label") === "Help",
@@ -78,6 +78,15 @@ describe("match help drawer", () => {
       help!.focus();
       help!.click();
     });
+    // #577: Help opens the board overlay first, with the current tip in its panel.
+    const overlay = select<HTMLElement>('[data-testid="help-overlay"]');
+    expect(overlay).not.toBeNull();
+    expect(overlay!.getAttribute("role")).toBe("dialog");
+    expect(overlay!.getAttribute("aria-modal")).toBe("true");
+    expect(select('[data-testid="help-tip"]')?.textContent).toContain("Your first turn");
+    expect(overlay!.querySelectorAll("[data-callout]").length).toBeGreaterThan(0);
+    act(() => buttonByText("Glossary")!.click());
+    expect(select('[data-testid="help-overlay"]')).toBeNull();
     const drawer = select<HTMLElement>('[data-testid="help-drawer"]');
     expect(drawer).not.toBeNull();
     expect(drawer!.getAttribute("role")).toBe("dialog");
@@ -114,7 +123,7 @@ describe("match help drawer", () => {
     )!;
     act(() => help.click());
     act(() => buttonByText("Replay tips")!.click());
-    expect(select('[data-testid="help-drawer"]')).toBeNull();
+    expect(select('[data-testid="help-overlay"]')).toBeNull();
     expect(readSeenTips()).toEqual([]);
     expect(select('[data-testid="onboarding-tip"]')?.textContent).toContain("Your first turn");
   });
@@ -124,11 +133,15 @@ describe("match help drawer", () => {
     const help = [...container.querySelectorAll<HTMLButtonElement>("header button")].find(
       (el) => el.getAttribute("aria-label") === "Help",
     )!;
-    act(() => help.click());
+    act(() => {
+      help.focus();
+      help.click();
+    });
     const close = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
       (el) => el.textContent?.trim() === "Close help",
     );
     act(() => close!.click());
-    expect(select('[data-testid="help-drawer"]')).toBeNull();
+    expect(select('[data-testid="help-overlay"]')).toBeNull();
+    expect(document.activeElement).toBe(help);
   });
 });

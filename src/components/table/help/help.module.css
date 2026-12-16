@@ -37,7 +37,9 @@
   overflow: visible;
 }
 
-.coachLine line {
+.coachLine line,
+.coachLine polyline {
+  fill: none;
   stroke: var(--color-primary-line);
   stroke-width: 1.5;
 }
@@ -436,5 +438,149 @@
   .drawer {
     width: 100vw;
     border-left: 0;
+  }
+}
+
+/* Help overlay (#577), after RiftAtlas's: the board dims, a short card beside
+   each zone is tied to it by a line, and a small panel holds the actions. */
+.helpOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 78;
+  overflow: hidden;
+  background-color: var(--color-overlay);
+}
+
+.helpOverlay .coachLine {
+  pointer-events: none;
+}
+
+.helpZone {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 1;
+}
+
+.helpCallouts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.helpCallout,
+.helpPanel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-2);
+  box-shadow: var(--shadow);
+  color: var(--color-text);
+}
+
+.helpCallout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 190px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.helpCallout:not([data-shown]),
+.helpOverlay[data-state="measuring"] .helpPanel {
+  visibility: hidden;
+}
+
+.helpCalloutTitle {
+  color: var(--color-primary);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: var(--leading-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.helpCalloutText {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.helpPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(300px, calc(100vw - 8px));
+  padding: var(--space-3) var(--space-4);
+}
+
+.helpPanelTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: var(--leading-title);
+}
+
+.helpTip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-primary);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.helpPanelActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Phones: each zone gets a short label beside it (its sentence stays for
+   screen readers), and the panel is a wide, short strip with one row of
+   actions, so the board's own zones stay in sight. */
+@media (max-width: 639.98px), (max-height: 500px) {
+  .helpCallout {
+    width: auto;
+    max-width: 150px;
+    padding: 2px var(--space-2);
+  }
+  .helpCalloutTitle {
+    letter-spacing: 0.04em;
+  }
+  .helpCalloutText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .helpPanel {
+    width: min(440px, calc(100vw - 8px));
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+  }
+  .helpPanel .eyebrow {
+    display: none;
+  }
+  .helpPanelTitle {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+  .helpTip {
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+  }
+  .helpPanelActions {
+    flex-wrap: nowrap;
+  }
+  .helpPanelActions > button {
+    flex: 1 1 auto;
+    padding-inline: var(--space-2);
+    white-space: nowrap;
   }
 }

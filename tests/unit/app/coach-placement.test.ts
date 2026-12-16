@@ -4,7 +4,9 @@ import {
   distance,
   overlaps,
   placeCoachMark,
+  route,
   type Box,
+  type Point,
 } from "@/components/table/help/coach-placement";
 
 const viewport = { width: 1440, height: 900 };
@@ -88,5 +90,53 @@ describe("connector", () => {
     const line = connector(box(0, 0, 100, 100), box(200, 300, 50, 50));
     expect(line.from).toEqual({ x: 100, y: 100 });
     expect(line.to).toEqual({ x: 200, y: 300 });
+  });
+});
+
+/** Whether the segment a→b passes through the inside of box. */
+function hits(a: Point, b: Point, target: Box): boolean {
+  for (let t = 0; t <= 1; t += 0.01) {
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    if (
+      x > target.left + 0.5 &&
+      x < target.left + target.width - 0.5 &&
+      y > target.top + 0.5 &&
+      y < target.top + target.height - 0.5
+    )
+      return true;
+  }
+  return false;
+}
+
+describe("route", () => {
+  const tip = box(800, 400, 300, 160);
+  const anchor = box(100, 420, 300, 120);
+
+  it("is the straight connector when nothing is in the way", () => {
+    const path = route(tip, anchor, []);
+    const straight = connector(tip, anchor);
+    expect(path).toEqual([straight.from, straight.to]);
+  });
+
+  it("bends around a zone between the tip and its anchor, and still ends on the anchor", () => {
+    const between = box(450, 440, 300, 140);
+    const path = route(tip, anchor, [between]);
+    expect(path.length).toBeGreaterThan(2);
+    for (let i = 1; i < path.length; i += 1) {
+      expect(hits(path[i - 1]!, path[i]!, between)).toBe(false);
+    }
+    const end = path[path.length - 1]!;
+    expect(end.x).toBeGreaterThanOrEqual(anchor.left);
+    expect(end.x).toBeLessThanOrEqual(anchor.left + anchor.width);
+    expect(end.y).toBeGreaterThanOrEqual(anchor.top);
+    expect(end.y).toBeLessThanOrEqual(anchor.top + anchor.height);
+  });
+
+  it("falls back to the straight line when every route is blocked", () => {
+    const wall = box(0, 0, 1440, 900);
+    const path = route(tip, anchor, [wall]);
+    const straight = connector(tip, anchor);
+    expect(path).toEqual([straight.from, straight.to]);
   });
 });
