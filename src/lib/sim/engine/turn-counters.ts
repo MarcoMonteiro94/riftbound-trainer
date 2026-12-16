@@ -283,6 +283,7 @@ export function recordTurnEvents(
 ): void {
   const counters = draft.turnCounters as unknown as MutableTurnCounters;
   for (const event of events) {
+    if (event.kind === "exhausted" && event.implicit === true) continue;
     applyTurnEvent(counters, event, { defs, state: draft as GameState, before });
   }
 }
