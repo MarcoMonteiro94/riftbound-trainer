@@ -487,6 +487,8 @@ function abilityMatches(
     filter.costVsBound !== undefined ||
     filter.powerCost !== undefined ||
     filter.exhausted !== undefined ||
+    filter.stunned !== undefined ||
+    filter.buffed !== undefined ||
     filter.empowered !== undefined ||
     filter.damaged !== undefined ||
     filter.token === true ||
@@ -499,6 +501,9 @@ function abilityMatches(
     filter.occupiedByUnits !== undefined ||
     filter.playedTo !== undefined ||
     filter.attached !== undefined ||
+    filter.attachedTo !== undefined ||
+    filter.equipped !== undefined ||
+    filter.sameControllerAs !== undefined ||
     filter.attacking !== undefined ||
     filter.role !== undefined ||
     filter.conqueredThisTurn !== undefined ||
@@ -852,6 +857,12 @@ export function matchesFilter(
     if (item === undefined || !paidCostMatches(item, filter)) return false;
   }
   if (filter.exhausted !== undefined && instance.exhausted !== filter.exhausted) return false;
+  if (filter.stunned !== undefined && (instance.stunned === true) !== filter.stunned) {
+    return false;
+  }
+  if (filter.buffed !== undefined) {
+    if ((instance.counters?.buff ?? 0) > 0 !== filter.buffed) return false;
+  }
   if (filter.empowered !== undefined && (instance.empowered === true) !== filter.empowered) {
     return false;
   }
@@ -876,6 +887,32 @@ export function matchesFilter(
 
   if (filter.attached !== undefined && (instance.attachedTo !== undefined) !== filter.attached) {
     return false;
+  }
+  if (filter.attachedTo !== undefined) {
+    const top = instance.attachedTo;
+    if (top === undefined || !boundObjects(ctx, filter.attachedTo).includes(top)) return false;
+  }
+  if (filter.equipped !== undefined) {
+    if (def.type !== "unit") return false;
+    const equipped = (instance.attachments ?? []).some((attachmentId) => {
+      const attachment = instanceOf(state, attachmentId);
+      if (attachment === undefined || attachment.attachedTo !== objectId) return false;
+      const attachmentDef = defOf(ctx, attachment);
+      if (attachmentDef.type !== "gear") return false;
+      return tagsOf(state, ctx.defs, attachmentId, ctx.rules.effectProviders).includes("Equipment");
+    });
+    if (equipped !== filter.equipped) return false;
+  }
+  if (filter.sameControllerAs !== undefined) {
+    const controller = controllerOfObject(state, instance, where);
+    if (controller === null) return false;
+    const same = boundObjects(ctx, filter.sameControllerAs).some((ref) => {
+      const other = instanceOf(state, ref);
+      if (other === undefined || other.defId === HIDDEN_DEF_ID) return false;
+      const otherWhere = locateCard(state, ref);
+      return controllerOfObject(state, other, otherWhere) === controller;
+    });
+    if (!same) return false;
   }
   if (filter.self !== undefined && (objectId === ctx.source) !== filter.self) return false;
   if (
@@ -1069,6 +1106,26 @@ export function evaluateCondition(
       return !evaluateCondition(state, condition.condition, ctx);
     case "count":
       return compare(objectsMatching(state, condition.filter, ctx).length, condition.compare);
+    case "countAtLocation": {
+      const locations: Location[] = [];
+      if (condition.atLocationOf === undefined) {
+        const here = hereOf(state, ctx);
+        if (here !== null) locations.push(here);
+      } else {
+        for (const id of boundObjects(ctx, condition.atLocationOf)) {
+          if (!Object.hasOwn(state.cards, id)) continue;
+          if (state.cards[id]!.defId === HIDDEN_DEF_ID) continue;
+          const where = locationOf(state, id);
+          if (where !== null) locations.push(where);
+        }
+      }
+      if (locations.length === 0) return false;
+      const count = objectsMatching(state, condition.filter, ctx).filter((id) => {
+        const at = locationOf(state, id);
+        return at !== null && locations.some((location) => sameLocation(at, location));
+      }).length;
+      return compare(count, condition.compare);
+    }
     case "sumMight": {
       let total = 0;
       for (const id of objectsMatching(state, condition.filter, ctx)) {

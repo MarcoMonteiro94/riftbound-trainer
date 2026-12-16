@@ -58,6 +58,8 @@ const filterFields = () => ({
   powerCostAtMostBound: boundRefSchema.optional(),
   costBelowPoints: z.enum(["you", "opponent"]).optional(),
   exhausted: z.boolean().optional(),
+  stunned: z.boolean().optional(),
+  buffed: z.boolean().optional(),
   empowered: z.boolean().optional(),
   damaged: z.boolean().optional(),
   token: z.boolean().optional(),
@@ -66,6 +68,9 @@ const filterFields = () => ({
   occupiedByUnits: z.enum(["friendly", "enemy"]).optional(),
   playedTo: z.enum(["base", "battlefield"]).optional(),
   attached: z.boolean().optional(),
+  attachedTo: boundRefSchema.optional(),
+  equipped: z.boolean().optional(),
+  sameControllerAs: boundRefSchema.optional(),
   conqueredThisTurn: z.boolean().optional(),
   playedFromHand: z.boolean().optional(),
   playedFrom: z
