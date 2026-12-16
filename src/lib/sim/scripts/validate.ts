@@ -85,6 +85,12 @@ class Checker {
     ) {
       this.report(`${path}.op`, "channelLimit must affect a player");
     }
+    if (
+      effect.op.kind === "standardMoveCost" &&
+      (typeof affects !== "object" || !("player" in affects))
+    ) {
+      this.report(`${path}.op`, "standardMoveCost must affect a player");
+    }
   }
 
   /** Reports every `{ bound }` inside `value` that `scope` does not define. */
@@ -300,12 +306,15 @@ class Checker {
 
 /** The names an action defines: `bind`, and the `bindLethal` of a `deal` (#148). */
 function bindsOf(step: Step): (string | undefined)[] {
-  const { bind, bindLethal, bindFrom } = step as {
+  const { bind, bindLethal, bindFrom, bindLocation } = step as {
     bind?: unknown;
     bindLethal?: unknown;
     bindFrom?: unknown;
+    bindLocation?: unknown;
   };
-  return [bind, bindLethal, bindFrom].map((name) => (typeof name === "string" ? name : undefined));
+  return [bind, bindLethal, bindFrom, bindLocation].map((name) =>
+    typeof name === "string" ? name : undefined,
+  );
 }
 
 function withoutBind(step: Step): Record<string, unknown> {
@@ -313,15 +322,18 @@ function withoutBind(step: Step): Record<string, unknown> {
     bind: _bind,
     bindLethal: _lethal,
     bindFrom: _from,
+    bindLocation: _location,
     ...rest
   } = step as Step & {
     bind?: unknown;
     bindLethal?: unknown;
     bindFrom?: unknown;
+    bindLocation?: unknown;
   };
   void _bind;
   void _lethal;
   void _from;
+  void _location;
   return rest;
 }
 

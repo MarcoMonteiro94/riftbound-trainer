@@ -189,6 +189,7 @@ export const standardMoveIntent = z.object({
     .min(1)
     .refine((ids) => new Set(ids).size === ids.length, "unitIds must not repeat a unit"),
   destination: locationSchema,
+  payWith: z.array(payWithEntrySchema).optional(),
 });
 
 export const intentSchema = z.discriminatedUnion("type", [

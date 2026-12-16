@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 386             | 386           |
+| unit        | 468   | 390             | 390           |
 | gear        | 107   | 96              | 96            |
-| spell       | 233   | 209             | 209           |
+| spell       | 233   | 211             | 211           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 56              | 56            |
+| battlefield | 64    | 57              | 57            |
 | legend      | 49    | 42              | 42            |
 
 ## Registered steps
@@ -306,7 +306,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Decisive Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Decree of Discord                    | spell       | —                                       | —                    | Yes    | Pass       |
 | Decree of Focus                      | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Decree of Insight                    | spell       | Reaction                                | —                    | No     | —          |
+| Decree of Insight                    | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Decree of Rage                       | spell       | Action                                  | —                    | Yes    | Pass       |
 | Decree of Strength                   | spell       | —                                       | —                    | Yes    | Pass       |
 | Decree of Unity                      | spell       | —                                       | —                    | Yes    | Pass       |
@@ -467,7 +467,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Heart of Dark Ice                    | gear        | —                                       | —                    | Yes    | Pass       |
 | Heedless Resurrection                | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Heimerdinger - Inventor              | unit        | —                                       | —                    | Yes    | Pass       |
-| Heisho, Shell of the World           | battlefield | —                                       | —                    | No     | —          |
+| Heisho, Shell of the World           | battlefield | —                                       | —                    | Yes    | Pass       |
 | Helm of Suppression                  | gear        | Empower                                 | —                    | Yes    | Pass       |
 | Herald of Scales                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Herald of Spring                     | unit        | Hunt                                    | —                    | Yes    | Pass       |
@@ -536,7 +536,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Karthus - Eternal                    | unit        | —                                       | —                    | No     | —          |
 | Katarina - Reckless                  | unit        | —                                       | —                    | No     | —          |
 | Kato the Arm                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
-| Kayle - Justified                    | unit        | Empower                                 | —                    | No     | —          |
+| Kayle - Justified                    | unit        | Empower                                 | —                    | Yes    | Pass       |
 | Kayn - Unleashed                     | unit        | Ganking                                 | —                    | No     | —          |
 | Keeper of Law                        | unit        | —                                       | —                    | No     | —          |
 | Keeper of Masks                      | unit        | Hidden, Temporary                       | —                    | Yes    | Pass       |
@@ -596,7 +596,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Machine Evangel                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Maddened Marauder                    | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Maduli the Gatekeeper                | unit        | —                                       | —                    | No     | —          |
-| Mageseeker Investigator              | unit        | —                                       | —                    | No     | —          |
+| Mageseeker Investigator              | unit        | —                                       | —                    | Yes    | Pass       |
 | Mageseeker Warden                    | unit        | —                                       | —                    | No     | —          |
 | Magma Wurm                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Malzahar - Fanatic                   | unit        | —                                       | —                    | Yes    | Pass       |
@@ -776,7 +776,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ripper's Bay                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Riptide Rex                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Risen Altar                          | battlefield | Empower                                 | —                    | Yes    | Pass       |
-| Riven - Shattered                    | unit        | Weaponmaster                            | —                    | No     | —          |
+| Riven - Shattered                    | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Rocket Barrage                       | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Rockfall Path                        | battlefield | —                                       | —                    | No     | —          |
 | Royal Entourage                      | unit        | —                                       | —                    | Yes    | Pass       |
@@ -875,7 +875,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Soulspinner                          | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Spectral Centaur                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Spectral Matron                      | unit        | —                                       | —                    | Yes    | Pass       |
-| Spiderling                           | unit        | Hidden                                  | —                    | No     | —          |
+| Spiderling                           | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Spinning Axe                         | gear        | Quick-Draw, Equip, Temporary            | —                    | Yes    | Pass       |
 | Spirit Wheel                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Spirit's Refuge                      | gear        | —                                       | —                    | No     | —          |
@@ -925,7 +925,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Teemo - Scout                        | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Teemo - Strategist                   | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Teemo - Swift Scout                  | legend      | —                                       | —                    | Yes    | Pass       |
-| Temporal Breach                      | spell       | Hidden                                  | —                    | No     | —          |
+| Temporal Breach                      | spell       | Hidden                                  | —                    | Yes    | Pass       |
 | Temporal Portal                      | gear        | —                                       | —                    | No     | —          |
 | Temptation                           | spell       | Repeat                                  | —                    | No     | —          |
 | The Academy                          | battlefield | —                                       | —                    | No     | —          |

@@ -10,6 +10,7 @@ import {
 
 import { numberComparisonSchema } from "./amount";
 import { boundRefSchema, nameSchema } from "./primitives";
+import { objectValueRefSchema } from "./amount";
 
 const cardTypeSchema = z.enum([...CARD_TYPES, "ability"]);
 
@@ -69,7 +70,7 @@ const filterFields = () => ({
   occupiedByUnits: z.enum(["friendly", "enemy"]).optional(),
   playedTo: z.enum(["base", "battlefield"]).optional(),
   attached: z.boolean().optional(),
-  attachedTo: boundRefSchema.optional(),
+  attachedTo: objectValueRefSchema.optional(),
   equipped: z.boolean().optional(),
   sameControllerAs: boundRefSchema.optional(),
   conqueredThisTurn: z.boolean().optional(),

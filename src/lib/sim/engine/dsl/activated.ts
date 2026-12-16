@@ -331,10 +331,12 @@ export function derivedActivatedAbilities(
   effects?: readonly ContinuousEffect[],
 ): Ability[] {
   const keywords = keywordsOf(state, defs, sourceId, providers, effects);
+  const defId = state.cards[sourceId]?.defId;
+  const def = defId !== undefined && Object.hasOwn(defs, defId) ? defs[defId] : undefined;
   return [
     ...attachedAbilities(state, defs, sourceId),
     ...equipAbilities(keywords),
-    ...dependentKeywordAbilities(keywords),
+    ...dependentKeywordAbilities(keywords, def?.empowerLimit),
     ...grantedAbilitiesOf(state, defs, sourceId, providers, effects),
   ];
 }

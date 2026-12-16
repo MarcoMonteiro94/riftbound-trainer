@@ -217,7 +217,19 @@ export type EffectOp =
    */
   | { readonly kind: "replaceTrash" }
   /** Increase the points needed to win the game by `amount` (194–196). */
-  | { readonly kind: "victoryScore"; readonly amount: number };
+  | { readonly kind: "victoryScore"; readonly amount: number }
+  /**
+   * 144.3: "Opponents must pay [Cost] for each unit beyond the first to move
+   * multiple units to my battlefield at the same time." A passive on the
+   * battlefield (Mageseeker Investigator) charges `perAdditionalUnit` for every
+   * unit past the first of a Standard Move whose destination is the source's
+   * battlefield (`at: "here"`).
+   */
+  | {
+      readonly kind: "standardMoveCost";
+      readonly perAdditionalUnit: PoolCostExpr;
+      readonly at?: "here";
+    };
 
 /**
  * An `EffectOp` with its Might expressions already resolved to numbers: what a
@@ -292,7 +304,7 @@ export interface CostModifierFields {
    * `optionalAdditional` to the optional additional costs the player pays
    * (Accelerate, Repeat, optional printed or granted costs).
    */
-  readonly appliesTo?: "equip" | "activated" | "repeat" | "optionalAdditional";
+  readonly appliesTo?: "equip" | "activated" | "repeat" | "optionalAdditional" | "any";
   /**
    * Limit an `activated` (or `equip`) modifier to abilities derived from this
    * keyword ("[Empower] costs cost [1] less"): the ability id starts with
@@ -332,6 +344,12 @@ export interface CostModifierFields {
   readonly energy?: number;
   /** Shorthand: Power symbols added to the cost (356.3). */
   readonly power?: CostExpr["power"];
+  /**
+   * "Ignore [Deflect] while paying …" (809.1.c): the Deflect of every target
+   * chosen by this play is not charged (Decree of Insight, Heisho, Shell of
+   * the World).
+   */
+  readonly ignoreDeflect?: true;
   readonly replaceBase?: PoolCostExpr;
   readonly ignore?: {
     readonly energy?: true;

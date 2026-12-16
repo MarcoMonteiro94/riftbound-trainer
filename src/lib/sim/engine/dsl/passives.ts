@@ -354,7 +354,7 @@ function derivePassives(
       if (ability.kind === "passive") passives.push({ ability, index });
     });
     if (dependentKeywords) {
-      const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id));
+      const expanded = dependentKeywordAbilities(keywordsOf(state, defs, id), def.empowerLimit);
       expanded.forEach((ability, offset) => {
         if (ability.kind === "passive") {
           passives.push({ ability, index: printed.length + offset });

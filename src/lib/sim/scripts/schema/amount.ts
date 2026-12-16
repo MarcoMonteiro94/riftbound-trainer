@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Amount, FixedAmount, NumberComparison } from "@/lib/sim/engine";
+import type { Amount, DynamicAmount, FixedAmount, NumberComparison } from "@/lib/sim/engine";
 
 import { objectFilterSchema } from "./filter";
 import { boundRefSchema, nameSchema } from "./primitives";
@@ -9,27 +9,36 @@ import { boundRefSchema, nameSchema } from "./primitives";
 export const objectValueRefSchema = z.union([z.literal("self"), boundRefSchema]);
 
 /** A dynamic amount: bound, counted, an object attribute or a turn/player value. */
-export const dynamicAmountSchema = z.union([
-  boundRefSchema,
-  // Lazy: `filter.ts` imports this module for `numberComparisonSchema`.
-  z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
-  z.strictObject({ highestMightOf: z.lazy(() => objectFilterSchema) }),
-  z.strictObject({ playedThisTurn: z.enum(["you", "opponent"]) }),
-  z.strictObject({ mightOf: objectValueRefSchema }),
-  z.strictObject({
-    costOf: objectValueRefSchema,
-    part: z.enum(["energy", "power"]).optional(),
-  }),
-  z.strictObject({ damageOn: objectValueRefSchema }),
-  z.strictObject({ assaultOf: objectValueRefSchema }),
-  z.strictObject({ countersOn: objectValueRefSchema, counter: nameSchema.optional() }),
-  z.strictObject({ points: z.enum(["you", "opponent"]) }),
-  z.strictObject({
-    tagsAmong: z.array(nameSchema).min(1),
-    of: z.lazy(() => objectFilterSchema).optional(),
-  }),
-  z.strictObject({ excessDamage: z.literal(true) }),
-]);
+export const dynamicAmountSchema: z.ZodType<DynamicAmount> = z.lazy(() =>
+  z.union([
+    boundRefSchema,
+    // Lazy: `filter.ts` imports this module for `numberComparisonSchema`.
+    z.strictObject({ countOf: z.lazy(() => objectFilterSchema) }),
+    z.strictObject({ highestMightOf: z.lazy(() => objectFilterSchema) }),
+    z.strictObject({ playedThisTurn: z.enum(["you", "opponent"]) }),
+    z.strictObject({ mightOf: objectValueRefSchema }),
+    z.strictObject({
+      costOf: objectValueRefSchema,
+      part: z.enum(["energy", "power"]).optional(),
+    }),
+    z.strictObject({ damageOn: objectValueRefSchema }),
+    z.strictObject({ assaultOf: objectValueRefSchema }),
+    z.strictObject({ countersOn: objectValueRefSchema, counter: nameSchema.optional() }),
+    z.strictObject({ points: z.enum(["you", "opponent"]) }),
+    z.strictObject({
+      tagsAmong: z.array(nameSchema).min(1),
+      of: z.lazy(() => objectFilterSchema).optional(),
+    }),
+    z.strictObject({ excessDamage: z.literal(true) }),
+    z.strictObject({
+      multiply: z.strictObject({
+        factor: z.number().int().positive(),
+        amount: fixedAmountSchema,
+      }),
+    }),
+    z.strictObject({ empowerTimesOf: objectValueRefSchema }),
+  ]),
+);
 
 /** A non-negative amount known when it is read (no "up to", no "any"). */
 export const fixedAmountSchema = z.union([

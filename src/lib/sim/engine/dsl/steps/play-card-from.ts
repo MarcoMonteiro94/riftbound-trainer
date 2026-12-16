@@ -67,6 +67,11 @@ export type PlayCardFromLocation =
   /** The source's Location as an additional legal Location for this play ("you may play it here"). */
   | { readonly kind: "here"; readonly additional: true }
   | {
+      /** The Location a previous step bound (`bindLocation`), played there ("same location"). */
+      readonly boundLocation: string;
+      readonly force?: true;
+    }
+  | {
       readonly kind: "battlefield";
       readonly controller?: "friendly" | "enemy";
       readonly battlefield?: CardInstanceId;
@@ -224,6 +229,15 @@ function locationOptionList(
 ): LocationOption[] {
   if (def.type !== "unit" && def.type !== "gear") return [];
   const option = step.location ?? "base";
+  if (typeof option === "object" && "boundLocation" in option) {
+    const location = env.frame.locations?.[option.boundLocation];
+    if (location === undefined) return [];
+    if (location.kind === "base") {
+      return [{ token: "base", location }];
+    }
+    if (!state.battlefields.some((bf) => bf.card === location.id)) return [];
+    return [{ token: String(location.id), location }];
+  }
   if (
     typeof option === "object" &&
     option.kind === "battlefield" &&
@@ -423,7 +437,8 @@ function advance(
   };
   const forceLocation =
     typeof step.location === "object" &&
-    (step.location.kind === "here" || step.location.force === true);
+    (("kind" in step.location && step.location.kind === "here") ||
+      ("force" in step.location && step.location.force === true));
   const options: EffectPlayOptions = {
     cardId,
     seat: playSeat,

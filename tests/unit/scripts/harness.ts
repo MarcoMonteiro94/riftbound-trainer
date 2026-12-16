@@ -57,6 +57,7 @@ export function scenario(
           mightBonus: script.mightBonus ?? definition.mightBonus,
           additionalCosts: script.additionalCosts ?? definition.additionalCosts,
           ...(script.anyNumberOfBuffs ? { anyNumberOfBuffs: true as const } : {}),
+          ...(script.empowerLimit !== undefined ? { empowerLimit: script.empowerLimit } : {}),
         },
       ];
     }),

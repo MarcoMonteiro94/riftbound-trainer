@@ -58,7 +58,16 @@ export type DynamicAmount =
   /** "For each of the following tags among your units" (Daisy, Friendship). */
   | { readonly tagsAmong: readonly string[]; readonly of?: ObjectFilter }
   /** 468: the excess damage the triggering event (or combat) assigned. */
-  | { readonly excessDamage: true };
+  | { readonly excessDamage: true }
+  /** 468: "N × amount": the amount multiplied by a fixed factor (Riven - Shattered). */
+  | {
+      readonly multiply: {
+        readonly factor: number;
+        readonly amount: FixedAmount;
+      };
+    }
+  /** How many times the source or a bound object is Empowered (828). */
+  | { readonly empowerTimesOf: ObjectValueRef };
 
 /** Whether a value is a dynamic amount expression (not a cost or a literal). */
 const DYNAMIC_AMOUNT_KEYS = [
@@ -74,6 +83,8 @@ const DYNAMIC_AMOUNT_KEYS = [
   "points",
   "tagsAmong",
   "excessDamage",
+  "multiply",
+  "empowerTimesOf",
 ] as const;
 
 export function isDynamicAmount(value: unknown): value is DynamicAmount {

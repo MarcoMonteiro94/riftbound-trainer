@@ -101,6 +101,7 @@ export function layerOf(op: ContinuousEffectOp | EffectOp): EffectLayer | null {
     case "skipPhase":
     case "replaceTrash":
     case "victoryScore":
+    case "standardMoveCost":
       return null;
   }
 }

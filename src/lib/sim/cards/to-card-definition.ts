@@ -118,5 +118,6 @@ export function toCardDefinition(
     ...(script?.asPlayed !== undefined ? { asPlayed: script.asPlayed } : {}),
     ...(script?.additionalCosts !== undefined ? { additionalCosts: script.additionalCosts } : {}),
     ...(script?.anyNumberOfBuffs ? { anyNumberOfBuffs: true as const } : {}),
+    ...(script?.empowerLimit !== undefined ? { empowerLimit: script.empowerLimit } : {}),
   };
 }
