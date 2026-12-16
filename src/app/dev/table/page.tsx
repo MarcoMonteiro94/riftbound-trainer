@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import shell from "@/app/practice/match-table.module.css";
 import { Table } from "@/components/table";
 import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
 import { buildTableView } from "@/lib/sim/client";
@@ -10,6 +11,7 @@ import {
   TABLE_PREVIEW_IDS,
 } from "@/lib/sim/client/fixtures/table-previews";
 import styles from "./page.module.css";
+import { ScenarioMenu } from "./scenario-menu";
 
 export const metadata: Metadata = { title: "Table preview · Riftbound Trainer" };
 
@@ -36,23 +38,54 @@ export default async function TablePreviewPage({
     [table.you.seat]: plate(text(you)),
     [table.opponent.seat]: plate(text(opponent)),
   };
+  // The game screen's shell (match-table.module.css): fixed 100dvh frame, header, field and
+  // the right rail, so the preview has the same board geometry as /practice and never scrolls
+  // (#510). The scenario list is a menu in the header, never on top of the board.
   return (
-    <main className={styles.main}>
-      <nav aria-label="Previews" className={styles.nav}>
-        {TABLE_PREVIEW_IDS.map((preview) => (
-          <Link
-            key={preview}
-            href={`/dev/table?scenario=${preview}`}
-            aria-current={preview === id ? "page" : undefined}
-            className={styles.navLink}
-          >
-            {preview}
-          </Link>
-        ))}
-      </nav>
-      <PlayerNamesProvider plates={plates}>
-        <Table table={table} />
-      </PlayerNamesProvider>
+    <main className={shell.table} data-testid="table-preview">
+      <header className={`${shell.header} ${styles.header}`}>
+        <h1 className={`${shell.title} ${styles.title}`}>Table preview</h1>
+        {/* `key` remounts the menu closed after picking a scenario. */}
+        <ScenarioMenu
+          key={id}
+          className={styles.picker}
+          summary={
+            <summary className={styles.pickerButton}>
+              <span className={styles.pickerLabel}>Scenario</span>
+              <span className={styles.pickerValue}>{id}</span>
+            </summary>
+          }
+        >
+          <nav aria-label="Previews" className={styles.menu}>
+            {TABLE_PREVIEW_IDS.map((preview) => (
+              <Link
+                key={preview}
+                href={`/dev/table?scenario=${preview}`}
+                aria-current={preview === id ? "page" : undefined}
+                className={styles.menuLink}
+              >
+                {preview}
+              </Link>
+            ))}
+          </nav>
+        </ScenarioMenu>
+      </header>
+      <div className={shell.body}>
+        <div className={shell.field} data-area="field">
+          <PlayerNamesProvider plates={plates}>
+            <Table table={table} />
+          </PlayerNamesProvider>
+        </div>
+        <aside className={`${shell.panel} ${styles.panel}`} aria-label="Match panel">
+          <section className={`${shell.panelSection} ${styles.panelNote}`}>
+            <h2 className={shell.panelTitle}>Match panel</h2>
+            <p className={styles.muted}>In a match, the chain and decisions show here.</p>
+          </section>
+        </aside>
+      </div>
+      {/* The game's board rail (Log, Setup, Help) on phones: kept empty so the field
+          reserves the same space as on /practice. */}
+      <div className={shell.rail} aria-hidden="true" />
     </main>
   );
 }
