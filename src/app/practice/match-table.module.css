@@ -1417,3 +1417,8 @@
     padding: 4px 0 8px;
   }
 }
+
+/* The result screen owns the viewport: the board panel must not intercept it. */
+.table[data-status="finished"] .panel {
+  display: none;
+}
