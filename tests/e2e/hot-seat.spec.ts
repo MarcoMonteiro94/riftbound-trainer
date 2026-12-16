@@ -63,7 +63,7 @@ test("reveal off shows p2's hand face down; on, it shows the names", async ({ pa
   expect(shown).toHaveLength(hidden.length);
   for (const name of shown) expect(name).toMatch(/^b-/);
   await toggleSetup(page);
-  await page.getByText("Main Deck, top first").click();
+  await page.locator('summary[aria-label^="Opponent: Main Deck"]').click();
   await expect(
     page.getByRole("list", { name: "Opponent: Main Deck, top first" }).getByRole("listitem"),
   ).not.toHaveCount(0);

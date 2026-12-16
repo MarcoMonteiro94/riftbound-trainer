@@ -1,46 +1,72 @@
 import type { PlayerView } from "@/lib/sim/client";
 import { Card, CardList } from "./Card";
+import { Pile, PileTop, RevealPile } from "./Pile";
 import { RuneArea } from "./RuneArea";
 import { PlayFromZones } from "./PlayFromZones";
 import { Zone } from "./Zone";
 import { UnplayableSummary } from "./play-interaction";
 import styles from "./table.module.css";
 
+/** Main Deck, Trash and (when it holds cards) Banishment: card piles with a count chip. */
 function Piles({ player }: { readonly player: PlayerView }) {
-  const piles = [
-    ["Main Deck", player.mainDeckCount],
-    ["Trash", player.trash.length],
-    ["Banishment", player.banishmentCount],
-  ] as const;
-  const top = player.trash.at(-1);
+  const { title, mainDeck, trash, banishment } = player;
+  const flipped = !player.isViewer;
+  const top = trash.at(-1);
+  const banished = banishment.at(-1);
   return (
     <section
-      aria-label={`${player.title}: Piles`}
+      aria-label={`${title}: Piles`}
       className={`${styles.zone} ${styles.pilesZone} ${styles.areaPiles}`}
     >
-      <dl className={styles.piles}>
-        {piles.map(([name, count]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{count}</dd>
-          </div>
-        ))}
-      </dl>
-      {top !== undefined ? (
-        <details className={styles.deckReveal} data-area="trash">
-          <summary>Trash ({player.trash.length})</summary>
-          <CardList cards={player.trash} label={`${player.title}: Trash`} strip />
-        </details>
-      ) : null}
-      {player.mainDeck !== null ? (
-        <details className={styles.deckReveal}>
-          <summary>Main Deck, top first</summary>
-          <ol aria-label={`${player.title}: Main Deck, top first`}>
-            {player.mainDeck.map((card) => (
+      {mainDeck !== null ? (
+        <RevealPile
+          kind="main-deck"
+          owner={title}
+          zone="Main Deck"
+          count={player.mainDeckCount}
+          flipped={flipped}
+          hint="Show the list, top first"
+        >
+          <ol aria-label={`${title}: Main Deck, top first`}>
+            {mainDeck.map((card) => (
               <li key={card.id}>{card.name}</li>
             ))}
           </ol>
-        </details>
+        </RevealPile>
+      ) : (
+        <Pile
+          kind="main-deck"
+          owner={title}
+          zone="Main Deck"
+          count={player.mainDeckCount}
+          flipped={flipped}
+        />
+      )}
+      {top !== undefined ? (
+        <RevealPile
+          kind="trash"
+          area="trash"
+          owner={title}
+          zone="Trash"
+          count={trash.length}
+          face={<PileTop card={top} />}
+          flipped={flipped}
+          hint="Show the cards"
+        >
+          <CardList cards={trash} label={`${title}: Trash`} strip />
+        </RevealPile>
+      ) : (
+        <Pile kind="trash" owner={title} zone="Trash" count={0} flipped={flipped} />
+      )}
+      {player.banishmentCount > 0 ? (
+        <Pile
+          kind="banishment"
+          owner={title}
+          zone="Banishment"
+          count={player.banishmentCount}
+          face={banished ? <PileTop card={banished} /> : undefined}
+          flipped={flipped}
+        />
       ) : null}
     </section>
   );

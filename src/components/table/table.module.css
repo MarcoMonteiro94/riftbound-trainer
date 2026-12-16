@@ -180,15 +180,47 @@
   text-overflow: ellipsis;
 }
 
-/* Runes + rune deck sit left of the Base. */
+/* Rune Deck pile at the outer edge, then the runes and the pool, left of the Base. */
 .areaRunes {
   grid-area: runes;
   position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    ". label"
+    "deck row"
+    ". note";
+  align-items: start;
+  gap: 2px 6px;
   background: transparent;
   border: 0;
   padding: 0;
   min-width: 0;
   width: min(30vw, calc(var(--placed-card-width) * 3.6));
+}
+
+.playerOpponent .areaRunes {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label ."
+    "row deck"
+    "note .";
+}
+
+.areaRunes > .zoneLabel {
+  grid-area: label;
+}
+
+.areaRunes > [data-pile] {
+  grid-area: deck;
+}
+
+.areaRunes > .runeRow {
+  grid-area: row;
+}
+
+.areaRunes > .poolNote {
+  grid-area: note;
 }
 
 .runeRow {
@@ -197,62 +229,6 @@
   align-items: flex-end;
   gap: 3px 4px;
   min-width: 0;
-}
-
-.runeDeck {
-  position: relative;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  width: var(--placed-card-width);
-  height: var(--placed-card-height);
-  box-sizing: border-box;
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-card);
-  background: var(--color-fill-1);
-  box-shadow:
-    2px 2px 0 -1px var(--color-fill-2),
-    4px 4px 0 -2px var(--color-border-hover);
-}
-
-.runeDeck > [class*="frame"],
-.runeDeck > .runeFallback {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-
-.runeDeckCount {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  padding: 1px 4px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-deep) 88%, transparent);
-  border: 1px solid var(--color-border-hover);
-  color: var(--color-text);
-  line-height: 1;
-}
-
-.runeDeckCount small {
-  display: none;
-}
-
-.runeDeckCount b {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
 }
 
 .runes {
@@ -479,14 +455,20 @@
   white-space: nowrap;
 }
 
+/* Legend and Champion beside the Base; Main Deck and Trash at the outer corner. */
 .cornerRight {
   grid-area: corner;
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: flex-end;
-  gap: 2px;
+  gap: 6px;
   min-width: 0;
+}
+
+.playerOpponent .cornerRight {
+  flex-direction: row-reverse;
+  align-items: flex-start;
 }
 
 .heroCards {
@@ -547,87 +529,21 @@
   white-space: nowrap;
 }
 
-/* Main Deck and Trash: bottom-right corner, compact. */
+/* Main Deck, Trash and Banishment piles: the outer corner (bottom-right; top-left for the opponent). */
 .areaPiles {
   position: relative;
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px 4px;
-  max-width: calc(var(--placed-card-width) * 2.6);
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 4px;
   padding: 0;
   background: transparent;
   border: 0;
 }
 
-.piles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 5px;
-  margin: 0;
-  font-size: 9px;
-  line-height: 1.2;
-}
-
-.piles > div {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-}
-
-.piles dt {
-  color: var(--color-text-muted);
-}
-
-.piles dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text);
-}
-
-.deckReveal {
-  position: relative;
-  font-size: 9px;
-  line-height: 1.2;
-}
-
-.deckReveal summary {
-  display: flex;
-  align-items: center;
-  min-width: var(--touch-min);
-  min-height: 28px;
-  justify-content: center;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-deep) 55%, transparent);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  font-size: 9px;
-}
-
-.deckReveal ol,
-.deckReveal .cards {
-  max-height: 12rem;
-  margin: 0;
-  padding: var(--space-2);
-  overflow-y: auto;
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  z-index: 15;
-  min-width: 12rem;
-  max-width: min(22rem, 80vw);
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-strong);
-}
-
-.deckReveal ol {
-  padding-left: var(--space-6);
+.playerOpponent .areaPiles {
+  flex-direction: row-reverse;
+  align-items: flex-start;
 }
 
 .playFromZone {
@@ -815,11 +731,6 @@
 
 .playerOpponent .rune.runeExhausted {
   transform: rotate(270deg);
-}
-
-.playerOpponent .runeDeck > [class*="frame"],
-.playerOpponent .runeDeck > .runeFallback {
-  transform: rotate(180deg);
 }
 
 .playerOpponent .runeRow {
@@ -1629,10 +1540,6 @@
     flex: none;
   }
 
-  .runeDeckCount b {
-    font-size: 11px;
-  }
-
   .runes {
     gap: 0;
   }
@@ -1652,16 +1559,6 @@
     flex: 1 1 auto;
     justify-content: flex-end;
     max-width: 100%;
-  }
-
-  .piles {
-    display: none;
-  }
-
-  .deckReveal summary {
-    min-height: var(--touch-min);
-    min-width: var(--touch-min);
-    font-size: 8px;
   }
 
   .actionRow {
@@ -1860,7 +1757,6 @@
 
   .zoneLabel,
   .poolNote,
-  .piles,
   .playFromZone .zoneLabel,
   .handZone > p {
     display: none;
@@ -1879,10 +1775,6 @@
 
   .handOpponent {
     display: none;
-  }
-
-  .runeDeckCount b {
-    font-size: 9px;
   }
 
   .cornerZone .cardName,
@@ -1908,12 +1800,6 @@
     max-width: none;
     bottom: auto;
     right: auto;
-  }
-
-  .deckReveal summary {
-    min-height: 28px;
-    min-width: 28px;
-    font-size: 8px;
   }
 
   .bfSide {
@@ -2181,5 +2067,26 @@
   .scoreTrackYou,
   .scoreTrackOpponent {
     margin: 0;
+  }
+}
+
+/* ---------- piles on phones (#505): narrower than placed cards so the corner row fits ---------- */
+@media (max-width: 480px) and (min-height: 501px) {
+  .table {
+    --pile-w: 40px;
+  }
+
+  .cornerRight {
+    gap: 4px;
+  }
+
+  .areaPiles {
+    gap: 2px;
+  }
+}
+
+@media (max-width: 380px) and (min-height: 501px) {
+  .table {
+    --pile-w: 36px;
   }
 }
