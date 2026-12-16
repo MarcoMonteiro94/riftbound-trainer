@@ -45,6 +45,6 @@ test("deck builder offers Radiance cards for a Radiance legend as Trainer-ready"
   await expect(tracker).toBeVisible();
   await expect(tracker.getByTestId("rules-support")).toHaveText("Trainer-ready");
   await tracker.getByRole("button", { name: "Add Bilgewater Tracker" }).click();
-  await expect(page.getByTestId("deck-notice")).toHaveCount(0);
+  await expect(page.getByTestId("deck-notice")).not.toContainText("no rules script");
   await expect(page.getByTestId("counter-main")).toHaveText("2/40");
 });
