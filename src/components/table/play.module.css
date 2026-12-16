@@ -47,8 +47,7 @@
   color: var(--color-text-disabled);
   cursor: help;
   outline: none;
-  opacity: 0.55;
-  filter: saturate(0.5);
+  filter: brightness(0.85);
 }
 .srOnly {
   position: absolute;
@@ -76,11 +75,6 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   pointer-events: none;
-}
-.summary {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-caption);
-  color: var(--color-text-muted);
 }
 .destination {
   position: absolute;

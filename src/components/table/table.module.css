@@ -669,6 +669,15 @@
   white-space: nowrap;
 }
 
+.handWe .zoneLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .handZone > p {
   /* The "Can't play" line sits in the free strip left of the fan instead of
      taking a row above it, so it appearing (say, when a spell goes on the

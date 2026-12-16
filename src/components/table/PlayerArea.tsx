@@ -5,7 +5,6 @@ import { Pile, PileTop, RevealPile } from "./Pile";
 import { RuneArea } from "./RuneArea";
 import { PlayFromZones } from "./PlayFromZones";
 import { Zone } from "./Zone";
-import { UnplayableSummary } from "./play-interaction";
 import { PickCard } from "./pick-interaction";
 import styles from "./table.module.css";
 
@@ -85,7 +84,6 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       empty={player.hand.length === 0}
       className={`${styles.handZone} ${player.isViewer ? styles.handYou : styles.handOpponent}`}
     >
-      {player.isViewer ? <UnplayableSummary cards={player.hand} /> : null}
       <CardList
         cards={player.hand}
         size={player.isViewer ? "hand" : "board"}
@@ -146,9 +144,6 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
               empty={player.champion.length === 0}
               className={`${styles.areaChampion} ${styles.cornerZone}`}
             >
-              {player.isViewer ? (
-                <UnplayableSummary cards={player.champion} counts={false} />
-              ) : null}
               <CardList cards={player.champion} size="board" playable={player.isViewer} fan />
             </Zone>
           </div>
