@@ -6,7 +6,7 @@ const topMatches = (guess: string, type: "unit" | "gear" | "spell") => ({
     { kind: "boundIs" as const, bound: "guess", value: guess },
     {
       kind: "count" as const,
-      filter: { type, in: { bound: "revealed" } },
+      filter: { type, zone: "mainDeck" as const, in: { bound: "revealed" } },
       compare: { op: "gte" as const, value: 1 },
     },
   ],

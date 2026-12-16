@@ -1504,6 +1504,18 @@
   min-height: 0;
 }
 
+/* #574: on the desktop the side panel (turn, score, Undo, help) lives in the
+   header column over the right edge, above the sheet's layer. The sheet keeps
+   to the field's column so its Confirm never sits under that panel. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .sheet[data-layout="top"]:not([data-collapsed]) {
+    right: auto;
+    left: var(--field-left, 0px);
+    width: var(--field-width, calc(100% - var(--rail)));
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+
 @keyframes decisionDrop {
   from {
     transform: translateY(-16px);
@@ -2050,5 +2062,12 @@
     padding: var(--space-1) var(--space-2);
     font-size: var(--text-caption);
     line-height: 16px;
+  }
+}
+/* The top toast (#536) sits over the phone header's middle: the chips it would
+   cut in half step out of sight while it is up, keeping their space. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  :global(body:has([data-top-toast])) .header :is(.score, .source, .level, .seat, .status) {
+    visibility: hidden;
   }
 }

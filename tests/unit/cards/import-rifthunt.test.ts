@@ -326,7 +326,7 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
   });
 
   it("marks the new cards as having no rules script", () => {
-    for (const name of ["Ziggs - Short-Fused", "Bilgewater Tracker", "Backwoods Ascetic"]) {
+    for (const name of ["Backwoods Ascetic", "Baron Pit", "Lux - Light of Demacia"]) {
       expect(hasRulesScript(name), name).toBe(false);
       expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
@@ -338,8 +338,7 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
     const report = (
       await readFile(path.resolve(process.cwd(), "docs/dsl-coverage.md"), "utf8")
     ).replace(/ +/g, " ");
-    expect(report).toMatch(/\| Bilgewater Tracker \| unit \| — \| — \| No \| — \|/);
-    expect(report).toMatch(/\| Ziggs - Short-Fused \| unit \| .*\| No \| — \|/);
+    expect(report).toMatch(/\| Baron Pit \| battlefield \| — \| — \| No \| — \|/);
     expect(report).toMatch(/\| Backwoods Ascetic \| unit \| .*\| No \| — \|/);
   });
 });

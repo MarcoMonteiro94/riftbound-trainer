@@ -728,14 +728,13 @@ export function matchesFilter(
   }
 
   if (filter.atEventBattlefield !== undefined) {
-    const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
-    if (
-      ctx.eventBattlefield === undefined ||
-      at?.kind !== "battlefield" ||
-      at.id !== ctx.eventBattlefield
-    ) {
-      return false;
+    if (ctx.eventBattlefield === undefined) return false;
+    if (where?.zone === "battlefieldCard") {
+      // A battlefield card is "at" the event's battlefield when it is that battlefield.
+      if (objectId !== ctx.eventBattlefield) return false;
+    } else {
+      const at = locationOf(state, objectId) as Location | null;
+      if (at?.kind !== "battlefield" || at.id !== ctx.eventBattlefield) return false;
     }
   }
 
@@ -1424,6 +1423,13 @@ export function evaluateCondition(
     }
     case "sourceBuffed":
       return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;
+    case "boundBuffed": {
+      const value = bound(ctx, condition);
+      if (typeof value === "number" || typeof value === "string") {
+        throw new InternalEngineError(`"${condition.bound}" is not a set of objects`);
+      }
+      return value.some((id) => (state.cards[id]?.counters?.buff ?? 0) > 0);
+    }
     case "hasBeenDealtDamageThisTurn": {
       const target =
         condition.of === undefined || condition.of === "self"

@@ -138,9 +138,8 @@ test("the opponent's hand stays on screen with its count in every viewport and s
       expect(chip.bottom, `${label}: count chip inside the hand`).toBeLessThanOrEqual(
         hand.bottom + 1,
       );
-      // The target toast keeps clear of the count, except on a narrow phone where
-      // it spans the width and covers the strip until the target is chosen.
-      if (m.toast !== null && m.toast.w < m.innerWidth * 0.75) {
+      // The target toast sits in the header band (#536): it never covers the count.
+      if (m.toast !== null) {
         const t = m.toast;
         const covered =
           chip.left < t.right && t.left < chip.right && chip.top < t.bottom && t.top < chip.bottom;

@@ -32,19 +32,21 @@ test("desktop and mobile: the prompt, destination text and actions stay in the v
     .click();
   const bar = actionBar(page);
   await expect(bar).toBeVisible();
-  await expect(bar.getByRole("status")).toHaveText(
-    "a-unit-2: choose a highlighted location to play.",
-  );
+  await expect(bar.getByRole("status")).toHaveText("Play a-unit-2?");
   await withinViewport(page, bar);
   await withinViewport(page, bar.getByRole("status"));
   await withinViewport(page, bar.getByRole("button", { name: "Choose runes" }));
   await withinViewport(page, bar.getByRole("button", { name: "Cancel" }));
+  // The action grows in from its card (#536): measure it once it has settled.
+  await bar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   for (const button of await bar.getByRole("button").all()) {
+    if (!(await button.isVisible())) continue;
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 
+  await withinViewport(page, bar.getByRole("button", { name: "Confirm play" }));
   await bar.getByRole("button", { name: "Choose runes" }).click();
-  await expect(bar.getByRole("status")).toContainText("the chosen runes cover the cost.");
+  await expect(bar.getByRole("status")).toContainText("Cost covered.");
   await withinViewport(page, bar.getByRole("button", { name: "Confirm play" }));
   await bar.getByRole("button", { name: "Cancel" }).click();
   await expect(actionBar(page)).toHaveCount(0);
@@ -114,9 +116,7 @@ test("mobile: the Chain action and hand are in the first screen and Setup is col
     .first()
     .click();
   await withinViewport(page, actionBar(page));
-  await expect(actionBar(page).getByRole("status")).toHaveText(
-    "a-unit-2: choose a highlighted location to play.",
-  );
+  await expect(actionBar(page).getByRole("status")).toHaveText("Play a-unit-2?");
   await expect(page.getByRole("button", { name: "Choose runes" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -144,7 +144,9 @@ test("mobile: play, move and finish the turn with no scroll and 44px targets", a
   await withinViewport(page, unit);
   await unit.click();
   await withinViewport(page, actionBar(page));
-  const moveTo = actionBar(page).getByRole("button", { name: "Move to a-bf-2" });
+  // Destinations are chosen on the table (#536); the toast only cancels.
+  await expect(actionBar(page).getByRole("button")).toHaveCount(1);
+  const moveTo = page.getByRole("button", { name: "Move here: a-bf-2" });
   await withinViewport(page, moveTo);
   expect((await moveTo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await moveTo.click();
