@@ -430,6 +430,8 @@ export function moveCard(
       from.zone === "chain" && instance.grantedPlayFrom?.zone === to.zone
         ? instance.grantedPlayFrom
         : undefined;
+    const enteringBoard =
+      from.zone === "chain" && (to.zone === "base" || to.zone === "battlefield");
     const renewed: CardInstance = {
       id: movedId,
       defId: instance.defId,
@@ -446,6 +448,14 @@ export function moveCard(
       // 482: the new object's timestamp (its board entry orders its passives).
       timestamp: draft.nextTimestamp,
       ...(grant === undefined ? {} : { grantedPlayFrom: castDraft(grant) }),
+      // "As you play me" choices made on the Chain belong to the permanent it becomes.
+      ...(enteringBoard && instance.addedTags !== undefined
+        ? { addedTags: [...instance.addedTags] }
+        : {}),
+      ...(enteringBoard && instance.namedTag !== undefined ? { namedTag: instance.namedTag } : {}),
+      ...(enteringBoard && instance.namedCard !== undefined
+        ? { namedCard: instance.namedCard }
+        : {}),
     };
     draft.nextTimestamp += 1;
     delete draft.cards[id];

@@ -173,6 +173,7 @@ describe("decision kinds in EngineRules (#79)", () => {
       "chooseCostComponent",
       "chooseLocation",
       "chooseMode",
+      "chooseName",
       "chooseNumber",
       "chooseObjects",
       "chooseOption",

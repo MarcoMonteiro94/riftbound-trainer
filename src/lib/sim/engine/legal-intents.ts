@@ -168,7 +168,6 @@ function priorityCandidates(
 
   const providers = rules.effectProviders;
   const cantPlayCards = hasRestriction(state, defs, seat, "playCard", providers);
-  const cantPlaySpells = hasRestriction(state, defs, seat, "playSpell", providers);
   const playsUnitsToBaseOnly = hasRestriction(
     state,
     defs,
@@ -188,7 +187,13 @@ function priorityCandidates(
   for (const cardId of [...zones.hand, ...zones.championZone, ...facedown, ...outside]) {
     const def = definitionOf(state, defs, cardId);
     if (!def || (def.type !== "unit" && def.type !== "gear" && def.type !== "spell")) continue;
-    if (cantPlayCards || (def.type === "spell" && cantPlaySpells)) continue;
+    if (
+      cantPlayCards ||
+      (def.type === "spell" &&
+        hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name }))
+    ) {
+      continue;
+    }
     let source: PlaySource | null = null;
     if (outside.includes(cardId)) {
       source = playSourceOf(

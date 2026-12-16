@@ -31,6 +31,7 @@ import {
   winGame,
   ZONE_STEP_HANDLERS,
   HIDDEN_STEP_HANDLERS,
+  CHOOSE_NAME_HANDLER,
   type Step,
 } from "@/lib/sim/engine";
 import { DEFS, makeState } from "./fixtures";
@@ -138,6 +139,7 @@ describe("the executor's rules", () => {
       ...Object.keys(STATUS_STEP_HANDLERS),
       ...Object.keys(ZONE_STEP_HANDLERS),
       ...Object.keys(HIDDEN_STEP_HANDLERS),
+      ...Object.keys(CHOOSE_NAME_HANDLER),
       ...Object.keys(TARGET_STEP_HANDLERS),
       ...Object.keys(RESOURCE_STEP_HANDLERS),
       ...Object.keys(CHAIN_STEP_HANDLERS),

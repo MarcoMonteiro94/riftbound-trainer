@@ -65,6 +65,7 @@ import { TURN_STEP_HANDLERS } from "./steps/turns";
 import { GAME_STEP_HANDLERS } from "./steps/game";
 import { ZONE_STEP_HANDLERS } from "./steps/zones";
 import { HIDDEN_STEP_HANDLERS } from "./steps/hidden";
+import { CHOOSE_NAME_HANDLER } from "./names";
 import { TOKEN_STEP_HANDLERS } from "./steps/tokens";
 import { TARGET_STEP_HANDLERS } from "./targets";
 
@@ -241,6 +242,7 @@ export const STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freez
   ...STATUS_STEP_HANDLERS,
   ...ZONE_STEP_HANDLERS,
   ...HIDDEN_STEP_HANDLERS,
+  ...CHOOSE_NAME_HANDLER,
   ...TARGET_STEP_HANDLERS,
   ...RESOURCE_STEP_HANDLERS,
   ...CHAIN_STEP_HANDLERS,

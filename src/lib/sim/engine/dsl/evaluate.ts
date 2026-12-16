@@ -20,6 +20,7 @@ import { hasKeyword, keywordValue } from "../keywords";
 import { allEffects, mightForReference } from "../layers";
 import { locationOf } from "../query";
 import { HIDDEN_DEF_ID } from "../projection";
+import { tagsOf } from "../tags";
 import type { EngineRules } from "../chain";
 import {
   opponentOf,
@@ -475,6 +476,8 @@ function abilityMatches(
     filter.at !== undefined ||
     filter.atLocationOf !== undefined ||
     filter.tags !== undefined ||
+    filter.namedTag !== undefined ||
+    filter.namedCard !== undefined ||
     filter.keyword !== undefined ||
     filter.might !== undefined ||
     filter.mightVsBound !== undefined ||
@@ -704,8 +707,22 @@ export function matchesFilter(
     if (!matches) return false;
   }
 
-  if (filter.tags !== undefined && !filter.tags.every((tag) => def.tags.includes(tag))) {
+  const tags =
+    filter.tags !== undefined || filter.namedTag !== undefined
+      ? tagsOf(state, ctx.defs, objectId, ctx.rules.effectProviders)
+      : undefined;
+  if (filter.tags !== undefined && !filter.tags.every((tag) => tags!.includes(tag))) {
     return false;
+  }
+  if (filter.namedTag !== undefined) {
+    const source = ctx.source === null ? undefined : instanceOf(state, ctx.source);
+    const named = source?.namedTag;
+    if ((named !== undefined && tags!.includes(named)) !== filter.namedTag) return false;
+  }
+  if (filter.namedCard !== undefined) {
+    const source = ctx.source === null ? undefined : instanceOf(state, ctx.source);
+    const named = source?.namedCard;
+    if ((named !== undefined && def.name === named) !== filter.namedCard) return false;
   }
   if (filter.domain !== undefined && !def.domains.includes(filter.domain)) return false;
   if (filter.inCombat !== undefined) {

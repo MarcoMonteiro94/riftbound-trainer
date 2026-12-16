@@ -21,6 +21,7 @@ export * from "./cleanup";
 export * from "./layers";
 export * from "./restrictions";
 export * from "./keywords";
+export * from "./tags";
 export * from "./points";
 export * from "./scoring";
 export * from "./chain";

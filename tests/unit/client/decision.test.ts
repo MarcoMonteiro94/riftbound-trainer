@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { cardInstanceId, type PendingDecision } from "@/lib/sim/engine";
 import {
+  chooseNameInputLabel,
+  chooseNameProblem,
+  chooseNameQuestion,
   createScenarioController,
   decideIntentFor,
   decisionOffers,
@@ -30,6 +33,7 @@ describe("decision scenarios", () => {
     ["decision-yes-no", "yesNo", "p1"],
     ["decision-choose-mode", "chooseMode", "p1"],
     ["decision-choose-number", "chooseNumber", "p1"],
+    ["decision-choose-name", "chooseName", "p1"],
     ["decision-fallback", "chooseObjects", "p1"],
     ["decision-choose-objects", "chooseObjects", "p1"],
     ["decision-order-items", "orderItems", "p1"],
@@ -93,6 +97,20 @@ describe("decision helpers", () => {
     expect(modeProblem(2, one)).toBe("Choose 1 mode.");
     expect(modeProblem(3, { min: 0, max: 2, repeat: false })).toBe("Choose up to 2 modes.");
     expect(modeProblem(0, { min: 1, max: 2, repeat: false })).toBe("Choose 1 to 2 modes.");
+  });
+
+  it("chooseName asks to name or choose a tag or spell, and rejects a blank name", () => {
+    expect(chooseNameQuestion(decision("chooseName", { among: "tag" }))).toBe("Name a tag.");
+    expect(chooseNameQuestion(decision("chooseName", { among: "spell" }))).toBe("Name a spell.");
+    expect(
+      chooseNameQuestion(decision("chooseName", { among: "tag" }, ["Bird", "Cat"] as never)),
+    ).toBe("Choose a tag.");
+    expect(chooseNameInputLabel(decision("chooseName", { among: "tag" }))).toBe("Tag name");
+    expect(chooseNameInputLabel(decision("chooseName", { among: "spell" }))).toBe("Spell name");
+    expect(chooseNameProblem("")).toBe("Enter a name.");
+    expect(chooseNameProblem("  ")).toBe("Enter a name.");
+    expect(chooseNameProblem("Poro")).toBeNull();
+    expect(chooseNameProblem(null)).toBe("Enter a name.");
   });
 
   it("chooseNumber rejects a number outside the range or not a whole number", () => {

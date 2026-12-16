@@ -88,6 +88,8 @@ export interface DecisionKind<A = unknown> {
     decision: PendingDecision,
     defs?: CardDefinitionMap,
   ) => readonly A[];
+  /** Whether the kind accepts an empty list of options (a free-form name). */
+  readonly allowEmptyOptions?: true;
 }
 
 /** The kind named `name` in `rules`; an unknown one is an engine bug. */
@@ -123,7 +125,7 @@ export function requestDecision(
       `Cannot ask for ${kind}: decision ${draft.pendingDecision.id} is still pending`,
     );
   }
-  if (options.length === 0) {
+  if (options.length === 0 && handler.allowEmptyOptions !== true) {
     throw new InternalEngineError(`Decision ${kind} for ${seat} has no option`);
   }
   const keys = new Set(options.map((option) => JSON.stringify(option)));

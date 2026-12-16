@@ -115,6 +115,24 @@ describe("DecisionHost", () => {
     expect(c.getState().cards[entered]!.exhausted).toBe(true);
   });
 
+  it("chooseName asks for a free name and sends the trimmed answer", () => {
+    const c = render(createScenarioController("decision-choose-name"));
+    expect(container.textContent).toContain("Name a tag.");
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Tag name"]')!;
+    const confirm = () => button("Confirm")!;
+    expect(confirm().disabled).toBe(true);
+    type(input, "   ");
+    expect(confirm().disabled).toBe(true);
+    expect(container.querySelector('[data-testid="name-problem"]')!.textContent).toBe(
+      "Enter a name.",
+    );
+    type(input, " Poro ");
+    expect(confirm().disabled).toBe(false);
+    click(confirm());
+    expect(lastIntent(c)).toMatchObject({ type: "decide", seat: "p1", answer: "Poro" });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
   it("chooseNumber can't confirm outside the range", () => {
     const c = render(createScenarioController("decision-choose-number"));
     const input = container.querySelector<HTMLInputElement>('input[aria-label="Amount"]')!;

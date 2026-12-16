@@ -29,6 +29,9 @@ export type EffectOp =
   /** Layer 3. */
   | { readonly kind: "grantKeyword"; readonly keyword: KeywordInstance }
   | { readonly kind: "removeKeyword"; readonly keyword: KeywordInstance["id"] }
+  /** Layer 2 (135.2, 479.2): the target gains (or loses) a tag. */
+  | { readonly kind: "grantTag"; readonly tag: string }
+  | { readonly kind: "removeTag"; readonly tag: string }
   /**
    * 479.3: the target card gains the given Ability (an activated or triggered
    * ability, granted by a passive such as a battlefield's).
@@ -110,6 +113,12 @@ export type EffectOp =
       readonly kind: "restriction";
       readonly action: RestrictionAction;
       readonly at?: "here";
+      /**
+       * "…with the named name": only the card the source named (`namedCard`,
+       * Fallen Feline). Applies to `playSpell` / `playCard` reads that carry
+       * the card's name (`RestrictionContext.cardName`).
+       */
+      readonly namedCard?: true;
     }
   /**
    * 815.1.b: the player (`affects: { player }`) ignores [Tank] while assigning

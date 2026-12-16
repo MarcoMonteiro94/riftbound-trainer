@@ -36,4 +36,5 @@ export * from "./steps/tokens";
 export * from "./steps/turns";
 export * from "./steps/game";
 export * from "./steps/play-card-from";
+export * from "./names";
 export * from "./token";

@@ -347,6 +347,7 @@ export function validateScript(script: CardScript): ScriptIssue[] {
   });
   script.effectText?.forEach((ability, i) => checker.ability(ability, `effectText.${i}`));
   if (script.effect) checker.step(playBindings, script.effect, "effect", { inEffect: true });
+  if (script.asPlayed) checker.step(EMPTY, script.asPlayed, "asPlayed", { inEffect: true });
   script.keywords?.forEach((keyword, i) => {
     if (keyword.ability) checker.ability(keyword.ability, `keywords.${i}.ability`);
   });
