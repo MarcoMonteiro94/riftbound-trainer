@@ -40,7 +40,7 @@ describe("deckListToConfig", () => {
     };
     const { defs, unscriptedCount } = deckListToConfig(garen, catalog);
     expect(unscriptedCount).toBe(0);
-    expect(defs["vanguard-sergeant"]).toMatchObject({ name: "Vanguard Sergeant", type: "unit" });
+    expect(defs["vanguard-sergeant"]).toMatchObject({ name: "Vanguard Sergeant", type: "gear" });
     expect(defs["vanguard-sergeant"]?.keywords).toBeUndefined();
     expect(defs["vanguard-sergeant"]?.abilities).toBeUndefined();
   });
@@ -48,11 +48,14 @@ describe("deckListToConfig", () => {
   it("reports a real card without a script and strips its keywords", () => {
     const withUnsupported = {
       ...annie,
-      mainDeck: [...annie.mainDeck, { name: "Temptation", count: 2 }],
+      mainDeck: [...annie.mainDeck, { name: "Unlicensed Armory", count: 2 }],
     };
     const { defs, unscriptedCount } = deckListToConfig(withUnsupported, catalog);
     expect(unscriptedCount).toBe(2);
-    expect(defs["temptation"]).toMatchObject({ name: "Temptation", type: "spell" });
-    expect(defs["temptation"]?.keywords).toBeUndefined();
+    expect(defs["unlicensed-armory"]).toMatchObject({
+      name: "Unlicensed Armory",
+      type: "gear",
+    });
+    expect(defs["unlicensed-armory"]?.keywords).toBeUndefined();
   });
 });

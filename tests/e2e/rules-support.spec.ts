@@ -3,7 +3,7 @@ import { openSetup } from "./helpers";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
-const unsupported = "Temptation";
+const unsupported = "Unlicensed Armory";
 const uniqueName = (label: string) => `${label} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;

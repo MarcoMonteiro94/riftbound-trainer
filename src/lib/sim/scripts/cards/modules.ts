@@ -860,6 +860,16 @@ import { EZREAL_DASHING } from "./ezreal-dashing";
 import { FORGOTTEN_MONUMENT } from "./forgotten-monument";
 import { ROCKFALL_PATH } from "./rockfall-path";
 import { MADULI_THE_GATEKEEPER } from "./maduli-the-gatekeeper";
+import { BILGEWATER_BULLY } from "./bilgewater-bully";
+import { CANNON_BARRAGE } from "./cannon-barrage";
+import { LEE_SIN_CENTERED } from "./lee-sin-centered";
+import { VANGUARD_HELM } from "./vanguard-helm";
+import { SOLARI_SHRINE } from "./solari-shrine";
+import { WIELDER_OF_WATER } from "./wielder-of-water";
+import { LOYAL_PORO } from "./loyal-poro";
+import { RELENTLESS_PURSUIT } from "./relentless-pursuit";
+import { TEMPTATION } from "./temptation";
+import { VEX_CHEERLESS } from "./vex-cheerless";
 import { EMBER_MONK } from "./ember-monk";
 import { DRAVEN_VANQUISHER } from "./draven-vanquisher";
 import { VOID_DRONE } from "./void-drone";
@@ -1820,4 +1830,14 @@ export const CARD_SCRIPT_MODULES = [
   SPIRITS_REFUGE,
   ARACHNOID_HORROR,
   KEEPER_OF_LAW,
+  BILGEWATER_BULLY,
+  CANNON_BARRAGE,
+  LEE_SIN_CENTERED,
+  VANGUARD_HELM,
+  SOLARI_SHRINE,
+  WIELDER_OF_WATER,
+  LOYAL_PORO,
+  RELENTLESS_PURSUIT,
+  TEMPTATION,
+  VEX_CHEERLESS,
 ];
