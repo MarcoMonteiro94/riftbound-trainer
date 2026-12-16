@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CardTile, DomainGlyph } from "@/components/cards";
 import { DOMAINS } from "@/lib/sim/engine";
 import { findCatalogCard, getCardCatalog, setName } from "@/lib/sim/cards";
+import { unsupportedCatalogCard } from "../cards/fixtures/unsupported-card";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,7 +27,7 @@ describe("CardTile", () => {
   });
 
   it("shows the No rules script badge for an unsupported card", () => {
-    const card = findCatalogCard("Unlicensed Armory")!;
+    const card = unsupportedCatalogCard();
     const el = document.createElement("div");
     act(() => createRoot(el).render(<CardTile card={card} variant="grid" />));
     expect(el.querySelector('[data-testid="rules-support"]')?.textContent).toBe("No rules script");

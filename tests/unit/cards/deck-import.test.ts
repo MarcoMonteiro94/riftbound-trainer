@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   deckFileName,
   formatDeckText,
+  getCardCatalog,
   previewDeckImport,
   STARTER_DECKS,
   type DeckList,
 } from "@/lib/sim/cards";
+import { UNSCRIPTED_CARD, unsupportedCatalogCard } from "./fixtures/unsupported-card";
 
 const annie = STARTER_DECKS[0]!;
 
@@ -30,9 +32,12 @@ describe("previewDeckImport", () => {
   it("lists cards without a rules script but keeps the list importable", () => {
     const lines = formatDeckText(annie).split("\n");
     const at = lines.indexOf("Main Deck:") + 1;
-    lines.splice(at, 0, "2 Unlicensed Armory");
-    const preview = previewDeckImport(lines.join("\n"));
-    expect(preview.unsupported).toEqual([{ name: "Unlicensed Armory", count: 2 }]);
+    lines.splice(at, 0, `2 ${UNSCRIPTED_CARD}`);
+    const preview = previewDeckImport(lines.join("\n"), [
+      ...getCardCatalog(),
+      unsupportedCatalogCard(),
+    ]);
+    expect(preview.unsupported).toEqual([{ name: UNSCRIPTED_CARD, count: 2 }]);
     expect(preview.ready).toBe(true);
     expect(preview.issues).toEqual([]);
     expect(preview.warnings).toEqual([]);
