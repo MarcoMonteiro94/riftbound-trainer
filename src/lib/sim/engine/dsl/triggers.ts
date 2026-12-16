@@ -1069,7 +1069,10 @@ export function collectTriggers(
       // "as this is attached" trigger of the attach event it just changed in.
       const attachedTrigger = event.kind === "attached" && event.card === source.id;
       if (isInactive(source.state, source.id) && !attachedTrigger) continue;
-      const controller = instance.controller;
+      const controller =
+        where?.zone === "battlefieldCard"
+          ? (source.state.battlefields[where.battlefield]!.controller ?? instance.controller)
+          : instance.controller;
       const evalCtx: EvalContext = {
         defs,
         rules,

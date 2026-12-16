@@ -853,6 +853,24 @@ import { EZREAL_DASHING } from "./ezreal-dashing";
 import { FORGOTTEN_MONUMENT } from "./forgotten-monument";
 import { ROCKFALL_PATH } from "./rockfall-path";
 import { MADULI_THE_GATEKEEPER } from "./maduli-the-gatekeeper";
+import { EMBER_MONK } from "./ember-monk";
+import { DRAVEN_VANQUISHER } from "./draven-vanquisher";
+import { VOID_DRONE } from "./void-drone";
+import { BLACK_MARKET_BROKER } from "./black-market-broker";
+import { CORRUPT_ENFORCER } from "./corrupt-enforcer";
+import { EDGE_OF_NIGHT } from "./edge-of-night";
+import { SIVIR_AMBITIOUS } from "./sivir-ambitious";
+import { DRAG_UNDER } from "./drag-under";
+import { FIORA_WORTHY } from "./fiora-worthy";
+import { KATARINA_RECKLESS } from "./katarina-reckless";
+import { YETI_BRAWLER } from "./yeti-brawler";
+import { VI_PILTOVER_ENFORCER } from "./vi-piltover-enforcer";
+import { EVELYNN_ENTRANCING } from "./evelynn-entrancing";
+import { KHAZIX_VOIDREAVER } from "./khazix-voidreaver";
+import { GRIM_RESOLVE } from "./grim-resolve";
+import { TRAPPING_GROUNDS } from "./trapping-grounds";
+import { TORNADO_WARRIOR } from "./tornado-warrior";
+import { MOURNFUL_WITNESS } from "./mournful-witness";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1702,4 +1720,22 @@ export const CARD_SCRIPT_MODULES = [
   REPAIR_SPECIALIST,
   PUBLIC_EXECUTION,
   AMBESSA_RESPECTED_AND_FEARED,
+  EMBER_MONK,
+  DRAVEN_VANQUISHER,
+  VOID_DRONE,
+  BLACK_MARKET_BROKER,
+  CORRUPT_ENFORCER,
+  EDGE_OF_NIGHT,
+  SIVIR_AMBITIOUS,
+  DRAG_UNDER,
+  FIORA_WORTHY,
+  KATARINA_RECKLESS,
+  YETI_BRAWLER,
+  VI_PILTOVER_ENFORCER,
+  EVELYNN_ENTRANCING,
+  KHAZIX_VOIDREAVER,
+  GRIM_RESOLVE,
+  TRAPPING_GROUNDS,
+  TORNADO_WARRIOR,
+  MOURNFUL_WITNESS,
 ];
