@@ -51,7 +51,7 @@ test("the library is an art-first shelf with short facts and a live count", asyn
     .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
   expect(columns).toBe(mobileProject ? 2 : 6);
 
-  await expect(page.getByTestId("result-count")).toHaveText("1095");
+  await expect(page.getByTestId("result-count")).toHaveText("1121");
   await page.getByRole("searchbox", { name: "Search" }).fill("Incinerate");
   await expect(page.getByTestId("result-count")).toHaveText("1");
   const incinerate = tiles(page).filter({ hasText: "Incinerate" });
@@ -79,7 +79,7 @@ test("search and every filter work, and phones collapse the filters", async ({ p
   // Domain
   await page.getByRole("button", { name: "Fury" }).click();
   await expect(page).toHaveURL(/domain=fury/);
-  await expect(page.getByTestId("result-count")).toHaveText("188");
+  await expect(page.getByTestId("result-count")).toHaveText("190");
   await expect(page.getByTestId("active-filters")).toContainText("Fury");
   await expect
     .poll(async () =>
@@ -113,13 +113,13 @@ test("search and every filter work, and phones collapse the filters", async ({ p
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/cards$/);
-  await expect(page.getByTestId("result-count")).toHaveText("1095");
+  await expect(page.getByTestId("result-count")).toHaveText("1121");
 
   // Keyword
   await openFilters(page);
   await page.getByLabel("Keyword").selectOption("Action");
   await expect(page).toHaveURL(/keyword=Action/);
-  await expect(page.getByTestId("result-count")).toHaveText("92");
+  await expect(page.getByTestId("result-count")).toHaveText("91");
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/cards$/);
@@ -172,7 +172,7 @@ test("empty and filtered states keep their frame without horizontal overflow", a
   await expect(tiles(page).first()).toBeVisible();
 
   await page.goto("/cards?domain=fury,calm,mind,body,chaos,order&cost=0,1,2,3,4,5,6,7");
-  await expect(page.getByTestId("result-count")).toHaveText("952");
+  await expect(page.getByTestId("result-count")).toHaveText("958");
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
   if (isMobile(page)) {

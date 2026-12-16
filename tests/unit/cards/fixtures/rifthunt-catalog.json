@@ -1,0 +1,4141 @@
+{
+  "bulk": [
+    {
+      "id": "ogn-030-298",
+      "printing_id": "fc2d658d-c429-4da0-8037-e3e9b8421ce4",
+      "oracle_id": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "oracleId": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "variant": "base",
+      "riftboundId": "ogn-030-298",
+      "name": "Jinx, Demolitionist",
+      "cleanName": "Jinx, Demolitionist",
+      "num": 30,
+      "energy": 3,
+      "might": 4,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Rare",
+      "domains": ["Fury"],
+      "text": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)\n[Assault 2] (+2 :rb_might: while I'm an attacker.)\nWhen you play me, discard 2.",
+      "rich": "<p>[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)<br />[Assault 2] (+2 :rb_might: while I'm an attacker.)<br />When you play me, discard 2.</p>",
+      "flavour": "\"I really need a new gun. But don't tell my other guns.\"",
+      "set": "OGN",
+      "setName": "Origins",
+      "tags": ["Jinx", "Zaun"],
+      "artist": "Kudos Productions",
+      "tcgId": "652802",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d6cac988aa7798945e550eba6841d3993868c4a4-744x1039.png?accountingTag=RB",
+      "img": "cards/ogn-030-298.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "847146",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Jinx-Demolitionist-V1-Rare",
+      "imgHash": "a950851d3071"
+    },
+    {
+      "id": "ogn-030a-298",
+      "printing_id": "7bbd2e93-3b09-4ceb-880f-755964372781",
+      "oracle_id": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "oracleId": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "variant": "alternate",
+      "riftboundId": "ogn-030a-298",
+      "name": "Jinx, Demolitionist (Alternate Art)",
+      "cleanName": "Jinx, Demolitionist",
+      "num": 30,
+      "energy": 3,
+      "might": 4,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Showcase",
+      "domains": ["Fury"],
+      "text": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)\n[Assault 2] (+2 :rb_might: while I'm an attacker.)\nWhen you play me, discard 2.",
+      "rich": "<p>[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)<br />[Assault 2] (+2 :rb_might: while I'm an attacker.)<br />When you play me, discard 2.</p>",
+      "flavour": "\"I really need a new gun. But don't tell my other guns.\"",
+      "set": "OGN",
+      "setName": "Origins",
+      "tags": ["Jinx", "Zaun"],
+      "artist": "League Splash Team",
+      "tcgId": "652803",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/15834f1d0179e8f00a4555aaa02e371a55844604-744x1039.png?accountingTag=RB",
+      "img": "cards/ogn-030a-298.png",
+      "orientation": "portrait",
+      "alt": true,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "847147",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Jinx-Demolitionist-V2-Rare",
+      "imgHash": "7018e084dce5"
+    },
+    {
+      "id": "ogn-271-298",
+      "printing_id": "f32c3f01-ffaf-45ac-a4aa-8002ca55ffca",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "oracleId": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "variant": null,
+      "riftboundId": "ogn-271-298",
+      "name": "Recruit (DE)",
+      "cleanName": "Recruit (DE)",
+      "num": 271,
+      "energy": null,
+      "might": 1,
+      "power": null,
+      "type": "Unit",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": null,
+      "rich": null,
+      "flavour": "\"To strike against any of us is to strike against all of us!\"",
+      "set": "OGN",
+      "setName": "Origins",
+      "tags": ["Recruit"],
+      "artist": "Six More Vodka",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7c3362dc6e6e6fb724ef31b061a44d2976f5b01f-744x1039.png?accountingTag=RB",
+      "img": "cards/ogn-271-298.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "cardmarketId": "847471",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Recruit-V1-Common",
+      "imgHash": "547e7cba2458"
+    },
+    {
+      "id": "ogn-272-298",
+      "printing_id": "7ab2151a-860b-4dec-a110-b6a83e91e4e9",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "oracleId": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "variant": null,
+      "riftboundId": "ogn-272-298",
+      "name": "Recruit (NX)",
+      "cleanName": "Recruit (NX)",
+      "num": 272,
+      "energy": null,
+      "might": 1,
+      "power": null,
+      "type": "Unit",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": null,
+      "rich": null,
+      "flavour": "\"Few earn the right to call themselves Trifarian.\"",
+      "set": "OGN",
+      "setName": "Origins",
+      "tags": ["Recruit"],
+      "artist": "Six More Vodka",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c168ca334739090a060710dfc440982c3462ac8c-744x1039.png?accountingTag=RB",
+      "img": "cards/ogn-272-298.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "cardmarketId": "847472",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Recruit-V2-Common",
+      "imgHash": "6a54a5072c9f"
+    },
+    {
+      "id": "ogn-273-298",
+      "printing_id": "aa7c53c0-80f8-4943-8e49-6f7c79fad38b",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "oracleId": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "variant": null,
+      "riftboundId": "ogn-273-298",
+      "name": "Recruit (ZN)",
+      "cleanName": "Recruit (ZN)",
+      "num": 273,
+      "energy": null,
+      "might": 1,
+      "power": null,
+      "type": "Unit",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": null,
+      "rich": null,
+      "flavour": "\"We are the future.\"",
+      "set": "OGN",
+      "setName": "Origins",
+      "tags": ["Recruit"],
+      "artist": "Fortiche Production",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d93ec9a524a2989b9d7ef23c6fc02e8ce39959c2-744x1039.png?accountingTag=RB",
+      "img": "cards/ogn-273-298.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "cardmarketId": "847473",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Recruit-V3-Common",
+      "imgHash": "ef52efac2164"
+    },
+    {
+      "id": "ogn-274-298",
+      "printing_id": "461eaf01-317d-40f1-a641-939d42c74e00",
+      "oracle_id": "a9a0d8ca-54f3-4933-b7b2-d6ed1bae3fd4",
+      "oracleId": "a9a0d8ca-54f3-4933-b7b2-d6ed1bae3fd4",
+      "variant": "base",
+      "riftboundId": "ogn-274-298",
+      "name": "Sprite",
+      "cleanName": "Sprite",
+      "num": 274,
+      "energy": null,
+      "might": 3,
+      "power": null,
+      "type": "Unit",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": "[Temporary] (Kill me at the start of your Beginning Phase, before scoring.)",
+      "rich": "<p>[Temporary] (Kill me at the start of your Beginning Phase, before scoring.)</p>",
+      "flavour": "Dreams rarely linger, but the dreamer is still changed.",
+      "set": "OGN",
+      "setName": "Origins",
+      "tags": ["Fae"],
+      "artist": "Envar Studio",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/055892752559d2d3d32e76f491a7a0b540e1a669-744x1039.png?accountingTag=RB",
+      "img": "cards/ogn-274-298.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "imgBackUrl": "https://rifthunt.com/img/cards/ogn-274.back.webp",
+      "cardmarketId": "847474",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Sprite",
+      "imgHash": "4d4435ca9a3f",
+      "imgBackHash": "ae85ae4cadc1"
+    },
+    {
+      "id": "rad-001-167",
+      "printing_id": "3a749614-66f0-4be1-b377-d8d47b3fc3d1",
+      "oracle_id": "fd503673-32c7-4200-b7a2-3fd07e33d32c",
+      "oracleId": "fd503673-32c7-4200-b7a2-3fd07e33d32c",
+      "variant": "base",
+      "riftboundId": "rad-001-167",
+      "name": "Amateur Demolitionist",
+      "cleanName": "Amateur Demolitionist",
+      "num": 1,
+      "energy": 2,
+      "might": 1,
+      "power": null,
+      "type": "Unit",
+      "supertype": null,
+      "rarity": "Common",
+      "domains": ["Fury"],
+      "text": "When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)",
+      "rich": "<p>When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)</p>",
+      "flavour": "\"What's the worst that can happen-it doesn't blow up?\"",
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Bandle City", "Yordle"],
+      "artist": "Kudos Productions",
+      "tcgId": "722276",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3dca5e04ff8dff983993f87d5a82a7fd56d7bc9c-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-001-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["normal", "foil"],
+      "cardmarketId": "917208",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Amateur-Demolitionist",
+      "imgHash": "7d24363ab440"
+    },
+    {
+      "id": "rad-r01",
+      "printing_id": "e4408c55-9d30-41ed-8b3b-945f1893f489",
+      "oracle_id": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "oracleId": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "variant": null,
+      "riftboundId": "rad-r01",
+      "name": "Fury Rune",
+      "cleanName": "Fury Rune",
+      "num": 1,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Rune",
+      "supertype": "Basic",
+      "rarity": "Common",
+      "domains": ["Fury"],
+      "text": null,
+      "rich": null,
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": [],
+      "artist": "Greg Ghielmetti & Leah Chen",
+      "tcgId": "722878",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e0337944fa56c357ab3b9a822064a8f58ead8315-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-r01.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["normal", "foil"],
+      "cardmarketId": "917446",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Fury-Rune-V1-Common",
+      "imgHash": "f89c25e91ec2"
+    },
+    {
+      "id": "rad-r01a",
+      "printing_id": "0f69b05d-21ff-4bf9-b38f-3942aa060635",
+      "oracle_id": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "oracleId": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "variant": "alternate",
+      "riftboundId": "rad-r01a",
+      "name": "Fury Rune (Alternate Art)",
+      "cleanName": "Fury Rune",
+      "num": 1,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Rune",
+      "supertype": "Basic",
+      "rarity": "Showcase",
+      "domains": ["Fury"],
+      "text": "[NO TEXT]",
+      "rich": "<p>[NO TEXT]</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": [],
+      "artist": "Yeon Art Studio",
+      "tcgId": "722877",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/55f5b003c67cd821895bc78a0a0c36322af53e11-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-r01a.png",
+      "orientation": "portrait",
+      "alt": true,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917447",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Fury-Rune-V2-Showcase",
+      "imgHash": "e9dc22612fba"
+    },
+    {
+      "id": "rad-010-167",
+      "printing_id": "4f3ed481-a419-42bb-8470-5d2b259c2dc1",
+      "oracle_id": "a26ec3fb-e11a-4b69-adc1-fe51ad30dfa8",
+      "oracleId": "a26ec3fb-e11a-4b69-adc1-fe51ad30dfa8",
+      "variant": "base",
+      "riftboundId": "rad-010-167",
+      "name": "Forbidden Technique",
+      "cleanName": "Forbidden Technique",
+      "num": 10,
+      "energy": 2,
+      "might": null,
+      "power": null,
+      "type": "Spell",
+      "supertype": null,
+      "rarity": "Uncommon",
+      "domains": ["Fury"],
+      "text": "Ready a unit.\nWhen you play a card with Energy cost :rb_energy_7: or more, you may play this from your trash for :rb_energy_1::rb_rune_fury::rb_rune_fury:. Banish this.",
+      "rich": "<p>Ready a unit.<br />When you play a card with Energy cost :rb_energy_7: or more, you may play this from your trash for :rb_energy_1::rb_rune_fury::rb_rune_fury:. Banish this.</p>",
+      "flavour": "\"Punish restraint.\" \n—Zed",
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": [],
+      "artist": "Kudos Productions",
+      "tcgId": "723418",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/293518dcf6c2f9e3f59a2e259826fd813436b3a5-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-010-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["normal", "foil"],
+      "cardmarketId": "917408",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Forbidden-Technique",
+      "imgHash": "0d4949f8df3d"
+    },
+    {
+      "id": "rad-023-167",
+      "printing_id": "227030ab-be09-47cb-8d18-2774874edc2c",
+      "oracle_id": "b11fe5c3-1d8d-492a-b2d4-659ed79cf00c",
+      "oracleId": "b11fe5c3-1d8d-492a-b2d4-659ed79cf00c",
+      "variant": "base",
+      "riftboundId": "rad-023-167",
+      "name": "Ziggs, Short-Fused",
+      "cleanName": "Ziggs, Short-Fused",
+      "num": 23,
+      "energy": 5,
+      "might": 5,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Epic",
+      "domains": ["Fury"],
+      "text": "When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)\nAbilities of friendly gear deal 1 Bonus Damage.",
+      "rich": "<p>When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)<br />Abilities of friendly gear deal 1 Bonus Damage.</p>",
+      "flavour": "\"Anyone got a...match?\"",
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Yordle", "Zaun", "Ziggs"],
+      "artist": "Pixelverse",
+      "tcgId": "722346",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/9df0d347bcfc0593cb724258ee07a1208c620848-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-023-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917229",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Short-Fused-V1-Epic",
+      "imgHash": "633b8e6eac19"
+    },
+    {
+      "id": "rad-023a-167",
+      "printing_id": "73e85b62-1003-4988-b135-ea613bdf829b",
+      "oracle_id": "b11fe5c3-1d8d-492a-b2d4-659ed79cf00c",
+      "oracleId": "b11fe5c3-1d8d-492a-b2d4-659ed79cf00c",
+      "variant": "alternate",
+      "riftboundId": "rad-023a-167",
+      "name": "Ziggs, Short-Fused (Alternate Art)",
+      "cleanName": "Ziggs, Short-Fused",
+      "num": 23,
+      "energy": 5,
+      "might": 5,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Showcase",
+      "domains": ["Fury"],
+      "text": "When you play me, play a Bomb gear token to a battlefield.\nAbilities of friendly gear deal 1 Bonus Damage.",
+      "rich": "<p>When you play me, play a Bomb gear token to a battlefield.<br />Abilities of friendly gear deal 1 Bonus Damage.</p>",
+      "flavour": "Dropping the bass so hard it blows the gate.",
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Yordle", "Zaun", "Ziggs"],
+      "artist": "Ziyan Lin",
+      "tcgId": "722347",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2a3e03a41522fde7f458fae1fdb72c6224cf4202-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-023a-167.png",
+      "orientation": "portrait",
+      "alt": true,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917230",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Short-Fused-V2-Showcase",
+      "imgHash": "793ae36acd90"
+    },
+    {
+      "id": "rad-123-167",
+      "printing_id": "df123a8d-2b66-4957-9501-5d4ec3415d4d",
+      "oracle_id": "a14c1d50-c42e-4034-b806-f921e0ef2b2b",
+      "oracleId": "a14c1d50-c42e-4034-b806-f921e0ef2b2b",
+      "variant": "base",
+      "riftboundId": "rad-123-167",
+      "name": "Protector's Shield",
+      "cleanName": "Protector's Shield",
+      "num": 123,
+      "energy": 2,
+      "might": null,
+      "power": 1,
+      "type": "Gear",
+      "supertype": null,
+      "rarity": "Common",
+      "domains": ["Order"],
+      "text": "[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)\n[Equip] :rb_energy_1: (:rb_energy_1:: Attach this to a unit you control.)\n\n[Tank] (I must be assigned combat damage first.)",
+      "rich": "<p>[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)<br />[Equip] :rb_energy_1: (:rb_energy_1:: Attach this to a unit you control.)</p><p>[Tank] (I must be assigned combat damage first.)</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Equipment"],
+      "artist": "Six More Vodka",
+      "tcgId": "723425",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/97618bc30e9b65a2e5223e6f94db58d7098d30a6-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-123-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["normal", "foil"],
+      "cardmarketId": "917438",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Protectors-Shield",
+      "imgHash": "4b59ef5825aa"
+    },
+    {
+      "id": "rad-141-167",
+      "printing_id": "80fe672b-6feb-4419-8dcd-bf924c662587",
+      "oracle_id": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "oracleId": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "variant": "base",
+      "riftboundId": "rad-141-167",
+      "name": "Ziggs, Hexplosives Expert",
+      "cleanName": "Ziggs, Hexplosives Expert",
+      "num": 141,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Legend",
+      "supertype": null,
+      "rarity": "Rare",
+      "domains": ["Fury", "Chaos"],
+      "text": ":rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)",
+      "rich": "<p>:rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Yordle", "Ziggs"],
+      "artist": "Envar Studio",
+      "tcgId": "722344",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/69899f4d5e05ff0a060b9f38894cd77f9e17d195-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-141-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917343",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Hexplosives-Expert-V1-Rare",
+      "imgHash": "2a611f314a8d"
+    },
+    {
+      "id": "rad-142-167",
+      "printing_id": "4e8016f3-7f63-47b3-9311-be9a6746cd20",
+      "oracle_id": "4606507a-d0cc-4ab1-8a57-5e2ad16537aa",
+      "oracleId": "4606507a-d0cc-4ab1-8a57-5e2ad16537aa",
+      "variant": "base",
+      "riftboundId": "rad-142-167",
+      "name": "Hexplosive Minefield",
+      "cleanName": "Hexplosive Minefield",
+      "num": 142,
+      "energy": 2,
+      "might": null,
+      "power": 1,
+      "type": "Spell",
+      "supertype": "Signature",
+      "rarity": "Epic",
+      "domains": ["Fury", "Chaos"],
+      "text": "[Action] (Play on your turn or in showdowns.)\nKill any number of friendly Bomb tokens. At end of turn, play that many Bomb tokens to a single battlefield.",
+      "rich": "<p>[Action] (Play on your turn or in showdowns.)<br />Kill any number of friendly Bomb tokens. At end of turn, play that many Bomb tokens to a single battlefield.</p>",
+      "flavour": "\"Fire in the hole!\" -Ziggs",
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Ziggs"],
+      "artist": "Luscinia Studio",
+      "tcgId": "722300",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/65b599befcc6ed873de0e7965bf497a805505327-744x1040.png?accountingTag=RB",
+      "img": "cards/rad-142-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917344",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Hexplosive-Minefield",
+      "imgHash": "43771dee2e18"
+    },
+    {
+      "id": "rad-150-167",
+      "printing_id": "6e497a3a-ec67-4efd-8a2b-3dbc5c05cefd",
+      "oracle_id": "553941ee-7087-4647-bdff-f015141f3f92",
+      "oracleId": "553941ee-7087-4647-bdff-f015141f3f92",
+      "variant": "base",
+      "riftboundId": "rad-150-167",
+      "name": "Blade of the Exile",
+      "cleanName": "Blade of the Exile",
+      "num": 150,
+      "energy": 3,
+      "might": null,
+      "power": 1,
+      "type": "Gear",
+      "supertype": "Signature",
+      "rarity": "Epic",
+      "domains": ["Calm", "Chaos"],
+      "text": "[Equip] — :rb_rune_rainbow: or exhaust a friendly unit. (Pay the cost: Attach this to a unit you control.)\n\n[Ganking] (I can move from battlefield to battlefield.)",
+      "rich": "<p>[Equip] — :rb_rune_rainbow: or exhaust a friendly unit. (Pay the cost: Attach this to a unit you control.)</p><p>[Ganking] (I can move from battlefield to battlefield.)</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Equipment", "Riven"],
+      "artist": "Polar Engine Studio",
+      "tcgId": "722279",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/04aaded01b23641e496e39f51882ccfe89715492-744x1040.png?accountingTag=RB",
+      "img": "cards/rad-150-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917351",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Blade-of-the-Exile",
+      "imgHash": "2da06b97e7d5"
+    },
+    {
+      "id": "rad-167-167",
+      "printing_id": "95029c62-5422-4f88-8bb8-06275c782520",
+      "oracle_id": "e5be7fea-56d6-4e8c-a38d-cb4f5202df88",
+      "oracleId": "e5be7fea-56d6-4e8c-a38d-cb4f5202df88",
+      "variant": "base",
+      "riftboundId": "rad-167-167",
+      "name": "Neeko, Blending In",
+      "cleanName": "Neeko, Blending In",
+      "num": 167,
+      "energy": 6,
+      "might": 4,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Epic",
+      "domains": ["Colorless"],
+      "text": "(Neutral cards can go in decks of any Domain.)\nIf Neeko is in your deck, choose 3 different legends in addition to your starting legend. (Different means none match names.)\nWhen you play me, choose one of those legends and add it to your Legend Zone while I'm on the board.",
+      "rich": "<p>(Neutral cards can go in decks of any Domain.)<br />If Neeko is in your deck, choose 3 different legends in addition to your starting legend. (Different means none match names.)<br />When you play me, choose one of those legends and add it to your Legend Zone while I'm on the board.</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Ixtal", "Neeko"],
+      "artist": "Luscinia Studio",
+      "tcgId": "722321",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/607da6f534ce1b960ad02586ed4cd47c996e2c42-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-167-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917368",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Neeko-Blending-In",
+      "imgHash": "45313e1bd27a"
+    },
+    {
+      "id": "rad-169-167",
+      "printing_id": "2fcb3388-3c57-4f53-86f7-a7ea5e4eaab7",
+      "oracle_id": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "oracleId": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "variant": "overnumbered",
+      "riftboundId": "rad-169-167",
+      "name": "Ziggs, Hexplosives Expert (Overnumbered)",
+      "cleanName": "Ziggs, Hexplosives Expert",
+      "num": 169,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Legend",
+      "supertype": null,
+      "rarity": "Showcase",
+      "domains": ["Fury", "Chaos"],
+      "text": ":rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield.",
+      "rich": "<p>:rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield.</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Yordle", "Ziggs"],
+      "artist": "Kindlejack",
+      "tcgId": "722345",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/6d18e53ec0d84e5e44294c906321ebac737166b2-744x1039.png?accountingTag=RB",
+      "img": "cards/rad-169-167.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": true,
+      "finishes": ["foil"],
+      "cardmarketId": "917370",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Hexplosives-Expert-V2-Showcase",
+      "imgHash": "fb26bd707c5c"
+    },
+    {
+      "id": "sfd-t03",
+      "printing_id": "75d07187-8415-411e-9d5e-2c401849bce1",
+      "oracle_id": "6017ad67-b413-4553-a9c8-3595293eb10c",
+      "oracleId": "6017ad67-b413-4553-a9c8-3595293eb10c",
+      "variant": "base",
+      "riftboundId": "sfd-t03",
+      "name": "Gold",
+      "cleanName": "Gold",
+      "num": 3,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Gear",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": "Kill this, :rb_exhaust:: [Reaction] — [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)",
+      "rich": "<p>Kill this, :rb_exhaust:: [Reaction] — [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)</p>",
+      "flavour": null,
+      "set": "SFD",
+      "setName": "Spiritforged",
+      "tags": [],
+      "artist": "Kudos Productions",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e878c39b562a4e870e93b819c6d85cdf3fdc5238-744x1039.png?accountingTag=RB",
+      "img": "cards/sfd-t03.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "imgBackUrl": "https://rifthunt.com/img/cards/sfd-t03.back.webp",
+      "cardmarketId": "867001",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Spiritforged/Gold",
+      "imgHash": "2d012980c52b",
+      "imgBackHash": "ae85ae4cadc1"
+    },
+    {
+      "id": "sfd-090-221",
+      "printing_id": "3c632cd2-54a7-4891-b21e-c5cfa7e24a37",
+      "oracle_id": "429d9bea-e1c4-4c2c-af13-482abfc306ea",
+      "oracleId": "429d9bea-e1c4-4c2c-af13-482abfc306ea",
+      "variant": "base",
+      "riftboundId": "sfd-090-221",
+      "name": "The Zero Drive",
+      "cleanName": "The Zero Drive",
+      "num": 90,
+      "energy": 3,
+      "might": null,
+      "power": null,
+      "type": "Gear",
+      "supertype": null,
+      "rarity": "Epic",
+      "domains": ["Mind"],
+      "text": "[Equip] :rb_energy_1::rb_rune_mind: (:rb_energy_1::rb_rune_mind:: Attach this to a unit you control.)\n:rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)\n\n[Deathknell] — Banish me. (When I die, get the effect.)",
+      "rich": "<p>[Equip] :rb_energy_1::rb_rune_mind: (:rb_energy_1::rb_rune_mind:: Attach this to a unit you control.)<br />:rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)</p><p>[Deathknell] — Banish me. (When I die, get the effect.)</p>",
+      "flavour": null,
+      "set": "SFD",
+      "setName": "Spiritforged",
+      "tags": ["Equipment"],
+      "artist": "Envar Studio",
+      "tcgId": "666592",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/cc80cbfa1a64ad22dc5f7df870e9206f6938f7f5-744x1039.png?accountingTag=RB",
+      "img": "cards/sfd-090-221.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "866825",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Spiritforged/The-Zero-Drive",
+      "imgHash": "9db3bd2ff956"
+    },
+    {
+      "id": "unl-t05",
+      "printing_id": "b3d58529-f404-406b-9a3b-3f4d433621af",
+      "oracle_id": "6017ad67-b413-4553-a9c8-3595293eb10c",
+      "oracleId": "6017ad67-b413-4553-a9c8-3595293eb10c",
+      "variant": null,
+      "riftboundId": "unl-t05",
+      "name": "Gold",
+      "cleanName": "Gold",
+      "num": 5,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Gear",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": "[Reaction][>] Kill this, :rb_exhaust:: [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)",
+      "rich": "<p>[Reaction][&gt;] Kill this, :rb_exhaust:: [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)</p>",
+      "flavour": null,
+      "set": "UNL",
+      "setName": "Unleashed",
+      "tags": [],
+      "artist": "Kudos Productions",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e566605fa989e12e91cd3d3e0b7985f7a8be8e74-744x1039.png?accountingTag=RB",
+      "img": "cards/unl-t05.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "imgBackUrl": "https://rifthunt.com/img/cards/unl-t05.back.webp",
+      "cardmarketId": "886236",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Unleashed/Gold",
+      "imgHash": "503df3172305",
+      "imgBackHash": "d0828dab7b03"
+    },
+    {
+      "id": "unl-t07",
+      "printing_id": "d5f509ea-fb1a-4f8c-bd6e-da8941944771",
+      "oracle_id": "a9a0d8ca-54f3-4933-b7b2-d6ed1bae3fd4",
+      "oracleId": "a9a0d8ca-54f3-4933-b7b2-d6ed1bae3fd4",
+      "variant": null,
+      "riftboundId": "unl-t07",
+      "name": "Sprite",
+      "cleanName": "Sprite",
+      "num": 7,
+      "energy": null,
+      "might": 3,
+      "power": null,
+      "type": "Unit",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": "[Temporary] (Kill me at the start of your Beginning Phase, before scoring.)",
+      "rich": "<p>[Temporary] (Kill me at the start of your Beginning Phase, before scoring.)</p>",
+      "flavour": "Dreams rarely linger, but the dreamer is still changed.",
+      "set": "UNL",
+      "setName": "Unleashed",
+      "tags": ["Fae"],
+      "artist": "Envar Studio",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/1a90578f055e01515ebfb069dc3dbdba08d24da0-744x1039.png?accountingTag=RB",
+      "img": "cards/unl-t07.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "cardmarketId": "886237",
+      "cardmarketUrl": null,
+      "imgHash": "fdf0eabcef08"
+    },
+    {
+      "id": "ven-t04",
+      "printing_id": "b7e1dcf3-e82e-43ea-9e55-83c9231fe690",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "oracleId": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "variant": "base",
+      "riftboundId": "ven-t04",
+      "name": "Recruit",
+      "cleanName": "Recruit",
+      "num": 4,
+      "energy": null,
+      "might": 1,
+      "power": null,
+      "type": "Unit",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": null,
+      "rich": null,
+      "flavour": "Few earn the right to call themselves Trifarian.",
+      "set": "VEN",
+      "setName": "Vendetta",
+      "tags": ["Recruit"],
+      "artist": "Six More Vodka",
+      "tcgId": null,
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/08b9ccf225fc2ae9eb9b5668e5361b09789210ee-744x1039.png?accountingTag=RB",
+      "img": "cards/ven-t04.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "cardmarketId": "898151",
+      "cardmarketUrl": null,
+      "imgHash": "2be6711c2ec3"
+    },
+    {
+      "id": "ven-168-166",
+      "printing_id": "e317aa33-c9db-4741-8c8d-745e1d7a8591",
+      "oracle_id": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "oracleId": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "variant": "overnumbered",
+      "riftboundId": "ven-168-166",
+      "name": "Jinx, Demolitionist (Overnumbered)",
+      "cleanName": "Jinx, Demolitionist",
+      "num": 168,
+      "energy": 3,
+      "might": 4,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Showcase",
+      "domains": ["Fury"],
+      "text": "[Accelerate]\n[Assault 2]\nWhen you play me, discard 2.",
+      "rich": "<p>[Accelerate]<br />[Assault 2]<br />When you play me, discard 2.</p>",
+      "flavour": "\"You're my favorite waste of bullets.\"",
+      "set": "VEN",
+      "setName": "Vendetta",
+      "tags": ["Jinx", "Zaun"],
+      "artist": "Grafit Studio",
+      "tcgId": "706047",
+      "imgUrl": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3a7304f3c9897967812940838e978e54e251e545-744x1039.png?accountingTag=RB",
+      "img": "cards/ven-168-166.png",
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": true,
+      "finishes": ["foil"],
+      "cardmarketId": "898122",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Vendetta/Jinx-Demolitionist",
+      "imgHash": "1613f29cb598"
+    },
+    {
+      "id": "tcg:662900",
+      "printing_id": "72364352-ac17-4e93-a3ae-cfb34e293646",
+      "oracle_id": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "oracleId": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "variant": null,
+      "riftboundId": "ogn-007b-298",
+      "name": "Fury Rune",
+      "cleanName": "Fury Rune",
+      "num": 7,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Rune",
+      "supertype": "Basic",
+      "rarity": "Promo",
+      "domains": ["Fury"],
+      "text": null,
+      "rich": null,
+      "flavour": null,
+      "set": "OGN",
+      "setName": "Origins",
+      "tags": [],
+      "artist": null,
+      "tcgId": "662900",
+      "imgUrl": "https://tcgplayer-cdn.tcgplayer.com/product/662900_in_1000x1000.jpg",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "856120",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Fury-Rune-V2-Overnumbered",
+      "imgHash": "0fbcf16b55ef"
+    },
+    {
+      "id": "tcg:669265",
+      "printing_id": "dfc7829c-2047-4e2e-bdaa-80b77b34afb0",
+      "oracle_id": "ca7c49d5-0303-485f-a0a9-a3c748d57b92",
+      "oracleId": "ca7c49d5-0303-485f-a0a9-a3c748d57b92",
+      "variant": null,
+      "riftboundId": "opp-017-024",
+      "name": "Annie, Dark Child (Metal)",
+      "cleanName": "Annie, Dark Child",
+      "num": 17,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Legend",
+      "supertype": null,
+      "rarity": "Promo",
+      "domains": ["Fury", "Chaos"],
+      "text": "At the end of your turn, ready 2 runes.",
+      "rich": "<p>At the end of your turn, ready 2 runes.</p>",
+      "flavour": null,
+      "set": "OPP",
+      "setName": "Riftbound Organized Play Promotional Cards",
+      "tags": ["Annie"],
+      "artist": "Six More Vodka",
+      "tcgId": "669265",
+      "imgUrl": "https://tcgplayer-cdn.tcgplayer.com/product/669265_in_1000x1000.jpg",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": null,
+      "cardmarketUrl": null,
+      "imgHash": "d3ba0e04a671"
+    },
+    {
+      "id": "tcg:670598",
+      "printing_id": "98fb146f-5b7b-42d5-818e-314e0072b61b",
+      "oracle_id": "033ef6ca-c37e-433f-b53f-3a86c3172586",
+      "oracleId": "033ef6ca-c37e-433f-b53f-3a86c3172586",
+      "variant": null,
+      "riftboundId": "rwb-263a-298",
+      "name": "Teemo, Swift Scout",
+      "cleanName": "Teemo, Swift Scout",
+      "num": 263,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Legend",
+      "supertype": null,
+      "rarity": "Promo",
+      "domains": ["Mind", "Chaos"],
+      "text": "You may pay :rb_energy_1: to hide a card with [Hidden] instead of :rb_rune_rainbow:.\n:rb_energy_1:, :rb_exhaust:: Put a Teemo unit you own into your hand from your Champion Zone or the board.",
+      "rich": "<p>You may pay :rb_energy_1: to hide a card with [Hidden] instead of :rb_rune_rainbow:.<br />:rb_energy_1:, :rb_exhaust:: Put a Teemo unit you own into your hand from your Champion Zone or the board.</p>",
+      "flavour": null,
+      "set": "RWB",
+      "setName": "Riftbound Worlds Bundle 2025",
+      "tags": ["Teemo"],
+      "artist": "Qifeng Lin",
+      "tcgId": "670598",
+      "imgUrl": "https://tcgplayer-cdn.tcgplayer.com/product/670598_in_1000x1000.jpg",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "862802",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Teemo-Swift-Scout-V1-Rare",
+      "imgHash": "3bc0dee17980"
+    },
+    {
+      "id": "tcg:672088",
+      "printing_id": "a8618f8d-c856-45fd-9e4e-5521a3b2b3ba",
+      "oracle_id": "e1a55d1c-611a-4d77-b313-77749ef70f65",
+      "oracleId": "e1a55d1c-611a-4d77-b313-77749ef70f65",
+      "variant": null,
+      "riftboundId": "rwb-276a-298",
+      "name": "Aspirant's Climb",
+      "cleanName": "Aspirant's Climb",
+      "num": 276,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Battlefield",
+      "supertype": null,
+      "rarity": "Promo",
+      "domains": ["Colorless"],
+      "text": "Increase the points needed to win the game by 1.",
+      "rich": "<p>Increase the points needed to win the game by 1.</p>",
+      "flavour": null,
+      "set": "RWB",
+      "setName": "Riftbound Worlds Bundle 2025",
+      "tags": [],
+      "artist": "JunHuan",
+      "tcgId": "672088",
+      "imgUrl": "https://tcgplayer-cdn.tcgplayer.com/product/672088_in_1000x1000.jpg",
+      "img": null,
+      "orientation": "landscape",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "865382",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins-Promos/Aspirants-Climb",
+      "imgHash": "3200adcdc15f"
+    },
+    {
+      "id": "tcg:678052",
+      "printing_id": "0201304f-2602-4f15-b411-974f93696fb6",
+      "oracle_id": "c1a0f4cf-2cb4-4a54-97f6-d3613378b796",
+      "oracleId": "c1a0f4cf-2cb4-4a54-97f6-d3613378b796",
+      "variant": null,
+      "riftboundId": "pr-202b-298",
+      "name": "Jinx, Rebel",
+      "cleanName": "Jinx, Rebel",
+      "num": 202,
+      "energy": 5,
+      "might": 5,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Promo",
+      "domains": ["Chaos"],
+      "text": "When you discard one or more cards, ready me and give me +1 :rb_might: this turn.",
+      "rich": "<p>When you discard one or more cards, ready me and give me +1 :rb_might: this turn.</p>",
+      "flavour": "\"Rules are made to be broken. Like buildings! Or people!\"",
+      "set": "PR",
+      "setName": "Riftbound Promotional Cards",
+      "tags": ["Jinx", "Zaun"],
+      "artist": "Fortiche Production",
+      "tcgId": "678052",
+      "imgUrl": "https://tcgplayer-cdn.tcgplayer.com/product/678052_in_1000x1000.jpg",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "858991",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Jinx-Rebel-V2-Overnumbered",
+      "imgHash": "5e82a2987a36"
+    },
+    {
+      "id": "tcg:678054",
+      "printing_id": "0b95eee3-3fc9-4e7b-997b-b11f1c0c03ff",
+      "oracle_id": "62a7c1fc-8dc4-40d0-976b-2afab98c3f20",
+      "oracleId": "62a7c1fc-8dc4-40d0-976b-2afab98c3f20",
+      "variant": null,
+      "riftboundId": "pr-246b-298",
+      "name": "Viktor, Leader",
+      "cleanName": "Viktor, Leader",
+      "num": 246,
+      "energy": 4,
+      "might": 4,
+      "power": 1,
+      "type": "Unit",
+      "supertype": "Champion",
+      "rarity": "Promo",
+      "domains": ["Order"],
+      "text": "When another non-Recruit unit you control dies, play a 1 :rb_might: Recruit unit token into your base.",
+      "rich": "<p>When another non-Recruit unit you control dies, play a 1 :rb_might: Recruit unit token into your base.</p>",
+      "flavour": "\"I am more than I ever was.\"",
+      "set": "PR",
+      "setName": "Riftbound Promotional Cards",
+      "tags": ["Viktor", "Zaun"],
+      "artist": "Fortiche Production",
+      "tcgId": "678054",
+      "imgUrl": "https://tcgplayer-cdn.tcgplayer.com/product/678054_in_1000x1000.jpg",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "858990",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Viktor-Leader-V2-Overnumbered",
+      "imgHash": "fed833ef6af7"
+    },
+    {
+      "id": "tcg:680247",
+      "printing_id": "ffada028-a00a-4fd0-8397-66cb573a2fe0",
+      "oracle_id": "ca7c49d5-0303-485f-a0a9-a3c748d57b92",
+      "oracleId": "ca7c49d5-0303-485f-a0a9-a3c748d57b92",
+      "variant": null,
+      "riftboundId": "opp-017-024",
+      "name": "Annie, Dark Child",
+      "cleanName": "Annie, Dark Child",
+      "num": 17,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Legend",
+      "supertype": null,
+      "rarity": "Promo",
+      "domains": ["Fury", "Chaos"],
+      "text": "At the end of your turn, ready 2 runes.",
+      "rich": "<p>At the end of your turn, ready 2 runes.</p>",
+      "flavour": null,
+      "set": "OPP",
+      "setName": "Riftbound Organized Play Promotional Cards",
+      "tags": ["Annie"],
+      "artist": "Six More Vodka",
+      "tcgId": "680247",
+      "imgUrl": "https://tcgplayer-cdn.tcgplayer.com/product/680247_in_1000x1000.jpg",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "874129",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins-Promos/Annie-Dark-Child",
+      "imgHash": "0160a2d9af32"
+    },
+    {
+      "id": "tcg:724656",
+      "printing_id": "7ee0c1d5-2122-45d6-b1e5-44c239f9ae44",
+      "oracle_id": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "oracleId": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "variant": "signature",
+      "riftboundId": "rad-169*-167",
+      "name": "Ziggs, Hexplosives Expert (Signature)",
+      "cleanName": "Ziggs, Hexplosives Expert",
+      "num": 169,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Legend",
+      "supertype": null,
+      "rarity": "Showcase",
+      "domains": ["Fury", "Chaos"],
+      "text": ":rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield.",
+      "rich": "<p>:rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield.</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": ["Yordle", "Ziggs"],
+      "artist": "Kindlejack",
+      "tcgId": "724656",
+      "imgUrl": "https://rifthunt.com/img/cards/rad-169-star.webp",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": true,
+      "over": false,
+      "finishes": ["foil"],
+      "cardmarketId": "917487",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Hexplosives-Expert-V3-Signed-Showcase",
+      "imgHash": "722d8e9d5285"
+    },
+    {
+      "id": "dotgg:RAD-T02",
+      "printing_id": "c2c6a81b-f70a-44bd-b5e0-f651475288fe",
+      "oracle_id": "e5ccf093-d20e-47cf-9d3c-7008c59c3daf",
+      "oracleId": "e5ccf093-d20e-47cf-9d3c-7008c59c3daf",
+      "variant": "base",
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Gear",
+      "supertype": "Token",
+      "domains": ["Colorless"],
+      "text": "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)\n[Deathknell][>] Deal 2 to an enemy unit here and kill all other Bombs you control here.",
+      "rich": "<p>[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)<br />[Deathknell][&gt;] Deal 2 to an enemy unit here and kill all other Bombs you control here.</p>",
+      "flavour": null,
+      "tags": ["Bomb"],
+      "artist": "Kudos Productions",
+      "orientation": "portrait",
+      "riftboundId": "rad-t02",
+      "name": "Bomb",
+      "cleanName": "Bomb",
+      "num": 2,
+      "rarity": "Common",
+      "set": "RAD",
+      "setName": "Radiance",
+      "tcgId": null,
+      "finishes": null,
+      "imgUrl": "https://rifthunt.com/img/cards/rad-t02.webp",
+      "imgBackUrl": null,
+      "img": null,
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "cardmarketId": "917491",
+      "cardmarketUrl": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Bomb",
+      "imgHash": "97f43d101421"
+    },
+    {
+      "id": "dotgg:RAD-T02g",
+      "printing_id": "3951ec8d-1e9e-42f1-988c-9e4897783071",
+      "oracle_id": "595d7639-ce3e-4b3e-bdb2-f30651257f97",
+      "oracleId": "595d7639-ce3e-4b3e-bdb2-f30651257f97",
+      "variant": "base",
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Gear",
+      "supertype": "Token",
+      "domains": ["Colorless"],
+      "text": "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)\n[Deathknell][>] Deal 2 to an enemy unit here and kill all other Bombs you control here.",
+      "rich": "<p>[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)<br />[Deathknell][&gt;] Deal 2 to an enemy unit here and kill all other Bombs you control here.</p>",
+      "flavour": null,
+      "tags": ["Bomb"],
+      "artist": null,
+      "orientation": "portrait",
+      "riftboundId": "rad-t02g",
+      "name": "Bomb // Gold",
+      "cleanName": "Bomb // Gold",
+      "num": 2,
+      "rarity": "Common",
+      "set": "RAD",
+      "setName": "Radiance",
+      "tcgId": null,
+      "finishes": null,
+      "imgUrl": "https://rifthunt.com/img/cards/rad-t02g.webp",
+      "imgBackUrl": "https://rifthunt.com/img/cards/rad-t02g.back.webp",
+      "img": null,
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "cardmarketId": null,
+      "cardmarketUrl": null,
+      "imgHash": "fbac39f31255",
+      "imgBackHash": "f0a4dc2dfda7"
+    },
+    {
+      "id": "dotgg:RAD-T05b",
+      "printing_id": "e1750e1d-afb3-5438-8998-80c0d40cab69",
+      "oracle_id": "91d5b915-f066-5469-8901-45e976d5f378",
+      "oracleId": "91d5b915-f066-5469-8901-45e976d5f378",
+      "variant": "base",
+      "riftboundId": "rad-t05b",
+      "name": "Gold // Buff",
+      "cleanName": "Gold // Buff",
+      "num": 5,
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Gear",
+      "supertype": "Token",
+      "rarity": "Common",
+      "domains": ["Colorless"],
+      "text": "Kill this, :rb_exhaust:: [Reaction] — [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)",
+      "rich": "<p>Kill this, :rb_exhaust:: [Reaction] — [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)</p>",
+      "flavour": null,
+      "set": "RAD",
+      "setName": "Radiance",
+      "tags": [],
+      "artist": null,
+      "tcgId": null,
+      "imgUrl": "https://rifthunt.com/img/cards/rad-t05b.webp",
+      "img": null,
+      "orientation": "portrait",
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "finishes": null,
+      "imgBackUrl": "https://rifthunt.com/img/cards/rad-t05b.back.webp",
+      "cardmarketId": null,
+      "cardmarketUrl": null,
+      "imgHash": "4c6831b4b53e",
+      "imgBackHash": "0a0e66ce5d6f"
+    },
+    {
+      "id": "lgc-056-239",
+      "printing_id": "64dff1c3-cbfa-5911-9853-953acf107244",
+      "oracle_id": "b7b40ebd-b2d3-5751-a10f-8e2955c692ff",
+      "oracleId": "b7b40ebd-b2d3-5751-a10f-8e2955c692ff",
+      "variant": "base",
+      "energy": 4,
+      "might": 3,
+      "power": 1,
+      "type": "Unit",
+      "supertype": null,
+      "rarity": "Rare",
+      "domains": ["Calm"],
+      "text": "When I enter → Return a Chaos (:rb_rune_chaos:) or Order (:rb_rune_order:) card from your trash to your hand.",
+      "rich": "<p>When I enter → Return a Chaos (:rb_rune_chaos:) or Order (:rb_rune_order:) card from your trash to your hand.</p>",
+      "flavour": "A path to darkness or enlightenment.",
+      "tags": ["Ionia"],
+      "artist": null,
+      "orientation": "portrait",
+      "riftboundId": "lgc-056-239",
+      "name": "Backwoods Ascetic",
+      "cleanName": "Backwoods Ascetic",
+      "num": 56,
+      "set": "LGC",
+      "setName": "Legacy",
+      "tcgId": null,
+      "finishes": null,
+      "imgUrl": "https://rifthunt.com/img/cards/lgc-056.webp",
+      "imgBackUrl": null,
+      "img": null,
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "imgHash": "cf9ce8ecc05e"
+    },
+    {
+      "id": "lgc-171-239",
+      "printing_id": "f768bc9f-33b1-55c2-af48-8c13440bded8",
+      "oracle_id": "c81ef4ec-0e7b-5401-b404-a2a863d4d28c",
+      "oracleId": "c81ef4ec-0e7b-5401-b404-a2a863d4d28c",
+      "variant": "base",
+      "energy": 3,
+      "might": 2,
+      "power": null,
+      "type": "Unit",
+      "supertype": null,
+      "rarity": "Common",
+      "domains": ["Order"],
+      "text": "When I enter → Pick one —\n\n• Put a +1 :rb_might: counter on me.\n\n• Create a 1 :rb_might: Ionian unit token here.",
+      "rich": "<p>When I enter → Pick one —</p><p>• Put a +1 :rb_might: counter on me.</p><p>• Create a 1 :rb_might: Ionian unit token here.</p>",
+      "flavour": "The soldier froze, compassion and duty warring in her heart.",
+      "tags": ["Noxus"],
+      "artist": null,
+      "orientation": "portrait",
+      "riftboundId": "lgc-171-239",
+      "name": "Conflicted Conscript",
+      "cleanName": "Conflicted Conscript",
+      "num": 171,
+      "set": "LGC",
+      "setName": "Legacy",
+      "tcgId": null,
+      "finishes": null,
+      "imgUrl": "https://rifthunt.com/img/cards/lgc-171.webp",
+      "imgBackUrl": null,
+      "img": null,
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "imgHash": "c6db90826a4f"
+    },
+    {
+      "id": "lgc-t06",
+      "printing_id": "acb207c5-b201-57c7-a548-d147947f2d60",
+      "oracle_id": "e34149d2-39ba-599c-8535-7987472de49d",
+      "oracleId": "e34149d2-39ba-599c-8535-7987472de49d",
+      "variant": "base",
+      "energy": null,
+      "might": null,
+      "power": null,
+      "type": "Gear",
+      "supertype": "Token",
+      "domains": ["Colorless"],
+      "text": "[Reaction] :rb_exhaust:, Kill this: [Add] :rb_energy_1:. (Abilities that add resources can't be reacted to.)",
+      "rich": "<p>[Reaction] :rb_exhaust:, Kill this: [Add] :rb_energy_1:. (Abilities that add resources can't be reacted to.)</p>",
+      "flavour": null,
+      "tags": ["Scrap"],
+      "artist": null,
+      "orientation": "portrait",
+      "riftboundId": "lgc-t06",
+      "name": "Scrap",
+      "cleanName": "Scrap",
+      "num": 6,
+      "rarity": "Common",
+      "set": "LGC",
+      "setName": "Legacy",
+      "tcgId": null,
+      "finishes": null,
+      "imgUrl": "https://rifthunt.com/img/cards/lgc-t06.webp",
+      "imgBackUrl": null,
+      "img": null,
+      "alt": false,
+      "sig": false,
+      "over": false,
+      "imgHash": "6f7617192ddf"
+    }
+  ],
+  "search": [
+    {
+      "object": "card",
+      "id": "fc2d658d-c429-4da0-8037-e3e9b8421ce4",
+      "printing_id": "fc2d658d-c429-4da0-8037-e3e9b8421ce4",
+      "oracle_id": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "lang": "en",
+      "name": "Jinx, Demolitionist",
+      "oracle_name": "Jinx, Demolitionist",
+      "type": "Unit",
+      "domains": ["fury"],
+      "energy": 3,
+      "power": 1,
+      "might": 4,
+      "keywords": ["accelerate"],
+      "tags": ["jinx", "zaun"],
+      "rules_text": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)\n[Assault 2] (+2 :rb_might: while I'm an attacker.)\nWhen you play me, discard 2.",
+      "flavor_text": "\"I really need a new gun. But don't tell my other guns.\"",
+      "set": "ogn",
+      "set_name": "Origins",
+      "collector_number": "030",
+      "rarity": "rare",
+      "artist": "Kudos Productions",
+      "variant": "base",
+      "riftbound_id": "ogn-030-298",
+      "rifthunt_uri": "/cards/ogn/030/jinx-demolitionist/",
+      "rulings_uri": "/cards/fc2d658d-c429-4da0-8037-e3e9b8421ce4/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ogn/030/jinx-demolitionist.webp?v=a950851d3071",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ogn/030/jinx-demolitionist.webp?v=a950851d3071",
+        "large": "https://images.rifthunt.com/cards/large/front/ogn/030/jinx-demolitionist.webp?v=a950851d3071"
+      },
+      "tcg_id": "652802",
+      "cardmarket_id": "847146",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F652802",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Jinx-Demolitionist-V1-Rare?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.1,
+          "mid": 0.29,
+          "high": 9999,
+          "market": 0.2,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.02,
+          "trend": 0.2
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.22
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "7bbd2e93-3b09-4ceb-880f-755964372781",
+      "printing_id": "7bbd2e93-3b09-4ceb-880f-755964372781",
+      "oracle_id": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "lang": "en",
+      "name": "Jinx, Demolitionist (Alternate Art)",
+      "oracle_name": "Jinx, Demolitionist",
+      "type": "Unit",
+      "domains": ["fury"],
+      "energy": 3,
+      "power": 1,
+      "might": 4,
+      "keywords": ["accelerate"],
+      "tags": ["jinx", "zaun"],
+      "rules_text": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)\n[Assault 2] (+2 :rb_might: while I'm an attacker.)\nWhen you play me, discard 2.",
+      "flavor_text": "\"I really need a new gun. But don't tell my other guns.\"",
+      "set": "ogn",
+      "set_name": "Origins",
+      "collector_number": "030a",
+      "rarity": "showcase",
+      "artist": "League Splash Team",
+      "variant": "alternate",
+      "riftbound_id": "ogn-030a-298",
+      "rifthunt_uri": "/cards/ogn/030a/jinx-demolitionist-alternate-art/",
+      "rulings_uri": "/cards/7bbd2e93-3b09-4ceb-880f-755964372781/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ogn/030a/jinx-demolitionist-alternate-art.webp?v=7018e084dce5",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ogn/030a/jinx-demolitionist-alternate-art.webp?v=7018e084dce5",
+        "large": "https://images.rifthunt.com/cards/large/front/ogn/030a/jinx-demolitionist-alternate-art.webp?v=7018e084dce5"
+      },
+      "tcg_id": "652803",
+      "cardmarket_id": "847147",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F652803",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Jinx-Demolitionist-V2-Rare?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 1.29,
+          "mid": 2.66,
+          "high": 9999,
+          "market": 1.42,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.95,
+          "trend": 5.65
+        },
+        "normal": {
+          "low": 0.95,
+          "trend": 2.64
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "f32c3f01-ffaf-45ac-a4aa-8002ca55ffca",
+      "printing_id": "f32c3f01-ffaf-45ac-a4aa-8002ca55ffca",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "lang": "en",
+      "name": "Recruit (DE)",
+      "oracle_name": "Recruit",
+      "type": "Unit",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": 1,
+      "keywords": [],
+      "tags": ["recruit"],
+      "rules_text": null,
+      "flavor_text": "\"To strike against any of us is to strike against all of us!\"",
+      "set": "ogn",
+      "set_name": "Origins",
+      "collector_number": "271",
+      "rarity": "common",
+      "artist": "Six More Vodka",
+      "variant": null,
+      "riftbound_id": "ogn-271-298",
+      "rifthunt_uri": "/cards/ogn/271/recruit-de/",
+      "rulings_uri": "/cards/f32c3f01-ffaf-45ac-a4aa-8002ca55ffca/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ogn/271/recruit-de.webp?v=547e7cba2458",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ogn/271/recruit-de.webp?v=547e7cba2458",
+        "large": "https://images.rifthunt.com/cards/large/front/ogn/271/recruit-de.webp?v=547e7cba2458"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "847471",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DRecruit%2520(DE)",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Recruit-V1-Common?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": 0.08
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.05
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "7ab2151a-860b-4dec-a110-b6a83e91e4e9",
+      "printing_id": "7ab2151a-860b-4dec-a110-b6a83e91e4e9",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "lang": "en",
+      "name": "Recruit (NX)",
+      "oracle_name": "Recruit",
+      "type": "Unit",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": 1,
+      "keywords": [],
+      "tags": ["recruit"],
+      "rules_text": null,
+      "flavor_text": "\"To strike against any of us is to strike against all of us!\"",
+      "set": "ogn",
+      "set_name": "Origins",
+      "collector_number": "272",
+      "rarity": "common",
+      "artist": "Six More Vodka",
+      "variant": null,
+      "riftbound_id": "ogn-272-298",
+      "rifthunt_uri": "/cards/ogn/272/recruit-nx/",
+      "rulings_uri": "/cards/7ab2151a-860b-4dec-a110-b6a83e91e4e9/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ogn/272/recruit-nx.webp?v=6a54a5072c9f",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ogn/272/recruit-nx.webp?v=6a54a5072c9f",
+        "large": "https://images.rifthunt.com/cards/large/front/ogn/272/recruit-nx.webp?v=6a54a5072c9f"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "847472",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DRecruit%2520(NX)",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Recruit-V2-Common?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": 0.25
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.11
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "aa7c53c0-80f8-4943-8e49-6f7c79fad38b",
+      "printing_id": "aa7c53c0-80f8-4943-8e49-6f7c79fad38b",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "lang": "en",
+      "name": "Recruit (ZN)",
+      "oracle_name": "Recruit",
+      "type": "Unit",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": 1,
+      "keywords": [],
+      "tags": ["recruit"],
+      "rules_text": null,
+      "flavor_text": "\"To strike against any of us is to strike against all of us!\"",
+      "set": "ogn",
+      "set_name": "Origins",
+      "collector_number": "273",
+      "rarity": "common",
+      "artist": "Fortiche Production",
+      "variant": null,
+      "riftbound_id": "ogn-273-298",
+      "rifthunt_uri": "/cards/ogn/273/recruit-zn/",
+      "rulings_uri": "/cards/aa7c53c0-80f8-4943-8e49-6f7c79fad38b/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ogn/273/recruit-zn.webp?v=ef52efac2164",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ogn/273/recruit-zn.webp?v=ef52efac2164",
+        "large": "https://images.rifthunt.com/cards/large/front/ogn/273/recruit-zn.webp?v=ef52efac2164"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "847473",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DRecruit%2520(ZN)",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Recruit-V3-Common?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": 0.25
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.07
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "461eaf01-317d-40f1-a641-939d42c74e00",
+      "printing_id": "461eaf01-317d-40f1-a641-939d42c74e00",
+      "oracle_id": "a9a0d8ca-54f3-4933-b7b2-d6ed1bae3fd4",
+      "lang": "en",
+      "name": "Sprite",
+      "oracle_name": "Sprite",
+      "type": "Unit",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": 3,
+      "keywords": ["temporary"],
+      "tags": ["fae"],
+      "rules_text": "[Temporary] (Kill me at the start of your Beginning Phase, before scoring.)",
+      "flavor_text": "Dreams rarely linger, but the dreamer is still changed.",
+      "set": "ogn",
+      "set_name": "Origins",
+      "collector_number": "274",
+      "rarity": "common",
+      "artist": "Envar Studio",
+      "variant": "base",
+      "riftbound_id": "ogn-274-298",
+      "rifthunt_uri": "/cards/ogn/274/sprite/",
+      "rulings_uri": "/cards/461eaf01-317d-40f1-a641-939d42c74e00/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ogn/274/sprite.webp?v=4d4435ca9a3f",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ogn/274/sprite.webp?v=4d4435ca9a3f",
+        "large": "https://images.rifthunt.com/cards/large/front/ogn/274/sprite.webp?v=4d4435ca9a3f",
+        "back": "https://images.rifthunt.com/cards/large/back/ogn/274/sprite.webp?v=ae85ae4cadc1"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "847474",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DSprite",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Sprite?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": null
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.12
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "3a749614-66f0-4be1-b377-d8d47b3fc3d1",
+      "printing_id": "3a749614-66f0-4be1-b377-d8d47b3fc3d1",
+      "oracle_id": "fd503673-32c7-4200-b7a2-3fd07e33d32c",
+      "lang": "en",
+      "name": "Amateur Demolitionist",
+      "oracle_name": "Amateur Demolitionist",
+      "type": "Unit",
+      "domains": ["fury"],
+      "energy": 2,
+      "power": null,
+      "might": 1,
+      "keywords": ["deploy"],
+      "tags": ["bandle city", "yordle"],
+      "rules_text": "When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)",
+      "flavor_text": "\"What's the worst that can happen-it doesn't blow up?\"",
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "001",
+      "rarity": "common",
+      "artist": "Kudos Productions",
+      "variant": "base",
+      "riftbound_id": "rad-001-167",
+      "rifthunt_uri": "/cards/rad/001/amateur-demolitionist/",
+      "rulings_uri": "/cards/3a749614-66f0-4be1-b377-d8d47b3fc3d1/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/001/amateur-demolitionist.webp?v=7d24363ab440",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/001/amateur-demolitionist.webp?v=7d24363ab440",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/001/amateur-demolitionist.webp?v=7d24363ab440"
+      },
+      "tcg_id": "722276",
+      "cardmarket_id": "917208",
+      "finishes": ["normal", "foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722276",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Amateur-Demolitionist?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.01,
+          "mid": 0.26,
+          "high": 3,
+          "market": 0.18,
+          "direct_low": null
+        },
+        "normal": {
+          "low": 0.01,
+          "mid": 0.15,
+          "high": 3,
+          "market": 0.06,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.02,
+          "trend": 0.11
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.07
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "e4408c55-9d30-41ed-8b3b-945f1893f489",
+      "printing_id": "e4408c55-9d30-41ed-8b3b-945f1893f489",
+      "oracle_id": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "lang": "en",
+      "name": "Fury Rune",
+      "oracle_name": "Fury Rune",
+      "type": "Rune",
+      "domains": ["fury"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": [],
+      "tags": [],
+      "rules_text": null,
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "r01",
+      "rarity": "common",
+      "artist": "Greg Ghielmetti & Leah Chen",
+      "variant": null,
+      "riftbound_id": "rad-r01",
+      "rifthunt_uri": "/cards/rad/r01/fury-rune/",
+      "rulings_uri": "/cards/e4408c55-9d30-41ed-8b3b-945f1893f489/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/r01/fury-rune.webp?v=f89c25e91ec2",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/r01/fury-rune.webp?v=f89c25e91ec2",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/r01/fury-rune.webp?v=f89c25e91ec2"
+      },
+      "tcg_id": "722878",
+      "cardmarket_id": "917446",
+      "finishes": ["normal", "foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722878",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Fury-Rune-V1-Common?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 1.74,
+          "mid": 1.74,
+          "high": 1.74,
+          "market": 1.24,
+          "direct_low": null
+        },
+        "normal": {
+          "low": 0.01,
+          "mid": 0.15,
+          "high": 3,
+          "market": 0.05,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": null
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.04
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "0f69b05d-21ff-4bf9-b38f-3942aa060635",
+      "printing_id": "0f69b05d-21ff-4bf9-b38f-3942aa060635",
+      "oracle_id": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "lang": "en",
+      "name": "Fury Rune (Alternate Art)",
+      "oracle_name": "Fury Rune",
+      "type": "Rune",
+      "domains": ["fury"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": [],
+      "tags": [],
+      "rules_text": null,
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "r01a",
+      "rarity": "showcase",
+      "artist": "Yeon Art Studio",
+      "variant": "alternate",
+      "riftbound_id": "rad-r01a",
+      "rifthunt_uri": "/cards/rad/r01a/fury-rune-alternate-art/",
+      "rulings_uri": "/cards/0f69b05d-21ff-4bf9-b38f-3942aa060635/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/r01a/fury-rune-alternate-art.webp?v=e9dc22612fba",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/r01a/fury-rune-alternate-art.webp?v=e9dc22612fba",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/r01a/fury-rune-alternate-art.webp?v=e9dc22612fba"
+      },
+      "tcg_id": "722877",
+      "cardmarket_id": "917447",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722877",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Fury-Rune-V2-Showcase?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 1.9,
+          "mid": 3.46,
+          "high": 15.99,
+          "market": 2.14,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 1.35,
+          "trend": 2.11
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "4f3ed481-a419-42bb-8470-5d2b259c2dc1",
+      "printing_id": "4f3ed481-a419-42bb-8470-5d2b259c2dc1",
+      "oracle_id": "a26ec3fb-e11a-4b69-adc1-fe51ad30dfa8",
+      "lang": "en",
+      "name": "Forbidden Technique",
+      "oracle_name": "Forbidden Technique",
+      "type": "Spell",
+      "domains": ["fury"],
+      "energy": 2,
+      "power": null,
+      "might": null,
+      "keywords": [],
+      "tags": [],
+      "rules_text": "Ready a unit.\nWhen you play a card with Energy cost :rb_energy_7: or more, you may play this from your trash for :rb_energy_1::rb_rune_fury::rb_rune_fury:. Banish this.",
+      "flavor_text": "\"Punish restraint.\" \n—Zed",
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "010",
+      "rarity": "uncommon",
+      "artist": "Kudos Productions",
+      "variant": "base",
+      "riftbound_id": "rad-010-167",
+      "rifthunt_uri": "/cards/rad/010/forbidden-technique/",
+      "rulings_uri": "/cards/4f3ed481-a419-42bb-8470-5d2b259c2dc1/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/010/forbidden-technique.webp?v=0d4949f8df3d",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/010/forbidden-technique.webp?v=0d4949f8df3d",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/010/forbidden-technique.webp?v=0d4949f8df3d"
+      },
+      "tcg_id": "723418",
+      "cardmarket_id": "917408",
+      "finishes": ["normal", "foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F723418",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Forbidden-Technique?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.01,
+          "mid": 0.33,
+          "high": 1.5,
+          "market": 0.32,
+          "direct_low": null
+        },
+        "normal": {
+          "low": 0.02,
+          "mid": 0.19,
+          "high": 4,
+          "market": 0.08,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.02,
+          "trend": 0.2
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.14
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "227030ab-be09-47cb-8d18-2774874edc2c",
+      "printing_id": "227030ab-be09-47cb-8d18-2774874edc2c",
+      "oracle_id": "b11fe5c3-1d8d-492a-b2d4-659ed79cf00c",
+      "lang": "en",
+      "name": "Ziggs, Short-Fused",
+      "oracle_name": "Ziggs, Short-Fused",
+      "type": "Unit",
+      "domains": ["fury"],
+      "energy": 5,
+      "power": 1,
+      "might": 5,
+      "keywords": ["deploy"],
+      "tags": ["yordle", "zaun", "ziggs"],
+      "rules_text": "When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)\nAbilities of friendly gear deal 1 Bonus Damage.",
+      "flavor_text": "\"Anyone got a...match?\"",
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "023",
+      "rarity": "epic",
+      "artist": "Pixelverse",
+      "variant": "base",
+      "riftbound_id": "rad-023-167",
+      "rifthunt_uri": "/cards/rad/023/ziggs-short-fused/",
+      "rulings_uri": "/cards/227030ab-be09-47cb-8d18-2774874edc2c/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/023/ziggs-short-fused.webp?v=633b8e6eac19",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/023/ziggs-short-fused.webp?v=633b8e6eac19",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/023/ziggs-short-fused.webp?v=633b8e6eac19"
+      },
+      "tcg_id": "722346",
+      "cardmarket_id": "917229",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722346",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Short-Fused-V1-Epic?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.05,
+          "mid": 0.7,
+          "high": 50,
+          "market": 0.56,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.18,
+          "trend": 0.86
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "73e85b62-1003-4988-b135-ea613bdf829b",
+      "printing_id": "73e85b62-1003-4988-b135-ea613bdf829b",
+      "oracle_id": "b11fe5c3-1d8d-492a-b2d4-659ed79cf00c",
+      "lang": "en",
+      "name": "Ziggs, Short-Fused (Alternate Art)",
+      "oracle_name": "Ziggs, Short-Fused",
+      "type": "Unit",
+      "domains": ["fury"],
+      "energy": 5,
+      "power": 1,
+      "might": 5,
+      "keywords": ["deploy"],
+      "tags": ["yordle", "zaun", "ziggs"],
+      "rules_text": "When you play me, play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)\nAbilities of friendly gear deal 1 Bonus Damage.",
+      "flavor_text": "\"Anyone got a...match?\"",
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "023a",
+      "rarity": "showcase",
+      "artist": "Ziyan Lin",
+      "variant": "alternate",
+      "riftbound_id": "rad-023a-167",
+      "rifthunt_uri": "/cards/rad/023a/ziggs-short-fused-alternate-art/",
+      "rulings_uri": "/cards/73e85b62-1003-4988-b135-ea613bdf829b/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/023a/ziggs-short-fused-alternate-art.webp?v=793ae36acd90",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/023a/ziggs-short-fused-alternate-art.webp?v=793ae36acd90",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/023a/ziggs-short-fused-alternate-art.webp?v=793ae36acd90"
+      },
+      "tcg_id": "722347",
+      "cardmarket_id": "917230",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722347",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Short-Fused-V2-Showcase?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 1,
+          "mid": 2.96,
+          "high": 59,
+          "market": 1.81,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 1.3,
+          "trend": 2.16
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "df123a8d-2b66-4957-9501-5d4ec3415d4d",
+      "printing_id": "df123a8d-2b66-4957-9501-5d4ec3415d4d",
+      "oracle_id": "a14c1d50-c42e-4034-b806-f921e0ef2b2b",
+      "lang": "en",
+      "name": "Protector's Shield",
+      "oracle_name": "Protector's Shield",
+      "type": "Gear",
+      "domains": ["order"],
+      "energy": 2,
+      "power": 1,
+      "might": null,
+      "keywords": ["quick-draw", "reaction", "equip", "tank"],
+      "tags": ["equipment"],
+      "rules_text": "[Quick-Draw] (This has [Reaction]. When you play it, attach it to a unit you control.)\n[Equip] :rb_energy_1: (:rb_energy_1:: Attach this to a unit you control.)\n\n[Tank] (I must be assigned combat damage first.)",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "123",
+      "rarity": "common",
+      "artist": "Six More Vodka",
+      "variant": "base",
+      "riftbound_id": "rad-123-167",
+      "rifthunt_uri": "/cards/rad/123/protectors-shield/",
+      "rulings_uri": "/cards/df123a8d-2b66-4957-9501-5d4ec3415d4d/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/123/protectors-shield.webp?v=4b59ef5825aa",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/123/protectors-shield.webp?v=4b59ef5825aa",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/123/protectors-shield.webp?v=4b59ef5825aa"
+      },
+      "tcg_id": "723425",
+      "cardmarket_id": "917438",
+      "finishes": ["normal", "foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F723425",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Protectors-Shield?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.03,
+          "mid": 0.25,
+          "high": 1.52,
+          "market": 0.23,
+          "direct_low": null
+        },
+        "normal": {
+          "low": 0.01,
+          "mid": 0.15,
+          "high": 3,
+          "market": 0.05,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.02,
+          "trend": 0.13
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.03
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "80fe672b-6feb-4419-8dcd-bf924c662587",
+      "printing_id": "80fe672b-6feb-4419-8dcd-bf924c662587",
+      "oracle_id": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "lang": "en",
+      "name": "Ziggs, Hexplosives Expert",
+      "oracle_name": "Ziggs, Hexplosives Expert",
+      "type": "Legend",
+      "domains": ["fury", "chaos"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["deploy"],
+      "tags": ["yordle", "ziggs"],
+      "rules_text": ":rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "141",
+      "rarity": "rare",
+      "artist": "Envar Studio",
+      "variant": "base",
+      "riftbound_id": "rad-141-167",
+      "rifthunt_uri": "/cards/rad/141/ziggs-hexplosives-expert/",
+      "rulings_uri": "/cards/80fe672b-6feb-4419-8dcd-bf924c662587/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/141/ziggs-hexplosives-expert.webp?v=2a611f314a8d",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/141/ziggs-hexplosives-expert.webp?v=2a611f314a8d",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/141/ziggs-hexplosives-expert.webp?v=2a611f314a8d"
+      },
+      "tcg_id": "722344",
+      "cardmarket_id": "917343",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722344",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Hexplosives-Expert-V1-Rare?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.01,
+          "mid": 0.2,
+          "high": 10,
+          "market": 0.12,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.02,
+          "trend": 0.18
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "4e8016f3-7f63-47b3-9311-be9a6746cd20",
+      "printing_id": "4e8016f3-7f63-47b3-9311-be9a6746cd20",
+      "oracle_id": "4606507a-d0cc-4ab1-8a57-5e2ad16537aa",
+      "lang": "en",
+      "name": "Hexplosive Minefield",
+      "oracle_name": "Hexplosive Minefield",
+      "type": "Spell",
+      "domains": ["fury", "chaos"],
+      "energy": 2,
+      "power": 1,
+      "might": null,
+      "keywords": ["action"],
+      "tags": ["ziggs"],
+      "rules_text": "[Action] (Play on your turn or in showdowns.)\nKill any number of friendly Bomb tokens. At end of turn, play that many Bomb tokens to a single battlefield.",
+      "flavor_text": "\"Fire in the hole!\" -Ziggs",
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "142",
+      "rarity": "epic",
+      "artist": "Luscinia Studio",
+      "variant": "base",
+      "riftbound_id": "rad-142-167",
+      "rifthunt_uri": "/cards/rad/142/hexplosive-minefield/",
+      "rulings_uri": "/cards/4e8016f3-7f63-47b3-9311-be9a6746cd20/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/142/hexplosive-minefield.webp?v=43771dee2e18",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/142/hexplosive-minefield.webp?v=43771dee2e18",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/142/hexplosive-minefield.webp?v=43771dee2e18"
+      },
+      "tcg_id": "722300",
+      "cardmarket_id": "917344",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722300",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Hexplosive-Minefield?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.2,
+          "mid": 2.28,
+          "high": 9999,
+          "market": 1.12,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.9,
+          "trend": 2.03
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "6e497a3a-ec67-4efd-8a2b-3dbc5c05cefd",
+      "printing_id": "6e497a3a-ec67-4efd-8a2b-3dbc5c05cefd",
+      "oracle_id": "553941ee-7087-4647-bdff-f015141f3f92",
+      "lang": "en",
+      "name": "Blade of the Exile",
+      "oracle_name": "Blade of the Exile",
+      "type": "Gear",
+      "domains": ["calm", "chaos"],
+      "energy": 3,
+      "power": 1,
+      "might": null,
+      "keywords": ["equip", "ganking"],
+      "tags": ["equipment", "riven"],
+      "rules_text": "[Equip] — :rb_rune_rainbow: or exhaust a friendly unit. (Pay the cost: Attach this to a unit you control.)\n\n[Ganking] (I can move from battlefield to battlefield.)",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "150",
+      "rarity": "epic",
+      "artist": "Polar Engine Studio",
+      "variant": "base",
+      "riftbound_id": "rad-150-167",
+      "rifthunt_uri": "/cards/rad/150/blade-of-the-exile/",
+      "rulings_uri": "/cards/6e497a3a-ec67-4efd-8a2b-3dbc5c05cefd/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/150/blade-of-the-exile.webp?v=2da06b97e7d5",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/150/blade-of-the-exile.webp?v=2da06b97e7d5",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/150/blade-of-the-exile.webp?v=2da06b97e7d5"
+      },
+      "tcg_id": "722279",
+      "cardmarket_id": "917351",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722279",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Blade-of-the-Exile?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 4.99,
+          "mid": 13.75,
+          "high": 80,
+          "market": 6.81,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 7,
+          "trend": 9.02
+        },
+        "normal": {
+          "low": 7,
+          "trend": 39.9
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "95029c62-5422-4f88-8bb8-06275c782520",
+      "printing_id": "95029c62-5422-4f88-8bb8-06275c782520",
+      "oracle_id": "e5be7fea-56d6-4e8c-a38d-cb4f5202df88",
+      "lang": "en",
+      "name": "Neeko, Blending In",
+      "oracle_name": "Neeko, Blending In",
+      "type": "Unit",
+      "domains": ["colorless"],
+      "energy": 6,
+      "power": 1,
+      "might": 4,
+      "keywords": [],
+      "tags": ["ixtal", "neeko"],
+      "rules_text": "(Neutral cards can go in decks of any Domain.)\nIf Neeko is in your deck, choose 3 different legends in addition to your starting legend. (Different means none match names.)\nWhen you play me, choose one of those legends and add it to your Legend Zone while I'm on the board.",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "167",
+      "rarity": "epic",
+      "artist": "Luscinia Studio",
+      "variant": "base",
+      "riftbound_id": "rad-167-167",
+      "rifthunt_uri": "/cards/rad/167/neeko-blending-in/",
+      "rulings_uri": "/cards/95029c62-5422-4f88-8bb8-06275c782520/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/167/neeko-blending-in.webp?v=45313e1bd27a",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/167/neeko-blending-in.webp?v=45313e1bd27a",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/167/neeko-blending-in.webp?v=45313e1bd27a"
+      },
+      "tcg_id": "722321",
+      "cardmarket_id": "917368",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722321",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Neeko-Blending-In?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 2.99,
+          "mid": 5,
+          "high": 50,
+          "market": 3.65,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 3.5,
+          "trend": 4.9
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "2fcb3388-3c57-4f53-86f7-a7ea5e4eaab7",
+      "printing_id": "2fcb3388-3c57-4f53-86f7-a7ea5e4eaab7",
+      "oracle_id": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "lang": "en",
+      "name": "Ziggs, Hexplosives Expert (Overnumbered)",
+      "oracle_name": "Ziggs, Hexplosives Expert",
+      "type": "Legend",
+      "domains": ["fury", "chaos"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["deploy"],
+      "tags": ["yordle", "ziggs"],
+      "rules_text": ":rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "169",
+      "rarity": "showcase",
+      "artist": "Kindlejack",
+      "variant": "overnumbered",
+      "riftbound_id": "rad-169-167",
+      "rifthunt_uri": "/cards/rad/169/ziggs-hexplosives-expert-overnumbered/",
+      "rulings_uri": "/cards/2fcb3388-3c57-4f53-86f7-a7ea5e4eaab7/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/169/ziggs-hexplosives-expert-overnumbered.webp?v=fb26bd707c5c",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/169/ziggs-hexplosives-expert-overnumbered.webp?v=fb26bd707c5c",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/169/ziggs-hexplosives-expert-overnumbered.webp?v=fb26bd707c5c"
+      },
+      "tcg_id": "722345",
+      "cardmarket_id": "917370",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F722345",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Hexplosives-Expert-V2-Showcase?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 69.36,
+          "mid": 82.24,
+          "high": 200,
+          "market": 75.19,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 45,
+          "trend": 56.31
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "75d07187-8415-411e-9d5e-2c401849bce1",
+      "printing_id": "75d07187-8415-411e-9d5e-2c401849bce1",
+      "oracle_id": "6017ad67-b413-4553-a9c8-3595293eb10c",
+      "lang": "en",
+      "name": "Gold",
+      "oracle_name": "Gold",
+      "type": "Gear",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["reaction", "add"],
+      "tags": [],
+      "rules_text": "Kill this, :rb_exhaust:: [Reaction] — [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)",
+      "flavor_text": null,
+      "set": "sfd",
+      "set_name": "Spiritforged",
+      "collector_number": "t03",
+      "rarity": "common",
+      "artist": "Kudos Productions",
+      "variant": "base",
+      "riftbound_id": "sfd-t03",
+      "rifthunt_uri": "/cards/sfd/t03/gold/",
+      "rulings_uri": "/cards/75d07187-8415-411e-9d5e-2c401849bce1/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/sfd/t03/gold.webp?v=2d012980c52b",
+        "normal": "https://images.rifthunt.com/cards/normal/front/sfd/t03/gold.webp?v=2d012980c52b",
+        "large": "https://images.rifthunt.com/cards/large/front/sfd/t03/gold.webp?v=2d012980c52b",
+        "back": "https://images.rifthunt.com/cards/large/back/sfd/t03/gold.webp?v=ae85ae4cadc1"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "867001",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DGold",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Spiritforged/Gold?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": null
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.09
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "3c632cd2-54a7-4891-b21e-c5cfa7e24a37",
+      "printing_id": "3c632cd2-54a7-4891-b21e-c5cfa7e24a37",
+      "oracle_id": "429d9bea-e1c4-4c2c-af13-482abfc306ea",
+      "lang": "en",
+      "name": "The Zero Drive",
+      "oracle_name": "The Zero Drive",
+      "type": "Gear",
+      "domains": ["mind"],
+      "energy": 3,
+      "power": null,
+      "might": null,
+      "keywords": ["equip", "deathknell"],
+      "tags": ["equipment"],
+      "rules_text": "[Equip] :rb_energy_1::rb_rune_mind: (:rb_energy_1::rb_rune_mind:: Attach this to a unit you control.)\n:rb_energy_3::rb_rune_mind:, Banish this: Play all units banished with this, ignoring their costs. (Use only if unattached.)\n\n[Deathknell] — Banish me. (When I die, get the effect.)",
+      "flavor_text": null,
+      "set": "sfd",
+      "set_name": "Spiritforged",
+      "collector_number": "090",
+      "rarity": "epic",
+      "artist": "Envar Studio",
+      "variant": "base",
+      "riftbound_id": "sfd-090-221",
+      "rifthunt_uri": "/cards/sfd/090/the-zero-drive/",
+      "rulings_uri": "/cards/3c632cd2-54a7-4891-b21e-c5cfa7e24a37/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/sfd/090/the-zero-drive.webp?v=9db3bd2ff956",
+        "normal": "https://images.rifthunt.com/cards/normal/front/sfd/090/the-zero-drive.webp?v=9db3bd2ff956",
+        "large": "https://images.rifthunt.com/cards/large/front/sfd/090/the-zero-drive.webp?v=9db3bd2ff956"
+      },
+      "tcg_id": "666592",
+      "cardmarket_id": "866825",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F666592",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Spiritforged/The-Zero-Drive?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 0.2,
+          "mid": 2,
+          "high": 24.95,
+          "market": 1.4,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 0.9,
+          "trend": 2.19
+        },
+        "normal": {
+          "low": 0.9,
+          "trend": 3.17
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "b3d58529-f404-406b-9a3b-3f4d433621af",
+      "printing_id": "b3d58529-f404-406b-9a3b-3f4d433621af",
+      "oracle_id": "6017ad67-b413-4553-a9c8-3595293eb10c",
+      "lang": "en",
+      "name": "Gold",
+      "oracle_name": "Gold",
+      "type": "Gear",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["reaction", "add"],
+      "tags": [],
+      "rules_text": "Kill this, :rb_exhaust:: [Reaction] — [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)",
+      "flavor_text": null,
+      "set": "unl",
+      "set_name": "Unleashed",
+      "collector_number": "t05",
+      "rarity": "common",
+      "artist": "Kudos Productions",
+      "variant": null,
+      "riftbound_id": "unl-t05",
+      "rifthunt_uri": "/cards/unl/t05/gold/",
+      "rulings_uri": "/cards/b3d58529-f404-406b-9a3b-3f4d433621af/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/unl/t05/gold.webp?v=503df3172305",
+        "normal": "https://images.rifthunt.com/cards/normal/front/unl/t05/gold.webp?v=503df3172305",
+        "large": "https://images.rifthunt.com/cards/large/front/unl/t05/gold.webp?v=503df3172305",
+        "back": "https://images.rifthunt.com/cards/large/back/unl/t05/gold.webp?v=d0828dab7b03"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "886236",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DGold",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Unleashed/Gold?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": null
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.05
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "d5f509ea-fb1a-4f8c-bd6e-da8941944771",
+      "printing_id": "d5f509ea-fb1a-4f8c-bd6e-da8941944771",
+      "oracle_id": "a9a0d8ca-54f3-4933-b7b2-d6ed1bae3fd4",
+      "lang": "en",
+      "name": "Sprite",
+      "oracle_name": "Sprite",
+      "type": "Unit",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": 3,
+      "keywords": ["temporary"],
+      "tags": ["fae"],
+      "rules_text": "[Temporary] (Kill me at the start of your Beginning Phase, before scoring.)",
+      "flavor_text": "Dreams rarely linger, but the dreamer is still changed.",
+      "set": "unl",
+      "set_name": "Unleashed",
+      "collector_number": "t07",
+      "rarity": "common",
+      "artist": "Envar Studio",
+      "variant": null,
+      "riftbound_id": "unl-t07",
+      "rifthunt_uri": "/cards/unl/t07/sprite/",
+      "rulings_uri": "/cards/d5f509ea-fb1a-4f8c-bd6e-da8941944771/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/unl/t07/sprite.webp?v=fdf0eabcef08",
+        "normal": "https://images.rifthunt.com/cards/normal/front/unl/t07/sprite.webp?v=fdf0eabcef08",
+        "large": "https://images.rifthunt.com/cards/large/front/unl/t07/sprite.webp?v=fdf0eabcef08"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "886237",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DSprite",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Sprite&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": null
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.09
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "b7e1dcf3-e82e-43ea-9e55-83c9231fe690",
+      "printing_id": "b7e1dcf3-e82e-43ea-9e55-83c9231fe690",
+      "oracle_id": "86b56235-5e9f-4199-a69b-32be2a5c8c3f",
+      "lang": "en",
+      "name": "Recruit",
+      "oracle_name": "Recruit",
+      "type": "Unit",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": 1,
+      "keywords": [],
+      "tags": ["recruit"],
+      "rules_text": null,
+      "flavor_text": "\"To strike against any of us is to strike against all of us!\"",
+      "set": "ven",
+      "set_name": "Vendetta",
+      "collector_number": "t04",
+      "rarity": "common",
+      "artist": "Six More Vodka",
+      "variant": "base",
+      "riftbound_id": "ven-t04",
+      "rifthunt_uri": "/cards/ven/t04/recruit/",
+      "rulings_uri": "/cards/b7e1dcf3-e82e-43ea-9e55-83c9231fe690/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ven/t04/recruit.webp?v=2be6711c2ec3",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ven/t04/recruit.webp?v=2be6711c2ec3",
+        "large": "https://images.rifthunt.com/cards/large/front/ven/t04/recruit.webp?v=2be6711c2ec3"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "898151",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DRecruit",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Recruit&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": null
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.05
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "e317aa33-c9db-4741-8c8d-745e1d7a8591",
+      "printing_id": "e317aa33-c9db-4741-8c8d-745e1d7a8591",
+      "oracle_id": "3c9f75ec-5bb4-4a1d-9280-342e08ac6e78",
+      "lang": "en",
+      "name": "Jinx, Demolitionist (Overnumbered)",
+      "oracle_name": "Jinx, Demolitionist",
+      "type": "Unit",
+      "domains": ["fury"],
+      "energy": 3,
+      "power": 1,
+      "might": 4,
+      "keywords": ["accelerate"],
+      "tags": ["jinx", "zaun"],
+      "rules_text": "[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)\n[Assault 2] (+2 :rb_might: while I'm an attacker.)\nWhen you play me, discard 2.",
+      "flavor_text": "\"I really need a new gun. But don't tell my other guns.\"",
+      "set": "ven",
+      "set_name": "Vendetta",
+      "collector_number": "168",
+      "rarity": "showcase",
+      "artist": "Grafit Studio",
+      "variant": "overnumbered",
+      "riftbound_id": "ven-168-166",
+      "rifthunt_uri": "/cards/ven/168/jinx-demolitionist-overnumbered/",
+      "rulings_uri": "/cards/e317aa33-c9db-4741-8c8d-745e1d7a8591/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ven/168/jinx-demolitionist-overnumbered.webp?v=1613f29cb598",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ven/168/jinx-demolitionist-overnumbered.webp?v=1613f29cb598",
+        "large": "https://images.rifthunt.com/cards/large/front/ven/168/jinx-demolitionist-overnumbered.webp?v=1613f29cb598"
+      },
+      "tcg_id": "706047",
+      "cardmarket_id": "898122",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F706047",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Vendetta/Jinx-Demolitionist?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 59.92,
+          "mid": 79,
+          "high": 499.99,
+          "market": 59.46,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 74.97,
+          "trend": 85.77
+        },
+        "normal": {
+          "low": 74.97,
+          "trend": 148.99
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "72364352-ac17-4e93-a3ae-cfb34e293646",
+      "printing_id": "72364352-ac17-4e93-a3ae-cfb34e293646",
+      "oracle_id": "6c57a1de-bdfc-46de-aaa0-0e7cc121537a",
+      "lang": "en",
+      "name": "Fury Rune",
+      "oracle_name": "Fury Rune",
+      "type": "Rune",
+      "domains": ["fury"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": [],
+      "tags": [],
+      "rules_text": null,
+      "flavor_text": null,
+      "set": "ogn",
+      "set_name": "Origins",
+      "collector_number": "007b",
+      "rarity": "promo",
+      "artist": null,
+      "variant": null,
+      "riftbound_id": "ogn-007b-298",
+      "rifthunt_uri": "/cards/ogn/007b/fury-rune/",
+      "rulings_uri": "/cards/72364352-ac17-4e93-a3ae-cfb34e293646/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/ogn/007b/fury-rune.webp?v=0fbcf16b55ef",
+        "normal": "https://images.rifthunt.com/cards/normal/front/ogn/007b/fury-rune.webp?v=0fbcf16b55ef",
+        "large": "https://images.rifthunt.com/cards/large/front/ogn/007b/fury-rune.webp?v=0fbcf16b55ef"
+      },
+      "tcg_id": "662900",
+      "cardmarket_id": "856120",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F662900",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Fury-Rune-V2-Overnumbered?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 2,
+          "mid": 3.49,
+          "high": 19.99,
+          "market": 2.9,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 1.99,
+          "trend": 2.57
+        },
+        "normal": {
+          "low": 1.99,
+          "trend": 2.96
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "dfc7829c-2047-4e2e-bdaa-80b77b34afb0",
+      "printing_id": "dfc7829c-2047-4e2e-bdaa-80b77b34afb0",
+      "oracle_id": "ca7c49d5-0303-485f-a0a9-a3c748d57b92",
+      "lang": "en",
+      "name": "Annie, Dark Child (Metal)",
+      "oracle_name": "Annie, Dark Child",
+      "type": "Legend",
+      "domains": ["fury", "chaos"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": [],
+      "tags": ["annie"],
+      "rules_text": "At the end of your turn, ready 2 runes.",
+      "flavor_text": null,
+      "set": "opp",
+      "set_name": "Riftbound Organized Play Promotional Cards",
+      "collector_number": "017",
+      "rarity": "promo",
+      "artist": "Six More Vodka",
+      "variant": null,
+      "riftbound_id": "opp-017-024",
+      "rifthunt_uri": "/cards/opp/017/annie-dark-child-metal/",
+      "rulings_uri": "/cards/dfc7829c-2047-4e2e-bdaa-80b77b34afb0/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/opp/017/annie-dark-child-metal.webp?v=d3ba0e04a671",
+        "normal": "https://images.rifthunt.com/cards/normal/front/opp/017/annie-dark-child-metal.webp?v=d3ba0e04a671",
+        "large": "https://images.rifthunt.com/cards/large/front/opp/017/annie-dark-child-metal.webp?v=d3ba0e04a671"
+      },
+      "tcg_id": "669265",
+      "cardmarket_id": null,
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F669265",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Annie%2C+Dark+Child+%28Metal%29&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": 2999.98,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": null
+    },
+    {
+      "object": "card",
+      "id": "98fb146f-5b7b-42d5-818e-314e0072b61b",
+      "printing_id": "98fb146f-5b7b-42d5-818e-314e0072b61b",
+      "oracle_id": "033ef6ca-c37e-433f-b53f-3a86c3172586",
+      "lang": "en",
+      "name": "Teemo, Swift Scout",
+      "oracle_name": "Teemo, Swift Scout",
+      "type": "Legend",
+      "domains": ["mind", "chaos"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["hidden"],
+      "tags": ["teemo"],
+      "rules_text": "You may pay :rb_energy_1: to hide a card with [Hidden] instead of :rb_rune_rainbow:.\n:rb_energy_1:, :rb_exhaust:: Put a Teemo unit you own into your hand from your Champion Zone or the board.",
+      "flavor_text": null,
+      "set": "rwb",
+      "set_name": "Riftbound Worlds Bundle 2025",
+      "collector_number": "263a",
+      "rarity": "promo",
+      "artist": "Qifeng Lin",
+      "variant": null,
+      "riftbound_id": "rwb-263a-298",
+      "rifthunt_uri": "/cards/rwb/263a/teemo-swift-scout/",
+      "rulings_uri": "/cards/98fb146f-5b7b-42d5-818e-314e0072b61b/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rwb/263a/teemo-swift-scout.webp?v=3bc0dee17980",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rwb/263a/teemo-swift-scout.webp?v=3bc0dee17980",
+        "large": "https://images.rifthunt.com/cards/large/front/rwb/263a/teemo-swift-scout.webp?v=3bc0dee17980"
+      },
+      "tcg_id": "670598",
+      "cardmarket_id": "862802",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F670598",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Teemo-Swift-Scout-V1-Rare?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 339.88,
+          "mid": 449.9,
+          "high": 1350,
+          "market": 630.94,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 189,
+          "trend": 293.03
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "a8618f8d-c856-45fd-9e4e-5521a3b2b3ba",
+      "printing_id": "a8618f8d-c856-45fd-9e4e-5521a3b2b3ba",
+      "oracle_id": "e1a55d1c-611a-4d77-b313-77749ef70f65",
+      "lang": "en",
+      "name": "Aspirant's Climb",
+      "oracle_name": "Aspirant's Climb",
+      "type": "Battlefield",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": [],
+      "tags": [],
+      "rules_text": "Increase the points needed to win the game by 1.",
+      "flavor_text": null,
+      "set": "rwb",
+      "set_name": "Riftbound Worlds Bundle 2025",
+      "collector_number": "276a",
+      "rarity": "promo",
+      "artist": "JunHuan",
+      "variant": null,
+      "riftbound_id": "rwb-276a-298",
+      "rifthunt_uri": "/cards/rwb/276a/aspirants-climb/",
+      "rulings_uri": "/cards/a8618f8d-c856-45fd-9e4e-5521a3b2b3ba/rulings",
+      "legalities": {
+        "standard": {
+          "status": "banned",
+          "banned_from": "2026-07-24"
+        },
+        "2v2": {
+          "status": "banned",
+          "banned_from": "2026-07-24"
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rwb/276a/aspirants-climb.webp?v=3200adcdc15f",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rwb/276a/aspirants-climb.webp?v=3200adcdc15f",
+        "large": "https://images.rifthunt.com/cards/large/front/rwb/276a/aspirants-climb.webp?v=3200adcdc15f"
+      },
+      "tcg_id": "672088",
+      "cardmarket_id": "865382",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F672088",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins-Promos/Aspirants-Climb?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 23.29,
+          "mid": 33.42,
+          "high": 105,
+          "market": 33.75,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 22.5,
+          "trend": 30.04
+        },
+        "normal": {
+          "low": 22.5,
+          "trend": 23.99
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "0201304f-2602-4f15-b411-974f93696fb6",
+      "printing_id": "0201304f-2602-4f15-b411-974f93696fb6",
+      "oracle_id": "c1a0f4cf-2cb4-4a54-97f6-d3613378b796",
+      "lang": "en",
+      "name": "Jinx, Rebel",
+      "oracle_name": "Jinx, Rebel",
+      "type": "Unit",
+      "domains": ["chaos"],
+      "energy": 5,
+      "power": 1,
+      "might": 5,
+      "keywords": [],
+      "tags": ["jinx", "zaun"],
+      "rules_text": "When you discard one or more cards, ready me and give me +1 :rb_might: this turn.",
+      "flavor_text": "\"Rules are made to be broken. Like buildings! Or people!\"",
+      "set": "pr",
+      "set_name": "Riftbound Promotional Cards",
+      "collector_number": "202b",
+      "rarity": "promo",
+      "artist": "Fortiche Production",
+      "variant": null,
+      "riftbound_id": "pr-202b-298",
+      "rifthunt_uri": "/cards/pr/202b/jinx-rebel/",
+      "rulings_uri": "/cards/0201304f-2602-4f15-b411-974f93696fb6/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/pr/202b/jinx-rebel.webp?v=5e82a2987a36",
+        "normal": "https://images.rifthunt.com/cards/normal/front/pr/202b/jinx-rebel.webp?v=5e82a2987a36",
+        "large": "https://images.rifthunt.com/cards/large/front/pr/202b/jinx-rebel.webp?v=5e82a2987a36"
+      },
+      "tcg_id": "678052",
+      "cardmarket_id": "858991",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F678052",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Jinx-Rebel-V2-Overnumbered?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 131.97,
+          "mid": 182.31,
+          "high": 899.99,
+          "market": 179.07,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 155,
+          "trend": 216.19
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "0b95eee3-3fc9-4e7b-997b-b11f1c0c03ff",
+      "printing_id": "0b95eee3-3fc9-4e7b-997b-b11f1c0c03ff",
+      "oracle_id": "62a7c1fc-8dc4-40d0-976b-2afab98c3f20",
+      "lang": "en",
+      "name": "Viktor, Leader",
+      "oracle_name": "Viktor, Leader",
+      "type": "Unit",
+      "domains": ["order"],
+      "energy": 4,
+      "power": 1,
+      "might": 4,
+      "keywords": [],
+      "tags": ["viktor", "zaun"],
+      "rules_text": "When another non-Recruit unit you control dies, play a 1 :rb_might: Recruit unit token into your base.",
+      "flavor_text": "\"I am the first of many.\"",
+      "set": "pr",
+      "set_name": "Riftbound Promotional Cards",
+      "collector_number": "246b",
+      "rarity": "promo",
+      "artist": "Fortiche Production",
+      "variant": null,
+      "riftbound_id": "pr-246b-298",
+      "rifthunt_uri": "/cards/pr/246b/viktor-leader/",
+      "rulings_uri": "/cards/0b95eee3-3fc9-4e7b-997b-b11f1c0c03ff/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/pr/246b/viktor-leader.webp?v=fed833ef6af7",
+        "normal": "https://images.rifthunt.com/cards/normal/front/pr/246b/viktor-leader.webp?v=fed833ef6af7",
+        "large": "https://images.rifthunt.com/cards/large/front/pr/246b/viktor-leader.webp?v=fed833ef6af7"
+      },
+      "tcg_id": "678054",
+      "cardmarket_id": "858990",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F678054",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins/Viktor-Leader-V2-Overnumbered?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 100,
+          "mid": 107.71,
+          "high": 899.99,
+          "market": 103.74,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 118,
+          "trend": 133.58
+        },
+        "normal": {
+          "low": 118,
+          "trend": 94.48
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "ffada028-a00a-4fd0-8397-66cb573a2fe0",
+      "printing_id": "ffada028-a00a-4fd0-8397-66cb573a2fe0",
+      "oracle_id": "ca7c49d5-0303-485f-a0a9-a3c748d57b92",
+      "lang": "en",
+      "name": "Annie, Dark Child",
+      "oracle_name": "Annie, Dark Child",
+      "type": "Legend",
+      "domains": ["fury", "chaos"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": [],
+      "tags": ["annie"],
+      "rules_text": "At the end of your turn, ready 2 runes.",
+      "flavor_text": null,
+      "set": "opp",
+      "set_name": "Riftbound Organized Play Promotional Cards",
+      "collector_number": "017",
+      "rarity": "promo",
+      "artist": "Six More Vodka",
+      "variant": null,
+      "riftbound_id": "opp-017-024",
+      "rifthunt_uri": "/cards/opp/017/annie-dark-child/",
+      "rulings_uri": "/cards/ffada028-a00a-4fd0-8397-66cb573a2fe0/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/opp/017/annie-dark-child.webp?v=0160a2d9af32",
+        "normal": "https://images.rifthunt.com/cards/normal/front/opp/017/annie-dark-child.webp?v=0160a2d9af32",
+        "large": "https://images.rifthunt.com/cards/large/front/opp/017/annie-dark-child.webp?v=0160a2d9af32"
+      },
+      "tcg_id": "680247",
+      "cardmarket_id": "874129",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F680247",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Origins-Promos/Annie-Dark-Child?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 21.11,
+          "mid": 24.91,
+          "high": 75,
+          "market": 23.44,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 3.5,
+          "trend": 15.59
+        },
+        "normal": {
+          "low": 3.5,
+          "trend": 24.94
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "7ee0c1d5-2122-45d6-b1e5-44c239f9ae44",
+      "printing_id": "7ee0c1d5-2122-45d6-b1e5-44c239f9ae44",
+      "oracle_id": "c1675082-29f7-4778-8e9d-60cdea2d2a8d",
+      "lang": "en",
+      "name": "Ziggs, Hexplosives Expert (Signature)",
+      "oracle_name": "Ziggs, Hexplosives Expert",
+      "type": "Legend",
+      "domains": ["fury", "chaos"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["deploy"],
+      "tags": ["yordle", "ziggs"],
+      "rules_text": ":rb_energy_1::rb_rune_rainbow:, :rb_exhaust:: Play a Bomb gear token to a battlefield. (It has [Deploy]. When it dies, deal 2 to an enemy there and kill your other Bombs there.)",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "169s",
+      "rarity": "showcase",
+      "artist": "Kindlejack",
+      "variant": "signature",
+      "riftbound_id": "rad-169*-167",
+      "rifthunt_uri": "/cards/rad/169s/ziggs-hexplosives-expert-signature/",
+      "rulings_uri": "/cards/7ee0c1d5-2122-45d6-b1e5-44c239f9ae44/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/169s/ziggs-hexplosives-expert-signature.webp?v=722d8e9d5285",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/169s/ziggs-hexplosives-expert-signature.webp?v=722d8e9d5285",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/169s/ziggs-hexplosives-expert-signature.webp?v=722d8e9d5285"
+      },
+      "tcg_id": "724656",
+      "cardmarket_id": "917487",
+      "finishes": ["foil"],
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F724656",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Ziggs-Hexplosives-Expert-V3-Signed-Showcase?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": {
+        "currency": "USD",
+        "source": "tcgplayer",
+        "updated_at": "2026-12-16T17:01:32.831Z",
+        "foil": {
+          "low": 499.99,
+          "mid": 567.5,
+          "high": 1601.98,
+          "market": 605.34,
+          "direct_low": null
+        },
+        "normal": {
+          "low": null,
+          "mid": null,
+          "high": null,
+          "market": null,
+          "direct_low": null
+        }
+      },
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": 279,
+          "trend": 429.17
+        },
+        "normal": {
+          "low": null,
+          "trend": null
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "c2c6a81b-f70a-44bd-b5e0-f651475288fe",
+      "printing_id": "c2c6a81b-f70a-44bd-b5e0-f651475288fe",
+      "oracle_id": "e5ccf093-d20e-47cf-9d3c-7008c59c3daf",
+      "lang": "en",
+      "name": "Bomb",
+      "oracle_name": "Bomb",
+      "type": "Gear",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["deploy", "deathknell"],
+      "tags": ["bomb"],
+      "rules_text": "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)\n[Deathknell][>] Deal 2 to an enemy unit here and kill all other Bombs you control here.",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "t02",
+      "rarity": "common",
+      "artist": "Kudos Productions",
+      "variant": "base",
+      "riftbound_id": "rad-t02",
+      "rifthunt_uri": "/cards/rad/t02/bomb/",
+      "rulings_uri": "/cards/c2c6a81b-f70a-44bd-b5e0-f651475288fe/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/t02/bomb.webp?v=97f43d101421",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/t02/bomb.webp?v=97f43d101421",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/t02/bomb.webp?v=97f43d101421"
+      },
+      "tcg_id": null,
+      "cardmarket_id": "917491",
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DBomb",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Singles/Radiance/Bomb?utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": {
+        "currency": "EUR",
+        "source": "cardmarket",
+        "updated_at": "2026-12-16T17:01:36.150Z",
+        "foil": {
+          "low": null,
+          "trend": null
+        },
+        "normal": {
+          "low": 0.02,
+          "trend": 0.06
+        }
+      }
+    },
+    {
+      "object": "card",
+      "id": "3951ec8d-1e9e-42f1-988c-9e4897783071",
+      "printing_id": "3951ec8d-1e9e-42f1-988c-9e4897783071",
+      "oracle_id": "595d7639-ce3e-4b3e-bdb2-f30651257f97",
+      "lang": "en",
+      "name": "Bomb // Gold",
+      "oracle_name": "Bomb // Gold",
+      "type": "Gear",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["deploy", "deathknell"],
+      "tags": ["bomb"],
+      "rules_text": "[Deploy] (Play this only to a battlefield. When an opponent holds here, kill this.)\n[Deathknell][>] Deal 2 to an enemy unit here and kill all other Bombs you control here.",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "t02g",
+      "rarity": "common",
+      "artist": null,
+      "variant": "base",
+      "riftbound_id": "rad-t02g",
+      "rifthunt_uri": "/cards/rad/t02g/bomb-gold/",
+      "rulings_uri": "/cards/3951ec8d-1e9e-42f1-988c-9e4897783071/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/t02g/bomb-gold.webp?v=fbac39f31255",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/t02g/bomb-gold.webp?v=fbac39f31255",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/t02g/bomb-gold.webp?v=fbac39f31255",
+        "back": "https://images.rifthunt.com/cards/large/back/rad/t02g/bomb-gold.webp?v=f0a4dc2dfda7"
+      },
+      "tcg_id": null,
+      "cardmarket_id": null,
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DBomb%2520%252F%252F%2520Gold",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Bomb+%2F%2F+Gold&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": null
+    },
+    {
+      "object": "card",
+      "id": "e1750e1d-afb3-5438-8998-80c0d40cab69",
+      "printing_id": "e1750e1d-afb3-5438-8998-80c0d40cab69",
+      "oracle_id": "91d5b915-f066-5469-8901-45e976d5f378",
+      "lang": "en",
+      "name": "Gold // Buff",
+      "oracle_name": "Gold // Buff",
+      "type": "Gear",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["reaction", "add"],
+      "tags": [],
+      "rules_text": "Kill this, :rb_exhaust:: [Reaction] — [Add] :rb_rune_rainbow:. (Abilities that add resources can't be reacted to.)",
+      "flavor_text": null,
+      "set": "rad",
+      "set_name": "Radiance",
+      "collector_number": "t05b",
+      "rarity": "common",
+      "artist": null,
+      "variant": "base",
+      "riftbound_id": "rad-t05b",
+      "rifthunt_uri": "/cards/rad/t05b/gold-buff/",
+      "rulings_uri": "/cards/e1750e1d-afb3-5438-8998-80c0d40cab69/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/rad/t05b/gold-buff.webp?v=4c6831b4b53e",
+        "normal": "https://images.rifthunt.com/cards/normal/front/rad/t05b/gold-buff.webp?v=4c6831b4b53e",
+        "large": "https://images.rifthunt.com/cards/large/front/rad/t05b/gold-buff.webp?v=4c6831b4b53e",
+        "back": "https://images.rifthunt.com/cards/large/back/rad/t05b/gold-buff.webp?v=0a0e66ce5d6f"
+      },
+      "tcg_id": null,
+      "cardmarket_id": null,
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DGold%2520%252F%252F%2520Buff",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Gold+%2F%2F+Buff&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": null
+    },
+    {
+      "object": "card",
+      "id": "64dff1c3-cbfa-5911-9853-953acf107244",
+      "printing_id": "64dff1c3-cbfa-5911-9853-953acf107244",
+      "oracle_id": "b7b40ebd-b2d3-5751-a10f-8e2955c692ff",
+      "lang": "en",
+      "name": "Backwoods Ascetic",
+      "oracle_name": "Backwoods Ascetic",
+      "type": "Unit",
+      "domains": ["calm"],
+      "energy": 4,
+      "power": 1,
+      "might": 3,
+      "keywords": [],
+      "tags": ["ionia"],
+      "rules_text": "When I enter → Return a Chaos (:rb_rune_chaos:) or Order (:rb_rune_order:) card from your trash to your hand.",
+      "flavor_text": "A path to darkness or enlightenment.",
+      "set": "lgc",
+      "set_name": "Legacy",
+      "collector_number": "056",
+      "rarity": "rare",
+      "artist": null,
+      "variant": "base",
+      "riftbound_id": "lgc-056-239",
+      "rifthunt_uri": "/cards/lgc/056/backwoods-ascetic/",
+      "rulings_uri": "/cards/64dff1c3-cbfa-5911-9853-953acf107244/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/lgc/056/backwoods-ascetic.webp?v=cf9ce8ecc05e",
+        "normal": "https://images.rifthunt.com/cards/normal/front/lgc/056/backwoods-ascetic.webp?v=cf9ce8ecc05e",
+        "large": "https://images.rifthunt.com/cards/large/front/lgc/056/backwoods-ascetic.webp?v=cf9ce8ecc05e"
+      },
+      "tcg_id": null,
+      "cardmarket_id": null,
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DBackwoods%2520Ascetic",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Backwoods+Ascetic&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": null
+    },
+    {
+      "object": "card",
+      "id": "f768bc9f-33b1-55c2-af48-8c13440bded8",
+      "printing_id": "f768bc9f-33b1-55c2-af48-8c13440bded8",
+      "oracle_id": "c81ef4ec-0e7b-5401-b404-a2a863d4d28c",
+      "lang": "en",
+      "name": "Conflicted Conscript",
+      "oracle_name": "Conflicted Conscript",
+      "type": "Unit",
+      "domains": ["order"],
+      "energy": 3,
+      "power": null,
+      "might": 2,
+      "keywords": [],
+      "tags": ["noxus"],
+      "rules_text": "When I enter → Pick one —\n\n• Put a +1 :rb_might: counter on me.\n\n• Create a 1 :rb_might: Ionian unit token here.",
+      "flavor_text": "The soldier froze, compassion and duty warring in her heart.",
+      "set": "lgc",
+      "set_name": "Legacy",
+      "collector_number": "171",
+      "rarity": "common",
+      "artist": null,
+      "variant": "base",
+      "riftbound_id": "lgc-171-239",
+      "rifthunt_uri": "/cards/lgc/171/conflicted-conscript/",
+      "rulings_uri": "/cards/f768bc9f-33b1-55c2-af48-8c13440bded8/rulings",
+      "legalities": {
+        "standard": {
+          "status": "legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/lgc/171/conflicted-conscript.webp?v=c6db90826a4f",
+        "normal": "https://images.rifthunt.com/cards/normal/front/lgc/171/conflicted-conscript.webp?v=c6db90826a4f",
+        "large": "https://images.rifthunt.com/cards/large/front/lgc/171/conflicted-conscript.webp?v=c6db90826a4f"
+      },
+      "tcg_id": null,
+      "cardmarket_id": null,
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DConflicted%2520Conscript",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Conflicted+Conscript&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": null
+    },
+    {
+      "object": "card",
+      "id": "acb207c5-b201-57c7-a548-d147947f2d60",
+      "printing_id": "acb207c5-b201-57c7-a548-d147947f2d60",
+      "oracle_id": "e34149d2-39ba-599c-8535-7987472de49d",
+      "lang": "en",
+      "name": "Scrap",
+      "oracle_name": "Scrap",
+      "type": "Gear",
+      "domains": ["colorless"],
+      "energy": null,
+      "power": null,
+      "might": null,
+      "keywords": ["reaction", "add"],
+      "tags": ["scrap"],
+      "rules_text": "[Reaction] :rb_exhaust:, Kill this: [Add] :rb_energy_1:. (Abilities that add resources can't be reacted to.)",
+      "flavor_text": null,
+      "set": "lgc",
+      "set_name": "Legacy",
+      "collector_number": "t06",
+      "rarity": "common",
+      "artist": null,
+      "variant": "base",
+      "riftbound_id": "lgc-t06",
+      "rifthunt_uri": "/cards/lgc/t06/scrap/",
+      "rulings_uri": "/cards/acb207c5-b201-57c7-a548-d147947f2d60/rulings",
+      "legalities": {
+        "standard": {
+          "status": "not_legal",
+          "banned_from": null
+        },
+        "2v2": {
+          "status": "not_legal",
+          "banned_from": null
+        }
+      },
+      "images": {
+        "small": "https://images.rifthunt.com/cards/small/front/lgc/t06/scrap.webp?v=6f7617192ddf",
+        "normal": "https://images.rifthunt.com/cards/normal/front/lgc/t06/scrap.webp?v=6f7617192ddf",
+        "large": "https://images.rifthunt.com/cards/large/front/lgc/t06/scrap.webp?v=6f7617192ddf"
+      },
+      "tcg_id": null,
+      "cardmarket_id": null,
+      "finishes": null,
+      "purchase_uris": {
+        "tcgplayer": "https://tcgplayer.pxf.io/c/2226219/1830156/21018?subId1=rifthunt_api&partnerpropertyid=1989897&u=https%3A%2F%2Fwww.tcgplayer.com%2Fsearch%2Friftbound%2Fproduct%3FproductLineName%3Driftbound%26q%3DScrap",
+        "cardmarket": "https://www.cardmarket.com/en/Riftbound/Products/Search?searchString=Scrap&utm_source=rifthunt&utm_medium=rifthunt_api"
+      },
+      "prices": null,
+      "cardmarket_prices": null
+    }
+  ]
+}

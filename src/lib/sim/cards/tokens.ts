@@ -106,6 +106,8 @@ const characteristics = {
       },
     ],
   },
+  Ionian: { type: "unit", might: 1, tags: ["Ionian"] },
+  Scrap: { type: "gear", tags: ["Scrap"] },
   Brush: {
     type: "battlefield",
     tags: [],

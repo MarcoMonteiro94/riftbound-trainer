@@ -20,11 +20,9 @@ describe("catalog.json (versioned snapshot)", () => {
 
   it("gives every card the https URL of its official image", () => {
     for (const card of getCardCatalog()) {
-      // Riftcodex serves the official art from cmsassets.rgpub.io; RAD (until
-      // Riftcodex publishes it, issue #463) comes from the Piltover Archive CDN.
-      expect(card.imageUrl, card.name).toMatch(
-        /^https:\/\/(cmsassets\.rgpub\.io\/sanity\/images\/|cdn\.piltoverarchive\.com\/(cards|temporary)\/)/,
-      );
+      // Every card image comes from the single catalog source (RiftHunt) at its
+      // large render size, and the UI downsizes it per context.
+      expect(card.imageUrl, card.name).toMatch(/^https:\/\/images\.rifthunt\.com\/cards\/large\//);
     }
   });
 

@@ -51,14 +51,14 @@ schema Zod e executado pelo engine. Carta nova = script novo, não um `if` novo 
 
 ### Catálogo de cartas
 
-`src/lib/sim/cards/data/catalog.json` é um snapshot versionado da Riftcodex (fonte primária), um
-item por nome canônico. Atualize com `pnpm cards:import` (`tools/import-riftcodex.ts`, o único
+`src/lib/sim/cards/data/catalog.json` é um snapshot versionado da RiftHunt (fonte única de todos os sets), um
+item por nome canônico. Atualize com `pnpm cards:import` (`tools/import-rifthunt.ts`, o único
 código que acessa a rede); testes nunca acessam a rede. `data/overrides.json` é editado à mão:
 `powerCost` dá os símbolos de Power de uma carta multi-domínio quando não são todos [C] (o padrão,
 135.2.e.6.c; confira cartas novas na imagem), `textSource` escolhe
 a impressão quando as impressões de um nome divergem em texto ou custo (o importador falha e lista
 as divergências sem override), e `rulesText` substitui as linhas impressas quando o texto do
-Riftcodex está incompleto.
+RiftHunt está incompleto.
 
 ## Outras pastas
 
