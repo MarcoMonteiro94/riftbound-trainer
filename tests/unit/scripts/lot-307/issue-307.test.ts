@@ -251,9 +251,13 @@ describe("issue #307: restricted resources (Add with spendOnly)", () => {
   });
 
   describe("Ornn - Fire Below the Mountain: rainbow Power for gear and gear abilities", () => {
-    const henge = def("Ancient Henge");
+    const henge: CardDefinition = {
+      ...def("Ancient Henge"),
+      id: "test-rainbow-gear",
+      name: "Test Rainbow Gear",
+    };
     const hengeScript = {
-      name: "Ancient Henge",
+      name: "Test Rainbow Gear",
       abilities: [
         {
           id: "drawForRainbow",
