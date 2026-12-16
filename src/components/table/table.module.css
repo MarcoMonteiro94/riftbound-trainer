@@ -250,10 +250,30 @@
   gap: 4px;
 }
 
-/* Before the row is measured (the server-rendered frame), clip it to its own box so a long
-   row never spills over the Rune Deck or the Base. */
+/* Before the row is measured (the server-rendered frame), the runes already overlap with a
+   step from their count, so no rune box leaves the row: each rune but the last advances at most
+   (100% - a card's height) / (n - 1), and the last box is at most a card's height (an exhausted
+   rune), so the row fits in 100%. The clip stays as a last guard. */
 .runes:not([data-laid]) {
   overflow: hidden;
+}
+
+.runes:not([data-laid]) > li:not(:last-child) {
+  margin-inline-end: min(
+    0px,
+    calc(
+      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - 4px - var(--placed-card-width)
+    )
+  );
+}
+
+.runes:not([data-laid]) > li[data-exhausted]:not(:last-child) {
+  margin-inline-end: min(
+    0px,
+    calc(
+      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - 4px - var(--placed-card-height)
+    )
+  );
 }
 
 .runes > li {
