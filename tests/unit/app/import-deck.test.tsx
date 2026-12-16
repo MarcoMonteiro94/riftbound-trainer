@@ -103,10 +103,10 @@ describe("ImportDeck", () => {
     render(<ImportDeck catalog={getCardCatalog()} />);
     const lines = formatDeckText(annie).split("\n");
     const at = lines.indexOf("Main Deck:") + 1;
-    lines.splice(at, 0, "1 Shakedown");
+    lines.splice(at, 0, "1 Temptation");
     paste(lines.join("\n"));
     expect(byId("import-status").textContent).toBe("Legal deck");
-    expect(byId("import-unsupported").textContent).toContain("Shakedown");
+    expect(byId("import-unsupported").textContent).toContain("Temptation");
     expect(byId("import-unsupported-summary").textContent).toContain("no rules script");
     expect(byId("import-warnings")).toBeNull();
 

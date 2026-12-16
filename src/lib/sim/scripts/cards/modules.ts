@@ -825,6 +825,16 @@ import { GANGPLANK_NAVAL } from "./gangplank-naval";
 import { ESTEEMED_HIEROPHANT } from "./esteemed-hierophant";
 import { OL_PORO } from "./ol-poro";
 import { MEL_NEWLY_AWAKENED } from "./mel-newly-awakened";
+import { SHAKEDOWN } from "./shakedown";
+import { WIND_WALL } from "./wind-wall";
+import { MUSHROOM_POUCH } from "./mushroom-pouch";
+import { DRAVEN_AUDACIOUS } from "./draven-audacious";
+import { MONSTER_HARPOON } from "./monster-harpoon";
+import { EXISTENTIAL_DREAD } from "./existential-dread";
+import { WALKING_ROOST } from "./walking-roost";
+import { CALL_TO_BATTLE } from "./call-to-battle";
+import { FLURRY_OF_FEATHERS } from "./flurry-of-feathers";
+import { CRUMBLING_SANDS } from "./crumbling-sands";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1646,4 +1656,14 @@ export const CARD_SCRIPT_MODULES = [
   RED_BRAMBLEBACK,
   POPPY_PARAGON,
   CORRUPTED_DRAGON,
+  SHAKEDOWN,
+  WIND_WALL,
+  MUSHROOM_POUCH,
+  DRAVEN_AUDACIOUS,
+  MONSTER_HARPOON,
+  EXISTENTIAL_DREAD,
+  WALKING_ROOST,
+  CALL_TO_BATTLE,
+  FLURRY_OF_FEATHERS,
+  CRUMBLING_SANDS,
 ];

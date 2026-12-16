@@ -3,11 +3,12 @@ import type { Draft } from "immer";
 import type { DecisionValue } from "../../types";
 import { InternalEngineError } from "../../errors";
 import { perform, type ExecutedEvent } from "../../replacement";
-import type { CardInstanceId, GameState, Location } from "../../types";
+import type { CardInstanceId, GameState, Location, Seat } from "../../types";
 import { locateCard, mintInstanceId } from "../../zones";
 import type { Amount } from "../amount";
 import type { CopyDuration } from "../duration";
-import { evaluateAmount } from "../evaluate";
+import { evaluateAmount, seatOfPlayer } from "../evaluate";
+import type { PlayerExpr } from "../condition";
 import type { StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import { boardObjects, type ObjectRef } from "./status";
 import { copyUnitTraits, grantTokenKeywords, tokenDefinitionId } from "../token";
@@ -29,6 +30,8 @@ interface TokenInstruction {
     | "eventBattlefield"
     /** The origin/destination of the `unitMoved` event that triggered the effect ("there"). */
     | { readonly eventLocation: "from" | "to" };
+  /** Who plays the token ("they play a token"): relative to the effect's controller; default acting seat. */
+  readonly actor?: PlayerExpr;
   readonly exhausted?: boolean;
   readonly copyFrom?: ObjectRef;
   readonly keywords?: readonly KeywordInstance[];
@@ -63,8 +66,13 @@ declare module "../step" {
   }
 }
 
-function destination(state: GameState, step: TokenInstruction, env: StepEnv): Location | null {
-  const { controller, source } = env.frame;
+function destination(
+  state: GameState,
+  step: TokenInstruction,
+  env: StepEnv,
+  controller: Seat,
+): Location | null {
+  const { source } = env.frame;
   if (step.location === "base" || step.location === "chosen") {
     return { kind: "base", seat: controller };
   }
@@ -93,6 +101,12 @@ interface Plan {
   readonly count: number;
   readonly exhausted: boolean;
   readonly model: ReturnType<typeof boardObjects>[number] | undefined;
+}
+
+function tokenController(state: GameState, step: TokenInstruction, env: StepEnv): Seat {
+  return step.actor === undefined
+    ? env.frame.controller
+    : seatOfPlayer(state, env.evalCtx, step.actor, env.ctx.events);
 }
 
 function plan(draft: Draft<GameState>, step: TokenInstruction, env: StepEnv): Plan {
@@ -124,8 +138,8 @@ function place(
   { defId, type, exhausted, model }: Plan,
   location: Location,
   n: number,
+  controller: Seat,
 ): CardInstanceId[] {
-  const { controller } = env.frame;
   const created: CardInstanceId[] = [];
   for (let i = 0; i < n; i += 1) {
     if (step.kind === "playToken") {
@@ -215,15 +229,18 @@ function chooseNext(
   env: StepEnv,
   p: Plan,
   progress: Progress,
+  controller: Seat,
 ): StepOutcome {
-  const { controller } = env.frame;
   const options = draft.battlefields
     .filter((bf) => bf.controller === controller)
     .map((bf) => bf.card);
   if (progress.left <= 0) return done(step, progress.total, progress.created as CardInstanceId[]);
   if (options.length === 0) {
     const base: Location = { kind: "base", seat: controller };
-    const created = [...progress.created, ...place(draft, step, env, p, base, progress.left)];
+    const created = [
+      ...progress.created,
+      ...place(draft, step, env, p, base, progress.left, controller),
+    ];
     return done(step, progress.total, created as CardInstanceId[]);
   }
   return {
@@ -235,12 +252,19 @@ function chooseNext(
 const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
   run(draft, step, env) {
     const state = draft as GameState;
-    const { controller } = env.frame;
+    const controller = tokenController(state, step, env);
     const p = plan(draft, step, env);
     if (step.location === "chosen") {
-      return chooseNext(draft, step, env, p, { total: p.count, left: p.count, created: [] });
+      return chooseNext(
+        draft,
+        step,
+        env,
+        p,
+        { total: p.count, left: p.count, created: [] },
+        controller,
+      );
     }
-    const location = destination(state, step, env);
+    const location = destination(state, step, env, controller);
     if (location === null) return { did: false };
     const index =
       location.kind === "battlefield"
@@ -249,7 +273,7 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
     if (location.kind === "base" ? location.seat !== controller : index < 0) {
       return { did: false };
     }
-    const created = place(draft, step, env, p, location, p.count);
+    const created = place(draft, step, env, p, location, p.count, controller);
     return step.kind === "createToken"
       ? done(step, p.count, created)
       : { did: created.length > 0, value: created };
@@ -257,17 +281,25 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
   resume(draft, step, answer, env, memo) {
     const progress = memo as unknown as Progress;
     const chosen = Array.isArray(answer) ? answer[0] : undefined;
+    const controller = tokenController(draft as GameState, step, env);
     const location: Location =
       typeof chosen === "string"
         ? { kind: "battlefield", id: chosen as CardInstanceId }
-        : { kind: "base", seat: env.frame.controller };
+        : { kind: "base", seat: controller };
     const p = plan(draft, step, env);
-    const placed = place(draft, step, env, p, location, 1);
-    return chooseNext(draft, step, env, p, {
-      ...progress,
-      left: progress.left - 1,
-      created: [...progress.created, ...placed],
-    });
+    const placed = place(draft, step, env, p, location, 1, controller);
+    return chooseNext(
+      draft,
+      step,
+      env,
+      p,
+      {
+        ...progress,
+        left: progress.left - 1,
+        created: [...progress.created, ...placed],
+      },
+      controller,
+    );
   },
 };
 

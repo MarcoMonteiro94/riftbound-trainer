@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 407             | 407           |
-| gear        | 107   | 97              | 97            |
-| spell       | 233   | 213             | 213           |
+| unit        | 468   | 409             | 409           |
+| gear        | 107   | 98              | 98            |
+| spell       | 233   | 220             | 220           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 57              | 57            |
 | legend      | 49    | 43              | 43            |
@@ -239,7 +239,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Bullet Time                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Bushwhack                            | spell       | Hidden                                  | —                    | Yes    | Pass       |
 | Caitlyn - Patrolling                 | unit        | —                                       | —                    | Yes    | Pass       |
-| Call to Battle                       | spell       | —                                       | —                    | No     | —          |
+| Call to Battle                       | spell       | —                                       | —                    | Yes    | Pass       |
 | Call to Glory                        | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Called Shot                          | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Calm Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
@@ -284,7 +284,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Crimson Pigeons                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Crowd Favorite                       | unit        | Hunt                                    | —                    | Yes    | Pass       |
 | Cruel Patron                         | unit        | —                                       | —                    | Yes    | Pass       |
-| Crumbling Sands                      | spell       | Reaction                                | —                    | No     | —          |
+| Crumbling Sands                      | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Cull                                 | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Cull the Weak                        | spell       | —                                       | —                    | Yes    | Pass       |
 | Cursed Sarcophagus                   | gear        | —                                       | —                    | Yes    | Pass       |
@@ -343,7 +343,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dragon's Rage                        | spell       | —                                       | —                    | Yes    | Pass       |
 | Dragonsoul Sage                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Dramatic Visionary                   | unit        | Deathknell                              | —                    | Yes    | Pass       |
-| Draven - Audacious                   | unit        | Deflect                                 | —                    | No     | —          |
+| Draven - Audacious                   | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Draven - Glorious Executioner        | legend      | —                                       | —                    | Yes    | Pass       |
 | Draven - Showboat                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Draven - Vanquisher                  | unit        | —                                       | —                    | No     | —          |
@@ -374,7 +374,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Esteemed Hierophant                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Evelynn - Entrancing                 | unit        | Hidden, Backline                        | —                    | No     | —          |
 | Evershade Stalker                    | unit        | —                                       | —                    | Yes    | Pass       |
-| Existential Dread                    | spell       | Action, Repeat                          | —                    | No     | —          |
+| Existential Dread                    | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Experimental Hexplate                | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Eye of the Herald                    | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Ezreal - Dashing                     | unit        | —                                       | —                    | No     | —          |
@@ -406,7 +406,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Flame Chompers                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Flash                                | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Flurry of Blades                     | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Flurry of Feathers                   | spell       | Reaction                                | —                    | No     | —          |
+| Flurry of Feathers                   | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Forbidding Waste                     | battlefield | —                                       | —                    | No     | —          |
 | Forecaster                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Forge of the Fluft                   | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -636,7 +636,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mobilize                             | spell       | —                                       | —                    | Yes    | Pass       |
 | Monastery of Hirana                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Monch                                | unit        | —                                       | —                    | No     | —          |
-| Monster Harpoon                      | spell       | Action                                  | —                    | No     | —          |
+| Monster Harpoon                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Moonfall                             | spell       | Action                                  | —                    | Yes    | Pass       |
 | Moonlight Affliction                 | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Morbid Return                        | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -644,7 +644,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mosstomper                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
 | Mountain Drake                       | unit        | —                                       | —                    | No     | —          |
 | Mournful Witness                     | unit        | Empowered                               | —                    | No     | —          |
-| Mushroom Pouch                       | gear        | —                                       | —                    | No     | —          |
+| Mushroom Pouch                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Mutated Mouser                       | unit        | Shield 2, Tank                          | —                    | Yes    | Pass       |
 | Mystic Poro                          | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Mystic Reversal                      | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -832,7 +832,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Shadowblade Lurker                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Shadows of the Past                  | spell       | —                                       | —                    | Yes    | Pass       |
 | Shady Spectacles                     | gear        | Equip                                   | —                    | Yes    | Pass       |
-| Shakedown                            | spell       | Reaction                                | —                    | No     | —          |
+| Shakedown                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Shard of Undoing                     | gear        | —                                       | —                    | No     | —          |
 | Sharkling                            | unit        | Accelerate, Assault 4                   | —                    | Yes    | Pass       |
 | Shen - Eye of Twilight               | legend      | —                                       | —                    | Yes    | Pass       |
@@ -1022,7 +1022,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Volibear - Relentless Storm          | legend      | —                                       | —                    | Yes    | Pass       |
 | Voracious Gromp                      | unit        | Hunt 3                                  | —                    | Yes    | Pass       |
 | Wages of Pain                        | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
-| Walking Roost                        | unit        | Deflect                                 | —                    | No     | —          |
+| Walking Roost                        | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Wallop                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Warmog's Armor                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Warwick - Hunter                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -1033,7 +1033,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Wild Claw                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Wildclaw Shaman                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Wily Newtfish                        | unit        | —                                       | —                    | No     | —          |
-| Wind Wall                            | spell       | Reaction                                | —                    | No     | —          |
+| Wind Wall                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Wind and Ghosts                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Windsinger                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Windswept Hillock                    | battlefield | —                                       | —                    | Yes    | Pass       |

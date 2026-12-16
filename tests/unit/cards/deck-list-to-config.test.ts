@@ -48,11 +48,11 @@ describe("deckListToConfig", () => {
   it("reports a real card without a script and strips its keywords", () => {
     const withUnsupported = {
       ...annie,
-      mainDeck: [...annie.mainDeck, { name: "Shakedown", count: 2 }],
+      mainDeck: [...annie.mainDeck, { name: "Temptation", count: 2 }],
     };
     const { defs, unscriptedCount } = deckListToConfig(withUnsupported, catalog);
     expect(unscriptedCount).toBe(2);
-    expect(defs["shakedown"]).toMatchObject({ name: "Shakedown", type: "spell" });
-    expect(defs["shakedown"]?.keywords).toBeUndefined();
+    expect(defs["temptation"]).toMatchObject({ name: "Temptation", type: "spell" });
+    expect(defs["temptation"]?.keywords).toBeUndefined();
   });
 });
