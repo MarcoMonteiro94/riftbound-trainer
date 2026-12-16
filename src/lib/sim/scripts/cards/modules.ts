@@ -789,6 +789,11 @@ import { SEAT_OF_POWER } from "./seat-of-power";
 import { RIGHT_OF_CONQUEST } from "./right-of-conquest";
 import { THRILL_OF_THE_HUNT } from "./thrill-of-the-hunt";
 import { HEXTECH_GAUNTLETS } from "./hextech-gauntlets";
+import { VEX_APATHETIC } from "./vex-apathetic";
+import { MASTER_YI_UNSTOPPABLE } from "./master-yi-unstoppable";
+import { AMBESSA_THE_WOLF } from "./ambessa-the-wolf";
+import { KI_BARRIER } from "./ki-barrier";
+import { TWILIGHT_SHROUD } from "./twilight-shroud";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1574,4 +1579,9 @@ export const CARD_SCRIPT_MODULES = [
   RIGHT_OF_CONQUEST,
   THRILL_OF_THE_HUNT,
   HEXTECH_GAUNTLETS,
+  VEX_APATHETIC,
+  MASTER_YI_UNSTOPPABLE,
+  AMBESSA_THE_WOLF,
+  KI_BARRIER,
+  TWILIGHT_SHROUD,
 ];
