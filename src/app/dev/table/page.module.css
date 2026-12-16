@@ -1,27 +1,145 @@
-.main {
-  padding: var(--space-4);
+/* /dev/table on top of the game shell (match-table.module.css): only the header's
+   scenario menu and the rail note are local. */
+
+.header {
+  flex-wrap: nowrap;
 }
-.nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.navLink {
+
+.picker {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+.pickerButton {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
   min-height: var(--touch-min);
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.pickerButton::-webkit-details-marker {
+  display: none;
+}
+
+.pickerButton::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.picker[open] > .pickerButton::after {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+@media (hover: hover) {
+  .pickerButton:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+.pickerButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.pickerLabel {
   color: var(--color-text-muted);
+}
+
+.pickerValue {
+  font-family: var(--font-mono);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 14rem;
+  max-height: calc(100dvh - 72px);
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-strong);
+}
+
+.menuLink {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
   font-size: var(--text-small);
   text-decoration: none;
 }
-.navLink:hover {
-  border-color: var(--color-border-hover);
+
+@media (hover: hover) {
+  .menuLink:hover {
+    background: var(--color-tint-hover);
+    color: var(--color-text);
+  }
 }
-.navLink[aria-current="page"] {
+
+.menuLink:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.menuLink[aria-current="page"] {
   background: var(--color-tint-selected);
   color: var(--color-text);
+}
+
+/* The rail note only exists beside the board (wide screens); on phones the panel is an
+   overlay layer of the game and the note would sit on the board. */
+.panelNote {
+  display: none;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .panelNote {
+    display: flex;
+  }
 }
