@@ -67,6 +67,9 @@ const filterFields = () => ({
     .optional(),
   self: z.boolean().optional(),
   in: boundRefSchema.optional(),
+  chosen: z.lazy(() => objectFilterSchema).optional(),
+  paidCost: numberComparisonSchema.optional(),
+  paidPowerCost: numberComparisonSchema.optional(),
   not: objectFilterSchema.optional(),
   anyOf: z.array(objectFilterSchema).min(2).optional(),
 });

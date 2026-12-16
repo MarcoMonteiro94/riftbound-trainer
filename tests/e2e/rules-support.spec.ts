@@ -3,7 +3,7 @@ import { openSetup } from "./helpers";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
-const unsupported = "Abandon";
+const unsupported = "Shakedown";
 const uniqueName = (label: string) => `${label} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
@@ -31,10 +31,15 @@ test("library badges and the Playable in trainer filter persist across reload", 
   await expect(incinerate.getByTestId("rules-support")).toHaveText("Trainer-ready");
   await expect(incinerate).toHaveAttribute("data-rules-support", "ready");
 
+  await page.getByRole("searchbox", { name: "Search" }).fill("Abandon");
+  const abandon = page.locator(`[data-testid="card-tile"][data-card-name="Abandon"]`);
+  await expect(abandon.getByTestId("rules-support")).toHaveText("Trainer-ready");
+  await expect(abandon).toHaveAttribute("data-rules-support", "ready");
+
   await page.getByRole("searchbox", { name: "Search" }).fill(unsupported);
-  const abandon = page.locator(`[data-testid="card-tile"][data-card-name="${unsupported}"]`);
-  await expect(abandon.getByTestId("rules-support")).toHaveText("No rules script");
-  await expect(abandon).toHaveAttribute("data-rules-support", "none");
+  const shakedown = page.locator(`[data-testid="card-tile"][data-card-name="${unsupported}"]`);
+  await expect(shakedown.getByTestId("rules-support")).toHaveText("No rules script");
+  await expect(shakedown).toHaveAttribute("data-rules-support", "none");
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/cards$/);
@@ -72,11 +77,11 @@ test("deck builder marks unsupported cards, warns on add and summarizes support"
   await page.getByTestId("champion-select").selectOption(annie.champion);
 
   await page.getByRole("searchbox", { name: "Search" }).fill(unsupported);
-  const abandon = page
+  const shakedown = page
     .getByTestId("catalog")
     .locator(`[data-testid="card-tile"][data-card-name="${unsupported}"]`);
-  await expect(abandon.getByTestId("rules-support")).toHaveText("No rules script");
-  await abandon.getByRole("button", { name: `Add ${unsupported}` }).click();
+  await expect(shakedown.getByTestId("rules-support")).toHaveText("No rules script");
+  await shakedown.getByRole("button", { name: `Add ${unsupported}` }).click();
   await expect(page.getByTestId("deck-notice")).toContainText(`${unsupported} has no rules script`);
   await expect(page.getByTestId("deck-notice")).toHaveAttribute("data-tone", "warning");
 

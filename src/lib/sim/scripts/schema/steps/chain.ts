@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { StepKinds } from "@/lib/sim/engine";
 
+import { costSchema } from "../cost";
 import { boundRefSchema, nameSchema } from "../primitives";
 
 /*
@@ -13,6 +14,8 @@ import { boundRefSchema, nameSchema } from "../primitives";
 export const counterStepSchema = z.strictObject({
   kind: z.literal("counter"),
   target: boundRefSchema,
+  destination: z.enum(["hand", "trash", "banish"]).optional(),
+  unlessPays: z.lazy(() => costSchema).optional(),
   bind: nameSchema.optional(),
 }) satisfies z.ZodType<StepKinds["counter"]>;
 

@@ -575,6 +575,12 @@ import { STARGAZER } from "./stargazer";
 import { GUTTURAL_ROAR } from "./guttural-roar";
 import { ZED_WITHOUT_A_SOUND } from "./zed-without-a-sound";
 import { REBUTTAL } from "./rebuttal";
+import { ABANDON } from "./abandon";
+import { HARD_BARGAIN } from "./hard-bargain";
+import { NOT_SO_FAST } from "./not-so-fast";
+import { REPULSE } from "./repulse";
+import { MYSTIC_REVERSAL } from "./mystic-reversal";
+import { LILTING_LULLABY } from "./lilting-lullaby";
 
 import { ABANDONED_HALL } from "./abandoned-hall";
 import { RIPPERS_BAY } from "./rippers-bay";
@@ -1212,6 +1218,12 @@ export const CARD_SCRIPT_MODULES = [
   GUTTURAL_ROAR,
   ZED_WITHOUT_A_SOUND,
   REBUTTAL,
+  ABANDON,
+  HARD_BARGAIN,
+  NOT_SO_FAST,
+  REPULSE,
+  MYSTIC_REVERSAL,
+  LILTING_LULLABY,
   ITERATIVE_DESIGN,
   MESMERIZE,
   NASUS_GUARDIAN_OF_KNOWLEDGE,

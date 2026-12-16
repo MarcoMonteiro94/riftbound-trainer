@@ -46,10 +46,13 @@ describe("deckListToConfig", () => {
   });
 
   it("reports a real card without a script and strips its keywords", () => {
-    const withAbandon = { ...annie, mainDeck: [...annie.mainDeck, { name: "Abandon", count: 2 }] };
-    const { defs, unscriptedCount } = deckListToConfig(withAbandon, catalog);
+    const withUnsupported = {
+      ...annie,
+      mainDeck: [...annie.mainDeck, { name: "Shakedown", count: 2 }],
+    };
+    const { defs, unscriptedCount } = deckListToConfig(withUnsupported, catalog);
     expect(unscriptedCount).toBe(2);
-    expect(defs["abandon"]).toMatchObject({ name: "Abandon", type: "spell" });
-    expect(defs["abandon"]?.keywords).toBeUndefined();
+    expect(defs["shakedown"]).toMatchObject({ name: "Shakedown", type: "spell" });
+    expect(defs["shakedown"]?.keywords).toBeUndefined();
   });
 });

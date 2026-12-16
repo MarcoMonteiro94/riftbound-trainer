@@ -448,6 +448,8 @@ export interface ChainItem {
    * default Trash. Public, like the item.
    */
   readonly afterPlay?: "recycle" | "banish";
+  /** 356, 357: the total cost paid when the item was played (Energy and Power). Public. */
+  readonly paidCost?: Cost;
 }
 
 /** How a card was played from outside the hand (`ChainItem.playedVia`). */

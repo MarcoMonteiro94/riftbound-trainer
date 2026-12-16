@@ -26,7 +26,7 @@ describe("CardTile", () => {
   });
 
   it("shows the No rules script badge for an unsupported card", () => {
-    const card = findCatalogCard("Abandon")!;
+    const card = findCatalogCard("Shakedown")!;
     const el = document.createElement("div");
     act(() => createRoot(el).render(<CardTile card={card} variant="grid" />));
     expect(el.querySelector('[data-testid="rules-support"]')?.textContent).toBe("No rules script");

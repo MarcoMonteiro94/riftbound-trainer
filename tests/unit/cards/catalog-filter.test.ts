@@ -101,7 +101,7 @@ describe("filterCatalog", () => {
     const names = found.map((c) => c.name);
     expect(names).toContain("Incinerate");
     expect(names).toContain("Vanguard Sergeant");
-    expect(names).not.toContain("Abandon");
+    expect(names).not.toContain("Shakedown");
   });
 
   it("filters by keyword and set", () => {
