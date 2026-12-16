@@ -776,6 +776,19 @@ import { DOUBLE_TROUBLE } from "./double-trouble";
 import { IVERN_NURTURER } from "./ivern-nurturer";
 import { DIANA_LUNARI } from "./diana-lunari";
 import { PAKAA_PROTECTOR } from "./pakaa-protector";
+import { JAYCE_MAN_OF_PROGRESS } from "./jayce-man-of-progress";
+import { AGAINST_THE_ODDS } from "./against-the-odds";
+import { RELL_MAGNETIC } from "./rell-magnetic";
+import { ARCANE_SHIFT } from "./arcane-shift";
+import { ANCIENT_HENGE } from "./ancient-henge";
+import { SHOW_OF_STRENGTH } from "./show-of-strength";
+import { ARISE } from "./arise";
+import { ORNN_FORGE_GOD } from "./ornn-forge-god";
+import { PICKPOCKET } from "./pickpocket";
+import { SEAT_OF_POWER } from "./seat-of-power";
+import { RIGHT_OF_CONQUEST } from "./right-of-conquest";
+import { THRILL_OF_THE_HUNT } from "./thrill-of-the-hunt";
+import { HEXTECH_GAUNTLETS } from "./hextech-gauntlets";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1548,4 +1561,17 @@ export const CARD_SCRIPT_MODULES = [
   VOID_HATCHLING,
   REKSAI_SWARM_QUEEN,
   LIGHTNING_RUSH,
+  JAYCE_MAN_OF_PROGRESS,
+  AGAINST_THE_ODDS,
+  RELL_MAGNETIC,
+  ARCANE_SHIFT,
+  ANCIENT_HENGE,
+  SHOW_OF_STRENGTH,
+  ARISE,
+  ORNN_FORGE_GOD,
+  PICKPOCKET,
+  SEAT_OF_POWER,
+  RIGHT_OF_CONQUEST,
+  THRILL_OF_THE_HUNT,
+  HEXTECH_GAUNTLETS,
 ];
