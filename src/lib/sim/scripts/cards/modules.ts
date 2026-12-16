@@ -728,6 +728,17 @@ import { KRAKEN_HUNTER } from "./kraken-hunter";
 import { COMMANDER_LEDROS } from "./commander-ledros";
 import { EZREAL_PRODIGY } from "./ezreal-prodigy";
 import { AKSHAN_MISCHIEVOUS } from "./akshan-mischievous";
+import { SCRUTINIZING_SERGEANT } from "./scrutinizing-sergeant";
+import { DAISY } from "./daisy";
+import { FRIENDSHIP } from "./friendship";
+import { LILLIA_BASHFUL_BLOOM } from "./lillia-bashful-bloom";
+import { PETAL_PIXIE } from "./petal-pixie";
+import { CONSUMING_CURSE } from "./consuming-curse";
+import { ILLAOI_PROPHET_OF_THE_GREAT_KRAKEN } from "./illaoi-prophet-of-the-great-kraken";
+import { KHAROX } from "./kharox";
+import { SHADOWBLADE_LURKER } from "./shadowblade-lurker";
+import { TAIL_CLOAKED_MATRIARCH } from "./tail-cloaked-matriarch";
+import { GRUMPY_ROCKBEAR } from "./grumpy-rockbear";
 import { LOTUS_TRAP } from "./lotus-trap";
 import { COUNTER_STRIKE } from "./counter-strike";
 import { ALTAR_OF_BLOOD } from "./altar-of-blood";
@@ -1504,6 +1515,17 @@ export const CARD_SCRIPT_MODULES = [
   COMMANDER_LEDROS,
   EZREAL_PRODIGY,
   AKSHAN_MISCHIEVOUS,
+  SCRUTINIZING_SERGEANT,
+  DAISY,
+  FRIENDSHIP,
+  LILLIA_BASHFUL_BLOOM,
+  PETAL_PIXIE,
+  CONSUMING_CURSE,
+  ILLAOI_PROPHET_OF_THE_GREAT_KRAKEN,
+  KHAROX,
+  SHADOWBLADE_LURKER,
+  TAIL_CLOAKED_MATRIARCH,
+  GRUMPY_ROCKBEAR,
   STACKED_DECK,
   THE_CANDLELIT_SANCTUM,
   REKSAI_VOID_BURROWER,
