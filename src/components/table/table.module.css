@@ -239,61 +239,51 @@
   min-width: 0;
 }
 
-/* An exhausted rune reserves its turned width from the free room of the row
-   (#473 review P1-1): with room, nothing intersects; in a row that already
-   overlaps (rule 20), it slides under its ready neighbours, so it never covers
-   them, and a leading one never reaches back over the Rune Deck. */
+/* #539: the row is laid out from its measured width (rune-row.ts). Each rune is
+   a box at its own offset: a card's width when ready, its height when exhausted
+   (the same card turned 90° in place). Side by side while there is room, then
+   one regular overlap step; the box never leaves the row, so the Rune Deck,
+   Energy/Power and the Base stay clear. Later runes sit on top of earlier ones;
+   a covered rune keeps its domain symbol in the strip that shows. Until the row
+   is measured it is a plain flex row. */
 .runes {
-  --rune-turn: calc(var(--placed-card-height) - var(--placed-card-width));
-  --rune-reserve: clamp(
-    0px,
-    calc((100% - var(--rune-count) * var(--placed-card-width)) / max(1, var(--exhausted-count, 0))),
-    var(--rune-turn)
-  );
-  --rune-lead: 0px;
-  --rune-trail: 0px;
+  gap: 4px;
 }
 
-.runes:has(> li[data-exhausted]:first-child) {
-  --rune-lead: calc((var(--rune-turn) - var(--rune-reserve)) / 2);
+/* Before the row is measured (the server-rendered frame), clip it to its own box so a long
+   row never spills over the Rune Deck or the Base. */
+.runes:not([data-laid]) {
+  overflow: hidden;
 }
 
-/* #501: a trailing exhausted rune never reaches past the row into the Base. */
-.runes:has(> li[data-exhausted]:last-child) {
-  --rune-trail: calc((var(--rune-turn) - var(--rune-reserve)) / 2);
-}
-
-.runes > .runeSlot + .runeSlot,
-.runes > li + li {
-  margin-left: min(
-    0px,
-    calc(
-      (
-          100% - var(--rune-count) * var(--placed-card-width) - var(--exhausted-count, 0) *
-            var(--rune-reserve) - var(--rune-lead) - var(--rune-trail)
-        ) /
-        (var(--rune-count) - 1)
-    )
-  );
-}
-
-.runes > li[data-exhausted] {
+.runes > li {
   position: relative;
-  z-index: 0;
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: calc(var(--placed-card-width) + var(--rune-reserve));
+  width: var(--placed-card-width);
+  height: var(--placed-card-height);
+}
+
+.runes > li[data-exhausted] {
+  width: var(--placed-card-height);
   height: var(--placed-card-width);
 }
 
-.runes > li[data-exhausted]:first-child {
-  margin-left: var(--rune-lead);
+.runes[data-laid] {
+  position: relative;
+  display: block;
+  height: var(--placed-card-height);
 }
 
-.runes > li[data-exhausted]:last-child {
-  margin-right: var(--rune-trail);
+.runes[data-laid] > li {
+  position: absolute;
+  top: 0;
+}
+
+.runes[data-laid] > li[data-exhausted] {
+  top: calc((var(--placed-card-height) - var(--placed-card-width)) / 2);
 }
 
 .runes > li[data-exhausted] > .runeButton {
@@ -307,12 +297,53 @@
   height: var(--placed-card-height);
 }
 
+/* The domain symbol of a covered rune, inside the strip that still shows: at the
+   left edge of the strip on your side, at the right on the opponent's (their row
+   runs from the right). Hidden while the rune shows whole. */
+.runeMark {
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: clamp(6px, calc(var(--rune-visible, 14px) - 2px), 14px);
+  aspect-ratio: 1;
+  padding: 1px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-bg-deep) 82%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.runeMark > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.runes > li[data-marked] > .runeMark {
+  display: flex;
+}
+
+.playerOpponent .runeMark {
+  left: auto;
+  right: 1px;
+}
+
+.runes > li:hover,
+.runes > li:focus-within {
+  z-index: 4;
+}
+
+.runes > li:hover > .runeMark,
+.runes > li:focus-within > .runeMark {
+  display: none;
+}
+
 .runeSlot {
-  position: relative;
   flex: none;
-  width: var(--placed-card-width);
-  height: var(--placed-card-height);
-  z-index: 1;
 }
 
 .runeSlot > .runeButton {
@@ -325,6 +356,24 @@
 .runeSlot > .runeButton .rune {
   width: 100%;
   height: 100%;
+}
+
+/* In a laid row the slot is the card (#539). The button keeps its 44px touch
+   size, centred over the slot so any extra is an even invisible margin, and the
+   card inside keeps the slot's size instead of stretching past it. */
+.runes[data-laid] > .runeSlot > .runeButton:not(.runeButton + .runeButton) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--touch-min));
+  height: max(100%, var(--touch-min));
+  transform: translate(-50%, -50%);
+}
+
+.runes[data-laid] > .runeSlot > .runeButton .rune {
+  flex: none;
+  width: var(--placed-card-width);
+  height: var(--placed-card-height);
 }
 
 .runeSlot > .runeButton + .runeButton {
@@ -342,10 +391,6 @@
   background: var(--color-surface);
   font-size: 9px;
   line-height: 1.05;
-}
-
-.runeSlot:first-child {
-  z-index: 2;
 }
 
 .runeSlot:hover,

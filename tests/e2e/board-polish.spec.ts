@@ -151,6 +151,12 @@ test("the combat damage decision and the turn log stay usable on screen", async 
 
   await page.goto("/practice?scenario=incinerate");
   const log = page.getByTestId("log-section");
+  if (!isMobile) {
+    // #503: on desktop the log lives in the side panel; there is no drawer.
+    await expect(log).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    return;
+  }
   await expect(log).toBeHidden();
   await clickHeaderButton(page, "Log");
   await expect(log).toHaveAttribute("data-open", "true");
@@ -165,6 +171,7 @@ test("the board and the panel sit side by side on desktop; on mobile the board o
   isMobile,
 }) => {
   await page.goto("/practice?scenario=incinerate");
+  await expect(page.locator('[data-area="battlefields"]')).toBeVisible();
   const panel = (await page.locator('[data-area="panel"]').boundingBox())!;
   const battlefield = (await page.locator('[data-area="battlefields"]').boundingBox())!;
   if (!isMobile) {

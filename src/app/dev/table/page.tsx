@@ -9,6 +9,7 @@ import {
   isTablePreviewId,
   projectedPreview,
   TABLE_PREVIEW_IDS,
+  tablePreviewViewer,
 } from "@/lib/sim/client/fixtures/table-previews";
 import styles from "./page.module.css";
 import { ScenarioMenu } from "./scenario-menu";
@@ -25,9 +26,16 @@ export default async function TablePreviewPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (process.env.NEXT_PUBLIC_E2E !== "1") notFound();
-  const { scenario, you, opponent, clock } = await searchParams;
+  const { scenario, you, opponent, clock, youRunes, opponentRunes } = await searchParams;
   const id = isTablePreviewId(scenario) ? scenario : "full-board";
-  const { state, defs, viewer } = projectedPreview(id);
+  // `?youRunes=RRE&opponentRunes=EEEE` sets each rune row: R ready, E exhausted (#539).
+  const row = (value: string | string[] | undefined) =>
+    typeof value === "string" ? value.toUpperCase() : undefined;
+  const viewerSeat = tablePreviewViewer(id);
+  const { state, defs, viewer } = projectedPreview(id, {
+    [viewerSeat]: row(youRunes),
+    [viewerSeat === "p1" ? "p2" : "p1"]: row(opponentRunes),
+  });
   const table = buildTableView(state, defs, viewer);
   // `?you=` / `?opponent=` name the plates and `?clock=` gives both a clock (E2E of #509).
   const text = (value: string | string[] | undefined) =>

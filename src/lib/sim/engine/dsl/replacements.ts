@@ -77,6 +77,8 @@ export function eventPlayerOf(state: GameState, event: ReplaceableEvent): Seat |
       return state.cards[event.unit]?.controller;
     case "wouldReturnToHand":
       return state.cards[event.card]?.controller;
+    case "channelRunes":
+      return event.seat;
     case "combatTie":
       return undefined;
   }
@@ -117,6 +119,12 @@ export function applyModifyEvent(event: ReplaceableEvent, edit: ModifyEvent): Re
     if (edit.destination === "trash" || edit.destination === "banishment") {
       return { ...event, to: edit.destination };
     }
+  }
+  if (edit.extraExhaustedRunes !== undefined && event.kind === "channelRunes") {
+    return {
+      ...event,
+      extraExhausted: number(event.extraExhausted ?? 0, edit.extraExhaustedRunes),
+    };
   }
   return event;
 }

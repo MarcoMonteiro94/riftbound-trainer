@@ -13,7 +13,9 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  overflow: hidden;
+  /* clip, not hidden: a clipped box is never a scroll container, so focusing a
+     card that bleeds past the edge cannot scroll the table (#538). */
+  overflow: clip;
   overscroll-behavior: none;
   display: flex;
   flex-direction: column;
@@ -423,7 +425,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .field {
@@ -1672,5 +1674,381 @@
     left: calc(var(--bf-row-left) + var(--bf-row-width) / 2 + 4px);
     width: calc(100vw - var(--bf-row-left) - var(--bf-row-width) / 2 - 4px - 48px);
     transform: none;
+  }
+}
+
+/* ---- #503: no app header on desktop. The header becomes the head of the
+   side panel (turn block, score, chips and one row of icon controls); the
+   turn log fills the rest of the panel and scrolls inside it. ---- */
+.turnBlock,
+.turnColumn > .switchSeat,
+.turnColumn > .phaseLabel {
+  display: none;
+}
+
+.turnColumn {
+  position: relative;
+}
+
+/* The result chip and popover (#502) hold the log too: only the chain, the
+   decision and the preview step aside once the game is over. */
+.table[data-status="finished"] .panel {
+  display: block;
+}
+.table[data-status="finished"] .panel > :not(.logDrawer) {
+  display: none;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .table {
+    --panel-head: 156px;
+  }
+  /* The hand fans past the bottom edge on purpose (#473). With the field at
+     y=0, focusing a hand card would scroll the body to reveal it and lift the
+     whole board; clip never scrolls. */
+  .body {
+    overflow: clip;
+  }
+  .table[data-status="finished"] .panel {
+    display: flex;
+  }
+
+  .header {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    box-sizing: border-box;
+    width: calc(var(--rail) - 2px);
+    height: var(--panel-head);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 44px 26px 22px 36px;
+    grid-template-areas:
+      "turn turn back"
+      "score score score"
+      "source level seat"
+      "actions actions concede";
+    align-content: start;
+    gap: 6px 4px;
+    padding: 6px 8px 8px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--color-divider);
+    border-radius: 11px 11px 0 0;
+    background: transparent;
+  }
+  .header > .turnBlock {
+    grid-area: turn;
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .turnBar {
+    flex: none;
+    width: 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-border-hover);
+    transition: background-color var(--dur-quick) var(--ease);
+  }
+  .header[data-turn="self"] .turnBar {
+    background: var(--color-domain-calm);
+  }
+  .header[data-turn="other"] .turnBar {
+    background: var(--color-primary);
+  }
+  .turnText {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .turnTitle::before {
+    content: attr(data-title);
+  }
+  .turnDetail::before {
+    content: attr(data-detail);
+  }
+  .turnTitle {
+    color: var(--color-text);
+    font-family: var(--font-display);
+    font-size: var(--text-title);
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  .turnDetail {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .header > .back {
+    grid-area: back;
+    align-self: center;
+    justify-self: end;
+    font-size: var(--text-caption);
+  }
+  .header > .title,
+  .header > .status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .header > .score {
+    grid-area: score;
+    justify-self: stretch;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .header > .source {
+    grid-area: source;
+    align-self: center;
+    justify-self: start;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .header > .level {
+    grid-area: level;
+    align-self: center;
+  }
+  .header > .seat {
+    grid-area: seat;
+    align-self: center;
+  }
+  .header > .menuToggle {
+    display: none;
+  }
+  .header .headerActions {
+    grid-area: actions;
+    align-self: center;
+    gap: 2px;
+  }
+  .header .headerActions > div {
+    gap: 2px;
+  }
+  .header .headerActions > button,
+  .header [data-testid="undo-redo"] > button,
+  .header .concedeArea > button {
+    min-width: 34px;
+    min-height: 34px;
+    height: 34px;
+    padding: 0 6px;
+  }
+  .header [data-label] {
+    display: none;
+  }
+  .header .logToggle {
+    display: none;
+  }
+  .header .concedeArea {
+    grid-area: concede;
+    position: relative;
+    align-self: center;
+    justify-self: end;
+    margin-left: 0;
+  }
+  /* The confirmation floats under the icon row; nothing moves. */
+  .header .concedeArea > [role="group"] {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    box-sizing: border-box;
+    width: calc(var(--rail) - 18px);
+    margin: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-strong);
+  }
+
+  .panel {
+    padding-top: var(--panel-head);
+  }
+
+  /* The log is the panel's body: always shown, after the chain and decision. */
+  .logDrawer,
+  .logDrawer:not([data-open="true"]) {
+    position: static;
+    z-index: auto;
+    display: flex;
+    flex: 1 1 0;
+    width: auto;
+    min-height: 0;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .logDrawer > .logHead {
+    display: none;
+  }
+  .logDrawer > div {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .logDrawer [data-testid="turn-log"] {
+    --log-max: none;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .table[data-decision="pending"] .panel > .logDrawer {
+    flex: 1 1000 0;
+  }
+
+  .modalSetup {
+    top: var(--space-2);
+  }
+
+  /* The active half of the table carries a faint wash of its player's colour. */
+  .field::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+  .field[data-turn="self"]::before {
+    opacity: 1;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--color-domain-calm) 12%, transparent),
+      transparent 50%
+    );
+  }
+  .field[data-turn="other"]::before {
+    opacity: 1;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-primary) 8%, transparent),
+      transparent 50%
+    );
+  }
+
+  /* RiftAtlas action column: Switch seat over End Turn, the phase under it. */
+  .turnColumn > .switchSeat {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 39px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-md);
+    background: var(--color-fill-2);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .turnColumn > .switchSeat:active {
+    background: var(--color-tint-pressed);
+  }
+  .turnColumn > .switchSeat:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .turnColumn > .phaseLabel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 52px;
+    margin: 0;
+    padding: 0 var(--space-2);
+    border-left: 3px solid var(--color-domain-calm);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+    color: var(--color-text);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 14px;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .turnColumn > .phaseLabel[data-turn="other"] {
+    border-left-color: var(--color-primary);
+  }
+  .phaseWho {
+    color: var(--color-text-muted);
+    font-size: 9px;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) and (hover: hover) {
+  .turnColumn > .switchSeat:hover {
+    border-color: var(--color-primary);
+  }
+}
+
+/* Phones: the mulligan and ready overlays already name the step, so the
+   header keeps its room for the score and the menu (#503 P3). */
+@media (max-width: 899.98px) {
+  .header[data-phase="mulligan"] > .status,
+  .header[data-phase="ready"] > .status {
+    visibility: hidden;
+  }
+}
+
+/* The ready screen shows the bot's last action in the bot status; no second toast. */
+.table:has(.lifecycleLayer [data-testid="ready-to-start"]) [data-testid="log-toast"] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turnBar,
+  .field::before {
+    transition: none;
+  }
+}
+
+/* #503: in the desktop panel the log's tools sit on one compact row. */
+@media (min-width: 900px) and (min-height: 501px) and (pointer: fine) {
+  .logDrawer [role="toolbar"] {
+    flex-wrap: nowrap;
+    gap: 2px;
+    margin-bottom: var(--space-1);
+  }
+  .logDrawer [role="toolbar"] > button {
+    min-height: 28px;
+    padding: 0 6px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .logDrawer [role="toolbar"] > span:empty {
+    display: none;
+  }
+}
+
+/* #503: the panel is narrow; each action names its player above its lines. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .logDrawer [data-testid="turn-log"] li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-caption);
+    line-height: 16px;
   }
 }
