@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 457             | 457           |
-| gear        | 107   | 104             | 104           |
-| spell       | 233   | 230             | 230           |
+| unit        | 468   | 462             | 462           |
+| gear        | 107   | 106             | 106           |
+| spell       | 233   | 233             | 233           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 64              | 64            |
 | legend      | 49    | 49              | 49            |
@@ -204,7 +204,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Beast Below                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Bellows Breath                       | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Bewitching Spirit                    | unit        | —                                       | —                    | Yes    | Pass       |
-| Bilgewater Bully                     | unit        | —                                       | —                    | No     | —          |
+| Bilgewater Bully                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Black Flame Altar                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | Black Market Broker                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Black Rose Dignitary                 | unit        | Assault, Deathknell                     | —                    | Yes    | Pass       |
@@ -244,7 +244,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Call to Glory                        | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Called Shot                          | spell       | Action, Repeat                          | —                    | Yes    | Pass       |
 | Calm Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
-| Cannon Barrage                       | spell       | Reaction                                | —                    | No     | —          |
+| Cannon Barrage                       | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Captain Farron                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Card Sharp                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Carnivorous Snapvine                 | unit        | —                                       | —                    | Yes    | Pass       |
@@ -571,7 +571,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lecturing Yordle                     | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Lee Sin - Ascetic                    | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Lee Sin - Blind Monk                 | legend      | —                                       | —                    | Yes    | Pass       |
-| Lee Sin - Centered                   | unit        | Accelerate                              | —                    | No     | —          |
+| Lee Sin - Centered                   | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Legion Marauder                      | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Legion Quartermaster                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Legion Rearguard                     | unit        | Accelerate                              | —                    | Yes    | Pass       |
@@ -587,7 +587,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Long Sword                           | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
 | Lord Broadmane                       | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Lotus Trap                           | spell       | Hidden, Reaction                        | —                    | Yes    | Pass       |
-| Loyal Poro                           | unit        | Deathknell                              | —                    | No     | —          |
+| Loyal Poro                           | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Loyal Pup                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Lucian - Gunslinger                  | unit        | Assault                                 | —                    | Yes    | Pass       |
 | Lucian - Merciless                   | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
@@ -752,7 +752,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rek'Sai - Breacher                   | unit        | Accelerate, Assault                     | —                    | Yes    | Pass       |
 | Rek'Sai - Swarm Queen                | unit        | —                                       | —                    | Yes    | Pass       |
 | Rek'sai - Void Burrower              | legend      | —                                       | —                    | Yes    | Pass       |
-| Relentless Pursuit                   | spell       | Action                                  | —                    | No     | —          |
+| Relentless Pursuit                   | spell       | Action                                  | —                    | Yes    | Pass       |
 | Rell - Magnetic                      | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Reluctant Leader                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Renata Glasc - Chem-Baroness         | legend      | —                                       | —                    | Yes    | Pass       |
@@ -867,7 +867,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Soaring Scout                        | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Solari Chief                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Solari Shieldbearer                  | unit        | —                                       | —                    | Yes    | Pass       |
-| Solari Shrine                        | gear        | —                                       | —                    | No     | —          |
+| Solari Shrine                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Solari Sunhawk                       | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Sona - Harmonious                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Soraka - Wanderer                    | unit        | —                                       | —                    | Yes    | Pass       |
@@ -930,7 +930,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Teemo - Swift Scout                  | legend      | —                                       | —                    | Yes    | Pass       |
 | Temporal Breach                      | spell       | Hidden                                  | —                    | Yes    | Pass       |
 | Temporal Portal                      | gear        | —                                       | —                    | Yes    | Pass       |
-| Temptation                           | spell       | Repeat                                  | —                    | No     | —          |
+| Temptation                           | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | The Academy                          | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Arena's Greatest                 | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Candlelit Sanctum                | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -990,7 +990,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vanguard Armory                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Vanguard Attendant                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Vanguard Captain                     | unit        | Legion                                  | —                    | Yes    | Pass       |
-| Vanguard Helm                        | gear        | —                                       | —                    | No     | —          |
+| Vanguard Helm                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Vanguard Sergeant                    | unit        | —                                       | —                    | No     | —          |
 | Vault Breaker                        | spell       | Action                                  | —                    | Yes    | Pass       |
 | Vaults of Helia                      | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -999,7 +999,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Vengeance                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Veteran Poro                         | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
 | Vex - Apathetic                      | unit        | Deflect                                 | —                    | Yes    | Pass       |
-| Vex - Cheerless                      | unit        | —                                       | —                    | No     | —          |
+| Vex - Cheerless                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Vex - Gloomist                       | legend      | —                                       | —                    | Yes    | Pass       |
 | Vex - Mocking                        | unit        | Shield, Tank                            | —                    | Yes    | Pass       |
 | Vi - Destructive                     | unit        | Ganking                                 | —                    | Yes    | Pass       |
@@ -1030,7 +1030,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Watchful Sentry                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Whirlwind                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Whiteflame Protector                 | unit        | —                                       | —                    | Yes    | Pass       |
-| Wielder of Water                     | unit        | —                                       | —                    | No     | —          |
+| Wielder of Water                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Wild Claw                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Wildclaw Shaman                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Wily Newtfish                        | unit        | —                                       | —                    | Yes    | Pass       |
