@@ -136,17 +136,23 @@ test("the Opponent's decision: you wait and no other action is enabled", async (
   await expect(decision(page)).toContainText("No decision pending.");
 });
 
-test("phone: the decision is a compact bottom sheet with source context and collapse", async ({
+test("phone: the decision is a compact card over the battlefields with source context and collapse", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "the sheet is the phone layout");
   await page.goto("/practice?scenario=decision-choose-option");
   const sheet = decision(page);
   await expect(sheet).toBeInViewport();
+  // #474: a prompt sits next to the battlefields, centred on their row.
+  await expect(sheet).toHaveAttribute("data-layout", "prompt");
+  await expect(sheet).toHaveAttribute("data-anchored", "true");
   const viewport = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
-  expect(box.y + box.height).toBeCloseTo(viewport.height, 0);
-  expect(box.height).toBeLessThanOrEqual(viewport.height * 0.4 + 1);
+  const row = (await page.locator('[data-area="battlefields"]').boundingBox())!;
+  expect(Math.abs(box.y + box.height / 2 - (row.y + row.height / 2))).toBeLessThanOrEqual(2);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  expect(box.height).toBeLessThanOrEqual(viewport.height * 0.6);
   await expect(sheet.getByTestId("decision-source")).toContainText("Party Favors");
   await expect(sheet.getByTestId("decision-source")).toContainText(
     "Each other player chooses Cards or Runes",
@@ -165,7 +171,9 @@ test("phone: the decision is a compact bottom sheet with source context and coll
   await expect(setup).toBeVisible();
   const tipBox = (await tip.boundingBox())!;
   const setupBox = (await setup.boundingBox())!;
-  expect(setupBox.y).toBeGreaterThanOrEqual(tipBox.y + tipBox.height - 1);
+  const apart =
+    setupBox.y >= tipBox.y + tipBox.height - 1 || setupBox.y + setupBox.height <= tipBox.y + 1;
+  expect(apart, "the setup toggle and the tip do not overlap").toBe(true);
 
   // Collapsing frees the table and stops being modal.
   await sheet.getByRole("button", { name: "Minimize" }).click();

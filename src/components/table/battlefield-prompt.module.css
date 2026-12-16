@@ -16,10 +16,7 @@
   padding: 4px;
   /* Until it is measured it waits, centred over the table. */
   top: calc(var(--bf-art-top, 50vh) + var(--bf-art-height, 0px) / 2 - 27px);
-  left: min(
-    calc(var(--bf-art-left, 50vw) + var(--bf-art-width, 0px) + 8px),
-    calc(100vw - 160px)
-  );
+  left: min(calc(var(--bf-art-left, 50vw) + var(--bf-art-width, 0px) + 8px), calc(100vw - 160px));
   border: 1px solid color-mix(in srgb, var(--color-primary-line) 70%, var(--color-border));
   border-radius: 6px;
   background: color-mix(in srgb, var(--color-bg-deep) 94%, transparent);

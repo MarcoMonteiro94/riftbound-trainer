@@ -4,6 +4,11 @@ import { openSetup } from "./helpers";
 const chain = (page: Page) => page.getByRole("region", { name: "Chain", exact: true });
 const action = (page: Page) => page.getByTestId("chain-action");
 const items = (page: Page) => chain(page).getByRole("list", { name: "Chain items" });
+/** On a phone the list sits behind the chain card's toggle; open it first. */
+async function openList(page: Page) {
+  const show = chain(page).getByRole("button", { name: "Show chain" });
+  if (await show.isVisible()) await show.click();
+}
 /** Turn off the hot-seat auto-switch (#123) and play as `seat`. */
 async function stayAs(page: Page, seat: "Player 1" | "Player 2") {
   await openSetup(page);
@@ -14,6 +19,8 @@ async function stayAs(page: Page, seat: "Player 1" | "Player 2") {
 
 test("a spell on the chain resolves after both seats pass Priority", async ({ page }) => {
   await page.goto("/practice?scenario=spell-on-chain");
+  await expect(page.getByTestId("chain-state")).toBeVisible();
+  await openList(page);
   await expect(items(page).getByRole("listitem")).toHaveCount(1);
   await expect(items(page)).toContainText("Controller: You");
   await expect(page.getByTestId("chain-state")).toHaveText("Closed · Neutral");
@@ -24,6 +31,7 @@ test("a spell on the chain resolves after both seats pass Priority", async ({ pa
   // Hot-seat: Priority went to p2 and the screen followed it.
   await expect(page.getByTestId("active-seat")).toHaveText("Player 2");
   await expect(page.getByTestId("chain-priority")).toHaveText("Priority: You");
+  await openList(page);
   await expect(items(page)).toContainText("Controller: Opponent");
   await expect(action(page)).toBeEnabled();
   await action(page).click();
@@ -62,15 +70,23 @@ test("without Priority the button is disabled", async ({ page }) => {
   await expect(action(page)).toBeDisabled();
 });
 
-test("the chain sheet opens with items and collapses on a phone", async ({ page, isMobile }) => {
+test("the chain card opens its list on demand and collapses on a phone", async ({
+  page,
+  isMobile,
+}) => {
   await page.goto("/practice?scenario=spell-on-chain");
-  await expect(items(page)).toBeVisible();
   const toggle = chain(page).getByRole("button", { name: /chain$/ });
   if (!isMobile) {
     // Desktop: the list is always shown beside the board; no toggle.
+    await expect(items(page)).toBeVisible();
     await expect(toggle).toBeHidden();
     return;
   }
+  // Phone: a small floating card, never a modal; the list stays closed until asked for.
+  await expect(toggle).toHaveText("Show chain");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(items(page)).toBeVisible();
   await expect(toggle).toHaveText("Hide chain");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();

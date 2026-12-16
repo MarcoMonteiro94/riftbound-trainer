@@ -27,12 +27,9 @@ const same = (a: AnchorRect | null, b: AnchorRect | null) =>
  * matches.
  */
 export function useAnchorRect(selector: string | null, version?: unknown): AnchorRect | null {
-  const [rect, setRect] = useState<AnchorRect | null>(null);
+  const [measured, setRect] = useState<AnchorRect | null>(null);
   useEffect(() => {
-    if (selector === null || typeof document === "undefined") {
-      setRect(null);
-      return;
-    }
+    if (selector === null || typeof document === "undefined") return;
     let element: Element | null = null;
     let observer: ResizeObserver | null = null;
     const measure = () => {
@@ -67,7 +64,8 @@ export function useAnchorRect(selector: string | null, version?: unknown): Ancho
       observer?.disconnect();
     };
   }, [selector, version]);
-  return rect;
+  // A stale box from an earlier anchor never leaks out once the anchor is gone.
+  return selector === null ? null : measured;
 }
 
 /** The box as CSS custom properties (`--{prefix}-top` and so on). */

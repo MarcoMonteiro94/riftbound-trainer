@@ -807,7 +807,8 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   const view = useView(seat);
   // #474: where the decision sits: over the battlefields (prompt), in a sheet
   // from the top (deck peek) or out of the way of the table's targets.
-  const layout = decision !== null && decision.seat === seat ? decisionLayout(view, decision) : null;
+  const layout =
+    decision !== null && decision.seat === seat ? decisionLayout(view, decision) : null;
   const bfRow = useAnchorRect(layout === null ? null : '[data-area="battlefields"]', decision?.id);
   const field = useAnchorRect(layout === "top" ? '[data-area="field"]' : null, decision?.id);
   const sheetOpen = mobile && decision !== null && decision.seat === seat;
@@ -917,7 +918,10 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-anchored={bfRow !== null ? "true" : undefined}
       style={
         bfRow !== null
-          ? { ...anchorVars("bf-row", bfRow), ...(field !== null ? anchorVars("field", field) : {}) }
+          ? {
+              ...anchorVars("bf-row", bfRow),
+              ...(field !== null ? anchorVars("field", field) : {}),
+            }
           : undefined
       }
     >

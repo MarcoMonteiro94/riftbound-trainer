@@ -130,16 +130,16 @@ test("the combat damage decision and the turn log stay usable on screen", async 
   const panel = page.getByRole("form", { name: "Assign combat damage" });
   await expect(panel).toBeVisible();
   await expect(page.getByTestId("battlefield-status").first()).toBeVisible();
-  if (isMobile) {
-    const sheet = (await page.getByTestId("decision").boundingBox())!;
-    expect(sheet.height).toBeLessThanOrEqual(844 * 0.45 + 1);
-    expect(sheet.width).toBeLessThanOrEqual(390);
-    expect(sheet.y).toBeGreaterThan(844 * 0.45);
-  } else {
-    const decision = (await page.getByTestId("decision").boundingBox())!;
-    const field = (await page.locator('[data-area="battlefields"]').boundingBox())!;
-    expect(decision.x).toBeGreaterThanOrEqual(field.x + field.width - 1);
-  }
+  // #474: the combat decision sits next to the battlefields, centred on their row.
+  const decision = (await page.getByTestId("decision").boundingBox())!;
+  const row = (await page.locator('[data-area="battlefields"]').boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(Math.abs(decision.y + decision.height / 2 - (row.y + row.height / 2))).toBeLessThanOrEqual(
+    2,
+  );
+  expect(decision.y).toBeGreaterThanOrEqual(0);
+  expect(decision.y + decision.height).toBeLessThanOrEqual(viewport.height);
+  if (isMobile) expect(decision.width).toBeLessThanOrEqual(390);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
   await page.goto("/practice?scenario=incinerate");

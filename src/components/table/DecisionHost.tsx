@@ -349,6 +349,11 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   };
   const options = decision.options.filter((option): option is string => typeof option === "string");
   const names = describeItems(view, defs, options);
+  // A card off the board (the top of a deck) shows its art under its printed name.
+  const peekName = (id: string, fallback: string) => {
+    const card = (view.cards as Readonly<Record<string, { defId: string } | undefined>>)[id];
+    return card ? (defs[card.defId]?.name ?? fallback) : fallback;
+  };
   const problem = objectsProblem(selected.length, bounds);
   const ready = problem === null && accepts([...selected]);
   // #474: cards the table doesn't show (the top of a deck) are laid out large,
@@ -395,11 +400,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
                 disabled={!chosen && selected.length >= bounds.max}
                 onClick={() => toggle(id)}
               >
-                {offBoard ? (
-                  <PeekArt name={view.cards[id] ? (defs[view.cards[id].defId]?.name ?? name) : name} />
-                ) : (
-                  name
-                )}
+                {offBoard ? <PeekArt name={peekName(id, name)} /> : name}
                 {offBoard ? (
                   <span className={styles.peekTag} aria-hidden="true">
                     {chosen ? "Selected" : "Select"}

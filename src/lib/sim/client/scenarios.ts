@@ -214,7 +214,10 @@ const P1_RESOLVES_C73: readonly IntentInput[] = [
 const CHAIN_STACK: GameConfigInput = {
   ...duelConfig(SEED),
   players: {
-    p1: { ...DECK_A, mainDeck: DECK_A.mainDeck.map((id) => (id === "a-spell" ? "a-reaction" : id)) },
+    p1: {
+      ...DECK_A,
+      mainDeck: DECK_A.mainDeck.map((id) => (id === "a-spell" ? "a-reaction" : id)),
+    },
     p2: DECK_B,
   },
 };
@@ -430,7 +433,12 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     viewer: "p1",
     intents: [
       ...KEEP_BOTH_AND_START,
-      { type: "playCard", seat: "p1", cardId: "c73", payWith: [{ runeId: "c78", ability: "exhaust" }] },
+      {
+        type: "playCard",
+        seat: "p1",
+        cardId: "c73",
+        payWith: [{ runeId: "c78", ability: "exhaust" }],
+      },
       { type: "playCard", seat: "p1", cardId: "c72" },
       { type: "playCard", seat: "p1", cardId: "c80" },
     ],

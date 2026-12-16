@@ -114,7 +114,12 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
         kind: "sequence",
         steps: [
           { kind: "look", amount: 3, bind: "looked" },
-          { kind: "chooseFromLooked", from: { bound: "looked" }, count: { exact: 1 }, bind: "chosen" },
+          {
+            kind: "chooseFromLooked",
+            from: { bound: "looked" },
+            count: { exact: 1 },
+            bind: "chosen",
+          },
           { kind: "moveLooked", target: { bound: "chosen" }, to: "hand" },
           { kind: "recycle", target: { bound: "looked" } },
         ],

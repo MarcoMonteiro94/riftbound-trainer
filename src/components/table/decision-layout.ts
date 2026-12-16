@@ -20,7 +20,10 @@ export function offBoardOptions(view: GameState, decision: PendingDecision): boo
   return options.every((id) => decks.some((deck) => deck.has(id)));
 }
 
-export function decisionLayout(view: GameState, decision: PendingDecision | null): DecisionLayout | null {
+export function decisionLayout(
+  view: GameState,
+  decision: PendingDecision | null,
+): DecisionLayout | null {
   if (decision === null) return null;
   if (decision.kind === "chooseObjects") return offBoardOptions(view, decision) ? "top" : "objects";
   return "prompt";

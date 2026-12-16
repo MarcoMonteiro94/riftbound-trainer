@@ -95,7 +95,7 @@ function ItemArt({
 }: {
   readonly name: string;
   readonly sizes: string;
-  readonly className: string;
+  readonly className: string | undefined;
   readonly depth?: number;
 }) {
   const art = findCatalogCard(name)?.imageUrl ?? null;

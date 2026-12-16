@@ -80,7 +80,7 @@ it("passes Focus during a Showdown", () => {
   expect(controller.getState().showdown?.focus).toBe("p2");
   expect(button("Pass Focus").disabled).toBe(true);
 });
-it("opens the collapsible chain when a spell arrives, and can collapse it", () => {
+it("keeps the chain list closed when a spell arrives, and opens and closes it on demand", () => {
   const controller = createScenarioController("main-phase");
   render(controller);
   expect(button("Show chain").getAttribute("aria-expanded")).toBe("false");
@@ -92,15 +92,23 @@ it("opens the collapsible chain when a spell arrives, and can collapse it", () =
       payWith: [{ runeId: "c78", ability: "exhaust" }],
     });
   });
+  // #474: on a phone the chain is a small floating card, never opened for you.
+  expect(button("Show chain").getAttribute("aria-expanded")).toBe("false");
+  act(() => button("Show chain").click());
   expect(button("Hide chain").getAttribute("aria-expanded")).toBe("true");
   act(() => button("Hide chain").click());
   expect(button("Show chain").getAttribute("aria-expanded")).toBe("false");
 });
 
-it("starts the sheet open when the chain already has items", () => {
-  render(createScenarioController("spell-on-chain"));
-  expect(button("Hide chain").getAttribute("aria-expanded")).toBe("true");
+it("lists every item of a chain of 3", () => {
+  render(createScenarioController("chain-stack"));
+  const list = container.querySelector('[aria-label="Chain items"]')!;
+  expect(list.querySelectorAll("li")).toHaveLength(3);
+  expect(container.querySelector('[data-testid="chain-state"]')!.textContent).toBe(
+    "Closed · Neutral",
+  );
 });
+
 it("disables the action for the seat without Priority", () => {
   const controller = createScenarioController("spell-on-chain");
   render(controller);

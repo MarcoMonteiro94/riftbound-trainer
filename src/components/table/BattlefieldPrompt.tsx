@@ -31,11 +31,15 @@ export function BattlefieldPrompt({ seat, defs }: BattlefieldPromptProps) {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const showdown = view.showdown;
-  const intent = intents.find((candidate): candidate is PassFocus => candidate.type === "passFocus");
+  const intent = intents.find(
+    (candidate): candidate is PassFocus => candidate.type === "passFocus",
+  );
   const key =
     showdown === null ? null : `${showdown.battlefield}:${showdown.focusPasses.length}:${view.seq}`;
   const focusKey =
-    showdown === null ? null : `${showdown.battlefield}:${showdown.focus}:${showdown.focusPasses.length}`;
+    showdown === null
+      ? null
+      : `${showdown.battlefield}:${showdown.focus}:${showdown.focusPasses.length}`;
   const active =
     showdown !== null &&
     intent !== undefined &&
@@ -62,7 +66,14 @@ export function BattlefieldPrompt({ seat, defs }: BattlefieldPromptProps) {
       style={{ ...anchorVars("bf-art", art), ...anchorVars("bf-row", row) }}
     >
       <span className={styles.flag} aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
           <path d="M5 21V4h11l-2 4 2 4H5" />
         </svg>
       </span>
@@ -76,7 +87,14 @@ export function BattlefieldPrompt({ seat, defs }: BattlefieldPromptProps) {
         aria-label="Hide showdown prompt"
         onClick={() => setDismissed(focusKey)}
       >
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4">
+        <svg
+          viewBox="0 0 24 24"
+          width="12"
+          height="12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+        >
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>
       </button>
