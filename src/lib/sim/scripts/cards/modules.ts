@@ -695,6 +695,15 @@ import { KAISA_DAUGHTER_OF_THE_VOID } from "./kaisa-daughter-of-the-void";
 import { ORNN_FIRE_BELOW_THE_MOUNTAIN } from "./ornn-fire-below-the-mountain";
 import { RENEKTON_BUTCHER_OF_THE_SANDS } from "./renekton-butcher-of-the-sands";
 import { DIANA_SCORN_OF_THE_MOON } from "./diana-scorn-of-the-moon";
+import { WHIRLWIND } from "./whirlwind";
+import { DIVINE_JUDGMENT } from "./divine-judgment";
+import { KINGS_EDICT } from "./kings-edict";
+import { PROMISING_FUTURE } from "./promising-future";
+import { OBELISK_OF_POWER } from "./obelisk-of-power";
+import { THE_ARENAS_GREATEST } from "./the-arenas-greatest";
+import { FROZEN_FORTRESS } from "./frozen-fortress";
+import { BLADE_TWIRLER } from "./blade-twirler";
+import { MINAH_SWIFTFOOT } from "./minah-swiftfoot";
 import { LOTUS_TRAP } from "./lotus-trap";
 import { COUNTER_STRIKE } from "./counter-strike";
 import { ALTAR_OF_BLOOD } from "./altar-of-blood";
@@ -1425,4 +1434,13 @@ export const CARD_SCRIPT_MODULES = [
   STALKING_WOLF,
   RAMPAGE,
   DRAGON_ROOST,
+  WHIRLWIND,
+  DIVINE_JUDGMENT,
+  KINGS_EDICT,
+  PROMISING_FUTURE,
+  OBELISK_OF_POWER,
+  THE_ARENAS_GREATEST,
+  FROZEN_FORTRESS,
+  BLADE_TWIRLER,
+  MINAH_SWIFTFOOT,
 ];

@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 344             | 344           |
+| unit        | 468   | 346             | 346           |
 | gear        | 107   | 92              | 92            |
-| spell       | 233   | 184             | 184           |
+| spell       | 233   | 188             | 188           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 48              | 48            |
+| battlefield | 64    | 51              | 51            |
 | legend      | 49    | 39              | 39            |
 
 ## Registered steps
@@ -202,7 +202,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Black Flame Altar                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | Black Market Broker                  | unit        | —                                       | —                    | No     | —          |
 | Black Rose Dignitary                 | unit        | Assault, Deathknell                     | —                    | Yes    | Pass       |
-| Blade Twirler                        | unit        | —                                       | —                    | No     | —          |
+| Blade Twirler                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Blade of the Ruined King             | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Blast Cone                           | gear        | —                                       | —                    | Yes    | Pass       |
 | Blast Corps Cadet                    | unit        | —                                       | —                    | Yes    | Pass       |
@@ -322,7 +322,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Discipline                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Disintegrate                         | spell       | Action                                  | —                    | Yes    | Pass       |
 | Disposal Order                       | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Divine Judgment                      | spell       | —                                       | —                    | No     | —          |
+| Divine Judgment                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Divining Shells                      | gear        | Vision                                  | —                    | Yes    | Pass       |
 | Dominus                              | spell       | Action                                  | —                    | Yes    | Pass       |
 | Doran's Blade                        | gear        | Equip                                   | —                    | Yes    | Pass       |
@@ -422,7 +422,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Frisky Hunter                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Frostcoat Cub                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Frostcoat Mother                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
-| Frozen Fortress                      | battlefield | —                                       | —                    | No     | —          |
+| Frozen Fortress                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Fury Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Galio - Indefatigable                | unit        | Deflect, Tank                           | —                    | No     | —          |
 | Gangplank - Naval                    | unit        | Empower, Empowered                      | —                    | No     | —          |
@@ -546,7 +546,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kha'Zix - Voidreaver                 | legend      | —                                       | —                    | No     | —          |
 | Kharox                               | unit        | Empower                                 | —                    | No     | —          |
 | Ki Barrier                           | spell       | Reaction                                | —                    | No     | —          |
-| King's Edict                         | spell       | —                                       | —                    | No     | —          |
+| King's Edict                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Kinkou Initiate                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Kinkou Lifeblade                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Kinkou Monk                          | unit        | —                                       | —                    | Yes    | Pass       |
@@ -616,7 +616,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mel - Newly Awakened                 | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Mel - Soul's Reflection              | legend      | —                                       | —                    | Yes    | Pass       |
 | Mesmerize                            | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Minah Swiftfoot                      | unit        | —                                       | —                    | No     | —          |
+| Minah Swiftfoot                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Mind Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Mindsplitter                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Minefield                            | battlefield | —                                       | —                    | No     | —          |
@@ -662,7 +662,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Noxus Hopeful                        | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Noxus Saboteur                       | unit        | —                                       | —                    | No     | —          |
 | Oasis Raider                         | unit        | —                                       | —                    | Yes    | Pass       |
-| Obelisk of Power                     | battlefield | —                                       | —                    | No     | —          |
+| Obelisk of Power                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Ocean Drake                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Ol' Poro                             | unit        | —                                       | —                    | No     | —          |
 | On the Hunt                          | spell       | —                                       | —                    | Yes    | Pass       |
@@ -714,7 +714,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Production Surge                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Profiteer                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Progress Day                         | spell       | —                                       | —                    | Yes    | Pass       |
-| Promising Future                     | spell       | —                                       | —                    | No     | —          |
+| Promising Future                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Protective Sands                     | battlefield | —                                       | —                    | Yes    | Pass       |
 | Public Execution                     | spell       | Flow                                    | —                    | No     | —          |
 | Punch First                          | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -926,7 +926,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Temporal Portal                      | gear        | —                                       | —                    | No     | —          |
 | Temptation                           | spell       | Repeat                                  | —                    | No     | —          |
 | The Academy                          | battlefield | —                                       | —                    | No     | —          |
-| The Arena's Greatest                 | battlefield | —                                       | —                    | No     | —          |
+| The Arena's Greatest                 | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Candlelit Sanctum                | battlefield | —                                       | —                    | No     | —          |
 | The Dreaming Tree                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | The Grand Plaza                      | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -1022,7 +1022,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Warmog's Armor                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Warwick - Hunter                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Watchful Sentry                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
-| Whirlwind                            | spell       | —                                       | —                    | No     | —          |
+| Whirlwind                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Whiteflame Protector                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Wielder of Water                     | unit        | —                                       | —                    | No     | —          |
 | Wild Claw                            | spell       | —                                       | —                    | Yes    | Pass       |
