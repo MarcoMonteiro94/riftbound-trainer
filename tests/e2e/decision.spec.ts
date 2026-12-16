@@ -162,18 +162,8 @@ test("phone: the decision is a compact card over the battlefields with source co
   const chainBar = chain(page);
   await expect(chainBar.getByTestId("chain-chip")).toContainText("Top: Party Favors");
   await expect(chainBar.getByRole("list", { name: "Chain items" })).toBeHidden();
-  // The first-match tip is not clipped and nothing sits on top of it.
-  const tip = page.getByTestId("onboarding-tip");
-  await expect(tip).toBeVisible();
-  const tipBody = tip.locator('[class*="tipBody"]');
-  expect(await tipBody.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-  const setup = sheet.getByTestId("setup-toggle");
-  await expect(setup).toBeVisible();
-  const tipBox = (await tip.boundingBox())!;
-  const setupBox = (await setup.boundingBox())!;
-  const apart =
-    setupBox.y >= tipBox.y + tipBox.height - 1 || setupBox.y + setupBox.height <= tipBox.y + 1;
-  expect(apart, "the setup toggle and the tip do not overlap").toBe(true);
+  // #535: while the sheet holds the table the first-match tip waits unseen.
+  await expect(page.getByTestId("coach-mark")).toHaveAttribute("data-state", "hidden");
 
   // Collapsing frees the table and stops being modal.
   await sheet.getByRole("button", { name: "Minimize" }).click();
@@ -182,6 +172,16 @@ test("phone: the decision is a compact card over the battlefields with source co
   const collapsed = (await sheet.boundingBox())!;
   expect(collapsed.height).toBeLessThanOrEqual(72);
   await expect(page.getByTestId("match-header")).not.toHaveAttribute("inert", "");
+  // Minimized, the tip comes back as a chip clear of the sheet.
+  const tipChip = page.getByTestId("onboarding-tip-chip");
+  await expect(tipChip).toBeVisible();
+  const chipBox = (await tipChip.boundingBox())!;
+  const clear =
+    chipBox.y >= collapsed.y + collapsed.height - 1 ||
+    chipBox.y + chipBox.height <= collapsed.y + 1 ||
+    chipBox.x >= collapsed.x + collapsed.width - 1 ||
+    chipBox.x + chipBox.width <= collapsed.x + 1;
+  expect(clear, "the tip chip and the minimized sheet do not overlap").toBe(true);
   const battlefield = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
   expect(battlefield.y + battlefield.height).toBeLessThanOrEqual(collapsed.y + 1);
   await sheet.getByRole("button", { name: "Show decision" }).click();

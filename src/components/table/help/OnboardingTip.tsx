@@ -1,7 +1,9 @@
 "use client";
 
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { tipContent, type TipContext, type TipId } from "@/lib/sim/client/onboarding-tips";
+import { connector, placeCoachMark, type Box, type Point, type Size } from "./coach-placement";
 import styles from "./help.module.css";
 
 export interface OnboardingTipProps {
@@ -11,24 +13,379 @@ export interface OnboardingTipProps {
   readonly onDismiss: (tip: TipId) => void;
 }
 
-/** Dismissible first-match tip for the phase on screen (#268). */
+/** The zone each tip talks about, most specific first; the first one on screen wins. */
+const ANCHORS: Record<TipId, readonly string[]> = {
+  mulligan: ['[data-testid="mulligan"] [aria-label="Opening hand"]', '[data-testid="mulligan"]'],
+  ready: ['[data-testid="ready-to-start"] h2', '[data-testid="ready-to-start"]'],
+  firstMain: ['[data-area="you"] section[aria-label$=": Runes"]', '[data-area="you"]'],
+  firstChain: ['section[aria-label="Chain"]', '[data-testid="chain-dock"]'],
+  firstScoring: ['[data-testid="score-track-you"]'],
+};
+
+/**
+ * What a tip must never cover: every live control (buttons, links, fields,
+ * the hand), the surfaces that hold a decision or a prompt, whose text the
+ * player reads before acting, and the score.
+ */
+const KEEP_CLEAR = [
+  "button",
+  "a[href]",
+  "input",
+  "select",
+  "textarea",
+  "summary",
+  '[role="button"]',
+  '[role="dialog"]',
+  '[tabindex]:not([tabindex="-1"])',
+  '[data-area="hand"]',
+  '[data-testid="match-header"]',
+  '[data-testid="decision"]',
+  '[data-testid="battlefield-prompt"]',
+  '[data-testid="target-toast"]',
+  '[data-testid="chain-dock"]',
+  '[data-testid="game-result"]',
+  '[data-testid="match-toasts"] > *',
+  '[id$="-title"]',
+  '[data-testid="mulligan"] :is(p, ul)',
+  '[data-testid="ready-to-start"] p',
+  // The score and who is playing stay readable.
+  '[data-testid^="score-track-"]',
+  '[data-testid^="player-plate-"]',
+].join(",");
+
+const GAP = 12;
+/** Frames measured after each change, about 0.6 s at 60 Hz. */
+const SETTLE_FRAMES = 36;
+
+type Layout =
+  | { readonly mode: "measuring" }
+  /** The tip sits in free space next to its zone. */
+  | {
+      readonly mode: "placed";
+      readonly at: Point;
+      readonly anchor: Box | null;
+      readonly size: Size;
+    }
+  /**
+   * No free spot for the whole tip: a small chip waits at `at`; opened on
+   * request, the tip shows at `openAt` over a scrim.
+   */
+  | {
+      readonly mode: "waiting";
+      readonly at: Point;
+      readonly anchor: Box | null;
+      readonly size: Size;
+      readonly openAt: Point;
+    }
+  /** A modal holds the table, or not even the chip fits: nothing shows until the board frees up. */
+  | { readonly mode: "hidden" };
+
+const toBox = (rect: DOMRect): Box => ({
+  left: Math.round(rect.left),
+  top: Math.round(rect.top),
+  width: Math.round(rect.width),
+  height: Math.round(rect.height),
+});
+
+function shown(element: Element): boolean {
+  if (element.closest('[inert], [aria-hidden="true"], [hidden]')) return false;
+  const rect = element.getBoundingClientRect();
+  if (rect.width < 1 || rect.height < 1) return false;
+  if (rect.bottom <= 0 || rect.right <= 0) return false;
+  if (rect.top >= window.innerHeight || rect.left >= window.innerWidth) return false;
+  const style = window.getComputedStyle(element);
+  return style.visibility !== "hidden" && style.opacity !== "0";
+}
+
+function findAnchor(tip: TipId): Box | null {
+  for (const selector of ANCHORS[tip]) {
+    for (const element of document.querySelectorAll(selector)) {
+      if (shown(element)) return toBox(element.getBoundingClientRect());
+    }
+  }
+  return null;
+}
+
+function obstacles(root: Element): Box[] {
+  const boxes: Box[] = [];
+  for (const element of document.querySelectorAll(KEEP_CLEAR)) {
+    if (root.contains(element) || !shown(element)) continue;
+    boxes.push(toBox(element.getBoundingClientRect()));
+  }
+  return boxes;
+}
+
+const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
+const sameBox = (a: Box | null, b: Box | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.left === b.left &&
+    a.top === b.top &&
+    a.width === b.width &&
+    a.height === b.height);
+function sameLayout(a: Layout, b: Layout): boolean {
+  if (a.mode !== b.mode) return false;
+  if (a.mode === "placed" || a.mode === "waiting") {
+    const other = b as typeof a;
+    return (
+      samePoint(a.at, other.at) &&
+      sameBox(a.anchor, other.anchor) &&
+      a.size.width === other.size.width &&
+      a.size.height === other.size.height &&
+      (a.mode !== "waiting" || samePoint(a.openAt, (other as typeof a).openAt))
+    );
+  }
+  return true;
+}
+
+/**
+ * Dismissible first-match tip for the phase on screen (#268), drawn as a coach
+ * mark (#535): it sits in free space next to the zone it explains, with a line
+ * to that zone, and never covers a control. When a decision or the board
+ * leaves no room, it shrinks to a chip that opens the tip on request. Mount it
+ * with `key={tip}` so a new tip starts in its own spot, closed.
+ */
 export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipProps) {
   const copy = tipContent(tip, context, seat);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [layout, setLayout] = useState<Layout>({ mode: "measuring" });
+  const [open, setOpen] = useState(false);
+  const layoutRef = useRef(layout);
+  useLayoutEffect(() => {
+    layoutRef.current = layout;
+  });
+
+  const place = useCallback(() => {
+    const root = rootRef.current;
+    const card = cardRef.current;
+    const chip = chipRef.current;
+    if (root === null || card === null || chip === null) return;
+    // A modal (the phone's decision sheet) makes the table inert: the tip waits unseen.
+    if (root.closest("[inert]") !== null) {
+      if (layoutRef.current.mode !== "hidden") setLayout({ mode: "hidden" });
+      return;
+    }
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const anchor = findAnchor(tip);
+    // Without its zone on screen the tip still has to stay clear of controls.
+    const target = anchor ?? {
+      left: viewport.width / 2,
+      top: viewport.height / 2,
+      width: 0,
+      height: 0,
+    };
+    const blocked = obstacles(root);
+    const previous = layoutRef.current;
+    const margin = viewport.width < 640 ? 4 : 8;
+    const size = { width: card.offsetWidth, height: card.offsetHeight };
+    // On a phone a pending decision owns the screen: the tip waits as a chip.
+    const yields =
+      viewport.width < 900 && document.querySelector('[data-decision="pending"]') !== null;
+    const at = yields
+      ? null
+      : placeCoachMark({
+          viewport,
+          anchor: target,
+          size,
+          obstacles: blocked,
+          gap: GAP,
+          margin,
+          current: previous.mode === "placed" ? previous.at : null,
+        });
+    let next: Layout;
+    if (at !== null) next = { mode: "placed", at, anchor, size };
+    else {
+      const chipAt = placeCoachMark({
+        viewport,
+        anchor: target,
+        size: { width: chip.offsetWidth, height: chip.offsetHeight },
+        obstacles: blocked,
+        gap: 4,
+        margin,
+        current: previous.mode === "waiting" ? previous.at : null,
+      });
+      // Opened on request the tip may cover the board: the scrim keeps the table out of reach.
+      const openAt = placeCoachMark({
+        viewport,
+        anchor: target,
+        size,
+        obstacles: [],
+        gap: GAP,
+        margin,
+      }) ?? { x: margin, y: margin };
+      next =
+        chipAt === null
+          ? { mode: "hidden" }
+          : { mode: "waiting", at: chipAt, anchor, size, openAt };
+    }
+    if (!sameLayout(previous, next)) setLayout(next);
+  }, [tip]);
+
+  // Measure before paint, then again whenever the board changes under the tip.
+  // A change can move controls for a while without touching the DOM (images
+  // loading, panels easing in), so each one keeps measuring for a few frames.
+  useLayoutEffect(() => {
+    place();
+    let frame = 0;
+    let settle = SETTLE_FRAMES;
+    const tick = () => {
+      frame = 0;
+      place();
+      settle -= 1;
+      if (settle > 0) frame = window.requestAnimationFrame(tick);
+    };
+    const schedule = () => {
+      settle = SETTLE_FRAMES;
+      if (frame === 0) frame = window.requestAnimationFrame(tick);
+    };
+    schedule();
+    const root = rootRef.current;
+    const mutations = new MutationObserver((records) => {
+      if (records.every((record) => root?.contains(record.target))) return;
+      schedule();
+    });
+    mutations.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["inert", "aria-hidden", "hidden", "data-collapsed", "data-layout"],
+    });
+    window.addEventListener("resize", schedule);
+    document.addEventListener("transitionend", schedule, true);
+    document.addEventListener("animationend", schedule, true);
+    document.addEventListener("load", schedule, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      mutations.disconnect();
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("transitionend", schedule, true);
+      document.removeEventListener("animationend", schedule, true);
+      document.removeEventListener("load", schedule, true);
+    };
+  }, [place]);
+
+  // Closing hands focus back to the chip once it is visible again.
+  const returnFocus = useRef(false);
+  useEffect(() => {
+    if (open || !returnFocus.current) return;
+    returnFocus.current = false;
+    chipRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setOpen(false);
+      returnFocus.current = true;
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open]);
+
+  const mode = layout.mode;
+  const expanded = open && mode === "waiting";
+  const anchor = mode === "placed" || mode === "waiting" ? layout.anchor : null;
+  const showCard = mode === "placed" || expanded;
+  const cardAt = mode === "placed" ? layout.at : expanded ? layout.openAt : null;
+  const line =
+    showCard && cardAt !== null && anchor !== null && (mode === "placed" || mode === "waiting")
+      ? connector({ left: cardAt.x, top: cardAt.y, ...layout.size }, anchor)
+      : null;
+
   return (
-    <aside
-      className={styles.tip}
-      data-testid="onboarding-tip"
+    <div
+      ref={rootRef}
+      className={styles.coach}
+      data-testid="coach-mark"
+      data-state={expanded ? "open" : mode}
       data-tip={tip}
-      aria-label={`${copy.title} tip`}
     >
-      <div className={styles.tipText}>
-        <p className={styles.tipEyebrow}>First match tip</p>
-        <h2 className={styles.tipTitle}>{copy.title}</h2>
-        <p className={styles.tipBody}>{copy.body}</p>
-      </div>
-      <button type="button" className={styles.tipDismiss} onClick={() => onDismiss(tip)}>
-        Dismiss tip
+      {expanded ? (
+        <div className={styles.coachScrim} aria-hidden="true" onClick={() => setOpen(false)} />
+      ) : null}
+      {showCard && anchor !== null ? (
+        <span
+          className={styles.coachZone}
+          aria-hidden="true"
+          style={{
+            left: anchor.left - 4,
+            top: anchor.top - 4,
+            width: anchor.width + 8,
+            height: anchor.height + 8,
+          }}
+        />
+      ) : null}
+      {line !== null ? (
+        <svg className={styles.coachLine} aria-hidden="true" focusable="false">
+          <line x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />
+          <circle cx={line.to.x} cy={line.to.y} r={3} />
+        </svg>
+      ) : null}
+      <aside
+        ref={cardRef}
+        className={styles.tip}
+        data-testid="onboarding-tip"
+        data-tip={tip}
+        data-shown={showCard ? "true" : undefined}
+        role={expanded ? "dialog" : undefined}
+        aria-modal={expanded ? true : undefined}
+        aria-label={`${copy.title} tip`}
+        aria-hidden={showCard ? undefined : true}
+        style={cardAt === null ? undefined : { left: cardAt.x, top: cardAt.y }}
+      >
+        <div className={styles.tipText}>
+          <p className={styles.tipEyebrow}>First match tip</p>
+          <h2 className={styles.tipTitle}>{copy.title}</h2>
+          <p className={styles.tipBody}>{copy.body}</p>
+        </div>
+        <div className={styles.tipActions}>
+          <button
+            type="button"
+            className={styles.tipDismiss}
+            tabIndex={showCard ? undefined : -1}
+            onClick={() => onDismiss(tip)}
+          >
+            Dismiss tip
+          </button>
+          {expanded ? (
+            <button
+              ref={closeRef}
+              type="button"
+              className={styles.tipDismiss}
+              onClick={() => {
+                setOpen(false);
+                returnFocus.current = true;
+              }}
+            >
+              Later
+            </button>
+          ) : null}
+        </div>
+      </aside>
+      <button
+        ref={chipRef}
+        type="button"
+        className={styles.coachChip}
+        data-testid="onboarding-tip-chip"
+        data-shown={mode === "waiting" && !open ? "true" : undefined}
+        aria-hidden={mode === "waiting" && !open ? undefined : true}
+        tabIndex={mode === "waiting" && !open ? undefined : -1}
+        aria-label={`Show tip: ${copy.title}`}
+        style={mode === "waiting" ? { left: layout.at.x, top: layout.at.y } : undefined}
+        onClick={() => setOpen(true)}
+      >
+        <span className={styles.coachChipMark} aria-hidden="true">
+          ?
+        </span>
+        {copy.title}
       </button>
-    </aside>
+    </div>
   );
 }

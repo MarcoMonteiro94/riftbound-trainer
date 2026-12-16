@@ -102,7 +102,17 @@ test.describe("board decisions and setup overlays (#474)", () => {
         const header = (await page.getByTestId("match-header").boundingBox())!;
         const top = header.y + header.height;
         const atEdge = box.y <= top + 9 || box.y + box.height >= viewportSize.height - 9;
-        expect(centred || atEdge, `${label}: next to the battlefields`).toBe(true);
+        // #534: on a portrait phone, damage and distribution sit under the row instead, so the
+        // units they act on stay in sight and tappable.
+        const portraitPhone = viewport.width < 900 && viewport.height > 500;
+        const onTable = (await sheet.getAttribute("data-table-prompt")) === "true";
+        if (portraitPhone && onTable) {
+          expect(box.y, `${label}: under the battlefields`).toBeGreaterThanOrEqual(
+            row.y + row.height - 1,
+          );
+        } else {
+          expect(centred || atEdge, `${label}: next to the battlefields`).toBe(true);
+        }
         // Never under the header: its title and Setup stay readable (review, 844x390).
         expect(box.y, `${label}: below the header`).toBeGreaterThanOrEqual(top - 1);
         if (scenario === "assign-damage") {

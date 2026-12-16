@@ -1,0 +1,203 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// #534: on a phone a decision on the table never hides what it is about.
+// Choosing objects is the #533 bar (question, count, List, Confirm) that
+// covers no candidate and leaves them tappable; assigning
+// damage keeps the units at the battlefield in sight. Confirm is always in
+// view without scrolling, and the bot strip never covers the decision.
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/_next/image*", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+  );
+});
+
+const VIEWPORTS = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+  { width: 360, height: 740 },
+  { width: 844, height: 390 },
+] as const;
+
+const TABLE = '[data-testid="match-table"]';
+const DECISION = '[data-testid="decision"]';
+const decision = (page: Page) => page.getByTestId("decision");
+const tip = (page: Page) => page.getByTestId("onboarding-tip");
+
+async function open(page: Page, url: string) {
+  await page.goto(url);
+  await expect(page.locator(TABLE)).toBeVisible();
+  await expect(decision(page)).toBeVisible();
+  // Tips can chain one after another; dismiss whatever is showing, a bounded number of times.
+  for (let i = 0; i < 5; i++) {
+    const dismiss = tip(page).getByRole("button", { name: "Dismiss tip" }).first();
+    if (!(await dismiss.isVisible())) break;
+    await dismiss.click({ timeout: 2_000 }).catch(() => undefined);
+    await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(150);
+}
+
+type Layout = {
+  scroll: string | null;
+  /** Board zones the decision draws over. */
+  zones: string[];
+  /** Candidates and battlefield cards whose centre is under the decision. */
+  covered: string[];
+};
+
+async function layout(page: Page): Promise<Layout> {
+  return page.evaluate((selector) => {
+    const d = document.querySelector(selector)!;
+    const db = d.getBoundingClientRect();
+    const meets = (b: DOMRect) =>
+      Math.min(b.right, db.right) - Math.max(b.left, db.left) > 0.5 &&
+      Math.min(b.bottom, db.bottom) - Math.max(b.top, db.top) > 0.5;
+    const zones = [
+      ...document.querySelectorAll(
+        [
+          '[data-testid="table"] [data-area="battlefield"]',
+          '[data-testid="table"] [data-area="you"] section[aria-label]',
+          '[data-testid="table"] [data-area="opponent"] section[aria-label]',
+          '[data-testid="bot-status"]',
+        ].join(", "),
+      ),
+    ]
+      .filter((el) => el.getClientRects().length > 0 && meets(el.getBoundingClientRect()))
+      .map(
+        (el) =>
+          el.getAttribute("aria-label") ??
+          el.getAttribute("data-testid") ??
+          el.getAttribute("data-area")!,
+      );
+    const covered = [
+      ...document.querySelectorAll('[data-area="battlefield"] [data-card-id], button[data-pick]'),
+    ]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return top === null || d.contains(top);
+      })
+      .map((el) => el.getAttribute("aria-label") ?? el.getAttribute("data-card-id") ?? "?");
+    const root = document.documentElement;
+    return {
+      scroll:
+        root.scrollHeight > innerHeight || root.scrollWidth > innerWidth
+          ? `${root.scrollWidth}x${root.scrollHeight}`
+          : null,
+      zones,
+      covered,
+    };
+  }, DECISION);
+}
+
+/** `selector` sits inside the viewport and every clipping ancestor, and is on top at its centre. */
+async function reachable(page: Page, selector: string) {
+  return page.locator(selector).evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    let inView = b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const style = getComputedStyle(p);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const pb = p.getBoundingClientRect();
+      if (b.top < pb.top - 0.5 || b.bottom > pb.bottom + 0.5) inView = false;
+    }
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return {
+      inView,
+      hit: top !== null && (top === el || el.contains(top)),
+      box: `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`,
+    };
+  });
+}
+
+async function clickCentre(page: Page, selector: string) {
+  const box = (await page.locator(selector).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+for (const viewport of VIEWPORTS) {
+  const phone = viewport.width < 900;
+  const size = `${viewport.width}x${viewport.height}`;
+
+  test(`choose objects keeps the candidates in sight at ${size}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "every viewport runs in the desktop project");
+    test.setTimeout(90_000);
+    await page.setViewportSize(viewport);
+    for (const mode of ["", "&vs=bot&level=mestre"]) {
+      const label = `${size}${mode ? " bot" : ""}`;
+      await open(page, `/practice?scenario=decision-choose-objects${mode}`);
+      const card = decision(page);
+      // The List button of the #533 bar.
+      const toggle = card.locator("form button[aria-controls]");
+      const confirm = `${DECISION} button[type="submit"]`;
+      if (!phone) {
+        // The desktop rail keeps the list; no List button.
+        await expect(toggle, label).toBeHidden();
+        continue;
+      }
+      await expect(toggle, label).toBeVisible();
+      const before = await layout(page);
+      expect(before.scroll, `${label}: page scroll`).toBeNull();
+      expect(before.covered, `${label}: candidates under the bar`).toEqual([]);
+      // The question and Confirm are in view and not under the bot strip.
+      const lead = await reachable(page, `${DECISION} form > div > p:first-child`);
+      expect(lead.inView && lead.hit, `${label}: question ${lead.box}`).toBe(true);
+      const first = await reachable(page, confirm);
+      expect(first.inView && first.hit, `${label}: Confirm ${first.box}`).toBe(true);
+
+      // The list opens on demand and closes again.
+      await expect(card.locator("form > ul"), label).toBeHidden();
+      await toggle.click();
+      await expect(toggle, label).toHaveAttribute("aria-expanded", "true");
+      const items = card.locator("form > ul button");
+      await expect(items.first(), label).toBeVisible();
+      expect(await items.count(), label).toBeGreaterThanOrEqual(4);
+      const item = await reachable(page, `${DECISION} form > ul li:first-child button`);
+      expect(item.inView && item.hit, `${label}: list item ${item.box}`).toBe(true);
+      const withList = await reachable(page, confirm);
+      expect(
+        withList.inView && withList.hit,
+        `${label}: Confirm with the list ${withList.box}`,
+      ).toBe(true);
+      await toggle.click();
+      await expect(card.locator("form > ul"), label).toBeHidden();
+
+      // A candidate on the table takes a real tap, then Confirm resolves.
+      const candidate = page.locator("button[data-pick]").first();
+      await clickCentre(page, "button[data-pick] >> nth=0");
+      await expect(candidate, label).toHaveAttribute("aria-pressed", "true");
+      await expect(card.getByTestId("objects-counter"), label).toContainText("1 of");
+      const ok = await reachable(page, confirm);
+      expect(ok.inView, `${label}: Confirm ${ok.box}`).toBe(true);
+      expect(ok.hit, `${label}: Confirm covered`).toBe(true);
+      await clickCentre(page, confirm);
+      await expect(page.locator(TABLE), label).not.toHaveAttribute("data-decision", "pending");
+    }
+  });
+
+  test(`assigning damage keeps the units in sight at ${size}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "every viewport runs in the desktop project");
+    test.setTimeout(90_000);
+    await page.setViewportSize(viewport);
+    for (const mode of ["", "&vs=bot&level=mestre"]) {
+      const label = `${size}${mode ? " bot" : ""}`;
+      await open(page, `/practice?scenario=assign-damage${mode}`);
+      if (phone) await expect(decision(page), label).toHaveAttribute("data-table-prompt", "true");
+      const report = await layout(page);
+      expect(report.scroll, `${label}: page scroll`).toBeNull();
+      expect(report.covered, `${label}: battlefield units under the prompt`).toEqual([]);
+      expect(report.zones, `${label}: bot strip under the prompt`).not.toContain("bot-status");
+      const confirm = `${DECISION} button[type="submit"]`;
+      await expect(page.locator(confirm), label).toHaveText("Confirm damage");
+      const ok = await reachable(page, confirm);
+      expect(ok.inView, `${label}: Confirm damage ${ok.box}`).toBe(true);
+      expect(ok.hit, `${label}: Confirm damage covered`).toBe(true);
+    }
+  });
+}

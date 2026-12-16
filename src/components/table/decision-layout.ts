@@ -8,7 +8,7 @@
  * - `prompt`: everything else (options, a player, a name, top or bottom, a
  *   restricted pool) is a compact prompt over the battlefields.
  */
-import type { GameState, PendingDecision } from "@/lib/sim/engine";
+import { ASSIGN_COMBAT_DAMAGE, type GameState, type PendingDecision } from "@/lib/sim/engine";
 
 export type DecisionLayout = "top" | "objects" | "prompt";
 
@@ -27,4 +27,15 @@ export function decisionLayout(
   if (decision === null) return null;
   if (decision.kind === "chooseObjects") return offBoardOptions(view, decision) ? "top" : "objects";
   return "prompt";
+}
+
+/**
+ * #534: a prompt whose subject sits on the table (damage split among units,
+ * combat damage): on a phone it keeps off the battlefield row so those units
+ * stay in sight while the damage is assigned.
+ */
+export function promptOnTable(decision: PendingDecision | null): boolean {
+  return (
+    decision !== null && (decision.kind === "distribute" || decision.kind === ASSIGN_COMBAT_DAMAGE)
+  );
 }
