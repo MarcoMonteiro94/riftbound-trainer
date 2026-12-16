@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { TableView } from "@/lib/sim/client";
 import { Battlefield } from "./Battlefield";
 import { PlayerArea } from "./PlayerArea";
+import { PlayerPlate } from "./PlayerPlate";
 import { ScoreTrack } from "./ScoreTrack";
 import styles from "./table.module.css";
 
@@ -23,6 +24,11 @@ export function Table({
           max={table.victoryScore}
           className={`${styles.scoreTrack} ${styles.scoreTrackOpponent}`}
         />
+        <PlayerPlate
+          player={table.opponent}
+          active={table.turnPlayer === table.opponent.seat}
+          className={`${styles.plateSlot} ${styles.plateOpponent}`}
+        />
         <section data-area="battlefields" aria-label="Battlefields" className={styles.battlefields}>
           {table.battlefields.map((battlefield) => (
             <Battlefield key={battlefield.id} battlefield={battlefield} viewer={table.viewer} />
@@ -33,6 +39,11 @@ export function Table({
           points={table.you.points}
           max={table.victoryScore}
           className={`${styles.scoreTrack} ${styles.scoreTrackYou}`}
+        />
+        <PlayerPlate
+          player={table.you}
+          active={table.turnPlayer === table.you.seat}
+          className={`${styles.plateSlot} ${styles.plateYou}`}
         />
         <div className={styles.actionRow}>
           {turnAction ? <div className={styles.turnActions}>{turnAction}</div> : null}

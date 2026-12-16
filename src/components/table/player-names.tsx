@@ -1,0 +1,30 @@
+"use client";
+
+import { createContext, useContext, type ReactNode } from "react";
+import type { Seat } from "@/lib/sim/engine";
+
+/** What a seat's plate shows: the player's or bot's name and, when the match has one, a clock. */
+export interface SeatPlate {
+  readonly name: string;
+  /** Time left, already formatted ("6:20"); no clock without it. */
+  readonly clock?: string;
+}
+
+export type SeatPlates = Partial<Record<Seat, SeatPlate>>;
+
+const PlayerNamesContext = createContext<SeatPlates>({});
+
+/** The names (and clocks) of the seats, for the player plates of the table. */
+export function PlayerNamesProvider({
+  plates,
+  children,
+}: {
+  readonly plates: SeatPlates;
+  readonly children: ReactNode;
+}) {
+  return <PlayerNamesContext.Provider value={plates}>{children}</PlayerNamesContext.Provider>;
+}
+
+export function useSeatPlate(seat: Seat): SeatPlate | undefined {
+  return useContext(PlayerNamesContext)[seat];
+}

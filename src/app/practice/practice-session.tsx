@@ -18,9 +18,11 @@ import {
   type SavedPracticeDeck,
 } from "@/lib/sim/client";
 import type { BotLevel } from "@/lib/sim/ai";
+import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
 import { MatchTable } from "./match-table";
 import type { HotSeatPrefs } from "./practice-controls";
 import {
+  botLevelLabel,
   createPracticeController,
   levelOf,
   opponentOf,
@@ -68,6 +70,11 @@ export function PracticeSession({
     if (p1Deck !== null) writeEquippedDeck(p1Deck);
   }, [p1Deck]);
   const label = practiceSourceLabel(setup, savedDecks);
+  // The bot plays Player 2; in hot-seat each seat keeps its player number.
+  const plates: SeatPlates =
+    vs === "bot"
+      ? { p1: { name: "You" }, p2: { name: `Bot · ${botLevelLabel(level)}` } }
+      : { p1: { name: "Player 1" }, p2: { name: "Player 2" } };
   const rematch = () =>
     setMatch(({ round }) => ({
       round: round + 1,
@@ -83,29 +90,31 @@ export function PracticeSession({
           skip={prefs?.skipBotDelay ?? false}
         />
       )}
-      <MatchTable
-        sourceLabel={label}
-        sourceKind={setup.kind === "seed" ? "deck" : "scenario"}
-        vs={vs}
-        onVsChange={onVsChange}
-        botLevel={vs === "bot" ? level : undefined}
-        onLevelChange={onLevelChange}
-        onRematch={rematch}
-        onNewGame={onNewGame}
-        seeded={
-          setup.kind === "seed"
-            ? {
-                seed: setup.seed,
-                decks: setup.decks ?? DEFAULT_PRACTICE_DECKS,
-                savedDecks,
-                savedDecksUnavailable,
-              }
-            : undefined
-        }
-        onDecksChange={onDecksChange}
-        prefs={prefs}
-        onPrefsChange={onPrefsChange}
-      />
+      <PlayerNamesProvider plates={plates}>
+        <MatchTable
+          sourceLabel={label}
+          sourceKind={setup.kind === "seed" ? "deck" : "scenario"}
+          vs={vs}
+          onVsChange={onVsChange}
+          botLevel={vs === "bot" ? level : undefined}
+          onLevelChange={onLevelChange}
+          onRematch={rematch}
+          onNewGame={onNewGame}
+          seeded={
+            setup.kind === "seed"
+              ? {
+                  seed: setup.seed,
+                  decks: setup.decks ?? DEFAULT_PRACTICE_DECKS,
+                  savedDecks,
+                  savedDecksUnavailable,
+                }
+              : undefined
+          }
+          onDecksChange={onDecksChange}
+          prefs={prefs}
+          onPrefsChange={onPrefsChange}
+        />
+      </PlayerNamesProvider>
     </MatchProvider>
   );
 }
