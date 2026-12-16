@@ -7,11 +7,8 @@ import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame, namedIn, resolveAll, setPool } from "./helpers";
 
 /**
- * OGS+OGN+SFD+UNL/fury+chaos+body+order+calm+mind+colorless lote 1 (#340).
- * Nine cards are out of the batch while their engine gaps stay open in the
- * engine issue (#484): Master Yi - Wuju Bladesman, Noxus Saboteur, Unyielding Spirit,
- * Mageseeker Warden, Mask of Foresight, Ezreal - Dashing, Forgotten Monument,
- * Rockfall Path and Maduli the Gatekeeper.
+ * OGS+OGN+SFD+UNL/fury+chaos+body+order+calm+mind+colorless lote 1 (#340), all
+ * 24 cards. The last nine waited for the engine gaps of #484.
  */
 const LOT = [
   "Brynhir Thundersong",
@@ -29,6 +26,15 @@ const LOT = [
   "Lotus Trap",
   "Smite",
   "Baron Nashor",
+  "Master Yi - Wuju Bladesman",
+  "Noxus Saboteur",
+  "Unyielding Spirit",
+  "Mageseeker Warden",
+  "Mask of Foresight",
+  "Ezreal - Dashing",
+  "Forgotten Monument",
+  "Rockfall Path",
+  "Maduli the Gatekeeper",
 ];
 
 describe("lot #340: registry and rules support", () => {

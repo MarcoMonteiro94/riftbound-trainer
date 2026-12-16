@@ -518,6 +518,19 @@ function playableCard(
         `${def.name} was hidden this turn: it can be played from the next turn on`,
       );
     }
+    const battlefield =
+      where?.zone === "facedown" ? draft.battlefields[where.battlefield]?.card : undefined;
+    if (
+      battlefield !== undefined &&
+      hasRestriction(draft as GameState, defs, seat, "revealHidden", rules.effectProviders, {
+        battlefield,
+      })
+    ) {
+      return reject(
+        "restricted",
+        `${def.name} cannot be revealed at ${battlefieldName(draft as GameState, defs, battlefield)}`,
+      );
+    }
   }
   const origin: PlayOrigin = facedown
     ? "facedown"
@@ -584,9 +597,11 @@ function playRestriction(
   if (
     def.type === "unit" &&
     location?.kind === "battlefield" &&
-    hasRestriction(state, defs, seat, "playUnitToBattlefield", providers)
+    hasRestriction(state, defs, seat, "playUnitToBattlefield", providers, {
+      battlefield: location.id,
+    })
   ) {
-    return `${def.name} can only be played to ${seat}'s Base`;
+    return `${def.name} cannot be played to ${battlefieldName(state, defs, location.id)}`;
   }
   return null;
 }
@@ -719,9 +734,14 @@ function assertPlayLocation(
   if (
     def.type === "unit" &&
     location.kind === "battlefield" &&
-    hasRestriction(state, defs, seat, "playUnitToBattlefield", rules.effectProviders)
+    hasRestriction(state, defs, seat, "playUnitToBattlefield", rules.effectProviders, {
+      battlefield: location.id,
+    })
   ) {
-    return reject("restricted", `${def.name} can only be played to ${seat}'s Base`);
+    return reject(
+      "restricted",
+      `${def.name} cannot be played to ${battlefieldName(state, defs, location.id)}`,
+    );
   }
   const valid = validPlayLocations(state, seat, cardId, defs, rules.effectProviders);
   if (includesLocation(valid, location)) return;

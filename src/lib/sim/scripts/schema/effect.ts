@@ -134,6 +134,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       action: z.enum(RESTRICTION_ACTIONS),
       at: z.literal("here").optional(),
       namedCard: z.literal(true).optional(),
+      sourceType: z.enum(["spell", "ability", "spellOrAbility"]).optional(),
     }),
     z.strictObject({ kind: z.literal("ignoreTank"), at: z.literal("here").optional() }),
     z.strictObject({

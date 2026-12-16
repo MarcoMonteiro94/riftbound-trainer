@@ -524,6 +524,7 @@ function abilityMatches(
     filter.inCombatWith !== undefined ||
     filter.chosenBy !== undefined ||
     filter.inShowdown !== undefined ||
+    filter.occupied !== undefined ||
     filter.occupiedByUnits !== undefined ||
     filter.playedTo !== undefined ||
     filter.attached !== undefined ||
@@ -532,6 +533,8 @@ function abilityMatches(
     filter.sameControllerAs !== undefined ||
     filter.attacking !== undefined ||
     filter.role !== undefined ||
+    filter.alone !== undefined ||
+    filter.totalMightBelowSource !== undefined ||
     filter.conqueredThisTurn !== undefined ||
     filter.playedFromHand !== undefined ||
     filter.playedFrom !== undefined ||
@@ -789,12 +792,56 @@ export function matchesFilter(
       state.showdown !== null && at?.kind === "battlefield" && at.id === state.showdown.battlefield;
     if (inShowdown !== filter.inShowdown) return false;
   }
+  if (filter.occupied !== undefined) {
+    if (where?.zone !== "battlefieldCard") return false;
+    if (state.battlefields[where.battlefield]!.units.length > 0 !== filter.occupied) {
+      return false;
+    }
+  }
   if (filter.occupiedByUnits !== undefined) {
     if (where?.zone !== "battlefieldCard") return false;
     const wanted =
       filter.occupiedByUnits === "friendly" ? ctx.controller : opponentOf(ctx.controller);
     const field = state.battlefields[where.battlefield]!;
     if (!field.units.some((id) => state.cards[id]?.controller === wanted)) return false;
+  }
+  if (filter.totalMightBelowSource !== undefined) {
+    if (where?.zone !== "battlefieldCard" || ctx.source === null) return false;
+    const sourceInstance = instanceOf(state, ctx.source);
+    if (sourceInstance === undefined) return false;
+    const sourceDef = defOf(ctx, sourceInstance);
+    if (sourceDef.type !== "unit") return false;
+    const sourceMight = mightOf(state, ctx, ctx.source, sourceDef, locateCard(state, ctx.source));
+    const wanted =
+      filter.totalMightBelowSource === "friendly" ? ctx.controller : opponentOf(ctx.controller);
+    let total = 0;
+    for (const id of state.battlefields[where.battlefield]!.units) {
+      const unit = instanceOf(state, id);
+      if (unit === undefined) continue;
+      const unitDef = defOf(ctx, unit);
+      if (unitDef.type !== "unit" || unit.controller !== wanted) continue;
+      total += mightOf(state, ctx, id, unitDef, locateCard(state, id));
+    }
+    if (!(sourceMight > total)) return false;
+  }
+  if (filter.alone !== undefined) {
+    if (def.type !== "unit") return false;
+    const at = where?.zone === "battlefieldCard" ? null : locationOf(state, objectId);
+    if (at === null) return false;
+    const controller = controllerOfObject(state, instance, where);
+    if (controller === null) return false;
+    const units =
+      at.kind === "base"
+        ? state.players[at.seat].base
+        : (state.battlefields.find((bf) => bf.card === at.id)?.units ?? []);
+    const hasOther = units.some((id) => {
+      if (id === objectId) return false;
+      const other = instanceOf(state, id);
+      if (other === undefined) return false;
+      if (defOf(ctx, other).type !== "unit" || other.controller !== controller) return false;
+      return true;
+    });
+    if (hasOther === filter.alone) return false;
   }
   if (filter.playedTo !== undefined && ctx.playedTo !== filter.playedTo) return false;
   if (filter.attacking !== undefined) {

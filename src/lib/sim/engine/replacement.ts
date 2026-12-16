@@ -328,10 +328,25 @@ export interface ScriptReplacementData {
  * Special Cleanup ends it ("this turn"); absent: it lasts until used.
  */
 export interface PreventData {
-  readonly target: CardInstanceId;
+  /** The protected unit; absent: every unit. */
+  readonly target?: CardInstanceId;
   readonly remaining: number | "all";
+  /** Only damage whose source is a spell or an ability (or both). */
+  readonly sourceType?: "spell" | "ability" | "spellOrAbility";
+  /** Only non-combat damage. */
+  readonly excludeCombat?: true;
   readonly duration?: DelayedInstanceDuration;
   readonly endsAfterTurn?: number;
+}
+
+/** Whether a damage event's source type matches a prevent's filter. */
+function matchesDamageSource(
+  filter: PreventData["sourceType"],
+  actual: "spell" | "ability" | undefined,
+): boolean {
+  if (filter === undefined) return true;
+  if (filter === "spellOrAbility") return actual === "spell" || actual === "ability";
+  return actual === filter;
 }
 
 export interface ReplacementEffect {
@@ -1148,9 +1163,11 @@ const preventKind: ReplacementKind = Object.freeze<ReplacementKind>({
   applies: (event, state, effect) =>
     event.kind === "dealDamage" &&
     effect.prevent !== undefined &&
-    event.target === effect.prevent.target &&
+    (effect.prevent.target === undefined || event.target === effect.prevent.target) &&
+    (effect.prevent.target === undefined || Object.hasOwn(state.cards, effect.prevent.target)) &&
     event.amount >= 1 &&
-    Object.hasOwn(state.cards, effect.prevent.target),
+    matchesDamageSource(effect.prevent.sourceType, event.sourceType) &&
+    !(effect.prevent.excludeCombat === true && event.combat),
   replace: (event, _state, effect) => {
     if (event.kind !== "dealDamage" || effect.prevent === undefined) return [event];
     const { remaining } = effect.prevent;
@@ -1189,9 +1206,14 @@ const preventKind: ReplacementKind = Object.freeze<ReplacementKind>({
 export function preventValueOf(state: GameState, unit: CardInstanceId): number | "all" {
   let total = 0;
   for (const effect of state.replacements) {
-    if (effect.prevent?.target !== unit) continue;
-    if (effect.prevent.remaining === "all") return "all";
-    total += effect.prevent.remaining;
+    const prevent = effect.prevent;
+    if (prevent === undefined) continue;
+    if (prevent.target !== undefined && prevent.target !== unit) continue;
+    // Combat damage has no source type: a prevent restricted to damages from
+    // spells/abilities or excluding combat never absorbs it.
+    if (prevent.sourceType !== undefined || prevent.excludeCombat === true) continue;
+    if (prevent.remaining === "all") return "all";
+    total += prevent.remaining;
   }
   return total;
 }
