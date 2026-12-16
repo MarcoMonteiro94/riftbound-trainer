@@ -89,6 +89,7 @@ export const moveStepSchema = z.strictObject({
 export const gainControlStepSchema = z.strictObject({
   kind: z.literal("gainControl"),
   target: objectRefSchema,
+  player: playerExprSchema.optional(),
   duration: z.enum(CONTROL_DURATIONS).optional(),
   bind,
 }) satisfies z.ZodType<StepKinds["gainControl"]>;

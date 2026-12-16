@@ -19,8 +19,10 @@
  *   ends when its Prevent Value is used up or its window closes.
  * - `move` (421, 447–455): `moveUnits` with cause `effect`; the Attached cards
  *   go with the unit (718.5.c).
- * - `gainControl` (191): `changeController`; with a `duration` ("until end of turn",
- *   "this combat") it also stores a `control` effect that gives the card back when it ends.
+ * - `gainControl` (191): `changeController` to the effect's controller, or to the
+ *   `player` it names ("Choose a player. They gain control of this"); with a
+ *   `duration` ("until end of turn", "this combat") it also stores a `control`
+ *   effect that gives the card back when it ends.
  * - `gainPoint` (194): the performed `gainPoints` of an effect, replaceable.
  *
  * `kill`, `heal` and `recall` are in `status.ts`. Like the other actions, these
@@ -138,11 +140,14 @@ export type ControlDuration = (typeof CONTROL_DURATIONS)[number];
 
 /**
  * 191: the controller of the effect takes control of the units and gear `target` names,
- * for good by default or for the `duration` ("gain control of it this turn").
+ * or the `player` it names ("Choose a player. They gain control of this"), for
+ * good by default or for the `duration` ("gain control of it this turn").
  */
 export interface GainControlStep {
   readonly kind: "gainControl";
   readonly target: ObjectRef;
+  /** Who gains control: relative to the effect's controller by default. */
+  readonly player?: PlayerExpr;
   readonly duration?: ControlDuration;
   readonly bind?: string;
 }
@@ -568,7 +573,10 @@ const move: StepHandler<MoveStep> = {
 const gainControl: StepHandler<GainControlStep> = {
   run: (draft, step, env) => {
     const state = draft as GameState;
-    const seat: Seat = env.frame.controller;
+    const seat: Seat =
+      step.player === undefined
+        ? env.frame.controller
+        : seatOfPlayer(state, env.evalCtx, step.player, env.ctx.events);
     const duration = step.duration ?? "permanent";
     // 359.3.e.16: "this turn" that ended before the effect was generated gives nothing.
     if (duration === "thisTurn" && thisTurnEnded(state)) return { did: false, value: [] };
