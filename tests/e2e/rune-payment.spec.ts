@@ -72,5 +72,7 @@ test("tapping a ready rune outside a play adds Energy and exhausts it", async ({
     .click();
   await expect(pool).toContainText("Energy 1");
   await expect(runes(page)).toContainText("2 ready · 1 exhausted");
-  await expect(runes(page)).toContainText("The Rune Pool empties");
+  // The reminder is the pool's tooltip, not a sentence under the runes (#508).
+  await expect(runes(page)).not.toContainText("The Rune Pool empties");
+  await expect(pool).toHaveAttribute("title", /^The Rune Pool empties/);
 });
