@@ -692,6 +692,15 @@ import { LUCIAN_GUNSLINGER } from "./lucian-gunslinger";
 import { MARCHING_ORDERS } from "./marching-orders";
 import { LUX_CROWNGUARD } from "./lux-crownguard";
 import { KAISA_DAUGHTER_OF_THE_VOID } from "./kaisa-daughter-of-the-void";
+import { BLIND_FURY } from "./blind-fury";
+import { KADREGRIN_THE_INFERNAL } from "./kadregrin-the-infernal";
+import { HERALD_OF_SCALES } from "./herald-of-scales";
+import { OVERT_OPERATION } from "./overt-operation";
+import { ALBUS_FERROS } from "./albus-ferros";
+import { SETT_KINGPIN } from "./sett-kingpin";
+import { EAGER_APPRENTICE } from "./eager-apprentice";
+import { PORTAL_RESCUE } from "./portal-rescue";
+import { AVA_ACHIEVER } from "./ava-achiever";
 import { ORNN_FIRE_BELOW_THE_MOUNTAIN } from "./ornn-fire-below-the-mountain";
 import { RENEKTON_BUTCHER_OF_THE_SANDS } from "./renekton-butcher-of-the-sands";
 import { DIANA_SCORN_OF_THE_MOON } from "./diana-scorn-of-the-moon";
@@ -1402,6 +1411,15 @@ export const CARD_SCRIPT_MODULES = [
   ANGLE_SHOT,
   LUX_CROWNGUARD,
   KAISA_DAUGHTER_OF_THE_VOID,
+  BLIND_FURY,
+  KADREGRIN_THE_INFERNAL,
+  HERALD_OF_SCALES,
+  OVERT_OPERATION,
+  ALBUS_FERROS,
+  SETT_KINGPIN,
+  EAGER_APPRENTICE,
+  PORTAL_RESCUE,
+  AVA_ACHIEVER,
   ORNN_FIRE_BELOW_THE_MOUNTAIN,
   RENEKTON_BUTCHER_OF_THE_SANDS,
   DIANA_SCORN_OF_THE_MOON,
