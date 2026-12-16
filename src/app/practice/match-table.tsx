@@ -37,11 +37,11 @@ import {
   useView,
 } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
-import { PickProvider } from "@/components/table/pick-interaction";
-import { seatToAct, type PracticeDecks } from "@/lib/sim/client";
+import { PickProvider, usePick } from "@/components/table/pick-interaction";
+import { objectBounds, seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
-import { decisionLayout, promptOnTable } from "@/components/table/decision-layout";
+import { decisionLayout, promptOnTable, targetPickSheet } from "@/components/table/decision-layout";
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
@@ -1004,7 +1004,20 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       : target.left + target.width / 2 >= bfRow.left + bfRow.width / 2
         ? "left"
         : "right";
-  const sheetOpen = mobile && decision !== null && decision.seat === seat;
+  // #579: a play's target is chosen on the table under the target toast: a
+  // single target opens no sheet over the hand, several start folded.
+  const pick = usePick();
+  const targetSheet =
+    decision !== null && pick !== null && pick.decisionId === decision.id
+      ? targetPickSheet({
+          targeting: pick.targeting,
+          onTable: pick.onTable,
+          bounds: objectBounds(decision),
+          selected: pick.selected.length,
+        })
+      : "open";
+  const sheetOpen =
+    mobile && decision !== null && decision.seat === seat && targetSheet !== "hidden";
   // #534: on a phone, a prompt about units on the table (damage, distribution)
   // sits beside their battlefield, not over it.
   const tablePrompt = sheetOpen && layout === "prompt" && promptOnTable(decision);
@@ -1012,9 +1025,11 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   // battlefield, on the side facing the rest of the row, with its units in sight.
   const beside =
     !mobile && layout === "prompt" && promptOnTable(decision) && target !== null ? side : undefined;
-  const [collapsedId, setCollapsedId] = useState<string | null>(null);
+  // The decision whose sheet the player folded or unfolded, against its default.
+  const [toggledId, setToggledId] = useState<string | null>(null);
   const decisionId = decision?.id;
-  const collapsed = sheetOpen && decisionId !== undefined && collapsedId === decisionId;
+  const toggled = decisionId !== undefined && toggledId === decisionId;
+  const collapsed = sheetOpen && (targetSheet === "collapsed") !== toggled;
   const modal = sheetOpen && !collapsed;
   // Choosing objects happens on the table itself: keep those targets clickable
   // even though keyboard focus stays trapped inside the sheet.
@@ -1103,7 +1118,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   return (
     <section
       ref={sectionRef}
-      className={`${pending ? `${styles.panelSection} ${styles.sheet}` : styles.panelSection}${
+      className={`${pending && (!mobile || sheetOpen) ? `${styles.panelSection} ${styles.sheet}` : styles.panelSection}${
         collapsed ? ` ${styles.sheetCollapsed}` : ""
       }`}
       role={modal ? "dialog" : undefined}
@@ -1114,6 +1129,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-preview-avoid={pending ? true : undefined}
       data-modal={modal ? "true" : undefined}
       data-collapsed={collapsed ? "true" : undefined}
+      data-target-sheet={pending && targetSheet !== "open" ? targetSheet : undefined}
       data-layout={layout ?? undefined}
       data-anchored={bfRow !== null ? "true" : undefined}
       data-side={side}
@@ -1140,7 +1156,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
               type="button"
               className={styles.sheetToggle}
               aria-expanded={!collapsed}
-              onClick={() => setCollapsedId(collapsed ? null : (decisionId ?? null))}
+              onClick={() => setToggledId(toggled ? null : (decisionId ?? null))}
             >
               {collapsed ? "Show decision" : "Minimize"}
             </button>

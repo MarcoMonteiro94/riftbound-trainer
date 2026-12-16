@@ -67,6 +67,59 @@ describe("target mode (§8)", () => {
   });
 });
 
+describe("one tap on a single target (#579)", () => {
+  const original = window.matchMedia;
+  const phone = (matches: boolean) =>
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: matches && query.includes("899.98px"),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+  afterEach(() => {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+  });
+
+  for (const mobile of [false, true]) {
+    it(`${mobile ? "phone" : "desktop"}: the tap confirms and puts the play on the chain, with no sheet over the hand`, () => {
+      phone(mobile);
+      const controller: MatchController = createScenarioController("incinerate");
+      act(() =>
+        root.render(
+          <MatchProvider controller={controller}>
+            <MatchTable sourceLabel="Scenario incinerate" />
+          </MatchProvider>,
+        ),
+      );
+      act(() => button(/^Select Incinerate/)!.click());
+      act(() => button("Confirm play")!.click());
+      expect(container.querySelector('[data-testid="target-toast"]')).not.toBeNull();
+      const decision = container.querySelector('[data-testid="decision"]')!;
+      // On a phone the toast is the prompt: no modal sheet, nothing made inert.
+      expect(decision.getAttribute("data-modal")).toBeNull();
+      if (mobile) expect(decision.getAttribute("data-target-sheet")).toBe("hidden");
+      expect(container.querySelectorAll("[inert]")).toHaveLength(0);
+
+      const target = container.querySelector<HTMLButtonElement>('[data-pick="eligible"]')!;
+      const targetId = target.getAttribute("data-pick-id");
+      act(() => target.click());
+      const state = controller.getState();
+      expect(state.pendingDecision).toBeNull();
+      expect(container.querySelector('[data-testid="target-toast"]')).toBeNull();
+      const item = state.chain.items.at(-1)!;
+      expect(state.cards[item.sourceId!]?.defId).toBeDefined();
+      expect(JSON.stringify(item)).toContain(String(targetId));
+    });
+  }
+});
+
 describe("auto pay contextual chip (§5)", () => {
   it("pays and plays a card with a single legal location from its hand chip", () => {
     const controller = createScenarioController("main-three-runes");

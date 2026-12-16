@@ -39,3 +39,34 @@ export function promptOnTable(decision: PendingDecision | null): boolean {
     decision !== null && (decision.kind === "distribute" || decision.kind === ASSIGN_COMBAT_DAMAGE)
   );
 }
+
+interface TargetPick {
+  /** The choice is the targets of a play (target mode: the toast with Cancel). */
+  readonly targeting: boolean;
+  /** The objects are on the table, not cards looked at from a deck. */
+  readonly onTable: boolean;
+  readonly bounds: { readonly min: number; readonly max: number };
+}
+
+/**
+ * #579 (§8): the single target of a play is chosen with one tap on the table,
+ * which confirms it and puts the play on the chain. "Up to 1" and several
+ * targets keep Confirm.
+ */
+export function confirmsOnTap({ targeting, onTable, bounds }: TargetPick): boolean {
+  return targeting && onTable && bounds.min === 1 && bounds.max === 1;
+}
+
+/**
+ * #579 (§12): the phone sheet of a play's targets. A single target needs none
+ * (the toast asks and cancels); several, or a tap the engine refused, keep the
+ * sheet, folded by default for several so the hand stays in sight. Every
+ * other choice of objects keeps its open sheet.
+ */
+export function targetPickSheet(
+  pick: TargetPick & { readonly selected: number },
+): "hidden" | "collapsed" | "open" {
+  if (!pick.targeting || !pick.onTable) return "open";
+  if (confirmsOnTap(pick)) return pick.selected === 0 ? "hidden" : "open";
+  return "collapsed";
+}
