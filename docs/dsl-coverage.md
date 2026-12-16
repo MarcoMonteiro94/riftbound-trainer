@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 413             | 413           |
-| gear        | 107   | 99              | 99            |
-| spell       | 233   | 221             | 221           |
+| unit        | 468   | 418             | 418           |
+| gear        | 107   | 100             | 100           |
+| spell       | 233   | 224             | 224           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 59              | 59            |
 | legend      | 49    | 44              | 44            |
@@ -156,7 +156,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Altar to Unity                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Amateur Recital                      | battlefield | —                                       | —                    | Yes    | Pass       |
 | Ambessa - Matriarch of War           | legend      | —                                       | —                    | Yes    | Pass       |
-| Ambessa - Respected and Feared       | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Ambessa - Respected and Feared       | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Ambessa - The Wolf                   | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Ancient Henge                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Ancient Warmonger                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
@@ -259,7 +259,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Chemtech Enforcer                    | unit        | Assault 2                               | —                    | Yes    | Pass       |
 | Cithria of Cloudfield                | unit        | —                                       | —                    | Yes    | Pass       |
 | Clairvoyance                         | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Clash of Giants                      | spell       | —                                       | —                    | No     | —          |
+| Clash of Giants                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Cleave                               | spell       | Action                                  | —                    | Yes    | Pass       |
 | Clockwork Keeper                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Cloth Armor                          | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
@@ -290,7 +290,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Cursed Sarcophagus                   | gear        | —                                       | —                    | Yes    | Pass       |
 | Curtain Call                         | spell       | Repeat                                  | —                    | No     | —          |
 | Daisy!                               | unit        | —                                       | —                    | Yes    | Pass       |
-| Dame the Despoiler                   | unit        | Empower, Empowered                      | —                    | No     | —          |
+| Dame the Despoiler                   | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Dancing Grenade                      | spell       | —                                       | —                    | Yes    | Pass       |
 | Danger Zone                          | spell       | Reaction, Repeat                        | —                    | Yes    | Pass       |
 | Dangerous Duo                        | unit        | Legion                                  | —                    | Yes    | Pass       |
@@ -414,7 +414,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Forgefire Cape                       | gear        | Unique, Equip                           | —                    | Yes    | Pass       |
 | Forgotten Library                    | battlefield | —                                       | —                    | No     | —          |
 | Forgotten Monument                   | battlefield | —                                       | —                    | Yes    | Pass       |
-| Forgotten Relic                      | gear        | —                                       | —                    | No     | —          |
+| Forgotten Relic                      | gear        | —                                       | —                    | Yes    | Pass       |
 | Forgotten Signpost                   | gear        | —                                       | —                    | Yes    | Pass       |
 | Forsaken Baccai                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Fortified Position                   | battlefield | —                                       | —                    | Yes    | Pass       |
@@ -546,7 +546,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Kennen - Heart of the Tempest        | legend      | —                                       | —                    | Yes    | Pass       |
 | Kennen - Keeper of Balance           | unit        | Hidden                                  | —                    | No     | —          |
 | Kennen - Storm of Shuriken           | unit        | —                                       | —                    | No     | —          |
-| Kha'Zix - Evolving Hunter            | unit        | Hunt                                    | —                    | No     | —          |
+| Kha'Zix - Evolving Hunter            | unit        | Hunt                                    | —                    | Yes    | Pass       |
 | Kha'Zix - Mutating Horror            | unit        | Ambush                                  | —                    | No     | —          |
 | Kha'Zix - Voidreaver                 | legend      | —                                       | —                    | No     | —          |
 | Kharox                               | unit        | Empower                                 | —                    | Yes    | Pass       |
@@ -640,7 +640,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Moonfall                             | spell       | Action                                  | —                    | Yes    | Pass       |
 | Moonlight Affliction                 | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Morbid Return                        | spell       | Action                                  | —                    | Yes    | Pass       |
-| Morgana - Vindictive                 | unit        | Ambush                                  | —                    | No     | —          |
+| Morgana - Vindictive                 | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Mosstomper                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
 | Mountain Drake                       | unit        | —                                       | —                    | No     | —          |
 | Mournful Witness                     | unit        | Empowered                               | —                    | No     | —          |
@@ -721,7 +721,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Progress Day                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Promising Future                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Protective Sands                     | battlefield | —                                       | —                    | Yes    | Pass       |
-| Public Execution                     | spell       | Flow                                    | —                    | No     | —          |
+| Public Execution                     | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Punch First                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Punching Poro                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Pyke - Bloodharbor Ripper            | legend      | —                                       | —                    | Yes    | Pass       |
@@ -764,7 +764,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Rengar - Pridestalker                | legend      | —                                       | —                    | Yes    | Pass       |
 | Rengar - Trophy Hunter               | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Rengar - Unseen                      | unit        | Accelerate, Assault 2, Deflect, Ganking | —                    | Yes    | Pass       |
-| Repair Specialist                    | unit        | —                                       | —                    | No     | —          |
+| Repair Specialist                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Repulse                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Resonating Strike                    | spell       | Hidden, Reaction                        | —                    | Yes    | Pass       |
 | Retreat                              | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -905,7 +905,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sterak's Gage                        | gear        | Quick-Draw, Equip                       | —                    | Yes    | Pass       |
 | Stormbringer                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Stormclaw Ursine                     | unit        | Tank                                    | —                    | Yes    | Pass       |
-| Strike Down                          | spell       | —                                       | —                    | No     | —          |
+| Strike Down                          | spell       | —                                       | —                    | Yes    | Pass       |
 | Stupefy                              | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Sudden Storm                         | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Sumpworks Map                        | gear        | Reaction, Temporary                     | —                    | Yes    | Pass       |
