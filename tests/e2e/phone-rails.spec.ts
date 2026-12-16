@@ -3,7 +3,8 @@ import { clickHeaderButton } from "./helpers";
 
 // #504: phone rails. Portrait phones drop the app header for a 4-icon column at the top right
 // (turn/Menu, Log, Help, Setup) and a bottom rail of grouped 42px pills; a landscape phone keeps
-// one 44px rail at the right edge with the turn, Log, Help, Setup and End Turn.
+// one 44px rail at the right edge with the turn, Log, Help and Setup (End Turn sits in the action
+// column left of it since #580, see landscape-board.spec.ts).
 const TABLE = '[data-testid="match-table"]';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -168,17 +169,13 @@ test("portrait 390x844: the battlefield card is 83x60", async ({ page }, testInf
   expect(Math.abs(card.height - 60)).toBeLessThanOrEqual(2);
 });
 
-test("landscape 844x390: one 44px rail holds the turn, Log, Help, Setup and End Turn", async ({
+test("landscape 844x390: one 44px rail holds the turn, Log, Help and Setup", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "phone layout");
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
-
-  const card = await rect(page, '[data-area="battlefield"] [data-bf-art]');
-  expect(Math.abs(card.width - 68)).toBeLessThanOrEqual(2);
-  expect(Math.abs(card.height - 49)).toBeLessThanOrEqual(2);
 
   const rail = await rect(page, '[data-testid="board-rail"]');
   expect(Math.abs(rail.width - 44)).toBeLessThanOrEqual(1);
@@ -189,7 +186,6 @@ test("landscape 844x390: one 44px rail holds the turn, Log, Help, Setup and End 
     page.getByRole("button", { name: "Board log" }),
     page.getByRole("button", { name: "Board help" }),
     page.getByRole("button", { name: "Board setup" }),
-    page.getByRole("button", { name: /^End Turn/i }),
   ];
   let previousBottom = -Infinity;
   for (const control of controls) {

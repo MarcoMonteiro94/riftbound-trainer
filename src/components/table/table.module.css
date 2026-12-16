@@ -1999,9 +1999,11 @@
     --placed-card-height: calc(40.9px * 1.393);
     --hand-card-width: 49px;
     --hand-card-height: calc(49px * 1.393);
-    /* §3.5: 68x49 (#504). */
-    --bf-card-width: 68px;
-    --bf-card-height: 49px;
+    /* 68x49 on RiftAtlas (§3.5, #504); the battlefields here take the free height
+       (#580), so the card takes the portrait size (83x60) and shows its art whole.
+       Bigger, two exhausted units beside it overlap past their tap centre. */
+    --bf-card-width: 83px;
+    --bf-card-height: 60px;
     --bf-w: 289px;
     --bf-h: 83px;
     --bf-label-h: 12px;
@@ -2042,11 +2044,24 @@
     justify-self: center;
     width: 160px;
     height: 112px;
-    margin-top: 130px;
+    /* Under Switch seat and End Turn (#580), above your plate. */
+    margin-top: 226px;
+  }
+
+  /* §3.5/§11.25 (#580): no empty bands; the battlefields take the height the
+     bands leave, so their art shows whole beside the units. */
+  .battlefields {
+    align-self: stretch;
+    height: auto;
   }
 
   .player {
     gap: 1px;
+  }
+
+  /* The hand keeps a strip of its own under your runes (#580). */
+  .playerYou {
+    gap: 6px;
   }
 
   .playerRow {
@@ -2138,14 +2153,14 @@
     padding: 0 2px;
   }
 
-  /* End Turn closes the 44px rail, under the icons and Leave (#504). */
+  /* §11.22 (#580): End Turn in the action column right of the battlefields,
+     92x44, with Switch seat above it; the chain slot sits under them. */
   .turnActions {
-    position: fixed;
-    top: auto;
-    bottom: calc(4px + env(safe-area-inset-bottom));
-    right: 0;
-    z-index: 9;
-    width: var(--touch-min);
+    position: absolute;
+    top: 178px;
+    right: calc(2px + (166px - 92px) / 2);
+    z-index: 8;
+    width: 92px;
     transform: none;
   }
 

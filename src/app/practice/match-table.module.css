@@ -2009,6 +2009,40 @@
   }
 }
 
+/* Landscape phones (§3.5, #580): Switch seat over End Turn in the action
+   column, both 92x44. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .turnColumn > .switchSeat {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--touch-min);
+    padding: 0 4px;
+    border: 1px solid var(--color-border-hover);
+    border-radius: 3px;
+    background: var(--color-fill-2);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .turnColumn > .switchSeat:active {
+    background: var(--color-tint-pressed);
+  }
+  .turnColumn > .switchSeat:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
 @media (min-width: 900px) and (min-height: 501px) and (hover: hover) {
   .turnColumn > .switchSeat:hover {
     border-color: var(--color-primary);
