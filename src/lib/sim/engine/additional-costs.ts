@@ -35,6 +35,7 @@ import type { EngineRules } from "./chain";
 import { InternalEngineError, type Reject } from "./errors";
 import { totalCostOf, type ChooseHook } from "./finalize";
 import { decisionPayment } from "./payment";
+import { spendContext } from "./runes";
 import { optionalChoiceKey, optionalCostsOf } from "./optional-keywords";
 import {
   cardInstanceId,
@@ -363,7 +364,15 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
           env,
         );
       const affordable = (total: Cost) =>
-        decisionPayment(state, seat, total, env.defs, def.domains, rules) !== null;
+        decisionPayment(
+          state,
+          seat,
+          total,
+          env.defs,
+          def.domains,
+          rules,
+          spendContext(state, { kind: "playCard", cardType: def.type }),
+        ) !== null;
       let firstOptions: CardInstanceId[] | undefined;
       if (single !== undefined && hasFromPaid) {
         // Which paid objects make the total payable depends on their printed
@@ -415,7 +424,11 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
       const yes = choose(optionalChoiceKey(choiceId), seat, {
         kind: "yesNo",
         yesViable: true,
-        pays: { cost: total, domains: def.domains },
+        pays: {
+          cost: total,
+          domains: def.domains,
+          use: { kind: "playCard" as const, cardType: def.type },
+        },
       });
       if (yes === undefined) return;
       if (yes !== true) {

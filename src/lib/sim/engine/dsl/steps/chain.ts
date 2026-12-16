@@ -25,7 +25,7 @@ import { chainExitZone, removeFromChain } from "../../chain";
 import { InternalEngineError, isIllegalIntentError } from "../../errors";
 import { canonicalPayment } from "../../payment";
 import { hasRestriction } from "../../restrictions";
-import { payCost } from "../../runes";
+import { payCost, spendContext } from "../../runes";
 import type {
   CardDefinition,
   CardInstanceId,
@@ -178,7 +178,8 @@ function payerEnv(env: StepEnv, item: ChainItem): StepEnv {
 function canPayUnless(state: GameState, item: ChainItem, cost: CostExpr, env: StepEnv): boolean {
   const pool = { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
   const domains = sourceDomains(state, env);
-  if (canonicalPayment(state, item.controller, pool, env.ctx.defs, domains) === null) {
+  const context = spendContext(state, { kind: "other" });
+  if (canonicalPayment(state, item.controller, pool, env.ctx.defs, domains, context) === null) {
     return false;
   }
   const { energy: _energy, power: _power, ...rest } = cost;
@@ -201,7 +202,9 @@ function payUnlessPays(
   const pool = { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] };
   const domains = sourceDomains(state, env);
   if (pool.energy > 0 || pool.power.length > 0) {
-    const left = payCost(draft.runePools[item.controller], pool, domains);
+    const left = payCost(draft.runePools[item.controller], pool, domains, {
+      context: spendContext(state, { kind: "other" }),
+    });
     if (isIllegalIntentError(left)) throw left;
     draft.runePools[item.controller] = left;
   }
@@ -247,6 +250,7 @@ function counterItems(
                 pays: {
                   cost: pool,
                   domains: sourceDomains(draft as GameState, env),
+                  use: { kind: "other" },
                 },
               }
             : {}),

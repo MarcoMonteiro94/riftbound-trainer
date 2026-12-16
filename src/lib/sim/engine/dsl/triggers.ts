@@ -60,7 +60,7 @@ import type { FinalizationEnv } from "../finalize";
 import { keywordsOf } from "../keywords";
 import { allEffects, getMight } from "../layers";
 import { canonicalPayment } from "../payment";
-import { payCost } from "../runes";
+import { payCost, spendContext } from "../runes";
 import { recordSpent } from "../turn-counters";
 import {
   opponentOf,
@@ -1628,9 +1628,11 @@ function canPay(
   ctx: ChainContext,
   domains: CardDefinition["domains"],
   payer: Seat,
+  sourceType: CardDefinition["type"],
 ): boolean {
   const { pool, rest } = splitCost(cost);
-  if (canonicalPayment(state, payer, pool, ctx.defs, domains) === null) return false;
+  const context = spendContext(state, { kind: "triggeredAbility", sourceType });
+  if (canonicalPayment(state, payer, pool, ctx.defs, domains, context) === null) return false;
   const { discard, ...others } = rest;
   if (discard !== undefined) {
     const options = discardOptions(state, discard, payer, stepEnvFor(item, ctx).evalCtx);
@@ -1660,9 +1662,16 @@ export function prepareTrigger(
   if (!ability.optional && isFreeCost(cost)) return "ready";
   const def = ctx.defs[payload.defId]!;
   const actor = item.frame?.actor ?? item.controller;
-  const yesViable = canPay(draft as GameState, item, cost, ctx, def.domains, actor);
+  const yesViable = canPay(draft as GameState, item, cost, ctx, def.domains, actor, def.type);
   const { pool } = splitCost(cost);
-  const pays = pool.energy > 0 || pool.power.length > 0 ? { cost: pool, domains: def.domains } : {};
+  const pays =
+    pool.energy > 0 || pool.power.length > 0
+      ? {
+          cost: pool,
+          domains: def.domains,
+          use: { kind: "triggeredAbility" as const, sourceType: def.type },
+        }
+      : {};
   askDecision(
     draft,
     actor,
@@ -1729,7 +1738,12 @@ function payTriggerCost(
   const { pool, rest } = splitCost(ability.cost ?? {});
   const def = ctx.defs[payload.defId]!;
   const actor = item.frame?.actor ?? item.controller;
-  const paid = payCost(draft.runePools[actor], pool, def.domains);
+  const paid = payCost(draft.runePools[actor], pool, def.domains, {
+    context: spendContext(draft as GameState, {
+      kind: "triggeredAbility",
+      sourceType: def.type,
+    }),
+  });
   if (isIllegalIntentError(paid)) {
     throw new IllegalIntentError(
       "cannot_pay_cost",

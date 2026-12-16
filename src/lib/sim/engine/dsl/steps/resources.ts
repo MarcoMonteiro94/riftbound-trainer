@@ -9,6 +9,9 @@
  *   universal Power when the source has no domain; [A] universal Power
  *   (163.2.b), which pays a symbol of any domain.
  * - `universal`: that much universal Power ("Add that much [A]").
+ * - `spendOnly`: the resource may only pay some kinds of cost ("Spend this
+ *   Energy only to play spells", "Use only during showdowns"); it is kept in
+ *   the pool's `restricted` entries and checked by `payCost` (430.3, 381).
  *
  * The step itself never waits: an Add resolves at once (430.2). It reports
  * `did: true` when it added something, and binds the total it added.
@@ -16,12 +19,21 @@
 
 import type { Draft } from "immer";
 import { InternalEngineError } from "../../errors";
-import type { CardDefinition, Domain, GameState, PowerSymbol, RunePool, Seat } from "../../types";
+import type {
+  CardDefinition,
+  Domain,
+  GameState,
+  PowerSymbol,
+  ResourceRestriction,
+  RestrictedResource,
+  RunePool,
+  Seat,
+} from "../../types";
 import type { Amount } from "../amount";
 import type { PlayerExpr } from "../condition";
 import { evaluateAmount, seatOfPlayer } from "../evaluate";
 import { isIllegalIntentError } from "../../errors";
-import { payCost } from "../../runes";
+import { payCost, spendContext } from "../../runes";
 import { recordSpent } from "../../turn-counters";
 import type { CostExpr } from "../cost";
 import type { CostPayer, StepEnv, StepHandler } from "../interpreter";
@@ -36,6 +48,8 @@ export interface AddStep {
   readonly universal?: Amount;
   /** Whose Rune Pool receives the Add ("you" by default, the acting player). */
   readonly player?: PlayerExpr;
+  /** "Spend this … only to …": restriction carried by the added resources. */
+  readonly spendOnly?: ResourceRestriction;
   readonly bind?: string;
 }
 
@@ -114,14 +128,29 @@ const add: StepHandler<AddStep> = {
         ? env.frame.controller
         : seatOfPlayer(state, env.evalCtx, step.player, env.ctx.events);
     const pool = draft.runePools[seat];
-    pool.energy += energy;
-    pool.universal += universal;
+    const addedPower: Partial<Record<Domain, number>> = {};
+    let addedUniversal = universal;
     for (const symbol of step.power ?? []) {
       const where = powerDestination(state, symbol, env);
-      if (where === "universal") pool.universal += 1;
-      else pool.power[where] += 1;
+      if (where === "universal") addedUniversal += 1;
+      else addedPower[where] = (addedPower[where] ?? 0) + 1;
     }
     const total = energy + universal + (step.power?.length ?? 0);
+    if (step.spendOnly === undefined) {
+      pool.energy += energy;
+      pool.universal += addedUniversal;
+      for (const [domain, amount] of Object.entries(addedPower) as [Domain, number][]) {
+        pool.power[domain] += amount;
+      }
+    } else if (total > 0) {
+      const entry: RestrictedResource = {
+        only: step.spendOnly,
+        energy,
+        power: addedPower,
+        universal: addedUniversal,
+      };
+      pool.restricted = [...(pool.restricted ?? []), entry];
+    }
     return { did: total > 0, value: total };
   },
 };
@@ -152,6 +181,7 @@ function poolAfter(state: GameState, cost: CostExpr, payer: Seat, env: StepEnv):
     state.runePools[payer],
     { energy: cost.energy ?? 0, power: [...(cost.power ?? [])] },
     sourceDef(state, env)?.domains ?? [],
+    { context: spendContext(state, { kind: "other" }) },
   );
   return isIllegalIntentError(left) ? null : left;
 }

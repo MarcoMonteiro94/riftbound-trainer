@@ -45,6 +45,7 @@ import { prospectiveCost } from "./play";
 import { prospectiveAbilityCost } from "./costs";
 import { playSourceOf, type PlaySource } from "./play-from";
 import { canonicalPayment, decisionPayment, runesOf } from "./payment";
+import { spendContext } from "./runes";
 import { activeEffects, worksInZone } from "./dsl/passives";
 import { activatedAbilitiesOf, baseCostOptions } from "./dsl/activated";
 import { ambushLocations, validPlayLocations } from "./locations";
@@ -120,7 +121,8 @@ function decideCandidates(
   return answers.flatMap((answer): IntentInput[] => {
     const intent = { type: "decide" as const, seat, decisionId: decision.id, answer };
     if (paid === null || answer !== true) return [intent];
-    const payWith = decisionPayment(state, seat, paid.cost, defs, paid.domains, rules);
+    const context = spendContext(state, paid.use ?? { kind: "other" });
+    const payWith = decisionPayment(state, seat, paid.cost, defs, paid.domains, rules, context);
     if (payWith === null) return [];
     return [payWith.length > 0 ? { ...intent, payWith } : intent];
   });
@@ -212,8 +214,10 @@ function priorityCandidates(
     const timed = !(closed && timing !== "reaction") && !(showdown && timing === "normal"); // 309.1.a, 159.2, 308.1.a
     const ambush = timed ? [] : ambushLocations(state, seat, cardId, defs, rules.effectProviders);
     if (!timed && ambush.length === 0) continue;
+    const context = spendContext(state, { kind: "playCard", cardType: def.type });
     let cost = prospectiveCost(state, seat, cardId, def, defs, rules, source);
-    let payWith = cost === null ? null : canonicalPayment(state, seat, cost, defs, def.domains);
+    let payWith =
+      cost === null ? null : canonicalPayment(state, seat, cost, defs, def.domains, context);
     // A target-dependent discount ("spells that choose me") may make the play
     // affordable before its target is chosen; prefer the full-price payment
     // when it works, so any legal target remains payable.
@@ -222,7 +226,9 @@ function priorityCandidates(
         assumeChoosesSource: true,
       });
       const optimisticPay =
-        optimistic === null ? null : canonicalPayment(state, seat, optimistic, defs, def.domains);
+        optimistic === null
+          ? null
+          : canonicalPayment(state, seat, optimistic, defs, def.domains, context);
       if (optimistic !== null && optimisticPay !== null) {
         cost = optimistic;
         payWith = optimisticPay;
@@ -296,7 +302,14 @@ function hideCandidates(
         facedownLimitOf(state, defs, rules.effectProviders, bf.card, effects),
   );
   if (targets.length === 0) return [];
-  const payWith = canonicalPayment(state, seat, HIDE_COST, defs);
+  const payWith = canonicalPayment(
+    state,
+    seat,
+    HIDE_COST,
+    defs,
+    [],
+    spendContext(state, { kind: "other" }),
+  );
   if (payWith === null) return [];
   const pay = payWith.length > 0 ? { payWith } : {};
   const zones = state.players[seat];
@@ -383,7 +396,11 @@ function activateAbilityCandidates(
           defs,
           rules,
         );
-        const payWith = canonicalPayment(state, seat, baseCost, defs, def.domains);
+        const context = spendContext(state, {
+          kind: "activatedAbility",
+          sourceType: def.type,
+        });
+        const payWith = canonicalPayment(state, seat, baseCost, defs, def.domains, context);
         if (payWith === null) return;
         candidates.push({
           type: "activateAbility",

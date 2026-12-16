@@ -645,6 +645,7 @@ function activateWithAnswers(
       },
       baseCost: poolCost(baseCost),
       domains: def.domains,
+      spendUse: { kind: "activatedAbility", sourceType: def.type },
       // 405: [E] and "Recycle this" while the source is surely where it was,
       // then the Add abilities of `payWith` (357.1.a, 430.3) and the parts
       // the cost payer handles.

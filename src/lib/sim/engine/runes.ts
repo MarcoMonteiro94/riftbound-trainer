@@ -18,8 +18,12 @@ import {
   type Cost,
   type Domain,
   type GameState,
+  type ResourceRestriction,
+  type ResourceUse,
+  type RestrictedResource,
   type RunePool,
   type Seat,
+  type SpendContext,
 } from "./types";
 
 /** A pool with nothing in it. */
@@ -34,6 +38,128 @@ export function emptyRunePools(draft: Draft<GameState>): void {
   for (const seat of Object.keys(draft.runePools) as Seat[]) {
     draft.runePools[seat] = emptyRunePool();
   }
+}
+
+/* ---------------------------------------------------------------- */
+/*  Restricted resources (430, 381)                                 */
+/* ---------------------------------------------------------------- */
+
+/** A payment for something the restrictions do not name (effect costs, Hide…). */
+export const OTHER_SPEND_CONTEXT: SpendContext = Object.freeze({
+  use: { kind: "other" as const },
+  inShowdown: false,
+});
+
+/** The payment context for `use` in `state` (a Showdown is ongoing or not). */
+export function spendContext(state: Pick<GameState, "showdown">, use: ResourceUse): SpendContext {
+  return { use, inShowdown: state.showdown !== null };
+}
+
+/** Whether `restriction` lets its resource pay a cost with this `context`. */
+export function restrictionAllows(
+  restriction: ResourceRestriction,
+  context: SpendContext,
+): boolean {
+  switch (restriction) {
+    case "spells":
+      return context.use.kind === "playCard" && context.use.cardType === "spell";
+    case "gearOrGearAbilities":
+      return (
+        (context.use.kind === "playCard" && context.use.cardType === "gear") ||
+        ((context.use.kind === "activatedAbility" || context.use.kind === "triggeredAbility") &&
+          context.use.sourceType === "gear")
+      );
+    case "unitsOrUnitAbilities":
+      return (
+        (context.use.kind === "playCard" && context.use.cardType === "unit") ||
+        (context.use.kind === "activatedAbility" && context.use.sourceType === "unit")
+      );
+    case "showdowns":
+      return context.inShowdown;
+  }
+}
+
+/** The resources of `pool` that may pay a cost in `context`, as one plain pool. */
+export function usablePool(pool: RunePool, context: SpendContext = OTHER_SPEND_CONTEXT): RunePool {
+  const restricted = (pool.restricted ?? []).filter((entry) =>
+    restrictionAllows(entry.only, context),
+  );
+  if (restricted.length === 0) {
+    return { energy: pool.energy, power: { ...pool.power }, universal: pool.universal };
+  }
+  const power = { ...pool.power };
+  let energy = pool.energy;
+  let universal = pool.universal;
+  for (const entry of restricted) {
+    energy += entry.energy;
+    universal += entry.universal;
+    for (const domain of DOMAINS) power[domain] += entry.power[domain] ?? 0;
+  }
+  return { energy, power, universal };
+}
+
+/**
+ * Applies to `pool` the amounts consumed (`before` minus `after`, both usable
+ * pools): unrestricted resources first, then allowed restricted entries in
+ * Add order. Disallowed entries stay untouched.
+ */
+function deductPool(
+  pool: RunePool,
+  before: RunePool,
+  after: RunePool,
+  context: SpendContext,
+): RunePool {
+  let energyTaken = before.energy - after.energy;
+  let universalTaken = before.universal - after.universal;
+  const powerTaken = {} as Record<Domain, number>;
+  for (const domain of DOMAINS) {
+    powerTaken[domain] = before.power[domain] - after.power[domain];
+  }
+
+  let energy = pool.energy;
+  let universal = pool.universal;
+  const power = { ...pool.power };
+  const take = (amount: number, taken: number) => {
+    const used = Math.min(amount, taken);
+    return [amount - used, taken - used] as const;
+  };
+  [energy, energyTaken] = take(energy, energyTaken);
+  [universal, universalTaken] = take(universal, universalTaken);
+  for (const domain of DOMAINS) {
+    [power[domain], powerTaken[domain]] = take(power[domain], powerTaken[domain]);
+  }
+
+  const restricted: RestrictedResource[] = [];
+  for (const entry of pool.restricted ?? []) {
+    if (!restrictionAllows(entry.only, context)) {
+      restricted.push(entry);
+      continue;
+    }
+    let entryEnergy = entry.energy;
+    let entryUniversal = entry.universal;
+    const entryPower: Partial<Record<Domain, number>> = {};
+    for (const domain of DOMAINS) {
+      let amount = entry.power[domain] ?? 0;
+      [amount, powerTaken[domain]] = take(amount, powerTaken[domain]);
+      if (amount > 0) entryPower[domain] = amount;
+    }
+    [entryEnergy, energyTaken] = take(entryEnergy, energyTaken);
+    [entryUniversal, universalTaken] = take(entryUniversal, universalTaken);
+    if (entryEnergy > 0 || entryUniversal > 0 || Object.keys(entryPower).length > 0) {
+      restricted.push({
+        only: entry.only,
+        energy: entryEnergy,
+        power: entryPower,
+        universal: entryUniversal,
+      });
+    }
+  }
+  return {
+    energy,
+    power,
+    universal,
+    ...(restricted.length === 0 ? {} : { restricted }),
+  };
 }
 
 export interface ChannelOptions {
@@ -190,6 +316,12 @@ export interface PayCostOptions {
    * cost order. Without it the engine picks (see `payCost`).
    */
   readonly allocation?: readonly PowerSource[];
+  /**
+   * What the cost is paid for (356, 430.3): restricted resources only pay
+   * the uses their restriction allows. Defaults to an unrestricted `other`
+   * use, so restricted resources are not spent.
+   */
+  readonly context?: SpendContext;
 }
 
 /**
@@ -228,17 +360,20 @@ export function payCost(
   if (!Number.isInteger(cost.energy)) {
     throw new RangeError(`payCost: energy must be an integer, got ${cost.energy}`);
   }
+  const context = options.context ?? OTHER_SPEND_CONTEXT;
+  const usable = usablePool(pool, context);
   const symbols = resolveSymbols(cost, cardDomains);
   const fail = (message: string) => new IllegalIntentError("cannot_pay_cost", message, cost);
 
   const energyDue = Math.max(0, cost.energy);
-  if (pool.energy < energyDue) {
-    return fail(`Needs ${energyDue} Energy, but the pool has ${pool.energy}`);
+  if (usable.energy < energyDue) {
+    return fail(`Needs ${energyDue} Energy, but the pool has ${usable.energy}`);
   }
 
-  const power = { ...pool.power };
-  let universal = pool.universal;
+  const power = { ...usable.power };
+  let universal = usable.universal;
   const { allocation } = options;
+  let after: RunePool;
 
   if (allocation !== undefined) {
     if (allocation.length !== symbols.length) {
@@ -263,7 +398,8 @@ export function payCost(
       }
       power[source] -= 1;
     }
-    return { energy: pool.energy - energyDue, power, universal };
+    after = { energy: usable.energy - energyDue, power, universal };
+    return deductPool(pool, usable, after, context);
   }
 
   for (const index of paymentOrder(symbols)) {
@@ -280,5 +416,6 @@ export function payCost(
     }
   }
 
-  return { energy: pool.energy - energyDue, power, universal };
+  after = { energy: usable.energy - energyDue, power, universal };
+  return deductPool(pool, usable, after, context);
 }

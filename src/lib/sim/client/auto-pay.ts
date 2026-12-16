@@ -23,8 +23,10 @@ import {
   DOMAINS,
   domainsPaying,
   IllegalIntentError,
+  OTHER_SPEND_CONTEXT,
   payCost,
   resolveSymbols,
+  usablePool,
   type CardDefinitionMap,
   type CardInstanceId,
   type Cost,
@@ -32,6 +34,7 @@ import {
   type GameState,
   type RuneActivation,
   type Seat,
+  type SpendContext,
 } from "@/lib/sim/engine";
 
 export interface AutoPayOptions {
@@ -42,6 +45,8 @@ export interface AutoPayOptions {
    * should leave on the board when it can.
    */
   readonly keepFor?: readonly CardInstanceId[];
+  /** What the cost is paid for, so restricted resources count when allowed (430.3). */
+  readonly context?: SpendContext;
 }
 
 /** The runes of one domain (or of no single domain) in `seat`'s Base. */
@@ -73,7 +78,8 @@ export function autoPay(
   options: AutoPayOptions = {},
 ): RuneActivation[] | null {
   const cardDomains = options.cardDomains ?? [];
-  const pool = state.runePools[seat];
+  const context = options.context ?? OTHER_SPEND_CONTEXT;
+  const pool = usablePool(state.runePools[seat], context);
   const groups = runeGroups(state, seat, defs);
   const recyclable = groups.filter((group) => group.domain !== null);
   const symbolCount = cost.power.length;
@@ -90,6 +96,7 @@ export function autoPay(
       { energy: pool.energy + energyDue, power, universal: pool.universal },
       cost,
       cardDomains,
+      { context },
     );
     return !(left instanceof IllegalIntentError);
   };

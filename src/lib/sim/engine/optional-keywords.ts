@@ -60,6 +60,7 @@ import type { EffectProvider } from "./layers";
 import { activeEffects } from "./dsl/passives";
 import { costEffectsFor } from "./costs";
 import { decisionPayment } from "./payment";
+import { spendContext } from "./runes";
 import { perform } from "./replacement";
 import { canSpendXp } from "./dsl/steps/status";
 import {
@@ -563,13 +564,27 @@ export function chooseOptionalKeywords(
             rules.finalization,
             env,
           );
-          if (decisionPayment(state, seat, total, env.defs, def.domains, rules) === null)
+          if (
+            decisionPayment(
+              state,
+              seat,
+              total,
+              env.defs,
+              def.domains,
+              rules,
+              spendContext(state, { kind: "playCard", cardType: def.type }),
+            ) === null
+          )
             return null;
           return {
             kind: "yesNo" as const,
             yesViable: true,
             ...(choice.keyword === undefined ? {} : { keyword: choice.keyword }),
-            pays: { cost: total, domains: def.domains },
+            pays: {
+              cost: total,
+              domains: def.domains,
+              use: { kind: "playCard" as const, cardType: def.type },
+            },
           };
         }
         // Whether a set exists depends on the hand: the question is always asked,

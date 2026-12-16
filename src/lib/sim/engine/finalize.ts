@@ -25,7 +25,7 @@ import { pushPending, type EngineRules, type NewChainItem } from "./chain";
 import { costModifierDependsOnTargets } from "./costs";
 import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
 import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
-import { payCost } from "./runes";
+import { payCost, spendContext } from "./runes";
 import { recordSpent } from "./turn-counters";
 import { canonicalPayment } from "./payment";
 import { activatePayWith } from "./rune-abilities";
@@ -38,6 +38,7 @@ import type {
   Domain,
   GameEvent,
   GameState,
+  ResourceUse,
   Seat,
 } from "./types";
 
@@ -120,6 +121,8 @@ export interface FinalizationRequest {
   readonly baseCost: Cost;
   /** Step 4: the domains a [C] symbol of the cost is paid with (135.2.e.6). */
   readonly domains?: readonly Domain[];
+  /** Step 4: what the cost is paid for, for resources restricted by use (430.3). */
+  readonly spendUse?: ResourceUse;
   /**
    * Step 4: pays what the pool lacks before the cost is debited (357.1.a:
    * Add abilities, which need no Priority, 430.3). Returns their events.
@@ -211,6 +214,7 @@ export function payTotal(
   env: FinalizationEnv,
 ): GameEvent[] {
   const events = [...(request.prepay?.(draft) ?? [])];
+  const context = spendContext(draft as GameState, request.spendUse ?? { kind: "other" });
   if (request.autoPay !== undefined) {
     const payWith = canonicalPayment(
       draft as GameState,
@@ -218,6 +222,7 @@ export function payTotal(
       cost,
       env.defs,
       request.domains ?? [],
+      context,
     );
     if (payWith === null) {
       return env.reject(
@@ -235,7 +240,7 @@ export function payTotal(
     );
   }
   const pool = draft.runePools[seat] as GameState["runePools"][Seat];
-  const paid = payCost(pool, cost, request.domains ?? []);
+  const paid = payCost(pool, cost, request.domains ?? [], { context });
   if (isIllegalIntentError(paid)) return env.reject(paid.code, paid.message);
   draft.runePools[seat] = paid;
   return events;
