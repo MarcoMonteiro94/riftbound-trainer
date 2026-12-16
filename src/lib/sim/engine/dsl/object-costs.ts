@@ -26,6 +26,7 @@ export const OBJECT_COST_KINDS = [
   "exhaust",
   "recycle",
   "returnToHand",
+  "banish",
   "spendBuff",
 ] as const;
 
@@ -83,6 +84,7 @@ export function objectCostOptions(
       return matching.filter((id) => buffed(state, id));
     case "recycle":
     case "returnToHand":
+    case "banish":
       return matching;
   }
 }
@@ -172,6 +174,26 @@ function payPart(
         );
       }
       markCleanup(draft, "boardChange");
+      return;
+    }
+    case "banish": {
+      for (const id of ids) {
+        const owner = draft.cards[id]!.owner;
+        const where = locateCard(draft as GameState, id);
+        moveCard(
+          draft,
+          id,
+          { zone: "banishment", seat: owner },
+          {
+            events,
+            onArrival: (banishedId) =>
+              events.push({ kind: "banished", card: id, owner, banishedId, by: payer }),
+          },
+        );
+        if (where?.zone === "base" || where?.zone === "battlefield") {
+          markCleanup(draft, "boardChange");
+        }
+      }
       return;
     }
     case "spendBuff": {

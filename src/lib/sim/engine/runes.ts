@@ -74,6 +74,11 @@ export function restrictionAllows(
         (context.use.kind === "playCard" && context.use.cardType === "unit") ||
         (context.use.kind === "activatedAbility" && context.use.sourceType === "unit")
       );
+    case "unitsOrGear":
+      return (
+        context.use.kind === "playCard" &&
+        (context.use.cardType === "unit" || context.use.cardType === "gear")
+      );
     case "showdowns":
       return context.inShowdown;
   }

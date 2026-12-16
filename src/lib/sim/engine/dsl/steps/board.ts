@@ -46,8 +46,14 @@ import { locationOf } from "../../query";
 import { queueConquerEffects } from "../triggers";
 import { perform, PREVENT_KIND, type ReplacementEffect } from "../../replacement";
 import { hasRestriction } from "../../restrictions";
-import { type CardInstanceId, type GameState, type Location, type Seat } from "../../types";
-import { locateCard } from "../../zones";
+import {
+  isUnitGear,
+  type CardInstanceId,
+  type GameState,
+  type Location,
+  type Seat,
+} from "../../types";
+import { locateCard, moveCard } from "../../zones";
 import type { Amount, BoundRef, FixedAmount } from "../amount";
 import type { PlayerExpr } from "../condition";
 import type { DelayedDuration, EffectDuration } from "../duration";
@@ -74,6 +80,8 @@ export interface DealStep {
   readonly target?: ObjectRef;
   readonly amount?: Amount;
   readonly split?: BoundRef;
+  /** The object that deals the damage ("they deal damage equal to their Mights"), when not the source. */
+  readonly source?: ObjectRef;
   /** Bonus Damage this Deal has of its own (713): a number or a dynamic amount read now. */
   readonly bonus?: FixedAmount;
   readonly bind?: string;
@@ -192,6 +200,7 @@ declare module "../step" {
     gainControl: GainControlStep;
     gainPoint: GainPointStep;
     activateConquer: ActivateConquerStep;
+    becomeUnitGear: BecomeUnitGearStep;
   }
 }
 
@@ -205,7 +214,7 @@ const done = (changed: readonly CardInstanceId[]): StepOutcome => ({
 });
 
 function isUnit(state: GameState, id: CardInstanceId, env: StepEnv): boolean {
-  return env.ctx.defs[state.cards[id]!.defId]?.type === "unit";
+  return env.ctx.defs[state.cards[id]!.defId]?.type === "unit" || isUnitGear(state, id);
 }
 
 /** A whole, finite, non-negative amount; anything else in an action is an engine bug. */
@@ -265,7 +274,9 @@ function dealHits(
   ownBonus: number | null,
   bindLethal: string | undefined,
   env: StepEnv,
+  sourceOverride?: CardInstanceId | null,
 ): StepOutcome {
+  const damageSource = sourceOverride === undefined ? env.frame.source : sourceOverride;
   // `null`: a split Deal, whose amount the `split` step already raised by the Bonus Damage (715.3).
   const split = ownBonus === null;
   const playerBonus = split
@@ -308,7 +319,7 @@ function dealHits(
     draft,
     real,
     {
-      source: env.frame.source,
+      source: damageSource,
       responsible: env.frame.controller,
       ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
       rules: env.ctx.rules,
@@ -316,9 +327,9 @@ function dealHits(
     },
     env.ctx.events,
   );
-  if (marked.length > 0 && env.frame.source !== null) {
+  if (marked.length > 0 && damageSource !== null) {
     const counts = draft.turnCounters.damageDealtBySource as Record<string, number>;
-    counts[env.frame.source] = (counts[env.frame.source] ?? 0) + 1;
+    counts[damageSource] = (counts[damageSource] ?? 0) + 1;
   }
   // A lethal Deal kills in the next Cleanup (323.4, 142.4.b), not here.
   markCleanup(draft, "effectsChanged");
@@ -335,6 +346,8 @@ function dealHits(
 const deal: StepHandler<DealStep> = {
   run: (draft, step, env) => {
     const state = draft as GameState;
+    const sourceOverride =
+      step.source === undefined ? undefined : (boardObjects(state, step.source, env)[0] ?? null);
     if (step.split !== undefined) {
       const division = env.frame.splits?.[step.split.bound];
       // Nothing was divided: the Deal does nothing and its results are empty (359.3.e.11).
@@ -346,7 +359,7 @@ const deal: StepHandler<DealStep> = {
         .filter((id) => Object.hasOwn(division, id) && Object.hasOwn(state.cards, id))
         .filter((id) => isUnit(state, id, env))
         .map((unit) => ({ unit, amount: division[unit]! }));
-      return dealHits(draft, hits, null, step.bindLethal, env);
+      return dealHits(draft, hits, null, step.bindLethal, env, sourceOverride);
     }
     if (step.target === undefined || step.amount === undefined) {
       throw new InternalEngineError("A deal needs a target and an amount, or a split");
@@ -354,7 +367,74 @@ const deal: StepHandler<DealStep> = {
     const amount = wholeAmount(state, step.amount, env, "deal");
     const hits = boardUnits(state, step.target, env).map((unit) => ({ unit, amount }));
     const bonus = step.bonus === undefined ? 0 : wholeAmount(state, step.bonus, env, "deal bonus");
-    return dealHits(draft, hits, bonus, step.bindLethal, env);
+    return dealHits(draft, hits, bonus, step.bindLethal, env, sourceOverride);
+  },
+};
+
+/** "It becomes a unit gear with Might equal to its Energy cost until you choose another" (Orianna). */
+export interface BecomeUnitGearStep {
+  readonly kind: "becomeUnitGear";
+  readonly target: ObjectRef;
+  readonly bind?: string;
+  readonly duration?: EffectDuration;
+}
+
+declare module "../step" {
+  interface StepKinds {
+    becomeUnitGear: BecomeUnitGearStep;
+  }
+}
+
+const becomeUnitGear: StepHandler<BecomeUnitGearStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const source = env.frame.source;
+    if (source === null) return { did: false, value: [] };
+    const previous = draft.effects.filter(
+      (effect) => effect.sourceId === source && effect.op.kind === "unitGear",
+    );
+    for (const effect of previous) {
+      if (typeof effect.target !== "string") continue;
+      const old = effect.target as CardInstanceId;
+      const where = locateCard(draft as GameState, old);
+      if (where?.zone === "battlefield" && where.slot === "units") {
+        moveCard(draft, old, {
+          zone: "battlefield",
+          battlefield: where.battlefield,
+          slot: "gear",
+        });
+      }
+    }
+    draft.effects = draft.effects.filter(
+      (effect) => !(effect.sourceId === source && effect.op.kind === "unitGear"),
+    );
+    const targets = boardObjects(state, step.target, env).filter((id) =>
+      Boolean(env.ctx.defs[state.cards[id]!.defId]?.type === "gear"),
+    );
+    for (const id of targets) {
+      const where = locateCard(draft as GameState, id);
+      if (where?.zone === "battlefield" && where.slot === "gear") {
+        moveCard(draft, id, {
+          zone: "battlefield",
+          battlefield: where.battlefield,
+          slot: "units",
+        });
+      }
+      const def = env.ctx.defs[state.cards[id]!.defId];
+      addEffect(
+        draft,
+        env.ctx.defs,
+        {
+          sourceId: source,
+          target: id,
+          op: { kind: "unitGear", might: def?.energyCost ?? 0 },
+          duration: step.duration ?? "whileSourceOnBoard",
+        },
+        env.ctx.rules.effectProviders,
+      );
+    }
+    if (previous.length > 0 || targets.length > 0) markCleanup(draft, "effectsChanged");
+    return done(targets);
   },
 };
 
@@ -728,4 +808,5 @@ export const BOARD_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object
   gainControl: gainControl as StepHandler,
   gainPoint: gainPoint as StepHandler,
   activateConquer: activateConquer as StepHandler,
+  becomeUnitGear: becomeUnitGear as StepHandler,
 });

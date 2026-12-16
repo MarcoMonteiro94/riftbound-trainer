@@ -376,6 +376,14 @@ function answers(
 ): boolean {
   if (request.kind === "yesNo") return value === false || (value === true && request.yesViable);
   if (request.kind === "chooseCostComponent") return value === "Energy" || value === "Power";
+  if (request.kind === "chooseNumber") {
+    return (
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= request.min &&
+      value <= request.max
+    );
+  }
   if (request.kind === "chooseName") {
     if (typeof value !== "string") return false;
     const options = request.options ?? [];
