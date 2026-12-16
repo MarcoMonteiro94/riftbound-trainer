@@ -90,8 +90,14 @@ async function pageIssues(page: Page, mobile: boolean): Promise<PageIssues> {
           )
             continue;
           const r = el.getBoundingClientRect();
-          if (r.height < 44 - 0.5) issues.targets.push(`${labelOf(el)} h=${r.height.toFixed(1)}`);
-          if (r.width < 44 - 0.5 && !["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
+          // The phone rails (#504) are 40px pills and 44x40 icons.
+          const min = el.closest(
+            '[data-testid="board-rail"], [data-testid="board-icons"], [data-testid="match-menu-toggle"]',
+          )
+            ? 40
+            : 44;
+          if (r.height < min - 0.5) issues.targets.push(`${labelOf(el)} h=${r.height.toFixed(1)}`);
+          if (r.width < min - 0.5 && !["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
             issues.targets.push(`${labelOf(el)} w=${r.width.toFixed(1)}`);
         }
       }

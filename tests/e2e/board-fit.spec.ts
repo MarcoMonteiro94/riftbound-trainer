@@ -324,11 +324,17 @@ test("mobile portrait: the hand sits above the rail, the battlefield art is a la
       if (await target.evaluate((el) => Boolean(el.closest('[aria-hidden="true"]')))) continue;
       const box = (await target.boundingBox())!;
       const name = (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "";
+      // The phone rails (#504) are 40px tall pills and 44x40 icons.
+      const min = (await target.evaluate((el) =>
+        Boolean(el.closest('[data-testid="board-rail"], [data-testid="board-icons"], header')),
+      ))
+        ? 40
+        : 43.5;
       expect(box.height, `${viewport.width}x${viewport.height} ${name}`).toBeGreaterThanOrEqual(
-        43.5,
+        min - 0.5,
       );
       expect(box.width, `${viewport.width}x${viewport.height} ${name}`).toBeGreaterThanOrEqual(
-        43.5,
+        min - 0.5,
       );
     }
   }

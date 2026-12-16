@@ -247,7 +247,8 @@
    a covered rune keeps its domain symbol in the strip that shows. Until the row
    is measured it is a plain flex row. */
 .runes {
-  gap: 4px;
+  --rune-gap: 4px;
+  gap: var(--rune-gap);
 }
 
 /* Before the row is measured (the server-rendered frame), the runes already overlap with a
@@ -262,7 +263,8 @@
   margin-inline-end: min(
     0px,
     calc(
-      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - 4px - var(--placed-card-width)
+      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - var(--rune-gap) -
+        var(--placed-card-width)
     )
   );
 }
@@ -271,7 +273,8 @@
   margin-inline-end: min(
     0px,
     calc(
-      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - 4px - var(--placed-card-height)
+      (100% - var(--placed-card-height)) / (var(--rune-count) - 1) - var(--rune-gap) -
+        var(--placed-card-height)
     )
   );
 }
@@ -1821,7 +1824,7 @@
   }
 
   .runes {
-    gap: 0;
+    --rune-gap: 0px;
   }
 
   .pool {
@@ -1924,8 +1927,9 @@
     --placed-card-height: calc(43px * 1.155 * 1.393);
     --hand-card-width: calc(43px * 1.35);
     --hand-card-height: calc(43px * 1.35 * 1.393);
-    --bf-card-width: calc(43px * 1.6);
-    --bf-card-height: calc(43px * 1.6 / 1.42);
+    /* §3.3: the battlefield card is 83x60 at 390 (#504). */
+    --bf-card-width: 83px;
+    --bf-card-height: 60px;
     --bf-w: calc((100vw - 24px) / 2);
     --bf-h: 155px;
     --bf-label-h: 28px;
@@ -1950,8 +1954,8 @@
     --placed-card-height: calc(37.6px * 1.155 * 1.393);
     --hand-card-width: calc(37.6px * 1.35);
     --hand-card-height: calc(37.6px * 1.35 * 1.393);
-    --bf-card-width: calc(37.6px * 1.6);
-    --bf-card-height: calc(37.6px * 1.6 / 1.42);
+    --bf-card-width: 76px;
+    --bf-card-height: 55px;
     --bf-w: calc((100vw - 24px) / 2);
     --bf-h: 127px;
     --bf-label-h: 26px;
@@ -1965,6 +1969,17 @@
 
   .scoreTrack {
     --track-node: 26px;
+  }
+}
+
+/* Portrait phones (#504). */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  /* The icon column holds the top right (#504): the opponent's hand and runes,
+     the rows beside it, end before it. */
+  .handOpponent,
+  .playerOpponent .areaRunes {
+    padding-right: 46px;
+    box-sizing: border-box;
   }
 }
 
@@ -1984,8 +1999,9 @@
     --placed-card-height: calc(40.9px * 1.393);
     --hand-card-width: 49px;
     --hand-card-height: calc(49px * 1.393);
-    --bf-card-width: calc(40.9px * 1.6);
-    --bf-card-height: calc(40.9px * 1.6 / 1.42);
+    /* §3.5: 68x49 (#504). */
+    --bf-card-width: 68px;
+    --bf-card-height: 49px;
     --bf-w: 289px;
     --bf-h: 83px;
     --bf-label-h: 12px;
@@ -2122,9 +2138,11 @@
     padding: 0 2px;
   }
 
+  /* End Turn closes the 44px rail, under the icons and Leave (#504). */
   .turnActions {
     position: fixed;
-    top: calc(var(--header-height, 51px) + 4px);
+    top: auto;
+    bottom: calc(4px + env(safe-area-inset-bottom));
     right: 0;
     z-index: 9;
     width: var(--touch-min);

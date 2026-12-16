@@ -183,7 +183,10 @@ export function PlayTable({
       root.style.setProperty("--hand-dock-height", value);
       holder?.style.setProperty("--hand-dock-height", value);
       if (header) {
-        const headerHeight = `${Math.round(header.getBoundingClientRect().bottom)}px`;
+        // On phones the header is a fixed icon column (#504), not a row: the
+        // overlays start at the top of the viewport.
+        const fixed = getComputedStyle(header).position === "fixed";
+        const headerHeight = `${fixed ? 0 : Math.round(header.getBoundingClientRect().bottom)}px`;
         root.style.setProperty("--header-height", headerHeight);
         holder?.style.setProperty("--header-height", headerHeight);
       }

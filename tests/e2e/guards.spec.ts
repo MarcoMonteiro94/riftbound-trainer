@@ -39,7 +39,11 @@ test("changing the deck mid-match asks first and cancel keeps the table", async 
 
 test("leaving practice with a live match asks before going home or back", async ({ page }) => {
   await page.goto("/practice?seed=1");
-  const play = page.getByTestId("match-header").getByRole("link", { name: "Play" });
+  // On a phone the header's Play link yields to Leave in the board rail (#504).
+  const play = page
+    .getByRole("link", { name: /^(Play|Leave)$/ })
+    .filter({ visible: true })
+    .first();
   await play.click();
   const confirm = abandon(page);
   await expect(confirm).toBeVisible();
