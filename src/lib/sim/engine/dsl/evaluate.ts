@@ -552,6 +552,8 @@ function abilityMatches(
     filter.alone !== undefined ||
     filter.totalMightBelowSource !== undefined ||
     filter.notAtEventLocation !== undefined ||
+    filter.movedThisTurn !== undefined ||
+    filter.atSourceBattlefield !== undefined ||
     filter.costAtMostMightOf !== undefined ||
     filter.costVsMight !== undefined ||
     filter.conqueredThisTurn !== undefined ||
@@ -697,7 +699,11 @@ export function matchesFilter(
 
   if (filter.location !== undefined) {
     const at =
-      where?.zone === "battlefieldCard" ? null : (locationOf(state, objectId) as Location | null);
+      where?.zone === "battlefieldCard"
+        ? null
+        : where?.zone === "facedown"
+          ? ({ kind: "battlefield", id: state.battlefields[where.battlefield]!.card } as Location)
+          : (locationOf(state, objectId) as Location | null);
     if (at === null) return false;
     if (filter.location === "here") {
       const here = hereOf(state, ctx);
@@ -820,6 +826,16 @@ export function matchesFilter(
   }
   if (filter.chosenBy !== undefined && !isChosenBy(state, objectId, filter.chosenBy, ctx)) {
     return false;
+  }
+  if (filter.movedThisTurn !== undefined) {
+    const moved = (state.cards[objectId]?.movesThisTurn ?? 0) > 0;
+    if (moved !== filter.movedThisTurn) return false;
+  }
+  if (filter.atSourceBattlefield === true) {
+    if (where?.zone !== "battlefieldCard") return false;
+    const here = hereOf(state, ctx);
+    if (here?.kind !== "battlefield") return false;
+    if (here.id !== state.battlefields[where.battlefield]!.card) return false;
   }
   if (filter.inShowdown !== undefined) {
     const at =

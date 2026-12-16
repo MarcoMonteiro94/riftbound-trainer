@@ -294,6 +294,7 @@ function evalCtxOf(
     // Earlier targets can restrict later ones (`in: { bound }`).
     bindings: { ...targets, ...frame.bindings },
     ...(frame.paidAdditional === undefined ? {} : { paidAdditional: frame.paidAdditional }),
+    ...(frame.sourceLocation === undefined ? {} : { sourceLocation: frame.sourceLocation }),
     ...(frame.eventPlayer === undefined ? {} : { eventPlayer: frame.eventPlayer }),
     ...(frame.eventBattlefield === undefined ? {} : { eventBattlefield: frame.eventBattlefield }),
     ...(frame.eventFrom === undefined ? {} : { eventFrom: frame.eventFrom }),
