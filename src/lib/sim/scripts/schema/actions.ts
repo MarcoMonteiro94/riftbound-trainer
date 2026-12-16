@@ -13,6 +13,7 @@ import { TOKEN_STEP_SCHEMAS } from "./steps/tokens";
 import { TURN_STEP_SCHEMAS } from "./steps/turns";
 import { GAME_STEP_SCHEMAS } from "./steps/game";
 import { grantPlayFromStepSchema, playCardFromStepSchema } from "./steps/play-card-from";
+import { NAME_STEP_SCHEMAS } from "./steps/names";
 
 const attachmentRef = z.union([z.literal("self"), boundRefSchema]);
 
@@ -25,6 +26,7 @@ export const ACTION_STEP_SCHEMAS = [
   ...STATUS_STEP_SCHEMAS,
   ...ZONE_STEP_SCHEMAS,
   ...HIDDEN_STEP_SCHEMAS,
+  ...NAME_STEP_SCHEMAS,
   ...TARGET_STEP_SCHEMAS,
   ...RESOURCE_STEP_SCHEMAS,
   ...CHAIN_STEP_SCHEMAS,

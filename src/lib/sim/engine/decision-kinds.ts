@@ -23,6 +23,10 @@
  *   reduces (`"Energy"` or `"Power"`, 356.4.c).
  * - `chooseOption { options }`: choose one labelled option at resolution
  *   ("Each other player chooses Cards or Runes"); the answer is its label.
+ * - `chooseName { options?, among? }`: name a tag or card ("name a tag",
+ *   "name a spell"): one of the fixed `options`, or a free non-empty name when
+ *   there are none (`among` tells legal candidates whether it is a tag or a
+ *   spell; the answer is the name).
  *
  * The options of a decision are the things chosen among (object ids, modes,
  * items, numbers, targets); the kind's other parameters (`min`, `max`,
@@ -585,6 +589,45 @@ export const chooseOption: DecisionKind<string> = Object.freeze<DecisionKind<str
 });
 
 /* ---------------------------------------------------------------- */
+/*  chooseName (135.2, The List, Fallen Feline)                     */
+/* ---------------------------------------------------------------- */
+
+const chooseNameAnswer = z.string().trim().min(1);
+
+/** Deterministic legal candidates for a free name: the tags or spell names of the match's definitions. */
+function freeNameCandidates(decision: PendingDecision, defs?: CardDefinitionMap): string[] {
+  if (defs === undefined) return [];
+  const among = decision.params.among;
+  const names = new Set<string>();
+  for (const def of Object.values(defs)) {
+    if (among !== "spell") for (const tag of def.tags) names.add(tag);
+    if (among !== "tag" && def.type === "spell") names.add(def.name);
+  }
+  return [...names].sort().slice(0, MAX_DECISION_CANDIDATES);
+}
+
+/**
+ * Name a tag or a card: one of the fixed `options` ("choose Bird, Cat, Dog, or
+ * Poro") or, with none, a free non-empty name ("name a tag", "name a spell").
+ * With a single fixed option the engine answers on its own; a free name always
+ * asks. The answer is the name, trimmed.
+ */
+export const chooseName: DecisionKind<string> = Object.freeze<DecisionKind<string>>({
+  answerSchema: chooseNameAnswer,
+  allowEmptyOptions: true,
+  validate: (decision) => {
+    stringOptions(decision);
+  },
+  isLegal: (_state, decision, answer) =>
+    decision.options.length === 0 ? answer.trim().length > 0 : decision.options.includes(answer),
+  soleAnswer: (_state, options, decision) =>
+    options.length === 1 ? stringOptions(decision)[0] : undefined,
+  candidates: (_state, decision, defs) =>
+    decision.options.length > 0 ? stringOptions(decision) : freeNameCandidates(decision, defs),
+  resume: (draft, answer, ctx) => continueWith(draft, answer, ctx),
+});
+
+/* ---------------------------------------------------------------- */
 /*  chooseLocation (421)                                            */
 /* ---------------------------------------------------------------- */
 
@@ -641,6 +684,7 @@ export const F3_DECISION_KINDS: Readonly<Record<string, DecisionKind>> = Object.
   choosePlayer: choosePlayer as DecisionKind,
   chooseTopOrBottom: chooseTopOrBottom as DecisionKind,
   chooseOption: chooseOption as DecisionKind,
+  chooseName: chooseName as DecisionKind,
 });
 
 /** A request of one of the F3 kinds, as the DSL executor makes it. */
@@ -695,7 +739,14 @@ export type DecisionRequest =
   | { readonly kind: "chooseCostComponent" }
   | { readonly kind: "choosePlayer"; readonly options: readonly Seat[] }
   | { readonly kind: "chooseTopOrBottom" }
-  | { readonly kind: "chooseOption"; readonly options: readonly string[] };
+  | { readonly kind: "chooseOption"; readonly options: readonly string[] }
+  | {
+      readonly kind: "chooseName";
+      /** Fixed names to choose among; absent: a free name. */
+      readonly options?: readonly string[];
+      /** What a free name names, for the legal candidates offered to bots. */
+      readonly among?: "tag" | "spell";
+    };
 
 function optionsAndParams(request: DecisionRequest): {
   options: DecisionOption[];
@@ -772,6 +823,11 @@ function optionsAndParams(request: DecisionRequest): {
       return { options: ["Top", "Bottom"], params: {} };
     case "chooseOption":
       return { options: [...request.options], params: {} };
+    case "chooseName":
+      return {
+        options: [...(request.options ?? [])],
+        params: request.among === undefined ? {} : { among: request.among },
+      };
   }
 }
 

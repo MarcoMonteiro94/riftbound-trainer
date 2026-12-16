@@ -316,6 +316,7 @@ export const SCENARIO_IDS = [
   "decision-choose-mode",
   "repeat-modes",
   "decision-choose-number",
+  "decision-choose-name",
   "decision-fallback",
   "decision-opponent",
   "decision-choose-objects",
@@ -508,6 +509,12 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     "p1",
     "a-choose-mode",
     [...KEEP_BOTH_AND_START, { type: "playCard", seat: "p1", cardId: "c73" }],
+  ),
+  "decision-choose-name": decisionScenario(
+    "p1's spell resolves and asks to name a tag (chooseName).",
+    "p1",
+    "a-name-tag",
+    P1_RESOLVES_C73,
   ),
   "repeat-modes": {
     description: "Choose a spell's mode, pay for Repeat, then choose its mode again.",

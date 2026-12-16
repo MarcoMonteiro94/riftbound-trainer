@@ -31,6 +31,8 @@ const filterFields = () => ({
   name: nameSchema.optional(),
   defId: nameSchema.optional(),
   tags: z.array(nameSchema).min(1).optional(),
+  namedTag: z.boolean().optional(),
+  namedCard: z.boolean().optional(),
   domain: z.enum(DOMAINS).optional(),
   inCombat: z.boolean().optional(),
   inCombatWith: z.lazy(() => objectFilterSchema).optional(),

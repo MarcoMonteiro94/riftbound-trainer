@@ -46,6 +46,7 @@ import { runSteps } from "./dsl/interpreter";
 import type { KeywordInstance } from "./dsl/keyword";
 import { prepareTrigger } from "./dsl/triggers";
 import { finalizeModes, modeStepOf } from "./dsl/modes";
+import { chooseAsPlayed } from "./dsl/names";
 import { finalizeReflexive, prepareReflexive } from "./dsl/reflexive";
 import {
   finalizeTriggerTargets,
@@ -530,6 +531,20 @@ function playCardPayload(
   return { type, playedFrom: origin };
 }
 
+/** Whether a "can't play spells with that name" restriction blocks `name` (Fallen Feline). */
+function namedCardBlocked(
+  state: GameState,
+  defs: CardDefinitionMap,
+  seat: Seat,
+  name: string,
+  providers: EngineRules["effectProviders"],
+): boolean {
+  return (
+    hasRestriction(state, defs, seat, "playSpell", providers, { cardName: name }) &&
+    !hasRestriction(state, defs, seat, "playSpell", providers, {})
+  );
+}
+
 /** 363–366: whether `seat` is prohibited from playing `def` here now. */
 function playRestriction(
   state: GameState,
@@ -540,11 +555,16 @@ function playRestriction(
   location?: PlayLocation,
 ): string | null {
   const providers = rules.effectProviders;
-  if (hasRestriction(state, defs, seat, "playCard", providers)) {
+  if (hasRestriction(state, defs, seat, "playCard", providers, { cardName: def.name })) {
     return `${def.name} cannot be played: ${seat} cannot play cards this turn`;
   }
-  if (def.type === "spell" && hasRestriction(state, defs, seat, "playSpell", providers)) {
-    return `${def.name} cannot be played: ${seat} cannot play spells this turn`;
+  if (
+    def.type === "spell" &&
+    hasRestriction(state, defs, seat, "playSpell", providers, { cardName: def.name })
+  ) {
+    return `${def.name} cannot be played: ${seat} cannot play spells${
+      namedCardBlocked(state, defs, seat, def.name, providers) ? " with that name" : " this turn"
+    }`;
   }
   if (
     def.type === "unit" &&
@@ -871,6 +891,7 @@ export function playCardFromEffect(
         rules,
         options.forceLocation === true,
       )(d, item, env);
+      chooseAsPlayed(def.asPlayed)(d, item, env);
       chooseOptionalKeywords(def, baseCost, "showOff")(d, item, env);
       if (additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
     },
@@ -1027,6 +1048,7 @@ function playWithAnswers(
     // 355.1.a: the optional keywords' yes/no, after the Location.
     choose: (d, item, env) => {
       chooseLocation(def, seat, intent.location, defs, rules)(d, item, env);
+      chooseAsPlayed(def.asPlayed)(d, item, env);
       chooseOptionalKeywords(def, baseCost, "showOff")(d, item, env);
       if (additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
     },
@@ -1072,6 +1094,7 @@ function playWithAnswers(
     rules.finalization,
     env,
     choosesWhilePlayed(def.effect) ||
+      def.asPlayed !== undefined ||
       hasOptionalChoicesForPlay(
         draft,
         seat,

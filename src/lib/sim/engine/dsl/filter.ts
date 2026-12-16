@@ -80,8 +80,12 @@ export interface ObjectFilter {
   readonly name?: string;
   /** The card's definition id (`cardIdOf`). */
   readonly defId?: string;
-  /** Every tag listed ("Poro", "Equipment"). */
+  /** Every tag listed ("Poro", "Equipment"), printed or granted. */
   readonly tags?: readonly string[];
+  /** "a unit with the named tag": its effective tags include the source's `namedTag`. */
+  readonly namedTag?: boolean;
+  /** "a card with the named name": its printed name equals the source's `namedCard`. */
+  readonly namedCard?: boolean;
   /** A unit or card whose domains include this one ("a Calm unit"). */
   readonly domain?: Domain;
   /** In a Combat (a designation of the ongoing Combat, 466.2.c). */

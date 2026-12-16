@@ -656,6 +656,9 @@ import { STORMBRINGER } from "./stormbringer";
 import { GET_EXCITED } from "./get-excited";
 import { DR_MUNDO_EXPERT } from "./dr-mundo-expert";
 import { STARE_DOWN } from "./stare-down";
+import { IVERN_FRIEND_TO_ALL } from "./ivern-friend-to-all";
+import { THE_LIST } from "./the-list";
+import { FALLEN_FELINE } from "./fallen-feline";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1308,4 +1311,7 @@ export const CARD_SCRIPT_MODULES = [
   GET_EXCITED,
   DR_MUNDO_EXPERT,
   STARE_DOWN,
+  IVERN_FRIEND_TO_ALL,
+  THE_LIST,
+  FALLEN_FELINE,
 ];

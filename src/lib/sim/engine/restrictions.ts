@@ -25,6 +25,8 @@ export type RestrictionSubject = CardInstanceId | Seat;
 export interface RestrictionContext {
   /** The battlefield a Score or combat assignment concerns ("at: here"). */
   readonly battlefield?: CardInstanceId;
+  /** The card a play restriction concerns ("spells with the named name"). */
+  readonly cardName?: string;
 }
 
 function isAtBattlefield(
@@ -64,7 +66,10 @@ export function hasRestriction(
       effect.op.action === action &&
       (effect.op.at !== "here" ||
         (context.battlefield !== undefined &&
-          isAtBattlefield(state, effect.sourceId, context.battlefield))),
+          isAtBattlefield(state, effect.sourceId, context.battlefield))) &&
+      (effect.op.namedCard !== true ||
+        (context.cardName !== undefined &&
+          state.cards[effect.sourceId]?.namedCard === context.cardName)),
   );
 }
 

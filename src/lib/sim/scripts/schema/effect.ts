@@ -91,6 +91,8 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     }),
     z.strictObject({ kind: z.literal("grantKeyword"), keyword: keywordInstanceSchema }),
     z.strictObject({ kind: z.literal("removeKeyword"), keyword: keywordIdSchema }),
+    z.strictObject({ kind: z.literal("grantTag"), tag: z.string().trim().min(1) }),
+    z.strictObject({ kind: z.literal("removeTag"), tag: z.string().trim().min(1) }),
     z.strictObject({ kind: z.literal("grantAbility"), ability: z.lazy(() => abilitySchema) }),
     z.strictObject({
       kind: z.literal("grantActivatedAbilities"),
@@ -120,6 +122,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       kind: z.literal("restriction"),
       action: z.enum(RESTRICTION_ACTIONS),
       at: z.literal("here").optional(),
+      namedCard: z.literal(true).optional(),
     }),
     z.strictObject({ kind: z.literal("ignoreTank"), at: z.literal("here").optional() }),
     z.strictObject({

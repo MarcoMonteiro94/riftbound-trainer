@@ -156,6 +156,27 @@ export function numberProblem(
   return null;
 }
 
+/** `chooseName`: the question, from the public `among` and whether the options are fixed. */
+export function chooseNameQuestion(decision: PendingDecision): string {
+  const among = decision.params.among;
+  if (among === "spell") return "Name a spell.";
+  if (among === "tag") return decision.options.length > 0 ? "Choose a tag." : "Name a tag.";
+  return decision.options.length > 0 ? "Choose a name." : "Name a card or tag.";
+}
+
+/** The accessible label of the free-name input. */
+export function chooseNameInputLabel(decision: PendingDecision): string {
+  const among = decision.params.among;
+  if (among === "spell") return "Spell name";
+  if (among === "tag") return "Tag name";
+  return "Name";
+}
+
+/** What is wrong with the typed name (null: nothing typed), or null when it can be sent. */
+export function chooseNameProblem(value: string | null): string | null {
+  return value !== null && value.trim().length > 0 ? null : "Enter a name.";
+}
+
 /** The legal `decide` intents for decision `id` (the fallback lists them). */
 export function decisionOffers(intents: readonly IntentInput[], id: DecisionId): DecideIntent[] {
   return intents.filter(

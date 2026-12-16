@@ -70,6 +70,19 @@ for (const [pick, exhausted] of [
   });
 }
 
+test("chooseName: a free name is typed, confirmed and closes the decision", async ({ page }) => {
+  await page.goto("/practice?scenario=decision-choose-name");
+  await expect(decision(page)).toContainText("Name a tag.");
+  const input = decision(page).getByRole("textbox", { name: "Tag name" });
+  const confirm = decision(page).getByRole("button", { name: "Confirm" });
+  await expect(confirm).toBeDisabled();
+  await input.fill("Poro");
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(decision(page)).toContainText("No decision pending.");
+  await expect(decision(page).getByRole("button")).toHaveCount(0);
+});
+
 test("chooseNumber: Confirm stays disabled outside the range", async ({ page }) => {
   await page.goto("/practice?scenario=decision-choose-number");
   const amount = decision(page).getByRole("spinbutton", { name: "Amount" });

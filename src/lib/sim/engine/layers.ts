@@ -69,6 +69,8 @@ export interface ResolvedMight {
 export function layerOf(op: ContinuousEffectOp | EffectOp): EffectLayer | null {
   switch (op.kind) {
     case "setBaseMight":
+    case "grantTag":
+    case "removeTag":
       return 2;
     case "grantKeyword":
     case "removeKeyword":

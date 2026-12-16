@@ -96,6 +96,11 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
       units: { type: "unit", controller: "friendly" },
       to: "chosen",
     }),
+    decisionSpell("a-name-tag", "fury", {
+      kind: "chooseName",
+      among: "tag",
+      bind: "tag",
+    }),
     rune("b-rune-body", "body"),
     card("b-bf-1", "battlefield", []),
     card("b-bf-2", "battlefield", []),

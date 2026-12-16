@@ -5,6 +5,7 @@ import { additionalCostSchema } from "./cost";
 import { keywordInstanceSchema } from "./keyword";
 import { nameSchema } from "./primitives";
 import { stepSchema } from "./step";
+import { chooseNameStepSchema } from "./steps/names";
 
 /**
  * A card's behaviour, keyed by card name: its printed abilities and keywords
@@ -17,6 +18,8 @@ export const cardScriptSchema = z.strictObject({
   effectText: z.array(abilitySchema).optional(),
   mightBonus: z.number().int().optional(),
   effect: stepSchema.optional(),
+  /** "As you play me": a naming choice made in step 2, before entering the board. */
+  asPlayed: chooseNameStepSchema.optional(),
   keywords: z.array(keywordInstanceSchema).min(1).optional(),
   additionalCosts: z.array(additionalCostSchema).min(1).optional(),
   anyNumberOfBuffs: z.literal(true).optional(),

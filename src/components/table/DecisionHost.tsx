@@ -20,6 +20,9 @@ import {
 import {
   decideIntentFor,
   decisionOffers,
+  chooseNameInputLabel,
+  chooseNameProblem,
+  chooseNameQuestion,
   describeAnswer,
   describeItems,
   distributeBounds,
@@ -595,6 +598,61 @@ export function FallbackPanel({ seat, decision, defs }: DecisionPanelProps) {
   );
 }
 
+/** `chooseName`: buttons for fixed options, or a free text input for a name. */
+export function ChooseNamePanel({ seat, decision }: DecisionPanelProps) {
+  const { accepts, send, error } = useDecide(seat, decision);
+  const [value, setValue] = useState("");
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  const typed = value.trim();
+  const problem = options.length === 0 ? chooseNameProblem(value) : null;
+  const canSend = options.length === 0 && problem === null && accepts(typed);
+  if (options.length > 0) {
+    return (
+      <div className={styles.panel} role="group" aria-label={chooseNameQuestion(decision)}>
+        <p className={styles.lead}>{chooseNameQuestion(decision)}</p>
+        <ul className={styles.options}>
+          {options.map((option) => (
+            <li key={option}>
+              <button type="button" className={styles.secondary} onClick={() => send(option)}>
+                {option}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <ErrorLine error={error} />
+      </div>
+    );
+  }
+  return (
+    <form
+      className={styles.panel}
+      aria-label={chooseNameQuestion(decision)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSend) send(typed);
+      }}
+    >
+      <p className={styles.lead}>{chooseNameQuestion(decision)}</p>
+      <input
+        className={styles.nameInput}
+        aria-label={chooseNameInputLabel(decision)}
+        value={value}
+        autoComplete="off"
+        onChange={(event) => setValue(event.target.value)}
+      />
+      {value !== "" && problem !== null ? (
+        <p className={styles.problem} data-testid="name-problem">
+          {problem}
+        </p>
+      ) : null}
+      <button type="submit" className={styles.primary} disabled={!canSend}>
+        Confirm
+      </button>
+      <ErrorLine error={error} />
+    </form>
+  );
+}
+
 function CombatDamageDecision({ seat, defs }: DecisionPanelProps) {
   return <CombatDamagePanel seat={seat} defs={defs} />;
 }
@@ -608,5 +666,6 @@ export const decisionPanels: Readonly<Record<string, DecisionPanel>> = Object.fr
   orderItems: OrderItemsPanel,
   distribute: DistributePanel,
   chooseLocation: ChooseLocationPanel,
+  chooseName: ChooseNamePanel,
   [ASSIGN_COMBAT_DAMAGE]: CombatDamageDecision,
 });

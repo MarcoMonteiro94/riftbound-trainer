@@ -330,6 +330,10 @@ function soleChoice(request: DecisionRequest): DecisionValue | undefined {
     const exact = request.min === undefined && !request.repeat;
     return exact && request.pick === request.modes.length ? [...request.modes] : undefined;
   }
+  if (request.kind === "chooseName") {
+    const options = request.options ?? [];
+    return options.length === 1 ? options[0] : undefined;
+  }
   if (request.kind !== "chooseObjects") return undefined;
   if (request.max === 0) return [];
   return request.min === request.options.length ? [...request.options] : undefined;
@@ -347,6 +351,11 @@ function answers(
 ): boolean {
   if (request.kind === "yesNo") return value === false || (value === true && request.yesViable);
   if (request.kind === "chooseCostComponent") return value === "Energy" || value === "Power";
+  if (request.kind === "chooseName") {
+    if (typeof value !== "string") return false;
+    const options = request.options ?? [];
+    return options.length > 0 ? options.includes(value) : value.trim().length > 0;
+  }
   if (!Array.isArray(value)) return false;
   const ids = value as unknown[];
   const strings = ids.every((id) => typeof id === "string");

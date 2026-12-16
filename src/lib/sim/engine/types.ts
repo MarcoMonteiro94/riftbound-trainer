@@ -10,6 +10,7 @@ import type {
   Ability,
   AdditionalCostSpec,
   BoundValue,
+  ChooseNameStep,
   CopyDuration,
   ExecutorFrame,
   KeywordInstance,
@@ -105,6 +106,12 @@ export interface CardDefinition {
   readonly effect?: Step;
   /** The card's abilities, from its script (360–362). */
   readonly abilities?: readonly Ability[];
+  /**
+   * "As you play me": a choice made while the card is played (step 2), before
+   * it enters the board (e.g. naming a tag). The `chooseName` step persists
+   * its answer on the card object (`persist`).
+   */
+  readonly asPlayed?: ChooseNameStep;
   /** 136: appended to the Top-Most Card's Rules Text while Attached. */
   readonly effectText?: readonly Ability[];
   /** 137: added to the Top-Most Card's Might while Attached. */
@@ -167,6 +174,16 @@ export interface CardInstance {
   readonly hiddenOnTurn?: number;
   /** 112: the deck's Chosen Champion, followed when it changes zones (Hallowed Tomb). */
   readonly chosenChampion?: true;
+  /**
+   * Tags this object gained while it stayed in play (135.2: "I gain that tag").
+   * The effective tags are the printed ones plus these, through `tagsOf`; a
+   * new object (124) has none. Public.
+   */
+  readonly addedTags?: readonly string[];
+  /** The tag this object named ("name a tag", The List). Public; absent on a new object. */
+  readonly namedTag?: string;
+  /** The card name this object named ("name a spell", Fallen Feline). Public; absent on a new object. */
+  readonly namedCard?: string;
   /**
    * A permission to play this card from another zone granted by its own effect
    * while it is on the Chain (Death from Below, #412). When the card leaves the

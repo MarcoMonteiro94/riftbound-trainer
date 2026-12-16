@@ -348,6 +348,7 @@ function advance(
           playSeat,
           "playSpell",
           env.ctx.rules.effectProviders,
+          { cardName: def.name },
         );
       }
       return locationOptionList(state, def, id, step, env, playSeat).length > 0;
