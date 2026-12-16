@@ -13,6 +13,11 @@ export const SET_NAMES: Readonly<Record<string, string>> = {
   OPP: "Organized Play Promos",
   PR: "Promos",
   JDG: "Judge Promos",
+  RWB: "Riftbound Worlds Bundle 2025",
+  SGN: "Secret Garden",
+  KDA: "Riftbound x K/DA: Couture Collection",
+  GRFT: "Gift of the Rift Bundle",
+  LGC: "Legacy",
 };
 
 export function setName(code: string): string {

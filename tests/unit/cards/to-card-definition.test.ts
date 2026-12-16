@@ -138,7 +138,7 @@ describe("toCardDefinition", () => {
       expect(definition.powerCost, card.name).toHaveLength(card.powerCount);
     }
     const multi = catalog.filter((card) => !card.powerCostVerified);
-    expect(multi).toHaveLength(49);
+    expect(multi).toHaveLength(51);
     for (const card of multi) {
       const symbols = toCardDefinition(card).powerCost;
       const override = CARD_OVERRIDES.powerCost[card.name];

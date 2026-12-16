@@ -237,10 +237,30 @@ export function bonusDamageOf(
         effect.target === seat &&
         effect.op.kind === "bonusDamage" &&
         (effect.onlyFor === undefined || effect.onlyFor === resolving) &&
-        matchesOnlyCards(state, defs, effect, card, seat, providers),
+        matchesOnlyCards(state, defs, effect, card, seat, providers) &&
+        (!effect.op.sourceKind || matchesSourceKind(state, defs, effect.op.sourceKind, seat)),
     )
     .reduce((sum, effect) => sum + (effect.op.kind === "bonusDamage" ? effect.op.amount : 0), 0);
   return Math.max(0, total);
+}
+
+/** Whether the resolving chain item is an ability of the affected player's gear. */
+function matchesSourceKind(
+  state: GameState,
+  defs: CardDefinitionMap,
+  sourceKind: "gearAbility",
+  seat: Seat,
+): boolean {
+  if (sourceKind !== "gearAbility") return true;
+  const resolving = state.chain.resolvingItem;
+  if (resolving === undefined) return false;
+  const item = state.chain.items.find((candidate) => candidate.id === resolving);
+  if (item?.kind !== "ability" || item.controller !== seat) return false;
+  // A token can cease to exist as its Deathknell trigger resolves: its
+  // definition still comes from the chain item's payload.
+  const card = item.sourceId === undefined ? undefined : state.cards[item.sourceId];
+  const defId = card?.defId ?? (item.payload as { defId?: unknown }).defId;
+  return typeof defId === "string" && defs[defId]?.type === "gear";
 }
 
 /** The card of the Chain Item resolving now, for effects scoped to it (`onlyFor`). */

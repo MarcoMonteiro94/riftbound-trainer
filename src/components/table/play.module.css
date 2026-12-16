@@ -111,102 +111,10 @@
   font-size: var(--text-caption);
   font-weight: 600;
 }
-/* Barra de ação fixa (#272): o prompt, o destino legal, os botões e o erro do
-   motor ficam sempre no viewport, sobre a mão/safe-area no celular. */
-.actionBar {
-  position: fixed;
-  top: calc(var(--header-height, 95px) + var(--space-1));
-  right: var(--space-3);
-  bottom: auto;
-  left: var(--space-3);
-  z-index: 26;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-strong);
-}
-.prompt,
-.notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  color: var(--color-text);
-  background: transparent;
-  border: 0;
-}
-.notice {
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-bg);
-}
-.prompt p,
-.notice p {
-  flex: 1 1 10rem;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.destinationRow {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.promptActions {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-@media (max-width: 640px) {
-  /* A phone row is narrower than the four actions: they wrap instead of
-     running off the screen. */
-  .promptActions {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-}
-.prompt button,
-.notice button {
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text);
-  cursor: pointer;
-}
 .cardButton:focus-visible,
-.destination:focus-visible,
-.prompt button:focus-visible,
-.notice button:focus-visible {
+.destination:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 4px;
-}
-.prompt .confirm {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 600;
-}
-.prompt .confirm:disabled {
-  background: var(--color-fill-2);
-  border-color: transparent;
-  color: var(--color-text-disabled);
-  cursor: default;
-}
-.prompt .confirm:enabled:active {
-  background: var(--color-primary-pressed);
 }
 @media (hover: hover) {
   .cardButton:not(:disabled):not([aria-disabled="true"]):hover {
@@ -215,30 +123,14 @@
   .cardButton:not(:disabled):not([aria-disabled="true"])[aria-pressed="true"]:hover {
     outline-color: var(--color-primary-hover);
   }
-  .prompt .confirm:enabled:hover {
-    background: var(--color-primary-hover);
-  }
-  .prompt button:hover,
-  .notice button:hover {
-    border-color: var(--color-border-hover);
-  }
 }
 .cardButton:not(:disabled):not([aria-disabled="true"]):active,
-.destination:active,
-.prompt button:active,
-.notice button:active {
+.destination:active {
   background: var(--color-tint-pressed);
 }
 @media (prefers-reduced-motion: reduce) {
   .cardButton {
     transition: none;
-  }
-}
-
-@media (min-width: 900px) and (min-height: 501px) {
-  .actionBar {
-    right: calc(var(--rail) + var(--space-4));
-    left: var(--space-3);
   }
 }
 
@@ -265,13 +157,6 @@
     min-width: var(--touch-min);
     display: flex;
     justify-content: center;
-  }
-  .actionBar {
-    top: calc(var(--header-height, 47px) + var(--space-1));
-    right: calc(216px + var(--space-2));
-    bottom: auto;
-    left: var(--space-2);
-    max-height: calc(100dvh - var(--header-height, 47px) - var(--hand-dock-height, 50px) - 16px);
   }
 }
 
@@ -400,61 +285,341 @@
   color: var(--color-on-primary);
 }
 
-/* Target mode toast (§8): a centered pill at the top of the board with Cancel. */
-.targetToast {
+/* Top toast (#536, RiftAtlas §8): target mode and engine errors share one compact
+   pill at the top centre, so it never covers the opponent's hand count or runes. Its only anchors are --toast-top and --toast-inset. */
+.topToast {
+  --toast-height: var(--touch-min);
+  --toast-ring: color-mix(in srgb, var(--color-target) 70%, var(--color-border-hover));
+  --toast-top: max(0px, calc((var(--header-height, 54px) - var(--toast-height)) / 2));
+  --toast-inset: 64px;
   position: fixed;
-  top: calc(var(--header-height, 54px) + var(--space-2));
+  top: var(--toast-top);
   left: 50%;
-  z-index: 40;
+  z-index: 60;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  max-width: calc(100vw - 2 * var(--space-3));
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  gap: 2px;
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--color-target) 70%, var(--color-border-hover));
+  width: max-content;
+  max-width: min(360px, calc(100vw - 2 * var(--toast-inset)));
+  height: var(--toast-height);
+  padding: 0 0 0 var(--space-3);
+  /* A ring, not a border: the 44px buttons fill the pill's height and its box
+     stays inside the 44px header band on a 360 phone. */
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-surface) 96%, transparent);
   color: var(--color-text);
-  box-shadow: var(--shadow-strong);
+  box-shadow:
+    0 0 0 1px var(--toast-ring),
+    var(--shadow-strong);
   transform: translateX(-50%);
 }
-.targetToast > svg {
+.toastError {
+  --toast-ring: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger-bg) 92%, var(--color-surface));
+}
+.topToast > svg {
   flex: none;
+  margin-right: var(--space-1);
   color: var(--color-target);
 }
-.targetToast p {
+.toastError > svg {
+  color: var(--color-danger-text);
+}
+.topToast p {
+  flex: 1 1 auto;
   min-width: 0;
-  margin: 0;
+  margin: 0 var(--space-1) 0 0;
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
-.targetToast button {
+.topToast button {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: var(--touch-min);
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border-hover);
+  height: var(--touch-min);
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-full);
-  background: var(--color-fill-1);
+  background: transparent;
   color: var(--color-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
-.targetToast button:active {
+.topToast .toastConfirm {
+  padding: 0 var(--space-3);
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.topToast .toastConfirm:disabled {
+  border-color: transparent;
+  background: var(--color-fill-2);
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+.topToast button:last-child {
+  background: var(--color-fill-1);
+}
+.topToast button:enabled:active {
   background: var(--color-tint-pressed);
 }
-.targetToast button:focus-visible {
+.topToast .toastConfirm:enabled:active {
+  background: var(--color-primary-pressed);
+}
+.topToast button:focus-visible {
   outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 @media (hover: hover) {
-  .targetToast button:hover {
-    border-color: var(--color-border-hover);
+  .topToast button:enabled:hover {
     background: var(--color-tint-hover);
+  }
+  .topToast .toastConfirm:enabled:hover {
+    background: var(--color-primary-hover);
+  }
+}
+/* Desktop has no app header (#503): the slot sits at the top edge over the opponent's
+   hand backs, as in RiftAtlas, clear of the hand count. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .topToast {
+    --toast-top: var(--space-2);
+  }
+}
+/* Phones and landscape: the slot runs between Play and Menu, both still usable. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .topToast {
+    --toast-inset: 60px;
+    padding-left: var(--space-2);
+  }
+  .topToast p {
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+  }
+}
+@media (max-width: 899.98px) and (min-height: 501px) {
+  /* The portrait header is barely taller than the toast and the opponent's hand starts
+     right under it: sit flush with the top edge instead of centring. */
+  .topToast {
+    --toast-top: 0px;
+  }
+  .topToast > svg {
+    display: none;
+  }
+}
+
+/* Card action (#536): playing or moving is one compact button by the card itself, not a
+   bar. Play when the card has one place to go, else a short hint (the table's own
+   "Play here"/"Move here" are the buttons), Choose runes only when there is a real
+   choice, and a small ✕. It grows out of the card, and a check marks the confirmation. */
+.cardAction {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--touch-min);
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  color: var(--color-text);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, var(--color-border-hover)),
+    var(--shadow-strong);
+  white-space: nowrap;
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+.cardAction[data-side="below"] {
+  transform-origin: 50% 0;
+}
+.cardAction[data-side="right"] {
+  transform-origin: 0 50%;
+}
+.cardAction[data-side="left"] {
+  transform-origin: 100% 50%;
+}
+.cardAction[data-placed] {
+  opacity: 1;
+  animation: cardActionIn var(--dur-fast) var(--ease) both;
+}
+@keyframes cardActionIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cardAction[data-side="below"][data-placed] {
+  animation-name: cardActionInBelow;
+}
+.cardAction:is([data-side="left"], [data-side="right"])[data-placed] {
+  animation-name: cardActionInSide;
+}
+@keyframes cardActionInSide {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cardActionInBelow {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cardAction button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--dur-quick) var(--ease),
+    background-color var(--dur-quick) var(--ease);
+}
+.cardAction .actionPrimary {
+  min-width: 72px;
+  padding: 0 var(--space-4);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.cardAction .actionPrimary:disabled {
+  background: var(--color-fill-2);
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+.cardAction .actionPrimary:enabled:active {
+  background: var(--color-primary-pressed);
+  transform: scale(0.94);
+}
+.actionIcon {
+  width: var(--touch-min);
+  color: var(--color-primary);
+}
+/* Touch and mouse see the card on the card (tap, hover): View card is for the keyboard. */
+@media (hover: none) {
+  .cardAction .actionView {
+    display: none;
+  }
+}
+/* The ✕ is small to the eye; its tap target stays 44px. */
+.actionClose {
+  width: 36px;
+  color: var(--color-text-muted);
+}
+.actionClose svg {
+  box-sizing: content-box;
+  width: 12px;
+  height: 12px;
+  padding: 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-fill-1);
+}
+.actionHint {
+  padding: 0 var(--space-1) 0 var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.cardAction button:enabled:active:not(.actionPrimary) {
+  background: var(--color-tint-pressed);
+}
+.cardAction button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .cardAction button:enabled:hover:not(.actionPrimary) {
+    background: var(--color-tint-hover);
+  }
+  .cardAction .actionPrimary:enabled:hover {
+    background: var(--color-primary-hover);
+  }
+}
+@media (max-width: 899.98px), (max-height: 500px) {
+  .actionHint {
+    font-size: var(--text-caption);
+  }
+}
+/* The table's own destinations pop in with the action. */
+.destination span {
+  animation: cardActionIn var(--dur-fast) var(--ease) both;
+}
+/* Confirmation: a check pops where the play or the move was confirmed and fades. */
+.confirmFx {
+  position: fixed;
+  z-index: 61;
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin: calc(var(--touch-min) / -2) 0 0 calc(var(--touch-min) / -2);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  color: var(--color-primary);
+  pointer-events: none;
+  animation: confirmPop var(--dur-moment) var(--ease) forwards;
+}
+@keyframes confirmPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cardAction[data-placed],
+  .destination span {
+    animation: none;
+  }
+  .cardAction button {
+    transition: none;
+  }
+  .cardAction .actionPrimary:enabled:active {
+    transform: none;
+  }
+  .confirmFx {
+    display: none;
   }
 }

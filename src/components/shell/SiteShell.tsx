@@ -218,7 +218,7 @@ function SiteFooter() {
         <div className={styles.footerColumn}>
           <h2 className={styles.footerHeading}>About &amp; legal</h2>
           <p className={styles.footerNote}>
-            Card data and art come from Riftcodex. Riftbound and all card art belong to Riot Games.
+            Card data and art come from RiftHunt. Riftbound and all card art belong to Riot Games.
           </p>
           <p className={styles.footerNote}>
             Riftbound Trainer is a fan-made project and is not affiliated with or endorsed by Riot

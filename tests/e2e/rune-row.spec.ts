@@ -169,3 +169,36 @@ test("rune cards that are buttons stay inside their slot and zone", async ({ pag
     expect(hits, where).toEqual([]);
   }
 });
+
+// Before hydration measures the row (the server-rendered frame) the runes overlap with a step
+// from their count, so no rune box leaves the row: at 844x390 the last opponent rune once sat
+// under the opponent's score track until the row was laid out.
+test("before the row is measured, every rune box stays inside it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "all reference viewports in one pass");
+  test.setTimeout(120_000);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    for (const [you, opponent] of ROWS) {
+      const where = `${viewport.width}x${viewport.height} ${you}/${opponent}`;
+      await page.goto(`/dev/table?scenario=full-board&youRunes=${you}&opponentRunes=${opponent}`);
+      await expect(page.locator("ul[data-laid]")).toHaveCount(2);
+      // Back to the unmeasured frame: no data-laid and no measured offsets, read at once.
+      const out = await page.evaluate(() =>
+        [...document.querySelectorAll('section[aria-label$=": Runes"] ul')].flatMap((ul) => {
+          ul.removeAttribute("data-laid");
+          ul.removeAttribute("data-step");
+          const items = [...ul.querySelectorAll<HTMLElement>(":scope > li")];
+          for (const li of items) li.style.removeProperty(li.style.left ? "left" : "right");
+          const row = ul.getBoundingClientRect();
+          return items.flatMap((li, i) => {
+            const r = li.getBoundingClientRect();
+            return r.left < row.left - 0.5 || r.right > row.right + 0.5
+              ? [`${ul.closest("section")!.getAttribute("aria-label")} rune ${i}`]
+              : [];
+          });
+        }),
+      );
+      expect(out, where).toEqual([]);
+    }
+  }
+});

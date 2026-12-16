@@ -312,6 +312,12 @@ export function runFinalization(
     (awaiting.key.startsWith("cost:component:") ||
       awaiting.key.startsWith("addcost:") ||
       awaiting.key.startsWith("optionalcost:") ||
+      // A "yes" that pays (an optional additional cost, maybe with a discount
+      // like Seraphine's) is viable on its own, so the unpayable base cost
+      // is rejected only if the answer is "no".
+      (awaiting.key.startsWith("optional:") &&
+        awaiting.request.kind === "yesNo" &&
+        awaiting.request.pays !== undefined) ||
       (awaiting.key.startsWith("target:") &&
         costModifierDependsOnTargets(
           draft as GameState,

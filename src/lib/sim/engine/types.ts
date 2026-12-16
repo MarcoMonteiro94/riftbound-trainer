@@ -1002,7 +1002,11 @@ export interface DelayedInstance {
 }
 
 export type DelayedInstanceDuration =
-  "thisTurn" | "untilEndOfNextTurn" | "untilYourNextTurn" | "permanent";
+  | "thisTurn"
+  | "untilEndOfNextTurn"
+  | "untilYourNextTurn"
+  | "untilYourNextEndingPhase"
+  | "permanent";
 
 /** What a Delayed Trigger that triggered carries to the chain (it has no printed ability). */
 export interface DelayedTriggerData {

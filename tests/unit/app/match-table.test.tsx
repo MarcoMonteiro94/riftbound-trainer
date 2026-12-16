@@ -141,10 +141,8 @@ describe("always-in-view actions (#272)", () => {
     )!;
     act(() => card.click());
     const bar = container.querySelector('[data-testid="play-action"]');
-    expect(bar?.querySelector('[role="status"]')?.textContent).toBe(
-      "a-unit-2: choose a highlighted location to play.",
-    );
-    expect(bar?.textContent).toContain("Cancel");
+    expect(bar?.querySelector('[role="status"]')?.textContent).toBe("Play a-unit-2?");
+    expect(bar?.querySelector('button[aria-label="Cancel"]')).not.toBeNull();
     act(() => {
       bar!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });

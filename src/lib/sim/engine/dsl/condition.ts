@@ -154,6 +154,8 @@ export type Condition =
   | { readonly kind: "sourceEmpowered" }
   /** "If it's [Empowered]" (828): a bound object is Empowered. */
   | { readonly kind: "boundEmpowered"; readonly bound: string }
+  /** "If it's buffed" (701): a bound object has a Buff counter (427). */
+  | { readonly kind: "boundBuffed"; readonly bound: string }
   /** "While I'm Empowered N times" (828): how many times the source (or a named object) is Empowered. */
   | {
       readonly kind: "empowerTimes";

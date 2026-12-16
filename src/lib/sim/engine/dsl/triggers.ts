@@ -739,6 +739,10 @@ function triggersOn(
     if (event.kind !== "mightChanged") return null;
     if (!(event.from < trigger.mightAtLeast && event.to >= trigger.mightAtLeast)) return null;
   }
+  if (trigger.mightDecreasedBy !== undefined) {
+    if (event.kind !== "mightChanged") return null;
+    if (!(event.from - event.to >= trigger.mightDecreasedBy)) return null;
+  }
   if (trigger.combatResult !== undefined) {
     if (event.kind !== "combatEnded") return null;
     const result = event.result;
@@ -1392,7 +1396,8 @@ function watchesMightChanges(value: unknown): boolean {
   if (
     record.event === "mightChanged" ||
     record.event === "becameMighty" ||
-    "mightAtLeast" in record
+    "mightAtLeast" in record ||
+    "mightDecreasedBy" in record
   ) {
     return true;
   }

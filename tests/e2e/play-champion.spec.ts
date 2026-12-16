@@ -13,9 +13,7 @@ test("plays the Chosen Champion from the Champion Zone to the Base", async ({ pa
   const champion = championZone(page).getByRole("button", { name: /^Select b-champion/ });
   await expect(champion).toBeEnabled();
   await champion.click({ force: true });
-  await expect(page.getByRole("status")).toContainText(
-    "b-champion: choose a highlighted location to play.",
-  );
+  await expect(page.getByRole("status")).toContainText("Play b-champion?");
   await page.getByRole("button", { name: "Play here: Your Base" }).click();
   await expect(base(page).getByRole("img", { name: /^b-champion/ })).toHaveCount(1);
   await expect(championZone(page)).toContainText("Empty");

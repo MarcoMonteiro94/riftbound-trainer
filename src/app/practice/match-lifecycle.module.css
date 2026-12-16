@@ -521,7 +521,7 @@
 /* ---------- #474: setup overlays over the dimmed table (spec §9) ----------
    The table stays visible behind; a thin title box sits on the horizontal
    axis, the opponent's row above it and ours below. The cards are sized from
-   the overlay itself: 4 in a row across, 2 rows down. */
+   the overlay itself: 4 in a row across. */
 .setup {
   --mull-gap: 18px;
   --mull-w: min(
@@ -555,8 +555,11 @@
   align-self: end;
 }
 
+/* Room for a marked card's nudge toward the centre (#544): it never reaches
+   the title or the instruction. */
 .setupRow[data-side="you"] {
   align-self: start;
+  padding-top: 20px;
 }
 
 .setupCenter {
@@ -795,18 +798,19 @@
   color: var(--color-text-muted);
 }
 
-/* Portrait phones: the hand goes 2 × 2 so the cards fill the height instead
-   of shrinking to a row of four; the opponent's backs become a small strip. */
+/* Portrait phones (#544, spec §9): the four cards stay in one row with the
+   18px gap, 77x108 at 390 and 69x98 at 360. The 1st/2nd badge moves above
+   our row, with room for a marked card's 20px nudge toward the centre: it
+   never reaches the badge, the title or the instruction. */
 @media (max-width: 899.98px) and (min-height: 501px) {
   .setup {
-    --mull-gap: 12px;
-    --mull-w: min(200px, calc((100cqw - var(--mull-gap) - 72px) / 2), calc((100cqh - 250px) / 3.3));
-    --back-w: calc(var(--mull-w) * 0.35);
+    --mull-w: min(200px, calc((100cqw + 11px - 3 * var(--mull-gap)) / 4));
+    --back-w: calc(var(--mull-w) * 0.6);
   }
-  .setup .hand {
-    display: grid;
-    grid-template-columns: repeat(2, var(--mull-w));
-    gap: var(--mull-gap);
+  .setupRow[data-side="you"] {
+    flex-direction: column-reverse;
+    gap: 24px;
+    padding-top: 0;
   }
   .setupCenter > .muted {
     font-size: var(--text-caption);

@@ -80,6 +80,11 @@ export interface TriggerCondition {
    * least it ("When my Might becomes 10 or more").
    */
   readonly mightAtLeast?: number;
+  /**
+   * `mightChanged` only: the unit's Might dropped by at least this much
+   * ("when you reduce the Might of an enemy unit here by 1 or more").
+   */
+  readonly mightDecreasedBy?: number;
   /** `combatEnded` only: the Combat Result relative to the ability's controller. */
   readonly combatResult?: "win" | "lose" | "noResult";
   /**

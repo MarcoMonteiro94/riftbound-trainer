@@ -3,12 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
-    // Official card art (Riftcodex; RAD from Piltover Archive until Riftcodex publishes it); never copied into the repo.
-    remotePatterns: [
-      { protocol: "https", hostname: "cmsassets.rgpub.io", pathname: "/sanity/images/**" },
-      { protocol: "https", hostname: "cdn.piltoverarchive.com", pathname: "/cards/**" },
-      { protocol: "https", hostname: "cdn.piltoverarchive.com", pathname: "/temporary/**" },
-    ],
+    // Card art from the single catalog source (RiftHunt's sized WebP renders); never copied into the repo.
+    remotePatterns: [{ protocol: "https", hostname: "images.rifthunt.com", pathname: "/cards/**" }],
   },
 };
 
