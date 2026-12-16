@@ -89,6 +89,12 @@ export type EffectOp =
       readonly only?: true;
       readonly timing?: "action" | "reaction";
       readonly types?: readonly CardType[];
+      /**
+       * "You may play me to its battlefield": the battlefield of the object
+       * paid for the card's additional cost `id` (Stalking Wolf), even after
+       * the object was killed and is no longer there.
+       */
+      readonly locationOfPaidCost?: string;
     }
   /**
    * 756–758: the object cannot be chosen as a target (355.9.b). `by: "enemy"`:
@@ -320,7 +326,16 @@ export interface CostModifierFields {
     /** "Ignoring its cost" (356.1.b.1): both. */
     readonly all?: true;
   };
-  readonly additional?: { readonly cost: PoolCostExpr; readonly optional: boolean };
+  readonly additional?: {
+    readonly cost: PoolCostExpr;
+    readonly optional: boolean;
+    /**
+     * "If they do, they play it to this battlefield" (Dragon Roost): paying
+     * this additional cost forces the played card to the source's battlefield
+     * and makes that battlefield a legal Location for the play.
+     */
+    readonly toSourceBattlefield?: true;
+  };
   readonly increase?: PoolCostExpr;
   readonly discount?: CostDiscount;
   readonly setTotal?: PoolCostExpr;

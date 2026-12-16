@@ -5,6 +5,7 @@
  */
 
 import type { CardInstanceId, GameState, PowerSymbol, Seat } from "../types";
+import type { Condition } from "./condition";
 import { objectsMatching, type EvalContext } from "./evaluate";
 import type { ObjectFilter } from "./filter";
 
@@ -58,6 +59,8 @@ export interface AdditionalCostSpec {
   readonly id: string;
   /** 356.2.b: the player chooses whether to pay it (`yesNo`); otherwise mandatory. */
   readonly optional?: true;
+  /** The game condition for this cost to exist ("If you've played a spell this turn"). */
+  readonly condition?: Condition;
   readonly cost: CostExpr;
   /** Name the objects it paid are bound to in the play's frame, for its effect. */
   readonly bind?: string;

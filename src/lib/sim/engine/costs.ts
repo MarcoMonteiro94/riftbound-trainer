@@ -820,7 +820,7 @@ function costPoolFor(
   return [
     ...activeEffects(state, defs, providers),
     ...keywordCostEffects(state, item, defs, providers),
-    ...additionalCostEffects(state, item, defs),
+    ...additionalCostEffects(state, item, defs, providers),
   ];
 }
 

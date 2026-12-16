@@ -7,7 +7,7 @@ import { durationSchema } from "./duration";
 import { dynamicAmountSchema, fixedAmountSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
 import { keywordIdSchema, keywordInstanceSchema } from "./keyword";
-import { boundRefSchema } from "./primitives";
+import { boundRefSchema, nameSchema } from "./primitives";
 import { abilitySchema } from "./ability";
 import { gameEventKindSchema } from "./trigger";
 
@@ -45,7 +45,16 @@ const modifyCostSchema = z
         message: "ignore names at least one cost",
       })
       .optional(),
-    additional: z.strictObject({ cost: poolCostSchema, optional: z.boolean() }).optional(),
+    additional: z
+      .strictObject({
+        cost: poolCostSchema,
+        optional: z.boolean(),
+        toSourceBattlefield: z.literal(true).optional(),
+      })
+      .refine((additional) => !additional.toSourceBattlefield || additional.optional, {
+        message: "toSourceBattlefield needs an optional additional cost",
+      })
+      .optional(),
     increase: poolCostSchema.optional(),
     discount: z
       .strictObject({
@@ -112,6 +121,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       only: z.literal(true).optional(),
       timing: z.enum(["action", "reaction"]).optional(),
       types: z.array(z.enum(CARD_TYPES)).min(1).optional(),
+      locationOfPaidCost: nameSchema.optional(),
     }),
     z.strictObject({
       kind: z.literal("untargetable"),

@@ -35,6 +35,7 @@ export const dynamicAmountSchema = z.union([
 export const fixedAmountSchema = z.union([
   z.number().int().nonnegative(),
   dynamicAmountSchema,
+  z.strictObject({ live: dynamicAmountSchema }),
 ]) satisfies z.ZodType<FixedAmount>;
 
 export const amountSchema = z.union([

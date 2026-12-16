@@ -232,6 +232,8 @@ function collectSnapshotExpressions(value: unknown, out: unknown[], seen: Set<un
   if (typeof value !== "object" || value === null || seen.has(value)) return;
   seen.add(value);
   const record = value as Record<string, unknown>;
+  // A `{ live: … }` amount is read when its step runs, never snapshotted.
+  if (Object.hasOwn(record, "live")) return;
   if (AMOUNT_MARKERS.some((key) => Object.hasOwn(record, key))) out.push(value);
   const mightVsBound = record.mightVsBound as BoundComparison | undefined;
   if (mightVsBound !== undefined && typeof mightVsBound === "object") {
@@ -1359,6 +1361,7 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
   if (typeof amount === "number") return amount;
   if (amount === "any") return Number.POSITIVE_INFINITY;
   if ("upTo" in amount) return amount.upTo;
+  if ("live" in amount) return evaluateAmount(state, amount.live, ctx);
   if (ctx.snapshots !== undefined) {
     const key = snapshotKey(amount, ctx);
     if (Object.hasOwn(ctx.snapshots, key)) return ctx.snapshots[key]!;

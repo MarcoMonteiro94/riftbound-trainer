@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { POWER_SYMBOLS, type CostExpr, type PowerSymbol } from "@/lib/sim/engine";
 
+import { conditionSchema } from "./condition";
 import { objectFilterSchema } from "./filter";
 import { nameSchema } from "./primitives";
 
@@ -107,6 +108,7 @@ const additionalCostModifierSchema = z
 export const additionalCostSchema = z.strictObject({
   id: nameSchema,
   optional: z.literal(true).optional(),
+  condition: conditionSchema.optional(),
   cost: additionalCostExprSchema,
   bind: nameSchema.optional(),
   paid: z.array(additionalCostModifierSchema).min(1).optional(),

@@ -262,12 +262,20 @@ export const scriptReplacementKind: ReplacementKind = {
     if (id === undefined && !isEmptyFilter(ability.filter)) return false;
     if (event.kind === "playToken" && ability.filter.from === "mainDeck") return false;
     const eventPlayer = eventPlayerOf(filterState, event);
+    const playing = state.chain.items.find(
+      (item) => item.kind === "card" && item.sourceId === effect.sourceId,
+    );
+    const paidAdditionalRaw = playing?.payload.paidAdditional ?? playing?.frame?.paidAdditional;
+    const paidAdditional = Array.isArray(paidAdditionalRaw)
+      ? paidAdditionalRaw.filter((id): id is string => typeof id === "string")
+      : undefined;
     const evalCtx = {
       defs: ctx.defs,
       rules: ctx.rules,
       source: effect.sourceId,
       controller: effect.controller,
       bindings: bindingsOf(event, effect),
+      ...(paidAdditional === undefined ? {} : { paidAdditional }),
       ...(eventPlayer === undefined ? {} : { eventPlayer }),
       ...(event.kind === "combatTie"
         ? { eventAttacker: event.attacker, eventBattlefield: event.battlefield }

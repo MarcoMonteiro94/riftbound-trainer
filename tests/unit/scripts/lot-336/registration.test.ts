@@ -7,22 +7,25 @@ import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame, namedIn, resolveAll, setPool } from "./helpers";
 
 /**
- * SFD+UNL+VEN/fury+chaos+body+order+calm+mind+colorless lote 1 (#336).
- * Crescent Guardian, Stalking Wolf, Dragon Roost and Rampage stayed out for the
- * engine gaps tracked in #454.
+ * SFD+UNL+VEN/fury+chaos+body+order+calm+mind+colorless lote 1 (#336), with the
+ * Crescent Guardian, Stalking Wolf, Rampage and Dragon Roost engine gaps (#454).
  */
 const LOT = [
   "Atakhan",
   "Bard - Mercurial",
   "Conscription",
+  "Crescent Guardian",
+  "Dragon Roost",
   "Gust Monk",
   "Heedless Resurrection",
   "Masa, Crashing Thunder",
   "Nami - Headstrong",
   "Pyke - Dockside Butcher",
+  "Rampage",
   "Ruthless Strike",
   "Sacrifice",
   "Safety Inspector",
+  "Stalking Wolf",
   "Zed - From the Shadows",
 ];
 
