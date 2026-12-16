@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LibraryCard } from "@/components/cards";
 import { findCatalogCard, setName } from "@/lib/sim/cards";
+import { unsupportedCatalogCard } from "../cards/fixtures/unsupported-card";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,7 +68,7 @@ describe("LibraryCard", () => {
   });
 
   it("marks a card without a rules script", () => {
-    const card = findCatalogCard("Unlicensed Armory")!;
+    const card = unsupportedCatalogCard();
     const el = render(<LibraryCard card={card} />);
     const tile = el.querySelector('[data-testid="card-tile"]')!;
     expect(tile.getAttribute("data-rules-support")).toBe("none");

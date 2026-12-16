@@ -42,7 +42,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
 | unit        | 468   | 462             | 462           |
-| gear        | 107   | 106             | 106           |
+| gear        | 107   | 107             | 107           |
 | spell       | 233   | 233             | 233           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 64              | 64            |
@@ -981,7 +981,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Undertitan                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Undying Legion                       | unit        | Legion                                  | —                    | Yes    | Pass       |
 | Undying Loyalty                      | spell       | —                                       | —                    | Yes    | Pass       |
-| Unlicensed Armory                    | gear        | —                                       | —                    | No     | —          |
+| Unlicensed Armory                    | gear        | —                                       | —                    | Yes    | Pass       |
 | Unsung Hero                          | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Unyielding Spirit                    | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Up from the Deep                     | spell       | Flow                                    | —                    | Yes    | Pass       |

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getCardCatalog, STARTER_DECKS, validateDeck } from "@/lib/sim/cards";
 import { deckListToConfig } from "@/lib/sim/cards/deck-list-to-config";
 import { createGame } from "@/lib/sim/engine";
+import { UNSCRIPTED_CARD, unsupportedCatalogCard } from "./fixtures/unsupported-card";
 
 const catalog = getCardCatalog();
 const starter = STARTER_DECKS[0]!;
@@ -45,17 +46,20 @@ describe("deckListToConfig", () => {
     expect(defs["vanguard-sergeant"]?.abilities).toBeUndefined();
   });
 
-  it("reports a real card without a script and strips its keywords", () => {
+  it("reports a card without a script and strips its keywords", () => {
     const withUnsupported = {
       ...annie,
-      mainDeck: [...annie.mainDeck, { name: "Unlicensed Armory", count: 2 }],
+      mainDeck: [...annie.mainDeck, { name: UNSCRIPTED_CARD, count: 2 }],
     };
-    const { defs, unscriptedCount } = deckListToConfig(withUnsupported, catalog);
+    const { defs, unscriptedCount } = deckListToConfig(withUnsupported, [
+      ...catalog,
+      unsupportedCatalogCard(),
+    ]);
     expect(unscriptedCount).toBe(2);
-    expect(defs["unlicensed-armory"]).toMatchObject({
-      name: "Unlicensed Armory",
+    expect(defs["unscripted-probe"]).toMatchObject({
+      name: UNSCRIPTED_CARD,
       type: "gear",
     });
-    expect(defs["unlicensed-armory"]?.keywords).toBeUndefined();
+    expect(defs["unscripted-probe"]?.keywords).toBeUndefined();
   });
 });

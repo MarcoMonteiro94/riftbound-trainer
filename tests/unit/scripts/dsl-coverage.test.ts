@@ -28,7 +28,7 @@ it("writes card, keyword, type and step coverage to Markdown", async () => {
     expect(report).toMatch(/\| Stalwart Poro \| unit \| Shield \| — \| Yes \| Pass \|/);
     expect(report).toMatch(/\| Unsung Hero \| unit \| Deathknell \| — \| Yes \| Pass \|/);
     expect(report).toMatch(/\| Undertitan \| unit \| — \| — \| Yes \| Pass \|/);
-    expect(report).toMatch(/\| Unlicensed Armory \| gear \| — \| — \| No \| — \|/);
+    expect(report).toMatch(/\| Unlicensed Armory \| gear \| — \| — \| Yes \| Pass \|/);
     expect(report).toMatch(/\| Shield \| shield \| Yes \| [1-9]\d* \|/);
     expect(report).toMatch(/\| unit \| [1-9]\d* \| [1-9]\d* \| [1-9]\d* \|/);
     expect(report).toContain("- `add`");

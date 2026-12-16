@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getCardCatalog } from "@/lib/sim/cards";
+import { UNSCRIPTED_CARD, unsupportedCatalogCard } from "./fixtures/unsupported-card";
 import {
   activeFilterCount,
   catalogFacets,
@@ -95,13 +96,15 @@ describe("filterCatalog", () => {
   });
 
   it("playable=1 keeps only cards the trainer fully supports", () => {
-    const found = filterCatalog(cards, parse("playable=1"));
+    const withUnsupported = [...cards, unsupportedCatalogCard()];
+    const found = filterCatalog(withUnsupported, parse("playable=1"));
     expect(found.length).toBeGreaterThan(0);
-    expect(found.length).toBeLessThan(cards.length);
+    expect(found.length).toBeLessThan(withUnsupported.length);
     const names = found.map((c) => c.name);
     expect(names).toContain("Incinerate");
     expect(names).toContain("Vanguard Sergeant");
-    expect(names).not.toContain("Unlicensed Armory");
+    expect(names).toContain("Unlicensed Armory");
+    expect(names).not.toContain(UNSCRIPTED_CARD);
   });
 
   it("filters by keyword and set", () => {

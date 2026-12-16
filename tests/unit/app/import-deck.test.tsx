@@ -9,6 +9,7 @@ import {
   STARTER_DECKS,
 } from "@/lib/sim/cards";
 import { readLocalDecks } from "@/app/decks/local-deck";
+import { UNSCRIPTED_CARD, unsupportedCatalogCard } from "../cards/fixtures/unsupported-card";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,13 +101,13 @@ describe("ImportDeck", () => {
   });
 
   it("lists unsupported cards in the preview without blocking a draft save", async () => {
-    render(<ImportDeck catalog={getCardCatalog()} />);
+    render(<ImportDeck catalog={[...getCardCatalog(), unsupportedCatalogCard()]} />);
     const lines = formatDeckText(annie).split("\n");
     const at = lines.indexOf("Main Deck:") + 1;
-    lines.splice(at, 0, "1 Unlicensed Armory");
+    lines.splice(at, 0, `1 ${UNSCRIPTED_CARD}`);
     paste(lines.join("\n"));
     expect(byId("import-status").textContent).toBe("Legal deck");
-    expect(byId("import-unsupported").textContent).toContain("Unlicensed Armory");
+    expect(byId("import-unsupported").textContent).toContain(UNSCRIPTED_CARD);
     expect(byId("import-unsupported-summary").textContent).toContain("no rules script");
     expect(byId("import-warnings")).toBeNull();
 
