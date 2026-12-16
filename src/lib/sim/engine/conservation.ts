@@ -32,8 +32,9 @@ export function assertConservation(state: GameState): void {
       "base",
       "championZone",
       "legendZone",
+      "sideLegends",
     ] as const) {
-      for (const id of zones[zone]) {
+      for (const id of zones[zone] ?? []) {
         visit(id, `${seat}.${zone}`);
         if (state.cards[id]!.token && !isBoardZone(zone)) {
           throw new ConservationError(`Token ${id} is in ${seat}.${zone}`);

@@ -783,7 +783,7 @@ export function prospectiveCost(
   defs: CardDefinitionMap,
   rules: EngineRules,
   source: PlaySource | null = playSourceOf(state, seat, cardId, def, defs, rules.effectProviders),
-  options: { readonly assumeChoosesSource?: boolean } = {},
+  options: { readonly assumeChoosesSource?: boolean; readonly location?: PlayLocation } = {},
 ): Cost | null {
   // 811.1.b: a card in a Facedown Zone is played ignoring its base cost. Its
   // text is hidden there, so what changes its own cost (366.2.a) only counts
@@ -800,7 +800,12 @@ export function prospectiveCost(
       : where?.zone === "championZone"
         ? "championZone"
         : "hand";
-  const payload = playCardPayload(def, origin, facedown, source);
+  const payload = {
+    ...playCardPayload(def, origin, facedown, source),
+    ...((def.type === "unit" || def.type === "gear") && options.location !== undefined
+      ? { location: options.location }
+      : {}),
+  };
   let priced = state;
   let sourceId = cardId;
   if (origin !== "hand") {

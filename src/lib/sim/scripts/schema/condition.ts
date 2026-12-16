@@ -117,6 +117,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       compare: numberComparisonSchema,
       excludingEvent: z.literal(true).optional(),
     }),
+    z.strictObject({ kind: z.literal("runeDeckEmpty"), whose: whoseSchema }),
     z.strictObject({
       kind: z.literal("points"),
       whose: whoseSchema,

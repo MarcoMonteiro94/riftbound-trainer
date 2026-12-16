@@ -47,7 +47,7 @@ test("library badges and the Playable in trainer filter persist across reload", 
   await page.getByRole("button", { name: "Playable in trainer", exact: true }).click();
   await expect(page).toHaveURL(/playable=1/);
   await expect(page.getByTestId("active-filters")).toContainText("Playable in trainer");
-  await expect(page.getByTestId("result-count")).toHaveText("1065");
+  await expect(page.getByTestId("result-count")).toHaveText("1095");
   await expect
     .poll(() =>
       tiles(page).evaluateAll(
@@ -59,7 +59,7 @@ test("library badges and the Playable in trainer filter persist across reload", 
 
   await page.reload();
   await expect(page).toHaveURL(/playable=1/);
-  await expect(page.getByTestId("result-count")).toHaveText("1065");
+  await expect(page.getByTestId("result-count")).toHaveText("1095");
   await expect(page.getByTestId("active-filters")).toContainText("Playable in trainer");
 });
 

@@ -63,6 +63,7 @@ import {
   type Location,
   type Seat,
 } from "./types";
+import { isUnitGear } from "./types";
 
 export { canonicalPayment } from "./payment";
 
@@ -217,27 +218,31 @@ function priorityCandidates(
       : ambushLocations(state, seat, cardId, defs, rules.effectProviders, active());
     if (!timed && ambush.length === 0) continue;
     const context = spendContext(state, { kind: "playCard", cardType: def.type });
-    let cost = prospectiveCost(state, seat, cardId, def, defs, rules, source);
-    let payWith =
-      cost === null ? null : canonicalPayment(state, seat, cost, defs, def.domains, context);
-    // A target-dependent discount ("spells that choose me") may make the play
-    // affordable before its target is chosen; prefer the full-price payment
-    // when it works, so any legal target remains payable.
-    if (cost !== null && payWith === null) {
-      const optimistic = prospectiveCost(state, seat, cardId, def, defs, rules, source, {
-        assumeChoosesSource: true,
+    const priceForLocation = (location?: Location) => {
+      let cost = prospectiveCost(state, seat, cardId, def, defs, rules, source, {
+        ...(location === undefined ? {} : { location }),
       });
-      const optimisticPay =
-        optimistic === null
-          ? null
-          : canonicalPayment(state, seat, optimistic, defs, def.domains, context);
-      if (optimistic !== null && optimisticPay !== null) {
-        cost = optimistic;
-        payWith = optimisticPay;
+      let payWith =
+        cost === null ? null : canonicalPayment(state, seat, cost, defs, def.domains, context);
+      // A target-dependent discount ("spells that choose me") may make the play
+      // affordable before its target is chosen; prefer the full-price payment
+      // when it works, so any legal target remains payable.
+      if (cost !== null && payWith === null) {
+        const optimistic = prospectiveCost(state, seat, cardId, def, defs, rules, source, {
+          assumeChoosesSource: true,
+          ...(location === undefined ? {} : { location }),
+        });
+        const optimisticPay =
+          optimistic === null
+            ? null
+            : canonicalPayment(state, seat, optimistic, defs, def.domains, context);
+        if (optimistic !== null && optimisticPay !== null) {
+          cost = optimistic;
+          payWith = optimisticPay;
+        }
       }
-    }
-    if (cost === null || payWith === null) continue;
-    const pay = payWith.length > 0 ? { payWith } : {};
+      return cost === null || payWith === null ? null : payWith.length > 0 ? { payWith } : {};
+    };
     const locations = (
       timed
         ? validPlayLocations(state, seat, cardId, defs, rules.effectProviders, active())
@@ -258,6 +263,22 @@ function priorityCandidates(
           )
         ),
     );
+    const locationSensitive =
+      (def.type === "unit" || def.type === "gear") &&
+      active().some(
+        (effect) =>
+          effect.op.kind === "modifyCost" &&
+          (effect.op.playedHere === true || effect.op.firstPlayedHereThisTurn === true),
+      );
+    if (locationSensitive) {
+      for (const location of locations) {
+        const pay = priceForLocation(location);
+        if (pay !== null) candidates.push({ type: "playCard", seat, cardId, location, ...pay });
+      }
+      continue;
+    }
+    const pay = priceForLocation();
+    if (pay === null) continue;
     const baseOnly = def.type === "gear" && locations.length === 1 && locations[0]!.kind === "base";
     if (def.type === "unit" || (def.type === "gear" && !baseOnly)) {
       // A gear that only goes to its Base keeps the intent without a Location.
@@ -365,7 +386,7 @@ function activateAbilityCandidates(
   for (const owner of Object.values(state.players)) for (const id of owner.base) sources.add(id);
   for (const bf of state.battlefields) {
     for (const id of [...bf.units, ...bf.gear]) sources.add(id);
-    if (bf.controller === seat) sources.add(bf.card); // 378.1: a battlefield's ability.
+    sources.add(bf.card); // 378.1–378.2: a battlefield's ability, or one any player may use.
   }
 
   const candidates: IntentInput[] = [];
@@ -386,8 +407,23 @@ function activateAbilityCandidates(
     if (abilities.length === 0) continue;
     const where = locateCard(state, sourceId);
     if (where === null) continue;
+    if (
+      isBattlefield &&
+      abilities.every((ability) => ability.kind !== "activated" || ability.anyPlayer !== true) &&
+      state.battlefields.find((bf) => bf.card === sourceId)?.controller !== seat
+    ) {
+      continue;
+    }
     for (const ability of abilities) {
       if (!worksInZone(where, ability.zone)) continue;
+      if (
+        isBattlefield &&
+        ability.kind === "activated" &&
+        ability.anyPlayer !== true &&
+        state.battlefields.find((bf) => bf.card === sourceId)?.controller !== seat
+      ) {
+        continue;
+      }
       const options = baseCostOptions(ability);
       options.forEach((cost, index) => {
         if (cost.exhaustSelf && card.exhausted) return;
@@ -458,7 +494,7 @@ function standardMoveCandidates(
       card !== undefined &&
       card.controller === seat &&
       !card.exhausted &&
-      definitionOf(state, defs, id)?.type === "unit"
+      (definitionOf(state, defs, id)?.type === "unit" || isUnitGear(state, id))
     );
   };
   const inBase = state.players[seat].base.filter(ready).sort(compareIds);

@@ -72,6 +72,9 @@ export const cardInstanceId = (value: string): CardInstanceId => value as CardIn
 export const CARD_TYPES = ["unit", "gear", "spell", "rune", "battlefield", "legend"] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 
+export const CARD_SUPERTYPES = ["champion", "signature", "basic", "token"] as const;
+export type CardSupertype = (typeof CARD_SUPERTYPES)[number];
+
 /** When a card may be played outside the normal timing: Action or Reaction. */
 export type CardTiming = "action" | "reaction";
 
@@ -83,6 +86,7 @@ export interface CardDefinition {
   readonly id: string;
   readonly name: string;
   readonly type: CardType;
+  readonly supertype?: CardSupertype;
   readonly domains: readonly Domain[];
   /** Energy part of the cost (131). */
   readonly energyCost: number;
@@ -320,6 +324,8 @@ export interface PlayerZones {
   readonly base: readonly CardInstanceId[];
   readonly championZone: readonly CardInstanceId[];
   readonly legendZone: readonly CardInstanceId[];
+  /** Neeko's extra legends chosen at deck construction (public), outside play until chosen. */
+  readonly sideLegends?: readonly CardInstanceId[];
   readonly points: number;
   /** 728–733: the player's XP, public (729.2), with no limit (733); absent means 0. */
   readonly xp?: number;
@@ -679,7 +685,7 @@ export type GameEndReason = "concede" | "victory";
  * resource is spent or the pool empties (167).
  */
 export type ResourceRestriction =
-  "spells" | "gearOrGearAbilities" | "unitsOrUnitAbilities" | "showdowns";
+  "spells" | "gearOrGearAbilities" | "unitsOrUnitAbilities" | "unitsOrGear" | "showdowns";
 
 /** What a cost is being paid for, to check a resource restriction (356, 430.3). */
 export type ResourceUse =
@@ -1667,3 +1673,8 @@ export type GameEvent =
    * is its id on the board before it left (124), read from the state before the event.
    */
   | { readonly kind: "leftBoard"; readonly card: CardInstanceId; readonly owner: Seat };
+
+/** Whether `id` is a gear currently made a unit by a `unitGear` effect (Orianna). */
+export function isUnitGear(state: GameState, id: CardInstanceId): boolean {
+  return state.effects.some((effect) => effect.target === id && effect.op.kind === "unitGear");
+}

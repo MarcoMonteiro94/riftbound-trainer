@@ -138,6 +138,8 @@ export type Condition =
     }
   /** A player's points (194). */
   | { readonly kind: "points"; readonly whose: Whose; readonly compare: NumberComparison }
+  /** "If your Rune Deck is empty": no runes left to channel. */
+  | { readonly kind: "runeDeckEmpty"; readonly whose: Whose }
   /** "A player's score is within `distance` points of the Victory Score" (194–196). */
   | {
       readonly kind: "withinVictoryScore";

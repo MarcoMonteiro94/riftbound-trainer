@@ -144,6 +144,39 @@ function locationMapOf(item: Pick<ChainItem, "payload">): LocationMap {
   return out;
 }
 
+type AnyMap = Record<string, number>;
+
+function anyMapOf(item: Pick<ChainItem, "payload">): AnyMap {
+  const raw = item.payload.additionalAny;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: AnyMap = {};
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === "number" && Number.isInteger(value) && value >= 0) out[id] = value;
+  }
+  return out;
+}
+
+function anyAmountOf(item: Pick<ChainItem, "payload">, specId: string): number | undefined {
+  const map = anyMapOf(item);
+  return Object.hasOwn(map, specId) ? map[specId] : undefined;
+}
+
+/** The pool cost of a printed additional cost, adding the chosen `payAny` amount. */
+function additionalPoolCost(
+  cost: CostExpr,
+  item: Pick<ChainItem, "payload">,
+  specId: string,
+): { energy: number; power: PowerSymbol[] } {
+  const pool = poolCostOf(cost);
+  const payAny = cost.payAny;
+  if (payAny === undefined) return pool;
+  const amount = anyAmountOf(item, specId) ?? 0;
+  if (payAny.of === "energy") {
+    return { energy: pool.energy + amount, power: pool.power };
+  }
+  return { energy: pool.energy, power: [...pool.power, ...Array<PowerSymbol>(amount).fill("A")] };
+}
+
 function locationsOfObjects(state: GameState, ids: readonly CardInstanceId[]): Location[] {
   const out: Location[] = [];
   for (const id of ids) {
@@ -176,7 +209,7 @@ function specApplies(
 /* ---------------------------------------------------------------- */
 
 export type ObjectCostKind =
-  "discard" | "kill" | "exhaust" | "recycle" | "returnToHand" | "spendBuff";
+  "discard" | "kill" | "exhaust" | "recycle" | "returnToHand" | "banish" | "spendBuff";
 
 const OBJECT_KINDS = [
   "discard",
@@ -184,6 +217,7 @@ const OBJECT_KINDS = [
   "exhaust",
   "recycle",
   "returnToHand",
+  "banish",
   "spendBuff",
 ] as const satisfies readonly ObjectCostKind[];
 
@@ -390,6 +424,61 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
 
     for (const spec of specs) {
       if (!specApplies(state, seat, item.sourceId ?? null, env.defs, rules, spec, paidIds)) {
+        continue;
+      }
+      if (spec.cost.payAny !== undefined) {
+        const key = `addcost:${spec.id}:any`;
+        let amount = anyAmountOf(item as ChainItem, spec.id);
+        if (amount === undefined) {
+          const affordable = (n: number): boolean => {
+            const anyMap = { ...anyMapOf(item as ChainItem), [spec.id]: n };
+            const cloned = cloneItem(
+              item,
+              [...optionalCostsOf(item as ChainItem)],
+              [...paidAdditionalOf(item as ChainItem), spec.id],
+              choiceMapOf(item as ChainItem),
+            );
+            const candidate: ChainItem = {
+              ...cloned,
+              payload: { ...cloned.payload, additionalAny: anyMap },
+            };
+            const total = totalCostOf(state, candidate, baseCost, rules.finalization, env);
+            return (
+              decisionPayment(
+                state,
+                seat,
+                total,
+                env.defs,
+                def.domains,
+                rules,
+                spendContext(state, { kind: "playCard", cardType: def.type }),
+              ) !== null
+            );
+          };
+          let max = 0;
+          for (let n = 1; n <= 64; n += 1) {
+            if (!affordable(n)) break;
+            max = n;
+          }
+          const chosen = choose(key, seat, { kind: "chooseNumber", min: 0, max });
+          if (chosen === undefined) return;
+          amount = chosen as number;
+          if (
+            typeof amount !== "number" ||
+            !Number.isInteger(amount) ||
+            amount < 0 ||
+            amount > max
+          ) {
+            throw new InternalEngineError("additional cost payAny answers a number in range");
+          }
+          const current = anyMapOf(item as ChainItem);
+          item.payload = {
+            ...item.payload,
+            additionalAny: { ...current, [spec.id]: amount },
+          };
+        }
+        if (!paidIds.includes(spec.id)) paidIds.push(spec.id);
+        syncPaid(item, paidIds);
         continue;
       }
       const parts = objectCostParts(spec.cost);
@@ -618,7 +707,7 @@ export function additionalCostEffects(
     ) {
       continue;
     }
-    const pool = poolCostOf(spec.cost);
+    const pool = additionalPoolCost(spec.cost, item, spec.id);
     if (pool.energy > 0 || pool.power.length > 0) {
       out.push({
         id: additionalCostChoiceId(spec.id),
@@ -813,6 +902,25 @@ export function payAdditionalCosts(
           paidObjects.push(moved);
         }
         markCleanup(draft, "boardChange");
+      } else if (part.kind === "banish") {
+        for (const id of ids) {
+          const card = draft.cards[id];
+          if (card === undefined) {
+            return reject("cannot_pay_cost", `The object to banish does not exist (203.3)`);
+          }
+          const owner = card.owner;
+          moveCard(
+            draft,
+            id,
+            { zone: "banishment", seat: owner },
+            {
+              events,
+              onArrival: (banishedId) =>
+                events.push({ kind: "banished", card: id, owner, banishedId, by: seat }),
+            },
+          );
+          paidObjects.push(id);
+        }
       } else {
         for (const id of ids) {
           const card = draft.cards[id];
@@ -846,12 +954,18 @@ export function payAdditionalCosts(
       draft.players[seat].xp = (draft.players[seat].xp ?? 0) - xp;
       events.push({ kind: "xpChanged", seat, amount: -xp });
     }
-    if (paidObjects.length > 0) {
+    const payAny = spec.cost.payAny;
+    if (paidObjects.length > 0 || payAny !== undefined) {
       if (item.frame === undefined) {
         item.frame = frameOfItem(item as ChainItem) as Draft<ExecutorFrame>;
       }
-      const bindings = item.frame.bindings as Record<string, CardInstanceId[]>;
-      bindings[spec.bind ?? additionalCostBinding(spec.id)] = [...paidObjects];
+      const bindings = item.frame.bindings as Record<string, CardInstanceId[] | number>;
+      if (paidObjects.length > 0) {
+        bindings[spec.bind ?? additionalCostBinding(spec.id)] = [...paidObjects];
+      }
+      if (payAny !== undefined) {
+        bindings[spec.bind ?? payAny.bind] = anyAmountOf(item as ChainItem, spec.id) ?? 0;
+      }
     }
   }
   return events;

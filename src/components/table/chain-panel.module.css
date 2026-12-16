@@ -621,3 +621,103 @@
     --chain-stage-h: min(18vh, 150px);
   }
 }
+
+/* ---- #537: the decision sits on what it decides ----
+   The chain's Resolve/Pass button lives on the chain panel (desktop: under
+   the status lines, a 32px blue bar; phones: on the compact card), and the
+   column keeps only its empty dock while the action is elsewhere. */
+.resolve {
+  display: none;
+}
+
+.panel:not([data-empty="true"]) .resolve:has([data-testid="chain-action"]) {
+  display: block;
+}
+
+.action[data-place="chain"] {
+  min-height: 32px;
+  border-color: color-mix(in srgb, var(--color-domain-mind) 70%, var(--color-border-hover));
+  background: color-mix(in srgb, var(--color-domain-mind) 78%, var(--color-bg-deep));
+  font-size: var(--text-small);
+}
+
+.action[data-place="chain"]:enabled:active {
+  background: color-mix(in srgb, var(--color-domain-mind) 66%, var(--color-bg-deep));
+}
+
+.action[data-place="chain"]:disabled,
+.action[data-place="showdown"]:disabled {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-fill-2) 70%, transparent);
+  color: var(--color-text-disabled);
+}
+
+.action[data-place="showdown"] {
+  min-height: 28px;
+  font-size: var(--text-small);
+}
+
+@media (hover: hover) {
+  .action[data-place="chain"]:enabled:hover {
+    background: color-mix(in srgb, var(--color-domain-mind) 88%, var(--color-bg-deep));
+  }
+}
+
+/* The column's dock while the action sits on the chain or the showdown. */
+.actionDock[data-moved] {
+  min-height: 54px;
+}
+
+@media (max-width: 899.98px), (max-height: 500px) {
+  .actionDock[data-moved] {
+    min-height: var(--touch-min);
+  }
+
+  /* The compact card: thumbnail, name and state, then the button. */
+  .panel {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+
+  .resolve {
+    position: relative;
+    z-index: 2;
+  }
+
+  .action[data-place="chain"],
+  .action[data-place="showdown"] {
+    min-width: 74px;
+    min-height: var(--touch-min);
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+  }
+
+  /* The card shows Priority; the chain state stays for screen readers only. */
+  .panel .state[data-testid="chain-state"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Landscape phones: the chain column is narrow, so the button takes its own row. */
+@media (max-height: 500px) {
+  .panel {
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px 6px;
+    padding-right: 5px;
+  }
+
+  .resolve {
+    grid-column: 1 / -1;
+  }
+
+  .action[data-place="chain"] {
+    width: 100%;
+  }
+}

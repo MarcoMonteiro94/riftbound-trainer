@@ -358,14 +358,22 @@ export function applyAdditionalCosts(
     if (additional === undefined) continue;
     if (additional.optional && !optionalPaid.includes(effect.id)) continue;
     const rule = additional.optional ? "356.2.b" : "356.2.a.1";
-    apply(
-      work,
-      plus(work.cost, poolCostOf(additional.cost)),
-      "additional",
-      rule,
-      effect.sourceId,
-      effect.id,
-    );
+    const cost = additional.cost;
+    const pool: PoolCostExpr = {
+      ...(cost.energy === undefined ? {} : { energy: cost.energy }),
+      ...(cost.power === undefined ? {} : { power: cost.power }),
+    };
+    apply(work, plus(work.cost, poolCostOf(pool)), "additional", rule, effect.sourceId, effect.id);
+    if (additional.optional && optionalPaid.includes(effect.id) && additional.discount?.energy) {
+      apply(
+        work,
+        { ...work.cost, energy: Math.max(0, work.cost.energy - additional.discount.energy) },
+        "discount",
+        "356.4",
+        effect.sourceId,
+        effect.id,
+      );
+    }
   }
   for (const { target, value } of deflect) {
     // 809.1.c.1: Power of any domain.
@@ -556,6 +564,50 @@ function firstPlayedThisTurnMatches(
   return true;
 }
 
+/** The battlefield a card item is being played to, if any. */
+function playedToBattlefield(item: ChainItem): CardInstanceId | undefined {
+  if (item.kind !== "card") return undefined;
+  const location = (item.payload as { readonly location?: unknown } | undefined)?.location;
+  if (typeof location !== "object" || location === null) return undefined;
+  const target = location as { readonly kind?: unknown; readonly id?: unknown };
+  return target.kind === "battlefield" && typeof target.id === "string"
+    ? (target.id as CardInstanceId)
+    : undefined;
+}
+
+/** Whether `item` has no earlier matching card played to `field` (the source) this turn. */
+function firstPlayedHereThisTurnMatches(
+  state: GameState,
+  item: ChainItem,
+  field: CardInstanceId,
+  filter: CostModifierFields["onlyCards"],
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): boolean {
+  if (item.kind !== "card" || item.sourceId === undefined) return false;
+  const ctx: EvalContext = {
+    defs,
+    rules: { effectProviders: providers },
+    source: field,
+    controller: item.controller,
+    bindings: {},
+  };
+  const finalized = state.finalizedThisTurn[item.controller];
+  for (let index = 0; index < finalized.length; index += 1) {
+    const id = finalized[index] ?? state.hiddenFinalizedCards?.[item.controller]?.[index] ?? null;
+    if (id === null || !Object.hasOwn(state.cards, id)) continue;
+    const where = locateCard(state, id);
+    if (where?.zone !== "battlefield" || (where.slot !== "units" && where.slot !== "gear"))
+      continue;
+    if (state.battlefields[where.battlefield]?.card !== field) continue;
+    if (filter !== undefined && !matchesFilter(state, id, filter, ctx, { anyZone: true })) {
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
 /**
  * The cost modifiers among `effects` that apply to `item`, in timestamp
  * order: a card item's own (`target` is the card) and its controller's
@@ -622,6 +674,29 @@ export function costEffectsFor(
         (effect.target !== item.sourceId && effect.target !== item.controller) ||
         !matchesScope(effect)
       ) {
+        return false;
+      }
+      if (effect.op.playedHere === true && playedToBattlefield(item) !== effect.sourceId) {
+        return false;
+      }
+      if (
+        effect.op.firstPlayedHereThisTurn === true &&
+        (state === undefined ||
+          defs === undefined ||
+          playedToBattlefield(item) !== effect.sourceId ||
+          state.turn.turnPlayer !== item.controller ||
+          !firstPlayedHereThisTurnMatches(
+            state,
+            item,
+            effect.sourceId,
+            effect.op.onlyCards,
+            defs,
+            providers,
+          ))
+      ) {
+        return false;
+      }
+      if (effect.op.onOwnTurn === true && state?.turn.turnPlayer !== item.controller) {
         return false;
       }
       if (

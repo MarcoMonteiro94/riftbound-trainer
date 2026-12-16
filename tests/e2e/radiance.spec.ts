@@ -30,7 +30,7 @@ test("/cards searches the Radiance set, shows Ziggs and opens its rules text", a
   await expect(preview).toHaveCount(0);
 });
 
-test("deck builder offers Radiance cards for a Radiance legend and warns about one with no script", async ({
+test("deck builder offers Radiance cards for a Radiance legend as Trainer-ready", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -38,15 +38,13 @@ test("deck builder offers Radiance cards for a Radiance legend and warns about o
   await page.getByTestId("legend-select").selectOption("Ziggs - Hexplosives Expert");
   await page.getByTestId("champion-select").selectOption("Ziggs - Short-Fused");
 
-  await page.getByRole("searchbox", { name: "Search" }).fill("Hexplosive Minefield");
-  const explosive = page
+  await page.getByRole("searchbox", { name: "Search" }).fill("Bilgewater Tracker");
+  const tracker = page
     .getByTestId("catalog")
-    .locator('[data-testid="card-tile"][data-card-name="Hexplosive Minefield"]');
-  await expect(explosive).toBeVisible();
-  await expect(explosive.getByTestId("rules-support")).toHaveText("No rules script");
-  await explosive.getByRole("button", { name: "Add Hexplosive Minefield" }).click();
-  await expect(page.getByTestId("deck-notice")).toContainText(
-    "Hexplosive Minefield has no rules script yet",
-  );
+    .locator('[data-testid="card-tile"][data-card-name="Bilgewater Tracker"]');
+  await expect(tracker).toBeVisible();
+  await expect(tracker.getByTestId("rules-support")).toHaveText("Trainer-ready");
+  await tracker.getByRole("button", { name: "Add Bilgewater Tracker" }).click();
+  await expect(page.getByTestId("deck-notice")).toHaveCount(0);
   await expect(page.getByTestId("counter-main")).toHaveText("2/40");
 });

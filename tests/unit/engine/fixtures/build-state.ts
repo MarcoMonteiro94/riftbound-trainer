@@ -34,6 +34,7 @@ export interface SeatSetup {
   readonly runeDeck?: readonly string[];
   readonly champion?: string;
   readonly legend?: string;
+  readonly sideLegends?: readonly string[];
 }
 
 export interface BuildOptions {
@@ -75,6 +76,7 @@ export function buildState(options: BuildOptions = {}): GameState {
       (defIds ?? []).map((defId) => add(defId, seat, exhausted));
     players[seat] = {
       legendZone: setup.legend ? [add(setup.legend, seat)] : [],
+      ...(setup.sideLegends === undefined ? {} : { sideLegends: many(setup.sideLegends) }),
       championZone: setup.champion ? [add(setup.champion, seat)] : [],
       hand: many(setup.hand),
       mainDeck: many(setup.mainDeck),

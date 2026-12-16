@@ -4,7 +4,7 @@
  * matches any object.
  */
 
-import type { CardType, Domain, PlayOrigin } from "../types";
+import type { CardSupertype, CardType, Domain, PlayOrigin } from "../types";
 import type {
   BoundComparison,
   BoundRef,
@@ -38,6 +38,7 @@ export const FILTER_ZONES = [
   "championZone",
   "facedown",
   "mainDeck",
+  "sideLegends",
   "chain",
 ] as const;
 
@@ -59,6 +60,8 @@ export interface ChosenByFilter {
 
 export interface ObjectFilter {
   readonly type?: CardType | "ability" | readonly (CardType | "ability")[];
+  /** The printed supertype (135.2.b): "Champion", "Signature"… */
+  readonly supertype?: CardSupertype;
   /** Relative to the source's controller (or the acting player). */
   readonly controller?: "friendly" | "enemy";
   /** Relative to the source's controller (or the acting player). */

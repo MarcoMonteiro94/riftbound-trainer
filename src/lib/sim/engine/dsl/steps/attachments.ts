@@ -3,7 +3,7 @@ import { totalCost } from "../../costs";
 import { keywordsOf } from "../../keywords";
 import { markCleanup } from "../../cleanup";
 import { addEffect } from "../../layers";
-import type { CardInstanceId, ChainItem, GameState } from "../../types";
+import { isUnitGear, type CardInstanceId, type ChainItem, type GameState } from "../../types";
 import { detachCard, locateCard, moveCard } from "../../zones";
 import { ATTACHED_DURATION, type CopyDuration } from "../duration";
 import { equipAbilities } from "../equipment";
@@ -66,7 +66,10 @@ function attach(
   const card = draft.cards[id];
   const unit = draft.cards[top];
   if (!card || !unit || card.attachedTo === top || id === top) return false;
-  if (env.ctx.defs[card.defId]?.type !== "gear" || env.ctx.defs[unit.defId]?.type !== "unit")
+  if (
+    env.ctx.defs[card.defId]?.type !== "gear" ||
+    (env.ctx.defs[unit.defId]?.type !== "unit" && !isUnitGear(draft as GameState, top))
+  )
     return false;
   const from = locateCard(draft as GameState, id);
   const to = locateCard(draft as GameState, top);
@@ -121,7 +124,11 @@ function weaponmasterPayment(state: GameState, step: WeaponmasterStep, env: Step
   const { defs, rules } = env.ctx;
   const payer = env.frame.controller;
   if (!card || card.attachedTo === top || card.controller !== payer || !unit) return null;
-  if (defs[unit.defId]?.type !== "unit" || defs[card.defId]?.type !== "gear") return null;
+  if (
+    (defs[unit.defId]?.type !== "unit" && !isUnitGear(state, top)) ||
+    defs[card.defId]?.type !== "gear"
+  )
+    return null;
   const atLocation = (ref: CardInstanceId) => {
     const where = locateCard(state, ref);
     return where?.zone === "base" || where?.zone === "battlefield";
