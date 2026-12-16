@@ -34,9 +34,8 @@ export interface AttributeExpr {
 /** A number or an object attribute read, compared in a condition. */
 export type AttributeOperand = number | AttributeExpr;
 
-/** An amount known when it is read: fixed or derived from the state now. */
-export type FixedAmount =
-  | number
+/** A dynamic amount derived from the state when it is read. */
+export type DynamicAmount =
   | BoundRef
   /** How many objects match the filter, counted when the amount is read (359.3.f.2). */
   | { readonly countOf: ObjectFilter }
@@ -60,6 +59,17 @@ export type FixedAmount =
   | { readonly tagsAmong: readonly string[]; readonly of?: ObjectFilter }
   /** 468: the excess damage the triggering event (or combat) assigned. */
   | { readonly excessDamage: true };
+
+/** An amount known when it is read: fixed or derived from the state now. */
+export type FixedAmount =
+  | number
+  | DynamicAmount
+  /**
+   * Read when the step evaluates it, not snapshotted at the start of resolution
+   * (E11): for an instruction that changes the value itself before reading it
+   * ("give +2 Might…, then they deal damage equal to their Mights").
+   */
+  | { readonly live: DynamicAmount };
 
 export type Amount =
   | FixedAmount

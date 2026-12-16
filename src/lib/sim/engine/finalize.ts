@@ -333,7 +333,9 @@ export function runFinalization(
       paidItem.kind === "card" && def?.type === "spell",
     );
   }
-  checkLegality(draft, itemId, request, env);
+  // A choice still awaited (a target, an optional cost) is answered by playing
+  // again: the post-choice legality check runs then, not on this discarded trial.
+  if (awaiting === undefined) checkLegality(draft, itemId, request, env);
   itemOn(draft, itemId).paidCost = { energy: cost.energy, power: [...cost.power] };
   const item = structuredItem(itemOn(draft, itemId));
   return {

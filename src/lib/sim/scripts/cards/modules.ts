@@ -53,6 +53,10 @@ import { NAMI_HEADSTRONG } from "./nami-headstrong";
 import { PYKE_DOCKSIDE_BUTCHER } from "./pyke-dockside-butcher";
 import { SAFETY_INSPECTOR } from "./safety-inspector";
 import { ZED_FROM_THE_SHADOWS } from "./zed-from-the-shadows";
+import { CRESCENT_GUARDIAN } from "./crescent-guardian";
+import { STALKING_WOLF } from "./stalking-wolf";
+import { RAMPAGE } from "./rampage";
+import { DRAGON_ROOST } from "./dragon-roost";
 import { STALWART_PORO } from "./stalwart-poro";
 import { DESERTS_CALL } from "./desert-s-call";
 import { NOXUS_HOPEFUL } from "./noxus-hopeful";
@@ -1417,4 +1421,8 @@ export const CARD_SCRIPT_MODULES = [
   FROSTCOAT_CUB,
   ZAUN_PUNK,
   LEGION_QUARTERMASTER,
+  CRESCENT_GUARDIAN,
+  STALKING_WOLF,
+  RAMPAGE,
+  DRAGON_ROOST,
 ];

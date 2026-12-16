@@ -16,6 +16,7 @@
  * Fora daqui: jogar de outra zona (`fromZone`) e a `timing` de uma permissão.
  */
 
+import { matchesFilter } from "./dsl/evaluate";
 import { activeEffects, EFFECT_PROVIDERS } from "./dsl/passives";
 import type { EffectProvider } from "./layers";
 import { hasKeyword } from "./keywords";
@@ -25,6 +26,7 @@ import {
   type CardDefinition,
   type CardDefinitionMap,
   type CardInstanceId,
+  type ChainItem,
   type ContinuousEffect,
   type GameState,
   type Location,
@@ -139,14 +141,147 @@ function allowsBattlefield(
   return true;
 }
 
+/** The paid objects' Locations recorded in step 2 for a printed additional cost (Stalking Wolf). */
+function paidCostLocations(state: GameState, cardId: CardInstanceId, specId: string): Location[] {
+  const item = state.chain.items.find(
+    (candidate) => candidate.kind === "card" && candidate.sourceId === cardId,
+  );
+  if (item === undefined) return [];
+  const paid = item.payload.paidAdditional;
+  if (!Array.isArray(paid) || !paid.includes(specId)) return [];
+  const raw = item.payload.additionalCostLocations;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const locations = (raw as Record<string, unknown>)[specId];
+  if (!Array.isArray(locations)) return [];
+  return locations.filter(
+    (loc): loc is Location =>
+      typeof loc === "object" &&
+      loc !== null &&
+      ((loc as Location).kind === "base" ||
+        ((loc as Location).kind === "battlefield" &&
+          typeof (loc as { id?: unknown }).id === "string")),
+  );
+}
+
+/** Whether a continuous cost effect's `onlyCards` filters match the card being played. */
+function cardMatchesCostEffect(
+  state: GameState,
+  cardId: CardInstanceId | undefined,
+  seat: Seat,
+  effect: Extract<ContinuousEffect["op"], { kind: "modifyCost" }>,
+  sourceId: CardInstanceId,
+  extraFilter: ContinuousEffect["onlyCards"],
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): boolean {
+  if (cardId === undefined) return false;
+  const filters = [extraFilter, effect.onlyCards].filter(
+    (filter): filter is NonNullable<typeof filter> => filter !== undefined,
+  );
+  if (filters.length === 0) return true;
+  const ctx = {
+    defs,
+    rules: { effectProviders: providers },
+    source: sourceId,
+    controller: seat,
+    bindings: {},
+  };
+  return filters.every((filter) => matchesFilter(state, cardId, filter, ctx, { anyZone: true }));
+}
+
+interface PaidDestinationEffect {
+  readonly effectId: string;
+  readonly battlefield: CardInstanceId;
+}
+
+/** The active "pay this to play there" effects that apply to playing `cardId` by `seat`. */
+function paidDestinationEffects(
+  state: GameState,
+  seat: Seat,
+  cardId: CardInstanceId,
+  effects: readonly ContinuousEffect[],
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): PaidDestinationEffect[] {
+  const result: PaidDestinationEffect[] = [];
+  for (const effect of effects) {
+    if (effect.op.kind !== "modifyCost" || effect.op.additional?.toSourceBattlefield !== true) {
+      continue;
+    }
+    if (effect.target !== cardId && effect.target !== seat) continue;
+    const battlefield = effect.sourceId;
+    if (!state.battlefields.some((bf) => bf.card === battlefield)) continue;
+    if (
+      !cardMatchesCostEffect(
+        state,
+        cardId,
+        seat,
+        effect.op,
+        effect.sourceId,
+        effect.onlyCards,
+        defs,
+        providers,
+      )
+    ) {
+      continue;
+    }
+    result.push({ effectId: effect.id, battlefield });
+  }
+  return result;
+}
+
+function optionalCostIdsOf(item: ChainItem | undefined): string[] {
+  const raw = item?.payload.optionalCosts;
+  return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [];
+}
+
+/**
+ * "If they do, they play it to this battlefield": after paying the optional
+ * additional cost, the play's Location is forced to the effect's battlefield.
+ * Null when no such cost was paid.
+ */
+export function forcedPaidDestination(
+  state: GameState,
+  item: Pick<ChainItem, "controller" | "sourceId" | "payload">,
+  def: CardDefinition,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): Location | null {
+  if (def.type !== "unit" && def.type !== "gear") return null;
+  const cardId = item.sourceId;
+  if (cardId === undefined) return null;
+  const paid = optionalCostIdsOf(item as ChainItem);
+  if (paid.length === 0) return null;
+  const effects = activeEffects(state, defs, providers);
+  for (const candidate of paidDestinationEffects(
+    state,
+    item.controller,
+    cardId,
+    effects,
+    defs,
+    providers,
+  )) {
+    if (paid.includes(candidate.effectId)) {
+      return { kind: "battlefield", id: candidate.battlefield };
+    }
+  }
+  return null;
+}
+
 /** As Locations que uma permissão (355.2.b) concede a `seat` para esta carta. */
 function permittedLocations(
   state: GameState,
   seat: Seat,
+  cardId: CardInstanceId,
   sourceId: CardInstanceId,
   op: PermissionEffect["op"],
 ): Location[] {
   const result: Location[] = [];
+  if (op.locationOfPaidCost !== undefined) {
+    return paidCostLocations(state, cardId, op.locationOfPaidCost).filter(
+      (loc): loc is Location & { kind: "battlefield" } => loc.kind === "battlefield",
+    );
+  }
   if (op.toLocation === "base") result.push({ kind: "base", seat });
   else if (op.toLocation === "battlefield") {
     result.push(
@@ -166,11 +301,12 @@ function permittedLocations(
 function locationsOfPermissions(
   state: GameState,
   seat: Seat,
+  cardId: CardInstanceId,
   permissions: readonly PermissionEffect[],
 ): Location[] {
   const result: Location[] = [];
   for (const { sourceId, op } of permissions) {
-    result.push(...permittedLocations(state, seat, sourceId, op));
+    result.push(...permittedLocations(state, seat, cardId, sourceId, op));
   }
   return result;
 }
@@ -199,19 +335,31 @@ export function validPlayLocations(
   const exclusive = permissions.filter(({ op }) => op.only === true);
   const found: Location[] = [];
   if (exclusive.length > 0) {
-    found.push(...locationsOfPermissions(state, seat, exclusive));
+    found.push(...locationsOfPermissions(state, seat, cardId, exclusive));
   } else if (def.type === "unit") {
     found.push({ kind: "base", seat });
     found.push(...battlefields(state, (index) => state.battlefields[index]!.controller === seat));
     found.push(...ambushLocations(state, seat, cardId, defs, providers));
-    found.push(...locationsOfPermissions(state, seat, permissions));
+    found.push(...locationsOfPermissions(state, seat, cardId, permissions));
   } else {
     const deploy = hasKeyword(state, defs, cardId, "deploy", providers);
     if (deploy) found.push(...battlefields(state, () => true));
     else found.push({ kind: "base", seat });
     // 830.1.b: "Play this only to a battlefield", whatever else permits.
-    const permitted = locationsOfPermissions(state, seat, permissions);
+    const permitted = locationsOfPermissions(state, seat, cardId, permissions);
     found.push(...(deploy ? permitted.filter((loc) => loc.kind === "battlefield") : permitted));
+  }
+  // "If they do, they play it to this battlefield": the battlefield is a legal
+  // Location while the optional cost can still be chosen; once the Location is
+  // chosen (step 5), only if the play paid it.
+  const pending = state.chain.items.find(
+    (item) => item.kind === "card" && item.sourceId === cardId,
+  );
+  const locationChosen = pending !== undefined && pending.payload.location !== undefined;
+  const paid = optionalCostIdsOf(pending);
+  for (const destination of paidDestinationEffects(state, seat, cardId, effects, defs, providers)) {
+    if (locationChosen && !paid.includes(destination.effectId)) continue;
+    found.push({ kind: "battlefield", id: destination.battlefield });
   }
   // Sem repetição (822.2), Base primeiro, battlefields na ordem do tabuleiro.
   const order = (loc: Location) =>

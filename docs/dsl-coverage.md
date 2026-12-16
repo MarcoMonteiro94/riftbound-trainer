@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 342             | 342           |
+| unit        | 468   | 344             | 344           |
 | gear        | 107   | 92              | 92            |
-| spell       | 233   | 183             | 183           |
+| spell       | 233   | 184             | 184           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 47              | 47            |
+| battlefield | 64    | 48              | 48            |
 | legend      | 49    | 39              | 39            |
 
 ## Registered steps
@@ -274,7 +274,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Counter Strike                       | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Covert Informant                     | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Crackshot Corsair                    | unit        | —                                       | —                    | Yes    | Pass       |
-| Crescent Guardian                    | unit        | —                                       | —                    | No     | —          |
+| Crescent Guardian                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Crescent Strike                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Crimson Pigeons                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Crowd Favorite                       | unit        | Hunt                                    | —                    | Yes    | Pass       |
@@ -334,7 +334,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Dr. Mundo - Expert                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Drag Under                           | spell       | Action                                  | —                    | No     | —          |
 | Dragon Form                          | spell       | Flow                                    | —                    | Yes    | Pass       |
-| Dragon Roost                         | battlefield | —                                       | —                    | No     | —          |
+| Dragon Roost                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Dragon's Rage                        | spell       | —                                       | —                    | Yes    | Pass       |
 | Dragonsoul Sage                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Dramatic Visionary                   | unit        | Deathknell                              | —                    | Yes    | Pass       |
@@ -729,7 +729,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Raging Firebrand                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Raging Soul                          | unit        | —                                       | —                    | No     | —          |
 | Rally the Troops                     | spell       | Action                                  | —                    | Yes    | Pass       |
-| Rampage                              | spell       | —                                       | —                    | No     | —          |
+| Rampage                              | spell       | —                                       | —                    | Yes    | Pass       |
 | Ravenbloom Conservatory              | battlefield | —                                       | —                    | No     | —          |
 | Ravenbloom Prefect                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Ravenbloom Student                   | unit        | —                                       | —                    | Yes    | Pass       |
@@ -885,7 +885,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sprite Queen                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Square Up                            | spell       | Repeat                                  | —                    | Yes    | Pass       |
 | Stacked Deck                         | spell       | Action                                  | —                    | No     | —          |
-| Stalking Wolf                        | unit        | Ambush                                  | —                    | No     | —          |
+| Stalking Wolf                        | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Stalwart Poro                        | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Stand United                         | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Star Spring                          | battlefield | —                                       | —                    | No     | —          |

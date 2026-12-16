@@ -95,7 +95,12 @@ import {
   type PlayOrigin,
   type Seat,
 } from "./types";
-import { ambushLocations, includesLocation, validPlayLocations } from "./locations";
+import {
+  ambushLocations,
+  forcedPaidDestination,
+  includesLocation,
+  validPlayLocations,
+} from "./locations";
 import { playSourceOf, type PlaySource } from "./play-from";
 import { hiddenOnTurnOf, locateCard, moveCard } from "./zones";
 import { perform, type ExecutedEvent } from "./replacement";
@@ -659,6 +664,31 @@ function chooseLocation(
   };
 }
 
+/**
+ * "If they do, they play it to this battlefield" (Dragon Roost): after the
+ * optional additional cost is settled, the chosen destination is replaced by
+ * the effect's battlefield. `forceLocation` plays from an effect keep theirs.
+ */
+function applyForcedDestination(
+  draft: Draft<GameState>,
+  item: Draft<ChainItem>,
+  def: CardDefinition,
+  env: { readonly defs: CardDefinitionMap; readonly rules?: EngineRules },
+  force: boolean,
+): void {
+  if (force || (def.type !== "unit" && def.type !== "gear")) return;
+  const destination = forcedPaidDestination(
+    draft as GameState,
+    item as ChainItem,
+    def,
+    env.defs,
+    env.rules?.effectProviders,
+  );
+  if (destination !== null) {
+    item.payload = { ...item.payload, location: destination };
+  }
+}
+
 /** The battlefield's name for the player, or its id when it has no definition. */
 function battlefieldName(state: GameState, defs: CardDefinitionMap, id: CardInstanceId): string {
   const defId = state.cards[id]?.defId;
@@ -903,6 +933,7 @@ export function playCardFromEffect(
     confirmCosts: (d, item, env) => {
       chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
       if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
+      applyForcedDestination(d, item, def, env, options.forceLocation === true);
     },
     checkLegal: (d, chained) => {
       if (def.type !== "unit" && def.type !== "gear") return;
@@ -1061,6 +1092,7 @@ function playWithAnswers(
     confirmCosts: (d, item, env) => {
       chooseOptionalKeywords(def, baseCost, "costs")(d, item, env);
       if (!additionalBeforeTargets(def)) chooseAdditionalCosts(def, baseCost)(d, item, env);
+      applyForcedDestination(d, item, def, env, false);
     },
     // 358: the Location must still be valid after paying (355.2); an Ambush
     // battlefield with no unit of the player left is not (822.3).

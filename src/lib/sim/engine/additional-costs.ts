@@ -26,12 +26,14 @@ import { markCleanup } from "./cleanup";
 import { killUnits } from "./damage";
 import { recycleInOrder } from "./deck";
 import type { AdditionalCostSpec, CostExpr, ObjectCost } from "./dsl/cost";
-import { objectsMatching, type EvalContext } from "./dsl/evaluate";
+import { evaluateCondition, objectsMatching, type EvalContext } from "./dsl/evaluate";
+import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { frameOfItem, targetSpecsOf } from "./dsl/targets";
 import type { Step } from "./dsl/step";
 import { BUFF_COUNTER, canSpendXp, counterCount } from "./dsl/steps/status";
 import type { ExecutorFrame } from "./dsl/interpreter";
 import type { EngineRules } from "./chain";
+import type { EffectProvider } from "./layers";
 import { InternalEngineError, type Reject } from "./errors";
 import { totalCostOf, type ChooseHook } from "./finalize";
 import { decisionPayment } from "./payment";
@@ -47,10 +49,12 @@ import {
   type Cost,
   type GameEvent,
   type GameState,
+  type Location,
   type PowerSymbol,
   type Seat,
 } from "./types";
 import { locateCard, moveCard } from "./zones";
+import { locationOf } from "./query";
 import { trashZoneFor } from "./trash";
 
 /** The optional choice id of an additional cost (`optionalCosts`, `optionalChoiceKey`). */
@@ -119,6 +123,53 @@ function choiceMapOf(item: Pick<ChainItem, "payload">): ChoiceMap {
   return out;
 }
 
+type LocationMap = Record<string, Location[]>;
+
+function locationMapOf(item: Pick<ChainItem, "payload">): LocationMap {
+  const raw = item.payload.additionalCostLocations;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: LocationMap = {};
+  for (const [id, locations] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(locations)) continue;
+    out[id] = locations.filter(
+      (loc): loc is Location =>
+        typeof loc === "object" &&
+        loc !== null &&
+        ((loc as Location).kind === "base" ||
+          ((loc as Location).kind === "battlefield" &&
+            typeof (loc as { id?: unknown }).id === "string")),
+    );
+  }
+  return out;
+}
+
+function locationsOfObjects(state: GameState, ids: readonly CardInstanceId[]): Location[] {
+  const out: Location[] = [];
+  for (const id of ids) {
+    if (!Object.hasOwn(state.cards, id)) continue;
+    const at = locationOf(state, id);
+    if (at !== null) out.push(at);
+  }
+  return out;
+}
+
+/** Whether a printed additional cost applies now (`condition` holds). */
+function specApplies(
+  state: GameState,
+  seat: Seat,
+  source: CardInstanceId | null,
+  defs: CardDefinitionMap,
+  rules: EngineRules,
+  spec: AdditionalCostSpec,
+  paidAdditional: readonly string[],
+): boolean {
+  if (spec.condition === undefined) return true;
+  return evaluateCondition(state, spec.condition, {
+    ...evalCtxFor(state, seat, source, defs, rules),
+    paidAdditional,
+  });
+}
+
 /* ---------------------------------------------------------------- */
 /*  The parts of a CostExpr                                         */
 /* ---------------------------------------------------------------- */
@@ -169,7 +220,7 @@ function evalCtxFor(
   seat: Seat,
   source: CardInstanceId | null,
   defs: CardDefinitionMap,
-  rules: EngineRules,
+  rules: Pick<EngineRules, "effectProviders">,
 ): EvalContext {
   return { defs, rules, source, controller: seat, bindings: {}, paidAdditional: [] };
 }
@@ -288,6 +339,7 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
     const optionalIds = optionalCostsOf(item);
     const paidIds = paidAdditionalOf(item);
     const choices = choiceMapOf(item);
+    const locations = locationMapOf(item);
 
     const select = (
       spec: AdditionalCostSpec,
@@ -313,12 +365,21 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
         specChoices[part.kind] = picked;
         for (const id of picked) used.add(id);
         choices[spec.id] = specChoices;
-        item.payload = { ...item.payload, additionalChoices: { ...choices } };
+        const allKinds = Object.values(specChoices).flat();
+        locations[spec.id] = locationsOfObjects(state, allKinds);
+        item.payload = {
+          ...item.payload,
+          additionalChoices: { ...choices },
+          additionalCostLocations: { ...locations },
+        };
       }
       return "done";
     };
 
     for (const spec of specs) {
+      if (!specApplies(state, seat, item.sourceId ?? null, env.defs, rules, spec, paidIds)) {
+        continue;
+      }
       const parts = objectCostParts(spec.cost);
       const xp = spec.cost.spendXp ?? 0;
       const canPaid =
@@ -352,6 +413,7 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
         // discarding, exhausting…): "no" leaves the normal payment of the play
         // (its `payWith`, after the targets) as it is.
         const before = { ...(choices[spec.id] ?? {}) };
+        const beforeLocations = [...(locations[spec.id] ?? [])];
         if (select(spec, parts) === "waiting") return;
         const yes = choose(optionalChoiceKey(choiceId), seat, {
           kind: "yesNo",
@@ -361,7 +423,13 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
         if (yes !== true) {
           if (Object.keys(before).length === 0) delete choices[spec.id];
           else choices[spec.id] = before;
-          item.payload = { ...item.payload, additionalChoices: { ...choices } };
+          if (beforeLocations.length === 0) delete locations[spec.id];
+          else locations[spec.id] = beforeLocations;
+          item.payload = {
+            ...item.payload,
+            additionalChoices: { ...choices },
+            additionalCostLocations: { ...locations },
+          };
           continue;
         }
         paidIds.push(spec.id);
@@ -405,17 +473,6 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
         ).filter((candidate) =>
           affordable(totalWith({ ...choices, [spec.id]: { [single.kind]: [candidate] } })),
         );
-        console.error(
-          "DEBUG firstOptions",
-          spec.id,
-          optionsOf(state, seat, item.sourceId ?? null, env.defs, rules, single, new Set()).map(
-            (c) => [
-              c,
-              JSON.stringify(totalWith({ ...choices, [spec.id]: { [single.kind]: [c] } })),
-            ],
-          ),
-          firstOptions,
-        );
         if (firstOptions.length === 0) continue;
       } else if (!hasFromPaid) {
         // Viability before the object choices: the most the total can be (no
@@ -423,12 +480,19 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
         if (!affordable(totalWith(choices))) continue;
       }
       const before = { ...(choices[spec.id] ?? {}) };
+      const beforeLocations = [...(locations[spec.id] ?? [])];
       if (select(spec, parts, firstOptions) === "waiting") return;
       const total = totalWith(choices);
       if (!affordable(total)) {
         if (Object.keys(before).length === 0) delete choices[spec.id];
         else choices[spec.id] = before;
-        item.payload = { ...item.payload, additionalChoices: { ...choices } };
+        if (beforeLocations.length === 0) delete locations[spec.id];
+        else locations[spec.id] = beforeLocations;
+        item.payload = {
+          ...item.payload,
+          additionalChoices: { ...choices },
+          additionalCostLocations: { ...locations },
+        };
         continue;
       }
       // Mark it paid while asking: the trial run continues through the total
@@ -453,7 +517,14 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
         paidIds.pop();
         if (Object.keys(before).length === 0) delete choices[spec.id];
         else choices[spec.id] = before;
-        item.payload = { ...item.payload, optionalCosts: [...optionalIds] };
+        if (beforeLocations.length === 0) delete locations[spec.id];
+        else locations[spec.id] = beforeLocations;
+        item.payload = {
+          ...item.payload,
+          optionalCosts: [...optionalIds],
+          additionalChoices: { ...choices },
+          additionalCostLocations: { ...locations },
+        };
         syncPaid(item, paidIds);
         continue;
       }
@@ -498,6 +569,7 @@ export function additionalCostEffects(
   state: GameState,
   item: ChainItem,
   defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
 ): ContinuousEffect[] {
   if (item.kind !== "card" || item.sourceId === undefined) return [];
   const card = Object.hasOwn(state.cards, item.sourceId) ? state.cards[item.sourceId] : undefined;
@@ -510,6 +582,15 @@ export function additionalCostEffects(
   const paid = paidAdditionalOf(item);
   const out: ContinuousEffect[] = [];
   for (const spec of specs) {
+    if (
+      spec.condition !== undefined &&
+      !evaluateCondition(state, spec.condition, {
+        ...evalCtxFor(state, item.controller, source, defs, { effectProviders: providers }),
+        paidAdditional: paid,
+      })
+    ) {
+      continue;
+    }
     const pool = poolCostOf(spec.cost);
     if (pool.energy > 0 || pool.power.length > 0) {
       out.push({
