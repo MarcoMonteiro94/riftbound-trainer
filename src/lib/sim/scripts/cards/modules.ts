@@ -743,6 +743,13 @@ import { ILLAOI_PROPHET_OF_THE_GREAT_KRAKEN } from "./illaoi-prophet-of-the-grea
 import { KHAROX } from "./kharox";
 import { SHADOWBLADE_LURKER } from "./shadowblade-lurker";
 import { TAIL_CLOAKED_MATRIARCH } from "./tail-cloaked-matriarch";
+import { DECREE_OF_INSIGHT } from "./decree-of-insight";
+import { HEISHO_SHELL_OF_THE_WORLD } from "./heisho-shell-of-the-world";
+import { KAYLE_JUSTIFIED } from "./kayle-justified";
+import { MAGESEEKER_INVESTIGATOR } from "./mageseeker-investigator";
+import { RIVEN_SHATTERED } from "./riven-shattered";
+import { TEMPORAL_BREACH } from "./temporal-breach";
+import { SPIDERLING } from "./spiderling";
 import { GRUMPY_ROCKBEAR } from "./grumpy-rockbear";
 import { LOTUS_TRAP } from "./lotus-trap";
 import { COUNTER_STRIKE } from "./counter-strike";
@@ -1552,6 +1559,13 @@ export const CARD_SCRIPT_MODULES = [
   SHADOWBLADE_LURKER,
   TAIL_CLOAKED_MATRIARCH,
   GRUMPY_ROCKBEAR,
+  DECREE_OF_INSIGHT,
+  HEISHO_SHELL_OF_THE_WORLD,
+  KAYLE_JUSTIFIED,
+  MAGESEEKER_INVESTIGATOR,
+  RIVEN_SHATTERED,
+  TEMPORAL_BREACH,
+  SPIDERLING,
   STACKED_DECK,
   THE_CANDLELIT_SANCTUM,
   REKSAI_VOID_BURROWER,

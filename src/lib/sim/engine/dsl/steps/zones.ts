@@ -28,9 +28,17 @@ import { markCleanup } from "../../cleanup";
 import { trashZoneFor } from "../../trash";
 import { perform } from "../../replacement";
 import { nextInt, shuffle } from "../../rng";
-import type { CardInstanceId, DecisionValue, GameEvent, GameState, Seat } from "../../types";
+import type {
+  CardInstanceId,
+  DecisionValue,
+  GameEvent,
+  GameState,
+  Location,
+  Seat,
+} from "../../types";
 import { cardInstanceId } from "../../types";
 import { moveCard } from "../../zones";
+import { locationOf } from "../../query";
 import type { Amount, BoundRef } from "../amount";
 import type { PlayerExpr } from "../condition";
 import {
@@ -101,6 +109,8 @@ export interface BanishStep {
   readonly target: ObjectRef;
   readonly amount?: Amount;
   readonly bind?: string;
+  /** Bind the first banished object's Location before it leaves (Temporal Breach). */
+  readonly bindLocation?: string;
 }
 
 /** Return the selected objects to their owner's hand. With `amount`, the controller chooses. */
@@ -554,10 +564,26 @@ function moveEach(
   return doneMoved(draft, moved);
 }
 
+function banishCards(
+  draft: Draft<GameState>,
+  step: BanishStep,
+  cards: readonly CardInstanceId[],
+  env: StepEnv,
+): StepOutcome {
+  const bound: Location | null =
+    step.bindLocation !== undefined && cards[0] !== undefined
+      ? locationOf(draft as GameState, cards[0])
+      : null;
+  const outcome = moveEach(draft, cards, "banishment", env);
+  return bound === null || step.bindLocation === undefined
+    ? outcome
+    : { ...outcome, locations: { [step.bindLocation]: bound } };
+}
+
 const banish: StepHandler<BanishStep> = {
   run: (draft, step, env) =>
-    selectThen(draft, step, env, (cards) => moveEach(draft, cards, "banishment", env)),
-  resume: (draft, _step, answer, env) => moveEach(draft, ids(answer), "banishment", env),
+    selectThen(draft, step, env, (cards) => banishCards(draft, step, cards, env)),
+  resume: (draft, step, answer, env) => banishCards(draft, step, ids(answer), env),
 };
 
 const returnToHand: StepHandler<ReturnToHandStep> = {

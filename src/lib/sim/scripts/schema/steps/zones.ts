@@ -81,6 +81,7 @@ const banishSchema = z.strictObject({
   target: objectRefSchema,
   amount: amount.optional(),
   bind,
+  bindLocation: nameSchema.optional(),
 }) satisfies z.ZodType<BanishStep>;
 
 const returnToHandSchema = z.strictObject({

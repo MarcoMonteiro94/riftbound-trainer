@@ -19,6 +19,7 @@ import { z } from "zod";
 import { DUEL_BATTLEFIELDS_PER_PLAYER, RUNE_DECK_SIZE, type Domain } from "@/lib/sim/engine";
 import type { CatalogSummary } from "./catalog-schema";
 import { getCardCatalog } from "./catalog";
+import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 
 export const deckListEntrySchema = z.strictObject({
   name: z.string().min(1),
@@ -214,10 +215,15 @@ export function validateDeck(
       `The Main Deck has ${mainDeckSize} ${mainDeckSize === 1 ? "card" : "cards"} with the Chosen Champion; the minimum is ${MIN_MAIN_DECK_SIZE}.`,
     );
 
-  // copy-limit: up to 3 copies of a name, the Chosen Champion included (103.3.b, 103.3.b.1).
+  // copy-limit: up to 3 copies of a name, the Chosen Champion included (103.3.b, 103.3.b.1),
+  // except a card whose own text allows any number of copies ("any number of cards named", Spiderling).
+  const anyNumber = (name: string) =>
+    Object.hasOwn(CARD_SCRIPTS, name) && CARD_SCRIPTS[name]!.anyNumberOfCopies === true;
   const copies = new Map<string, number>([[list.champion, 1]]);
   for (const { name, count } of list.mainDeck) copies.set(name, (copies.get(name) ?? 0) + count);
-  const overLimit = [...copies].filter(([, count]) => count > MAX_COPIES).map(([name]) => name);
+  const overLimit = [...copies]
+    .filter(([name, count]) => count > MAX_COPIES && !anyNumber(name))
+    .map(([name]) => name);
   if (overLimit.length > 0)
     report(
       "copy-limit",

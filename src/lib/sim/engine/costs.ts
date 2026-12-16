@@ -607,8 +607,11 @@ export function costEffectsFor(
       const appliesTo = effect.op.appliesTo;
       const inScope =
         item.kind === "card"
-          ? appliesTo === undefined || appliesTo === "repeat" || appliesTo === "optionalAdditional"
-          : appliesTo === scope;
+          ? appliesTo === undefined ||
+            appliesTo === "any" ||
+            appliesTo === "repeat" ||
+            appliesTo === "optionalAdditional"
+          : appliesTo === "any" || appliesTo === scope;
       const keyword = effect.op.abilityKeyword;
       if (
         !inScope ||
@@ -775,11 +778,12 @@ export function totalCost(
     // 811.1.b: "ignoring its base cost" (356.1.b.1): the base cost goes, the additional costs stay (356.1.b.3).
     apply(work, { energy: 0, power: [] }, "ignore", "356.1.b.1", item.sourceId ?? null);
   }
+  const ignoresDeflect = totalEffects.some((effect) => effect.op.ignoreDeflect === true);
   applyAdditionalCosts(
     work,
     totalEffects,
     choices.optionalPaid ?? [],
-    deflectCosts(state, item, context),
+    ignoresDeflect ? [] : deflectCosts(state, item, context),
   );
   applyIncreases(work, totalEffects);
   applyDiscounts(state, work, totalEffects, context, item);
@@ -1196,6 +1200,7 @@ export function withDisempowerSelfCosts(base: CostPayer): CostPayer {
           throw new InternalEngineError("The object to disempower is not Empowered");
         }
         delete draft.cards[source]!.empowered;
+        delete draft.cards[source]!.empowerTimes;
         markCleanup(draft, "statusChange");
       }
       return base.pay(draft, rest(cost), payer, env);

@@ -146,6 +146,15 @@ function refObjectId(ctx: EvalContext, ref: ObjectValueRef): CardInstanceId | nu
   return value[0] ?? null;
 }
 
+/** How many times `id` is Empowered: `empowerTimes`, or 1 for a legacy `empowered` object. */
+export function empowerTimesOf(state: GameState, id: CardInstanceId | null): number {
+  if (id === null) return 0;
+  const card = state.cards[id];
+  if (card === undefined) return 0;
+  if (card.empowerTimes !== undefined) return card.empowerTimes;
+  return card.empowered === true ? 1 : 0;
+}
+
 /** A stable JSON string for an AST value, so snapshot keys never depend on key insertion order. */
 function stableStringify(value: unknown): string {
   if (value === null || typeof value !== "object") {
@@ -203,6 +212,7 @@ const AMOUNT_MARKERS = [
   "points",
   "tagsAmong",
   "excessDamage",
+  "empowerTimesOf",
 ] as const;
 
 /** The amount expression an object attribute read stands for. */
@@ -895,7 +905,12 @@ export function matchesFilter(
   }
   if (filter.attachedTo !== undefined) {
     const top = instance.attachedTo;
-    if (top === undefined || !boundObjects(ctx, filter.attachedTo).includes(top)) return false;
+    if (top === undefined) return false;
+    if (filter.attachedTo === "self") {
+      if (top !== ctx.source) return false;
+    } else if (!boundObjects(ctx, filter.attachedTo).includes(top)) {
+      return false;
+    }
   }
   if (filter.equipped !== undefined) {
     if (def.type !== "unit") return false;
@@ -1205,6 +1220,13 @@ export function evaluateCondition(
     }
     case "sourceEmpowered":
       return ctx.source !== null && state.cards[ctx.source]?.empowered === true;
+    case "empowerTimes": {
+      const target =
+        condition.of === undefined || condition.of === "self"
+          ? ctx.source
+          : refObjectId(ctx, condition.of);
+      return compare(empowerTimesOf(state, target), condition.compare);
+    }
     case "boundEmpowered": {
       const value = bound(ctx, condition);
       if (typeof value === "number" || typeof value === "string") {
@@ -1428,6 +1450,13 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
       for (const tag of def.tags) if (amount.tagsAmong.includes(tag)) tags.add(tag);
     }
     return tags.size;
+  }
+  if ("multiply" in amount) {
+    return amount.multiply.factor * evaluateAmount(state, amount.multiply.amount, ctx);
+  }
+  if ("empowerTimesOf" in amount) {
+    const id = refObjectId(ctx, amount.empowerTimesOf);
+    return empowerTimesOf(state, id);
   }
   if ("excessDamage" in amount) {
     if (ctx.excessDamage !== undefined) return ctx.excessDamage;

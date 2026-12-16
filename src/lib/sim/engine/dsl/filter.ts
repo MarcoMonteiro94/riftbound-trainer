@@ -140,8 +140,8 @@ export interface ObjectFilter {
   readonly playedTo?: "base" | "battlefield";
   /** Attached to a unit (`true`) or detached (`false`), 718. */
   readonly attached?: boolean;
-  /** Attached to the object(s) `bound` names (an Equipment attached to a unit). */
-  readonly attachedTo?: BoundRef;
+  /** Attached to the object(s) a bound ref names, or to the source itself ("Equipment attached to me"). */
+  readonly attachedTo?: import("./amount").ObjectValueRef;
   /** A unit with an Equipment attached (`false`: no Equipment attached). */
   readonly equipped?: boolean;
   /** Same controller as the object(s) `bound` names, read for the matched object. */

@@ -6,6 +6,8 @@ import type { Condition } from "./condition";
 import type { KeywordInstance } from "./keyword";
 
 const empowered: Condition = { kind: "sourceEmpowered" };
+const empoweredLimit = (limit: number): Condition =>
+  limit <= 1 ? empowered : { kind: "empowerTimes", compare: { op: "gte", value: limit } };
 
 function dependentCondition(keyword: KeywordInstance): Condition | undefined {
   switch (keyword.id) {
@@ -27,9 +29,13 @@ function both(condition: Condition, existing?: Condition): Condition {
   return existing ? { kind: "all", conditions: [condition, existing] } : condition;
 }
 
-/** Expand a keyword into its ability, preserving the dependent text's zone and limit. */
+/**
+ * Expand a keyword into its ability, preserving the dependent text's zone and
+ * limit. `empowerLimit` is how many times the card can be Empowered (default 1).
+ */
 export function dependentKeywordAbilities(
   keywords: readonly KeywordInstance[],
+  empowerLimit = 1,
 ): (PassiveAbility | TriggeredAbility | ActivatedAbility)[] {
   const abilities: (PassiveAbility | TriggeredAbility | ActivatedAbility)[] = [];
   const occurrences = new Map<KeywordInstance["id"], number>();
@@ -48,7 +54,7 @@ export function dependentKeywordAbilities(
         kind: "activated",
         cost: keyword.value as CostExpr,
         ...(keyword.alternativeCosts ? { alternativeCosts: keyword.alternativeCosts } : {}),
-        condition: { kind: "not", condition: empowered },
+        condition: { kind: "not", condition: empoweredLimit(empowerLimit) },
         effect: { kind: "empower", target: "self" },
       });
     }

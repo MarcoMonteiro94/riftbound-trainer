@@ -48,7 +48,7 @@ import type { PlayerExpr } from "../condition";
 import { COST_SPEND_BUFF_BINDING, spendBuffChoices, type CostExpr } from "../cost";
 import { EFFECT_DURATIONS, type EffectDuration } from "../duration";
 import type { RestrictionAction } from "../effect-ops";
-import { evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
+import { empowerTimesOf, evaluateAmount, objectsMatching, seatOfPlayer } from "../evaluate";
 import type { ObjectFilter } from "../filter";
 import type { CostPayer, StepEnv, StepHandler, StepOutcome } from "../interpreter";
 import type { KeywordId, KeywordInstance } from "../keyword";
@@ -655,16 +655,29 @@ const changeEmpowered: StepHandler<EmpowerStep | DisempowerStep> = {
   run: (draft, step, env) => {
     const empower = step.kind === "empower";
     const state = draft as GameState;
+    const limitOf = (id: CardInstanceId): number => {
+      const defId = state.cards[id]?.defId;
+      const def = defId === undefined ? undefined : env.ctx.defs[defId];
+      return def?.empowerLimit ?? 1;
+    };
     const changed = referencedObjects(state, step.target, env).filter((id) => {
       const where = locateCard(state, id);
-      return (
-        where !== null && worksInZone(where) && (draft.cards[id]!.empowered === true) !== empower
-      );
+      if (where === null || !worksInZone(where)) return false;
+      const card = draft.cards[id]!;
+      if (!empower) return card.empowered === true;
+      return empowerTimesOf(state, id) < limitOf(id);
     });
     if (changed.length === 0) return done(changed);
     for (const id of changed) {
-      if (empower) draft.cards[id]!.empowered = true;
-      else delete draft.cards[id]!.empowered;
+      const card = draft.cards[id]!;
+      if (empower) {
+        const times = empowerTimesOf(state, id) + 1;
+        card.empowered = true;
+        if (limitOf(id) > 1) card.empowerTimes = times;
+      } else {
+        delete card.empowered;
+        delete card.empowerTimes;
+      }
     }
     markCleanup(draft, "statusChange");
     if (empower) {

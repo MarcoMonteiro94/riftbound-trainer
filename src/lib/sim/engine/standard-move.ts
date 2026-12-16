@@ -12,14 +12,29 @@
 
 import type { Draft } from "immer";
 import { assertPriority } from "./chain";
+import { activeEffects } from "./dsl/passives";
+import { isIllegalIntentError } from "./errors";
 import type { Reject } from "./errors";
 import { hasKeyword } from "./keywords";
 import type { EffectProvider } from "./layers";
 import { moveUnits } from "./movement";
+import { playTiming } from "./play";
 import { hasRestriction } from "./restrictions";
+import { activatePayWith } from "./rune-abilities";
+import { payCost, spendContext } from "./runes";
 import { battlefieldIndex, locationOf } from "./query";
 import type { Reducer } from "./reducers";
-import type { CardDefinitionMap, CardInstanceId, GameState, Location, Seat } from "./types";
+import { recordSpent } from "./turn-counters";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ContinuousEffect,
+  Cost,
+  GameState,
+  Location,
+  PowerSymbol,
+  Seat,
+} from "./types";
 import { locateCard } from "./zones";
 import { tokenDefinitionId } from "./dsl/token";
 
@@ -87,6 +102,41 @@ export const STANDARD_MOVE_DESTINATIONS: readonly StandardMoveRule[] = Object.fr
   gankingBattlefieldToBattlefield,
   baronPitFromAnywhere,
 ]);
+
+/**
+ * The cost of a Standard Move (144.3) for `seat` moving `unitCount` units to
+ * `destination`: every `standardMoveCost` effect on `seat` charges
+ * `perAdditionalUnit` for each unit past the first when the destination is the
+ * source's battlefield (`at: "here"`, Mageseeker Investigator).
+ */
+export function standardMoveCost(
+  state: GameState,
+  seat: Seat,
+  destination: Location,
+  unitCount: number,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+  effects: readonly ContinuousEffect[] = activeEffects(state, defs, providers),
+): Cost {
+  if (unitCount <= 1 || destination.kind !== "battlefield") return { energy: 0, power: [] };
+  const extra = unitCount - 1;
+  let energy = 0;
+  const power: PowerSymbol[] = [];
+  for (const effect of effects) {
+    if (effect.target !== seat || effect.op.kind !== "standardMoveCost") continue;
+    const op = effect.op;
+    if (op.at === "here") {
+      const source = effect.sourceId;
+      const where = source === null ? null : locationOf(state, source);
+      if (where?.kind !== "battlefield" || where.id !== destination.id) continue;
+    }
+    energy += (op.perAdditionalUnit.energy ?? 0) * extra;
+    for (let index = 0; index < extra; index += 1) {
+      power.push(...(op.perAdditionalUnit.power ?? []));
+    }
+  }
+  return { energy, power };
+}
 
 /** 144.1: the Turn Player, in their Main Phase, Neutral Open, with Priority. */
 function assertTiming(state: GameState, seat: Seat, reject: Reject): void {
@@ -177,8 +227,28 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
     }
   }
 
-  for (const unit of unitIds) (draft as Draft<GameState>).cards[unit]!.exhausted = true;
+  const cost = standardMoveCost(
+    state,
+    seat,
+    destination,
+    unitIds.length,
+    defs,
+    rules.effectProviders,
+  );
   const events: ReturnType<Reducer<"standardMove">> = [];
+  if (cost.energy > 0 || cost.power.length > 0) {
+    const timing = playTiming(state, seat);
+    events.push(
+      ...activatePayWith(draft, seat, intent.payWith ?? [], timing, { defs, rules, reject }),
+    );
+    const paid = payCost(draft.runePools[seat] as GameState["runePools"][Seat], cost, [], {
+      context: spendContext(state, { kind: "other" }),
+    });
+    if (isIllegalIntentError(paid)) return reject(paid.code, paid.message);
+    draft.runePools[seat] = paid;
+    recordSpent(draft, seat, { energy: cost.energy, power: cost.power.length });
+  }
+  for (const unit of unitIds) (draft as Draft<GameState>).cards[unit]!.exhausted = true;
   moveUnits(draft, unitIds, destination, { cause: "standard", by: seat, rules, defs }, events);
   return events;
 };

@@ -125,6 +125,11 @@ export interface CardDefinition {
    * Buff; with it each `buff` step adds another `buff` counter.
    */
   readonly anyNumberOfBuffs?: true;
+  /**
+   * "I can be [Empowered] up to N times" (442, 828): how many times the object
+   * may be Empowered before the Empower ability no longer applies. Default 1.
+   */
+  readonly empowerLimit?: number;
 }
 
 export type CardDefinitionMap = Readonly<Record<string, CardDefinition>>;
@@ -162,6 +167,12 @@ export interface CardInstance {
   readonly stunned?: boolean;
   /** 442: Empowered is binary and does not persist on a new object (124). */
   readonly empowered?: boolean;
+  /**
+   * How many times this object is Empowered ("Empowered three times", Kayle -
+   * Justified). Absent means 1 while `empowered` is true; a new object (124)
+   * loses it.
+   */
+  readonly empowerTimes?: number;
   /**
    * The counters on it (741–749), by type: how many of each. Buffs are the
    * `buff` counters (701–705). Counters have no controller (749) and a new

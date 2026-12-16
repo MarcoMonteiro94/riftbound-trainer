@@ -44,6 +44,7 @@ import { allEffects } from "./layers";
 import { hasRestriction } from "./restrictions";
 import { prospectiveCost } from "./play";
 import { prospectiveAbilityCost } from "./costs";
+import { standardMoveCost } from "./standard-move";
 import { playSourceOf, type PlaySource } from "./play-from";
 import { canonicalPayment, decisionPayment, runesOf } from "./payment";
 import { spendContext } from "./runes";
@@ -460,20 +461,43 @@ function standardMoveCandidates(
     );
   };
   const candidates: IntentInput[] = [];
+  const payable = (destination: Location, count: number) => {
+    const cost = standardMoveCost(state, seat, destination, count, defs, providers, effects);
+    if (cost.energy === 0 && cost.power.length === 0) return {};
+    const payWith = canonicalPayment(
+      state,
+      seat,
+      cost,
+      defs,
+      [],
+      spendContext(state, { kind: "other" }),
+    );
+    if (payWith === null) return null;
+    return payWith.length > 0 ? { payWith } : {};
+  };
   for (const unit of units) {
     const from = locationOf(state, unit);
     for (const destination of destinations) {
       if (from !== null && sameLocation(from, destination)) continue;
       if (!canMoveTo(unit, destination)) continue;
-      candidates.push({ type: "standardMove", seat, unitIds: [unit], destination });
+      const pay = payable(destination, 1);
+      if (pay === null) continue;
+      candidates.push({ type: "standardMove", seat, unitIds: [unit], destination, ...pay });
     }
   }
   if (inBase.length > 1) {
     for (const destination of destinations) {
       if (destination.kind !== "battlefield") continue;
-      if (inBase.every((unit) => canMoveTo(unit, destination))) {
-        candidates.push({ type: "standardMove", seat, unitIds: inBase, destination });
-      }
+      if (!inBase.every((unit) => canMoveTo(unit, destination))) continue;
+      const pay = payable(destination, inBase.length);
+      if (pay === null) continue;
+      candidates.push({
+        type: "standardMove",
+        seat,
+        unitIds: inBase,
+        destination,
+        ...pay,
+      });
     }
   }
   return candidates;

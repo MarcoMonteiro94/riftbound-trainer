@@ -24,7 +24,7 @@ const discountAmountSchema = z.union([z.number().int().positive(), dynamicAmount
 const modifyCostSchema = z
   .strictObject({
     kind: z.literal("modifyCost"),
-    appliesTo: z.enum(["equip", "activated", "repeat", "optionalAdditional"]).optional(),
+    appliesTo: z.enum(["equip", "activated", "repeat", "optionalAdditional", "any"]).optional(),
     abilityKeyword: keywordIdSchema.optional(),
     onlyCards: objectFilterSchema.optional(),
     firstPlayedThisTurn: objectFilterSchema.optional(),
@@ -34,6 +34,7 @@ const modifyCostSchema = z
     discountByEquipTargetMight: z.literal(true).optional(),
     energy: z.number().int().optional(),
     power: z.array(powerSymbolSchema).min(1).optional(),
+    ignoreDeflect: z.literal(true).optional(),
     replaceBase: poolCostSchema.optional(),
     ignore: z
       .strictObject({
@@ -173,6 +174,17 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
     z.strictObject({ kind: z.literal("skipPhase"), phase: z.literal("draw") }),
     z.strictObject({ kind: z.literal("replaceTrash") }),
     z.strictObject({ kind: z.literal("victoryScore"), amount: z.number().int().positive() }),
+    z
+      .strictObject({
+        kind: z.literal("standardMoveCost"),
+        perAdditionalUnit: poolCostSchema,
+        at: z.literal("here").optional(),
+      })
+      .refine(
+        (op) =>
+          op.perAdditionalUnit.energy !== undefined || op.perAdditionalUnit.power !== undefined,
+        "standardMoveCost needs a per-unit cost",
+      ),
   ]),
 );
 

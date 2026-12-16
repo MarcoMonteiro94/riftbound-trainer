@@ -1117,7 +1117,7 @@ export function collectTriggers(
           ? equipmentPlayEffects(sourceKeywords)
           : [];
       const dependent = Object.hasOwn(defs, instance.defId)
-        ? dependentKeywordAbilities(sourceKeywords).filter(
+        ? dependentKeywordAbilities(sourceKeywords, defs[instance.defId]!.empowerLimit).filter(
             (ability) => ability.kind === "triggered",
           )
         : [];

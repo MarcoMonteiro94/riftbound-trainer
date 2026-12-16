@@ -118,6 +118,12 @@ export type Condition =
   | { readonly kind: "sourceEmpowered" }
   /** "If it's [Empowered]" (828): a bound object is Empowered. */
   | { readonly kind: "boundEmpowered"; readonly bound: string }
+  /** "While I'm Empowered N times" (828): how many times the source (or a named object) is Empowered. */
+  | {
+      readonly kind: "empowerTimes";
+      readonly of?: import("./amount").ObjectValueRef;
+      readonly compare: NumberComparison;
+    }
   /** "While I'm buffed" (701): the source has a Buff counter (427). */
   | { readonly kind: "sourceBuffed" }
   /**

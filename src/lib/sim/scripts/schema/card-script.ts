@@ -23,6 +23,10 @@ export const cardScriptSchema = z.strictObject({
   keywords: z.array(keywordInstanceSchema).min(1).optional(),
   additionalCosts: z.array(additionalCostSchema).min(1).optional(),
   anyNumberOfBuffs: z.literal(true).optional(),
+  /** "I can be [Empowered] up to N times" (442, 828). */
+  empowerLimit: z.number().int().positive().optional(),
+  /** "Your deck can have any number of cards named …" (103.3.b). */
+  anyNumberOfCopies: z.literal(true).optional(),
 });
 
 export type CardScript = z.infer<typeof cardScriptSchema>;
