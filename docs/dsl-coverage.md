@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 319             | 319           |
+| unit        | 468   | 328             | 328           |
 | gear        | 107   | 91              | 91            |
 | spell       | 233   | 174             | 174           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 46              | 46            |
-| legend      | 49    | 34              | 34            |
+| legend      | 49    | 38              | 38            |
 
 ## Registered steps
 
@@ -176,7 +176,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Aspiring Engineer                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Assembly Rig                         | gear        | —                                       | —                    | Yes    | Pass       |
 | Astral Heron                         | unit        | —                                       | —                    | Yes    | Pass       |
-| Atakhan                              | unit        | Ganking                                 | —                    | No     | —          |
+| Atakhan                              | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Aurok General                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Ava Achiever                         | unit        | —                                       | —                    | No     | —          |
 | Azir - Ascendant                     | unit        | —                                       | —                    | No     | —          |
@@ -192,7 +192,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Baited Hook                          | gear        | —                                       | —                    | No     | —          |
 | Bandle Soldier                       | unit        | Level 3                                 | —                    | Yes    | Pass       |
 | Bandle Tree                          | battlefield | —                                       | —                    | Yes    | Pass       |
-| Bard - Mercurial                     | unit        | —                                       | —                    | No     | —          |
+| Bard - Mercurial                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Baron Nashor                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Battering Ram                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Beast Below                          | unit        | —                                       | —                    | Yes    | Pass       |
@@ -315,7 +315,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Detonate                             | spell       | —                                       | —                    | Yes    | Pass       |
 | Diana - Lunari                       | unit        | —                                       | —                    | No     | —          |
 | Diana - No Longer Human              | unit        | Ambush                                  | —                    | Yes    | Pass       |
-| Diana - Scorn of the Moon            | legend      | —                                       | —                    | No     | —          |
+| Diana - Scorn of the Moon            | legend      | —                                       | —                    | Yes    | Pass       |
 | Direwing                             | unit        | —                                       | —                    | Yes    | Pass       |
 | Disarming Rake                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Disciple of Shen                     | unit        | Hidden                                  | —                    | No     | —          |
@@ -451,7 +451,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Guards!                              | spell       | Hidden                                  | —                    | Yes    | Pass       |
 | Guerilla Warfare                     | spell       | —                                       | —                    | No     | —          |
 | Gust                                 | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Gust Monk                            | unit        | —                                       | —                    | No     | —          |
+| Gust Monk                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Gustwalker                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
 | Gutter Palace                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Guttural Roar                        | spell       | Action                                  | —                    | Yes    | Pass       |
@@ -526,7 +526,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Jinx - Loose Cannon                  | legend      | —                                       | —                    | Yes    | Pass       |
 | Jinx - Rebel                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Kadregrin the Infernal               | unit        | —                                       | —                    | No     | —          |
-| Kai'Sa - Daughter of the Void        | legend      | —                                       | —                    | No     | —          |
+| Kai'Sa - Daughter of the Void        | legend      | —                                       | —                    | Yes    | Pass       |
 | Kai'Sa - Evolutionary                | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Kai'Sa - Survivor                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Karma - Channeler                    | unit        | Vision                                  | —                    | Yes    | Pass       |
@@ -587,7 +587,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lucian - Merciless                   | unit        | Weaponmaster                            | —                    | No     | —          |
 | Lucian - Purifier                    | legend      | —                                       | —                    | No     | —          |
 | Lunar Boon                           | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Lux - Crownguard                     | unit        | —                                       | —                    | No     | —          |
+| Lux - Crownguard                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Lux - Illuminated                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Lux - Lady of Luminosity             | legend      | —                                       | —                    | Yes    | Pass       |
 | Machine Evangel                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
@@ -599,7 +599,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Malzahar - Fanatic                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Marai Spire                          | battlefield | —                                       | —                    | Yes    | Pass       |
 | Marching Orders                      | spell       | Action, Repeat                          | —                    | No     | —          |
-| Masa, Crashing Thunder               | unit        | —                                       | —                    | No     | —          |
+| Masa, Crashing Thunder               | unit        | —                                       | —                    | Yes    | Pass       |
 | Mask Mother                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Mask of Foresight                    | gear        | —                                       | —                    | No     | —          |
 | Master Bingwen                       | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
@@ -644,7 +644,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mystic Poro                          | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Mystic Reversal                      | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Mystic Vortex                        | battlefield | —                                       | —                    | Yes    | Pass       |
-| Nami - Headstrong                    | unit        | —                                       | —                    | No     | —          |
+| Nami - Headstrong                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Nasus - Ascended                     | unit        | Deflect 2, Empower, Empowered           | —                    | Yes    | Pass       |
 | Nasus - Curator of the Sands         | legend      | —                                       | —                    | Yes    | Pass       |
 | Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | Yes    | Pass       |
@@ -670,7 +670,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Orb of Regret                        | gear        | —                                       | —                    | Yes    | Pass       |
 | Order Rune                           | rune        | —                                       | —                    | Yes    | Pass       |
 | Ornn - Blacksmith                    | unit        | —                                       | —                    | No     | —          |
-| Ornn - Fire Below the Mountain       | legend      | —                                       | —                    | No     | —          |
+| Ornn - Fire Below the Mountain       | legend      | —                                       | —                    | Yes    | Pass       |
 | Ornn - Forge God                     | unit        | Deflect 2, Weaponmaster                 | —                    | No     | —          |
 | Ornn's Forge                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Otterpus                             | unit        | —                                       | —                    | No     | —          |
@@ -720,7 +720,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Punch First                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Punching Poro                        | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
 | Pyke - Bloodharbor Ripper            | legend      | —                                       | —                    | Yes    | Pass       |
-| Pyke - Dockside Butcher              | unit        | Hidden, Ganking                         | —                    | No     | —          |
+| Pyke - Dockside Butcher              | unit        | Hidden, Ganking                         | —                    | Yes    | Pass       |
 | Pyke - Returned                      | unit        | Hidden, Backline                        | —                    | Yes    | Pass       |
 | Qiyana - Victorious                  | unit        | Deflect                                 | —                    | Yes    | Pass       |
 | Questionable Tome                    | gear        | Empower                                 | —                    | Yes    | Pass       |
@@ -753,7 +753,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Renata Glasc - Industrialist         | unit        | —                                       | —                    | Yes    | Pass       |
 | Renata Glasc - Mastermind            | unit        | —                                       | —                    | Yes    | Pass       |
 | Renekton - Brute                     | unit        | Empowered                               | —                    | Yes    | Pass       |
-| Renekton - Butcher of the Sands      | legend      | —                                       | —                    | No     | —          |
+| Renekton - Butcher of the Sands      | legend      | —                                       | —                    | Yes    | Pass       |
 | Renekton - Rage Fueled               | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Rengar - Pouncing                    | unit        | Reaction, Assault 2                     | —                    | Yes    | Pass       |
 | Rengar - Pridestalker                | legend      | —                                       | —                    | Yes    | Pass       |
@@ -789,7 +789,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Sacred Protector                     | unit        | —                                       | —                    | No     | —          |
 | Sacred Shears                        | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Sacrifice                            | spell       | Reaction                                | —                    | Yes    | Pass       |
-| Safety Inspector                     | unit        | —                                       | —                    | No     | —          |
+| Safety Inspector                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Sai Scout                            | unit        | Vision                                  | —                    | Yes    | Pass       |
 | Salvage                              | spell       | Action                                  | —                    | Yes    | Pass       |
 | Sanction                             | spell       | Reaction                                | —                    | Yes    | Pass       |
@@ -1048,7 +1048,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Zaun Punk                            | unit        | —                                       | —                    | No     | —          |
 | Zaun Warrens                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Zaunite Bouncer                      | unit        | —                                       | —                    | Yes    | Pass       |
-| Zed - From the Shadows               | unit        | —                                       | —                    | No     | —          |
+| Zed - From the Shadows               | unit        | —                                       | —                    | Yes    | Pass       |
 | Zed - Master of Shadows              | legend      | —                                       | —                    | Yes    | Pass       |
 | Zed - Without a Sound                | unit        | —                                       | —                    | Yes    | Pass       |
 | Zenith Blade                         | spell       | Action                                  | —                    | Yes    | Pass       |
