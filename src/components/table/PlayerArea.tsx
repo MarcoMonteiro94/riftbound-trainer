@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { PlayerView } from "@/lib/sim/client";
 import { Card, CardList } from "./Card";
 import { Pile, PileTop, RevealPile } from "./Pile";
@@ -78,7 +79,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
   const hand = (
     <Zone
       label={player.isViewer ? "Your hand" : "Opponent's hand"}
-      area={player.isViewer ? "hand" : undefined}
+      area={player.isViewer ? "hand" : "opponent-hand"}
       count={player.hand.length}
       empty={player.hand.length === 0}
       className={`${styles.handZone} ${player.isViewer ? styles.handYou : styles.handOpponent}`}
@@ -90,6 +91,16 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
         fan
         label={player.isViewer ? "Cards in your hand" : "Cards in the opponent's hand"}
       />
+      {player.isViewer ? null : (
+        <b
+          className={styles.handCount}
+          aria-hidden="true"
+          data-testid="opponent-hand-count"
+          style={{ "--hand-n": player.hand.length } as CSSProperties}
+        >
+          {player.hand.length}
+        </b>
+      )}
     </Zone>
   );
   return (
