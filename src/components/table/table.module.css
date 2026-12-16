@@ -243,12 +243,62 @@
   min-width: 0;
 }
 
+/* An exhausted rune reserves its turned width from the free room of the row
+   (#473 review P1-1): with room, nothing intersects; in a row that already
+   overlaps (rule 20), it slides under its ready neighbours, so it never covers
+   them, and a leading one never reaches back over the Rune Deck. */
+.runes {
+  --rune-turn: calc(var(--placed-card-height) - var(--placed-card-width));
+  --rune-reserve: clamp(
+    0px,
+    calc((100% - var(--rune-count) * var(--placed-card-width)) / max(1, var(--exhausted-count, 0))),
+    var(--rune-turn)
+  );
+  --rune-lead: 0px;
+}
+
+.runes:has(> li[data-exhausted]:first-child) {
+  --rune-lead: calc((var(--rune-turn) - var(--rune-reserve)) / 2);
+}
+
 .runes > .runeSlot + .runeSlot,
 .runes > li + li {
   margin-left: min(
     0px,
-    calc((100% - var(--placed-card-width)) / (var(--rune-count) - 1) - var(--placed-card-width))
+    calc(
+      (
+          100% - var(--rune-count) * var(--placed-card-width) - var(--exhausted-count, 0) *
+            var(--rune-reserve) - var(--rune-lead)
+        ) /
+        (var(--rune-count) - 1)
+    )
   );
+}
+
+.runes > li[data-exhausted] {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--placed-card-width) + var(--rune-reserve));
+  height: var(--placed-card-width);
+}
+
+.runes > li[data-exhausted]:first-child {
+  margin-left: var(--rune-lead);
+}
+
+.runes > li[data-exhausted] > .runeButton {
+  width: 100%;
+  height: 100%;
+}
+
+.runes > li[data-exhausted] .rune {
+  flex: none;
+  width: var(--placed-card-width);
+  height: var(--placed-card-height);
 }
 
 .runeSlot {
@@ -555,8 +605,10 @@
 
 /* ---------- hand fan ---------- */
 .handZone {
+  --fan-angle-scale: 1;
+  --fan-drop-scale: 1;
   min-width: 0;
-  padding: 0 4px;
+  padding: 6px 4px 2px;
   background: transparent;
   border: 0;
   --thand-w: var(--hand-card-width);
@@ -574,7 +626,16 @@
 }
 
 .handZone > p {
-  margin: 0 0 2px;
+  /* The "Can't play" line sits in the free strip left of the fan instead of
+     taking a row above it, so it appearing (say, when a spell goes on the
+     chain and priority passes) never moves the board. */
+  position: absolute;
+  top: 8px;
+  left: 4px;
+  z-index: 1;
+  max-width: max(0px, calc((100% - min(100%, var(--thand-w) * 5.5 + 32px)) / 2 - 12px));
+  margin: 0;
+  pointer-events: none;
 }
 
 .handWe .zoneLabel {
@@ -638,6 +699,31 @@
   min-width: 0;
 }
 
+/* The hand fan caps its spread at 5.5 cards: 11 cards bottom out near a 45%
+   step instead of stretching or scrolling (§5, rule 12). The inline padding
+   absorbs the rotated corners so the fan never reports a horizontal overflow. */
+.handZone .fan {
+  width: min(100%, calc(var(--thand-w) * 5.5 + 32px));
+  margin-inline: auto;
+  padding-inline: 16px;
+  box-sizing: border-box;
+}
+
+.fan > .cardSlot {
+  transform: translateY(calc(var(--fan-drop, 0px) * var(--fan-drop-scale, 1)))
+    rotate(calc(var(--fan-angle, 0deg) * var(--fan-angle-scale, 1)));
+  transform-origin: center bottom;
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .handZone .fan > .cardSlot:hover,
+  .handZone .fan > .cardSlot:focus-within {
+    transform: translateY(calc(var(--fan-drop, 0px) * var(--fan-drop-scale, 1) - 12px))
+      rotate(calc(var(--fan-angle, 0deg) * var(--fan-angle-scale, 1)));
+  }
+}
+
 .fan > .cardSlot {
   flex: none;
 }
@@ -657,17 +743,47 @@
   height: var(--placed-card-height);
 }
 
+/* An exhausted card reserves its turned width in the row, so it never covers
+   the cost or stats of the card next to it (#473 review P1-1). */
 .baseBand .fan > .cardSlot + .cardSlot,
 .areaChampion .fan > .cardSlot + .cardSlot {
   margin-left: min(
     0px,
-    calc((100% - var(--placed-card-width)) / (var(--hand-count) - 1) - var(--placed-card-width))
+    calc(
+      (
+          100% - var(--hand-count) * var(--placed-card-width) - var(--exhausted-count, 0) *
+            (var(--placed-card-height) - var(--placed-card-width))
+        ) /
+        (var(--hand-count) - 1)
+    )
   );
+}
+
+.baseBand .fan > .cardSlot:has(.exhausted),
+.areaChampion .fan > .cardSlot:has(.exhausted) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--placed-card-height);
+  height: var(--placed-card-height);
+}
+
+.baseBand .fan > .cardSlot:has(.exhausted) > *,
+.areaChampion .fan > .cardSlot:has(.exhausted) > * {
+  flex: none;
 }
 
 .fan > .cardSlot:hover,
 .fan > .cardSlot:focus-within {
   z-index: 2;
+}
+
+/* The selected hand card rises out of the fan on every pointer: on a phone
+   its neighbours would otherwise cover the ring that marks it. */
+.handZone .fan > .cardSlot:has([aria-pressed="true"]) {
+  z-index: 3;
+  transform: translateY(calc(var(--fan-drop, 0px) * var(--fan-drop-scale, 1) - 12px))
+    rotate(calc(var(--fan-angle, 0deg) * var(--fan-angle-scale, 1)));
 }
 
 /* ---------- cards ---------- */
@@ -1411,6 +1527,96 @@
   color: var(--color-text-muted);
 }
 
+/* Target mode (§8, §10): legal targets carry the cyan outline; the rest dim. */
+.card[data-target="target"] {
+  outline: 2px solid var(--color-target);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+.card[data-target="illegal"] {
+  opacity: 0.45;
+}
+.table button[data-pick="eligible"][data-target="target"] {
+  outline: 2px solid var(--color-target);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+.table button[data-pick="eligible"][data-target="target"] .card[data-target="target"] {
+  outline: none;
+  box-shadow: none;
+}
+.table button[data-pick="eligible"][data-target="target"][aria-pressed="true"] {
+  outline: 2px solid var(--color-target);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+
+/* One colour for "can be chosen" (#473 review P2-3): a candidate of a choice
+   carries the target cyan, as in target mode and on the arrow; gold stays for
+   playable and chosen. */
+.table button[data-pick="eligible"]:not(:disabled) {
+  outline-color: var(--color-target);
+}
+@media (hover: hover) {
+  .table button[data-pick="eligible"]:not(:disabled):hover {
+    outline-color: color-mix(in srgb, var(--color-target) 80%, var(--color-text));
+  }
+}
+
+/* An exhausted card is turned 90°; the ring is drawn on the card, which turns
+   with it, so it wraps what is seen in every state (#473 review P1-2). The
+   button keeps its upright hit area without a ring of its own. */
+.table button:has(> .exhausted),
+.table button:has(> .exhausted):focus-visible,
+.table button[data-pick][data-target]:has(> .exhausted) {
+  outline-style: none;
+  box-shadow: none;
+}
+.table button:has(> .exhausted) > .card.exhausted {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.table button[aria-pressed="true"]:has(> .exhausted) > .card.exhausted {
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--color-primary-soft);
+}
+.table button[data-pick="eligible"]:has(> .exhausted) > .card.exhausted,
+.table button[data-pick="eligible"][data-target="target"]:has(> .exhausted) > .card.exhausted {
+  outline: 2px solid var(--color-target);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-target) 22%, transparent);
+}
+@media (hover: hover) {
+  .table
+    button:not(:disabled):not([aria-disabled="true"]):hover:has(> .exhausted)
+    > .card.exhausted {
+    outline-color: var(--color-primary-hover);
+  }
+  .table button[data-pick="eligible"]:not(:disabled):hover:has(> .exhausted) > .card.exhausted {
+    outline-color: color-mix(in srgb, var(--color-target) 80%, var(--color-text));
+  }
+}
+.table button:focus-visible:has(> .exhausted) > .card.exhausted {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.table button:disabled:has(> .exhausted) > .card.exhausted,
+.table button[aria-disabled="true"]:has(> .exhausted) > .card.exhausted {
+  outline: none;
+  box-shadow: none;
+}
+@media (max-width: 899.98px), (max-height: 500px) {
+  .table button:has(> .exhausted) > .card.exhausted {
+    outline-width: 1px;
+    outline-offset: 1px;
+  }
+  .table button[aria-pressed="true"]:has(> .exhausted) > .card.exhausted {
+    outline-width: 2px;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--color-primary-soft);
+  }
+}
+
 /* Highlight from the turn log (#121): dashed, never reads as selected. */
 :is(.card, .rune, .battlefield)[data-highlighted] {
   outline: 2px dashed var(--color-primary);
@@ -1623,7 +1829,9 @@
   }
 
   .handZone {
-    padding: 0 2px;
+    --fan-angle-scale: 0.14;
+    --fan-drop-scale: 0.6;
+    padding: 4px 2px 1px;
   }
 
   .handZone > p {
@@ -1859,7 +2067,15 @@
   }
 
   .handZone {
+    --fan-angle-scale: 0.14;
+    --fan-drop-scale: 0;
     padding: 0;
+  }
+
+  /* A compact fan, as on the landscape reference: 11 cards take ~40% of the
+     width and the step bottoms out near 45% of a card (#473 review P2-4). */
+  .handZone .fan {
+    width: min(100%, calc(var(--thand-w) * 5.5 + 32px));
   }
 
   .playBadge {
@@ -2088,5 +2304,32 @@
 @media (max-width: 380px) and (min-height: 501px) {
   .table {
     --pile-w: 36px;
+  }
+}
+
+/* ---------- #473: short desktop (1280x720) fits without overlap ----------
+   The app header leaves the field about 660px: the opponent hand shows its
+   lower 40% like a hand bleeding past the top edge, the rune-pool reminder
+   leaves the layout (it stays for screen readers) and the battlefields keep
+   232px, within 10% of the 251px reference. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .table {
+    --bf-h: 232px;
+  }
+
+  .playerOpponent .handZone {
+    justify-content: flex-end;
+    height: calc(var(--thand-h) * 0.4);
+    padding-top: 0;
+    overflow: hidden;
+  }
+
+  .poolNote {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

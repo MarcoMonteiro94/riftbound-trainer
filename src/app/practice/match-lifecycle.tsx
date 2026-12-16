@@ -189,7 +189,7 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
       <p className={styles.muted}>Both mulligans are done. Your hand:</p>
       <ul className={styles.hand} aria-label="Your hand">
         {buildTableView(view, defs, viewer).you.hand.map((card) => (
-          <li key={card.id} data-card-id={card.id}>
+          <li key={card.id}>
             <Card card={card} size="hand" />
           </li>
         ))}

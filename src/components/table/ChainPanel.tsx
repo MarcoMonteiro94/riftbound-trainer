@@ -14,6 +14,9 @@
 import { useId, useState } from "react";
 import type { CardDefinitionMap, CardInstanceId, IntentInput, Seat } from "@/lib/sim/engine";
 import { useDispatch, useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/react";
+import { findCatalogCard } from "@/lib/sim/cards";
+import { CardImage } from "@/components/cards";
+import { TargetArrow } from "./TargetArrow";
 import styles from "./chain-panel.module.css";
 
 export interface ChainPanelProps {
@@ -85,6 +88,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
 
   const sheetId = useId();
   const pendingDecision = usePendingDecision(seat);
+  const [showArrow, setShowArrow] = useState(true);
   const decisionPending = pendingDecision !== null;
   const over = view.status.kind === "finished";
   const who = (player: Seat | null) =>
@@ -153,18 +157,66 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
           <ol aria-label="Chain items" className={styles.items}>
             {[...items].reverse().map((item, index) => {
               const targets = Object.values(item.frame?.targets ?? {}).flat();
+              const sourceCard = item.sourceId ? view.cards[item.sourceId] : undefined;
+              const sourceDef = sourceCard ? defs[sourceCard.defId] : undefined;
+              const art =
+                item.kind === "card" && sourceDef
+                  ? (findCatalogCard(sourceDef.name)?.imageUrl ?? null)
+                  : null;
               return (
-                <li key={item.id} className={styles.item}>
-                  {index === 0 && <span className={styles.top}>Top</span>}
-                  <strong className={styles.source}>
-                    {item.kind === "ability"
-                      ? `${item.sourceId ? name(item.sourceId) : "Game"} · ${item.origin === "triggered" ? "Triggered ability" : "Ability"}`
-                      : name(item.sourceId)}
-                  </strong>
-                  <span>Controller: {who(item.controller)}</span>
-                  <span>
-                    Targets: {targets.length ? targets.map((id) => name(id)).join(", ") : "None"}
-                  </span>
+                <li
+                  key={item.id}
+                  className={styles.item}
+                  data-chain-source={item.kind === "card" ? item.id : undefined}
+                >
+                  {item.kind === "card" ? (
+                    <span className={styles.chainThumb} aria-hidden="true">
+                      {art !== null ? (
+                        <CardImage
+                          src={art}
+                          sizes="36px"
+                          fallback={<span>{sourceDef?.name}</span>}
+                        />
+                      ) : (
+                        <span>{sourceDef?.name ?? ""}</span>
+                      )}
+                    </span>
+                  ) : null}
+                  <div className={styles.itemBody}>
+                    {index === 0 && <span className={styles.top}>Top</span>}
+                    <strong className={styles.source}>
+                      {item.kind === "ability"
+                        ? `${item.sourceId ? name(item.sourceId) : "Game"} · ${item.origin === "triggered" ? "Triggered ability" : "Ability"}`
+                        : name(item.sourceId)}
+                    </strong>
+                    <span>Controller: {who(item.controller)}</span>
+                    <span>
+                      Targets: {targets.length ? targets.map((id) => name(id)).join(", ") : "None"}
+                    </span>
+                  </div>
+                  {index === 0 && targets.length > 0 ? (
+                    <button
+                      type="button"
+                      className={styles.targetButton}
+                      aria-label={`Show target arrow for ${name(item.sourceId)}`}
+                      aria-pressed={showArrow}
+                      onClick={() => setShowArrow((show) => !show)}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <circle cx="12" cy="12" r="8" />
+                        <circle cx="12" cy="12" r="1" />
+                        <path d="M12 4v3M12 17v3M4 12h3M17 12h3" />
+                      </svg>
+                    </button>
+                  ) : null}
                 </li>
               );
             })}
@@ -173,6 +225,7 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
           <p className={styles.muted}>Nothing on the chain.</p>
         )}
       </div>
+      <TargetArrow seat={seat} show={showArrow} />
     </section>
   );
 }

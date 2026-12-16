@@ -80,12 +80,18 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
         ) : (
           <ul
             className={styles.runes}
-            style={{ "--rune-count": Math.max(runes.length, 1) } as CSSProperties}
+            style={
+              {
+                "--rune-count": Math.max(runes.length, 1),
+                "--exhausted-count": runes.filter((rune) => rune.exhausted).length,
+              } as CSSProperties
+            }
           >
             {runes.map((rune) => (
               <li
                 key={rune.id}
                 data-rune-id={rune.id}
+                data-exhausted={rune.exhausted || undefined}
                 className={mine ? styles.runeSlot : undefined}
               >
                 {mine &&

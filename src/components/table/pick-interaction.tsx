@@ -13,6 +13,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { objectBounds, type CardView } from "@/lib/sim/client";
 import { usePendingDecision } from "@/lib/sim/client/react";
+import { useTargeting } from "./targeting";
 import styles from "./play.module.css";
 
 export interface PickInteraction {
@@ -69,6 +70,7 @@ export function PickProvider({ seat, children }: { seat: Seat; children: ReactNo
  */
 export function PickCard({ card, children, otherwise }: PickCardProps) {
   const pick = usePick();
+  const targeting = useTargeting();
   if (!pick || card.hidden || !pick.eligible.has(card.id)) return otherwise;
   const chosen = pick.selected.includes(card.id);
   const full = !chosen && pick.selected.length >= pick.max;
@@ -80,6 +82,7 @@ export function PickCard({ card, children, otherwise }: PickCardProps) {
       disabled={full}
       className={styles.cardButton}
       data-pick={chosen ? "chosen" : "eligible"}
+      data-target={targeting === null ? undefined : "target"}
       onClick={() => pick.toggle(card.id)}
     >
       {children}

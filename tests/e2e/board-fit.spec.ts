@@ -106,6 +106,10 @@ async function boardMetrics(page: Page) {
         node = node.parentElement;
       }
       if (hidden) continue;
+      // #473: on desktop the hand fan deliberately bleeds ~20% past the bottom
+      // edge; it is still checked horizontally and never scrolls the page.
+      if (el.closest('[data-area="hand"]') && window.innerWidth >= 900 && window.innerHeight > 500)
+        continue;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 1 || rect.height <= 1) continue;
       if (
@@ -414,7 +418,7 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
     const box = (await battlefield.boundingBox())!;
     expect(box.width).toBeGreaterThan(200);
   }
-  // Landscape hand keeps art and names, with no overlap between cards.
+  // Landscape hand keeps art and names in a compact fan (#473 review P2-4).
   const handCards = page.locator('[data-area="hand"] [role="img"]');
   expect(await handCards.count()).toBeGreaterThan(1);
   for (const index of [0, 1]) {
@@ -424,11 +428,12 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   }
   const firstBox = (await handCards.nth(0).boundingBox())!;
   const secondBox = (await handCards.nth(1).boundingBox())!;
-  expect(secondBox.x).toBeGreaterThanOrEqual(firstBox.x + firstBox.width - 1);
+  expect(secondBox.x).toBeGreaterThan(firstBox.x);
   // The PLAY badge never collides with the cost.
   for (const index of [0, 1]) {
     const card = handCards.nth(index);
     const host = card.locator("xpath=../..");
+    await card.hover();
     const badge = host.getByTestId("play-badge");
     const cost = card.locator('[class*="cardTop"] [class*="cost"]');
     await expect(badge).toBeVisible();

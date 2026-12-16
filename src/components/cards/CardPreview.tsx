@@ -35,10 +35,18 @@ const CLOSE_GUARD_MS = 350;
 /** Moving more than this (px) is a scroll or a drag, not a press. */
 const MOVE_TOLERANCE = 10;
 
+export type PreviewPlacement = "auto" | "center" | "hand";
+
 interface Open {
-  readonly mode: "hover" | "touch" | "dialog";
+  /**
+   * hover: a mouse over the card. peek: a tap on a phone, beside the action
+   * the tap started (it never blocks the table). touch: a long press, a modal
+   * dialog. dialog: opened by click or keyboard (catalog tiles, "View card").
+   */
+  readonly mode: "hover" | "peek" | "touch" | "dialog";
   readonly rect: DOMRect;
   readonly trigger: HTMLElement | null;
+  readonly placement: PreviewPlacement;
 }
 
 const FOCUSABLE =
@@ -49,7 +57,7 @@ export interface CardPreviewBind {
   readonly onPointerLeave: (e: PointerEvent<HTMLElement>) => void;
   readonly onPointerDown: (e: PointerEvent<HTMLElement>) => void;
   readonly onPointerMove: (e: PointerEvent<HTMLElement>) => void;
-  readonly onPointerUp: () => void;
+  readonly onPointerUp: (e: PointerEvent<HTMLElement>) => void;
   readonly onPointerCancel: () => void;
   readonly onContextMenu: (e: MouseEvent<HTMLElement>) => void;
   readonly onClickCapture: (e: MouseEvent<HTMLElement>) => void;
@@ -65,6 +73,8 @@ export interface CardPreviewOptions {
   readonly notice?: string | null;
   /** Hover opens the floating panel (default true; off for an explicit "View card" button). */
   readonly hover?: boolean;
+  /** Where the hover panel floats: beside the trigger, over the field center or by the hand. */
+  readonly placement?: PreviewPlacement;
 }
 
 /**
@@ -84,6 +94,8 @@ export function useCardPreview(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const swallowClick = useRef(false);
+  /** The tap started on a card whose peek was open: that tap closes it, not reopens it. */
+  const closingPeek = useRef(false);
 
   const clear = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -96,17 +108,46 @@ export function useCardPreview(
   }, [clear]);
 
   useEffect(() => clear, [clear]);
+  const peeking = open?.mode === "peek";
+  useEffect(() => {
+    if (!peeking) return;
+    // A peek closes on the next touch anywhere, on Esc and when the page moves.
+    const onDown = () => setOpen((current) => (current?.mode === "peek" ? null : current));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onDown();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onDown);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onDown);
+    };
+  }, [peeking]);
+  const placement = options.placement ?? "auto";
+  const canPeek = options.hover !== false && !options.clickToOpen;
   const arm = (mode: Open["mode"], target: HTMLElement, ms: number) => {
     clear();
     timer.current = setTimeout(() => {
       timer.current = null;
       if (mode === "touch") swallowClick.current = true;
-      setOpen({ mode, rect: target.getBoundingClientRect(), trigger: target });
+      setOpen({
+        mode,
+        rect: target.getBoundingClientRect(),
+        trigger: target,
+        placement,
+      });
     }, ms);
   };
   const openDialog = (target: HTMLElement) => {
     clear();
-    setOpen({ mode: "dialog", rect: target.getBoundingClientRect(), trigger: target });
+    setOpen({
+      mode: "dialog",
+      rect: target.getBoundingClientRect(),
+      trigger: target,
+      placement,
+    });
   };
 
   const bind: CardPreviewBind = {
@@ -121,6 +162,7 @@ export function useCardPreview(
     },
     onPointerDown: (e) => {
       swallowClick.current = false;
+      closingPeek.current = peeking;
       if (card === null) return;
       if (e.pointerType === "touch") {
         arm("touch", e.currentTarget, LONG_PRESS_MS);
@@ -135,7 +177,19 @@ export function useCardPreview(
       if (from === null) return;
       if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > MOVE_TOLERANCE) clear();
     },
-    onPointerUp: clear,
+    onPointerUp: (e) => {
+      // A short tap (the long press did not fire, the finger did not travel)
+      // keeps its normal action and also peeks at the card.
+      const tapped = e.pointerType === "touch" && timer.current !== null && start.current !== null;
+      clear();
+      if (!tapped || card === null || !canPeek || closingPeek.current) return;
+      setOpen({
+        mode: "peek",
+        rect: e.currentTarget.getBoundingClientRect(),
+        trigger: e.currentTarget,
+        placement,
+      });
+    },
     onPointerCancel: clear,
     onContextMenu: (e) => {
       // Android raises the context menu on a long press: it would cover the preview.
@@ -173,7 +227,90 @@ export function useCardPreview(
 
 const GAP = 12;
 const MARGIN = 8;
-const WIDTH = 288;
+/** The floating preview: about three times a table card at 1440 (RiftAtlas uses 258). */
+const WIDTH = 260;
+/** A peek narrower than this is unreadable: it goes over the field center instead. */
+const MIN_PEEK_WIDTH = 150;
+/** Printed card height over width (5:7), and a Battlefield's (7:5). */
+const PORTRAIT_RATIO = 1.4;
+const LANDSCAPE_RATIO = 5 / 7;
+
+interface Band {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * The tallest vertical strip of `area` that no obstacle crosses. Obstacles
+ * are taken across the whole width: the peek is centered and wide, so a
+ * button anywhere on that row would sit under it.
+ */
+export function freeBand(area: Band, obstacles: readonly Band[]): Band {
+  const cuts = obstacles
+    .filter((o) => o.bottom > area.top && o.top < area.bottom)
+    .toSorted((a, b) => a.top - b.top);
+  let best: Band = { top: area.top, bottom: area.top };
+  let cursor = area.top;
+  for (const o of cuts) {
+    if (o.top - cursor > best.bottom - best.top) best = { top: cursor, bottom: o.top };
+    cursor = Math.max(cursor, o.bottom);
+  }
+  if (area.bottom - cursor > best.bottom - best.top) best = { top: cursor, bottom: area.bottom };
+  return best;
+}
+
+interface PeekBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  /** Where the dimmed table starts (it stays off the actions), or null for no dim. */
+  readonly dimTop: number | null;
+}
+
+/**
+ * Where a phone peek goes, in order: a strip of the field clear of the tapped
+ * card and of the open actions; a strip clear of the actions only (the table
+ * dims); the field center (dimmed).
+ */
+function peekBox(trigger: DOMRect, ratio: number): PeekBox {
+  const fieldRect = document
+    .querySelector<HTMLElement>('[data-area="field"]')
+    ?.getBoundingClientRect();
+  const area = fieldRect ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+  const avoid = [...document.querySelectorAll<HTMLElement>("[data-preview-avoid]")]
+    .map((element) => element.getBoundingClientRect())
+    .filter(
+      (rect) =>
+        rect.width > 0 && rect.height > 0 && rect.right > area.left && rect.left < area.right,
+    );
+  const span = (rect: DOMRect): Band => ({ top: rect.top - MARGIN, bottom: rect.bottom + MARGIN });
+  const field: Band = { top: area.top + MARGIN, bottom: area.bottom - MARGIN };
+  const maxWidth = Math.min(WIDTH, area.width - 2 * MARGIN);
+  const centerX = (w: number) => area.left + (area.width - w) / 2;
+  const fitIn = (band: Band, dim: boolean): PeekBox | null => {
+    const width = Math.min(maxWidth, (band.bottom - band.top) / ratio);
+    if (width < MIN_PEEK_WIDTH) return null;
+    const top = band.top + (band.bottom - band.top - width * ratio) / 2;
+    return { left: centerX(width), top, width, dimTop: dim ? band.top - MARGIN : null };
+  };
+  return (
+    // Clear of the tapped card and of the open actions (the confirm button)…
+    fitIn(freeBand(field, [trigger, ...avoid].map(span)), false) ??
+    // …or, on a short screen, over the card but still clear of the actions, on a dimmed table…
+    fitIn(freeBand(field, avoid.map(span)), true) ??
+    // …or over the field center.
+    centered()
+  );
+  function centered(): PeekBox {
+    const width = Math.min(maxWidth, (area.height - 2 * MARGIN) / ratio);
+    return {
+      left: centerX(width),
+      top: area.top + (area.height - width * ratio) / 2,
+      width,
+      dimTop: 0,
+    };
+  }
+}
 
 function PreviewLayer({
   card,
@@ -188,8 +325,15 @@ function PreviewLayer({
   readonly notice: string | null;
   readonly onClose: () => void;
 }) {
-  const modal = open.mode !== "hover";
+  const modal = open.mode === "touch" || open.mode === "dialog";
   const touch = open.mode === "touch";
+  const peek = open.mode === "peek";
+  const [dimTop, setDimTop] = useState<number | null>(null);
+  // The small card's art is already loaded: it shows under the large one while that loads.
+  const [placeholder] = useState(() => {
+    const image = open.trigger?.querySelector<HTMLImageElement>('img[data-testid="card-art"]');
+    return image?.currentSrc || null;
+  });
   const frame = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -197,10 +341,46 @@ function PreviewLayer({
     if (modal || frame.current === null) return;
     const element = frame.current;
     const fit = () => {
+      if (peek) {
+        const ratio = card.landscape ? LANDSCAPE_RATIO : PORTRAIT_RATIO;
+        const box = peekBox(open.rect, ratio);
+        element.style.width = `${box.width}px`;
+        element.style.left = `${box.left}px`;
+        element.style.top = `${Math.max(MARGIN, box.top)}px`;
+        setDimTop(box.dimTop);
+        return;
+      }
+      const box = element.getBoundingClientRect();
+      if (open.placement !== "auto") {
+        const field = document
+          .querySelector<HTMLElement>('[data-area="field"]')
+          ?.getBoundingClientRect();
+        if (field) {
+          let left: number;
+          let top: number;
+          if (open.placement === "center") {
+            left = field.left + (field.width - box.width) / 2;
+            top = field.top + (field.height - box.height) / 2;
+          } else {
+            // Beside the hand, anchored to the right edge of the field.
+            left = field.right - box.width - 16;
+            top = open.rect.top + open.rect.height / 2 - box.height / 2;
+          }
+          element.style.left = `${Math.max(
+            MARGIN,
+            Math.min(left, window.innerWidth - box.width - MARGIN),
+          )}px`;
+          element.style.top = `${Math.max(
+            MARGIN,
+            Math.min(top, window.innerHeight - box.height - MARGIN),
+          )}px`;
+          return;
+        }
+      }
       const desiredTop = open.rect.top + open.rect.height / 2 - 160;
       element.style.top = `${Math.max(
         MARGIN,
-        Math.min(desiredTop, window.innerHeight - element.getBoundingClientRect().height - MARGIN),
+        Math.min(desiredTop, window.innerHeight - box.height - MARGIN),
       )}px`;
     };
     fit();
@@ -212,7 +392,7 @@ function PreviewLayer({
       observer?.disconnect();
       window.removeEventListener("resize", fit);
     };
-  }, [open, modal, touch]);
+  }, [open, modal, touch, peek, card.landscape]);
   // The layer is a portal, but React bubbles its events to the card (and the
   // button around it): a tap on the backdrop must never play or select it.
   const contain = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -262,32 +442,54 @@ function PreviewLayer({
     };
   }, [modal, touch, onClose, open.trigger]);
 
+  const noticeLine = notice ? (
+    <p className={styles.notice} data-testid="preview-notice">
+      {notice}
+    </p>
+  ) : null;
+  const textBody = (withNotice: boolean, className: string | undefined) => (
+    <div className={className}>
+      <h3 className={styles.name}>{card.name}</h3>
+      {card.typeLine ? <p className={styles.type}>{card.typeLine}</p> : null}
+      {withNotice ? noticeLine : null}
+      {card.rulesText.length > 0 ? <RulesText lines={card.rulesText} /> : null}
+    </div>
+  );
+  const text = textBody(true, styles.text);
+  // Floating previews show the printed card alone: its art already carries the
+  // text. The text panel is only the fallback for a card without art.
+  const art = (
+    <CardImage
+      src={card.imageUrl}
+      alt={`${card.name}, large`}
+      sizes={`${WIDTH}px`}
+      priority
+      landscape={card.landscape}
+      frameClassName={card.landscape ? styles.artWide : styles.art}
+      frameProps={placeholder ? { style: { backgroundImage: `url("${placeholder}")` } } : undefined}
+      fallback={modal ? null : text}
+    />
+  );
   const body = (
     <div
       ref={frame}
       className={styles.preview}
       data-testid="card-preview"
       data-mode={open.mode}
+      data-art={card.imageUrl ? "true" : undefined}
       aria-hidden={modal ? undefined : true}
-      style={modal ? undefined : placement(open.rect)}
+      style={modal ? undefined : placementStyle(open.rect, open.placement)}
     >
-      <CardImage
-        src={card.imageUrl}
-        alt={`${card.name}, large`}
-        sizes={`${WIDTH}px`}
-        landscape={card.landscape}
-        frameClassName={card.landscape ? styles.artWide : styles.art}
-      />
-      <div className={styles.text}>
-        <h3 className={styles.name}>{card.name}</h3>
-        {card.typeLine ? <p className={styles.type}>{card.typeLine}</p> : null}
-        {notice ? (
-          <p className={styles.notice} data-testid="preview-notice">
-            {notice}
-          </p>
-        ) : null}
-        {card.rulesText.length > 0 ? <RulesText lines={card.rulesText} /> : null}
-      </div>
+      {art}
+      {modal ? (
+        text
+      ) : card.imageUrl ? (
+        <>
+          {/* Kept in the DOM (off screen) so the card's text stays findable. */}
+          {textBody(false, styles.offscreen)}
+          {noticeLine}
+        </>
+      ) : null}
       {modal && actions ? (
         <div
           className={styles.actions}
@@ -301,7 +503,21 @@ function PreviewLayer({
     </div>
   );
 
-  if (!modal) return body;
+  if (!modal)
+    // One shape for both cases, so the panel is not remounted when the dim turns on.
+    return (
+      <>
+        {peek && dimTop !== null ? (
+          <div
+            className={styles.dim}
+            data-testid="card-preview-dim"
+            aria-hidden="true"
+            style={{ top: Math.max(0, dimTop) }}
+          />
+        ) : null}
+        {body}
+      </>
+    );
   return (
     <div
       ref={dialogRef}
@@ -344,7 +560,8 @@ function PreviewLayer({
 }
 
 /** Beside the card, on the side with more room, kept inside the viewport. */
-function placement(rect: DOMRect): React.CSSProperties {
+function placementStyle(rect: DOMRect, placement: PreviewPlacement): React.CSSProperties {
+  if (placement !== "auto") return {};
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const rightRoom = vw - rect.right - GAP - MARGIN;

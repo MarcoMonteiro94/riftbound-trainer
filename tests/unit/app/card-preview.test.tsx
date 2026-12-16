@@ -148,12 +148,15 @@ describe("card preview: touch long-press", () => {
     expect(preview()).toBeNull();
   });
 
-  it("a quick tap or a drag does not open it", () => {
+  it("a quick tap opens the floating peek, the next tap closes it, and a drag opens nothing", () => {
     const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
     pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
     advance(100);
     pointer(card, "pointerup", "touch");
     advance(700);
+    expect(preview()?.getAttribute("data-mode")).toBe("peek");
+    expect(preview()!.closest('[role="dialog"]')).toBeNull();
+    act(() => void document.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
     expect(preview()).toBeNull();
     pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
     pointer(card, "pointermove", "touch", { clientX: 10, clientY: 60 });

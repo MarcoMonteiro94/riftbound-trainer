@@ -29,6 +29,19 @@
   outline-offset: 3px;
   box-shadow: 0 0 0 5px var(--color-primary-soft);
 }
+@media (max-width: 899.98px), (max-height: 500px) {
+  /* Phones show a whole hand of playable cards: a hairline marks them, so the
+     2px ring stays for the one card that is selected (Proposta C). */
+  .cardButton {
+    outline-width: 1px;
+    outline-offset: 1px;
+  }
+  .cardButton[aria-pressed="true"] {
+    outline-width: 2px;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--color-primary-soft);
+  }
+}
 .cardButton:disabled,
 .cardButton[aria-disabled="true"] {
   color: var(--color-text-disabled);
@@ -148,6 +161,14 @@
   flex: none;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+@media (max-width: 640px) {
+  /* A phone row is narrower than the four actions: they wrap instead of
+     running off the screen. */
+  .promptActions {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
 }
 .prompt button,
 .notice button {
@@ -273,5 +294,158 @@
     font-size: 7px;
     line-height: 10px;
     letter-spacing: 0;
+  }
+}
+
+/* Contextual auto-pay chip on a playable hand card (§5): colour, coin icon and
+   a 44px hit area; it only appears over the card or when it is selected. */
+.autoPay {
+  position: absolute;
+  top: -18px;
+  left: -8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-quick) var(--ease);
+}
+.autoPayIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  box-shadow: var(--shadow);
+}
+.autoPayText {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  padding: 0 4px;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 12px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* The gold ring already says "playable": the PLAY chip only names it on the
+   card under the pointer, in focus or selected (#473 review P2-4). */
+.playBadge {
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease);
+}
+.handCard:hover .playBadge,
+.handCard:focus-within .playBadge,
+.handCard[data-selected="true"] .playBadge {
+  opacity: 1;
+}
+
+.handCard:hover .autoPay,
+.handCard:focus-within .autoPay,
+.handCard[data-selected="true"] .autoPay {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Touch screens have no hover: the circular chip would cover most of the small
+   hand card and duplicate the action bar's Confirm play. Hide it there. */
+@media (hover: none), (max-width: 899.98px) {
+  .autoPay {
+    display: none;
+  }
+}
+.autoPay:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-full);
+}
+@media (hover: hover) {
+  .autoPay:hover .autoPayIcon {
+    border-color: var(--color-primary-hover);
+  }
+}
+.autoPay:active .autoPayIcon {
+  background: var(--color-primary-pressed);
+  color: var(--color-on-primary);
+}
+
+/* Target mode toast (§8): a centered pill at the top of the board with Cancel. */
+.targetToast {
+  position: fixed;
+  top: calc(var(--header-height, 54px) + var(--space-2));
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100vw - 2 * var(--space-3));
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-target) 70%, var(--color-border-hover));
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  color: var(--color-text);
+  box-shadow: var(--shadow-strong);
+  transform: translateX(-50%);
+}
+.targetToast > svg {
+  flex: none;
+  color: var(--color-target);
+}
+.targetToast p {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.targetToast button {
+  flex: none;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.targetToast button:active {
+  background: var(--color-tint-pressed);
+}
+.targetToast button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .targetToast button:hover {
+    border-color: var(--color-border-hover);
+    background: var(--color-tint-hover);
   }
 }
