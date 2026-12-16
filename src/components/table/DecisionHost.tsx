@@ -9,7 +9,7 @@
  * (`MatchController.check`): o confirmar só habilita quando ele aceita.
  */
 
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type CSSProperties } from "react";
 import {
   ASSIGN_COMBAT_DAMAGE,
   type CardDefinitionMap,
@@ -56,6 +56,7 @@ import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, RulesText } from "@/components/cards";
 import { CombatDamagePanel } from "./CombatDamagePanel";
 import { usePick } from "./pick-interaction";
+import { offBoardOptions } from "./decision-layout";
 import styles from "./decision.module.css";
 
 export interface DecisionPanelProps {
@@ -350,43 +351,91 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   const names = describeItems(view, defs, options);
   const problem = objectsProblem(selected.length, bounds);
   const ready = problem === null && accepts([...selected]);
+  // #474: cards the table doesn't show (the top of a deck) are laid out large,
+  // in a row, in the sheet that drops from the top.
+  const offBoard = offBoardOptions(view, decision);
   return (
     <form
       className={styles.panel}
       aria-label="Choose objects"
+      data-off-board={offBoard ? "true" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) send([...selected]);
       }}
     >
-      <p className={styles.lead}>{objectsInstruction(bounds)}</p>
-      <p className={styles.muted}>Tap them on the table or in the list.</p>
-      <ul className={styles.options}>
+      <div className={offBoard ? styles.peekBar : styles.panel}>
+        <p className={styles.lead}>{objectsInstruction(bounds)}</p>
+        {offBoard ? null : <p className={styles.muted}>Tap them on the table or in the list.</p>}
+        {offBoard ? (
+          <p className={styles.muted} role="status" data-testid="objects-counter">
+            {objectsCounter(selected.length, bounds)}
+          </p>
+        ) : null}
+        {offBoard ? (
+          <button type="submit" className={styles.primary} disabled={!ready}>
+            Confirm
+          </button>
+        ) : null}
+      </div>
+      <ul
+        className={offBoard ? styles.peekCards : styles.options}
+        style={offBoard ? ({ "--peek-count": options.length } as CSSProperties) : undefined}
+      >
         {options.map((id) => {
           const chosen = selected.includes(id);
+          const name = names[id] ?? id;
           return (
             <li key={id}>
               <button
                 type="button"
-                className={styles.toggle}
+                className={offBoard ? styles.peekCard : styles.toggle}
                 aria-pressed={chosen}
+                aria-label={offBoard ? name : undefined}
                 disabled={!chosen && selected.length >= bounds.max}
                 onClick={() => toggle(id)}
               >
-                {names[id]}
+                {offBoard ? (
+                  <PeekArt name={view.cards[id] ? (defs[view.cards[id].defId]?.name ?? name) : name} />
+                ) : (
+                  name
+                )}
+                {offBoard ? (
+                  <span className={styles.peekTag} aria-hidden="true">
+                    {chosen ? "Selected" : "Select"}
+                  </span>
+                ) : null}
               </button>
             </li>
           );
         })}
       </ul>
-      <p className={styles.muted} role="status" data-testid="objects-counter">
-        {objectsCounter(selected.length, bounds)}
-      </p>
-      <button type="submit" className={styles.primary} disabled={!ready}>
-        Confirm
-      </button>
+      {offBoard ? null : (
+        <>
+          <p className={styles.muted} role="status" data-testid="objects-counter">
+            {objectsCounter(selected.length, bounds)}
+          </p>
+          <button type="submit" className={styles.primary} disabled={!ready}>
+            Confirm
+          </button>
+        </>
+      )}
       <ErrorLine error={error} />
     </form>
+  );
+}
+
+/** A looked-at card's printed art, or its name on a plain face. */
+function PeekArt({ name }: { name: string }) {
+  const art = findCatalogCard(name)?.imageUrl ?? null;
+  return (
+    <span className={styles.peekArt}>
+      <CardImage
+        src={art}
+        sizes="(max-width: 899.98px) 100px, 220px"
+        fallback={<span className={styles.peekFallback}>{name}</span>}
+      />
+    </span>
   );
 }
 

@@ -676,9 +676,14 @@
   justify-content: center;
   padding: var(--space-3);
   box-sizing: border-box;
-  background: var(--color-bg);
+  /* #474: setup overlays dim the table without hiding it. */
+  background: color-mix(in srgb, var(--color-overlay) 82%, transparent);
   pointer-events: auto;
   overflow: hidden;
+}
+
+.lifecycleLayer:has([data-testid="game-result"]) {
+  background: var(--color-bg);
 }
 
 .lifecycleLayer:empty {
@@ -1426,4 +1431,98 @@
 /* The result screen owns the viewport: the board panel must not intercept it. */
 .table[data-status="finished"] .panel {
   display: none;
+}
+
+/* #474: a pending decision sits on the table (spec §9). A prompt (options, a
+   player, a name, top or bottom) floats over the battlefield row; a deck peek
+   drops as a sheet from the top, covering the opponent's half and leaving
+   ours and the hand in sight. Targets on the table keep the rail (desktop) or
+   the bottom sheet (phones), out of the way of what is being targeted. */
+.sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+  position: fixed;
+  top: calc(var(--bf-row-top) + var(--bf-row-height) / 2);
+  right: auto;
+  bottom: auto;
+  left: calc(var(--bf-row-left) + var(--bf-row-width) / 2);
+  z-index: 45;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-deep);
+  /* The table dims around the prompt but stays visible (spec §9). */
+  box-shadow:
+    var(--shadow-strong),
+    0 0 0 100vmax color-mix(in srgb, var(--color-bg-deep) 45%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+/* The rail is a stacking context on desktop: lift it while it holds a
+   decision placed over the table, so the table's cards stay underneath. */
+.panel:has(> .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed])),
+.panel:has(> .sheet[data-layout="top"]:not([data-collapsed])) {
+  z-index: 60;
+}
+
+.sheet[data-layout="top"]:not([data-collapsed]) {
+  position: fixed;
+  top: var(--field-top, 0px);
+  right: 0;
+  bottom: auto;
+  left: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 41dvh;
+  max-height: none;
+  overflow: hidden;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--color-primary-line);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background-color: var(--color-bg-deep);
+  box-shadow: var(--shadow-strong);
+  animation: decisionDrop var(--dur-quick) var(--ease);
+}
+
+.sheet[data-layout="top"]:not([data-collapsed]) > :last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@keyframes decisionDrop {
+  from {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .sheet[data-layout="top"]:not([data-collapsed]) {
+    height: 35dvh;
+    padding: var(--space-2) var(--space-2) var(--space-2);
+  }
+}
+
+@media (max-height: 500px) {
+  .sheet[data-layout="top"]:not([data-collapsed]) {
+    height: 62dvh;
+    padding: 4px var(--space-3) var(--space-2);
+  }
+  .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed]) {
+    width: min(420px, calc(100vw - 16px));
+    max-height: calc(100dvh - 8px);
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[data-layout="top"] {
+    animation: none;
+  }
 }

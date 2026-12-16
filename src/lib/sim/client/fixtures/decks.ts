@@ -106,6 +106,21 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
       units: { type: "unit", controller: "friendly" },
       to: "chosen",
     }),
+    // #474: look at the top 3 of the Main Deck and keep 1 (the top sheet).
+    decisionSpell(
+      "a-look-top",
+      "fury",
+      {
+        kind: "sequence",
+        steps: [
+          { kind: "look", amount: 3, bind: "looked" },
+          { kind: "chooseFromLooked", from: { bound: "looked" }, count: { exact: 1 }, bind: "chosen" },
+          { kind: "moveLooked", target: { bound: "chosen" }, to: "hand" },
+          { kind: "recycle", target: { bound: "looked" } },
+        ],
+      },
+      { name: "Stacked Deck" },
+    ),
     decisionSpell("a-name-tag", "fury", {
       kind: "chooseName",
       among: "tag",

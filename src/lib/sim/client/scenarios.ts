@@ -210,6 +210,15 @@ const P1_RESOLVES_C73: readonly IntentInput[] = [
   { type: "passPriority", seat: "p2" },
 ];
 
+/** Deck A for p1 with Blood Rush swapped for Flash, so three spells stack on turn 1. */
+const CHAIN_STACK: GameConfigInput = {
+  ...duelConfig(SEED),
+  players: {
+    p1: { ...DECK_A, mainDeck: DECK_A.mainDeck.map((id) => (id === "a-spell" ? "a-reaction" : id)) },
+    p2: DECK_B,
+  },
+};
+
 /** A decision scenario: p1's spells are `spell` and the viewer is p1. */
 const decisionScenario = (
   description: string,
@@ -348,6 +357,7 @@ export const SCENARIO_IDS = [
   "main-phase",
   "opponent-turn",
   "spell-on-chain",
+  "chain-stack",
   "showdown",
   "main-three-runes",
   "main-two-domains",
@@ -377,6 +387,7 @@ export const SCENARIO_IDS = [
   "decision-top-or-bottom",
   "decision-choose-option",
   "decision-choose-player",
+  "decision-look-top",
   "restricted-pool",
   "incinerate",
   "irelia-discount",
@@ -410,6 +421,18 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
         cardId: "c73",
         payWith: [{ runeId: "c78", ability: "exhaust" }],
       },
+    ],
+  },
+  "chain-stack": {
+    description: "Three spells stacked on the chain, awaiting Priority passes.",
+    config: CHAIN_STACK,
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c73", payWith: [{ runeId: "c78", ability: "exhaust" }] },
+      { type: "playCard", seat: "p1", cardId: "c72" },
+      { type: "playCard", seat: "p1", cardId: "c80" },
     ],
   },
   showdown: {
@@ -662,6 +685,13 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     "p1's spell resolves and chooses Cards or Runes (chooseOption).",
     "p1",
     "a-choose-option",
+    P1_RESOLVES_C73,
+    SCENIC_DEFS,
+  ),
+  "decision-look-top": decisionScenario(
+    "p1's Stacked Deck resolves: look at the top 3 of the Main Deck and keep 1 (chooseObjects).",
+    "p1",
+    "a-look-top",
     P1_RESOLVES_C73,
     SCENIC_DEFS,
   ),

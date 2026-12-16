@@ -112,46 +112,54 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
     if (!result.ok) setError(`Couldn't confirm the mulligan: ${result.error.message}`);
   };
 
+  const opponent = opponentOf(seat);
+  const first = view.turn.firstPlayer;
   return (
     <section
-      className={styles.lifecycle}
+      className={`${styles.lifecycle} ${styles.setup}`}
       aria-labelledby="mulligan-title"
       data-mulligan-seat={seat}
+      data-testid="mulligan"
     >
-      <div className={styles.heading}>
-        <h2 id="mulligan-title" className={styles.title}>
-          {seat === viewer ? "Your mulligan" : "Opponent's mulligan"}
-        </h2>
-        <FirstPlayer view={view} viewer={viewer} />
+      <div className={styles.setupRow} data-side="opponent">
+        <CardBacks count={view.players[opponent].hand.length} />
+        <TurnBadge first={first === opponent} />
       </div>
-      <p className={styles.muted}>
-        Choose up to {MAX_MULLIGAN} cards to set aside and draw replacements, or keep the hand.
-      </p>
-      <ul className={styles.hand} aria-label="Opening hand">
-        {hand.map((card) => {
-          const isSelected = selected.includes(card.id);
-          return (
-            <li key={card.id}>
-              <button
-                type="button"
-                className={styles.card}
-                data-card-id={card.id}
-                aria-label={card.label}
-                aria-pressed={isSelected}
-                disabled={full && !isSelected}
-                onClick={() => toggle(card.id)}
-              >
-                <Card card={card} size="hand" />
-                {/* The card hides its name at phone size; the choice needs it. */}
-                <span className={styles.cardCaption} aria-hidden="true">
-                  {card.name}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className={styles.actions}>
+      <div className={styles.setupCenter}>
+        <div className={styles.titleBox}>
+          <h2 id="mulligan-title" className={styles.title}>
+            {seat === viewer ? "Your mulligan" : "Opponent's mulligan"}
+          </h2>
+          <FirstPlayer view={view} viewer={viewer} />
+        </div>
+        <p className={styles.muted}>
+          Choose up to {MAX_MULLIGAN} cards to set aside and draw replacements, or keep the hand.
+        </p>
+      </div>
+      <div className={styles.setupRow} data-side="you">
+        <ul className={styles.hand} aria-label="Opening hand">
+          {hand.map((card) => {
+            const isSelected = selected.includes(card.id);
+            return (
+              <li key={card.id}>
+                <button
+                  type="button"
+                  className={styles.card}
+                  data-card-id={card.id}
+                  aria-label={card.label}
+                  aria-pressed={isSelected}
+                  disabled={full && !isSelected}
+                  onClick={() => toggle(card.id)}
+                >
+                  <Card card={card} size="hand" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <TurnBadge first={first === seat} />
+      </div>
+      <div className={styles.setupActions}>
         <button type="button" className={styles.primary} onClick={confirm}>
           {selected.length === 0 ? "Keep hand" : "Confirm mulligan"}
         </button>
@@ -168,6 +176,26 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
   );
 }
 
+/** The other seat's opening hand: backs only, it never shows. */
+function CardBacks({ count }: { count: number }) {
+  return (
+    <ul className={styles.backs} aria-label={`Opponent's hand: ${count} cards`}>
+      {Array.from({ length: count }, (_, index) => (
+        <li key={index} className={styles.back} aria-hidden="true" />
+      ))}
+    </ul>
+  );
+}
+
+/** "1st" or "2nd" next to a row: who takes the first turn. */
+function TurnBadge({ first }: { first: boolean }) {
+  return (
+    <span className={styles.badge} data-first={first ? "true" : undefined}>
+      {first ? "1st" : "2nd"}
+    </span>
+  );
+}
+
 function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
@@ -178,32 +206,57 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
     const result = dispatch({ type: "startGame", seat: view.turn.firstPlayer });
     if (!result.ok) setError(`Couldn't start the game: ${result.error.message}`);
   };
+  const opponentStarts = view.turn.firstPlayer !== viewer;
   return (
-    <section className={styles.lifecycle} aria-labelledby="ready-title">
-      <div className={styles.heading}>
-        <h2 id="ready-title" className={styles.title} ref={heading} tabIndex={-1}>
-          Ready to start
-        </h2>
-        <FirstPlayer view={view} viewer={viewer} />
+    <section
+      className={`${styles.lifecycle} ${styles.setup} ${styles.ready}`}
+      aria-labelledby="ready-title"
+      data-testid="ready-to-start"
+    >
+      <div
+        className={styles.starter}
+        data-side="opponent"
+        data-starts={opponentStarts ? "true" : undefined}
+      >
+        <span className={styles.starterLabel}>
+          {opponentStarts ? "Opponent starts" : "Opponent goes second"}
+        </span>
       </div>
-      <p className={styles.muted}>Both mulligans are done. Your hand:</p>
-      <ul className={styles.hand} aria-label="Your hand">
-        {buildTableView(view, defs, viewer).you.hand.map((card) => (
-          <li key={card.id}>
-            <Card card={card} size="hand" />
-          </li>
-        ))}
-      </ul>
-      <div className={styles.actions}>
-        {botStarts ? (
-          <p className={styles.muted} role="status">
-            The bot goes first and is starting the game…
-          </p>
-        ) : (
-          <button type="button" className={styles.primary} onClick={start}>
-            Start game
-          </button>
-        )}
+      <div className={styles.setupCenter}>
+        <div className={styles.titleBox}>
+          <h2 id="ready-title" className={styles.title} ref={heading} tabIndex={-1}>
+            Ready to start
+          </h2>
+          <FirstPlayer view={view} viewer={viewer} />
+        </div>
+        <p className={styles.muted}>Both mulligans are done. Your hand:</p>
+        <ul className={styles.miniHand} aria-label="Your hand">
+          {buildTableView(view, defs, viewer).you.hand.map((card) => (
+            <li key={card.id}>
+              <Card card={card} size="hand" />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div
+        className={styles.starter}
+        data-side="you"
+        data-starts={opponentStarts ? undefined : "true"}
+      >
+        <span className={styles.starterLabel}>
+          {opponentStarts ? "You go second" : "You start"}
+        </span>
+        <div className={styles.setupActions}>
+          {botStarts ? (
+            <p className={styles.muted} role="status">
+              The bot goes first and is starting the game…
+            </p>
+          ) : (
+            <button type="button" className={styles.primary} onClick={start}>
+              Start game
+            </button>
+          )}
+        </div>
       </div>
       {error && (
         <p role="alert" className={styles.error}>

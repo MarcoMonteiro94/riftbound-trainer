@@ -45,6 +45,7 @@ export function Battlefield({
       data-feedback={feedback?.kind}
       data-area="battlefield"
       data-card-id={battlefield.id}
+      data-battlefield-id={battlefield.id}
       {...highlight}
     >
       <PlayDestination
@@ -89,6 +90,7 @@ export function Battlefield({
               type="button"
               className={`${styles.bfArtWrap} ${styles.bfPreview}`}
               aria-label={`Preview ${name}`}
+              data-bf-art=""
               {...bind}
             >
               <CardImage
@@ -99,7 +101,7 @@ export function Battlefield({
               />
             </button>
           ) : (
-            <span className={styles.bfRune} aria-hidden="true" />
+            <span className={styles.bfRune} aria-hidden="true" data-bf-art="" />
           )}
           {yourUnits.length > 0 ? (
             <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>

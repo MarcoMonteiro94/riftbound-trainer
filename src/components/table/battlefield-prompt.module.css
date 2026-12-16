@@ -1,0 +1,184 @@
+/* Showdown prompt next to its battlefield (#474). Desktop: a small popover to
+   the right of the battlefield card. Phones: a 264x47 strip above the row. */
+
+.prompt {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  grid-template-areas:
+    "title close"
+    "action action";
+  align-items: center;
+  gap: 3px 4px;
+  width: 152px;
+  padding: 4px;
+  /* Until it is measured it waits, centred over the table. */
+  top: calc(var(--bf-art-top, 50vh) + var(--bf-art-height, 0px) / 2 - 27px);
+  left: min(
+    calc(var(--bf-art-left, 50vw) + var(--bf-art-width, 0px) + 8px),
+    calc(100vw - 160px)
+  );
+  border: 1px solid color-mix(in srgb, var(--color-primary-line) 70%, var(--color-border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-bg-deep) 94%, transparent);
+  box-shadow: var(--shadow);
+  color: var(--color-text);
+}
+
+.prompt:not([data-anchored]) {
+  visibility: hidden;
+}
+
+.flag {
+  display: none;
+}
+
+.title {
+  grid-area: title;
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding-left: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.titleText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.close {
+  position: relative;
+  grid-area: close;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+/* The ✕ keeps a 24px hit area on desktop without growing the popover. */
+.close::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+
+.action {
+  grid-area: action;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
+  color: var(--color-on-primary);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease);
+}
+
+.action:active {
+  background: color-mix(in srgb, var(--color-success) 68%, var(--color-bg-deep));
+}
+
+.action:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--text-caption);
+}
+
+@media (hover: hover) {
+  .action:hover {
+    background: color-mix(in srgb, var(--color-success) 88%, var(--color-bg-deep));
+  }
+  .close:hover {
+    color: var(--color-text);
+    background: var(--color-fill-1);
+  }
+}
+
+/* Phones: a horizontal strip above the battlefield row, centred. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .prompt {
+    grid-template-columns: auto minmax(0, 1fr) 38px;
+    grid-template-areas: "title action close";
+    gap: 6px;
+    width: min(264px, calc(100vw - 16px));
+    height: 47px;
+    padding: 4px 4px 4px 8px;
+    top: max(4px, calc(var(--bf-row-top, 50vh) - 51px));
+    left: calc(var(--bf-row-left, 0px) + var(--bf-row-width, 100vw) / 2);
+    transform: translateX(-50%);
+  }
+
+  .prompt:not([data-anchored]) {
+    visibility: visible;
+  }
+
+  .flag {
+    display: none;
+  }
+
+  .title {
+    flex-direction: column;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .action {
+    min-height: 38px;
+    font-size: var(--text-small);
+  }
+
+  .close {
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--color-border);
+    background: var(--color-fill-1);
+  }
+
+  .close::after {
+    content: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+}

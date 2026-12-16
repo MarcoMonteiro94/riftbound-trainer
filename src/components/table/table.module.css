@@ -1786,7 +1786,7 @@
   .chainSlot {
     display: block;
     flex: none;
-    width: 132px;
+    width: 127px;
     height: 62px;
     margin-inline: auto;
   }
@@ -1951,7 +1951,7 @@
     grid-area: chain;
     align-self: center;
     justify-self: center;
-    width: 132px;
+    width: 160px;
     height: 62px;
   }
 

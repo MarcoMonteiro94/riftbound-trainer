@@ -395,3 +395,271 @@
     animation: none;
   }
 }
+
+/* ---------- #474: setup overlays over the dimmed table (spec §9) ----------
+   The table stays visible behind; a thin title box sits on the horizontal
+   axis, the opponent's row above it and ours below. The cards are sized from
+   the overlay itself: 4 in a row across, 2 rows down. */
+.setup {
+  --mull-gap: 18px;
+  --mull-w: min(
+    200px,
+    calc((100cqw - 3 * var(--mull-gap) - 72px) / 4),
+    calc((100cqh - 240px) / 1.6 * 5 / 7)
+  );
+  /* The opponent's backs are a smaller echo of our hand. */
+  --back-w: calc(var(--mull-w) * 0.6);
+  container-type: size;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.setupRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.setupRow[data-side="opponent"] {
+  align-self: end;
+}
+
+.setupRow[data-side="you"] {
+  align-self: start;
+}
+
+.setupCenter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.titleBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) var(--space-6);
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg-deep) 88%, transparent);
+}
+
+.setup .title {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.setup .title::before {
+  content: "— ";
+  color: var(--color-primary);
+}
+
+.setup .title::after {
+  content: " —";
+  color: var(--color-primary);
+}
+
+.setup .firstPlayer {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.setup .hand,
+.backs {
+  --tcard-w: var(--mull-w);
+  --tcard-h: calc(var(--mull-w) * 7 / 5);
+  --thand-w: var(--mull-w);
+  --thand-h: calc(var(--mull-w) * 7 / 5);
+  flex-wrap: nowrap;
+  gap: var(--mull-gap);
+  padding: 0;
+}
+
+.backs {
+  display: flex;
+  margin: 0;
+  list-style: none;
+}
+
+.backs {
+  gap: calc(var(--mull-gap) * 0.6);
+}
+
+.back {
+  width: var(--back-w);
+  aspect-ratio: 5 / 7;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-card);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-border-hover) 40%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    var(--color-surface);
+}
+
+.badge {
+  min-width: 32px;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border-hover);
+  border-radius: 999px;
+  background: var(--color-bg-deep);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  text-align: center;
+}
+
+.badge[data-first] {
+  border-color: var(--color-primary-line);
+  color: var(--color-primary);
+}
+
+/* Marked to set aside: smaller, darker, an orange edge, nudged toward the
+   centre line (spec: scale .92, brightness .83, 20px). */
+.setup .card[aria-pressed="true"] {
+  outline: 2px solid color-mix(in srgb, var(--color-domain-fury) 55%, var(--color-warn));
+  outline-offset: 0;
+  box-shadow: none;
+  filter: brightness(0.83);
+  transform: translateY(-20px) scale(0.92);
+}
+
+.setupActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.setup .primary {
+  min-width: 180px;
+  border-color: color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
+  background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
+  color: var(--color-on-primary);
+  letter-spacing: 0.04em;
+}
+
+@media (hover: hover) {
+  .setup .primary:hover {
+    background: var(--color-success);
+  }
+}
+
+.setup .primary:active {
+  background: color-mix(in srgb, var(--color-success) 62%, var(--color-bg-deep));
+}
+
+/* Who goes first: two half-height panels, the opponent's warm above and ours
+   teal below; the one that starts is lit. */
+.ready {
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: stretch;
+}
+
+.starter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  opacity: 0.6;
+}
+
+.starter[data-side="opponent"] {
+  border-color: color-mix(in srgb, var(--color-domain-fury) 55%, var(--color-border));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-domain-fury) 22%, var(--color-bg-deep)),
+    color-mix(in srgb, var(--color-domain-fury) 6%, var(--color-bg-deep))
+  );
+}
+
+.starter[data-side="you"] {
+  border-color: color-mix(in srgb, var(--color-domain-calm) 55%, var(--color-border));
+  background: linear-gradient(
+    200deg,
+    color-mix(in srgb, var(--color-domain-calm) 20%, var(--color-bg-deep)),
+    color-mix(in srgb, var(--color-domain-calm) 5%, var(--color-bg-deep))
+  );
+}
+
+.starter[data-starts] {
+  opacity: 1;
+  border-width: 2px;
+}
+
+.starterLabel {
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.miniHand {
+  --tcard-w: 44px;
+  --tcard-h: 62px;
+  --thand-w: 44px;
+  --thand-h: 62px;
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-height: 500px) {
+  .setup {
+    --mull-w: min(
+      200px,
+      calc((100cqw - 3 * var(--mull-gap) - 72px) / 4),
+      calc((100cqh - 170px) / 1.6 * 5 / 7)
+    );
+    gap: 4px;
+    padding: 4px;
+  }
+  .setupCenter > .muted,
+  .ready .setupCenter > .muted {
+    display: none;
+  }
+  .miniHand {
+    --tcard-w: 30px;
+    --tcard-h: 42px;
+    --thand-w: 30px;
+    --thand-h: 42px;
+  }
+  .starterLabel {
+    font-size: var(--text-title);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup .card {
+    transition: none;
+  }
+}

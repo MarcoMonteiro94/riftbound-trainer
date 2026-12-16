@@ -78,9 +78,10 @@
     border-color var(--dur-quick) var(--ease);
 }
 
+/* #474: the confirm is green and names the action, as on the battlefield prompt. */
 .primary {
-  border: 1px solid var(--color-primary);
-  background: var(--color-primary);
+  border: 1px solid color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
+  background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
   color: var(--color-on-primary);
 }
 
@@ -113,7 +114,7 @@
 }
 
 .primary:enabled:active {
-  background: var(--color-primary-pressed);
+  background: color-mix(in srgb, var(--color-success) 62%, var(--color-bg-deep));
 }
 
 .secondary:enabled:active,
@@ -178,7 +179,7 @@
 
 @media (hover: hover) {
   .primary:enabled:hover {
-    background: var(--color-primary-hover);
+    background: var(--color-success);
   }
 
   .secondary:enabled:hover,
@@ -359,5 +360,134 @@
   .lead {
     font-size: var(--text-small);
     line-height: var(--leading-small);
+  }
+}
+
+/* #474: the deck peek (look at the top, reveal). Actions in one bar on top,
+   the cards large in a row below, sized from the sheet's height. */
+.peekBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.peekBar .lead {
+  flex: 1 1 auto;
+}
+
+.peekBar .primary {
+  width: auto;
+  min-width: 120px;
+}
+
+.peekCards {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: size;
+}
+
+.peekCards > li {
+  display: flex;
+  flex: none;
+}
+
+/* As large as the sheet allows: the row of N cards fits its width and the
+   cards fit its height (220x308 at most, as in the reference). */
+.peekCard {
+  position: relative;
+  display: flex;
+  width: min(
+    220px,
+    calc((100cqw - (var(--peek-count, 3) - 1) * var(--space-3)) / var(--peek-count, 3)),
+    calc((100cqh - 6px) * 5 / 7)
+  );
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-2);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+.peekCard[aria-pressed="true"] {
+  border-color: var(--color-success);
+  transform: translateY(-4px);
+}
+
+.peekCard:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.peekCard:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.peekArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.peekFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2);
+  font-weight: 600;
+  text-align: center;
+}
+
+.peekTag {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg-deep) 88%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.peekCard[aria-pressed="true"] .peekTag {
+  background: color-mix(in srgb, var(--color-success) 85%, var(--color-bg-deep));
+  color: var(--color-on-primary);
+}
+
+.panel[data-off-board] {
+  height: 100%;
+  min-height: 0;
+}
+
+@media (hover: hover) {
+  .peekCard:enabled:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peekCard {
+    transition: none;
   }
 }
