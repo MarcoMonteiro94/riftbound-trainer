@@ -23,8 +23,12 @@ const rune = (id: string, domain: Domain) =>
   card(id, "rune", [domain], 0, [], { abilities: BASIC_RUNE_ABILITIES });
 
 /** A 0-cost spell whose effect asks a decision when it resolves (or, for modes, when played). */
-const decisionSpell = (id: string, domain: Domain, effect: CardDefinition["effect"]) =>
-  card(id, "spell", [domain], 0, [], { effect });
+const decisionSpell = (
+  id: string,
+  domain: Domain,
+  effect: CardDefinition["effect"],
+  extra: Partial<CardDefinition> = {},
+) => card(id, "spell", [domain], 0, [], { effect, ...extra });
 
 const DRAW_1 = { kind: "draw", amount: 1 } as const;
 
@@ -108,17 +112,30 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
       bind: "tag",
     }),
     // #464: decisions that get their own panel (top/bottom, option, player).
-    decisionSpell("a-choose-option", "fury", {
-      kind: "chooseOption",
-      options: ["Cards", "Runes"],
-      bind: "pick",
+    // The real printed names give the scenarios catalogue art and rules text.
+    decisionSpell(
+      "a-choose-option",
+      "calm",
+      {
+        kind: "chooseOption",
+        options: ["Cards", "Runes"],
+        bind: "pick",
+      },
+      { name: "Party Favors" },
+    ),
+    unit("a-choose-player", "chaos", 0, [], 2, {
+      name: "Bewitching Spirit",
+      abilities: [
+        {
+          id: "choosePlayer",
+          kind: "triggered",
+          trigger: { event: "cardPlayed", filter: { self: true } },
+          effect: { kind: "choosePlayer", among: "any", bind: "who" },
+        },
+      ],
     }),
-    decisionSpell("a-choose-player", "fury", {
-      kind: "choosePlayer",
-      among: "any",
-      bind: "who",
-    }),
-    unit("a-top-or-bottom", "fury", 0, [], 1, {
+    card("a-top-or-bottom", "gear", ["order"], 0, [], {
+      name: "Altar of Memories",
       abilities: [
         {
           id: "topOrBottom",
@@ -128,11 +145,16 @@ export const DECK_DEFS: CardDefinitionMap = Object.fromEntries(
         },
       ],
     }),
-    decisionSpell("a-restricted-energy", "fury", {
-      kind: "add",
-      energy: 2,
-      power: ["A"],
-      spendOnly: "spells",
+    unit("a-restricted-energy", "order", 0, [], 3, {
+      name: "Lux - Crownguard",
+      abilities: [
+        {
+          id: "addEnergyForSpells",
+          kind: "triggered",
+          trigger: { event: "cardPlayed", filter: { self: true } },
+          effect: { kind: "add", energy: 2, spendOnly: "spells" },
+        },
+      ],
     }),
     rune("b-rune-body", "body"),
     card("b-bf-1", "battlefield", []),

@@ -262,9 +262,13 @@ describe("DecisionHost", () => {
     expect(c.getState().pendingDecision).toBeNull();
   });
 
-  it("chooseTopOrBottom has its own panel with Top and Bottom buttons", () => {
+  it("chooseTopOrBottom shows the source card and Top/Bottom buttons", () => {
     const c = render(createScenarioController("decision-top-or-bottom"));
     expect(container.querySelector('[aria-label="Top or bottom"]')).not.toBeNull();
+    const source = container.querySelector('[data-testid="decision-source"]')!;
+    expect(source.textContent).toContain("Altar of Memories");
+    expect(source.textContent).toContain("top or bottom of your Main Deck");
+    expect(source.querySelector('[data-testid="card-art-frame"]')).not.toBeNull();
     expect(container.textContent).toContain("Put the card on the top or bottom of the Main Deck.");
     expect(container.textContent).not.toContain("Choose an option.");
     click(button("Bottom"));
@@ -272,9 +276,12 @@ describe("DecisionHost", () => {
     expect(c.getState().pendingDecision).toBeNull();
   });
 
-  it("chooseOption has its own panel naming the options", () => {
+  it("chooseOption has its own panel naming the source card and options", () => {
     const c = render(createScenarioController("decision-choose-option"));
     expect(container.querySelector('[aria-label="Choose an option"]')).not.toBeNull();
+    const source = container.querySelector('[data-testid="decision-source"]')!;
+    expect(source.textContent).toContain("Party Favors");
+    expect(source.textContent).toContain("Each other player chooses Cards or Runes");
     expect(container.textContent).toContain("Choose one: Cards or Runes.");
     expect(container.textContent).not.toContain("Choose an option.");
     click(button("Runes"));
@@ -282,9 +289,12 @@ describe("DecisionHost", () => {
     expect(c.getState().pendingDecision).toBeNull();
   });
 
-  it("choosePlayer labels the seats You and Opponent", () => {
+  it("choosePlayer shows the source card and labels the seats You and Opponent", () => {
     const c = render(createScenarioController("decision-choose-player"));
     expect(container.querySelector('[aria-label="Choose a player"]')).not.toBeNull();
+    const source = container.querySelector('[data-testid="decision-source"]')!;
+    expect(source.textContent).toContain("Bewitching Spirit");
+    expect(source.textContent).toContain("choose a player");
     expect(container.textContent).toContain("Choose a player.");
     expect(button("p2")).toBeUndefined();
     click(button("Opponent"));

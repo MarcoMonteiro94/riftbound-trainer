@@ -216,10 +216,11 @@ const decisionScenario = (
   seat: Seat,
   spell: string,
   intents: readonly IntentInput[],
+  defs: CardDefinitionMap = DECK_DEFS,
 ): Scenario => ({
   description,
   config: spellsConfig(seat, spell),
-  defs: DECK_DEFS,
+  defs,
   viewer: "p1",
   intents,
 });
@@ -293,6 +294,53 @@ const INCINERATE_INTENTS: readonly IntentInput[] = [
   { type: "passFocus", seat: "p1" },
   { type: "endTurn", seat: "p2" },
 ];
+
+/**
+ * Real printed names for the synthetic fixture deck, for the scenarios used in
+ * visual review: the board shows the catalogue art and rules text instead of
+ * text-only fixture tiles. The effects and ids stay the fixtures'.
+ */
+const SCENIC_NAMES: Readonly<Record<string, string>> = {
+  "a-legend": "Annie - Dark Child",
+  "a-champion": "Vi - Destructive",
+  "a-unit-1": "Daring Poro",
+  "a-unit-2": "Pouty Poro",
+  "a-unit-3": "Vi - Destructive",
+  "a-unit-5": "Shadow Watcher",
+  "a-gear": "Doran's Shield",
+  "a-spell": "Blood Rush",
+  "a-reaction": "Flash",
+  "a-action": "Sabotage",
+  "a-unit-6": "Shen - Scourge of Shadows",
+  "a-rune-fury": "Fury Rune",
+  "a-rune-calm": "Calm Rune",
+  "a-bf-1": "Windswept Hillock",
+  "a-bf-2": "Trifarian War Camp",
+  "a-bf-3": "Grove of the God-Willow",
+  "b-legend": "Garen - Might of Demacia",
+  "b-champion": "Ahri - Inquisitive",
+  "b-unit-1": "Brutal Hunter",
+  "b-unit-3": "Apprentice Mage",
+  "b-unit-4": "Nidalee - Cat Form",
+  "b-gear": "Ancient Henge",
+  "b-spell": "Convergent Mutation",
+  "b-action": "Bullet Time",
+  "b-reaction": "Stupefy",
+  "b-unit-2": "Keeper of Masks",
+  "b-unit-5": "Jayce - Hammer in Hand",
+  "b-rune-mind": "Mind Rune",
+  "b-rune-body": "Body Rune",
+  "b-bf-1": "Altar to Unity",
+  "b-bf-2": "Void Gate",
+  "b-bf-3": "Navori Fighting Pit",
+};
+
+const SCENIC_DEFS: CardDefinitionMap = Object.fromEntries(
+  Object.entries(DECK_DEFS).map(([id, def]) => [
+    id,
+    SCENIC_NAMES[id] === undefined ? def : { ...def, name: SCENIC_NAMES[id]! },
+  ]),
+);
 
 export const SCENARIO_IDS = [
   "opening",
@@ -593,9 +641,9 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     ],
   },
   "decision-top-or-bottom": {
-    description: "p1 plays a unit whose trigger asks top or bottom of the Main Deck.",
+    description: "p1 plays a gear whose trigger asks top or bottom of the Main Deck.",
     config: spellsConfig("p1", "a-top-or-bottom"),
-    defs: DECK_DEFS,
+    defs: SCENIC_DEFS,
     viewer: "p1",
     intents: [
       ...KEEP_BOTH_AND_START,
@@ -609,19 +657,32 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     "p1",
     "a-choose-option",
     P1_RESOLVES_C73,
+    SCENIC_DEFS,
   ),
-  "decision-choose-player": decisionScenario(
-    "p1's spell resolves and chooses a player (choosePlayer).",
-    "p1",
-    "a-choose-player",
-    P1_RESOLVES_C73,
-  ),
-  "restricted-pool": decisionScenario(
-    "p1's spell adds 2 Energy and 1 Power to the pool, only to play spells.",
-    "p1",
-    "a-restricted-energy",
-    P1_RESOLVES_C73,
-  ),
+  "decision-choose-player": {
+    description: "p1 plays a unit whose trigger asks to choose a player (choosePlayer).",
+    config: spellsConfig("p1", "a-choose-player"),
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1 },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
+  "restricted-pool": {
+    description: "p1 plays Lux - Crownguard, adding 2 Energy that can only pay for spells.",
+    config: spellsConfig("p1", "a-restricted-energy"),
+    defs: SCENIC_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1 },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+    ],
+  },
   "decision-order-items": {
     description:
       "p1 has two units that trigger when a card is played; playing a third asks the order of the two triggers (orderItems).",

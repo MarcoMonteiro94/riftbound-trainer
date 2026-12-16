@@ -356,7 +356,7 @@ export function MatchTable({
               </div>
               <aside className={styles.panel} aria-label="Match panel" data-area="panel">
                 <ChainPanel key={seat} seat={seat} defs={defs} />
-                <DecisionSection seat={seat} />
+                <DecisionSection seat={seat} setupButton={modalDecision ? setupButton : null} />
                 {selectedPreview !== null && !finished ? (
                   <section
                     className={`${styles.panelSection} ${styles.railPreview}`}
@@ -387,11 +387,6 @@ export function MatchTable({
                   </section>
                 ) : null}
                 <RailActivity viewer={seat} onOpenLog={() => setLogOpen(true)} />
-                {modalDecision ? (
-                  <div className={styles.modalSetup} data-testid="setup-section">
-                    {setupButton}
-                  </div>
-                ) : null}
               </aside>
               <div className={styles.lifecycleLayer}>
                 <MatchLifecycle
@@ -768,12 +763,16 @@ function useMobileSheet(): boolean {
  * whose bottom padding (`data-decision`) leaves room to scroll every card,
  * the source on the chain included, above it.
  */
-function DecisionSection({ seat }: { seat: Seat }) {
+function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: React.ReactNode }) {
   const { defs } = useMatchController();
   const decision = usePendingDecision(seat);
   const pending = decision !== null;
   const mobile = useMobileSheet();
-  const modal = mobile && decision !== null && decision.seat === seat;
+  const sheetOpen = mobile && decision !== null && decision.seat === seat;
+  const [collapsedId, setCollapsedId] = useState<string | null>(null);
+  const decisionId = decision?.id;
+  const collapsed = sheetOpen && decisionId !== undefined && collapsedId === decisionId;
+  const modal = sheetOpen && !collapsed;
   // Choosing objects happens on the table itself: keep those targets clickable
   // even though keyboard focus stays trapped inside the sheet.
   const tableStaysLive = decision?.kind === "chooseObjects";
@@ -781,7 +780,6 @@ function DecisionSection({ seat }: { seat: Seat }) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
-  const decisionId = decision?.id;
 
   // The modal sheet takes focus, keeps the rest of the table out of the tab
   // order (`inert`) and, when it resolves, gives focus back to where it was.
@@ -862,18 +860,36 @@ function DecisionSection({ seat }: { seat: Seat }) {
   return (
     <section
       ref={sectionRef}
-      className={pending ? `${styles.panelSection} ${styles.sheet}` : styles.panelSection}
+      className={`${pending ? `${styles.panelSection} ${styles.sheet}` : styles.panelSection}${
+        collapsed ? ` ${styles.sheetCollapsed}` : ""
+      }`}
       role={modal ? "dialog" : undefined}
       aria-modal={modal ? true : undefined}
       aria-labelledby={modal ? headingId : undefined}
       aria-label={modal ? undefined : "Decision"}
       data-testid="decision"
       data-modal={modal ? "true" : undefined}
+      data-collapsed={collapsed ? "true" : undefined}
     >
-      <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles.panelTitle}>
-        Decision
-      </h2>
-      <DecisionHost seat={seat} defs={defs} />
+      <div className={styles.sheetHead}>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles.panelTitle}>
+          Decision
+        </h2>
+        {sheetOpen ? (
+          <div className={styles.sheetControls}>
+            {setupButton}
+            <button
+              type="button"
+              className={styles.sheetToggle}
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsedId(collapsed ? null : (decisionId ?? null))}
+            >
+              {collapsed ? "Show decision" : "Minimize"}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {collapsed ? null : <DecisionHost seat={seat} defs={defs} />}
     </section>
   );
 }

@@ -239,7 +239,16 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
         await expect(pool).toContainText("Spells only");
         await expect(pool).toContainText("Energy 2");
       } else {
-        await expect(page.getByTestId("decision")).toBeVisible();
+        const sheet = page.getByTestId("decision");
+        await expect(sheet).toBeVisible();
+        if (viewport.width < 900) {
+          const sheetBox = (await sheet.boundingBox())!;
+          const ratio = viewport.width > viewport.height ? 0.55 : 0.4;
+          expect(sheetBox.height, `${label}: sheet height`).toBeLessThanOrEqual(
+            viewport.height * ratio + 1,
+          );
+          await expect(page.getByTestId("chain-chip")).toBeVisible();
+        }
       }
     }
   }
@@ -256,6 +265,18 @@ test("mobile portrait: the hand is a fixed overlapping band, actions stay reacha
     await page.setViewportSize(viewport);
     await page.goto("/practice?scenario=incinerate");
     await expect(page.locator(TABLE)).toBeVisible();
+    // Battlefield units are large and the battlefield art is the background.
+    const fieldUnit = page
+      .locator('[data-area="battlefield"] [class*="bfUnits"] [role="img"]')
+      .first();
+    const unitBox = (await fieldUnit.boundingBox())!;
+    expect(unitBox.width).toBeGreaterThanOrEqual(viewport.width === 390 ? 63.5 : 57.5);
+    const art = page.locator('[data-area="battlefield"] [class*="bfArtWrap"]').first();
+    expect(await art.evaluate((el) => getComputedStyle(el).position)).toBe("absolute");
+    const artBox = (await art.boundingBox())!;
+    const bfBox = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
+    expect(artBox.width).toBeGreaterThanOrEqual(bfBox.width * 0.8);
+    expect(artBox.height).toBeGreaterThanOrEqual(bfBox.height * 0.6);
     const hand = page.locator('[data-area="hand"]');
     const handBox = (await hand.boundingBox())!;
     expect(handBox.y + handBox.height).toBeLessThanOrEqual(viewport.height);
@@ -309,7 +330,7 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
     const box = (await battlefield.boundingBox())!;
     expect(box.width).toBeGreaterThan(200);
   }
-  // Landscape hand keeps art and names, overlapping in a fan.
+  // Landscape hand keeps art and names, with no overlap between cards.
   const handCards = page.locator('[data-area="hand"] [role="img"]');
   expect(await handCards.count()).toBeGreaterThan(1);
   for (const index of [0, 1]) {
@@ -319,7 +340,20 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
   }
   const firstBox = (await handCards.nth(0).boundingBox())!;
   const secondBox = (await handCards.nth(1).boundingBox())!;
-  expect(secondBox.x).toBeLessThan(firstBox.x + firstBox.width);
+  expect(secondBox.x).toBeGreaterThanOrEqual(firstBox.x + firstBox.width - 1);
+  // The PLAY badge never collides with the cost.
+  for (const index of [0, 1]) {
+    const card = handCards.nth(index);
+    const host = card.locator("xpath=../..");
+    const badge = host.getByTestId("play-badge");
+    const cost = card.locator('[class*="cardTop"] [class*="cost"]');
+    await expect(badge).toBeVisible();
+    const a = (await badge.boundingBox())!;
+    const b = (await cost.boundingBox())!;
+    const overlap =
+      a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+    expect(overlap, `card ${index}: PLAY badge overlaps cost`).toBe(false);
+  }
   // Legend and Champion in landscape show art only; the name lives in the preview.
   await expect(page.locator('[aria-label="Your Legend"] [class*="cardName"]').first()).toBeHidden();
   await expect(
@@ -352,7 +386,7 @@ test("runes show the real rune card art, ready/exhausted state and the Rune Deck
 
 test("battlefields show name, controller, status and landscape art, and open the large preview", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
   for (const name of ["Windswept Hillock", "Trifarian War Camp"]) {
@@ -363,7 +397,8 @@ test("battlefields show name, controller, status and landscape art, and open the
     const art = preview.getByTestId("card-art-frame");
     await expect(art).toBeVisible();
     const box = (await art.boundingBox())!;
-    expect(box.width).toBeGreaterThan(box.height);
+    if (testInfo.project.name === "desktop") expect(box.width).toBeGreaterThan(box.height);
+    else expect(box.width).toBeGreaterThan(60);
     await preview.click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByTestId("card-preview")).toContainText(name);

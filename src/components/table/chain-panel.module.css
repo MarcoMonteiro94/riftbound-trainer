@@ -116,6 +116,21 @@
   color: var(--color-text-muted);
 }
 
+.chip {
+  display: none;
+  min-width: 0;
+  padding: 1px var(--space-1);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .actionDock {
   display: flex;
   flex-direction: column;
@@ -227,6 +242,17 @@
     line-height: 12px;
   }
 
+  .chip {
+    display: inline-flex;
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  .panel[data-pending="true"] .sheet,
+  .panel[data-pending="true"] .toggle {
+    display: none;
+  }
+
   .sheet {
     position: absolute;
     right: 0;
@@ -298,6 +324,18 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .chip {
+    display: inline-flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 220px;
+  }
+
+  .panel[data-pending="true"] .sheet,
+  .panel[data-pending="true"] .toggle {
+    display: none;
   }
 
   .sheet {

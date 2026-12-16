@@ -482,7 +482,54 @@
   color: var(--color-text-muted);
 }
 
-/* Decision on a phone: a modal bottom sheet capped at 45dvh. */
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sheetControls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.sheetToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheetToggle:active {
+  background-color: var(--color-tint-pressed);
+}
+
+.sheetToggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .sheetToggle:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
+/* Decision on a phone: a compact modal bottom sheet (40% / 55% landscape). */
 @media (max-width: 899.98px) {
   .sheet {
     position: fixed;
@@ -490,10 +537,11 @@
     bottom: 0;
     left: 0;
     z-index: 4;
-    max-height: var(--sheet-max, 45dvh);
+    box-sizing: border-box;
+    max-height: var(--sheet-max, 40dvh);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-border);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background-color: var(--color-surface);
@@ -502,8 +550,27 @@
   .sheet[data-modal="true"] .panelTitle:focus {
     outline: none;
   }
+  .sheetCollapsed {
+    padding-top: 4px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+  }
   .panel > .panelSection:not(.sheet) {
     display: none;
+  }
+  .sheetHead {
+    min-height: var(--touch-min);
+  }
+}
+
+@media (max-width: 899.98px) and (max-height: 500px) {
+  .sheet {
+    max-height: 55dvh;
+    padding-top: var(--space-1);
+    padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+  }
+  .sheetCollapsed {
+    padding-top: 4px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom));
   }
 }
 
@@ -967,16 +1034,15 @@
   }
   .tipOverlay > aside {
     flex-wrap: nowrap;
-    align-items: center;
+    align-items: flex-start;
     box-sizing: border-box;
-    max-height: 48px;
-    padding: 2px var(--space-1);
-    gap: var(--space-1);
-    overflow: hidden;
+    padding: 4px var(--space-2);
+    gap: var(--space-2);
   }
   .tipOverlay > aside > div {
-    display: block;
+    display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
     min-width: 0;
     gap: 0;
   }
@@ -988,20 +1054,18 @@
     margin: 0;
     font-size: 12px;
     line-height: 15px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .tipOverlay > aside > div > p:first-child {
     display: none;
   }
   .tipOverlay > aside > div > p:last-child {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
   .tipOverlay > aside > button {
     flex: none;
+    align-self: center;
     min-height: var(--touch-min);
     padding: 0 var(--space-2);
     font-size: var(--text-caption);
