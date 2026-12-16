@@ -37,9 +37,9 @@ import { activeEffects } from "./dsl/passives";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
 import { queuePosition } from "./extra-turns";
-import { resetReplacementUses } from "./replacement";
+import { perform, resetReplacementUses } from "./replacement";
 import { emptyTurnCounters } from "./turn-counters";
-import { channel, emptyRunePools } from "./runes";
+import { emptyRunePools } from "./runes";
 import { channelPhaseLimit, hasRestriction } from "./restrictions";
 import { holdControlledBattlefields } from "./scoring";
 import {
@@ -403,5 +403,13 @@ function channelPhase(draft: Draft<GameState>, seat: Seat, ctx: TurnContext): vo
   const base = RUNES_PER_CHANNEL_PHASE + (firstChannelOfSecond ? SECOND_PLAYER_EXTRA_RUNES : 0);
   const limit = channelPhaseLimit(draft as GameState, ctx.defs, seat, ctx.rules.effectProviders);
   const count = limit === undefined ? base : Math.min(base, limit);
-  if (channel(draft, seat, count).length > 0) markCleanup(draft, "boardChange");
+  const executed = perform(
+    draft,
+    { kind: "channelRunes", seat, amount: count, exhausted: false },
+    { rules: ctx.rules, defs: ctx.defs },
+  );
+  const runes = executed
+    .filter(({ event }) => event.kind === "channelRunes")
+    .flatMap(({ cards }) => cards);
+  if (runes.length > 0) markCleanup(draft, "boardChange");
 }
