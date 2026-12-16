@@ -9,9 +9,8 @@ import { defsOf, free, hideCard, makeGame, namedIn } from "./helpers";
 /**
  * OGN+OPP+SFD+UNL+VEN/fury+chaos+body+order+calm+mind/colorless lote 2 (#344).
  *
- * Fora do lote por lacuna de engine (#494): Affectionate Poro ("if I haven't
- * been dealt damage this turn" não é expressável: não há contador de dano
- * recebido por unidade no turno e o Combat Cleanup cura antes do combatEnded).
+ * Affectionate Poro ficou fora do lote até a engine rastrear dano recebido
+ * por unidade no turno (#494); agora é suportada e testada em tests/unit/scripts/lot-494/.
  */
 const LOT = [
   "Tryndamere - Barbarian",
@@ -61,10 +60,10 @@ describe("lot #344: registry and rules support", () => {
     }
   });
 
-  it("leaves Affectionate Poro out until the engine tracks damage received this turn", () => {
+  it("supports Affectionate Poro now that the engine tracks damage received this turn (#494)", () => {
     const card = findCatalogCard("Affectionate Poro")!;
-    expect(hasRulesScript("Affectionate Poro")).toBe(false);
-    expect(cardRulesSupport(card)).toBe(false);
+    expect(hasRulesScript("Affectionate Poro")).toBe(true);
+    expect(cardRulesSupport(card)).toBe(true);
   });
 
   it("replays deterministically and keeps hidden cards hidden", () => {

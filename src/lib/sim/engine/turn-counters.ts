@@ -39,6 +39,7 @@ interface MutableTurnCounters {
   drawn: Record<Seat, number>;
   heldPoints: Record<Seat, number>;
   damageDealtBySource: Record<string, number>;
+  damageReceivedByUnit: Record<string, number>;
   events: Record<string, Record<Seat, number>>;
 }
 
@@ -74,6 +75,7 @@ export function emptyTurnCounters(): TurnCounters {
     drawn: { p1: 0, p2: 0 },
     heldPoints: { p1: 0, p2: 0 },
     damageDealtBySource: {},
+    damageReceivedByUnit: {},
     events: {},
   };
 }
@@ -227,6 +229,10 @@ export function applyTurnEvent(
       }
       return;
     }
+    case "damageDealt":
+      counters.damageReceivedByUnit[event.target] =
+        (counters.damageReceivedByUnit[event.target] ?? 0) + event.amount;
+      return;
     case "drew":
     case "cardsDrawn":
       counters.drawn[event.seat] += event.cards.length;

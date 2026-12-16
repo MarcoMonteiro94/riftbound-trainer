@@ -878,6 +878,7 @@ import { GRIM_RESOLVE } from "./grim-resolve";
 import { TRAPPING_GROUNDS } from "./trapping-grounds";
 import { TORNADO_WARRIOR } from "./tornado-warrior";
 import { MOURNFUL_WITNESS } from "./mournful-witness";
+import { AFFECTIONATE_PORO } from "./affectionate-poro";
 import { RAGING_SOUL } from "./raging-soul";
 import { KAYN_UNLEASHED } from "./kayn-unleashed";
 import { MISS_FORTUNE_CAPTAIN } from "./miss-fortune-captain";
@@ -1776,6 +1777,7 @@ export const CARD_SCRIPT_MODULES = [
   TRAPPING_GROUNDS,
   TORNADO_WARRIOR,
   MOURNFUL_WITNESS,
+  AFFECTIONATE_PORO,
   RAGING_SOUL,
   KAYN_UNLEASHED,
   MISS_FORTUNE_CAPTAIN,

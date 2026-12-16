@@ -130,6 +130,10 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     }),
     z.strictObject({ kind: z.literal("sourceBuffed") }),
     z.strictObject({
+      kind: z.literal("hasBeenDealtDamageThisTurn"),
+      of: objectValueRefSchema.optional(),
+    }),
+    z.strictObject({
       kind: z.literal("unitDiedThisTurn"),
       whose: whoseSchema,
       during: z.literal("beginningPhase").optional(),

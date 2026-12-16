@@ -1378,6 +1378,13 @@ export function evaluateCondition(
     }
     case "sourceBuffed":
       return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;
+    case "hasBeenDealtDamageThisTurn": {
+      const target =
+        condition.of === undefined || condition.of === "self"
+          ? ctx.source
+          : refObjectId(ctx, condition.of);
+      return target !== null && (state.turnCounters.damageReceivedByUnit[target] ?? 0) > 0;
+    }
     case "unitDiedThisTurn": {
       const seat = seatOf(ctx, condition.whose);
       return condition.during === "beginningPhase"
