@@ -486,7 +486,11 @@ test("the PLAY chip only shows on the card under the pointer", async ({ page }, 
   expect(await badges.count()).toBeGreaterThan(1);
   for (const badge of await badges.all()) await expect(badge).toHaveCSS("opacity", "0");
   const host = badges.first().locator("xpath=..");
-  await host.locator("button").first().hover();
+  // The fan overlaps: point at the exposed left edge of the first card.
+  await host
+    .locator("button")
+    .first()
+    .hover({ position: { x: 12, y: 40 } });
   await expect(badges.first()).toHaveCSS("opacity", "1");
   await expect(badges.nth(1)).toHaveCSS("opacity", "0");
 });

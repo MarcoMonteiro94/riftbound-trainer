@@ -45,16 +45,15 @@
   }
 }
 
-/* Phone: icon-only buttons keep the header compact; the names stay in ARIA. */
-@media (max-width: 899.98px) {
-  .button {
-    justify-content: center;
-    padding: 0 var(--space-2);
-  }
+/* Icon-only buttons (#503): the phone menu and the desktop panel's icon row;
+   the names stay in ARIA. */
+.button {
+  justify-content: center;
+  padding: 0 var(--space-2);
+}
 
-  .label {
-    display: none;
-  }
+.label {
+  display: none;
 }
 
 /* A live region for screen readers only. */
