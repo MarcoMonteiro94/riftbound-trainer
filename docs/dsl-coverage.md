@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 373             | 373           |
+| unit        | 468   | 377             | 377           |
 | gear        | 107   | 94              | 94            |
-| spell       | 233   | 200             | 200           |
+| spell       | 233   | 201             | 201           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 54              | 54            |
 | legend      | 49    | 42              | 42            |
@@ -114,6 +114,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `returnToHand`
 - `reveal`
 - `revealHand`
+- `revealTopRune`
 - `revealUntil`
 - `seeFacedown`
 - `skip`
@@ -574,7 +575,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Leona - Determined                   | unit        | Shield                                  | —                    | Yes    | Pass       |
 | Leona - Radiant Dawn                 | legend      | —                                       | —                    | Yes    | Pass       |
 | Leona - Zealot                       | unit        | —                                       | —                    | No     | —          |
-| Lightning Rush                       | spell       | Flow                                    | —                    | No     | —          |
+| Lightning Rush                       | spell       | Flow                                    | —                    | Yes    | Pass       |
 | Lillia - Bashful Bloom               | legend      | —                                       | —                    | Yes    | Pass       |
 | Lillia - Fae Fawn                    | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Lillia - Protector of Dreams         | unit        | —                                       | —                    | Yes    | Pass       |
@@ -655,7 +656,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Needlessly Large Yordle              | unit        | Shield 5, Tank                          | —                    | No     | —          |
 | Nidalee - Cat Form                   | unit        | Ambush                                  | —                    | Yes    | Pass       |
 | Nilah - Joyful Ascetic               | unit        | Accelerate, Ganking                     | —                    | Yes    | Pass       |
-| Nocturne - Horrifying                | unit        | Ganking                                 | —                    | No     | —          |
+| Nocturne - Horrifying                | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Not So Fast                          | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Noxian Demolitionist                 | unit        | —                                       | —                    | No     | —          |
 | Noxian Drummer                       | unit        | —                                       | —                    | Yes    | Pass       |
@@ -746,7 +747,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Red Brambleback                      | unit        | Accelerate                              | —                    | No     | —          |
 | Reinforce                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Rek'Sai - Breacher                   | unit        | Accelerate, Assault                     | —                    | Yes    | Pass       |
-| Rek'Sai - Swarm Queen                | unit        | —                                       | —                    | No     | —          |
+| Rek'Sai - Swarm Queen                | unit        | —                                       | —                    | Yes    | Pass       |
 | Rek'sai - Void Burrower              | legend      | —                                       | —                    | Yes    | Pass       |
 | Relentless Pursuit                   | spell       | Action                                  | —                    | No     | —          |
 | Rell - Magnetic                      | unit        | Tank                                    | —                    | No     | —          |
@@ -969,7 +970,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Twilight Reveler                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Twilight Shroud                      | spell       | Flow                                    | —                    | No     | —          |
 | Twilight Step                        | spell       | Flow                                    | —                    | Yes    | Pass       |
-| Twisted Fate - Gambler               | unit        | —                                       | —                    | No     | —          |
+| Twisted Fate - Gambler               | unit        | —                                       | —                    | Yes    | Pass       |
 | Udyr - Wildman                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Ultrasoft Poro                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Unchecked Power                      | spell       | —                                       | —                    | Yes    | Pass       |
@@ -1011,7 +1012,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Void Assault                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Void Drone                           | unit        | —                                       | —                    | No     | —          |
 | Void Gate                            | battlefield | —                                       | —                    | Yes    | Pass       |
-| Void Hatchling                       | unit        | —                                       | —                    | No     | —          |
+| Void Hatchling                       | unit        | —                                       | —                    | Yes    | Pass       |
 | Void Rush                            | spell       | —                                       | —                    | Yes    | Pass       |
 | Void Seeker                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Volibear - Furious                   | unit        | Deflect 2                               | —                    | Yes    | Pass       |

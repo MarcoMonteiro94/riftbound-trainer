@@ -77,6 +77,7 @@ import {
   type CardDefinitionMap,
   type CardInstanceId,
   type ChainItemPayload,
+  type DecisionValue,
   type GameEvent,
   type GameState,
   type KillCause,
@@ -84,7 +85,8 @@ import {
   type Seat,
   type DelayedInstanceDuration,
 } from "./types";
-import { locateCard, mintInstanceId, moveCard } from "./zones";
+import { locateCard, markSeen, mintInstanceId, moveCard } from "./zones";
+import type { DecisionRequest } from "./decision-kinds";
 
 /* ---------------------------------------------------------------- */
 /*  Events and effects                                              */
@@ -166,6 +168,18 @@ export type ReplaceableEvent =
       readonly by?: Seat;
     }
   | { readonly kind: "reveal"; readonly card: CardInstanceId; readonly seat: Seat }
+  /**
+   * `seat` would reveal the top `count` cards of `owner`'s Main Deck to every
+   * player (425): the batch act of `reveal amount`, before the per-card
+   * `reveal` events it produces. A replacement (Void Hatchling) can change
+   * it as a whole ("look at the top card first, may recycle it, then reveal").
+   */
+  | {
+      readonly kind: "revealFromDeck";
+      readonly seat: Seat;
+      readonly owner: Seat;
+      readonly count: number;
+    }
   /**
    * 468.3.d.1: a Combat at `battlefield` ends in a tie (No Result with units
    * of both players still there). By default it Stages a Showdown and a
@@ -265,6 +279,7 @@ export const SCRIPT_REPLACEMENT_EVENTS = [
   "enterBoard",
   "playToken",
   "reveal",
+  "revealFromDeck",
   "move",
   "combatTie",
   "wouldScore",
@@ -412,6 +427,16 @@ export interface ReplacementRuntime {
     sourceId: CardInstanceId | null,
   ) => boolean;
   readonly preview?: <T>(run: () => T) => T;
+  /**
+   * A decision asked by the steps of a replacement's instructions: the replay
+   * answers it in order like `choose`/`chooseOrder`, or throws to suspend the
+   * intent and ask the player (Void Hatchling's "may recycle").
+   */
+  readonly stepDecision?: (
+    seat: Seat,
+    request: DecisionRequest,
+    draft: Draft<GameState>,
+  ) => DecisionValue;
   readonly chain?: ReadonlySet<string>;
   readonly declined?: ReadonlySet<string>;
   readonly collect?: ExecutedEvent[];
@@ -500,6 +525,15 @@ function performChain(
   markUsed(draft, effect);
   kind.used?.(draft, event, effect, ctx);
   const chain = new Set(applied).add(effect.id);
+  // An "as" replacement changes how the event happens: its instructions run
+  // before the (possibly edited) event, so they can look or recycle before it
+  // (Void Hatchling). An entrance keeps the instructions after it: they read
+  // the new permanent's id (`entered`).
+  if (effect.script?.ability.mode === "as" && event.kind !== "enterBoard") {
+    executed.push(...runReplacementSteps(draft, event, effect, ctx, chain, passed));
+    for (const next of instead) performChain(draft, next, ctx, chain, passed, executed);
+    return;
+  }
   const first = executed.length;
   for (const next of instead) performChain(draft, next, ctx, chain, passed, executed);
   const entered =
@@ -538,6 +572,8 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
     case "recall":
     case "reveal":
       return controller(event.card);
+    case "revealFromDeck":
+      return event.owner;
     case "dealDamage":
       return controller(event.target);
     case "kill":
@@ -724,6 +760,49 @@ function execute(
         defIds: [card.defId],
       });
       return { event, cards: [event.card] };
+    }
+    case "revealFromDeck": {
+      const top = draft.players[event.owner].mainDeck.slice(0, Math.max(0, event.count));
+      const shown: CardInstanceId[] = [];
+      const local: GameEvent[] = [];
+      for (const card of top) {
+        const nested: ExecutedEvent[] = [];
+        performChain(
+          draft,
+          { kind: "reveal", card, seat: event.seat },
+          { ...ctx, events: local },
+          new Set(),
+          new Set(),
+          nested,
+        );
+        shown.push(
+          ...nested
+            .filter(({ event: done }) => done.kind === "reveal")
+            .flatMap(({ cards }) => cards),
+        );
+      }
+      if (shown.length > 0) {
+        for (const viewer of ["p1", "p2"] as const) markSeen(draft, shown, viewer);
+      }
+      const combined: GameEvent[] = [];
+      for (const produced of local) {
+        const previous = combined.at(-1);
+        if (
+          produced.kind === "revealed" &&
+          previous?.kind === "revealed" &&
+          produced.seat === previous.seat
+        ) {
+          combined[combined.length - 1] = {
+            ...previous,
+            cards: [...previous.cards, ...produced.cards],
+            defIds: [...previous.defIds, ...produced.defIds],
+          };
+        } else {
+          combined.push(produced);
+        }
+      }
+      ctx.events?.push(...combined);
+      return { event, cards: shown };
     }
     case "combatTie":
       // 468.3.d.1: the caller restages when the tie event executes; a

@@ -56,6 +56,8 @@ export function eventPlayerOf(state: GameState, event: ReplaceableEvent): Seat |
       return event.seat;
     case "wouldGoToTrash":
       return event.owner;
+    case "revealFromDeck":
+      return event.seat;
     case "enterBoard":
       return event.controller ?? state.cards[event.card]?.controller;
     case "playToken":
@@ -390,6 +392,7 @@ export function runReplacementSteps(
     {
       defs: ctx.defs!,
       events: ctx.events ?? [],
+      replacementSteps: true,
       rules: {
         ...ctx.rules,
         replacementRuntime: {

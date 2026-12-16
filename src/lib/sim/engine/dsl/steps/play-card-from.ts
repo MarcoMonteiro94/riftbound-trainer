@@ -64,6 +64,8 @@ export type PlayCardFromLocation =
   | "base"
   | "chosen"
   | "here"
+  /** The source's Location as an additional legal Location for this play ("you may play it here"). */
+  | { readonly kind: "here"; readonly additional: true }
   | {
       readonly kind: "battlefield";
       readonly controller?: "friendly" | "enemy";
@@ -200,6 +202,18 @@ function cardOptions(
   });
 }
 
+/** The Location of the effect's source now (battlefield or its own Base), or null. */
+function sourceLocationOf(state: GameState, env: StepEnv): Location | null {
+  if (env.frame.sourceLocation !== undefined) return env.frame.sourceLocation;
+  const source = env.frame.source;
+  const where = source === null ? null : locateCard(state, source);
+  if (where?.zone === "base") return { kind: "base", seat: where.seat };
+  if (where?.zone === "battlefield" || where?.zone === "battlefieldCard") {
+    return { kind: "battlefield", id: state.battlefields[where.battlefield]!.card };
+  }
+  return null;
+}
+
 function locationOptionList(
   state: GameState,
   def: CardDefinition,
@@ -212,6 +226,7 @@ function locationOptionList(
   const option = step.location ?? "base";
   if (
     typeof option === "object" &&
+    option.kind === "battlefield" &&
     option.force === true &&
     (option.at !== undefined || option.battlefield !== undefined)
   ) {
@@ -246,20 +261,21 @@ function locationOptionList(
   });
   let locations: Location[];
   if (option === "chosen") locations = allowed;
-  else if (option === "here") {
-    const source = env.frame.source;
-    const where = source === null ? null : locateCard(state, source);
-    const here = env.frame.sourceLocation
-      ? env.frame.sourceLocation
-      : where?.zone === "base"
-        ? ({ kind: "base", seat: where.seat } as Location)
-        : where?.zone === "battlefield" || where?.zone === "battlefieldCard"
-          ? ({
-              kind: "battlefield",
-              id: state.battlefields[where.battlefield]!.card,
-            } as Location)
-          : null;
-    locations = here === null ? [] : allowed.filter((loc) => sameLocation(loc, here));
+  else if (option === "here" || (typeof option === "object" && option.kind === "here")) {
+    const here = sourceLocationOf(state, env);
+    if (typeof option === "object") {
+      // "If the played card is a unit, you may play it here": the source's
+      // battlefield joins the legal Locations for a unit (it need not be one
+      // it controls), unless a restriction keeps units in the Base.
+      const canAdd =
+        def.type === "unit" &&
+        here?.kind === "battlefield" &&
+        !hasRestriction(state, env.ctx.defs, controller, "playUnitToBattlefield", providers) &&
+        !allowed.some((loc) => sameLocation(loc, here));
+      locations = canAdd ? [...allowed, here] : allowed;
+    } else {
+      locations = here === null ? [] : allowed.filter((loc) => sameLocation(loc, here));
+    }
   } else if (typeof option === "object") {
     locations = allowed.filter((loc) => {
       if (loc.kind !== "battlefield") return false;
@@ -406,7 +422,8 @@ function advance(
     main: state.turn.phase === "main",
   };
   const forceLocation =
-    typeof step.location === "object" && step.location.force === true ? true : false;
+    typeof step.location === "object" &&
+    (step.location.kind === "here" || step.location.force === true);
   const options: EffectPlayOptions = {
     cardId,
     seat: playSeat,

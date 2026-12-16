@@ -230,6 +230,11 @@ import { GEMCRAFT_SEER } from "./gemcraft-seer";
 import { MALZAHAR_FANATIC } from "./malzahar-fanatic";
 import { RETREAT } from "./retreat";
 import { VIKTOR_INNOVATOR } from "./viktor-innovator";
+import { NOCTURNE_HORRIFYING } from "./nocturne-horrifying";
+import { TWISTED_FATE_GAMBLER } from "./twisted-fate-gambler";
+import { VOID_HATCHLING } from "./void-hatchling";
+import { REKSAI_SWARM_QUEEN } from "./reksai-swarm-queen";
+import { LIGHTNING_RUSH } from "./lightning-rush";
 
 import { ADAPTATRON } from "./adaptatron";
 import { AHRI_ALLURING } from "./ahri-alluring";
@@ -1538,4 +1543,9 @@ export const CARD_SCRIPT_MODULES = [
   IVERN_NURTURER,
   DIANA_LUNARI,
   PAKAA_PROTECTOR,
+  NOCTURNE_HORRIFYING,
+  TWISTED_FATE_GAMBLER,
+  VOID_HATCHLING,
+  REKSAI_SWARM_QUEEN,
+  LIGHTNING_RUSH,
 ];

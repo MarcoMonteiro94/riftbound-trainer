@@ -31,7 +31,8 @@ export interface AbilityLimit {
  * Where the ability works. Abilities of permanents work on the board (365);
  * one that works elsewhere says so (366: "play me only during…" in hand).
  */
-export type AbilityZone = "board" | "hand" | "trash" | "banishment" | "championZone" | "legendZone";
+export type AbilityZone =
+  "board" | "hand" | "trash" | "banishment" | "championZone" | "legendZone" | "mainDeck";
 
 interface AbilityBase {
   /** Stable inside the script; linked abilities (394–398) refer to each other by it. */

@@ -97,6 +97,8 @@ export type Condition =
   | { readonly kind: "turn"; readonly whose: "yours" | "opponents" }
   /** The event's player ("they") is on their Nth turn (`turnsStarted`). */
   | { readonly kind: "eventPlayerTurn"; readonly compare: NumberComparison }
+  /** The event happens to the relative player ("if you would reveal…"). */
+  | { readonly kind: "eventPlayerIs"; readonly player: Whose }
   /** The bound object has less Might than the source ("if it has less Might than me"). */
   | { readonly kind: "boundMightBelowSource"; readonly bound: string }
   /**

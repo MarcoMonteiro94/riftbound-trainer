@@ -20,6 +20,7 @@ const poolCostSchema = z.strictObject({
 
 const locationSchema = z.union([
   z.enum(["base", "chosen", "here"]),
+  z.strictObject({ kind: z.literal("here"), additional: z.literal(true) }),
   z.strictObject({
     kind: z.literal("battlefield"),
     controller: z.enum(["friendly", "enemy"]).optional(),

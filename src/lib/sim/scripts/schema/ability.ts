@@ -32,6 +32,7 @@ const abilityZoneSchema = z.enum([
   "banishment",
   "championZone",
   "legendZone",
+  "mainDeck",
 ]);
 
 const eventNumberEditSchema = z.union([

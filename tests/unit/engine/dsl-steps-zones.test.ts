@@ -430,12 +430,18 @@ describe("reveal, look (425)", () => {
     }
   });
 
-  it("look binds the top cards for later steps; its event carries no ids", () => {
+  it("look binds the top cards for later steps; its event carries them privately", () => {
     const { state, result } = start([
       { kind: "look", amount: 2, bind: "seen" },
       { kind: "banish", target: { bound: "seen" }, amount: 1 },
     ]);
-    expect(result.events).toContainEqual({ kind: "looked", seat: "p1", owner: "p1", count: 2 });
+    expect(result.events).toContainEqual({
+      kind: "looked",
+      seat: "p1",
+      owner: "p1",
+      count: 2,
+      cards: ["c1", "c2"],
+    });
     expect(result.suspended).toMatchObject({ seat: "p1", kind: "chooseObjects" });
     expect(result.suspended!.options).toEqual(["c1", "c2"]);
     const opponent = JSON.stringify(projectState(state, "p2"));

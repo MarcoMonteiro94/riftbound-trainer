@@ -120,8 +120,11 @@ describe("E8 (#300): stack and looked-card DSL", () => {
       stepSchema.safeParse({ kind: "putOnDeck", target: "self", position: "middle" }).success,
     ).toBe(false);
     expect(stepSchema.safeParse({ kind: "moveLooked", target: "self", to: "trash" }).success).toBe(
-      false,
+      true,
     );
+    expect(
+      stepSchema.safeParse({ kind: "moveLooked", target: "self", to: "graveyard" }).success,
+    ).toBe(false);
     for (const name of NAMES) {
       expect(Object.hasOwn(CARD_SCRIPTS, name), name).toBe(true);
       expect(hasRulesScript(name), name).toBe(true);

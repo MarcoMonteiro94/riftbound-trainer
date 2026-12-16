@@ -1616,8 +1616,14 @@ export type GameEvent =
       readonly cards: readonly CardInstanceId[];
       readonly defIds: readonly string[];
     }
-  /** `seat` looked at the top `count` cards of `owner`'s Main Deck; which ones is private. */
-  | { readonly kind: "looked"; readonly seat: Seat; readonly owner: Seat; readonly count: number }
+  /** `seat` looked at the top `count` cards of `owner`'s Main Deck (`cards`, private to the looker). */
+  | {
+      readonly kind: "looked";
+      readonly seat: Seat;
+      readonly owner: Seat;
+      readonly count: number;
+      readonly cards: readonly CardInstanceId[];
+    }
   /** 437: `seat` predicted `count` cards and recycled `recycled` of them. */
   | {
       readonly kind: "predicted";
