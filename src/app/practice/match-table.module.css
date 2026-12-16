@@ -382,7 +382,7 @@
   .table {
     --chain-dock: 44px;
   }
-  .tipOverlay {
+  .table .tipOverlay {
     display: none;
   }
   .header {
@@ -728,14 +728,9 @@
   box-shadow: var(--shadow);
 }
 
+/* The first-match coach mark places itself (#535); this wrapper only hides it. */
 .tipOverlay {
-  pointer-events: none;
-  position: fixed;
-  top: calc(var(--header-height, 95px) + var(--space-1));
-  left: 50%;
-  z-index: 25;
-  width: min(420px, calc(100vw - 2 * var(--space-3)));
-  transform: translateX(-50%);
+  display: contents;
 }
 
 @media (max-height: 500px) {
@@ -749,10 +744,6 @@
   .modalSetup > button {
     background-color: var(--color-surface);
     box-shadow: var(--shadow);
-  }
-
-  .tipOverlay {
-    top: calc(var(--header-height, 47px) + var(--space-1));
   }
 }
 
@@ -839,18 +830,6 @@
   }
   .field:has([data-testid="play-action"]) {
     padding-bottom: 0;
-  }
-  .tipOverlay {
-    top: auto;
-    right: var(--space-2);
-    bottom: var(--space-2);
-    left: auto;
-    width: var(--rail);
-    transform: none;
-  }
-  .tipOverlay > * {
-    padding: var(--space-2) var(--space-3);
-    gap: var(--space-2);
   }
 }
 
@@ -1064,60 +1043,6 @@
   .field {
     padding-left: var(--space-1);
     padding-right: var(--space-1);
-  }
-  /* Compact first-match tip: a slim row under the header that never covers the board. */
-  .tipOverlay {
-    position: fixed;
-    top: calc(var(--header-height, 48px) + 2px);
-    right: var(--space-2);
-    bottom: auto;
-    left: var(--space-2);
-    width: auto;
-    padding: 0;
-    transform: none;
-    z-index: 25;
-  }
-
-  .tipOverlay > * {
-    pointer-events: auto;
-  }
-  .tipOverlay > aside {
-    flex-wrap: nowrap;
-    align-items: flex-start;
-    box-sizing: border-box;
-    padding: 4px var(--space-2);
-    gap: var(--space-2);
-  }
-  .tipOverlay > aside > div {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-    gap: 0;
-  }
-  .tipOverlay > aside p {
-    font-size: 10px;
-    line-height: 13px;
-  }
-  .tipOverlay > aside h2 {
-    margin: 0;
-    font-size: 12px;
-    line-height: 15px;
-  }
-  .tipOverlay > aside > div > p:first-child {
-    display: none;
-  }
-  .tipOverlay > aside > div > p:last-child {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-  }
-  .tipOverlay > aside > button {
-    flex: none;
-    align-self: center;
-    min-height: var(--touch-min);
-    padding: 0 var(--space-2);
-    font-size: var(--text-caption);
   }
 }
 

@@ -1,23 +1,148 @@
 /* First-match guidance (#268): contextual tip, card detail surface and the
    header help drawer. Tokens only; phone first. */
 
-.tip {
+/* Coach mark (#535): a fixed layer the size of the viewport that takes no
+   input; only the tip card, the chip and the scrim (when opened) do. */
+.coach {
   pointer-events: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-primary);
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+}
+
+.coach[data-state="open"] {
+  z-index: 75;
+}
+
+.coachScrim {
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
+  background-color: var(--color-overlay);
+}
+
+.coachZone {
+  position: fixed;
+  box-sizing: border-box;
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
-  background-color: var(--color-fill-1);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.coachLine {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.coachLine line {
+  stroke: var(--color-primary-line);
+  stroke-width: 1.5;
+}
+
+.coachLine circle {
+  fill: var(--color-primary);
+}
+
+.tip {
+  pointer-events: auto;
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 8px));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-primary-line);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-2);
+  box-shadow: var(--shadow);
   color: var(--color-text);
+  transition:
+    left var(--dur-fast) var(--ease),
+    top var(--dur-fast) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    transition: none;
+  }
+}
+
+.tip:not([data-shown]) {
+  visibility: hidden;
+}
+
+.tipActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.coachChip {
+  pointer-events: auto;
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-primary-line);
+  border-radius: 999px;
+  background-color: var(--color-surface-2);
+  box-shadow: var(--shadow);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.coachChipMark {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: 999px;
+  background-color: var(--color-primary);
+  color: var(--color-surface-2);
+  font-size: var(--text-caption);
+  line-height: 1;
+}
+
+.coachChip:not([data-shown]) {
+  visibility: hidden;
+}
+
+/* Phones: the same card, tighter, so it fits the free space of a dense board. */
+@media (max-width: 639.98px) {
+  .tip {
+    width: min(340px, calc(100vw - 8px));
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+  }
+  .tip .tipEyebrow {
+    display: none;
+  }
+  .tip .tipTitle {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+  .tip .tipBody {
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+  }
 }
 
 .tipText {
   display: flex;
-  flex: 1 1 240px;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
@@ -64,7 +189,6 @@
 
 .tipDismiss {
   flex: none;
-  pointer-events: auto;
 }
 
 .tipDismiss:active,
