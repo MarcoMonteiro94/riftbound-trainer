@@ -26,8 +26,17 @@ export type EffectOp =
       readonly min?: number;
       readonly max?: number;
     }
-  /** Layer 3. */
-  | { readonly kind: "grantKeyword"; readonly keyword: KeywordInstance }
+  /**
+   * Layer 3. With `onlyIfMissing`, the object gets the keyword only if it does
+   * not already have it (printed or granted by any other effect), so several
+   * "have [Deflect] if they didn't already" sources never stack it (Spirit's
+   * Refuge, 481.2, 809.2).
+   */
+  | {
+      readonly kind: "grantKeyword";
+      readonly keyword: KeywordInstance;
+      readonly onlyIfMissing?: true;
+    }
   | { readonly kind: "removeKeyword"; readonly keyword: KeywordInstance["id"] }
   /** Layer 2 (135.2, 479.2): the target gains (or loses) a tag. */
   | { readonly kind: "grantTag"; readonly tag: string }

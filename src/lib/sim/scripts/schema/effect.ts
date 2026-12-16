@@ -99,7 +99,11 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       min: z.number().int().optional(),
       max: z.number().int().optional(),
     }),
-    z.strictObject({ kind: z.literal("grantKeyword"), keyword: keywordInstanceSchema }),
+    z.strictObject({
+      kind: z.literal("grantKeyword"),
+      keyword: keywordInstanceSchema,
+      onlyIfMissing: z.literal(true).optional(),
+    }),
     z.strictObject({ kind: z.literal("removeKeyword"), keyword: keywordIdSchema }),
     z.strictObject({ kind: z.literal("grantTag"), tag: z.string().trim().min(1) }),
     z.strictObject({ kind: z.literal("removeTag"), tag: z.string().trim().min(1) }),
