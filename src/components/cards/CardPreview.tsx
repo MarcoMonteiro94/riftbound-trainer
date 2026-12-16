@@ -35,7 +35,7 @@ const CLOSE_GUARD_MS = 350;
 /** Moving more than this (px) is a scroll or a drag, not a press. */
 const MOVE_TOLERANCE = 10;
 
-export type PreviewPlacement = "auto" | "center" | "hand";
+export type PreviewPlacement = "auto" | "center" | "hand" | "beside";
 
 interface Open {
   /**
@@ -125,6 +125,14 @@ export function useCardPreview(
       window.removeEventListener("resize", onDown);
     };
   }, [peeking]);
+  const hovering = open?.mode === "hover";
+  useEffect(() => {
+    if (!hovering) return;
+    // #541: a click anywhere (Move here, Play here…) is an action: the hover preview gets out of its way.
+    const onDown = () => setOpen((current) => (current?.mode === "hover" ? null : current));
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [hovering]);
   const placement = options.placement ?? "auto";
   const canPeek = options.hover !== false && !options.clickToOpen;
   const arm = (mode: Open["mode"], target: HTMLElement, ms: number) => {
@@ -312,6 +320,49 @@ function peekBox(trigger: DOMRect, ratio: number): PeekBox {
   }
 }
 
+const ZONE_SELECTOR = '[data-area="battlefield"]';
+
+/**
+ * #541: a battlefield's large preview opens beside the zone it belongs to, never
+ * over its units or over the showdown card and the open actions
+ * (`data-preview-avoid`). Tries right, left, above, below the zone, inside the
+ * field; with no free spot, the one that covers the least.
+ */
+export function besideBox(
+  open: { readonly rect: DOMRect; readonly trigger: HTMLElement | null },
+  box: { readonly width: number; readonly height: number },
+  field: DOMRect,
+): { left: number; top: number } {
+  const zone =
+    open.trigger?.closest<HTMLElement>(ZONE_SELECTOR)?.getBoundingClientRect() ?? open.rect;
+  const avoid = [
+    zone,
+    ...[...document.querySelectorAll<HTMLElement>("[data-preview-avoid]")].map((el) =>
+      el.getBoundingClientRect(),
+    ),
+  ].filter((r) => r.width > 0 && r.height > 0);
+  const minX = Math.max(MARGIN, field.left);
+  const maxX = Math.min(window.innerWidth - box.width - MARGIN, field.right - box.width);
+  const minY = Math.max(MARGIN, field.top);
+  const maxY = Math.min(window.innerHeight - box.height - MARGIN, field.bottom - box.height);
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+  const midX = zone.left + zone.width / 2 - box.width / 2;
+  const midY = zone.top + zone.height / 2 - box.height / 2;
+  const candidates = [
+    { left: zone.right + GAP, top: midY },
+    { left: zone.left - GAP - box.width, top: midY },
+    { left: midX, top: zone.top - GAP - box.height },
+    { left: midX, top: zone.bottom + GAP },
+  ].map((c) => ({ left: clamp(c.left, minX, maxX), top: clamp(c.top, minY, maxY) }));
+  const overlap = (c: { left: number; top: number }) =>
+    avoid.reduce((sum, r) => {
+      const w = Math.min(c.left + box.width, r.right) - Math.max(c.left, r.left);
+      const h = Math.min(c.top + box.height, r.bottom) - Math.max(c.top, r.top);
+      return sum + (w > 0 && h > 0 ? w * h : 0);
+    }, 0);
+  return candidates.reduce((best, c) => (overlap(c) < overlap(best) ? c : best));
+}
+
 function PreviewLayer({
   card,
   open,
@@ -358,7 +409,9 @@ function PreviewLayer({
         if (field) {
           let left: number;
           let top: number;
-          if (open.placement === "center") {
+          if (open.placement === "beside") {
+            ({ left, top } = besideBox(open, box, field));
+          } else if (open.placement === "center") {
             left = field.left + (field.width - box.width) / 2;
             top = field.top + (field.height - box.height) / 2;
           } else {
