@@ -16,7 +16,7 @@ export interface ZoneProps {
   readonly count?: number;
   /** One muted line under the label explaining the zone, when it helps. */
   readonly hint?: string;
-  /** Nothing in it: shows "Empty" instead of the children. */
+  /** Nothing in it: the zone keeps only its corner marks; "Empty" is for screen readers. */
   readonly empty?: boolean;
   readonly grow?: boolean;
   readonly className?: string;

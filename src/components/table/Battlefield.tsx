@@ -27,6 +27,8 @@ export function Battlefield({
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
   const flipped = battlefield.controller !== null && battlefield.controller !== viewer;
+  const controllerSide = battlefield.controller === null ? undefined : flipped ? "opponent" : "you";
+  const unitCount = yourUnits.length + opponentUnits.length;
   const { bind, portal } = useCardPreview(
     {
       name,
@@ -42,6 +44,7 @@ export function Battlefield({
       aria-label={`Battlefield ${name}`}
       className={`${styles.battlefield} ${status === "contested" ? styles.contested : ""}`}
       data-status={status}
+      data-controller={controllerSide}
       data-feedback={feedback?.kind}
       data-area="battlefield"
       data-card-id={battlefield.id}
@@ -59,10 +62,7 @@ export function Battlefield({
       <header className={styles.bfHead}>
         <div className={styles.bfTitle}>
           <h3 className={styles.bfName}>{name}</h3>
-          <span
-            className={`${styles.chip} ${status === "contested" ? styles.chipPrimary : ""}`}
-            data-testid="battlefield-status"
-          >
+          <span className={styles.srOnly} data-testid="battlefield-status">
             {statusText}
           </span>
         </div>
@@ -71,6 +71,9 @@ export function Battlefield({
             {showdown}
           </span>
         ) : null}
+        <b className={styles.bfUnitCount} aria-hidden="true" data-testid="battlefield-unit-count">
+          {unitCount}
+        </b>
       </header>
       {battlefield.showdownDetail !== null ? (
         <p className={styles.bfShowdown} data-testid="showdown-detail">

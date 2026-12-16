@@ -12,6 +12,8 @@ import styles from "./table.module.css";
 
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+const POOL_NOTE = "The Rune Pool empties at the end of the Draw Phase and at the end of the turn.";
+
 const RESTRICTION_LABELS: Readonly<Record<ResourceRestriction, string>> = {
   spells: "Spells only",
   gearOrGearAbilities: "Gear or gear abilities only",
@@ -48,6 +50,15 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
     (domain) => `${pool.power[domain]} ${titleCase(domain)}`,
   );
   if (pool.universal > 0) power.push(`${pool.universal} Universal`);
+  const restricted = (pool.restricted ?? []).some(
+    (entry) =>
+      entry.energy > 0 ||
+      entry.universal > 0 ||
+      DOMAINS.some((domain) => (entry.power[domain] ?? 0) > 0),
+  );
+  // Energy/Power shows only while there is something in the pool or a payment is being chosen.
+  const poolShown =
+    pool.energy > 0 || power.length > 0 || restricted || (mine?.picked ?? null) !== null;
   return (
     <section aria-label={`${player.title}: Runes`} className={`${styles.zone} ${styles.areaRunes}`}>
       <Pile
@@ -112,7 +123,13 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
             ))}
           </ul>
         )}
-        <p className={styles.pool} role="group" aria-label={`${player.title}: Rune Pool`}>
+        <p
+          className={poolShown ? styles.pool : styles.srOnly}
+          role="group"
+          aria-label={`${player.title}: Rune Pool`}
+          title={POOL_NOTE}
+          data-shown={poolShown}
+        >
           <span>
             Energy <b>{pool.energy}</b>
           </span>
@@ -136,11 +153,6 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
           })}
         </p>
       </div>
-      {mine ? (
-        <p className={styles.poolNote}>
-          The Rune Pool empties at the end of the Draw Phase and at the end of the turn.
-        </p>
-      ) : null}
     </section>
   );
 }

@@ -73,9 +73,14 @@ test.describe("/dev/table full board", () => {
     const borderOf = (locator: typeof held) =>
       locator.evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(await borderOf(contested)).not.toBe(await borderOf(held));
-    const chipColor = (locator: typeof held) =>
-      locator.getByTestId("battlefield-status").evaluate((el) => getComputedStyle(el).color);
-    expect(await chipColor(contested)).not.toBe(await chipColor(held));
+    // Control is the corner colour on the controller's side (#508), not a text pill.
+    await expect(held).toHaveAttribute("data-controller", "you");
+    const corner = (locator: typeof held, side: "top" | "bottom") =>
+      locator.evaluate(
+        (el, name) => getComputedStyle(el).getPropertyValue(name).trim(),
+        `--corner-${side}`,
+      );
+    expect(await corner(held, "bottom")).not.toBe(await corner(held, "top"));
   });
 
   test("the page never scrolls sideways and the hand overlaps without scrolling", async ({
@@ -100,7 +105,10 @@ test.describe("/dev/table full board", () => {
 test("the scenarios of the match controller render too", async ({ page }) => {
   await page.goto("/dev/table?scenario=main-phase");
   await expect(page.getByTestId("battlefield-status")).toHaveText(["Uncontrolled", "Uncontrolled"]);
-  await expect(page.getByRole("region", { name: "Your Base" }).getByText("Empty")).toBeVisible();
+  // An empty zone shows no placeholder text; "Empty" stays for screen readers (#508).
+  const empty = page.getByRole("region", { name: "Your Base" }).getByText("Empty");
+  await expect(empty).toHaveCount(1);
+  expect((await empty.boundingBox())!.width).toBeLessThanOrEqual(1);
   await expect(page.getByRole("region", { name: "Your Champion Zone" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Opponent's Legend" })).toBeVisible();
 });

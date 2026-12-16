@@ -219,10 +219,6 @@
   grid-area: row;
 }
 
-.areaRunes > .poolNote {
-  grid-area: note;
-}
-
 .runeRow {
   display: flex;
   flex-wrap: wrap;
@@ -472,13 +468,6 @@
   font-family: var(--font-mono);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.poolNote {
-  margin: 0;
-  font-size: 9px;
-  line-height: 1.2;
-  color: var(--color-text-muted);
 }
 
 /* Base: wide band between runes and the right corner. */
@@ -1766,10 +1755,6 @@
     max-width: 100%;
   }
 
-  .poolNote {
-    display: none;
-  }
-
   .areaPiles {
     position: static;
     flex: 1 1 auto;
@@ -1974,7 +1959,6 @@
   }
 
   .zoneLabel,
-  .poolNote,
   .playFromZone .zoneLabel,
   .handZone > p {
     display: none;
@@ -2315,8 +2299,7 @@
 
 /* ---------- #473: short desktop (1280x720) fits without overlap ----------
    The app header leaves the field about 660px: the opponent hand shows its
-   lower 40% like a hand bleeding past the top edge, the rune-pool reminder
-   leaves the layout (it stays for screen readers) and the battlefields keep
+   lower 40% like a hand bleeding past the top edge and the battlefields keep
    232px, within 10% of the 251px reference. */
 @media (min-width: 900px) and (max-height: 760px) {
   .table {
@@ -2328,15 +2311,6 @@
     height: calc(var(--thand-h) * 0.4);
     padding-top: 0;
     overflow: hidden;
-  }
-
-  .poolNote {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 
@@ -2395,4 +2369,120 @@
     padding: 1px 4px;
     font-size: 10px;
   }
+}
+
+/* ---------- #508: zones drawn with corner marks, no text placeholders ----------
+   Base and battlefields keep their 1px border box (transparent, so the layout
+   does not move) and draw 8px brackets at the four corners instead of a
+   full rectangle. A battlefield marks its controller on that player's side: the
+   bottom brackets for you, the top ones for the opponent, longer and in the
+   player's colour (the plate and score track accents). Empty text stays for
+   screen readers only. */
+.baseBand,
+.areaRunes,
+.battlefield {
+  --corner: color-mix(in srgb, var(--color-text) 17%, transparent);
+  --corner-top: var(--corner);
+  --corner-bottom: var(--corner);
+  --corner-top-len: 8px;
+  --corner-bottom-len: 8px;
+  --corner-top-w: 1px;
+  --corner-bottom-w: 1px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  background-image:
+    linear-gradient(var(--corner-top), var(--corner-top)),
+    linear-gradient(var(--corner-top), var(--corner-top)),
+    linear-gradient(var(--corner-top), var(--corner-top)),
+    linear-gradient(var(--corner-top), var(--corner-top)),
+    linear-gradient(var(--corner-bottom), var(--corner-bottom)),
+    linear-gradient(var(--corner-bottom), var(--corner-bottom)),
+    linear-gradient(var(--corner-bottom), var(--corner-bottom)),
+    linear-gradient(var(--corner-bottom), var(--corner-bottom)), var(--zone-fill, none);
+  background-size:
+    var(--corner-top-len) var(--corner-top-w),
+    var(--corner-top-w) var(--corner-top-len),
+    var(--corner-top-len) var(--corner-top-w),
+    var(--corner-top-w) var(--corner-top-len),
+    var(--corner-bottom-len) var(--corner-bottom-w),
+    var(--corner-bottom-w) var(--corner-bottom-len),
+    var(--corner-bottom-len) var(--corner-bottom-w),
+    var(--corner-bottom-w) var(--corner-bottom-len),
+    100% 100%;
+  background-position:
+    left top,
+    left top,
+    right top,
+    right top,
+    left bottom,
+    left bottom,
+    right bottom,
+    right bottom,
+    center;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+}
+
+.battlefield {
+  --zone-fill: radial-gradient(
+    120% 90% at 50% 46%,
+    color-mix(in srgb, var(--color-fill-1) 32%, transparent),
+    transparent 70%
+  );
+}
+
+.battlefield[data-controller="you"] {
+  --corner-bottom: var(--color-domain-calm);
+  --corner-bottom-len: 18px;
+  --corner-bottom-w: 2px;
+}
+
+.battlefield[data-controller="opponent"] {
+  --corner-top: var(--color-primary);
+  --corner-top-len: 18px;
+  --corner-top-w: 2px;
+}
+
+/* The rune row never had a border box: its brackets sit on its own edge. */
+.areaRunes {
+  border: 0;
+}
+
+/* Contested keeps its full primary outline (a state, not a controller). */
+.battlefield.contested {
+  border-color: var(--color-primary);
+}
+
+/* Units at the battlefield: a small count in the top-right corner. */
+.bfHead > .chipShowdown {
+  margin-left: auto;
+}
+
+.bfUnitCount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--color-domain-calm) 35%, var(--color-text-muted));
+}
+
+.srOnly,
+.empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A battlefield without printed art keeps a quiet card outline, not a dashed box. */
+.bfRune {
+  border: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent);
+  background: color-mix(in srgb, var(--color-bg-deep) 40%, transparent);
 }
