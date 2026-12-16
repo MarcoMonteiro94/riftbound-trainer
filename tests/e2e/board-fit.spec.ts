@@ -476,8 +476,9 @@ test("runes show the real rune card art, ready/exhausted state and the Rune Deck
   await expect(runes.getByRole("group", { name: /: Rune Pool$/ })).toContainText("Energy");
   await expect(runes.getByRole("group", { name: /: Rune Pool$/ })).toContainText("Power");
 
+  // A covered rune shows a strip at its left edge (#539): tap there, as a player would.
   const ready = runes.getByRole("button", { name: /^Exhaust .*ready$/ }).first();
-  await ready.click();
+  await ready.click({ position: { x: 4, y: 12 } });
   const exhausted = runes.getByRole("img", { name: /Rune, exhausted$/ }).first();
   await expect(exhausted).toBeVisible();
   expect(await exhausted.evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
