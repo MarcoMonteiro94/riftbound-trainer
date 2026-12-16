@@ -5,6 +5,8 @@
  */
 
 import { addBattlefieldToken, replaceBattlefieldWithToken } from "../../battlefields";
+import { markCleanup } from "../../cleanup";
+import { addEffect } from "../../layers";
 import { winGame } from "../../points";
 import { opponentOf, type CardInstanceId, type GameState, type Seat } from "../../types";
 import { locateCard, moveCard } from "../../zones";
@@ -35,6 +37,13 @@ export interface ReplaceBattlefieldStep {
   readonly bind?: string;
 }
 
+/** Neeko: borrow a legend from the side legends into the Legend Zone while the source is on the board. */
+export interface BorrowLegendStep {
+  readonly kind: "borrowLegend";
+  readonly target: ObjectRef;
+  readonly bind?: string;
+}
+
 /** 107.4, 112: return the Chosen Champion from the Trash to an empty Champion Zone. */
 export interface ReturnToChampionZoneStep {
   readonly kind: "returnToChampionZone";
@@ -48,6 +57,7 @@ declare module "../step" {
     addBattlefieldToken: AddBattlefieldTokenStep;
     replaceBattlefield: ReplaceBattlefieldStep;
     returnToChampionZone: ReturnToChampionZoneStep;
+    borrowLegend: BorrowLegendStep;
   }
 }
 
@@ -107,7 +117,37 @@ const returnToChampionZone: StepHandler<ReturnToChampionZoneStep> = {
   },
 };
 
+const borrowLegend: StepHandler<BorrowLegendStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    const source = env.frame.source;
+    if (source === null) return { did: false, value: [] };
+    const moved: CardInstanceId[] = [];
+    for (const id of referencedObjects(state, step.target, env)) {
+      const where = locateCard(state, id);
+      if (where?.zone !== "sideLegends" || where.seat !== env.frame.controller) continue;
+      const owner = draft.cards[id]!.owner;
+      const legendId = moveCard(draft, id, { zone: "legendZone", seat: owner });
+      addEffect(
+        draft,
+        env.ctx.defs,
+        {
+          sourceId: source,
+          target: legendId,
+          op: { kind: "borrowedLegend" },
+          duration: "whileSourceOnBoard",
+        },
+        env.ctx.rules.effectProviders,
+      );
+      moved.push(legendId);
+    }
+    if (moved.length > 0) markCleanup(draft, "boardChange");
+    return { did: moved.length > 0, value: moved };
+  },
+};
+
 export const GAME_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
+  borrowLegend: borrowLegend as StepHandler,
   winTheGame: winTheGame as StepHandler,
   addBattlefieldToken: addBattlefield as StepHandler,
   replaceBattlefield: replaceBattlefield as StepHandler,

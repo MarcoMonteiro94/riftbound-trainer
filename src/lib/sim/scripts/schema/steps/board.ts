@@ -5,6 +5,7 @@ import { CONTROL_DURATIONS, DELAYED_DURATIONS, type StepKinds } from "@/lib/sim/
 import { dynamicAmountSchema, fixedAmountSchema } from "../amount";
 import { objectFilterSchema } from "../filter";
 import { boundRefSchema, nameSchema, playerExprSchema } from "../primitives";
+import { effectDurationSchema } from "../duration";
 
 /*
  * Schemas of the steps that bridge the DSL to the F2 board primitives
@@ -38,6 +39,7 @@ export const dealStepSchema = z
         z.strictObject({ live: dynamicAmountSchema }),
       ])
       .optional(),
+    source: objectRefSchema.optional(),
     bind,
     bindLethal: bind,
   })
@@ -140,7 +142,15 @@ export const activateConquerStepSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<StepKinds["activateConquer"]>;
 
+export const becomeUnitGearStepSchema = z.strictObject({
+  kind: z.literal("becomeUnitGear"),
+  target: objectRefSchema,
+  bind: nameSchema.optional(),
+  duration: z.lazy(() => effectDurationSchema).optional(),
+}) satisfies z.ZodType<StepKinds["becomeUnitGear"]>;
+
 export const BOARD_STEP_SCHEMAS = [
+  becomeUnitGearStepSchema,
   dealStepSchema,
   preventStepSchema,
   moveStepSchema,

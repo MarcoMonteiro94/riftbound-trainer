@@ -27,7 +27,12 @@ import { runCombatTask } from "./combat-resolution";
 import { healUnits as heal, isOnBoard, killUnits } from "./damage";
 import { expireDelayed } from "./dsl/delayed";
 import { InternalEngineError } from "./errors";
-import { expireThisTurnEffects as expireThisTurn, getMight, removeEffectsOffBoard } from "./layers";
+import {
+  expireThisTurnEffects as expireThisTurn,
+  getMight,
+  removeEffectsOffBoard,
+  sourceOnBoard,
+} from "./layers";
 import { hasKeyword } from "./keywords";
 import { victoryWinner, winGame } from "./points";
 import { anyDamageLethal } from "./restrictions";
@@ -43,7 +48,8 @@ import type {
   Seat,
   SpecialCleanup,
 } from "./types";
-import { facedownCardsOf, moveCard } from "./zones";
+import { facedownCardsOf, locateCard, moveCard } from "./zones";
+import { isUnitGear } from "./types";
 import { trashZoneFor } from "./trash";
 
 /**
@@ -249,7 +255,7 @@ function unitsOnBoard(state: GameState, defs: CardDefinitionMap): CardInstanceId
     if (!Object.hasOwn(defs, defId)) {
       throw new InternalEngineError(`No definition ${defId} for card ${id} on the board`);
     }
-    return defs[defId]!.type === "unit";
+    return defs[defId]!.type === "unit" || isUnitGear(state, id);
   });
 }
 
@@ -321,6 +327,43 @@ function killLethalDamage(draft: Draft<GameState>, ctx: CleanupContext): boolean
  * Not a numbered step: it only keeps `GameState.effects` free of dead targets.
  */
 function removeStaleEffects(draft: Draft<GameState>, { events }: CleanupContext): boolean {
+  // A gear that stops being a unit gear goes back to the battlefield's gear slot.
+  for (const effect of draft.effects) {
+    if (effect.op.kind !== "unitGear" || typeof effect.target !== "string") continue;
+    const target = effect.target as CardInstanceId;
+    if (
+      isOnBoard(draft as GameState, target) &&
+      sourceOnBoard(draft as GameState, effect.sourceId)
+    ) {
+      continue;
+    }
+    const where = locateCard(draft as GameState, target);
+    if (where?.zone === "battlefield" && where.slot === "units") {
+      moveCard(draft, target, {
+        zone: "battlefield",
+        battlefield: where.battlefield,
+        slot: "gear",
+      });
+    }
+  }
+  // A legend borrowed by Neeko returns to the side legends when Neeko leaves or it leaves the Legend Zone.
+  const borrowed = draft.effects.filter((effect) => {
+    if (effect.op.kind !== "borrowedLegend" || typeof effect.target !== "string") return false;
+    const target = effect.target as CardInstanceId;
+    const where = locateCard(draft as GameState, target);
+    return where?.zone !== "legendZone" || !sourceOnBoard(draft as GameState, effect.sourceId);
+  });
+  if (borrowed.length > 0) {
+    for (const effect of borrowed) {
+      const target = effect.target as CardInstanceId;
+      if (Object.hasOwn(draft.cards, target)) {
+        const owner = draft.cards[target]!.owner;
+        moveCard(draft, target, { zone: "sideLegends", seat: owner });
+      }
+    }
+    const ids = new Set(borrowed.map((effect) => effect.id));
+    draft.effects = draft.effects.filter((effect) => !ids.has(effect.id));
+  }
   return removeEffectsOffBoard(draft, (id) => isOnBoard(draft as GameState, id), events);
 }
 

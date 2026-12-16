@@ -19,6 +19,7 @@ export const spendRestrictionSchema = z.enum([
   "spells",
   "gearOrGearAbilities",
   "unitsOrUnitAbilities",
+  "unitsOrGear",
   "showdowns",
 ]) satisfies z.ZodType<ResourceRestriction>;
 

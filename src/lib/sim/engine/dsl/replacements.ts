@@ -363,6 +363,9 @@ export const scriptReplacementKind: ReplacementKind = {
         ? {
             playedTo:
               event.location.kind === "battlefield" ? ("battlefield" as const) : ("base" as const),
+            ...(event.location.kind === "battlefield"
+              ? { eventBattlefield: event.location.id }
+              : {}),
           }
         : {}),
       ...(sourceTypeOf(event) === undefined ? {} : { eventSourceType: sourceTypeOf(event) }),

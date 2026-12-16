@@ -144,6 +144,48 @@ describe("buildMatchFeedback", () => {
     ]);
   });
 
+  it("names the battlefield conquered or held, for the note beside it (#537)", () => {
+    const c = createScenarioController("incinerate");
+    const view = c.getView("p1");
+    const bf = view.battlefields[0]!;
+    const name = c.defs[view.cards[bf.card]!.defId]!.name;
+    const conquered = buildMatchFeedback(
+      [
+        { kind: "scored", seat: "p1", battlefield: bf.card, method: "conquer" },
+        { kind: "pointsGained", seat: "p1", amount: 1 },
+      ],
+      view,
+      c.defs,
+      "p1",
+      5,
+    );
+    expect(conquered.conquest).toEqual({
+      seat: "p1",
+      battlefield: bf.card,
+      name,
+      method: "conquer",
+      amount: 1,
+      nonce: expect.any(String),
+    });
+    const held = buildMatchFeedback(
+      [{ kind: "scored", seat: "p2", battlefield: bf.card, method: "hold" }],
+      view,
+      c.defs,
+      "p1",
+      6,
+    );
+    expect(held.conquest).toMatchObject({ seat: "p2", method: "hold", amount: 1 });
+    // A point from an effect, with no battlefield, is not a conquest.
+    const burn = buildMatchFeedback(
+      [{ kind: "pointsGained", seat: "p2", amount: 1 }],
+      view,
+      c.defs,
+      "p1",
+      7,
+    );
+    expect(burn.conquest).toBeNull();
+  });
+
   it("announces the result from the viewer's side", () => {
     const c = createScenarioController("incinerate");
     const view = c.getView("p1");
@@ -163,6 +205,7 @@ describe("buildMatchFeedback", () => {
     expect(feedback.battlefields.size).toBe(0);
     expect(feedback.score).toBeNull();
     expect(feedback.turn).toBeNull();
+    expect(feedback.conquest).toBeNull();
     expect(feedback.notices).toEqual([]);
   });
 });

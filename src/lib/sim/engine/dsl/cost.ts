@@ -38,6 +38,8 @@ export interface CostExpr {
   readonly recycle?: ObjectCost;
   /** Return objects matching `filter` to their owner's hand. */
   readonly returnToHand?: ObjectCost;
+  /** Banish objects matching `filter` to their owner's Banishment. */
+  readonly banish?: ObjectCost;
   /** Spend one buff counter (701) from each chosen unit matching `filter`. */
   readonly spendBuff?: ObjectCost;
 }

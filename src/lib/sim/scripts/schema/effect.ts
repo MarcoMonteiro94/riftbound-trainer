@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CARD_TYPES, RESTRICTION_ACTIONS, type EffectOp, type EffectSpec } from "@/lib/sim/engine";
 
-import { powerSymbolSchema } from "./cost";
+import { costSchema, powerSymbolSchema } from "./cost";
 import { durationSchema } from "./duration";
 import { dynamicAmountSchema, fixedAmountSchema } from "./amount";
 import { objectFilterSchema } from "./filter";
@@ -28,6 +28,9 @@ const modifyCostSchema = z
     abilityKeyword: keywordIdSchema.optional(),
     onlyCards: objectFilterSchema.optional(),
     firstPlayedThisTurn: objectFilterSchema.optional(),
+    playedHere: z.literal(true).optional(),
+    firstPlayedHereThisTurn: z.literal(true).optional(),
+    onOwnTurn: z.literal(true).optional(),
     choosesSource: z.literal(true).optional(),
     choosesTarget: objectFilterSchema.optional(),
     sourceType: z.enum(["spell", "ability"]).optional(),
@@ -48,12 +51,19 @@ const modifyCostSchema = z
       .optional(),
     additional: z
       .strictObject({
-        cost: poolCostSchema,
+        cost: z.lazy(() => costSchema),
         optional: z.boolean(),
         toSourceBattlefield: z.literal(true).optional(),
+        discount: z
+          .strictObject({ energy: z.number().int().positive().optional() })
+          .refine((discount) => discount.energy !== undefined, "discount needs energy")
+          .optional(),
       })
       .refine((additional) => !additional.toSourceBattlefield || additional.optional, {
         message: "toSourceBattlefield needs an optional additional cost",
+      })
+      .refine((additional) => additional.discount === undefined || additional.optional, {
+        message: "a conditional discount needs an optional additional cost",
       })
       .optional(),
     increase: poolCostSchema.optional(),
