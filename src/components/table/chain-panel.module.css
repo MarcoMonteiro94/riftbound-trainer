@@ -573,3 +573,41 @@
     white-space: normal;
   }
 }
+
+/* Round 3: compact chain card never lets the toggle cover the state text. */
+@media (max-width: 899.98px) {
+  .header {
+    padding-right: 50px;
+  }
+
+  .states {
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    padding-right: 50px;
+    max-width: 100%;
+  }
+
+  .state {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text);
+  }
+
+  .toggleText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

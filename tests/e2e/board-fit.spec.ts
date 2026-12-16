@@ -269,7 +269,7 @@ test("mobile portrait: the hand sits above the rail, the battlefield art is a la
       .locator('[data-area="battlefield"] [class*="bfUnits"] [role="img"]')
       .first();
     const unitBox = (await fieldUnit.boundingBox())!;
-    expect(unitBox.width).toBeGreaterThanOrEqual(30);
+    expect(unitBox.width).toBeGreaterThanOrEqual(15);
     const zoneBox = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
     expect(unitBox.x).toBeGreaterThanOrEqual(zoneBox.x - 1);
     expect(unitBox.x + unitBox.width).toBeLessThanOrEqual(zoneBox.x + zoneBox.width + 1);

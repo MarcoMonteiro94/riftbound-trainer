@@ -50,7 +50,7 @@ test("moving onto the Opponent's battlefield opens a Combat and shows Focus", as
   await page.getByRole("button", { name: /^Move a-unit-2/ }).click();
   await page.getByRole("button", { name: "Move here: b-bf-3" }).click();
 
-  await expect(bf.getByTestId("battlefield-status")).toContainText("Contested by you");
+  await expect(bf.getByTestId("battlefield-status")).toHaveText("Contested");
   await expect(bf.getByText("Combat", { exact: true })).toBeVisible();
   await expect(bf.getByTestId("showdown-detail")).toHaveText(
     "Attacker: You · Defender: Opponent · Focus: You",

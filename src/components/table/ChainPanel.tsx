@@ -120,11 +120,23 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
         <button
           type="button"
           className={styles.toggle}
+          aria-label={open ? "Hide chain" : "Show chain"}
           aria-expanded={open}
           aria-controls={sheetId}
           onClick={() => setOpen(!open)}
         >
-          {open ? "Hide chain" : "Show chain"}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            {open ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
+          </svg>
+          <span className={styles.toggleText}>{open ? "Hide chain" : "Show chain"}</span>
         </button>
       </div>
       <div className={styles.states}>

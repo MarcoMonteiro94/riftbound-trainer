@@ -860,12 +860,14 @@
   transform: rotate(90deg);
 }
 
-/* The opponent's cards face the other way; their counters and labels stay upright. */
-.playerOpponent .card {
+/* The opponent's cards face the other way by OWNER; labels and counters stay upright. */
+.table[data-viewer="p1"] .card[data-owner="p2"],
+.table[data-viewer="p2"] .card[data-owner="p1"] {
   transform: rotate(180deg);
 }
 
-.playerOpponent .card.exhausted {
+.table[data-viewer="p1"] .card[data-owner="p2"].exhausted,
+.table[data-viewer="p2"] .card[data-owner="p1"].exhausted {
   transform: rotate(270deg);
 }
 
@@ -888,14 +890,6 @@
 
 .playerOpponent .runeRow > * {
   direction: ltr;
-}
-
-.bfUnits .card {
-  transform: rotate(180deg);
-}
-
-.bfUnits .card.exhausted {
-  transform: rotate(270deg);
 }
 
 .bfArtFlipped {
@@ -2134,4 +2128,100 @@
   .battlefield {
     transition: none;
   }
+}
+
+/* ---------- round 3: battlefield rows never cover the card or labels ---------- */
+.battlefield {
+  --bf-label-h: 28px;
+  --bf-unit-h: min(
+    calc(var(--placed-card-height) * 0.9),
+    calc((var(--bf-h) - 14px - var(--bf-card-height) - var(--bf-label-h)) / 2)
+  );
+  --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+  --bf-unit-slot: var(--bf-unit-w);
+}
+
+.battlefield:has([data-testid="showdown-detail"]) {
+  --bf-label-h: 26px;
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .battlefield {
+    --bf-label-h: 16px;
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
+  }
+
+  .battlefield:has([data-testid="showdown-detail"]) {
+    --bf-label-h: 24px;
+  }
+}
+
+@media (max-width: 380px) and (min-height: 501px) {
+  .battlefield {
+    --bf-label-h: 14px;
+  }
+
+  .battlefield:has([data-testid="showdown-detail"]) {
+    --bf-label-h: 24px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .battlefield {
+    --bf-label-h: 12px;
+    --bf-unit-h: min(45px, calc(var(--bf-h) - 20px));
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
+  }
+}
+
+/* Round 3: fan spacing uses the rotated bbox of exhausted units and keeps the
+   visual card inside its row (the 44px touch wrapper may exceed a tiny row). */
+.bfUnits .fan .cardSlot,
+.bfUnitsYou .fan .cardSlot {
+  width: var(--thand-w);
+  display: flex;
+  justify-content: center;
+}
+
+.bfUnits .fan:has(.exhausted),
+.bfUnitsYou .fan:has(.exhausted) {
+  --thand-w: max(var(--bf-unit-h), var(--bf-unit-slot));
+}
+
+.bfUnits .cardSlot > button {
+  align-items: flex-start;
+}
+
+.bfUnitsYou .cardSlot > button {
+  align-items: flex-end;
+}
+
+/* Round 3: tiny battlefield cards keep their badges inside the card box. */
+.bfUnits .cardTop,
+.bfUnitsYou .cardTop,
+.bfUnits .cardBottom,
+.bfUnitsYou .cardBottom {
+  padding: 0 1px;
+}
+
+.bfUnits .cost,
+.bfUnitsYou .cost,
+.bfUnits .damage,
+.bfUnitsYou .damage,
+.bfUnits .buff,
+.bfUnitsYou .buff,
+.bfUnits .might,
+.bfUnitsYou .might {
+  min-width: 0;
+  height: auto;
+  padding: 0 2px;
+  font-size: 7px;
+  line-height: 1.15;
+}
+
+.bfUnits .cardName,
+.bfUnitsYou .cardName {
+  font-size: 7px;
+  line-height: 1.05;
 }
