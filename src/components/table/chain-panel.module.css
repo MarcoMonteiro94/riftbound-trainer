@@ -693,9 +693,14 @@
     letter-spacing: 0.02em;
   }
 
-  /* The card names the state in one line; the list keeps the rest. */
+  /* The card shows Priority; the chain state stays for screen readers only. */
   .panel .state[data-testid="chain-state"] {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

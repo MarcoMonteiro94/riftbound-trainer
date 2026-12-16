@@ -140,7 +140,8 @@ test.describe("decisions beside the battlefield or the chain (#537)", () => {
         Math.min(box.x + box.width, target.x + target.width) - Math.max(box.x, target.x),
       );
       expect(overlap, `${label}: covers the contested battlefield`).toBe(0);
-      expect(Math.abs(box.y - target.y), `${label}: level with it`).toBeLessThanOrEqual(2);
+      const offset = box.y + box.height / 2 - (target.y + target.height / 2);
+      expect(Math.abs(offset), `${label}: centred on it`).toBeLessThanOrEqual(2);
     }
   });
 });

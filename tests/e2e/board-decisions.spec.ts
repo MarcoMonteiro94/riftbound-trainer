@@ -62,13 +62,15 @@ test.describe("board decisions and setup overlays (#474)", () => {
       await expectNoPageScroll(page, label);
       await expectInViewport(page, card, `${label} chain`);
       // The state reads whole: no "Closed · …" cut short (PR #486 review, 844x390).
+      // #537: the phone card shows the Priority line instead, the state is for screen readers.
+      const phone = viewport.width < 900 || viewport.height <= 500;
       const state = page.getByTestId("chain-state");
       await expect(state).toHaveText("Closed · Neutral");
+      const shown = phone ? card.getByTestId("chain-priority") : state;
       expect(
-        await state.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        await shown.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
         `${label}: chain state truncated`,
       ).toBe(true);
-      const phone = viewport.width < 900 || viewport.height <= 500;
       if (phone) {
         const box = (await card.boundingBox())!;
         // #537: landscape stacks the Pass/Resolve button under the name and state.
@@ -121,8 +123,8 @@ test.describe("board decisions and setup overlays (#474)", () => {
           expect(gap, `${label}: beside the battlefield`).toBeGreaterThanOrEqual(0);
           expect(gap, `${label}: beside the battlefield`).toBeLessThanOrEqual(12);
           expect(
-            Math.abs(box.y - target.y),
-            `${label}: level with the battlefield`,
+            Math.abs(box.y + box.height / 2 - (target.y + target.height / 2)),
+            `${label}: centred on the battlefield`,
           ).toBeLessThanOrEqual(2);
         } else if (portraitPhone && onTable) {
           expect(box.y, `${label}: under the battlefields`).toBeGreaterThanOrEqual(

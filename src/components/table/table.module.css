@@ -1945,11 +1945,13 @@
   .chainSlot {
     display: block;
     grid-area: chain;
-    align-self: center;
+    /* Under the opponent's plate (102px + 22px), not centred: the card's name and
+       state, with the button on its own row, would reach the plate (#537). */
+    align-self: start;
     justify-self: center;
     width: 160px;
-    /* The card's name and state, with the button on its own row (#537). */
     height: 112px;
+    margin-top: 130px;
   }
 
   .player {
