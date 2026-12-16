@@ -177,8 +177,8 @@ const createDelayed: StepHandler<CreateDelayedStep> = {
     ) {
       throw new InternalEngineError(`A Delayed ${ability.kind} ability is not modelled`);
     }
-    if (ability.kind === "triggered" && (ability.cost !== undefined || ability.limit)) {
-      throw new InternalEngineError("A Delayed Trigger with a cost or a limit is not modelled");
+    if (ability.kind === "triggered" && ability.cost !== undefined) {
+      throw new InternalEngineError("A Delayed Trigger with a cost is not modelled");
     }
     const state = draft as GameState;
     // 359.3.e.16: a window that ended before it was generated.

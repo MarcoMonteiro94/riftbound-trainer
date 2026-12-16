@@ -88,6 +88,8 @@ export interface ModifyEvent {
   readonly points?: EventNumberEdit;
   readonly mightAmount?: EventNumberEdit;
   readonly destination?: EventDestination;
+  /** Channel an additional number of runes exhausted ("channel that many runes plus 1 exhausted rune"). */
+  readonly extraExhaustedRunes?: EventNumberEdit;
 }
 
 /** "As" / "instead": replaces a game action before it happens (367–375). */

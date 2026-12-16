@@ -98,6 +98,8 @@ export interface TriggerCondition {
    * the implicit "it" binding.
    */
   readonly batch?: true;
+  /** With `batch`: trigger only when at least this many subjects matched in the batch. */
+  readonly batchAtLeast?: number;
   /** "the first time each turn": trigger only when the matching occurrence is the first this turn. */
   readonly first?: true;
   /** "when you play your second card in a turn": trigger only on occurrence `nth` this turn. */
