@@ -231,6 +231,18 @@ export interface PutOnDeckStep {
 }
 
 /**
+ * Put cards into their owner's Trash from wherever they are (Jhin - Virtuoso:
+ * "put each in its trash"). With `amount`, the controller chooses among the
+ * matching cards. Moving renews the objects (124).
+ */
+export interface PutInTrashStep {
+  readonly kind: "putInTrash";
+  readonly target: ObjectRef;
+  readonly amount?: Amount;
+  readonly bind?: string;
+}
+
+/**
  * 425: reveal cards from the top of `who`'s Main Deck until one matches
  * `filter` (the rest are revealed too when none matches). `bind` names the
  * matching card; `rest` says what happens to the others (`leave` keeps them
@@ -260,6 +272,7 @@ declare module "../step" {
     chooseFromLooked: ChooseFromLookedStep;
     moveLooked: MoveLookedStep;
     putOnDeck: PutOnDeckStep;
+    putInTrash: PutInTrashStep;
     revealUntil: RevealUntilStep;
   }
 }
@@ -611,6 +624,39 @@ const returnToHand: StepHandler<ReturnToHandStep> = {
   run: (draft, step, env) =>
     selectThen(draft, step, env, (cards) => moveEach(draft, cards, "hand", env)),
   resume: (draft, _step, answer, env) => moveEach(draft, ids(answer), "hand", env),
+};
+
+/* ---------------------------------------------------------------- */
+/*  putInTrash                                                      */
+/* ---------------------------------------------------------------- */
+
+function putInTrashCards(
+  draft: Draft<GameState>,
+  cards: readonly CardInstanceId[],
+  env: StepEnv,
+): StepOutcome {
+  let fromBoard = false;
+  const moved: CardInstanceId[] = [];
+  for (const card of cards) {
+    if (!Object.hasOwn(draft.cards, card)) continue;
+    const owner = draft.cards[card]!.owner;
+    fromBoard ||= isOnBoard(draft as GameState, card);
+    const zone = trashZoneFor(
+      draft as GameState,
+      env.ctx.defs,
+      env.ctx.rules.effectProviders,
+      owner,
+    );
+    moved.push(moveCard(draft, card, { zone, seat: owner }, { events: env.ctx.events }));
+  }
+  leftBoard(draft, fromBoard, env.ctx.events);
+  return doneMoved(draft, moved);
+}
+
+const putInTrash: StepHandler<PutInTrashStep> = {
+  run: (draft, step, env) =>
+    selectThen(draft, step, env, (cards) => putInTrashCards(draft, cards, env)),
+  resume: (draft, _step, answer, env) => putInTrashCards(draft, ids(answer), env),
 };
 
 /* ---------------------------------------------------------------- */
@@ -1145,5 +1191,6 @@ export const ZONE_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.
   chooseFromLooked: chooseFromLooked as StepHandler,
   moveLooked: moveLooked as StepHandler,
   putOnDeck: putOnDeck as StepHandler,
+  putInTrash: putInTrash as StepHandler,
   revealUntil: revealUntil as StepHandler,
 });

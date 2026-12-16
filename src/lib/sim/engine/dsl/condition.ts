@@ -224,6 +224,8 @@ export type Condition =
       readonly type?: CardType;
       /** `false`: only non-token cards ("a non-token unit"); `true`: only tokens. */
       readonly token?: boolean;
+      /** "an Equipment": only cards carrying this printed tag. */
+      readonly tag?: string;
       readonly compare: NumberComparison;
     }
   /** How many times `whose` chose a matching target this turn (E12). */
@@ -248,4 +250,12 @@ export type Condition =
       readonly event: TurnCounterEvent;
       readonly whose: Whose;
       readonly perTurn?: "turn" | "yourTurn";
+    }
+  /** How many times `event` happened this turn for `whose` (E12). */
+  | {
+      readonly kind: "turnCounter";
+      readonly event: TurnCounterEvent;
+      readonly whose: Whose;
+      readonly perTurn?: "turn" | "yourTurn";
+      readonly compare: NumberComparison;
     };

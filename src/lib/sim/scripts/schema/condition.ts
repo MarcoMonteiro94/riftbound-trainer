@@ -160,6 +160,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       whose: whoseSchema,
       type: z.enum(CARD_TYPES).optional(),
       token: z.boolean().optional(),
+      tag: z.string().min(1).optional(),
       compare: numberComparisonSchema,
     }),
     z.strictObject({
@@ -186,6 +187,13 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       event: z.enum(TURN_COUNTER_EVENTS),
       whose: whoseSchema,
       perTurn: z.enum(["turn", "yourTurn"]).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal("turnCounter"),
+      event: z.enum(TURN_COUNTER_EVENTS),
+      whose: whoseSchema,
+      perTurn: z.enum(["turn", "yourTurn"]).optional(),
+      compare: numberComparisonSchema,
     }),
   ]),
 );

@@ -1381,6 +1381,12 @@ export function evaluateCondition(
     case "playedThisTurn": {
       const seat = seatOf(ctx, condition.whose);
       const plays = state.turnCounters.cardPlayed[seat];
+      if (condition.tag !== undefined) {
+        return compare(
+          state.turnCounters.events[`playedTag:${condition.tag}`]?.[seat] ?? 0,
+          condition.compare,
+        );
+      }
       let count: number;
       if (condition.type === "unit") {
         count =
@@ -1450,6 +1456,14 @@ export function evaluateCondition(
       const seat = seatOf(ctx, condition.whose);
       if (condition.perTurn === "yourTurn" && state.turn.turnPlayer !== seat) return false;
       return turnCounterValue(state.turnCounters, condition.event, seat) === 1;
+    }
+    case "turnCounter": {
+      const seat = seatOf(ctx, condition.whose);
+      if (condition.perTurn === "yourTurn" && state.turn.turnPlayer !== seat) return false;
+      return compare(
+        turnCounterValue(state.turnCounters, condition.event, seat),
+        condition.compare,
+      );
     }
   }
 }
