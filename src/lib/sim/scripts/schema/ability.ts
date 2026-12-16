@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   BATTLEFIELD_TOKEN_NAMES,
+  PLAYABLE_TOKEN_NAMES,
   DELAYED_DURATIONS,
   UNTRIGGERABLE_EVENTS,
   SCRIPT_REPLACEMENT_EVENTS,
@@ -93,10 +94,20 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                       edit.addBattlefield !== undefined,
                     "Specify readiness, a destination or an added battlefield for the entrance",
                   ),
-                z.strictObject({
-                  kind: z.literal("modifyPlayToken"),
-                  additionalCopies: z.number().int().positive(),
-                }),
+                z
+                  .strictObject({
+                    kind: z.literal("modifyPlayToken"),
+                    additionalCopies: z.number().int().positive().optional(),
+                    token: z.enum(PLAYABLE_TOKEN_NAMES).optional(),
+                    keywords: z.array(keywordInstanceSchema).min(1).optional(),
+                  })
+                  .refine(
+                    (edit) =>
+                      edit.additionalCopies !== undefined ||
+                      edit.token !== undefined ||
+                      edit.keywords !== undefined,
+                    "Specify additional copies, a token or keywords for the token play",
+                  ),
                 z
                   .strictObject({
                     kind: z.literal("modifyEvent"),

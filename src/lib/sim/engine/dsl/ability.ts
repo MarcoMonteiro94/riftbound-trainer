@@ -68,11 +68,15 @@ export interface ModifyEntry {
 
 /**
  * An edit to a `playToken` event: play `additionalCopies` extra copies
- * alongside the original token (Zilean - Time Mage).
+ * alongside the original token (Zilean - Time Mage), or play another token
+ * (`token`, with optional `keywords`) in its place (Heimerdinger - Academy
+ * Instructor).
  */
 export interface ModifyPlayToken {
   readonly kind: "modifyPlayToken";
-  readonly additionalCopies: number;
+  readonly additionalCopies?: number;
+  readonly token?: string;
+  readonly keywords?: ReadonlyArray<KeywordInstance>;
 }
 
 /** A numeric edit to an event payload: a fixed value, or add/multiply. */

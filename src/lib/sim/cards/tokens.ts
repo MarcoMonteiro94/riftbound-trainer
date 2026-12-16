@@ -8,7 +8,6 @@
  */
 import type { CardDefinition, CardDefinitionMap } from "../engine";
 import { tokenDefinitionId, type PlayableTokenName } from "../engine/dsl/token";
-import { BOMB } from "../scripts/cards/bomb";
 
 type Characteristics = Pick<CardDefinition, "type" | "tags" | "might" | "keywords" | "abilities">;
 
@@ -72,8 +71,40 @@ const characteristics = {
   Bomb: {
     type: "gear",
     tags: ["Bomb"],
-    ...(BOMB.keywords === undefined ? {} : { keywords: BOMB.keywords }),
-    ...(BOMB.abilities.length === 0 ? {} : { abilities: BOMB.abilities }),
+    keywords: [
+      { id: "deploy" },
+      {
+        id: "deathknell",
+        ability: {
+          id: "bombDeathknell",
+          kind: "triggered",
+          trigger: { event: "unitKilled", filter: { self: true } },
+          effect: {
+            kind: "sequence",
+            steps: [
+              {
+                kind: "choose",
+                when: "resolution",
+                filter: { type: "unit", controller: "enemy", location: "hereBattlefield" },
+                count: { upTo: 1 },
+                bind: "enemy",
+              },
+              { kind: "deal", target: { bound: "enemy" }, amount: 2 },
+              {
+                kind: "kill",
+                target: {
+                  type: "gear",
+                  controller: "friendly",
+                  token: true,
+                  tags: ["Bomb"],
+                  location: "hereBattlefield",
+                },
+              },
+            ],
+          },
+        },
+      },
+    ],
   },
   Brush: {
     type: "battlefield",

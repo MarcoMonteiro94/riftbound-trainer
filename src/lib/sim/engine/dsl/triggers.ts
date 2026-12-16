@@ -526,6 +526,20 @@ function mentionsTriggerMarker(value: unknown, seen = new Set<object>()): boolea
   return false;
 }
 
+/** Whether any definition has a trigger on the `exhausted` event. */
+export function watchesExhausted(defs: CardDefinitionMap): boolean {
+  return Object.values(defs).some(
+    (def) =>
+      def.abilities?.some(
+        (ability) => ability.kind === "triggered" && ability.trigger.event === "exhausted",
+      ) === true ||
+      def.keywords?.some(
+        (keyword) =>
+          keyword.ability?.kind === "triggered" && keyword.ability.trigger.event === "exhausted",
+      ) === true,
+  );
+}
+
 export function hasTriggeredAbilities(defs: CardDefinitionMap): boolean {
   // Printed keywords serialize as `{"id":"temporary"}`, a `grantKeyword` step as
   // `{"keyword":"temporary"}` (#368); both must count.
@@ -807,6 +821,11 @@ function triggersOn(
     })
   ) {
     return null;
+  }
+  // 124: a dead unit is a new object in the Trash; "it" reads that one (a
+  // Deathknell's own `self` is already carried over to it, `executeKill`).
+  if (event.kind === "unitKilled" && trigger.filter?.self !== true) {
+    return concerned.map((id) => (id === event.unit ? event.trashId : id));
   }
   return concerned;
 }

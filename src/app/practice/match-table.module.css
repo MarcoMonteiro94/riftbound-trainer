@@ -13,7 +13,9 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  overflow: hidden;
+  /* clip, not hidden: a clipped box is never a scroll container, so focusing a
+     card that bleeds past the edge cannot scroll the table (#538). */
+  overflow: clip;
   overscroll-behavior: none;
   display: flex;
   flex-direction: column;
@@ -423,7 +425,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .field {

@@ -87,6 +87,7 @@ import {
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
 import { addsUnresolvedC } from "./steps/resources";
+import { watchesExhausted } from "./triggers";
 
 /** The step kind that Adds to the Rune Pool (430, `steps/resources.ts`). */
 export const ADD_STEP_KIND = "add";
@@ -425,10 +426,24 @@ export function assertLimit(state: GameState, seat: Seat, act: Activation, rejec
  * 135.2.e.2: [E] exhausts the source, which must be ready. Exhausted is a
  * status (124.2), so it marks a Cleanup (319.7).
  */
-export function exhaustSource(draft: Draft<GameState>, act: Activation, reject: Reject): void {
+export function exhaustSource(
+  draft: Draft<GameState>,
+  act: Activation,
+  reject: Reject,
+  events?: GameEvent[],
+  watches?: boolean,
+): void {
   const card = draft.cards[act.source.id]!;
   if (card.exhausted) reject("card_exhausted", `${act.def.name} is exhausted`);
   card.exhausted = true;
+  if (watches === true && events !== undefined) {
+    events.push({
+      kind: "exhausted",
+      card: act.source.id,
+      by: act.source.controller,
+      implicit: true,
+    });
+  }
   markCleanup(draft, "statusChange");
 }
 
@@ -664,10 +679,9 @@ function activateWithAnswers(
               candidate.sourceId === source.id &&
               candidate.abilityId === ability.id,
           )!;
-        const added: GameEvent[] = [];
+        const prepayEvents: GameEvent[] = [];
         if (baseCost.exhaustSelf) {
-          exhaustSource(d, act, reject);
-          added.push({ kind: "exhausted", card: source.id, by: seat });
+          exhaustSource(d, act, reject, prepayEvents, watchesExhausted(defs));
         }
         const recycleEvents: GameEvent[] = [];
         if (baseCost.recycleSelf) {
@@ -684,14 +698,12 @@ function activateWithAnswers(
           banishedSource = banishSource(d, act, seat, recycleEvents);
           item().frame!.source = banishedSource;
         }
-        added.push(
-          ...activatePayWith(d, seat, intent.payWith ?? [], timing, {
-            defs,
-            rules,
-            reject,
-          }),
-        );
-        added.push(...recycleEvents);
+        const added = activatePayWith(d, seat, intent.payWith ?? [], timing, {
+          defs,
+          rules,
+          reject,
+        });
+        added.push(...prepayEvents, ...recycleEvents);
         if (baseCost.discard)
           added.push(...payCostDiscards(d, item(), seat, defs, rules.effectProviders));
         if (baseCost.recycleFromTrash) {

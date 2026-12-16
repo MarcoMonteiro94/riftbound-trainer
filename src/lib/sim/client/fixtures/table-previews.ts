@@ -176,14 +176,46 @@ export function fullBoardPreview(): TablePreview {
   return { state, defs, viewer: "p1" };
 }
 
+/** The seat a preview is seen from, without building it. */
+export function tablePreviewViewer(id: TablePreviewId): Seat {
+  return id === "full-board" ? "p1" : SCENARIOS[id].viewer;
+}
+
 export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "full-board") return fullBoardPreview();
   const { defs, viewer } = SCENARIOS[id];
   return { state: createScenarioController(id).getState(), defs, viewer };
 }
 
+/**
+ * A rune row per seat (#539): `"RRE"` puts 3 runes on the seat's Base, ready, ready and
+ * exhausted, in that order. Runes only move between the Base and the top of the Rune Deck,
+ * so conservation holds; a pattern longer than the seat's 12 runes is cut short.
+ */
+export type RuneRows = Partial<Record<Seat, string>>;
+
+export function withRuneRows(preview: TablePreview, rows: RuneRows): TablePreview {
+  const { defs } = preview;
+  const state = produce(preview.state, (draft) => {
+    for (const [seat, pattern] of Object.entries(rows) as [Seat, string | undefined][]) {
+      if (pattern === undefined || !/^[RE]*$/.test(pattern)) continue;
+      const zones = draft.players[seat];
+      const isRune = (id: CardInstanceId) => defs[draft.cards[id]!.defId]?.type === "rune";
+      const onBase = zones.base.filter(isRune);
+      zones.base = zones.base.filter((id) => !isRune(id));
+      zones.runeDeck.unshift(...onBase);
+      const runes = zones.runeDeck.splice(0, Math.min(pattern.length, zones.runeDeck.length));
+      runes.forEach((id, index) => {
+        draft.cards[id]!.exhausted = pattern[index] === "E";
+      });
+      zones.base.push(...runes);
+    }
+  });
+  return { ...preview, state };
+}
+
 /** The viewer's projection of a preview: what the table renders. */
-export function projectedPreview(id: TablePreviewId): TablePreview {
-  const preview = tablePreview(id);
+export function projectedPreview(id: TablePreviewId, rows: RuneRows = {}): TablePreview {
+  const preview = withRuneRows(tablePreview(id), rows);
   return { ...preview, state: projectState(preview.state, preview.viewer) };
 }

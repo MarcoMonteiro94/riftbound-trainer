@@ -37,6 +37,7 @@ import type {
 } from "./types";
 import { locateCard } from "./zones";
 import { tokenDefinitionId } from "./dsl/token";
+import { watchesExhausted } from "./dsl/triggers";
 
 /** What a Standard Move rule looks at for one unit. */
 export interface StandardMoveCandidate {
@@ -254,9 +255,11 @@ export const standardMove: Reducer<"standardMove"> = (draft, intent, { defs, rul
     draft.runePools[seat] = paid;
     recordSpent(draft, seat, { energy: cost.energy, power: cost.power.length });
   }
-  for (const unit of unitIds) {
-    (draft as Draft<GameState>).cards[unit]!.exhausted = true;
-    events.push({ kind: "exhausted", card: unit, by: seat });
+  for (const unit of unitIds) (draft as Draft<GameState>).cards[unit]!.exhausted = true;
+  if (watchesExhausted(defs)) {
+    for (const unit of unitIds) {
+      events.push({ kind: "exhausted", card: unit, by: seat, implicit: true });
+    }
   }
   moveUnits(draft, unitIds, destination, { cause: "standard", by: seat, rules, defs }, events);
   return events;

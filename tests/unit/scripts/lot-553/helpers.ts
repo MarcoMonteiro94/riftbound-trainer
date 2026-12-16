@@ -1,26 +1,10 @@
 export * from "../lot-481/helpers";
 
-import type { CardDefinitionMap } from "@/lib/sim/engine";
 import type { Decision } from "../lot-331/helpers";
 import { driveWith, makeGame } from "../lot-481/helpers";
 
-/**
- * Like `makeGame`, but the Bomb token definition already carries its script
- * traits (`TOKEN_DEFINITIONS`); strip them before the harness merges scripts so
- * the deploy and deathknell keywords are not duplicated.
- */
-export function makeGame553(
-  setup: Parameters<typeof makeGame>[0],
-  definitions: CardDefinitionMap,
-  extraScripts: readonly unknown[] = [],
-) {
-  const bomb = definitions["token:Bomb"];
-  const defs =
-    bomb === undefined
-      ? definitions
-      : { ...definitions, "token:Bomb": { ...bomb, keywords: undefined, abilities: undefined } };
-  return makeGame(setup, defs, extraScripts);
-}
+/** The lot's game factory: `makeGame` with the Bomb token already defined in `TOKEN_DEFINITIONS`. */
+export const makeGame553 = makeGame;
 
 export interface SettleOptions {
   readonly yes?: boolean;
