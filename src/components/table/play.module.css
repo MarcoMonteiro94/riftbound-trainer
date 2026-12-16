@@ -19,13 +19,18 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  outline: 2px solid var(--color-primary);
+  /* Playable: a 2px teal ring and a slight lift; unplayable has neither (#543). */
+  outline: 2px solid var(--color-playable);
   outline-offset: 2px;
+  transform: translateY(-2px);
   transition:
     outline-color var(--dur-quick) var(--ease),
-    box-shadow var(--dur-quick) var(--ease);
+    box-shadow var(--dur-quick) var(--ease),
+    transform var(--dur-quick) var(--ease);
 }
 .cardButton[aria-pressed="true"] {
+  /* Selected: the 2px gold border. */
+  outline-color: var(--color-primary);
   outline-offset: 3px;
   box-shadow: 0 0 0 5px var(--color-primary-soft);
 }
@@ -47,6 +52,7 @@
   color: var(--color-text-disabled);
   cursor: help;
   outline: none;
+  transform: none;
   filter: brightness(0.85);
 }
 .srOnly {
@@ -57,17 +63,17 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Playable state without relying on the gold outline alone (#275). */
+/* Playable state without relying on the teal outline alone (#275). */
 .playBadge {
   position: absolute;
   top: 4px;
   right: 4px;
   z-index: 3;
   padding: 1px 4px;
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--color-playable);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-  color: var(--color-primary);
+  color: var(--color-playable);
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 600;
@@ -198,6 +204,9 @@
 }
 @media (hover: hover) {
   .cardButton:not(:disabled):not([aria-disabled="true"]):hover {
+    outline-color: var(--color-playable-hover);
+  }
+  .cardButton:not(:disabled):not([aria-disabled="true"])[aria-pressed="true"]:hover {
     outline-color: var(--color-primary-hover);
   }
   .prompt .confirm:enabled:hover {
@@ -343,7 +352,7 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-/* The gold ring already says "playable": the PLAY chip only names it on the
+/* The teal ring already says "playable": the PLAY chip only names it on the
    card under the pointer, in focus or selected (#473 review P2-4). */
 .playBadge {
   opacity: 0;
