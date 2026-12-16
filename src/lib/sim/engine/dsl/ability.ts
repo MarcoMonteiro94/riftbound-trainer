@@ -118,6 +118,8 @@ export interface ActivatedAbility extends AbilityBase {
   readonly alternativeCosts?: readonly CostExpr[];
   /** "Use this ability only while…" (377.2.b): must hold to activate it. */
   readonly condition?: Condition;
+  /** 378.2: any player may activate this ability, even without controlling the source. */
+  readonly anyPlayer?: true;
   readonly effect: Step;
 }
 

@@ -14,6 +14,10 @@ import type { KeywordId, KeywordInstance } from "./keyword";
 export type EffectOp =
   /** Layer 2 (479.2): the Base Might becomes `value` (fixed or a dynamic amount read now). */
   | { readonly kind: "setBaseMight"; readonly value: FixedAmount }
+  /** A gear becomes a unit gear with this Might until the effect ends (Orianna). */
+  | { readonly kind: "unitGear"; readonly might: number }
+  /** A legend borrowed from the side legends into the Legend Zone while the source is on the board (Neeko). */
+  | { readonly kind: "borrowedLegend" }
   /**
    * Layer 4 (479.4). `min`/`max` limit the result ("+3, max 5"): the amount
    * shrinks so the Might ends at the limit, never past 0 (479.4.c). The amount
@@ -367,6 +371,16 @@ export interface CostModifierFields {
    * turn (`finalizedThisTurn`).
    */
   readonly firstPlayedThisTurn?: ObjectFilter;
+  /** "Played here": the card being played is going to the modifier source's battlefield. */
+  readonly playedHere?: true;
+  /**
+   * "The first unit or gear each player plays here on their turn": the card
+   * is played to the modifier source's battlefield, it is that player's turn,
+   * and no matching card was played there earlier this turn.
+   */
+  readonly firstPlayedHereThisTurn?: true;
+  /** "On their turn": only while the play's controller is the Turn Player. */
+  readonly onOwnTurn?: true;
   /**
    * 355.9, 383.4.b: "…that choose me": applies only when the play chose the
    * modifier's source as a target. `sourceType` narrows it to spells or
@@ -400,7 +414,7 @@ export interface CostModifierFields {
     readonly all?: true;
   };
   readonly additional?: {
-    readonly cost: PoolCostExpr;
+    readonly cost: CostExpr;
     readonly optional: boolean;
     /**
      * "If they do, they play it to this battlefield" (Dragon Roost): paying
@@ -408,6 +422,8 @@ export interface CostModifierFields {
      * and makes that battlefield a legal Location for the play.
      */
     readonly toSourceBattlefield?: true;
+    /** "If you do, reduce the cost…": a discount applied only when paid. */
+    readonly discount?: { readonly energy?: number };
   };
   readonly increase?: PoolCostExpr;
   readonly discount?: CostDiscount;

@@ -353,6 +353,7 @@ export function validateScript(script: CardScript): ScriptIssue[] {
       seen.set(cost.id, i);
     }
     if (cost.bind !== undefined) playBindings.add(cost.bind);
+    if (cost.cost.payAny !== undefined) playBindings.add(cost.cost.payAny.bind);
   });
   script.abilities.forEach((ability, i) => {
     const playEffect =

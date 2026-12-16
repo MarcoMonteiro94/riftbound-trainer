@@ -101,6 +101,8 @@ export interface OptionalChoice {
   readonly cost?: CostExpr;
   /** What it picks when taken (Show Off). */
   readonly showOff?: ShowOffSpec;
+  /** For a scripted optional additional cost, the effect's source (e.g. a legend). */
+  readonly sourceId?: CardInstanceId;
 }
 
 /** The binding name of the `index`th (from 0) [Show Off] of a card (832.2). */
@@ -179,7 +181,14 @@ export function optionalChoicesOf(
   const scripted = costEffectsFor(item, effects, state, defs, providers).flatMap(
     (effect, index): OptionalChoice[] =>
       effect.op.additional?.optional === true
-        ? [{ id: effect.id, choiceKey: `script:${index}`, cost: effect.op.additional.cost }]
+        ? [
+            {
+              id: effect.id,
+              choiceKey: `script:${index}`,
+              cost: effect.op.additional.cost,
+              sourceId: effect.sourceId,
+            },
+          ]
         : [],
   );
   return [...keywordChoicesOf(state, defs, cardId, providers, effects), ...scripted];
@@ -377,6 +386,18 @@ function canPayKeywordCost(
   rules: Pick<EngineRules, "effectProviders"> | undefined,
   cost: CostExpr,
 ): boolean {
+  if (cost.exhaustSelf) {
+    if (sourceId === undefined) return false;
+    const card = state.cards[sourceId];
+    const where = locateCard(state, sourceId);
+    if (
+      !card ||
+      card.exhausted ||
+      (where?.zone !== "base" && where?.zone !== "battlefield" && where?.zone !== "legendZone")
+    ) {
+      return false;
+    }
+  }
   const parts = keywordCostParts(cost);
   if (parts.length === 0 && (cost.spendXp ?? 0) === 0) return true;
   const used = new Set<CardInstanceId>();
@@ -453,15 +474,16 @@ export function payOptionalKeywordCosts(
   reject: Reject,
 ): GameEvent[] {
   if (item.kind !== "card" || item.sourceId === undefined) return [];
-  const paid = optionalCostsOf(item).filter((id) => id.startsWith("kw:repeat:"));
+  const paid = optionalCostsOf(item);
   if (paid.length === 0) return [];
   const state = draft as GameState;
-  const choices = keywordChoicesOf(state, env.defs, item.sourceId, env.rules.effectProviders);
+  const choices = optionalChoicesOf(state, env.defs, item.sourceId, env.rules.effectProviders);
   const events: GameEvent[] = [];
   for (const id of paid) {
     const choice = choices.find((candidate) => candidate.id === id);
     const cost = choice?.cost;
     if (cost === undefined) continue;
+    if (choice?.keyword === "accelerate" || choice?.keyword === "showOff") continue;
     if (cost.discard !== undefined) {
       const ids = chosenIdsOf(item, id, "discard");
       if (ids.length !== cost.discard.count) {
@@ -491,6 +513,9 @@ export function payOptionalKeywordCosts(
     if (objectParts.length === 0 && xp === 0) continue;
     const payerCost: CostExpr = {
       ...(xp === 0 ? {} : { spendXp: xp }),
+      ...(cost.exhaustSelf ? { exhaustSelf: true as const } : {}),
+      ...(cost.recycleSelf ? { recycleSelf: true as const } : {}),
+      ...(cost.killSelf ? { killSelf: true as const } : {}),
       ...Object.fromEntries(
         OBJECT_COST_KINDS.filter((kind) => cost[kind] !== undefined).map((kind) => [
           kind,
@@ -503,9 +528,10 @@ export function payOptionalKeywordCosts(
     for (const part of objectParts) {
       bindings[objectCostBinding(part.kind)] = chosenIdsOf(item, id, part.kind);
     }
+    const sourceId = choice?.sourceId ?? item.sourceId;
     const frame = {
       ...baseFrame,
-      source: item.sourceId,
+      source: sourceId,
       controller: seat,
       bindings,
     } as ExecutorFrame;
@@ -514,14 +540,14 @@ export function payOptionalKeywordCosts(
       evalCtx: {
         defs: env.defs,
         rules: env.rules,
-        source: item.sourceId,
+        source: sourceId,
         controller: seat,
         bindings,
       },
       ctx: { defs: env.defs, rules: env.rules, events },
     };
     if (!env.rules.costPayer.canPay(state, payerCost, seat, stepEnv)) {
-      return reject("cannot_pay_cost", `The [Repeat] cost cannot be paid (203.3)`);
+      return reject("cannot_pay_cost", `The optional additional cost cannot be paid (203.3)`);
     }
     env.rules.costPayer.pay(draft, payerCost, seat, stepEnv);
   }
@@ -565,7 +591,16 @@ export function chooseOptionalKeywords(
     for (const choice of choices) {
       const request = (() => {
         if (choice.cost !== undefined) {
-          if (!canPayKeywordCost(state, seat, item.sourceId, env.defs, rules, choice.cost)) {
+          if (
+            !canPayKeywordCost(
+              state,
+              seat,
+              choice.sourceId ?? item.sourceId,
+              env.defs,
+              rules,
+              choice.cost,
+            )
+          ) {
             return null;
           }
           // What "yes" pays: the total with this one, in `yesNo`'s `pays` (383.3.b).
@@ -631,7 +666,7 @@ export function chooseOptionalKeywords(
           choice.id,
           choice.cost,
           seat,
-          item.sourceId,
+          choice.sourceId ?? item.sourceId,
           env,
           taken,
         ) === "waiting"

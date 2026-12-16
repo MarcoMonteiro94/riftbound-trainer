@@ -95,10 +95,16 @@ export const keywordInstanceSchema: z.ZodType<KeywordInstance> = z.lazy(() =>
         (typeof keyword.value === "object" && !isDynamicAmount(keyword.value)),
       { message: "[Empower] needs a cost", path: ["value"] },
     )
-    .refine((keyword) => keyword.alternativeCosts === undefined || keyword.id === "empower", {
-      message: "Only [Empower] takes alternative costs here",
-      path: ["alternativeCosts"],
-    })
+    .refine(
+      (keyword) =>
+        keyword.alternativeCosts === undefined ||
+        keyword.id === "empower" ||
+        keyword.id === "equip",
+      {
+        message: "Only [Empower] and [Equip] take alternative costs here",
+        path: ["alternativeCosts"],
+      },
+    )
     .refine(
       // 808.1.c: "[Deathknell] — [Effect]": the effect is a triggered ability.
       (keyword) => keyword.id !== "deathknell" || keyword.ability?.kind === "triggered",

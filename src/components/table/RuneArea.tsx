@@ -19,6 +19,7 @@ const RESTRICTION_LABELS: Readonly<Record<ResourceRestriction, string>> = {
   spells: "Spells only",
   gearOrGearAbilities: "Gear or gear abilities only",
   unitsOrUnitAbilities: "Units or unit abilities only",
+  unitsOrGear: "Units or gear only",
   showdowns: "Showdowns only",
 };
 

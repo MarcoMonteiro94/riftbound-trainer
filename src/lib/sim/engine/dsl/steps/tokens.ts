@@ -27,6 +27,7 @@ interface TokenInstruction {
     | "base"
     | "here"
     | "chosen"
+    | "chosenBattlefield"
     | "eventBattlefield"
     /** The origin/destination of the `unitMoved` event that triggered the effect ("there"). */
     | { readonly eventLocation: "from" | "to" };
@@ -76,6 +77,7 @@ function destination(
   if (step.location === "base" || step.location === "chosen") {
     return { kind: "base", seat: controller };
   }
+  if (step.location === "chosenBattlefield") return null;
   if (step.location === "eventBattlefield") {
     const battlefield = env.frame.eventBattlefield ?? env.evalCtx.eventBattlefield;
     return battlefield === undefined ? null : { kind: "battlefield", id: battlefield };
@@ -264,6 +266,16 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
         controller,
       );
     }
+    if (step.location === "chosenBattlefield") {
+      const options = draft.battlefields.map((bf) => bf.card);
+      if (options.length === 0 || p.count === 0) {
+        return step.kind === "createToken" ? done(step, p.count, []) : { did: false, value: [] };
+      }
+      return {
+        ask: { kind: "chooseObjects", options, min: 1, max: 1 },
+        memo: null,
+      };
+    }
     const location = destination(state, step, env, controller);
     if (location === null) return { did: false };
     const index =
@@ -279,9 +291,22 @@ const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
       : { did: created.length > 0, value: created };
   },
   resume(draft, step, answer, env, memo) {
+    const controller = tokenController(draft as GameState, step, env);
+    if (step.location === "chosenBattlefield") {
+      const chosen = Array.isArray(answer) ? answer[0] : undefined;
+      if (typeof chosen !== "string") return { did: false, value: [] };
+      const location: Location = { kind: "battlefield", id: chosen as CardInstanceId };
+      if (!draft.battlefields.some((bf) => bf.card === location.id)) {
+        return { did: false, value: [] };
+      }
+      const p = plan(draft, step, env);
+      const created = place(draft, step, env, p, location, p.count, controller);
+      return step.kind === "createToken"
+        ? done(step, p.count, created)
+        : { did: created.length > 0, value: created };
+    }
     const progress = memo as unknown as Progress;
     const chosen = Array.isArray(answer) ? answer[0] : undefined;
-    const controller = tokenController(draft as GameState, step, env);
     const location: Location =
       typeof chosen === "string"
         ? { kind: "battlefield", id: chosen as CardInstanceId }

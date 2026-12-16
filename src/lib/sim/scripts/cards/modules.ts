@@ -924,6 +924,37 @@ import { ARACHNOID_HORROR } from "./arachnoid-horror";
 import { KEEPER_OF_LAW } from "./keeper-of-law";
 import { UNLICENSED_ARMORY } from "./unlicensed-armory";
 
+import { BOMB } from "./bomb";
+import { BANDLE_SCOUTS_ACADEMY } from "./bandle-scouts-academy";
+import { BLACK_MARKET } from "./black-market";
+import { BLACK_ROSE_SANCTUM } from "./black-rose-sanctum";
+import { COSMIC_VISTA } from "./cosmic-vista";
+import { DURAND_MEMORIAL } from "./durand-memorial";
+import { FIRELIGHTS_HIDEOUT } from "./firelights-hideout";
+import { HUNTERS_CIRCLE } from "./hunters-circle";
+import { PACKED_AMPHITHEATER } from "./packed-amphitheater";
+import { RAKELSTAKE } from "./rakelstake";
+import { RUINED_MONASTERY } from "./ruined-monastery";
+import { HEXPLOSIVE_MINFIELD } from "./hexplosive-minefield";
+import { NTOFO_STRIKES } from "./ntofo-strikes";
+import { DEMACIAN_STANDARD } from "./demacian-standard";
+import { THE_BALL } from "./the-ball";
+import { EKKO_BOY_WHO_SHATTERED_TIME } from "./ekko-boy-who-shattered-time";
+import { BLADE_OF_THE_EXILE } from "./blade-of-the-exile";
+import { LAST_CARESS } from "./last-caress";
+import { MORDEKAISER_IRON_REVENANT } from "./mordekaiser-iron-revenant";
+import { CHRONOBREAK } from "./chronobreak";
+import { ENCORE } from "./encore";
+import { EVELYNN_AGONYS_EMBRACE } from "./evelynn-agonys-embrace";
+import { JARVAN_IV_EXEMPLAR_OF_DEMACIA } from "./jarvan-iv-exemplar-of-demacia";
+import { KSANTE_PRIDE_OF_NAZUMAH } from "./ksante-pride-of-nazumah";
+import { REALM_OF_DEATH } from "./realm-of-death";
+import { RIVEN_THE_EXILE } from "./riven-the-exile";
+import { SERAPHINE_STARRY_EYED_SONGSTRESS } from "./seraphine-starry-eyed-songstress";
+import { ZIGGS_HEXPLOSIVES_EXPERT } from "./ziggs-hexplosives-expert";
+import { ORIANNA_LADY_OF_CLOCKWORK } from "./orianna-lady-of-clockwork";
+import { NEEKO_BLENDING_IN } from "./neeko-blending-in";
+
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BLUE_SENTINEL,
@@ -1842,4 +1873,34 @@ export const CARD_SCRIPT_MODULES = [
   TEMPTATION,
   VEX_CHEERLESS,
   UNLICENSED_ARMORY,
+  BOMB,
+  BANDLE_SCOUTS_ACADEMY,
+  BLACK_MARKET,
+  BLACK_ROSE_SANCTUM,
+  COSMIC_VISTA,
+  DURAND_MEMORIAL,
+  FIRELIGHTS_HIDEOUT,
+  HUNTERS_CIRCLE,
+  PACKED_AMPHITHEATER,
+  RAKELSTAKE,
+  RUINED_MONASTERY,
+  HEXPLOSIVE_MINFIELD,
+  NTOFO_STRIKES,
+  DEMACIAN_STANDARD,
+  THE_BALL,
+  EKKO_BOY_WHO_SHATTERED_TIME,
+  BLADE_OF_THE_EXILE,
+  LAST_CARESS,
+  MORDEKAISER_IRON_REVENANT,
+  CHRONOBREAK,
+  ENCORE,
+  EVELYNN_AGONYS_EMBRACE,
+  JARVAN_IV_EXEMPLAR_OF_DEMACIA,
+  KSANTE_PRIDE_OF_NAZUMAH,
+  REALM_OF_DEATH,
+  RIVEN_THE_EXILE,
+  SERAPHINE_STARRY_EYED_SONGSTRESS,
+  ZIGGS_HEXPLOSIVES_EXPERT,
+  ORIANNA_LADY_OF_CLOCKWORK,
+  NEEKO_BLENDING_IN,
 ];

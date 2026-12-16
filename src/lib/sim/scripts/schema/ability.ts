@@ -234,6 +234,7 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
       cost: costSchema,
       alternativeCosts: z.array(costSchema).min(1).optional(),
       condition: conditionSchema.optional(),
+      anyPlayer: z.literal(true).optional(),
       effect: stepSchema,
     }),
     z.strictObject({

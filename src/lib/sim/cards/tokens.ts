@@ -68,7 +68,42 @@ const characteristics = {
       },
     ],
   },
-  Bomb: { type: "gear", tags: ["Bomb"] },
+  Bomb: {
+    type: "gear",
+    tags: ["Bomb"],
+    keywords: [
+      { id: "deploy" },
+      {
+        id: "deathknell",
+        ability: {
+          id: "bombDeathknell",
+          kind: "triggered",
+          trigger: { event: "unitKilled", filter: { self: true } },
+          effect: {
+            kind: "sequence",
+            steps: [
+              {
+                kind: "choose",
+                filter: { type: "unit", controller: "enemy", location: "here" },
+                count: { exact: 1 },
+                bind: "enemy",
+              },
+              { kind: "deal", target: { bound: "enemy" }, amount: 2 },
+              {
+                kind: "kill",
+                target: {
+                  type: "gear",
+                  tags: ["Bomb"],
+                  controller: "friendly",
+                  location: "here",
+                },
+              },
+            ],
+          },
+        },
+      },
+    ],
+  },
   Brush: {
     type: "battlefield",
     tags: [],

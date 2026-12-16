@@ -51,6 +51,8 @@ export type DynamicAmount =
   | { readonly damageOn: ObjectValueRef }
   /** 807: the Assault value of the source or a bound object, 0 when it has none. */
   | { readonly assaultOf: ObjectValueRef }
+  /** 814: the Shield value of the source or a bound object, 0 when it has none. */
+  | { readonly shieldOf: ObjectValueRef }
   /** 741–749: the counters on the source or a bound object (one type, or all). */
   | { readonly countersOn: ObjectValueRef; readonly counter?: string }
   /** 194: a player's points, relative to the effect's controller. */
@@ -87,6 +89,7 @@ const DYNAMIC_AMOUNT_KEYS = [
   "costOf",
   "damageOn",
   "assaultOf",
+  "shieldOf",
   "countersOn",
   "points",
   "heldPointsThisTurn",
