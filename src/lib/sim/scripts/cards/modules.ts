@@ -794,6 +794,9 @@ import { MASTER_YI_UNSTOPPABLE } from "./master-yi-unstoppable";
 import { AMBESSA_THE_WOLF } from "./ambessa-the-wolf";
 import { KI_BARRIER } from "./ki-barrier";
 import { TWILIGHT_SHROUD } from "./twilight-shroud";
+import { VILEMAW_S_LAIR } from "./vilemaws-lair";
+import { MINOTAUR_RECKONER } from "./minotaur-reckoner";
+import { FIORA_PEERLESS } from "./fiora-peerless";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1584,4 +1587,7 @@ export const CARD_SCRIPT_MODULES = [
   AMBESSA_THE_WOLF,
   KI_BARRIER,
   TWILIGHT_SHROUD,
+  VILEMAW_S_LAIR,
+  MINOTAUR_RECKONER,
+  FIORA_PEERLESS,
 ];

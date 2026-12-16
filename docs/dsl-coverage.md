@@ -41,11 +41,11 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 384             | 384           |
+| unit        | 468   | 386             | 386           |
 | gear        | 107   | 96              | 96            |
 | spell       | 233   | 209             | 209           |
 | rune        | 6     | 6               | 6             |
-| battlefield | 64    | 55              | 55            |
+| battlefield | 64    | 56              | 56            |
 | legend      | 49    | 42              | 42            |
 
 ## Registered steps
@@ -395,7 +395,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Final Spark                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Find Your Center                     | spell       | Action                                  | —                    | No     | —          |
 | Fiora - Grand Duelist                | legend      | —                                       | —                    | Yes    | Pass       |
-| Fiora - Peerless                     | unit        | —                                       | —                    | No     | —          |
+| Fiora - Peerless                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Fiora - Victorious                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Fiora - Worthy                       | unit        | —                                       | —                    | No     | —          |
 | Firestorm                            | spell       | —                                       | —                    | Yes    | Pass       |
@@ -623,7 +623,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Mind Rune                            | rune        | —                                       | —                    | Yes    | Pass       |
 | Mindsplitter                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Minefield                            | battlefield | —                                       | —                    | Yes    | Pass       |
-| Minotaur Reckoner                    | unit        | —                                       | —                    | No     | —          |
+| Minotaur Reckoner                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Mirror Image                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Mischievous Marai                    | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Miss Fortune - Bounty Hunter         | legend      | —                                       | —                    | Yes    | Pass       |
@@ -1008,7 +1008,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Viktor - Innovator                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Viktor - Leader                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Vilemaw                              | unit        | Ambush                                  | —                    | No     | —          |
-| Vilemaw's Lair                       | battlefield | —                                       | —                    | No     | —          |
+| Vilemaw's Lair                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Void Assault                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Void Drone                           | unit        | —                                       | —                    | No     | —          |
 | Void Gate                            | battlefield | —                                       | —                    | Yes    | Pass       |
