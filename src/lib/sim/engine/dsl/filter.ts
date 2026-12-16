@@ -31,6 +31,7 @@ export const FILTER_ZONES = [
   "banishment",
   "championZone",
   "facedown",
+  "mainDeck",
   "chain",
 ] as const;
 

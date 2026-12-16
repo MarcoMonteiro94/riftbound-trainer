@@ -26,10 +26,55 @@ import { recordSpent } from "./turn-counters";
 import { isIllegalIntentError } from "./errors";
 import type { Reducer } from "./reducers";
 import { locateCard, moveCard } from "./zones";
-import type { CardDefinitionMap, CardInstanceId, ContinuousEffect, Cost, GameState } from "./types";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ContinuousEffect,
+  Cost,
+  GameState,
+  Seat,
+} from "./types";
 
 /** 811.1.a: the price of hiding a card, [A]. */
 export const HIDE_COST: Cost = Object.freeze({ energy: 0, power: Object.freeze(["A" as const]) });
+
+/**
+ * The Base Costs of Hide now for `seat`: [A] by default (index 0), followed by
+ * the alternatives of active `hideCost` effects ("You may pay [1] to hide a
+ * card with [Hidden] instead of [A]"). An `ignore` effect ("You can hide cards
+ * ignoring costs this turn") leaves the single free cost.
+ */
+export function hideCostOptions(
+  state: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+  seat: Seat,
+  effects?: readonly ContinuousEffect[],
+): Cost[] {
+  if (
+    effects === undefined &&
+    !definitionsMayHavePassiveOp(defs, "hideCost") &&
+    !state.effects.some((effect) => effect.op.kind === "hideCost") &&
+    state.delayed.length === 0
+  ) {
+    return [HIDE_COST];
+  }
+  let ignore = false;
+  const alternatives: Cost[] = [];
+  for (const effect of effects ?? activeEffects(state, defs, providers)) {
+    if (effect.target !== seat || effect.op.kind !== "hideCost") continue;
+    if (effect.op.ignore === true) ignore = true;
+    const alternative = effect.op.alternative;
+    if (alternative !== undefined) {
+      alternatives.push({
+        energy: alternative.energy ?? 0,
+        power: [...(alternative.power ?? [])],
+      });
+    }
+  }
+  if (ignore) return [{ energy: 0, power: [] }];
+  return [HIDE_COST, ...alternatives];
+}
 
 /**
  * How many Hidden cards `battlefield` may hold: 1 (107.3.b), plus any
@@ -63,8 +108,9 @@ export function facedownLimitOf(
 /**
  * 811.1.a, 422: the Turn Player hides a Hidden card from their hand or
  * Champion Zone, in an Open State (nothing on the chain), at a battlefield
- * they control with an empty Facedown Zone, paying [A]. Any rejection undoes
- * what the payment did (`payWith` activations included).
+ * they control with an empty Facedown Zone, paying Hide's cost ([A] by
+ * default, or the chosen alternative). Any rejection undoes what the payment
+ * did (`payWith` activations included).
  */
 export const hide: Reducer<"hide"> = (draft, intent, { defs, rules, reject }) => {
   const { seat } = intent;
@@ -114,22 +160,24 @@ export const hide: Reducer<"hide"> = (draft, intent, { defs, rules, reject }) =>
   }
   assertPriority(state, seat, reject);
 
-  // 811.1.a: pay [A]. Add abilities need no Priority (430.3), timed as before the cost.
+  const costOptions = hideCostOptions(state, defs, rules.effectProviders, seat);
+  const cost = costOptions[intent.costChoice ?? 0];
+  if (cost === undefined) {
+    return reject("invalid_intent", `Hide has no cost ${intent.costChoice}`);
+  }
+  // 811.1.a: pay Hide's cost. Add abilities need no Priority (430.3), timed as before the cost.
   const timing = playTiming(state, seat);
   const events = activatePayWith(draft, seat, intent.payWith ?? [], timing, {
     defs,
     rules,
     reject,
   });
-  const paid = payCost(
-    draft.runePools[seat] as GameState["runePools"][typeof seat],
-    HIDE_COST,
-    [],
-    { context: spendContext(state, { kind: "other" }) },
-  );
+  const paid = payCost(draft.runePools[seat] as GameState["runePools"][typeof seat], cost, [], {
+    context: spendContext(state, { kind: "other" }),
+  });
   if (isIllegalIntentError(paid)) return reject(paid.code, paid.message);
   draft.runePools[seat] = paid;
-  recordSpent(draft, seat, { energy: 0, power: HIDE_COST.power.length });
+  recordSpent(draft, seat, { energy: cost.energy, power: cost.power.length });
 
   moveCard(
     draft,

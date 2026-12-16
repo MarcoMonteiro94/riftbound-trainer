@@ -817,7 +817,8 @@ export function matchesFilter(
     if (filter.might !== undefined && !compare(might, filter.might)) return false;
     if (filter.mightVsBound !== undefined) {
       const boundMight = evaluateAmount(state, { mightOf: filter.mightVsBound.bound }, ctx);
-      if (!compare(might, { op: filter.mightVsBound.op, value: boundMight })) return false;
+      const value = boundMight + (filter.mightVsBound.offset ?? 0);
+      if (!compare(might, { op: filter.mightVsBound.op, value })) return false;
     }
     if (filter.mighty !== undefined && might >= MIGHTY_THRESHOLD !== filter.mighty) return false;
   }
@@ -836,7 +837,8 @@ export function matchesFilter(
     }
     if (filter.costVsBound !== undefined) {
       const boundEnergy = evaluateAmount(state, { costOf: filter.costVsBound.bound }, ctx);
-      if (!compare(cost.energy, { op: filter.costVsBound.op, value: boundEnergy })) return false;
+      const value = boundEnergy + (filter.costVsBound.offset ?? 0);
+      if (!compare(cost.energy, { op: filter.costVsBound.op, value })) return false;
     }
     if (filter.costAtMostBound !== undefined) {
       const limit = boundCost(state, ctx, filter.costAtMostBound, "energy");

@@ -7,9 +7,9 @@ import { CARD_SCRIPT_MODULES } from "@/lib/sim/scripts/cards/modules";
 import { defsOf, free, makeGame } from "./helpers";
 
 /**
- * OGS+OGN+OPP/fury+chaos+body+order+calm+mind lote 1 (#337).
- * Bullet Time, Guerilla Warfare, Teemo - Swift Scout, Baited Hook e Teemo -
- * Strategist ficaram de fora pelas lacunas de engine registradas na issue do lote.
+ * OGS+OGN+OPP/fury+chaos+body+order+calm+mind lote 1 (#337), with the engine
+ * gaps (Bullet Time, Guerilla Warfare, Teemo - Swift Scout, Baited Hook and
+ * Teemo - Strategist) closed by #467.
  */
 const LOT = [
   "Lux - Crownguard",
@@ -32,6 +32,11 @@ const LOT = [
   "Kai'Sa - Evolutionary",
   "Portal Rescue",
   "Undying Loyalty",
+  "Bullet Time",
+  "Guerilla Warfare",
+  "Teemo - Swift Scout",
+  "Baited Hook",
+  "Teemo - Strategist",
 ];
 
 describe("lot #337: registry and rules support", () => {

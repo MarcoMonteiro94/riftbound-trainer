@@ -31,6 +31,7 @@ import type {
   GameState,
   Location,
   PendingDecision,
+  PowerSymbol,
   Seat,
 } from "../types";
 import type { CostExpr } from "./cost";
@@ -221,7 +222,8 @@ export function withPaidAny(cost: CostExpr, amount: number): CostExpr {
   const { payAny, ...rest } = cost;
   if (!payAny) return cost;
   if (payAny.of === "energy") return { ...rest, energy: (rest.energy ?? 0) + amount };
-  throw new InternalEngineError("Paying any amount of Power is not modelled");
+  const symbols = Array<PowerSymbol>(amount).fill("A");
+  return { ...rest, power: [...(rest.power ?? []), ...symbols] };
 }
 
 /** A cost with no part (an empty cost is free, 201). */

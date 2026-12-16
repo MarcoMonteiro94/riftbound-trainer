@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 364             | 364           |
-| gear        | 107   | 93              | 93            |
-| spell       | 233   | 196             | 196           |
+| unit        | 468   | 365             | 365           |
+| gear        | 107   | 94              | 94            |
+| spell       | 233   | 198             | 198           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 54              | 54            |
-| legend      | 49    | 40              | 40            |
+| legend      | 49    | 41              | 41            |
 
 ## Registered steps
 
@@ -191,7 +191,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Back Off                             | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Back to Back                         | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Back-Alley Bar                       | battlefield | —                                       | —                    | Yes    | Pass       |
-| Baited Hook                          | gear        | —                                       | —                    | No     | —          |
+| Baited Hook                          | gear        | —                                       | —                    | Yes    | Pass       |
 | Bandle Soldier                       | unit        | Level 3                                 | —                    | Yes    | Pass       |
 | Bandle Tree                          | battlefield | —                                       | —                    | Yes    | Pass       |
 | Bard - Mercurial                     | unit        | —                                       | —                    | Yes    | Pass       |
@@ -233,7 +233,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Brynhir Thundersong                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Bubble Bot                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Buhru Captain                        | unit        | —                                       | —                    | Yes    | Pass       |
-| Bullet Time                          | spell       | Action                                  | —                    | No     | —          |
+| Bullet Time                          | spell       | Action                                  | —                    | Yes    | Pass       |
 | Bushwhack                            | spell       | Hidden                                  | —                    | Yes    | Pass       |
 | Caitlyn - Patrolling                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Call to Battle                       | spell       | —                                       | —                    | No     | —          |
@@ -451,7 +451,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Guardian Angel                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Guardian of the Passage              | unit        | —                                       | —                    | Yes    | Pass       |
 | Guards!                              | spell       | Hidden                                  | —                    | Yes    | Pass       |
-| Guerilla Warfare                     | spell       | —                                       | —                    | No     | —          |
+| Guerilla Warfare                     | spell       | —                                       | —                    | Yes    | Pass       |
 | Gust                                 | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Gust Monk                            | unit        | —                                       | —                    | Yes    | Pass       |
 | Gustwalker                           | unit        | Hunt 2, Level 3                         | —                    | Yes    | Pass       |
@@ -922,8 +922,8 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Taric - Protector                    | unit        | Shield, Tank                            | —                    | Yes    | Pass       |
 | Tasty Faefolk                        | unit        | Accelerate, Deathknell                  | —                    | Yes    | Pass       |
 | Teemo - Scout                        | unit        | Hidden                                  | —                    | Yes    | Pass       |
-| Teemo - Strategist                   | unit        | Hidden                                  | —                    | No     | —          |
-| Teemo - Swift Scout                  | legend      | —                                       | —                    | No     | —          |
+| Teemo - Strategist                   | unit        | Hidden                                  | —                    | Yes    | Pass       |
+| Teemo - Swift Scout                  | legend      | —                                       | —                    | Yes    | Pass       |
 | Temporal Breach                      | spell       | Hidden                                  | —                    | No     | —          |
 | Temporal Portal                      | gear        | —                                       | —                    | No     | —          |
 | Temptation                           | spell       | Repeat                                  | —                    | No     | —          |

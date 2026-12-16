@@ -116,4 +116,6 @@ export interface NumberComparison {
 export interface BoundComparison {
   readonly op: ComparisonOp;
   readonly bound: BoundRef;
+  /** Offset added to the bound attribute ("Might up to 1 more than the bound unit"). */
+  readonly offset?: number;
 }

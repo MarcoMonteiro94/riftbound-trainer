@@ -157,6 +157,19 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       amount: z.number().int().positive().optional(),
     }),
     z.strictObject({ kind: z.literal("hideLimit"), amount: z.number().int().positive() }),
+    z
+      .strictObject({
+        kind: z.literal("hideCost"),
+        ignore: z.literal(true).optional(),
+        alternative: poolCostSchema.optional(),
+      })
+      .refine(
+        (op) =>
+          op.ignore === true ||
+          (op.alternative !== undefined &&
+            (op.alternative.energy !== undefined || op.alternative.power !== undefined)),
+        "hideCost needs ignore or an alternative cost",
+      ),
     z.strictObject({ kind: z.literal("skipPhase"), phase: z.literal("draw") }),
     z.strictObject({ kind: z.literal("replaceTrash") }),
     z.strictObject({ kind: z.literal("victoryScore"), amount: z.number().int().positive() }),
