@@ -123,7 +123,7 @@ export interface ObjectFilter {
   readonly exhausted?: boolean;
   /** 424: Stunned (`false`: not Stunned). */
   readonly stunned?: boolean;
-  /** 701: has a Buff counter (`false`: none). */
+  /** 701: the unit has a Buff counter (`false`: none). */
   readonly buffed?: boolean;
   /** 828: whether the object is Empowered (`false`: not Empowered). */
   readonly empowered?: boolean;

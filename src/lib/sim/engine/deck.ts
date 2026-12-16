@@ -36,8 +36,8 @@ export function drawCards(
   events?: GameEvent[],
 ): CardInstanceId[] {
   if (count <= 0) return [];
-  return perform(draft, { kind: "takeFromMainDeck", seat, count, to: "hand" }, { rules, events })
-    .filter((done) => done.event.kind === "takeFromMainDeck" && done.event.to === "hand")
+  return perform(draft, { kind: "wouldDraw", seat, count, to: "hand" }, { rules, events })
+    .filter((done) => done.event.kind === "wouldDraw")
     .flatMap((done) => done.cards);
 }
 

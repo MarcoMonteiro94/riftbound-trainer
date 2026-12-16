@@ -60,11 +60,14 @@ import {
 } from "./dsl/replacements";
 import type { ReplacementAbility } from "./dsl/ability";
 import type { BoundValue } from "./dsl/evaluate";
+import type { CostExpr } from "./dsl/cost";
+import type { EffectDuration } from "./dsl/duration";
 import { tokenDefinitionId, type BattlefieldTokenName } from "./dsl/token";
 import type { KeywordInstance } from "./dsl/keyword";
 import { markAbilityUsed } from "./dsl/passives";
+import { addEffect, thisTurnEnded } from "./layers";
 import type { EngineRules } from "./chain";
-import { executeKill, executeRecall, markDamage, type DeathHook } from "./damage";
+import { executeKill, executeRecall, isOnBoard, markDamage, type DeathHook } from "./damage";
 import { InternalEngineError } from "./errors";
 import { executeMove, type MoveCause } from "./movement";
 import { gainPoints, victoryScoreOf, victoryWinner, winGame, type PointSource } from "./points";
@@ -206,6 +209,41 @@ export type ReplaceableEvent =
       readonly location: Location;
       /** Enter the named battlefield token instead, adding it first if absent (Baron Nashor). */
       readonly addedBattlefield?: BattlefieldTokenName;
+    }
+  /** A player would score `amount` points from conquering or holding (E14). */
+  | {
+      readonly kind: "wouldScore";
+      readonly seat: Seat;
+      readonly amount: number;
+      readonly source: "conquer" | "hold";
+      readonly battlefield: CardInstanceId;
+    }
+  /** A player would draw `count` cards from their Main Deck to `to` (E14). */
+  | {
+      readonly kind: "wouldDraw";
+      readonly seat: Seat;
+      readonly count: number;
+      readonly to: TakeDestination;
+    }
+  /** A card would go to its owner's Trash (or the destination the replacement chooses). */
+  | {
+      readonly kind: "wouldGoToTrash";
+      readonly card: CardInstanceId;
+      readonly owner: Seat;
+      readonly to: "trash" | "banishment";
+    }
+  /** A unit would be stunned (E14). */
+  | { readonly kind: "wouldStun"; readonly unit: CardInstanceId; readonly by: Seat }
+  /** A unit would be given Might (E14). */
+  | {
+      readonly kind: "wouldGiveMight";
+      readonly unit: CardInstanceId;
+      readonly amount: number;
+      readonly duration: EffectDuration;
+      readonly min?: number;
+      readonly max?: number;
+      readonly sourceId: CardInstanceId | null;
+      readonly controller: Seat;
     };
 
 /** "Once each turn" / "N times each turn" (371). */
@@ -229,6 +267,11 @@ export const SCRIPT_REPLACEMENT_EVENTS = [
   "reveal",
   "move",
   "combatTie",
+  "wouldScore",
+  "wouldDraw",
+  "wouldGoToTrash",
+  "wouldStun",
+  "wouldGiveMight",
 ] as const;
 
 export type ScriptReplacementEvent = (typeof SCRIPT_REPLACEMENT_EVENTS)[number];
@@ -341,6 +384,20 @@ export interface ReplacementRuntime {
     sources: readonly (CardInstanceId | null)[],
     state: GameState,
   ) => number;
+  /** Whether `seat` can pay a replacement's optional cost now (371). */
+  readonly canPay?: (
+    seat: Seat,
+    cost: CostExpr,
+    sourceId: CardInstanceId | null,
+    state: GameState,
+  ) => boolean;
+  /** Pays a replacement's optional cost; false when it could not be paid. */
+  readonly pay?: (
+    draft: Draft<GameState>,
+    seat: Seat,
+    cost: CostExpr,
+    sourceId: CardInstanceId | null,
+  ) => boolean;
   readonly preview?: <T>(run: () => T) => T;
   readonly chain?: ReadonlySet<string>;
   readonly declined?: ReadonlySet<string>;
@@ -414,6 +471,18 @@ function performChain(
     );
   }
   const kind = kindOf(effect, ctx.rules);
+  const ability = effect.script?.ability;
+  if (ability?.cost !== undefined) {
+    const payer =
+      ability.paidBy === "affected"
+        ? affectedSeat(draft, event)
+        : (effect.controller ?? affectedSeat(draft, event));
+    const pay = ctx.rules.replacementRuntime?.pay;
+    if (pay === undefined) throw new InternalEngineError("A replacement cost needs an intent");
+    if (!pay(draft, payer, ability.cost, effect.sourceId)) {
+      throw new InternalEngineError(`Replacement ${effect.id}: the cost could not be paid`);
+    }
+  }
   const instead = kind.replace(event, draft, effect, ctx);
   markUsed(draft, effect);
   kind.used?.(draft, event, effect, ctx);
@@ -463,6 +532,14 @@ export function affectedSeat(state: GameState, event: ReplaceableEvent): Seat {
       return controller(event.unit);
     case "combatTie":
       return event.attacker;
+    case "wouldScore":
+    case "wouldDraw":
+      return event.seat;
+    case "wouldGoToTrash":
+      return event.owner;
+    case "wouldStun":
+    case "wouldGiveMight":
+      return controller(event.unit);
   }
 }
 
@@ -520,7 +597,18 @@ function chooseReplacement(
       const choose = ctx.rules.replacementRuntime?.choose;
       if (choose === undefined)
         throw new InternalEngineError("An optional replacement needs an intent");
-      if (!choose(effect.controller, effect.sourceId)) {
+      const optional = effect.script.ability;
+      const payer = optional.paidBy === "affected" ? affectedSeat(state, event) : effect.controller;
+      if (optional.cost !== undefined) {
+        const canPay = ctx.rules.replacementRuntime?.canPay;
+        if (canPay === undefined)
+          throw new InternalEngineError("A replacement cost needs an intent");
+        if (!canPay(payer, optional.cost, effect.sourceId, state)) {
+          declined.add(effect.id);
+          continue;
+        }
+      }
+      if (!choose(payer, effect.sourceId)) {
         declined.add(effect.id);
         continue;
       }
@@ -628,6 +716,69 @@ function execute(
       // 468.3.d.1: the caller restages when the tie event executes; a
       // replacement (mode "instead") skips that execution.
       return { event, cards: [] };
+    case "wouldScore": {
+      ctx.events?.push(...gainPoints(draft, event.seat, event.amount, event.source));
+      return { event, cards: [] };
+    }
+    case "wouldDraw": {
+      const inner: ExecutedEvent[] = [];
+      performChain(
+        draft,
+        { kind: "takeFromMainDeck", seat: event.seat, count: event.count, to: event.to },
+        ctx,
+        new Set(),
+        new Set(),
+        inner,
+      );
+      const cards = inner
+        .filter((done) => done.event.kind === "takeFromMainDeck" && done.event.to === event.to)
+        .flatMap((done) => done.cards);
+      return { event, cards };
+    }
+    case "wouldGoToTrash":
+      // The caller moves the card to the destination the event carries.
+      return { event, cards: [] };
+    case "wouldStun": {
+      const card = draft.cards[event.unit];
+      if (!isOnBoard(draft as GameState, event.unit) || card === undefined || card.stunned) {
+        return { event, cards: [] };
+      }
+      if (ctx.defs !== undefined && ctx.defs[card.defId]?.type !== "unit") {
+        return { event, cards: [] };
+      }
+      card.stunned = true;
+      ctx.events?.push({ kind: "stunned", unit: event.unit, by: event.by });
+      markCleanup(draft, "statusChange");
+      return { event, cards: [event.unit] };
+    }
+    case "wouldGiveMight": {
+      if (ctx.defs === undefined) throw new InternalEngineError("wouldGiveMight needs defs");
+      if (
+        event.amount === 0 ||
+        !isOnBoard(draft as GameState, event.unit) ||
+        (event.duration === "thisTurn" && thisTurnEnded(draft as GameState))
+      ) {
+        return { event, cards: [] };
+      }
+      addEffect(
+        draft,
+        ctx.defs,
+        {
+          sourceId: event.sourceId ?? event.unit,
+          target: event.unit,
+          op: {
+            kind: "modifyMight",
+            amount: event.amount,
+            ...(event.min === undefined ? {} : { min: event.min }),
+            ...(event.max === undefined ? {} : { max: event.max }),
+          },
+          duration: event.duration,
+          controller: event.controller,
+        },
+        ctx.rules.effectProviders,
+      );
+      return { event, cards: [event.unit] };
+    }
     case "playToken": {
       const copies = 1 + (event.additionalCopies ?? 0);
       const created: CardInstanceId[] = [];

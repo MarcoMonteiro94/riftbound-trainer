@@ -92,7 +92,13 @@ export type Condition =
   | { readonly kind: "source"; readonly filter: ObjectFilter }
   /** A Showdown is ongoing (308). */
   | { readonly kind: "showdown" }
+  /** A Combat is ongoing (461). */
+  | { readonly kind: "combat" }
   | { readonly kind: "turn"; readonly whose: "yours" | "opponents" }
+  /** The event's player ("they") is on their Nth turn (`turnsStarted`). */
+  | { readonly kind: "eventPlayerTurn"; readonly compare: NumberComparison }
+  /** The bound object has less Might than the source ("if it has less Might than me"). */
+  | { readonly kind: "boundMightBelowSource"; readonly bound: string }
   /**
    * "If it's your Beginning Phase" (315): the turn is in `phase` and, when
    * `whose` is given, the phase belongs to that player's turn (740.1).

@@ -74,6 +74,20 @@ export interface ModifyPlayToken {
   readonly additionalCopies: number;
 }
 
+/** A numeric edit to an event payload: a fixed value, or add/multiply. */
+export type EventNumberEdit = number | { readonly add?: number; readonly multiply?: number };
+
+/** Where a `wouldDraw` or `wouldGoToTrash` event must go instead. */
+export type EventDestination = "hand" | "trash" | "banishment";
+
+/** An edit to the event itself: its damage, points or destination (E14). */
+export interface ModifyEvent {
+  readonly kind: "modifyEvent";
+  readonly damageAmount?: EventNumberEdit;
+  readonly points?: EventNumberEdit;
+  readonly destination?: EventDestination;
+}
+
 /** "As" / "instead": replaces a game action before it happens (367–375). */
 export interface ReplacementAbility extends AbilityBase {
   readonly kind: "replacement";
@@ -81,9 +95,13 @@ export interface ReplacementAbility extends AbilityBase {
   readonly filter: ObjectFilter & { readonly from?: "mainDeck" };
   readonly condition?: Condition;
   /** Replacement instructions can refer to the affected object as { bound: "event" }. */
-  readonly replaceWith: readonly (Step | ModifyEntry | ModifyPlayToken)[] | "skip";
+  readonly replaceWith: readonly (Step | ModifyEntry | ModifyPlayToken | ModifyEvent)[] | "skip";
   readonly mode: "as" | "instead";
   readonly may?: boolean;
+  /** 371: the player pays this cost to apply the replacement ("they may pay ... instead"). */
+  readonly cost?: CostExpr;
+  /** Who pays `cost`: the source's controller (default) or the affected seat ("its controller may pay"). */
+  readonly paidBy?: "controller" | "affected";
 }
 
 /** "Cost: effect" (376–381). */

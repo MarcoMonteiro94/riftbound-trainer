@@ -480,10 +480,25 @@ export function executeKill(
     ctx.defs === undefined
       ? "trash"
       : trashZoneFor(draft as GameState, ctx.defs, ctx.rules.effectProviders, owner);
+  const executed = perform(
+    draft,
+    { kind: "wouldGoToTrash", card: death.unit, owner, to: zone },
+    {
+      rules: ctx.rules,
+      ...(ctx.defs === undefined ? {} : { defs: ctx.defs }),
+      ...(events === undefined ? {} : { events }),
+    },
+  );
+  const destination = [...executed]
+    .reverse()
+    .find((done) => done.event.kind === "wouldGoToTrash")?.event;
+  if (destination?.kind !== "wouldGoToTrash" || !isOnBoard(draft as GameState, death.unit)) {
+    return [];
+  }
   const trashId = moveCard(
     draft,
     death.unit,
-    { zone, seat: owner },
+    { zone: destination.to, seat: owner },
     {
       ...(events ? { events } : {}),
       onArrival: (id) =>

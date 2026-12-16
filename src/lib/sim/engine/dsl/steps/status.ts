@@ -588,14 +588,20 @@ function exhaustOrReady(exhausted: boolean): StepHandler<ExhaustStep | ReadyStep
 
 const stun: StepHandler<StunStep> = {
   run: (draft, step, env) => {
-    const changed = boardObjects(draft as GameState, step.target, env).filter(
+    const candidates = boardObjects(draft as GameState, step.target, env).filter(
       (id) => isUnit(draft as GameState, id, env) && draft.cards[id]!.stunned !== true,
     );
-    for (const id of changed) {
-      draft.cards[id]!.stunned = true;
-      env.ctx.events.push({ kind: "stunned", unit: id, by: env.frame.controller });
+    const changed: CardInstanceId[] = [];
+    for (const id of candidates) {
+      const executed = perform(
+        draft,
+        { kind: "wouldStun", unit: id, by: env.frame.controller },
+        { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
+      );
+      changed.push(
+        ...executed.filter(({ event }) => event.kind === "wouldStun").flatMap(({ cards }) => cards),
+      );
     }
-    if (changed.length > 0) markCleanup(draft, "statusChange");
     return done(changed);
   },
 };
@@ -737,25 +743,29 @@ const giveMight: StepHandler<GiveMightStep> = {
     if (amount === 0 || units.length === 0) return { did: false, value: [] };
     if (!canStart(draft as GameState, env, duration)) return { did: false, value: [] };
     const sourceId = sourceOf(env, "giveMight");
+    const changed: CardInstanceId[] = [];
     for (const target of units) {
-      addEffect(
+      const executed = perform(
         draft,
-        env.ctx.defs,
         {
-          sourceId,
-          target,
-          op: {
-            kind: "modifyMight",
-            amount,
-            ...(step.min === undefined ? {} : { min: step.min }),
-            ...(step.max === undefined ? {} : { max: step.max }),
-          },
+          kind: "wouldGiveMight",
+          unit: target,
+          amount,
           duration,
+          ...(step.min === undefined ? {} : { min: step.min }),
+          ...(step.max === undefined ? {} : { max: step.max }),
+          sourceId,
+          controller: env.frame.controller,
         },
-        env.ctx.rules.effectProviders,
+        { rules: env.ctx.rules, defs: env.ctx.defs, events: env.ctx.events },
+      );
+      changed.push(
+        ...executed
+          .filter(({ event }) => event.kind === "wouldGiveMight")
+          .flatMap(({ cards }) => cards),
       );
     }
-    return done(units);
+    return done(changed);
   },
 };
 

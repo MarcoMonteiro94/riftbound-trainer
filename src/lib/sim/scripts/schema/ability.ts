@@ -34,6 +34,18 @@ const abilityZoneSchema = z.enum([
   "legendZone",
 ]);
 
+const eventNumberEditSchema = z.union([
+  z.number().int(),
+  z
+    .strictObject({
+      add: z.number().int().optional(),
+      multiply: z.number().int().optional(),
+    })
+    .refine((edit) => edit.add !== undefined || edit.multiply !== undefined, {
+      message: "Specify add or multiply",
+    }),
+]);
+
 /** The fields every structure shares. */
 const base = () => ({
   id: nameSchema,
@@ -59,6 +71,8 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
         condition: conditionSchema.optional(),
         mode: z.enum(["as", "instead"]),
         may: z.boolean().optional(),
+        cost: costSchema.optional(),
+        paidBy: z.enum(["controller", "affected"]).optional(),
         replaceWith: z.union([
           z.literal("skip"),
           z
@@ -82,6 +96,20 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
                   kind: z.literal("modifyPlayToken"),
                   additionalCopies: z.number().int().positive(),
                 }),
+                z
+                  .strictObject({
+                    kind: z.literal("modifyEvent"),
+                    damageAmount: eventNumberEditSchema.optional(),
+                    points: eventNumberEditSchema.optional(),
+                    destination: z.enum(["hand", "trash", "banishment"]).optional(),
+                  })
+                  .refine(
+                    (edit) =>
+                      edit.damageAmount !== undefined ||
+                      edit.points !== undefined ||
+                      edit.destination !== undefined,
+                    "Specify a damage, points or destination edit for the event",
+                  ),
                 stepSchema,
               ]),
             )
@@ -130,6 +158,64 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
             path: ["may"],
             message: "A Reveal replacement must be mandatory",
           });
+        }
+        if (ability.cost !== undefined && ability.may !== true) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["cost"],
+            message: "A replacement cost needs an optional (may) replacement",
+          });
+        }
+        if (ability.paidBy !== undefined && ability.cost === undefined) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["paidBy"],
+            message: "paidBy needs a cost",
+          });
+        }
+        if (ability.replaceWith !== "skip") {
+          for (const step of ability.replaceWith) {
+            if (step.kind !== "modifyEvent") continue;
+            if (step.damageAmount !== undefined && ability.event !== "dealDamage") {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "damageAmount edits a dealDamage event",
+              });
+            }
+            if (step.points !== undefined && ability.event !== "wouldScore") {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "points edits a wouldScore event",
+              });
+            }
+            if (
+              step.destination !== undefined &&
+              ability.event !== "wouldDraw" &&
+              ability.event !== "wouldGoToTrash"
+            ) {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "destination edits a wouldDraw or wouldGoToTrash event",
+              });
+            }
+            if (step.destination === "hand" && ability.event !== "wouldDraw") {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "Only a wouldDraw event goes to the hand",
+              });
+            }
+            if (step.destination === "banishment" && ability.event !== "wouldGoToTrash") {
+              ctx.addIssue({
+                code: "custom",
+                path: ["replaceWith"],
+                message: "Only a wouldGoToTrash event goes to Banishment",
+              });
+            }
+          }
         }
       }),
     z.strictObject({
