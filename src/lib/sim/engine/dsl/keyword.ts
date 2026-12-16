@@ -3,6 +3,7 @@
  */
 
 import type { Ability } from "./ability";
+import type { DynamicAmount } from "./amount";
 import type { CostExpr } from "./cost";
 import type { ObjectFilter } from "./filter";
 
@@ -58,14 +59,16 @@ export interface ShowOffSpec {
 export const SHOW_OFF_BINDING = "showedOff";
 
 /**
- * One keyword on a card or ability. `value` is its number ("[Assault 2]",
- * "[Level 6]") or its cost ("[Equip] [1]", "[Repeat] [2]", a Flow cost).
- * `ability` is the dependent ability of a Dependent Keyword (727.1: "[Legion][>]
- * I cost [2] less"): inactive until the keyword's condition is met.
+ * One keyword on a card or ability. `value` is its number ("[Assault 2]"),
+ * its cost ("[Equip] [1]", "[Repeat] [2]", a Flow cost) or, before sharing
+ * what the ability had, a dynamic amount ("[Assault] equal to the number of
+ * enemy units here"). `ability` is the dependent ability of a Dependent
+ * Keyword (727.1: "[Legion][>] I cost [2] less"): inactive until the
+ * keyword's condition is met.
  */
 export interface KeywordInstance {
   readonly id: KeywordId;
-  readonly value?: number | CostExpr;
+  readonly value?: number | CostExpr | DynamicAmount;
   readonly ability?: Ability;
   /** Other Base Costs for Empower (204.1.b). */
   readonly alternativeCosts?: readonly CostExpr[];

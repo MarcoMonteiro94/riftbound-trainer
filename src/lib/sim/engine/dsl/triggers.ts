@@ -706,6 +706,21 @@ function triggersOn(
     if (energy === null || !compare(energy, trigger.abilityCost)) return null;
   }
   if (trigger.here === true && !happenedHere(event, source)) return null;
+  if (trigger.beforeBattlefieldStatus !== undefined) {
+    const battlefield = battlefieldOf(event);
+    if (battlefield === null) return null;
+    const prior = before ?? source.state;
+    const field = prior.battlefields.find((candidate) => candidate.card === battlefield);
+    if (field === undefined) return null;
+    const occupied = field.units.length > 0;
+    const uncontrolled = field.controller === null;
+    const status = {
+      occupied,
+      uncontrolled,
+      open: !occupied && uncontrolled,
+    }[trigger.beforeBattlefieldStatus];
+    if (!status) return null;
+  }
   if (trigger.fromHere === true) {
     if (event.kind !== "unitMoved") return null;
     const originState = before ?? source.state;

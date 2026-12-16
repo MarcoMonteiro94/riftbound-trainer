@@ -1,5 +1,7 @@
 import { KEYWORDS } from "../keywords";
+import { isDynamicAmount } from "./amount";
 import type { ActivatedAbility, PassiveAbility, TriggeredAbility } from "./ability";
+import type { CostExpr } from "./cost";
 import type { Condition } from "./condition";
 import type { KeywordInstance } from "./keyword";
 
@@ -36,11 +38,15 @@ export function dependentKeywordAbilities(
     const index = occurrences.get(keyword.id) ?? 0;
     occurrences.set(keyword.id, index + 1);
     const id = `kw:${keyword.id}:${index}`;
-    if (keyword.id === "empower" && typeof keyword.value === "object") {
+    if (
+      keyword.id === "empower" &&
+      typeof keyword.value === "object" &&
+      !isDynamicAmount(keyword.value)
+    ) {
       abilities.push({
         id,
         kind: "activated",
-        cost: keyword.value,
+        cost: keyword.value as CostExpr,
         ...(keyword.alternativeCosts ? { alternativeCosts: keyword.alternativeCosts } : {}),
         condition: { kind: "not", condition: empowered },
         effect: { kind: "empower", target: "self" },

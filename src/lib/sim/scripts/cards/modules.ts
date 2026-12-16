@@ -57,6 +57,11 @@ import { CRESCENT_GUARDIAN } from "./crescent-guardian";
 import { STALKING_WOLF } from "./stalking-wolf";
 import { RAMPAGE } from "./rampage";
 import { DRAGON_ROOST } from "./dragon-roost";
+import { GENTLEMENS_DUEL } from "./gentlemens-duel";
+import { ANCIENT_WARMONGER } from "./ancient-warmonger";
+import { KATO_THE_ARM } from "./kato-the-arm";
+import { CONVERGENT_MUTATION } from "./convergent-mutation";
+import { YONE_BLADEMASTER } from "./yone-blademaster";
 import { STALWART_PORO } from "./stalwart-poro";
 import { DESERTS_CALL } from "./desert-s-call";
 import { NOXUS_HOPEFUL } from "./noxus-hopeful";
@@ -1461,4 +1466,9 @@ export const CARD_SCRIPT_MODULES = [
   FROZEN_FORTRESS,
   BLADE_TWIRLER,
   MINAH_SWIFTFOOT,
+  GENTLEMENS_DUEL,
+  ANCIENT_WARMONGER,
+  KATO_THE_ARM,
+  CONVERGENT_MUTATION,
+  YONE_BLADEMASTER,
 ];

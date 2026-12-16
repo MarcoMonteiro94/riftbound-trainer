@@ -6,7 +6,7 @@
 import type { GameEvent, GamePhase, RuneAbility, TurnStep } from "../types";
 import type { NumberComparison } from "./amount";
 import type { Condition, Whose } from "./condition";
-import type { ObjectFilter } from "./filter";
+import type { BattlefieldStatus, ObjectFilter } from "./filter";
 
 export type GameEventKind = GameEvent["kind"];
 
@@ -35,6 +35,14 @@ export interface TriggerCondition {
   readonly player?: Whose;
   /** Conquer and Hold Triggers (383.4.c–d): how a `scored` event Scored. */
   readonly method?: "conquer" | "hold";
+  /**
+   * The battlefield the event names had this status (170.11) in the state
+   * right before the event (383.2.c). Used by "when I conquer an open /
+   * uncontrolled battlefield": the Conquer reads the battlefield before it
+   * became controlled (Yone - Blademaster; 469, and its erratum reading
+   * "open" as uncontrolled before the Conquer).
+   */
+  readonly beforeBattlefieldStatus?: BattlefieldStatus;
   /**
    * "… here": the battlefield the event names (a Score, a Showdown, a Combat)
    * is the source's Location, or the source itself when it is a battlefield.

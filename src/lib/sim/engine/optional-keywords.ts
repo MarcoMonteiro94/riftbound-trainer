@@ -37,6 +37,7 @@
 import type { Draft } from "immer";
 import type { ChainContext, EngineRules } from "./chain";
 import { DELAYED_STEP_HANDLERS } from "./dsl/delayed";
+import { isDynamicAmount } from "./dsl/amount";
 import type { CostExpr } from "./dsl/cost";
 import type { PoolCostExpr } from "./dsl/effect-ops";
 import { objectsMatching, type BoundValue, type EvalContext } from "./dsl/evaluate";
@@ -140,7 +141,11 @@ function keywordChoicesOf(
         out.push({ id: "kw:accelerate", keyword: "accelerate", cost: ACCELERATE_COST });
       }
     } else if (keyword.id === "repeat") {
-      if (def.type === "spell" && typeof keyword.value === "object") {
+      if (
+        def.type === "spell" &&
+        typeof keyword.value === "object" &&
+        !isDynamicAmount(keyword.value)
+      ) {
         out.push({
           id: `kw:repeat:${index}`,
           keyword: "repeat",

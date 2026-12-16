@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   BUFF_COUNTER,
+  isDynamicAmount,
   KEYWORD_IDS,
   KEYWORDS,
   RESTRICTION_ACTIONS,
@@ -115,22 +116,54 @@ export const grantKeywordStepSchema = z
     kind: z.literal("grantKeyword"),
     target: objectRefSchema,
     keyword: z.enum(KEYWORD_IDS),
-    value: z.union([z.number().int().nonnegative(), z.lazy(() => costSchema)]).optional(),
+    value: z
+      .union([z.number().int().nonnegative(), z.lazy(() => costSchema), dynamicAmountSchema])
+      .optional(),
     duration: effectDurationSchema.optional(),
     bind,
   })
   .check((ctx) => {
-    // A summing keyword's value is a number (807.2, 809.2, 814.2, 823.2, 831.2).
+    // A summing keyword's value is a number or a dynamic amount (807.2, 809.2, 814.2, 823.2, 831.2).
     const step = ctx.value as GrantKeywordStep;
-    if (KEYWORDS[step.keyword].stacking === "sum" && typeof step.value === "object") {
+    const value = step.value;
+    if (
+      KEYWORDS[step.keyword].stacking === "sum" &&
+      value !== undefined &&
+      typeof value === "object" &&
+      !isDynamicAmount(value)
+    ) {
       ctx.issues.push({
         code: "custom",
         message: "a summing keyword takes a number, not a cost",
         path: ["value"],
-        input: step.value,
+        input: value,
+      });
+    }
+    if (isDynamicAmount(value) && KEYWORDS[step.keyword].stacking !== "sum") {
+      ctx.issues.push({
+        code: "custom",
+        message: "only a summing keyword takes a dynamic value",
+        path: ["value"],
+        input: value,
       });
     }
   }) satisfies z.ZodType<StepKinds["grantKeyword"]>;
+
+export const grantKeywordsFromStepSchema = z.strictObject({
+  kind: z.literal("grantKeywordsFrom"),
+  target: objectRefSchema,
+  from: objectRefSchema,
+  duration: effectDurationSchema.optional(),
+  bind,
+}) satisfies z.ZodType<StepKinds["grantKeywordsFrom"]>;
+
+export const raiseMightToStepSchema = z.strictObject({
+  kind: z.literal("raiseMightTo"),
+  target: objectRefSchema,
+  to: objectRefSchema,
+  duration: effectDurationSchema,
+  bind,
+}) satisfies z.ZodType<StepKinds["raiseMightTo"]>;
 
 export const doubleStepSchema = z.strictObject({
   kind: z.literal("double"),
@@ -173,6 +206,8 @@ export const STATUS_STEP_SCHEMAS = [
   giveMightStepSchema,
   buffBonusStepSchema,
   grantKeywordStepSchema,
+  grantKeywordsFromStepSchema,
+  raiseMightToStepSchema,
   doubleStepSchema,
   swapMightStepSchema,
   restrictPlayerStepSchema,
