@@ -41,9 +41,9 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 468   | 317             | 317           |
+| unit        | 468   | 319             | 319           |
 | gear        | 107   | 91              | 91            |
-| spell       | 233   | 172             | 172           |
+| spell       | 233   | 174             | 174           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 64    | 46              | 46            |
 | legend      | 49    | 34              | 34            |
@@ -155,7 +155,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Ambessa - The Wolf                   | unit        | Empower, Empowered                      | —                    | No     | —          |
 | Ancient Henge                        | gear        | —                                       | —                    | No     | —          |
 | Ancient Warmonger                    | unit        | Accelerate                              | —                    | No     | —          |
-| Angle Shot                           | spell       | Reaction                                | —                    | No     | —          |
+| Angle Shot                           | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Angler Beast                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Anivia - Primal                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Annie - Dark Child                   | legend      | —                                       | —                    | Yes    | Pass       |
@@ -360,7 +360,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Eminent Benefactor                   | unit        | —                                       | —                    | Yes    | Pass       |
 | Emperor's Dais                       | battlefield | —                                       | —                    | Yes    | Pass       |
 | Emperor's Divide                     | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
-| En Garde                             | spell       | Reaction                                | —                    | No     | —          |
+| En Garde                             | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Endless Riches                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Energy Conduit                       | gear        | —                                       | —                    | Yes    | Pass       |
 | Enthralling Protector                | unit        | Hunt                                    | —                    | Yes    | Pass       |
@@ -859,7 +859,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Smoke and Mirrors                    | spell       | Hidden, Action                          | —                    | Yes    | Pass       |
 | Sneaky Deckhand                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Soaring Scout                        | unit        | Deathknell                              | —                    | Yes    | Pass       |
-| Solari Chief                         | unit        | —                                       | —                    | No     | —          |
+| Solari Chief                         | unit        | —                                       | —                    | Yes    | Pass       |
 | Solari Shieldbearer                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Solari Shrine                        | gear        | —                                       | —                    | No     | —          |
 | Solari Sunhawk                       | unit        | Empower, Empowered                      | —                    | Yes    | Pass       |
@@ -1032,7 +1032,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Wind and Ghosts                      | spell       | Action                                  | —                    | Yes    | Pass       |
 | Windsinger                           | unit        | —                                       | —                    | Yes    | Pass       |
 | Windswept Hillock                    | battlefield | —                                       | —                    | Yes    | Pass       |
-| Wizened Elder                        | unit        | —                                       | —                    | No     | —          |
+| Wizened Elder                        | unit        | —                                       | —                    | Yes    | Pass       |
 | World Atlas                          | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Wraith of Echoes                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Wuju Apprentice                      | unit        | Hunt, Level 6                           | —                    | Yes    | Pass       |

@@ -121,6 +121,10 @@ export interface ObjectFilter {
   /** "Energy cost less than the controller's points" (or the given player's). */
   readonly costBelowPoints?: Whose;
   readonly exhausted?: boolean;
+  /** 424: Stunned (`false`: not Stunned). */
+  readonly stunned?: boolean;
+  /** 701: has a Buff counter (`false`: none). */
+  readonly buffed?: boolean;
   /** 828: whether the object is Empowered (`false`: not Empowered). */
   readonly empowered?: boolean;
   /** A unit with damage marked on it (`damaged: false`: none), 142.4. */
@@ -135,6 +139,12 @@ export interface ObjectFilter {
   readonly playedTo?: "base" | "battlefield";
   /** Attached to a unit (`true`) or detached (`false`), 718. */
   readonly attached?: boolean;
+  /** Attached to the object(s) `bound` names (an Equipment attached to a unit). */
+  readonly attachedTo?: BoundRef;
+  /** A unit with an Equipment attached (`false`: no Equipment attached). */
+  readonly equipped?: boolean;
+  /** Same controller as the object(s) `bound` names, read for the matched object. */
+  readonly sameControllerAs?: BoundRef;
   /** For battlefields only: Conquered this turn by the filter's player (471.1). */
   readonly conqueredThisTurn?: boolean;
   /**

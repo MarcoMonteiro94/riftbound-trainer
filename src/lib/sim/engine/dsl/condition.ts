@@ -68,6 +68,17 @@ export type Condition =
   | { readonly kind: "not"; readonly condition: Condition }
   /** How many objects match `filter`. */
   | { readonly kind: "count"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
+  /**
+   * How many objects matching `filter` are at the Location of the bound object
+   * ("only unit you control there"), or at the source's Location when
+   * `atLocationOf` is absent ("exactly one other unit here").
+   */
+  | {
+      readonly kind: "countAtLocation";
+      readonly filter: ObjectFilter;
+      readonly compare: NumberComparison;
+      readonly atLocationOf?: BoundRef;
+    }
   /** The total Might of the units matching `filter`, read through the layers. */
   | { readonly kind: "sumMight"; readonly filter: ObjectFilter; readonly compare: NumberComparison }
   /** Compares the size of two object sets ("fewer runes than an opponent"). */

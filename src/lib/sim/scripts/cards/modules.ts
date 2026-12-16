@@ -667,6 +667,10 @@ import { STARE_DOWN } from "./stare-down";
 import { IVERN_FRIEND_TO_ALL } from "./ivern-friend-to-all";
 import { THE_LIST } from "./the-list";
 import { FALLEN_FELINE } from "./fallen-feline";
+import { SOLARI_CHIEF } from "./solari-chief";
+import { WIZENED_ELDER } from "./wizened-elder";
+import { EN_GARDE } from "./en-garde";
+import { ANGLE_SHOT } from "./angle-shot";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -1330,4 +1334,8 @@ export const CARD_SCRIPT_MODULES = [
   SWAIN_VISIONARY,
   UDYR_WILDMAN,
   WRAITH_OF_ECHOES,
+  SOLARI_CHIEF,
+  WIZENED_ELDER,
+  EN_GARDE,
+  ANGLE_SHOT,
 ];
