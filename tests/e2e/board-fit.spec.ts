@@ -348,9 +348,9 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
   const reference = [
     { width: 1440, height: 900, card: 82.75, bf: [451, 291] },
     { width: 1280, height: 720, card: 79.5, bf: [375, 251] },
-    // 183x155 and 168x127 before #581; the battlefields now take End Turn's old row.
-    { width: 390, height: 844, card: 43, bf: [183, 224] },
-    { width: 360, height: 740, card: 37.6, bf: [168, 175] },
+    // 183x155 and 168x127 before #581; the battlefields now take the old action row's spare height.
+    { width: 390, height: 844, card: 43, bf: [183, 214] },
+    { width: 360, height: 740, card: 37.6, bf: [168, 164] },
     // 289x83 on RiftAtlas; here the battlefields take the height the bands leave (#580).
     { width: 844, height: 390, card: 40.9, bf: [289, 158] },
   ] as const;

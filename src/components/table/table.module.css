@@ -2410,22 +2410,17 @@
 }
 
 /* ---------- #581: portrait vertical budget (spec §3.3, rules 11.22 and 11.23) ----------
-   End Turn leaves its own row for the start of your track, under your plate, and
-   the chain card or showdown strip floats over the track as in the RiftAtlas. The
-   battlefields take the height that frees. Each band has two rows: runes beside
-   the Base (a zone with a faint fill), then the Rune Deck, Energy/Power, Legend,
-   Champion and piles; the opponent's mirror it, the Base row next to the track. */
+   Your plate shares the track's row again; End Turn takes a row of its own under the
+   plate, and the chain card or showdown strip sits right of it, under the track, at
+   End Turn's height, so it covers neither the track, the hand nor the battlefields.
+   The battlefields take the height the old 62px action row left empty. Each band has
+   two rows: runes beside the Base (a zone with a faint fill), then the Rune Deck,
+   Energy/Power, Legend, Champion and piles; the opponent's mirror it, the Base row
+   next to the track. */
 @media (max-width: 899.98px) and (min-height: 501px) {
   .table {
-    --plate-h: 24px;
-    --budget-end-turn-h: var(--touch-min);
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "opp"
-      "trackOpp"
-      "bf"
-      "trackYou"
-      "you";
+    --budget-action-h: 50px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
     row-gap: 2px;
   }
 
@@ -2443,26 +2438,9 @@
     height: var(--bf-h);
   }
 
-  .plateYou {
-    align-self: start;
-  }
-
-  .scoreTrackYou {
-    align-self: end;
-    margin-bottom: calc((var(--budget-end-turn-h) - var(--track-node)) / 2);
-  }
-
   .actionRow {
-    grid-area: trackYou;
-    position: relative;
-    align-self: stretch;
-    align-items: flex-end;
-    min-height: calc(var(--plate-h) + 3px + var(--budget-end-turn-h));
-    pointer-events: none;
-  }
-
-  .actionRow > * {
-    pointer-events: auto;
+    min-height: var(--budget-action-h);
+    gap: 3px;
   }
 
   .turnActions {
@@ -2470,18 +2448,20 @@
   }
 
   .turnActions [data-testid="chain-action"] {
-    min-height: var(--budget-end-turn-h);
+    min-height: var(--budget-action-h);
   }
 
-  /* Over the track, right of End Turn, down to the row's foot so it stays off your band;
-     the slot only gives the chain card its place. */
+  /* Under the track, from its first node to its last: the slot only gives the
+     chain card and the showdown strip their place. */
   .chainSlot {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: min(236px, calc(100% - var(--plate-w) - 8px));
-    margin: 0;
-    pointer-events: none;
+    flex: 1 1 auto;
+    width: auto;
+    height: var(--budget-action-h);
+    margin: 0 0 0 calc(var(--plate-w) + 3px);
+  }
+
+  .turnActions + .chainSlot {
+    margin-left: 0;
   }
 
   .playerRow {

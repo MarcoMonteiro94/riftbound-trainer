@@ -749,3 +749,17 @@
     width: 100%;
   }
 }
+
+/* Portrait (#581): the card sits right of End Turn, at its row's 50px, under the
+   track; a smaller thumbnail and thinner padding keep the button's touch size. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .panel {
+    grid-template-columns: 31px minmax(0, 1fr) auto;
+    padding: 2px 16px 2px 3px;
+  }
+
+  .summaryThumb {
+    width: 31px;
+    height: 44px;
+  }
+}

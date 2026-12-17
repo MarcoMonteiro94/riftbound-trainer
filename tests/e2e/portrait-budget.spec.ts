@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// #581: the portrait vertical budget. End Turn leaves its own row for the start of your track
-// (your plate above it) and the chain card floats over the track, so the battlefields take the
-// freed height. Each band has two rows: runes beside the Base, drawn as a zone, then the Rune
+// #581: the portrait vertical budget. Your plate shares the track's line; End Turn sits under
+// the plate and the chain card or showdown strip right of it, under the track, in a 50px row,
+// so the battlefields take the old action row's spare height and the track stays whole. Each band has two rows: runes beside the Base, drawn as a zone, then the Rune
 // Deck, Legend, Champion and piles; the opponent's band mirrors it, the Base row by the track.
 const TABLE = '[data-testid="match-table"]';
 
@@ -39,7 +39,7 @@ async function noScroll(page: Page): Promise<void> {
 const VIEWPORTS = [
   // Before #581 the battlefields were 155px at 390x844 and 127px at 360x740.
   { width: 390, height: 844, battlefields: 200 },
-  { width: 360, height: 740, battlefields: 160 },
+  { width: 360, height: 740, battlefields: 155 },
 ];
 
 const STATES = {
@@ -66,14 +66,17 @@ for (const viewport of VIEWPORTS) {
     const battlefields = await box(page.locator('[aria-label="Battlefields"]'));
     expect(battlefields.height, "battlefield height").toBeGreaterThanOrEqual(viewport.battlefields);
 
-    // End Turn sits left of your track, on its line; your plate sits above End Turn.
+    // Your plate and track share a line; End Turn sits under the plate, in its column.
     const endTurn = await box(page.getByTestId("chain-action"));
     const track = await box(page.getByTestId("score-track-you"));
     const plate = await box(page.getByTestId("player-plate-you"));
     expect(endTurn.height, "End Turn is a touch target").toBeGreaterThanOrEqual(44);
-    expect(right(endTurn), "End Turn left of the track").toBeLessThanOrEqual(track.x + 0.5);
-    expect(Math.abs(middle(endTurn) - middle(track)), "one line").toBeLessThanOrEqual(4);
-    expect(bottom(plate), "plate over End Turn").toBeLessThanOrEqual(endTurn.y + 0.5);
+    expect(
+      Math.abs(middle(plate) - middle(track)),
+      "plate on the track's line",
+    ).toBeLessThanOrEqual(4);
+    expect(right(plate), "plate left of the track").toBeLessThanOrEqual(track.x + 0.5);
+    expect(endTurn.y, "End Turn under the plate").toBeGreaterThanOrEqual(bottom(plate) - 0.5);
     expect(Math.abs(plate.x - endTurn.x), "plate and End Turn in one column").toBeLessThanOrEqual(
       1,
     );
@@ -128,27 +131,36 @@ for (const viewport of VIEWPORTS) {
     );
   });
 
-  test(`portrait ${size}: the chain card floats over your track`, async ({ page }, testInfo) => {
+  test(`portrait ${size}: the chain card and the showdown strip sit under your track`, async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "phone layout");
     await page.setViewportSize(viewport);
-    await page.goto(`/practice?${STATES.chain}`);
-    await expect(page.locator(TABLE)).toBeVisible();
-    await noScroll(page);
-
-    const chain = await box(page.locator('section[aria-label="Chain"]'));
-    const track = await box(page.getByTestId("score-track-you"));
-    const battlefields = await box(page.locator('[aria-label="Battlefields"]'));
-    const you = await box(page.locator('section[aria-label="You"]'));
-    const plate = await box(page.getByTestId("player-plate-you"));
-    expect(
-      Math.abs(middle(chain) - middle(track)),
-      "chain on the track's line",
-    ).toBeLessThanOrEqual(10);
-    expect(chain.y, "chain under the battlefields").toBeGreaterThanOrEqual(
-      bottom(battlefields) - 0.5,
-    );
-    expect(bottom(chain), "chain over your band").toBeLessThanOrEqual(you.y + 0.5);
-    expect(overlaps(chain, plate), "chain clear of your plate").toBe(false);
+    for (const [state, selector] of [
+      ["chain", 'section[aria-label="Chain"]'],
+      ["combat", '[data-testid="battlefield-prompt"]'],
+    ] as const) {
+      await page.goto(`/practice?${STATES[state]}`);
+      await expect(page.locator(TABLE)).toBeVisible();
+      await noScroll(page);
+      const card = await box(page.locator(selector));
+      const track = await box(page.getByTestId("score-track-you"));
+      const you = await box(page.locator('section[aria-label="You"]'));
+      const hand = await box(page.locator('[data-area="hand"]'));
+      const plate = await box(page.getByTestId("player-plate-you"));
+      expect(card.y, `${state}: under the track`).toBeGreaterThanOrEqual(bottom(track) - 0.5);
+      expect(bottom(card), `${state}: above your band`).toBeLessThanOrEqual(you.y + 0.5);
+      expect(right(card), `${state}: within the track's width`).toBeLessThanOrEqual(
+        right(track) + 2,
+      );
+      expect(card.x, `${state}: within the track's width`).toBeGreaterThanOrEqual(track.x - 2);
+      for (const [name, other] of [
+        ["hand", hand],
+        ["plate", plate],
+      ] as const) {
+        expect(overlaps(card, other), `${state}: clear of the ${name}`).toBe(false);
+      }
+    }
   });
 
   test(`portrait ${size}: zero scroll and no overlap in every state`, async ({
@@ -170,6 +182,27 @@ for (const viewport of VIEWPORTS) {
         plate.y + 0.5,
       );
       expect(bottom(plate), `${state}: plate above your band`).toBeLessThanOrEqual(you.y + 0.5);
+      // Every node of your track shows: nothing that floats (the chain card, the showdown
+      // strip, End Turn, a prompt or a tip) sits over it. The mulligan is a full-screen step
+      // before the game and covers the whole board by design.
+      const covered = await page.getByTestId("score-track-you").evaluate((track) => {
+        if (document.querySelector('[data-testid="mulligan"]')) return [];
+        const floating = document.querySelectorAll<HTMLElement>(
+          'section[aria-label="Chain"], [data-testid="battlefield-prompt"], [data-testid="chain-action"], [data-testid="decision"], [data-testid="coach-mark"] button, [role="dialog"]',
+        );
+        return [...track.querySelectorAll("li")].flatMap((node, index) => {
+          const n = node.getBoundingClientRect();
+          return [...floating].flatMap((el) => {
+            const r = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            if (!r.width || style.display === "none" || style.visibility === "hidden") return [];
+            const x = Math.min(n.right, r.right) - Math.max(n.left, r.left);
+            const y = Math.min(n.bottom, r.bottom) - Math.max(n.top, r.top);
+            return x > 1 && y > 1 ? [`${index} under ${el.dataset.testid ?? el.ariaLabel}`] : [];
+          });
+        });
+      });
+      expect(covered, `${state}: your track uncovered`).toEqual([]);
       const endTurn = page.getByTestId("chain-action");
       if (await endTurn.isVisible()) {
         const action = await box(endTurn);
