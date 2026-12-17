@@ -106,7 +106,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `feedback.ts`: modelo puro do feedback da mesa (#269) — eventos do último intent viram camadas curtas em cartas/battlefields, pulso de pontuação e avisos transitórios ("Your turn", "Showdown at …", "You scored", resultado).
 - `hot-seat.ts`, `practice-decks.ts`: modo prática (dois assentos na mesma tela, decks por lado; os starters Annie × Garen são o padrão via `practiceMatchSetup`).
 - `onboarding-tips.ts`, `onboarding-store.ts`: dicas contextuais da primeira partida (#268) — `tipContext`/`activeTip`/`tipContent` puros e a persistência em localStorage das dicas já vistas (`markTipSeen`, `replayTips`).
-- `scenarios.ts`: cenários nomeados (`?scenario=<id>`) para testes e E2E.
+- `scenarios.ts`: cenários nomeados (`?scenario=<id>`) para testes e E2E. `hidden-card` (#605): turno 3, p1 controla um campo de batalha e segura um [Hidden]; a mesa esconde (botão Hide / `HideDestination` em `play-interaction.tsx`, intent `hide`) e depois joga da Facedown Zone (`tests/e2e/hide-card.spec.ts`, `tests/unit/engine/hide-flow.test.ts`). O bot pontua `hide` em `heuristic.ts`.
 - `src/lib/sim/client/fixtures/`: decks sintéticos e previews da mesa; `scripted-decks.ts`: os mesmos decks com cartas de script fake (draw, buff, trigger, ativada) para o smoke test.
 
 ## App e componentes

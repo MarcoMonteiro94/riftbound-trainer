@@ -396,6 +396,7 @@ export const SCENARIO_IDS = [
   "annie-ready-runes",
   "irelia-discount",
   "large-hand",
+  "hidden-card",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -869,6 +870,30 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
         type: "endTurn" as const,
         seat: index % 2 === 0 ? ("p1" as const) : ("p2" as const),
       })),
+    ],
+  },
+  "hidden-card": {
+    description:
+      "Turn 3: you control a battlefield and hold a [Hidden] unit (a-unit-2); hide it there, then play it on a later turn.",
+    config: duelConfig(SEED),
+    defs: {
+      ...DECK_DEFS,
+      "a-unit-2": { ...DECK_DEFS["a-unit-2"]!, keywords: [{ id: "hidden" }] },
+    },
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      {
+        type: "standardMove",
+        seat: "p1",
+        unitIds: ["c83"],
+        destination: { kind: "battlefield", id: "c5" },
+      },
+      { type: "passFocus", seat: "p1" },
+      { type: "passFocus", seat: "p2" },
     ],
   },
   "irelia-discount": {

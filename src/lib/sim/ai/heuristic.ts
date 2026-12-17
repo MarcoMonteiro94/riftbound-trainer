@@ -355,9 +355,19 @@ export function createHeuristicBot(
               const def = definition(input, id);
               return total + (def?.type === "unit" && def.energyCost <= 2 ? -1 : 1);
             }, 0);
-          case "hide":
-            // Hiding is not planned yet: the bot only plays cards the normal way.
-            return -1;
+          case "hide": {
+            // #605: hide a card only when playing it from the Facedown Zone will pay off
+            // (a unit, or a spell with an effect the bot values). Playing it in the open
+            // scores higher, so the bot hides what it cannot (or should not) play now.
+            const def = definition(input, intent.cardId);
+            if (!def) return -1;
+            const worthPlaying =
+              def.type === "unit" || (def.type === "spell" && effectValue(def.effect, input) > 0);
+            if (!worthPlaying) return -1;
+            const field = view.battlefields.find((other) => other.card === intent.battlefieldId);
+            const defended = (field?.units ?? []).some((id) => unitAt(id).friendly);
+            return 0.5 + (defended ? 0.25 : 0);
+          }
           case "decide":
             return decisionScore(input, intent.answer, scoring);
           default:
