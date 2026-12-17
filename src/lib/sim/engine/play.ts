@@ -820,7 +820,9 @@ export function prospectiveCost(
   };
   let priced = state;
   let sourceId = cardId;
-  if (origin !== "hand") {
+  // #709: a Delayed Passive that reads "zone: chain" (Vaults of Helia, "your units cost 1 more")
+  // only prices a card once it is on the chain, so a hand card is priced there too when one is active.
+  if (origin !== "hand" || state.delayed.length > 0) {
     priced = produce(state, (draft) => {
       // Throwaway copy (#682): the projected view scrubs `nextInstance` to 0, so
       // mint above every id in this copy; the caller's state is never touched.

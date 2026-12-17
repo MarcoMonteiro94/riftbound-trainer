@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_RULES, prospectiveCost } from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import {
   becomeField,
@@ -64,6 +65,18 @@ describe("Vaults of Helia: When you hold here, your non-token units cost :rb_ene
         },
       },
     });
+  });
+
+  it("prices a hand unit with the increase, so legal payments cover the full cost", () => {
+    const game = hold();
+    const inHand = game.state.players.p1.hand.find(
+      (id) => game.state.cards[id]!.defId === poro.id,
+    )!;
+    const printed = game.defs[poro.id]!.energyCost;
+    expect(
+      prospectiveCost(game.state, "p1", inHand, game.defs[poro.id]!, game.defs, DEFAULT_RULES)
+        ?.energy,
+    ).toBe(printed + 1);
   });
 
   it("makes your non-token units cost 1 more to play this turn, and only this turn", () => {

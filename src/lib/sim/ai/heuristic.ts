@@ -211,26 +211,26 @@ function effectValue(step: Step | undefined, input: BotInput): number {
 const ACCELERATE_VALUE = 2;
 
 /**
- * Valor de aceitar um gatilho opcional ("you may"): `effectValue` mais os passos que o bot
- * não pontua ao jogar uma magia (jogar carta/token, XP, mover, dano). Só vale para o `yesNo`:
- * `playCard` e `hide` continuam com `effectValue` puro.
+ * Valor de um efeito que o bot executa (gatilho opcional "you may", magia jogada ou escondida):
+ * `effectValue` mais os passos que ele não estima (jogar carta/token, XP, keyword, mover, dano).
  */
-function optionalValue(step: Step | undefined, input: BotInput): number {
+function stepValue(step: Step | undefined, input: BotInput): number {
   switch (step?.kind) {
     case "playCardFrom":
       return 3;
     case "playToken":
       return 2;
     case "gainXp":
+    case "grantKeyword":
       return 1;
     case "move":
       return 1;
     case "deal":
       return 2;
     case "may":
-      return Math.max(0, optionalValue(step.step, input));
+      return Math.max(0, stepValue(step.step, input));
     case "sequence":
-      return step.steps.reduce((total, part) => total + optionalValue(part, input), 0);
+      return step.steps.reduce((total, part) => total + stepValue(part, input), 0);
     default:
       return effectValue(step, input);
   }
@@ -247,7 +247,7 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
       const energy = "energy" in payment && typeof payment.energy === "number" ? payment.energy : 0;
       const power = "power" in payment && Array.isArray(payment.power) ? payment.power.length : 0;
       const value =
-        decision.params.keyword === "accelerate" ? ACCELERATE_VALUE : optionalValue(step, input);
+        decision.params.keyword === "accelerate" ? ACCELERATE_VALUE : stepValue(step, input);
       return answer === true ? value - energy * weights.energy - power * weights.power - 0.01 : 0;
     }
     case "chooseObjects": {
@@ -343,6 +343,10 @@ export function createHeuristicBot(
       const readyEnergy = runesOf(view, seat, input.defs).filter((rune) => !rune.exhausted).length;
       const spareEnergy = view.runePools[seat].energy + readyEnergy;
       const passing = -Math.min(0.9, spareEnergy * scoring.unusedEnergy);
+      // #709: a spell it can Hide is played later from the Facedown Zone at no cost, so it waits.
+      const hideable = new Set(
+        choices.flatMap((intent) => (intent.type === "hide" ? [intent.cardId] : [])),
+      );
       const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
       function score(intent: IntentInput): number {
         switch (intent.type) {
@@ -362,7 +366,7 @@ export function createHeuristicBot(
             const def = definition(input, intent.cardId);
             if (!def) return -1;
             const spent = def.energyCost * scoring.energy - def.powerCost.length * scoring.power;
-            const value = effectValue(def.effect, input);
+            const value = stepValue(def.effect, input);
             if (def.type === "unit") {
               const might = def.might ?? 0;
               const unit = {
@@ -380,6 +384,7 @@ export function createHeuristicBot(
                 placement(input, board, [unit], destination, scoring)
               );
             }
+            if (hideable.has(intent.cardId) && !facingOpponent) return -1;
             return value > 0
               ? value +
                   spent +
@@ -446,7 +451,7 @@ export function createHeuristicBot(
             const def = definition(input, intent.cardId);
             if (!def) return -1;
             const worthPlaying =
-              def.type === "unit" || (def.type === "spell" && effectValue(def.effect, input) > 0);
+              def.type === "unit" || (def.type === "spell" && stepValue(def.effect, input) > 0);
             if (!worthPlaying) return -1;
             const field = view.battlefields.find((other) => other.card === intent.battlefieldId);
             const defended = (field?.units ?? []).some((id) => unitAt(id).friendly);
