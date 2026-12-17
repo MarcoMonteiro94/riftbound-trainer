@@ -16,10 +16,7 @@ function Piles({ player }: { readonly player: PlayerView }) {
   const top = trash.at(-1);
   const banished = banishment.at(-1);
   return (
-    <section
-      aria-label={`${title}: Piles`}
-      className={`${styles.zone} ${styles.pilesZone} ${styles.areaPiles}`}
-    >
+    <section aria-label={`${title}: Piles`} className={`${styles.zone} ${styles.areaPiles}`}>
       {mainDeck !== null ? (
         <RevealPile
           kind="main-deck"
@@ -83,7 +80,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       area={player.isViewer ? "hand" : "opponent-hand"}
       count={player.hand.length}
       empty={player.hand.length === 0}
-      className={`${styles.handZone} ${player.isViewer ? styles.handYou : styles.handOpponent}`}
+      className={player.isViewer ? styles.handZone : `${styles.handZone} ${styles.handOpponent}`}
     >
       <CardList
         cards={player.hand}
@@ -118,8 +115,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
             label={player.isViewer ? "Your Base" : "Opponent's Base"}
             count={player.base.length}
             empty={player.base.length === 0}
-            grow
-            className={`${styles.areaBase} ${styles.baseBand}`}
+            className={styles.baseBand}
           >
             <CardList cards={player.base} fan />
           </Zone>

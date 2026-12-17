@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clickHeaderButton } from "./helpers";
+import { clickHeaderButton, waitForBoard } from "./helpers";
 
 // #386: the match board never scrolls, adapts to every viewport and keeps
 // runes, battlefields and the hand readable. Desktop and mobile projects.
@@ -185,6 +185,7 @@ test("zero scroll and no scrollable board zone in every viewport and match state
     await page.setViewportSize(viewport);
     for (const state of states) {
       const hasTable = await enterState(page, state);
+      if (hasTable) await waitForBoard(page);
       await page.waitForTimeout(30);
       const metrics = await boardMetrics(page);
       const label = `${viewport.width}x${viewport.height} ${state}`;
@@ -240,6 +241,7 @@ test("new decision panels and a restricted Rune Pool fit desktop and phone viewp
     ]) {
       await page.goto(`/practice?scenario=${scenario}`);
       await expect(page.locator(TABLE)).toBeVisible();
+      await waitForBoard(page);
       if (scenario !== "restricted-pool") {
         // The prompt sits over the battlefields once their row is measured (#474).
         await expect(page.getByTestId("decision")).toHaveAttribute("data-anchored", "true");
@@ -365,6 +367,8 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
     await page.setViewportSize({ width: ref.width, height: ref.height });
     await page.goto("/practice?scenario=incinerate");
     await expect(page.locator(TABLE)).toBeVisible();
+    // #717: measure the scaled board, not the transparent unscaled first frame.
+    await waitForBoard(page);
     const m = await page.evaluate((TABLE) => {
       const root = document.querySelector(TABLE) as HTMLElement;
       const table = root.querySelector<HTMLElement>('[data-testid="table"]')!;

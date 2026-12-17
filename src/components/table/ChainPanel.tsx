@@ -252,7 +252,6 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
           fill="none"
           stroke="currentColor"
           strokeWidth="2.4"
-          className={styles.chevron}
         >
           {open ? <path d="m6 9 6 6 6-6" /> : <path d="m6 15 6-6 6 6" />}
         </svg>

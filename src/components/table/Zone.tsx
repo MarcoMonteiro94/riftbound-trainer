@@ -18,7 +18,6 @@ export interface ZoneProps {
   readonly hint?: string;
   /** Nothing in it: the zone keeps only its corner marks; "Empty" is for screen readers. */
   readonly empty?: boolean;
-  readonly grow?: boolean;
   readonly className?: string;
   readonly children?: ReactNode;
 }
@@ -32,7 +31,6 @@ export function Zone({
   count,
   hint,
   empty = false,
-  grow = false,
   className,
   children,
 }: ZoneProps) {
@@ -40,7 +38,7 @@ export function Zone({
     <section
       data-area={area}
       aria-label={name ?? label}
-      className={[styles.zone, grow ? styles.grow : "", className ?? ""].join(" ")}
+      className={className ? `${styles.zone} ${className}` : styles.zone}
     >
       {location ? <PlayDestination location={location} label={label} /> : null}
       {location?.kind === "base" && location.seat !== undefined ? (
