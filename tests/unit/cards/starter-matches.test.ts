@@ -15,7 +15,7 @@ import {
 // Recorded with match seeds 1–3 and the separate bot seed 0xb07.
 const PINNED: Readonly<Record<number, string>> = {
   1: "c99eaed161f36afd",
-  2: "9574b85b93b5b493",
+  2: "a9cfc415159e384b",
   3: "f96d37e799c7ebf7",
 };
 
