@@ -1680,6 +1680,21 @@
   }
 }
 
+/* Phones since #504: the turn cell is fixed at the top right corner, so the
+   prompt starts at the field's left edge and ends short of it. */
+@media (max-width: 899.98px) and (min-height: 501px), (max-height: 500px) and (min-width: 640px) {
+  .sheet[data-layout="prompt"][data-anchored][data-at-chain]:not([data-collapsed]) {
+    left: calc(var(--field-left, 0px) + 8px);
+    width: min(
+      780px,
+      calc(var(--field-width, 100vw) - 16px),
+      calc(100vw - var(--field-left, 0px) - 8px - 52px)
+    );
+    max-width: none;
+    transform: none;
+  }
+}
+
 /* #532: a decision in the desktop rail always keeps its Confirm in view. The
    rail reserves the height of the first-match tip floating over its bottom;
    while a decision is pending the recent activity steps aside, the selected
