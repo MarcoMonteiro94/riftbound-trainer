@@ -180,3 +180,29 @@
     width: calc(260px * max(1, min(100dvh / 900px, 5.8vw / 82.75px)));
   }
 }
+
+/* #725: on a landscape phone the large preview sets the art beside its text, so the
+   card and its rules both fit the short screen with no scroll. A landscape card
+   (battlefield) is already short and keeps the column. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .preview[data-mode="touch"]:not(:has(.artWide)),
+  .preview[data-mode="dialog"]:not(:has(.artWide)) {
+    --preview-art-h: calc(100dvh - 4.5rem);
+    flex-direction: row;
+    width: min(calc(var(--preview-art-h) * 5 / 7 + 320px), calc(100vw - 2 * var(--space-4)));
+    max-height: var(--preview-art-h);
+  }
+
+  .preview[data-mode="touch"] .art,
+  .preview[data-mode="dialog"] .art {
+    width: auto;
+    height: var(--preview-art-h);
+  }
+
+  .preview[data-mode="touch"]:not(:has(.artWide)) .text,
+  .preview[data-mode="dialog"]:not(:has(.artWide)) .text {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+  }
+}

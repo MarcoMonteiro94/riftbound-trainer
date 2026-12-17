@@ -92,7 +92,18 @@ export interface CardPreviewOptions {
   readonly hover?: boolean;
   /** Where the hover panel floats: beside the trigger, over the field center or by the hand. */
   readonly placement?: PreviewPlacement;
+  /** A short tap on touch also opens the floating peek (default true; off where the tap picks). */
+  readonly peek?: boolean;
+  /**
+   * #725: a mouse or pen click opens the large dialog when the card is not part
+   * of a control (a button, link or summary around it plays, selects or opens
+   * something else, and keeps its click).
+   */
+  readonly clickWhenInert?: boolean;
 }
+
+/** An ancestor that already owns the click: the card is inside a control. */
+const CONTROL = 'button, a[href], summary, label, [role="button"]';
 
 /**
  * Large card preview: hover on a mouse, long press on touch. Spread `bind` on
@@ -153,7 +164,7 @@ export function useCardPreview(
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [hovering]);
   const placement = options.placement ?? "auto";
-  const canPeek = options.hover !== false && !options.clickToOpen;
+  const canPeek = options.peek !== false && options.hover !== false && !options.clickToOpen;
   const arm = (mode: Open["mode"], target: HTMLElement, ms: number) => {
     clear();
     timer.current = setTimeout(() => {
@@ -234,7 +245,17 @@ export function useCardPreview(
     onClick: (e) => {
       const pointerType = e.detail > 0 ? pressedWith.current : null;
       pressedWith.current = null;
-      if (card === null || !options.clickToOpen) return;
+      if (card === null) return;
+      if (
+        options.clickWhenInert &&
+        !options.clickToOpen &&
+        (pointerType === "mouse" || pointerType === "pen") &&
+        e.currentTarget.parentElement?.closest(CONTROL) == null
+      ) {
+        openDialog(e.currentTarget);
+        return;
+      }
+      if (!options.clickToOpen) return;
       if (
         options.mouseClickHovers &&
         (pointerType === "mouse" || pointerType === "pen") &&

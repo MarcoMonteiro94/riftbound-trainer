@@ -422,8 +422,17 @@
 }
 
 .peekCards > li {
+  position: relative;
   display: flex;
   flex: none;
+}
+
+/* #725: View on a looked-at card, its own button beside the Select toggle. */
+.peekCards > li > .peekView {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
 }
 
 /* As large as the sheet allows: the row of N cards fits its width and the

@@ -254,3 +254,10 @@
 .icon[data-icon="rune"] {
   color: var(--color-domain-calm);
 }
+
+/* #725: View beside the pinned card name; small so the line keeps its height. */
+.logView {
+  --view-eye-size: 20px;
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+}

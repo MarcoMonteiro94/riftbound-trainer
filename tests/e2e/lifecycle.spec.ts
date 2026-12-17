@@ -3,7 +3,7 @@ import { clickHeaderButton, openSetup, toggleSetup } from "./helpers";
 
 /** The opening hand of the mulligan on screen, as card ids. */
 const mulliganCards = (page: Page) =>
-  page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  page.getByRole("list", { name: "Opening hand" }).locator("button:not([data-view-card])");
 
 async function cardIds(page: Page): Promise<string[]> {
   return mulliganCards(page).evaluateAll((buttons) =>

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { PlayerView } from "@/lib/sim/client";
-import { Card, CardList } from "./Card";
+import { ViewCardButton } from "@/components/cards";
+import { Card, CardList, previewOf } from "./Card";
 import { Pile, PileTop, RevealPile } from "./Pile";
 import { RuneArea } from "./RuneArea";
 import { PlayFromZones } from "./PlayFromZones";
@@ -28,7 +29,10 @@ function Piles({ player }: { readonly player: PlayerView }) {
         >
           <ol aria-label={`${title}: Main Deck, top first`}>
             {mainDeck.map((card) => (
-              <li key={card.id}>{card.name}</li>
+              <li key={card.id}>
+                {/* #725: a revealed Main Deck card opens large too. */}
+                <ViewCardButton card={previewOf(card)}>{card.name}</ViewCardButton>
+              </li>
             ))}
           </ol>
         </RevealPile>

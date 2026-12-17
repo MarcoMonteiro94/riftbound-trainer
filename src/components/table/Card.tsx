@@ -94,6 +94,8 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
   const { bind, portal } = useCardPreview(preview, {
     notice: unplayableReason ? `Can't play: ${unplayableReason}` : null,
     placement: previewPlacement ?? (size === "hand" ? "hand" : "center"),
+    // #725: a mouse click on a card that is not a control (no play, move or pick) opens it large.
+    clickWhenInert: true,
   });
   const sizeClass = size === "hand" ? styles.cardHand : "";
   if (card.hidden) {
