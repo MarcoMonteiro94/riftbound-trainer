@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { openSetup, passSetup } from "./helpers";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
@@ -101,6 +101,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   }
   await play.click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&p1=/);
+  await passSetup(page);
   await openSetup(page);
   await expect(page.getByTestId("match-source")).toContainText(name);
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
