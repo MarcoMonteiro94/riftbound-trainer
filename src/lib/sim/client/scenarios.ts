@@ -426,6 +426,39 @@ const SCENIC_DEFS: CardDefinitionMap = Object.fromEntries(
   ]),
 );
 
+/** Catálogo real sob um id sintético dos decks de fixture (os scripts entram pelo nome). */
+const realCard = (
+  name: string,
+  id: string,
+  patch: Partial<CardDefinition> = {},
+): CardDefinition => ({
+  ...toCardDefinition(findCatalogCard(name)!),
+  id,
+  ...patch,
+});
+
+/** Turn 3, p1's Main Phase: a-unit-2 (c83) holds the battlefield c5, p1 has two ready runes. */
+const HOLD_BATTLEFIELD_T3: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
+];
+
+/** p2's runes are Calm, so Defy's [Calm] is payable. */
+const P2_CALM_RUNES: GameConfigInput = {
+  ...duelConfig(SEED),
+  players: { p1: DECK_A, p2: { ...DECK_B, runeDeck: DECK_B.runeDeck.map(() => "a-rune-calm") } },
+};
+
 export const SCENARIO_IDS = [
   "opening",
   "main-phase",
@@ -474,6 +507,9 @@ export const SCENARIO_IDS = [
   "gear-combat",
   "diana-legend",
   "akali-empower",
+  "tideturner-gust",
+  "hidden-astral-heron",
+  "hall-discipline-defy",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -1039,6 +1075,67 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passFocus", seat: "p1" },
       { type: "passFocus", seat: "p2" },
       { type: "playCard", seat: "p1", cardId: "c73", payWith: [...PAY_C78_C79] },
+    ],
+  },
+  "tideturner-gust": {
+    description:
+      "Turn 3 (#629): Tideturner and a friendly Might-2 unit holding a battlefield; the opponent has Gust. Play Tideturner, pick the unit, and let them answer with Gust.",
+    config: duelConfig(SEED),
+    defs: {
+      ...DECK_DEFS,
+      "a-spell": realCard("Tideturner", "a-spell"),
+      "b-reaction": realCard("Gust", "b-reaction"),
+    },
+    viewer: "p1",
+    intents: HOLD_BATTLEFIELD_T3,
+  },
+  "hidden-astral-heron": {
+    description:
+      "Turn 5 (#629): Astral Heron holds a battlefield and a Hidden Block sits in its Facedown Zone (hidden turn 3); the opponent has a unit and Star-Crossed. Play Block from the Facedown Zone and let them bounce the Heron in response.",
+    config: duelConfig(SEED),
+    defs: {
+      ...DECK_DEFS,
+      // The Heron costs 2 here so it is already on the board by turn 3.
+      "a-unit-2": realCard("Astral Heron", "a-unit-2", { energyCost: 2, powerCost: [] }),
+      "a-spell": realCard("Block", "a-spell"),
+      // No Chaos rune in the fixture decks: Star-Crossed's [Chaos] is waived.
+      "b-reaction": realCard("Star-Crossed", "b-reaction", { powerCost: [] }),
+    },
+    viewer: "p1",
+    intents: [
+      ...HOLD_BATTLEFIELD_T3,
+      {
+        type: "hide",
+        seat: "p1",
+        cardId: "c73",
+        battlefieldId: "c5",
+        payWith: [{ runeId: "c88", ability: "recycle" }],
+      },
+      { type: "endTurn", seat: "p1" },
+      {
+        type: "playCard",
+        seat: "p2",
+        cardId: "c75",
+        location: BASE_P2,
+        payWith: [{ runeId: "c84", ability: "exhaust" }],
+      },
+      { type: "endTurn", seat: "p2" },
+    ],
+  },
+  "hall-discipline-defy": {
+    description:
+      "Turn 3 (#629): you hold Abandoned Hall with a unit there and play Discipline; answer the Hall's prompt, and the opponent can Defy Discipline.",
+    config: P2_CALM_RUNES,
+    defs: {
+      ...DECK_DEFS,
+      "b-bf-3": realCard("Abandoned Hall", "b-bf-3"),
+      "a-reaction": realCard("Discipline", "a-reaction"),
+      "b-reaction": realCard("Defy", "b-reaction"),
+    },
+    viewer: "p1",
+    intents: [
+      ...HOLD_BATTLEFIELD_T3,
+      { type: "playCard", seat: "p1", cardId: "c72", payWith: [...PAY_C78_C79] },
     ],
   },
   "gear-combat": {
