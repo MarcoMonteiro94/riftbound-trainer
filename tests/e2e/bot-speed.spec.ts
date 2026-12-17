@@ -25,9 +25,7 @@ async function openGame(page: Page) {
 
 async function endTurn(page: Page, expectOpponentTurn = true) {
   await action(page).click();
-  // Annie - Dark Child's end-of-turn trigger goes on the chain: resolve it (#594).
-  await expect(action(page)).toHaveText("Resolve");
-  await action(page).click();
+  // Annie - Dark Child's end-of-turn trigger passes by itself (#641).
   if (expectOpponentTurn) {
     await expect(header(page).getByText(/Opponent's turn/)).toBeVisible();
   }

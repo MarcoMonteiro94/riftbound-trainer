@@ -156,6 +156,33 @@ export function storeSkipAnimation(skip: boolean): void {
   }
 }
 
+/** Remembers "Resolve triggers automatically" (#641): on unless the player turned it off. */
+export const AUTO_RESOLVE_STORAGE_KEY = "riftbound.autoResolveTriggers";
+export const AUTO_RESOLVE_CHANGE_EVENT = "riftbound-auto-resolve-triggers-change";
+
+export function storedAutoResolve(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(AUTO_RESOLVE_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function storeAutoResolve(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTO_RESOLVE_STORAGE_KEY, String(enabled));
+  } catch {
+    // Storage blocked: the choice still applies to this match.
+  }
+  try {
+    window.dispatchEvent(new Event(AUTO_RESOLVE_CHANGE_EVENT));
+  } catch {
+    // Sem DOM (testes): só o storage importa.
+  }
+}
+
 export type PracticeParams =
   | PracticeSetup
   | { readonly kind: "missing-seed" }
