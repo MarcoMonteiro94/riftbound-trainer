@@ -22,13 +22,14 @@ import {
   MAX_COST_FILTER,
   parseCatalogFilters,
   setLabel,
-  type CatalogCard,
+  type LibraryEntry,
   type CatalogFacets,
   type CatalogFilters,
   type CatalogIndex,
 } from "@/lib/sim/cards";
 import { CARD_TYPES, DOMAINS, type CardType, type Domain } from "@/lib/sim/engine";
 import { AddToDeck } from "./add-to-deck";
+import { LIBRARY_URL_KEY } from "./library-url";
 import type { EditableDeck } from "./editable-decks";
 import styles from "./cards.module.css";
 
@@ -57,7 +58,7 @@ function costLabel(cost: number): string {
 
 interface LoadedPage {
   readonly key: string;
-  readonly cards: readonly CatalogCard[];
+  readonly entries: readonly LibraryEntry[];
   readonly total: number;
 }
 
@@ -66,13 +67,13 @@ async function fetchCardPage(
   offset: number,
   limit: number,
   signal: AbortSignal,
-): Promise<{ total: number; cards: CatalogCard[] }> {
+): Promise<{ total: number; entries: LibraryEntry[] }> {
   const params = catalogFiltersToParams(filters);
   params.set("offset", String(offset));
   params.set("limit", String(limit));
   const response = await fetch(`/api/cards?${params.toString()}`, { signal });
   if (!response.ok) throw new Error("Couldn't load cards.");
-  return (await response.json()) as { total: number; cards: CatalogCard[] };
+  return (await response.json()) as { total: number; entries: LibraryEntry[] };
 }
 
 export interface CatalogBrowserProps {
@@ -80,7 +81,7 @@ export interface CatalogBrowserProps {
   readonly facets: CatalogFacets;
   readonly catalogSize: number;
   readonly initialTotal: number;
-  readonly initialCards: readonly CatalogCard[];
+  readonly initialEntries: readonly LibraryEntry[];
   readonly catalog: CatalogIndex;
   readonly savedDecks?: readonly EditableDeck[];
   readonly savedDecksUnavailable?: boolean;
@@ -151,7 +152,7 @@ export function CatalogBrowser({
   facets,
   catalogSize,
   initialTotal,
-  initialCards,
+  initialEntries,
   catalog,
   savedDecks = [],
   savedDecksUnavailable = false,
@@ -212,9 +213,17 @@ export function CatalogBrowser({
   const initialKey = catalogFiltersToParams(initialFilters).toString();
   const [page, setPage] = useState<LoadedPage>({
     key: initialKey,
-    cards: initialCards,
+    entries: initialEntries,
     total: initialTotal,
   });
+  useEffect(() => {
+    // The detail page's "Card library" link returns to this search, filters included.
+    try {
+      sessionStorage.setItem(LIBRARY_URL_KEY, `${pathname}${key ? `?${key}` : ""}`);
+    } catch {
+      // Storage can be blocked: the link then goes to the plain library.
+    }
+  }, [pathname, key]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -228,7 +237,7 @@ export function CatalogBrowser({
     window.scrollTo(0, y);
     const frame = requestAnimationFrame(() => window.scrollTo(0, y));
     return () => cancelAnimationFrame(frame);
-  }, [page.cards.length]);
+  }, [page.entries.length]);
 
   useEffect(() => {
     if (key === page.key) return;
@@ -238,7 +247,7 @@ export function CatalogBrowser({
       .then((result) => {
         if (id !== requestId.current) return;
         setError(null);
-        setPage({ key, cards: result.cards, total: result.total });
+        setPage({ key, entries: result.entries, total: result.total });
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted || id !== requestId.current) return;
@@ -250,7 +259,7 @@ export function CatalogBrowser({
   async function showMore() {
     if (loadingMore) return;
     const id = requestId.current;
-    const offset = page.cards.length;
+    const offset = page.entries.length;
     const scrollY = window.scrollY;
     setLoadingMore(true);
     try {
@@ -261,7 +270,11 @@ export function CatalogBrowser({
       pendingScroll.current = scrollY;
       setPage((current) =>
         current.key === key
-          ? { key: current.key, cards: [...current.cards, ...result.cards], total: result.total }
+          ? {
+              key: current.key,
+              entries: [...current.entries, ...result.entries],
+              total: result.total,
+            }
           : current,
       );
     } catch (cause: unknown) {
@@ -278,7 +291,7 @@ export function CatalogBrowser({
   const [panelOpen, setPanelOpen] = useState(false);
   const filterCount = activeFilterCount(filters);
   const resultsTotal = page.total;
-  const visible = page.cards;
+  const visible = page.entries;
   const filtering = hasActiveFilters(active);
 
   function clearAll() {
@@ -523,10 +536,11 @@ export function CatalogBrowser({
       ) : (
         <>
           <ul className={styles.grid} data-testid="card-grid" aria-busy={page.key !== key}>
-            {visible.map((card, index) => (
+            {visible.map(({ card, variants }, index) => (
               <li key={card.name} className={styles.cell}>
                 <LibraryCard
                   card={card}
+                  variants={variants}
                   priority={index < LCP_EAGER_COUNT}
                   previewActions={
                     <AddToDeck

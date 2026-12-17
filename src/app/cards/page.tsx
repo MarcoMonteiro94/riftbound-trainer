@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import {
   CARD_PAGE_SIZE,
   catalogFacets,
-  catalogPage,
+  libraryPage,
   getCardCatalog,
   parseCatalogFilters,
   toCatalogIndex,
@@ -53,7 +53,7 @@ export default async function CardsPage({
   const catalog = getCardCatalog();
   const { decks, unavailable } = await loadEditableDecks();
   const filters = parseCatalogFilters(params);
-  const page = catalogPage(catalog, filters, 0, CARD_PAGE_SIZE);
+  const page = libraryPage(catalog, filters, 0, CARD_PAGE_SIZE);
   return (
     <main className={styles.page}>
       <Suspense fallback={<LibrarySkeleton />}>
@@ -62,7 +62,7 @@ export default async function CardsPage({
           facets={catalogFacets(catalog)}
           catalogSize={catalog.length}
           initialTotal={page.total}
-          initialCards={page.cards}
+          initialEntries={page.entries}
           catalog={toCatalogIndex(catalog)}
           savedDecks={decks}
           savedDecksUnavailable={unavailable}

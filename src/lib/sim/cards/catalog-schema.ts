@@ -66,6 +66,10 @@ export const cardPrintSchema = z.strictObject({
   alternateArt: z.boolean(),
   overnumbered: z.boolean(),
   signature: z.boolean(),
+  /** Printed rarity ("Common", "Rare"…), when the source has it. */
+  rarity: z.string().min(1).optional(),
+  /** Illustrator credit, when the source has it. */
+  artist: z.string().min(1).optional(),
 });
 export type CardPrint = z.infer<typeof cardPrintSchema>;
 

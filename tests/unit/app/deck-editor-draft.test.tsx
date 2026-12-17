@@ -175,7 +175,7 @@ describe("DeckEditor draft and guard", () => {
     render(
       <div>
         <DeckEditor initial={null} catalog={index} />
-        <a href="/cards">Cards</a>
+        <a href="/legacy-cards">Cards</a>
       </div>,
     );
     type(nameInput(), "My draft");
@@ -192,7 +192,7 @@ describe("DeckEditor draft and guard", () => {
     render(
       <div>
         <DeckEditor initial={null} catalog={index} />
-        <a href="/cards">Cards</a>
+        <a href="/legacy-cards">Cards</a>
       </div>,
     );
     const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "Cards")!;

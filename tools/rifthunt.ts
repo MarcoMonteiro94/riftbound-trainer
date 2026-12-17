@@ -61,6 +61,8 @@ export const rifthuntBulkCardSchema = z.object({
   alt: z.boolean(),
   sig: z.boolean(),
   over: z.boolean(),
+  rarity: z.string().nullish(),
+  artist: z.string().nullish(),
 });
 export type RiftHuntBulkCard = z.infer<typeof rifthuntBulkCardSchema>;
 
@@ -176,6 +178,8 @@ function printOf(printing: JoinedPrinting): CardPrint {
     alternateArt: printing.bulk.alt,
     overnumbered: printing.bulk.over,
     signature: printing.bulk.sig,
+    ...(printing.bulk.rarity ? { rarity: printing.bulk.rarity } : {}),
+    ...(printing.bulk.artist ? { artist: printing.bulk.artist } : {}),
   };
 }
 

@@ -51,7 +51,7 @@ test("the library is an art-first shelf with short facts and a live count", asyn
     .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
   expect(columns).toBe(mobileProject ? 2 : 6);
 
-  await expect(page.getByTestId("result-count")).toHaveText("1121");
+  await expect(page.getByTestId("result-count")).toHaveText("1113");
   await page.getByRole("searchbox", { name: "Search" }).fill("Incinerate");
   await expect(page.getByTestId("result-count")).toHaveText("1");
   const incinerate = tiles(page).filter({ hasText: "Incinerate" });
@@ -113,7 +113,7 @@ test("search and every filter work, and phones collapse the filters", async ({ p
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/cards$/);
-  await expect(page.getByTestId("result-count")).toHaveText("1121");
+  await expect(page.getByTestId("result-count")).toHaveText("1113");
 
   // Keyword
   await openFilters(page);
