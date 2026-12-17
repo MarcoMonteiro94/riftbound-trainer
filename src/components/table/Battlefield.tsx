@@ -37,6 +37,12 @@ export function Battlefield({
         ? "you"
         : "opponent";
   const unitCount = yourUnits.length + opponentUnits.length;
+  // Which rows hold cards: a battlefield with one side only gives that side the
+  // room of the empty one, so its units show at Base size (#642).
+  const opponentRow = opponentUnits.length > 0 || opponentGear.length > 0;
+  const yourRow = yourUnits.length > 0 || yourGear.length > 0;
+  const sides =
+    opponentRow && yourRow ? "both" : opponentRow ? "opponent" : yourRow ? "you" : "none";
   const { bind, portal } = useCardPreview(
     {
       name,
@@ -45,7 +51,7 @@ export function Battlefield({
       rulesText: printed?.rulesText ?? [],
       landscape: true,
     },
-    { clickToOpen: true, placement: "beside" },
+    { clickToOpen: true, mouseClickHovers: true, placement: "beside" },
   );
   return (
     <section
@@ -93,8 +99,8 @@ export function Battlefield({
         </p>
       ) : null}
       <div className={styles.bfBody}>
-        <div className={styles.bfSide}>
-          {opponentUnits.length > 0 || opponentGear.length > 0 ? (
+        <div className={styles.bfSide} data-sides={sides}>
+          {opponentRow ? (
             <div className={styles.bfUnits}>
               {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
               <div className={styles.bfRow}>
@@ -123,7 +129,7 @@ export function Battlefield({
           ) : (
             <span className={styles.bfRune} aria-hidden="true" data-bf-art="" />
           )}
-          {yourUnits.length > 0 || yourGear.length > 0 ? (
+          {yourRow ? (
             <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
               {bothSides ? <span className={styles.unitOwner}>You</span> : null}
               <div className={styles.bfRow}>

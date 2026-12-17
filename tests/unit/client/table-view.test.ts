@@ -7,6 +7,7 @@ import {
   fullBoardPreview,
   projectedPreview,
   TABLE_PREVIEW_IDS,
+  tablePreview,
 } from "@/lib/sim/client/fixtures/table-previews";
 
 const full = () => {
@@ -273,5 +274,33 @@ describe("gear attached to a unit (#618)", () => {
     expect(view.you.base.map((c) => c.name)).toContain("Doran's Shield");
     const others = view.battlefields.flatMap((b) => [...b.yourUnits, ...b.opponentUnits]);
     expect(others.filter((u) => u.id !== "c83").every((u) => u.equipped === undefined)).toBe(true);
+  });
+});
+
+// #642: 1440x900 board with a crowded battlefield and Recruit tokens.
+describe("board-1440 preview", () => {
+  const view = () => {
+    const { state, defs, viewer } = projectedPreview("board-1440");
+    return { view: buildTableView(state, defs, viewer), state };
+  };
+
+  it("keeps every card accounted for", () => {
+    const { state } = tablePreview("board-1440");
+    expect(() => assertConservation(state)).not.toThrow();
+  });
+
+  it("puts 5 opponent units on the second battlefield and none of yours", () => {
+    const bf = view().view.battlefields[1]!;
+    expect(bf.opponentUnits).toHaveLength(5);
+    expect(bf.yourUnits).toHaveLength(0);
+  });
+
+  it("shows a Recruit token with the art of its print, ready and exhausted", () => {
+    const recruits = view().view.opponent.base.filter((card) => card.name === "Recruit");
+    expect(recruits.map((card) => card.exhausted)).toEqual([false, true]);
+    for (const card of recruits) {
+      expect(card.imageUrl).toBe(findCatalogCard("Recruit // Buff")!.imageUrl);
+      expect(card.might?.effective).toBe(1);
+    }
   });
 });

@@ -48,6 +48,7 @@ import {
   targetPickSheet,
 } from "@/components/table/decision-layout";
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
+import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
 import {
@@ -307,6 +308,7 @@ export function MatchTable({
   const [helpView, setHelpView] = useState<"overlay" | "glossary" | null>(null);
   const helpOpen = helpView !== null;
   const helpOpener = useRef<HTMLElement | null>(null);
+  const observeField = useBoardCanvas();
   const openHelp = useCallback(() => {
     helpOpener.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -451,6 +453,7 @@ export function MatchTable({
               {/* #502: the final board stays; the engine offers no intent once the
                   game is over, and it is inert while the result covers it. */}
               <div
+                ref={observeField}
                 className={styles.field}
                 data-area="field"
                 data-frozen={finished ? "true" : undefined}

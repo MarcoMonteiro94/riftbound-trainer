@@ -27,7 +27,7 @@ import {
   type Seat,
   type TurnPhase,
 } from "@/lib/sim/engine";
-import { findCatalogCard } from "@/lib/sim/cards";
+import { findCatalogCard, findTokenPrint } from "@/lib/sim/cards";
 import { showdownSummary } from "./combat";
 
 export interface MightView {
@@ -278,7 +278,9 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
         )
       : null;
   const keywords = keywordsOf(ctx.state, ctx.defs, id, ctx.providers).map(keywordLabel);
-  const printed = findCatalogCard(def.name);
+  // A token has no print of its own name; it shows the print of its front face (#642).
+  const printed =
+    findCatalogCard(def.name) ?? (instance.token ? findTokenPrint(def.name) : undefined);
   const attachments = (instance.attachments ?? []).flatMap((attachment) => {
     const attached = ctx.state.cards[attachment];
     const attachedDef = attached ? ctx.defs[attached.defId] : undefined;

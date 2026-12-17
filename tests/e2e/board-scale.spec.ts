@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// #597: the desktop board matches the RiftAtlas reference at 1280x720 and 1440x900
-// (spec §3.1/§3.2) and scales with the screen past 900px tall: one --card-width
-// from the viewport height, and the battlefields, the battlefield card, the tracks,
-// the plates, the action column and the side panel all derive from it. Never scrolls.
+// #597, #642: the desktop board is the RiftAtlas 1440x900 board (spec §3.2) drawn at
+// one logical size and scaled whole to the space beside the native 248px side panel:
+// smaller on a laptop, larger on a big screen. Every board size is the 1440 one times
+// that scale. Never scrolls.
 type Ref = {
   readonly width: number;
   readonly height: number;
@@ -13,12 +13,10 @@ type Ref = {
 };
 
 const REFERENCE: readonly Ref[] = [
-  // 232px tall, not the 251px reference: a base unit's move button needs the room above it.
-  { width: 1280, height: 720, card: 79.5, bf: [375, 232], panel: 248 },
+  { width: 1280, height: 720, card: 82.75, bf: [451, 291], panel: 248 },
   { width: 1440, height: 900, card: 82.75, bf: [451, 291], panel: 248 },
-  // Past 900px: 9.194dvh (82.75px at 900), battlefields 5.45x3.517 cards.
-  { width: 1920, height: 1080, card: 99.3, bf: [541, 349], panel: 297.6 },
-  { width: 2560, height: 1440, card: 132.4, bf: [721.5, 465.6], panel: 360 },
+  { width: 1920, height: 1080, card: 82.75, bf: [451, 291], panel: 248 },
+  { width: 2560, height: 1440, card: 82.75, bf: [451, 291], panel: 248 },
 ];
 
 async function measure(page: Page) {
@@ -34,6 +32,8 @@ async function measure(page: Page) {
       /end turn/i.test(b.textContent ?? ""),
     );
     return {
+      // The board's paint scale: its on-screen width over its layout width.
+      scale: table.getBoundingClientRect().width / table.offsetWidth,
       // The variable is a max()/min() expression; a probe resolves it to pixels.
       card: (() => {
         const probe = document.createElement("div");
@@ -74,27 +74,36 @@ test("#597: desktop board sizes match the reference and scale with the screen", 
     await page.setViewportSize({ width: ref.width, height: ref.height });
     await page.goto("/practice?scenario=occupied-battlefield");
     await expect(page.locator('[data-testid="match-table"]')).toBeVisible();
+    // The canvas scale lands once the field is measured.
+    await expect(page.locator("[data-canvas]")).toHaveCount(1);
     const m = await measure(page);
 
     expect(m.scroll.h, `${label}: vertical scroll`).toBeLessThanOrEqual(m.viewport.h);
     expect(m.scroll.w, `${label}: horizontal scroll`).toBeLessThanOrEqual(m.viewport.w);
-    expect(near(m.card, ref.card, 0.02), `${label}: card width ${m.card}`).toBe(true);
+    const k = m.scale;
+    if (ref.height === 900) expect(k, `${label}: 1:1`).toBeCloseTo(1, 2);
+    if (ref.height < 900) expect(k, `${label}: shrinks`).toBeLessThan(1);
+    if (ref.height > 900) expect(k, `${label}: grows`).toBeGreaterThan(1);
+    expect(near(m.card, ref.card * k, 0.02), `${label}: card width ${m.card}`).toBe(true);
 
-    // Two battlefields of the reference size, 8px apart.
+    // Two battlefields of the reference height (a wider screen gives them more width),
+    // 8px apart, all times the scale.
     expect(m.battlefields).toHaveLength(2);
     for (const bf of m.battlefields) {
-      expect(near(bf!.width, ref.bf[0], 0.03), `${label}: bf width ${bf!.width}`).toBe(true);
-      expect(near(bf!.height, ref.bf[1], 0.03), `${label}: bf height ${bf!.height}`).toBe(true);
+      expect(bf!.width / k, `${label}: bf width ${bf!.width}`).toBeGreaterThanOrEqual(
+        ref.bf[0] * 0.97,
+      );
+      expect(near(bf!.height, ref.bf[1] * k, 0.03), `${label}: bf height ${bf!.height}`).toBe(true);
     }
     const [left, right] = m.battlefields as { x: number; width: number }[];
-    expect(Math.round(right!.x - (left!.x + left!.width)), `${label}: bf gap`).toBe(8);
+    expect(Math.round((right!.x - (left!.x + left!.width)) / k), `${label}: bf gap`).toBe(8);
 
     // Board cards use the card width; the battlefield card is about 1.6 cards wide.
     expect(near(m.legend!.width, m.card, 0.05), `${label}: legend width`).toBe(true);
     expect(near(m.handCard!.width, m.card, 0.08), `${label}: hand card width`).toBe(true);
     expect(near(m.bfArt!.width, m.card * 1.6, 0.06), `${label}: bf card width`).toBe(true);
 
-    // The side panel: 248px up to 900px tall, then it grows with the board.
+    // The side panel is native: 248px on every desktop.
     expect(near(m.panel!.width, ref.panel, 0.02), `${label}: panel ${m.panel!.width}`).toBe(true);
 
     // End Turn is 127x54 at 1440 and keeps those proportions.
@@ -106,14 +115,12 @@ test("#597: desktop board sizes match the reference and scale with the screen", 
     expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeGreaterThanOrEqual(0.12);
     expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeLessThanOrEqual(0.24);
 
-    // From 1440 on, both bands touch the battlefields: no dead strip between them.
-    if (ref.height >= 900) {
-      const top = m.battlefields[0]!;
-      const above = top.y - (m.opponentRow!.y + m.opponentRow!.height);
-      const below = m.yourRow!.y - (top.y + top.height);
-      expect(above, `${label}: gap above the battlefields`).toBeLessThanOrEqual(8);
-      expect(below, `${label}: gap below the battlefields`).toBeLessThanOrEqual(8);
-    }
+    // Both bands touch the battlefields: no dead strip between them (in board px).
+    const top = m.battlefields[0]!;
+    const above = top.y - (m.opponentRow!.y + m.opponentRow!.height);
+    const below = m.yourRow!.y - (top.y + top.height);
+    expect(above / k, `${label}: gap above the battlefields`).toBeLessThanOrEqual(8);
+    expect(below / k, `${label}: gap below the battlefields`).toBeLessThanOrEqual(8);
     seen.push({
       card: m.card,
       bfArt: m.bfArt!.width,

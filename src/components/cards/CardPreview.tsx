@@ -78,6 +78,12 @@ export interface CardPreviewBind {
 export interface CardPreviewOptions {
   /** Click or keyboard activation opens the preview as a dialog (catalog tiles). */
   readonly clickToOpen?: boolean;
+  /**
+   * With `clickToOpen`, a mouse or pen click opens the hover panel instead, which
+   * closes when the pointer leaves; the keyboard and touch keep the dialog (#642:
+   * the battlefield art, whose dialog blocked the table until Esc).
+   */
+  readonly mouseClickHovers?: boolean;
   /** Dialog-only actions under the rules text (e.g. "Add to deck…"). */
   readonly actions?: ReactNode;
   /** Shown beside the card, e.g. why an unplayable hand card cannot be played now. */
@@ -107,6 +113,8 @@ export function useCardPreview(
   const swallowClick = useRef(false);
   /** The tap started on a card whose peek was open: that tap closes it, not reopens it. */
   const closingPeek = useRef(false);
+  /** The pointer of the press that led to the next click, if any (a keyboard click has none). */
+  const pressedWith = useRef<string | null>(null);
 
   const clear = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -182,6 +190,7 @@ export function useCardPreview(
     },
     onPointerDown: (e) => {
       swallowClick.current = false;
+      pressedWith.current = e.pointerType;
       closingPeek.current = peeking;
       if (card === null) return;
       if (e.pointerType === "touch") {
@@ -223,7 +232,23 @@ export function useCardPreview(
       e.preventDefault();
     },
     onClick: (e) => {
+      const pointerType = e.detail > 0 ? pressedWith.current : null;
+      pressedWith.current = null;
       if (card === null || !options.clickToOpen) return;
+      if (
+        options.mouseClickHovers &&
+        (pointerType === "mouse" || pointerType === "pen") &&
+        canHover()
+      ) {
+        clear();
+        setOpen({
+          mode: "hover",
+          rect: e.currentTarget.getBoundingClientRect(),
+          trigger: e.currentTarget,
+          placement,
+        });
+        return;
+      }
       openDialog(e.currentTarget);
     },
   };

@@ -94,3 +94,26 @@ export function runeReach(row: Span, base: Span | null): number {
   if (base.end <= row.start) return row.start - base.start;
   return 0;
 }
+
+/** The shortest overlap step a spread row aims for (#642): a strip a pointer still hits. */
+export const RUNE_SPREAD_STEP = 44;
+
+/**
+ * How much of `reach` a spread row takes over the Base (#642): none when its own width already
+ * gives every overlap step `minStep` or more, else just enough for that step, at most `reach`.
+ * The rest of the Base stays visible and clickable.
+ */
+export function runeSpreadReach(
+  own: number,
+  reach: number,
+  cards: Omit<RuneRowInput, "available">,
+  minStep: number = RUNE_SPREAD_STEP,
+): number {
+  if (!(reach > 0)) return 0;
+  const { step } = runeRowLayout({ ...cards, available: own });
+  if (step === null || step >= minStep) return 0;
+  const widths = cards.exhausted.map((turned) => (turned ? cards.cardHeight : cards.cardWidth));
+  const natural = widths.slice(0, -1).map((width) => width + cards.gap);
+  const needed = place(widths, natural, minStep).width;
+  return Math.min(reach, Math.max(0, Math.ceil(needed - own)));
+}

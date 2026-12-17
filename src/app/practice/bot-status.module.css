@@ -165,6 +165,32 @@
   }
 }
 
+/* #642: on a short desktop a decision waiting in the rail takes the room: the
+   status keeps one line and its two settings step aside until it is answered;
+   at 680px tall and below the whole status does (the chain beside the decision
+   shows what asked for it). */
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) {
+  [data-area="panel"]:has(> [data-testid="decision"][data-layout="objects"]) .speed {
+    display: none;
+  }
+  [data-area="panel"]:has(> [data-testid="decision"][data-layout="objects"]) .info {
+    min-height: 0;
+    padding-top: 0;
+  }
+  [data-area="panel"]:has(> [data-testid="decision"][data-layout="objects"]) .label {
+    display: inline;
+  }
+  [data-area="panel"]:has(> [data-testid="decision"][data-layout="objects"]) .idle {
+    -webkit-line-clamp: 1;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 680px) {
+  [data-area="panel"]:has(> [data-testid="decision"][data-layout="objects"]) > .status {
+    display: none;
+  }
+}
+
 /* Portrait phones: a compact strip at the left of the bottom rail, ending
    before the rail buttons (Log, Setup, Help). */
 @media (max-width: 899.98px) and (min-height: 501px) {

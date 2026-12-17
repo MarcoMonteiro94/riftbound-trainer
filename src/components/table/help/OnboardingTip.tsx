@@ -64,10 +64,18 @@ export const KEEP_CLEAR = [
   // #628: the End Turn column (Switch seat, End Turn, the phase) stays whole.
   '[data-area="turn-actions"]',
   '[data-testid="phase-label"]',
+  // #642: the side panel's text reads whole (the bot's last action, Skip
+  // animation, the log), and so does every control's label.
+  '[data-testid="bot-status"]',
+  "label",
+  '[data-area="panel"] :is(h2, h3, h4, p, li, dt, dd)',
 ].join(",");
 
 /** #628: the line to the zone never runs across a battlefield, as it never crosses a card. */
 const BATTLEFIELD_SELECTOR = '[data-area="battlefield"]';
+/** #642: the line never runs across the side panel's decision or its text either. */
+const PANEL_TEXT_SELECTOR =
+  '[data-area="panel"] :is([data-testid="decision"], h2, h3, h4, p, li, dt, dd)';
 /** Room the line keeps from a battlefield's edge, so it never runs along one either. */
 const LINE_CLEARANCE = 6;
 
@@ -237,6 +245,9 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
           width: box.width + 2 * LINE_CLEARANCE,
           height: box.height + 2 * LINE_CLEARANCE,
         })),
+      ...obstacles(root, PANEL_TEXT_SELECTOR).filter(
+        (box) => anchor === null || (!contains(anchor, box) && !contains(box, anchor)),
+      ),
     ];
     const previous = layoutRef.current;
     const margin = viewport.width < 640 ? 4 : 8;

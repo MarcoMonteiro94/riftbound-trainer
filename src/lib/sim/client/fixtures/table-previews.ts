@@ -12,7 +12,9 @@
 import { produce, type Draft } from "immer";
 import { starterConfig, starterDefinitionMap } from "@/lib/sim/cards";
 import {
+  mintInstanceId,
   projectState,
+  tokenDefinitionId,
   type CardDefinitionMap,
   type CardInstance,
   type CardInstanceId,
@@ -23,7 +25,12 @@ import {
 import { createMatchController } from "../match-controller";
 import { SCENARIO_IDS, createScenarioController, SCENARIOS } from "../scenarios";
 
-export const TABLE_PREVIEW_IDS = ["full-board", "crowded-battlefield", ...SCENARIO_IDS] as const;
+export const TABLE_PREVIEW_IDS = [
+  "full-board",
+  "crowded-battlefield",
+  "board-1440",
+  ...SCENARIO_IDS,
+] as const;
 export type TablePreviewId = (typeof TABLE_PREVIEW_IDS)[number];
 
 export function isTablePreviewId(value: unknown): value is TablePreviewId {
@@ -203,14 +210,62 @@ export function crowdedBattlefieldPreview(): TablePreview {
   return { state, defs, viewer };
 }
 
+/**
+ * O board da #642 (1440x900): o board cheio com p1 fora do segundo battlefield,
+ * que fica com 5 unidades de p2 (uma exausta, um Recruit entre elas), e Recruit
+ * tokens na Base de p2, um pronto e um exausto, depois de um Recruit the Vanguard.
+ */
+export function crowdedBoardPreview(): TablePreview {
+  const { defs, state: full } = fullBoardPreview();
+  const state = produce(full, (draft) => {
+    const contested = draft.battlefields[1]!;
+    const enter = (id: CardInstanceId, patch: Partial<Draft<CardInstance>> = {}) => {
+      Object.assign(draft.cards[id]!, { timestamp: draft.nextTimestamp++ }, patch);
+      return id;
+    };
+    const recruit = (exhausted: boolean) => {
+      const id = mintInstanceId(draft);
+      draft.cards[id] = {
+        id,
+        defId: tokenDefinitionId("Recruit"),
+        owner: "p2",
+        controller: "p2",
+        token: true,
+        exhausted,
+        damage: 0,
+        damageBy: {},
+        lastDamage: null,
+        timestamp: draft.nextTimestamp++,
+      };
+      return id;
+    };
+    // p1 voltou com o Marauder para a Base: o battlefield é só de p2.
+    const marauder = contested.units.find((id) => draft.cards[id]!.controller === "p1")!;
+    contested.units = contested.units.filter((id) => id !== marauder);
+    draft.players.p1.base.push(marauder);
+    contested.contestedBy = null;
+    contested.units.push(
+      enter(take(draft, defs, "p2", "Daring Poro")),
+      enter(take(draft, defs, "p2", "Crackshot Corsair")),
+      recruit(false),
+    );
+    draft.players.p2.base.push(recruit(false), recruit(true));
+    draft.players.p2.trash.push(take(draft, defs, "p2", "Recruit the Vanguard"));
+  });
+  return { state, defs, viewer: "p1" };
+}
+
 /** The seat a preview is seen from, without building it. */
 export function tablePreviewViewer(id: TablePreviewId): Seat {
-  return id === "full-board" || id === "crowded-battlefield" ? "p1" : SCENARIOS[id].viewer;
+  return id === "full-board" || id === "crowded-battlefield" || id === "board-1440"
+    ? "p1"
+    : SCENARIOS[id].viewer;
 }
 
 export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "full-board") return fullBoardPreview();
   if (id === "crowded-battlefield") return crowdedBattlefieldPreview();
+  if (id === "board-1440") return crowdedBoardPreview();
   const { defs, viewer } = SCENARIOS[id];
   return { state: createScenarioController(id).getState(), defs, viewer };
 }

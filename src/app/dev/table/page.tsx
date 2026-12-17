@@ -12,6 +12,7 @@ import {
   tablePreviewViewer,
 } from "@/lib/sim/client/fixtures/table-previews";
 import styles from "./page.module.css";
+import { CanvasField } from "./canvas-field";
 import { ScenarioMenu } from "./scenario-menu";
 
 export const metadata: Metadata = { title: "Table preview · Riftbound Trainer" };
@@ -79,11 +80,11 @@ export default async function TablePreviewPage({
         </ScenarioMenu>
       </header>
       <div className={shell.body}>
-        <div className={shell.field} data-area="field">
+        <CanvasField className={shell.field}>
           <PlayerNamesProvider plates={plates}>
             <Table table={table} />
           </PlayerNamesProvider>
-        </div>
+        </CanvasField>
         <aside className={`${shell.panel} ${styles.panel}`} aria-label="Match panel">
           <section className={`${shell.panelSection} ${styles.panelNote}`}>
             <h2 className={shell.panelTitle}>Match panel</h2>

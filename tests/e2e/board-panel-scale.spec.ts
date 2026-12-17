@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// #628: past 1440x900 the side panel's text and spacing grow with the board (the
-// rail's own clamp, 248px to 360px), the hover preview grows like the cards, and
+// #628, #642: the side panel keeps its native size on every desktop (248px, text and
+// controls 1:1, no zoom) while the board scales beside it, the hover preview grows like the cards, and
 // the first-match tip never draws its line across a battlefield or covers the
 // turn's actions. No viewport scrolls.
 
@@ -32,7 +32,7 @@ async function panel(page: Page) {
   });
 }
 
-test("#628: the side panel scales with the rail and the board never scrolls", async ({
+test("#642: the side panel stays native and the board never scrolls", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "viewports are set per case");
@@ -53,6 +53,7 @@ test("#628: the side panel scales with the rail and the board never scrolls", as
     expect(m.scrolls, `${label}: page scrolls`).toBe(false);
     if (width < 1280) continue;
     heads[label] = m.header!.height;
+    expect(m.panel!.width, `${label}: rail width`).toBeCloseTo(248, 0);
     // The header keeps its 246px proportions inside the rail.
     expect(m.header!.width / m.header!.height, `${label}: header ratio`).toBeCloseTo(246 / 156, 1);
     // Every section stays inside the rail: zoom never pushes one past its edge.
@@ -61,11 +62,9 @@ test("#628: the side panel scales with the rail and the board never scrolls", as
       expect(section.width, `${label}: section width`).toBeLessThanOrEqual(m.panel!.width + 1);
     }
   }
-  expect(heads["1280x720"]).toBeCloseTo(156, 0);
-  expect(heads["1440x900"]).toBeCloseTo(156, 0);
-  // The rail is 297.6px at 1920x1080 and 360px at 2560x1440: 1.2x and 1.45x of 248.
-  expect(heads["1920x1080"]! / 156).toBeCloseTo(297.6 / 248, 1);
-  expect(heads["2560x1440"]! / 156).toBeCloseTo(360 / 248, 1);
+  // Native everywhere: the header is 156px tall from 1280x720 to 2560x1440.
+  for (const label of ["1280x720", "1440x900", "1920x1080", "2560x1440"])
+    expect(heads[label], `${label}: header`).toBeCloseTo(156, 0);
 });
 
 test("#628: the hover preview grows with the cards past 1440x900", async ({ page }, testInfo) => {

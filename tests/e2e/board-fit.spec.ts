@@ -347,7 +347,9 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
   test.setTimeout(120_000);
   const reference = [
     { width: 1440, height: 900, card: 82.75, bf: [451, 291] },
-    { width: 1280, height: 720, card: 79.5, bf: [375, 251] },
+    // #642: the 1440 board scaled down whole (sizes below are in board px); the wider
+    // aspect gives the battlefields more width, never less.
+    { width: 1280, height: 720, card: 82.75, bf: [451, 291] },
     // 183x155 and 168x127 before #581; the battlefields now take the old action row's spare height.
     { width: 390, height: 844, card: 43, bf: [183, 214] },
     { width: 360, height: 740, card: 37.6, bf: [168, 164] },
@@ -362,10 +364,12 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
       const root = document.querySelector(TABLE) as HTMLElement;
       const table = root.querySelector<HTMLElement>('[data-testid="table"]')!;
       const card = parseFloat(getComputedStyle(table).getPropertyValue("--card-width"));
+      // #642: the desktop board is scaled as a canvas; measure zones in board px.
+      const scale = table.getBoundingClientRect().width / table.offsetWidth;
       const zones = [...root.querySelectorAll<HTMLElement>('[data-area="battlefield"]')].map(
         (el) => {
           const box = el.getBoundingClientRect();
-          return { width: box.width, height: box.height };
+          return { width: box.width / scale, height: box.height / scale };
         },
       );
       const opponent = root.querySelector<HTMLElement>('[data-area="opponent"]')!;
@@ -391,9 +395,13 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
     expect(Math.abs(m.card - ref.card) / ref.card, `${label} card width`).toBeLessThanOrEqual(0.1);
     expect(m.zones, `${label}: two battlefields`).toHaveLength(2);
     for (const zone of m.zones) {
-      expect(Math.abs(zone.width - ref.bf[0]) / ref.bf[0], `${label} bf width`).toBeLessThanOrEqual(
-        0.1,
-      );
+      if (ref.width === 1280)
+        expect(zone.width, `${label} bf width`).toBeGreaterThan(ref.bf[0] * 0.9);
+      else
+        expect(
+          Math.abs(zone.width - ref.bf[0]) / ref.bf[0],
+          `${label} bf width`,
+        ).toBeLessThanOrEqual(0.1);
       expect(
         Math.abs(zone.height - ref.bf[1]) / ref.bf[1],
         `${label} bf height`,
@@ -513,10 +521,18 @@ test("battlefields show name, controller, status and landscape art, and open the
     const box = (await art.boundingBox())!;
     if (testInfo.project.name === "desktop") expect(box.width).toBeGreaterThan(box.height);
     else expect(box.width).toBeGreaterThan(60);
-    await preview.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(page.getByTestId("card-preview")).toContainText(name);
-    await page.getByRole("button", { name: "Close preview" }).click();
+    if (testInfo.project.name === "desktop") {
+      // #642: a mouse click previews it beside the zone until the pointer leaves.
+      await preview.click();
+      await expect(page.getByTestId("card-preview")).toContainText(name);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.mouse.move(2, 2);
+    } else {
+      await preview.tap();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByTestId("card-preview")).toContainText(name);
+      await page.getByRole("button", { name: "Close preview" }).click();
+    }
     await expect(page.getByTestId("card-preview")).toHaveCount(0);
   }
 });

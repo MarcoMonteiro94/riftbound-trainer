@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runeReach, runeRowLayout } from "@/components/table/rune-row";
+import { runeReach, runeRowLayout, runeSpreadReach } from "@/components/table/rune-row";
 
 const W = 58;
 const H = 81;
@@ -97,5 +97,31 @@ describe("runeReach", () => {
       exhausted: Array.from({ length: 6 }, () => true),
     });
     expect(layout.step).toBeGreaterThanOrEqual(44);
+  });
+});
+
+// #642: on the desktop board the row covers only as much of the Base as a 44px step needs.
+describe("runeSpreadReach", () => {
+  const cards = { cardWidth: 83, cardHeight: 115, gap: 4 };
+
+  it("takes no room over the Base when the row fits in its own width", () => {
+    expect(runeSpreadReach(206, 255, { ...cards, exhausted: [false, false] }, 44)).toBe(0);
+  });
+
+  it("takes no room when its own overlap already steps 44px or more", () => {
+    expect(runeSpreadReach(206, 255, { ...cards, exhausted: [true, false, false] }, 44)).toBe(0);
+  });
+
+  it("grows just enough for a 44px step, never the whole Base", () => {
+    const exhausted = Array.from({ length: 6 }, () => true);
+    const extra = runeSpreadReach(206, 255, { ...cards, exhausted }, 44);
+    // Five 44px steps and the last rune whole: 220 + 115 = 335, so 129 past its own 206.
+    expect(extra).toBe(129);
+    expect(runeRowLayout({ ...cards, exhausted, available: 206 + extra }).step).toBeCloseTo(44, 3);
+  });
+
+  it("never grows past the Base", () => {
+    const exhausted = Array.from({ length: 8 }, () => true);
+    expect(runeSpreadReach(206, 100, { ...cards, exhausted }, 44)).toBe(100);
   });
 });

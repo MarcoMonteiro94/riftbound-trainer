@@ -652,6 +652,34 @@
   }
 }
 
+/* #642: a decision kept in the rail needs the room for its whole list and its
+   Confirm, at every desktop size (the panel never scrolls): the stage
+   (aria-hidden, a large copy of the top item) steps aside and the strip keeps
+   the art as a thumbnail with the chain's list. Only choose-objects stays in
+   the rail: prompts float over the table (the stage is their anchor) and a
+   deck peek drops from the top. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .panel:has(~ [data-testid="decision"][data-layout="objects"]) .stage {
+    display: none;
+  }
+}
+
+/* #642: on a short desktop (1280x630 to 1280x800) the chain is one row, its
+   state beside the thumbnail strip. */
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) {
+  .panel:has(~ [data-testid="decision"][data-layout="objects"]) {
+    flex-flow: row wrap;
+    align-items: center;
+    padding-block: var(--space-2);
+  }
+  .panel:has(~ [data-testid="decision"][data-layout="objects"]) .summary {
+    flex: 1 1 0;
+  }
+  .panel:has(~ [data-testid="decision"][data-layout="objects"]) .sheet {
+    flex: none;
+  }
+}
+
 /* ---- #537: the decision sits on what it decides ----
    The chain's Resolve/Pass button lives on the chain panel (desktop: under
    the status lines, a 32px blue bar; phones: on the compact card), and the
