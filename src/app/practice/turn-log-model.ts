@@ -3,7 +3,7 @@
  * e parte uma linha em texto e referências às cartas que ela nomeia.
  */
 
-import { formatEvents, mergeSeen, type LogEntry } from "@/lib/sim/client/log";
+import { formatEvents, mergePayments, mergeSeen, type LogEntry } from "@/lib/sim/client/log";
 import type { MatchHistory } from "@/lib/sim/client/match-controller";
 import type { CardDefinitionMap, CardInstanceId, GameState, Seat } from "@/lib/sim/engine";
 
@@ -68,7 +68,10 @@ export function groupActionsByTurn(
         chunk = { turn: line.turn, seat: line.seat, lines: [] };
         section.chunks.push({ action, seat: line.seat, lines: chunk.lines });
       }
-      chunk.lines.push(line);
+      const last = chunk.lines.at(-1);
+      const merged = last === undefined ? null : mergePayments(last, line);
+      if (merged === null) chunk.lines.push(line);
+      else chunk.lines[chunk.lines.length - 1] = merged;
     }
   }
   return sections.map(({ turn, title, chunks }) => ({
