@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, formatPiltoverArchiveText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
@@ -205,4 +206,18 @@ test("the skipped-lines count matches the lines listed; list-wide notes are sepa
   await expect(skipped.nth(1)).toContainText("Line 2:");
   await expect(skipped.nth(2)).toContainText("Line 4:");
   await expect(page.getByTestId("import-notes").locator("li")).toHaveCount(2);
+
+test("a list with Rune Pool and Sideboard imports its runes with no skipped lines", async ({
+  page,
+}) => {
+  const list = readFileSync(
+    "tests/unit/cards/fixtures/deck-text/vex-gloomist-rune-pool.txt",
+    "utf8",
+  );
+  await page.goto("/decks/import");
+  await paste(page, list);
+  await expect(page.getByTestId("import-counter-runes")).toHaveText("12/12");
+  await expect(page.getByTestId("import-counter-battlefields")).toHaveText("3/3");
+  await expect(page.getByTestId("import-warnings")).toHaveCount(0);
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
 });

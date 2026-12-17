@@ -30,7 +30,7 @@
  * a carta escolhida e "Main Deck:" são as demais cópias.
  *
  * Entrada aceita: com ou sem seções (`Legend`, `Champion`, `Main Deck`/`Deck`,
- * `Runes`/`Rune Deck`, `Battlefields`, `Sideboard`, com `:` e, opcional, uma
+ * `Runes`/`Rune Deck`/`Rune Pool`, `Battlefields`, `Sideboard`, com `:` e, opcional, uma
  * contagem entre parênteses); sem seção, o tipo da carta decide o lugar e o
  * Chosen Champion é inferido (ver `inferChampion`). Linhas `3 Nome`, `3x Nome`,
  * `Nome x3`, `Nome`; códigos `OGN-202` ou `ogn-202-298` (`riftbound_id`) sozinhos
@@ -76,9 +76,12 @@ const SECTION_ALIASES: Readonly<Record<string, Section>> = {
   rune: "runes",
   "rune deck": "runes",
   runedeck: "runes",
+  "rune pool": "runes",
+  runepool: "runes",
+  "side board": "sideboard",
+  sideboard: "sideboard",
   battlefields: "battlefields",
   battlefield: "battlefields",
-  sideboard: "sideboard",
   side: "sideboard",
 };
 
@@ -281,9 +284,11 @@ const stripComment = (line: string) => line.replace(/(^|\s)#.*$/, "").trim();
 
 /** O cabeçalho de seção da linha (e o resto dela, se vier junto), se for um. */
 function readHeader(line: string): { section: Section; rest: string } | undefined {
-  const match = /^([^:]+):\s*(.*)$/.exec(line);
+  // Sem ":" (alguns sites escrevem só "Rune Pool" ou "Rune Pool (12)"): só vale quando a linha
+  // inteira é um cabeçalho conhecido, para não roubar nome de carta.
+  const match = /^([^:]+):\s*(.*)$/.exec(line) ?? /^([^:]+)()$/.exec(line);
   if (match === null) return undefined;
-  const name = normalize(match[1]!.replace(/\s*\(\s*\d+\s*\)\s*$/, ""));
+  const name = normalize(match[1]!.replace(/\s*\(\s*\d+\s*\)\s*$/, "")).replace(/[_]+/g, " ");
   const section = SECTION_ALIASES[name];
   return section === undefined ? undefined : { section, rest: match[2]!.trim() };
 }
@@ -366,6 +371,8 @@ export function parseDeckText(
   const warn = (line: number, source: string, message: string) =>
     warnings.push({ line, text: source, message: `Line ${line}: ${message}` });
 
+  const isCardName = (source: string, idx: CatalogIndex) => resolve(source, idx).kind === "card";
+
   const readEntry = (lineNumber: number, source: string) => {
     let resolution: Resolution = { kind: "unknown" };
     let count = 1;
@@ -442,7 +449,7 @@ export function parseDeckText(
     const line = stripComment(raw);
     if (line === "") return;
     const header = readHeader(line);
-    if (header !== undefined) {
+    if (header !== undefined && (header.rest !== "" || !isCardName(line, index))) {
       section = header.section;
       if (header.section === "champion") sawChampionSection = true;
       if (header.rest !== "") readEntry(lineNumber, header.rest);

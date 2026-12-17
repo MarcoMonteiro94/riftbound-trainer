@@ -1,0 +1,48 @@
+Legend:
+1 Vex, Gloomist
+
+Champion:
+1 Vex, Apathetic
+
+MainDeck:
+3 Defy
+3 Discipline
+3 Astral Heron
+3 Bedeviling Stranger
+2 Gust
+2 Tideturner
+2 Overzealous Fan
+2 Boots of Swiftness
+2 Edge of Night
+2 Switcheroo
+2 Back Off
+1 Emperor's Divide
+1 Not So Fast
+1 Star-Crossed
+1 Existential Dread
+1 Bone Skewer
+1 The Good Stuff
+1 Vex, Apathetic
+2 Blitzcrank, Impassive
+2 Evelynn, Entrancing
+1 Kha'Zix, Mutating Horror
+1 Pyke, Returned
+
+Battlefields:
+1 Grove of the God-Willow
+1 Bandle Scouts' Academy
+1 Hunters' Circle
+
+Rune Pool:
+7 Chaos Rune
+5 Calm Rune
+
+Sideboard:
+2 Decree of Focus
+2 An Offer You Can't Refuse
+1 Rebuke
+1 Abandon
+1 Baron Nashor
+1 Vilemaw
+1 Akali, Silent
+1 Hush
