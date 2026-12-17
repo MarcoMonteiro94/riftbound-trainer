@@ -6,6 +6,7 @@
 
 import { DOMAINS } from "@/lib/sim/engine";
 import type { CatalogCard } from "./catalog-schema";
+import { groupLibraryEntries, type LibraryEntry } from "./card-detail";
 import { filterCatalog, type CatalogFilters } from "./catalog-filter";
 import { candidatesFor, filterByDomain, type DeckSlotKind, type DomainFilter } from "./deck-editor";
 
@@ -30,6 +31,23 @@ export function parsePageWindow(
     ? Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(rawLimit)))
     : defaultLimit;
   return { offset, limit };
+}
+
+/** Uma página da biblioteca: variantes de token agrupadas num só item (#667). */
+export interface LibraryPage {
+  readonly total: number;
+  readonly entries: LibraryEntry[];
+}
+
+/** Como `catalogPage`, mas por item da grade: `total` conta famílias de token uma vez. */
+export function libraryPage(
+  catalog: readonly CatalogCard[],
+  filters: CatalogFilters,
+  offset = 0,
+  limit = CARD_PAGE_SIZE,
+): LibraryPage {
+  const entries = groupLibraryEntries(filterCatalog(catalog, filters));
+  return { total: entries.length, entries: entries.slice(offset, offset + limit) };
 }
 
 export function catalogPage(

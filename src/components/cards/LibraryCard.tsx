@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { cardRulesSupport, setLabel, type CatalogCard } from "@/lib/sim/cards";
+import { cardRulesSupport, cardSlug, setLabel, type CatalogCard } from "@/lib/sim/cards";
 import { CardImage } from "./CardImage";
 import { useCardPreview } from "./CardPreview";
 import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
@@ -26,6 +27,8 @@ export interface LibraryCardProps {
   readonly priority?: boolean;
   /** Dialog-only actions under the rules text (the library offers "Add to deck…"). */
   readonly previewActions?: ReactNode;
+  /** Other variants of the same token that share this tile (#667); empty for ordinary cards. */
+  readonly variants?: readonly string[];
 }
 
 /**
@@ -33,7 +36,13 @@ export interface LibraryCardProps {
  * only the short facts below it (name, type, set, cost, domains, Might).
  * Rules text lives in the large preview, opened by hover, click/tap or long press.
  */
-export function LibraryCard({ card, priority = false, previewActions }: LibraryCardProps) {
+export function LibraryCard({
+  card,
+  priority = false,
+  previewActions,
+  variants = [],
+}: LibraryCardProps) {
+  const href = `/cards/${cardSlug(card.name)}`;
   const tone = card.domains[0] ? `var(--color-domain-${card.domains[0]})` : "var(--color-border)";
   const typeLine = [card.supertype && capitalize(card.supertype), TYPE_NAMES[card.type]]
     .filter(Boolean)
@@ -48,7 +57,17 @@ export function LibraryCard({ card, priority = false, previewActions }: LibraryC
       rulesText: card.rulesText,
       landscape: card.type === "battlefield",
     },
-    { clickToOpen: true, actions: previewActions },
+    {
+      clickToOpen: true,
+      actions: (
+        <>
+          <Link href={href} className={styles.detailLink} data-testid="open-details">
+            Open full details
+          </Link>
+          {previewActions}
+        </>
+      ),
+    },
   );
 
   return (
@@ -103,7 +122,11 @@ export function LibraryCard({ card, priority = false, previewActions }: LibraryC
       </button>
       {portal}
       <div className={styles.body}>
-        <h3 className={styles.name}>{card.name}</h3>
+        <h3 className={styles.name}>
+          <Link href={href} className={styles.nameLink} data-testid="card-link">
+            {card.name}
+          </Link>
+        </h3>
         <p className={styles.facts}>
           <span className={styles.type} data-testid="card-type">
             {typeLine}
@@ -139,6 +162,15 @@ export function LibraryCard({ card, priority = false, previewActions }: LibraryC
               </span>
             )}
           </div>
+        )}
+        {variants.length > 0 && (
+          <span
+            className={styles.variants}
+            data-testid="card-variants"
+            title={variants.join(" · ")}
+          >
+            +{variants.length} {variants.length === 1 ? "variant" : "variants"}
+          </span>
         )}
         <span
           className={styles.support}

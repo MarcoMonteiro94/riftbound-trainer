@@ -127,9 +127,12 @@ describe("catalog API routes", () => {
       new Request("http://localhost/api/cards?type=spell&limit=5&offset=0"),
     );
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { total: number; cards: { name: string }[] };
+    const body = (await response.json()) as {
+      total: number;
+      entries: { card: { name: string } }[];
+    };
     expect(body.total).toBeGreaterThan(5);
-    expect(body.cards).toHaveLength(5);
+    expect(body.entries).toHaveLength(5);
     expect(JSON.stringify(body).length).toBeLessThan(30 * 1024);
   });
 

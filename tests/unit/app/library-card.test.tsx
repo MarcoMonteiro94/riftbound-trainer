@@ -190,4 +190,23 @@ describe("LibraryCard", () => {
     // The click that ends the long press does not switch the preview into click mode.
     expect(preview()?.getAttribute("data-mode")).toBe("touch");
   });
+  it("links the name to the card's own page and shows how many variants share the tile", () => {
+    const card = findCatalogCard("Bird")!;
+    const el = render(<LibraryCard card={card} variants={["Bird // Bomb", "Bird // Buff"]} />);
+    expect(el.querySelector('a[data-testid="card-link"]')?.getAttribute("href")).toBe(
+      "/cards/bird",
+    );
+    expect(el.querySelector('[data-testid="card-variants"]')?.textContent).toBe("+2 variants");
+    const plain = render(<LibraryCard card={findCatalogCard("Incinerate")!} />);
+    expect(plain.querySelector('[data-testid="card-variants"]')).toBeNull();
+  });
+
+  it("offers the full-details link in the preview dialog", () => {
+    const el = render(<LibraryCard card={findCatalogCard("Incinerate")!} />);
+    const trigger = el.querySelector('button[aria-label="Preview Incinerate"]')!;
+    act(() => trigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(document.querySelector('[data-testid="open-details"]')?.getAttribute("href")).toBe(
+      "/cards/incinerate",
+    );
+  });
 });
