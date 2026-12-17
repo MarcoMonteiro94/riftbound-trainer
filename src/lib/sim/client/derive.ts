@@ -15,9 +15,37 @@ import {
 
 export type PlayCardInput = Extract<IntentInput, { type: "playCard" }>;
 export type StandardMoveInput = Extract<IntentInput, { type: "standardMove" }>;
+export type ActivateAbilityInput = Extract<IntentInput, { type: "activateAbility" }>;
 
 const isPlay = (intent: IntentInput): intent is PlayCardInput => intent.type === "playCard";
 const isMove = (intent: IntentInput): intent is StandardMoveInput => intent.type === "standardMove";
+const isAbility = (intent: IntentInput): intent is ActivateAbilityInput =>
+  intent.type === "activateAbility";
+
+/** The Equip keyword's derived activated ability id (`equipAbilities`, 818). */
+const isEquipAbility = (intent: ActivateAbilityInput) => intent.abilityId.startsWith("kw:equip:");
+
+/** Each board card with a legal Equip activation, once, in intent order. */
+export function equipableCards(intents: readonly IntentInput[]): CardInstanceId[] {
+  return [
+    ...new Set(
+      intents
+        .filter(isAbility)
+        .filter(isEquipAbility)
+        .map((intent) => intent.sourceId),
+    ),
+  ].map(cardInstanceId);
+}
+
+/** The legal Equip intent for `sourceId` (the first Base Cost that can be paid), or undefined. */
+export function equipIntentFor(
+  intents: readonly IntentInput[],
+  sourceId: CardInstanceId,
+): ActivateAbilityInput | undefined {
+  return intents
+    .filter(isAbility)
+    .find((intent) => intent.sourceId === sourceId && isEquipAbility(intent));
+}
 
 /** A stable key for a Location, to drop the same place named twice. */
 function locationKey(location: PlayLocation | Location): string {

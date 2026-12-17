@@ -144,6 +144,37 @@ const PAY_C78_C79 = [
   { runeId: "c79", ability: "exhaust" },
 ] as const;
 
+/** Two Equipment from the catalog in hand: Guardian Angel and Protector's Shield (+1 Might). */
+const GUARDIAN_ANGEL_DEF = {
+  ...toCardDefinition(findCatalogCard("Guardian Angel")!),
+  id: "a-gear",
+};
+const PROTECTORS_SHIELD_DEF = {
+  ...toCardDefinition(findCatalogCard("Protector's Shield")!),
+  id: "a-spell",
+};
+const ORDER_RUNE_DEF = {
+  ...toCardDefinition(findCatalogCard("Order Rune")!),
+  id: "a-rune-fury",
+};
+const EQUIPMENT_DEFS: CardDefinitionMap = {
+  ...DECK_DEFS,
+  "a-gear": GUARDIAN_ANGEL_DEF,
+  "a-spell": PROTECTORS_SHIELD_DEF,
+  "a-rune-fury": ORDER_RUNE_DEF,
+};
+
+/** p1's turn 5 with two ready units, Guardian Angel and Protector's Shield in hand and ready runes. */
+const EQUIPMENT_INTENTS: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+  { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
+];
+
 /**
  * Turnos 1 a 4: p1 joga uma a-unit-2 (2 Might); p2 joga duas b-unit-1
  * (2 Might cada) e, no turno 4, move as duas para b-bf-3 e a conquista. No
@@ -367,6 +398,7 @@ export const SCENARIO_IDS = [
   "legion-discount",
   "two-units",
   "quick-draw",
+  "equipment",
   "occupied-battlefield",
   "assign-damage",
   "champion-ready",
@@ -496,20 +528,20 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
     ],
   },
+  equipment: {
+    description:
+      "p1 has two ready units, Guardian Angel and Protector's Shield in hand, and ready Calm and Order runes (turn 5).",
+    config: duelConfig(SEED),
+    defs: EQUIPMENT_DEFS,
+    viewer: "p1",
+    intents: EQUIPMENT_INTENTS,
+  },
   "two-units": {
     description: "p1 has two ready units in the Base and both battlefields are empty (turn 5).",
     config: duelConfig(SEED),
     defs: DECK_DEFS,
     viewer: "p1",
-    intents: [
-      ...KEEP_BOTH_AND_START,
-      { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
-      { type: "endTurn", seat: "p1" },
-      { type: "endTurn", seat: "p2" },
-      { type: "playCard", seat: "p1", cardId: "c71", location: BASE_P1, payWith: [...PAY_C78_C79] },
-      { type: "endTurn", seat: "p1" },
-      { type: "endTurn", seat: "p2" },
-    ],
+    intents: EQUIPMENT_INTENTS,
   },
   "occupied-battlefield": {
     description:

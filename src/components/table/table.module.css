@@ -1088,6 +1088,39 @@
   line-height: 1.2;
 }
 
+.cardStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.card > .attachedBadge {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  z-index: 2;
+}
+
+/* Attachment marker (718): the same link glyph on the Equipment and on the
+   unit it is attached to, so the pair reads as one on the board. */
+.attachedBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg-deep) 86%, transparent);
+  color: var(--color-primary);
+  line-height: 1;
+}
+
+.card[data-attached="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+
 /* Short, non-blocking feedback layers (#269). */
 .cardFx,
 .bfFx {
@@ -2294,7 +2327,9 @@
 .bfUnits .buff,
 .bfUnitsYou .buff,
 .bfUnits .might,
-.bfUnitsYou .might {
+.bfUnitsYou .might,
+.bfUnits .attachedBadge,
+.bfUnitsYou .attachedBadge {
   min-width: 0;
   height: auto;
   padding: 0 2px;

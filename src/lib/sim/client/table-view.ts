@@ -56,6 +56,10 @@ export interface CardView {
   readonly keywords: readonly string[];
   readonly owner: Seat;
   readonly controller: Seat;
+  /** For a Card Attached to a unit: the unit it is attached to (718). */
+  readonly attachedTo?: string | null;
+  /** Names of the cards Attached to this card (435.1.c). */
+  readonly attachments?: readonly string[];
   /** In a Facedown Zone and visible to the viewer only (their own facedown card). */
   readonly facedown?: boolean;
   /**
@@ -200,6 +204,8 @@ export function cardLabel(card: {
   readonly buffs: number;
   readonly stunned: boolean;
   readonly keywords: readonly string[];
+  readonly attachedTo?: string | null;
+  readonly attachments?: readonly string[];
 }): string {
   const parts = [card.name];
   if (card.type !== null) parts.push(card.type);
@@ -211,6 +217,9 @@ export function cardLabel(card: {
   else if (card.buffs > 1) parts.push(`${card.buffs} buffs`);
   if (card.stunned) parts.push("stunned");
   if (card.keywords.length > 0) parts.push(card.keywords.join(", "));
+  if (card.attachedTo !== undefined && card.attachedTo !== null) parts.push("attached");
+  if (card.attachments !== undefined && card.attachments.length > 0)
+    parts.push(`with ${card.attachments.join(", ")} attached`);
   return parts.join(", ");
 }
 
@@ -247,6 +256,8 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
       keywords: [],
       owner: instance.owner,
       controller: instance.controller,
+      attachedTo: null,
+      attachments: [],
       imageUrl: null,
       rulesText: [],
       label: HIDDEN_CARD_LABEL,
@@ -260,6 +271,11 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
       : null;
   const keywords = keywordsOf(ctx.state, ctx.defs, id, ctx.providers).map(keywordLabel);
   const printed = findCatalogCard(def.name);
+  const attachments = (instance.attachments ?? []).flatMap((attachment) => {
+    const attached = ctx.state.cards[attachment];
+    const attachedDef = attached ? ctx.defs[attached.defId] : undefined;
+    return attachedDef ? [attachedDef.name] : [];
+  });
   const base = {
     name: def.name,
     type: def.type,
@@ -270,6 +286,8 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     buffs: instance.counters?.[BUFF_COUNTER] ?? 0,
     stunned: instance.stunned === true,
     keywords,
+    attachedTo: instance.attachedTo ?? null,
+    attachments,
   };
   return {
     ...base,
@@ -281,6 +299,8 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     powerCost: def.powerCost,
     owner: instance.owner,
     controller: instance.controller,
+    attachedTo: base.attachedTo,
+    attachments: base.attachments,
     imageUrl: printed?.imageUrl ?? null,
     rulesText: printed?.rulesText ?? [],
     label: cardLabel(base),

@@ -145,6 +145,32 @@ function placement(
   return score;
 }
 
+/** Whether `step` attaches a card (Equip's target choice or an attach effect). */
+function containsAttach(step: Step | undefined): boolean {
+  if (step === undefined) return false;
+  switch (step.kind) {
+    case "attach":
+      return true;
+    case "sequence":
+      return step.steps.some(containsAttach);
+    case "may":
+    case "eachPlayer":
+    case "repeat":
+    case "payToDo":
+    case "doThis":
+      return containsAttach(step.step);
+    case "if":
+    case "ifYouDid":
+      return containsAttach(step.then) || containsAttach(step.else);
+    case "chooseMode":
+      return step.modes.some(containsAttach);
+    case "doModes":
+      return step.modes.some((mode) => mode.some(containsAttach));
+    default:
+      return false;
+  }
+}
+
 function topEffect(input: BotInput): Step | undefined {
   const { chain } = input.view;
   const item = chain.resolvingItem
@@ -198,7 +224,8 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
     case "chooseObjects": {
       if (!Array.isArray(answer)) return 0;
       const effect = topEffect(input);
-      const support = effect?.kind === "buff" || effect?.kind === "giveMight";
+      const support =
+        effect?.kind === "buff" || effect?.kind === "giveMight" || containsAttach(effect);
       return answer.reduce<number>((total, id) => {
         if (typeof id !== "string") return total;
         const card = input.view.cards[cardInstanceId(id)];
@@ -333,9 +360,31 @@ export function createHeuristicBot(
               : -1;
           }
           case "activateAbility": {
-            const ability = definition(input, intent.sourceId)?.abilities?.find(
-              (ability) => ability.id === intent.abilityId,
-            );
+            const def = definition(input, intent.sourceId);
+            if (!def) return -1;
+            if (intent.abilityId.startsWith("kw:equip:")) {
+              const card = input.view.cards[cardInstanceId(intent.sourceId)];
+              // Re-attaching an attached Equipment every turn just burns runes.
+              if (!card || card.attachedTo !== undefined) return -1;
+              const keyword = def.keywords?.find((keyword) => keyword.id === "equip");
+              const value =
+                keyword !== undefined &&
+                typeof keyword.value === "object" &&
+                keyword.value !== null &&
+                !Array.isArray(keyword.value)
+                  ? (keyword.value as { energy?: number; power?: readonly unknown[] })
+                  : {};
+              const energy = typeof value.energy === "number" ? value.energy : 0;
+              const power = Array.isArray(value.power) ? value.power.length : 0;
+              const bonus = (def.mightBonus ?? 0) * scoring.unit;
+              const text = (def.effectText?.length ?? 0) * 0.5;
+              const keywords =
+                (def.keywords ?? []).filter(
+                  (keyword) => !["equip", "quickDraw", "weaponmaster"].includes(keyword.id),
+                ).length * 0.5;
+              return 1 + bonus + text + keywords - energy * scoring.energy - power * scoring.power;
+            }
+            const ability = def.abilities?.find((ability) => ability.id === intent.abilityId);
             if (ability?.kind !== "activated") return -1;
             const cost = intent.costChoice
               ? ability.alternativeCosts?.[intent.costChoice - 1]

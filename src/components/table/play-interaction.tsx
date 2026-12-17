@@ -24,6 +24,8 @@ export interface PlayInteraction {
   /** A battlefield the selected card can be hidden at, while the player is choosing where to hide. */
   canHideAt?(battlefieldId: string): boolean;
   hideAt?(battlefieldId: string): void;
+  /** The board card has a legal Equip activation now (818). */
+  canEquip(id: string): boolean;
 }
 export const PlayContext = createContext<PlayInteraction | null>(null);
 
