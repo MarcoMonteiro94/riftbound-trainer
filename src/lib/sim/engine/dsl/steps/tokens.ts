@@ -116,6 +116,14 @@ interface Plan {
   readonly model: ReturnType<typeof boardObjects>[number] | undefined;
 }
 
+/** O `actor` é `controllerOf` de um bind que ficou vazio. */
+function actorReadsEmptyBind(step: TokenInstruction, env: StepEnv): boolean {
+  const actor = step.actor;
+  if (actor === undefined || typeof actor !== "object" || !("controllerOf" in actor)) return false;
+  const value = env.evalCtx.bindings[actor.controllerOf.bound];
+  return Array.isArray(value) && value.length === 0;
+}
+
 function tokenController(state: GameState, step: TokenInstruction, env: StepEnv): Seat {
   return step.actor === undefined
     ? env.frame.controller
@@ -265,6 +273,9 @@ function chooseNext(
 const tokens: StepHandler<PlayTokenStep | CreateTokenStep> = {
   run(draft, step, env) {
     const state = draft as GameState;
+    // "Its controller plays…" sem objeto: o que ia ser lido nunca saiu (kill
+    // trocado por replacement, por exemplo), então não há controlador a ler (#654).
+    if (actorReadsEmptyBind(step, env)) return { did: false };
     const controller = tokenController(state, step, env);
     const p = plan(draft, step, env);
     if (step.location === "chosen") {
