@@ -138,7 +138,10 @@ export function Battlefield({
         </div>
         {facedown !== null ? (
           <section aria-label={`Facedown Zone at ${name}`} className={styles.facedown}>
-            <span className={styles.zoneLabel}>Facedown</span>
+            {/* #643: a visible tag, so a small facedown card never reads as a plain unit. */}
+            <span className={styles.facedownLabel} aria-hidden="true" data-testid="facedown-label">
+              Facedown
+            </span>
             {facedown.controller === viewer ? (
               <HandCard card={facedown} size="board">
                 <Card card={facedown} />

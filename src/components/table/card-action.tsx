@@ -7,6 +7,8 @@ const GAP = 6;
 const MARGIN = 6;
 const LIFT = 140;
 const LIFT_STEP = 4;
+/** A dock farther than this from the card (centre to centre, vertically) is not offered. */
+const DOCK_REACH = 220;
 
 type Side = "above" | "below" | "left" | "right" | "over";
 
@@ -36,6 +38,11 @@ function overlap(a: Rect, b: Rect): number {
  * (the viewer's board cards and the other controls) wins. When none does, the box climbs
  * above the anchor to the nearest clear spot, at most LIFT px up; failing that, the spot
  * that covers least.
+ *
+ * #643: `keep` are the rects the player reads to make the play (the runes that pay for
+ * it): covering them costs the most, so a crowded phone covers the hand first. `docks`
+ * are free slots near the card (the empty chain slot right of End Turn on a phone),
+ * tried after the spots by the card and before the climb.
  */
 export function placeBy(
   anchor: Rect,
@@ -43,7 +50,9 @@ export function placeBy(
   viewport: { width: number; height: number },
   avoid: readonly Rect[] = [],
   cards: readonly Rect[] = [],
+  extra: { readonly keep?: readonly Rect[]; readonly docks?: readonly Rect[] } = {},
 ): Placement {
+  const keep = extra.keep ?? [];
   const clampX = (x: number) => Math.max(MARGIN, Math.min(x, viewport.width - MARGIN - size.width));
   const clampY = (y: number) =>
     Math.max(MARGIN, Math.min(y, viewport.height - MARGIN - size.height));
@@ -61,6 +70,16 @@ export function placeBy(
       top: anchor.top - GAP - size.height,
     },
   ];
+  const anchorMid = anchor.top + anchor.height / 2;
+  for (const dock of extra.docks ?? []) {
+    if (dock.width < size.width || dock.height === 0) continue;
+    if (Math.abs(dock.top + dock.height / 2 - anchorMid) > DOCK_REACH) continue;
+    const top = dock.top + (dock.height - size.height) / 2;
+    const near = Math.max(dock.left, Math.min(centreX, dock.left + dock.width - size.width));
+    for (const left of [near, dock.left, dock.left + dock.width - size.width]) {
+      candidates.push({ side: "above", left, top });
+    }
+  }
   const above = anchor.top - GAP - size.height;
   for (let lift = LIFT_STEP; lift <= LIFT; lift += LIFT_STEP) {
     for (const left of [centreX, anchor.left, anchor.left + anchor.width - size.width]) {
@@ -80,6 +99,7 @@ export function placeBy(
     const cost =
       overlap(box, anchor) +
       avoid.reduce((sum, r) => sum + overlap(box, r) * 4, 0) +
+      keep.reduce((sum, r) => sum + overlap(box, r) * 16, 0) +
       cards.reduce((sum, r) => sum + overlap(box, r) * 2, 0);
     if (cost === 0) return placement;
     if (!c.lifted && (best === null || cost < best.cost)) best = { placement, cost };
@@ -93,11 +113,18 @@ export function placeBy(
   );
 }
 
+/** #643: the viewer's runes and Rune Deck, read to pay for the play: the last thing to cover. */
+const KEEP_CLEAR = '[data-area="you"] :is([data-rune-card], [data-pile="rune-deck"])';
+
 /** What the button must not cover beyond the destinations: the viewer's other cards and
  * piles, and every other control on screen (the rails). */
 function obstacles(scope: HTMLElement | null, anchor: HTMLElement): Rect[] {
   const cards = scope
-    ? [...scope.querySelectorAll<HTMLElement>('[data-area="you"] :is([data-card-id], details)')]
+    ? [
+        ...scope.querySelectorAll<HTMLElement>(
+          '[data-area="you"] :is([data-card-id], details):not([data-rune-card])',
+        ),
+      ]
     : [];
   const controls = [...document.querySelectorAll<HTMLElement>("button, a[href], summary")];
   return [...cards, ...controls]
@@ -143,6 +170,14 @@ export function CardAction({
             el.getBoundingClientRect(),
           ),
           obstacles(scope.current, anchor),
+          {
+            keep: [...(scope.current?.querySelectorAll(KEEP_CLEAR) ?? [])].map((el) =>
+              el.getBoundingClientRect(),
+            ),
+            docks: [...(scope.current?.querySelectorAll("[data-chain-slot]") ?? [])].map((el) =>
+              el.getBoundingClientRect(),
+            ),
+          },
         );
         const key = `${Math.round(next.left)} ${Math.round(next.top)} ${next.side}`;
         if (key !== last) {
