@@ -338,7 +338,7 @@ describe("DeckEditor workspace", () => {
         initialAdd="Flash"
       />,
     );
-    expect(byId("counter-main").textContent).toBe("41/40");
+    expect(byId("counter-main").textContent).toBe("41 (min 40)");
     const row = host.querySelector('[data-testid="deck-entry"][data-card-name="Flash"]')!;
     expect(row.querySelector('[data-testid="entry-count"]')?.textContent).toBe("3");
 

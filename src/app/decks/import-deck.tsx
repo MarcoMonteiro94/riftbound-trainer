@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import {
   BATTLEFIELD_COUNT,
+  mainDeckCounterText,
   MIN_MAIN_DECK_SIZE,
   previewDeckImport,
   RUNE_COUNT,
@@ -127,7 +128,7 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
                 <Counter
                   id="main"
                   label="Main Deck"
-                  value={counts.main}
+                  text={mainDeckCounterText(counts.main)}
                   target={MIN_MAIN_DECK_SIZE}
                   met={counts.main >= MIN_MAIN_DECK_SIZE}
                 />
@@ -276,7 +277,8 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
 function Counter(props: {
   id: string;
   label: string;
-  value: number;
+  value?: number;
+  text?: string;
   target: number;
   met: boolean;
 }) {
@@ -284,7 +286,7 @@ function Counter(props: {
     <div className={styles.counter} data-met={props.met}>
       <span className={styles.label}>{props.label}</span>
       <span className={styles.counterValue} data-testid={`import-counter-${props.id}`}>
-        {props.value}/{props.target}
+        {props.text ?? `${props.value}/${props.target}`}
       </span>
     </div>
   );
