@@ -44,7 +44,9 @@ import {
   numberProblem,
   playerChoiceLabel,
   replacementOrderOptions,
+  runeGroups,
   topOrBottomQuestion,
+  withGroupCount,
   yesNoQuestion,
 } from "@/lib/sim/client";
 import {
@@ -362,6 +364,14 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   };
   const options = decision.options.filter((option): option is string => typeof option === "string");
   const names = describeItems(view, defs, options);
+  // #640: runes list one row per type with its count; any rune of a type answers the same.
+  const groups = runeGroups(view, defs, options);
+  const select = (next: readonly string[]) => {
+    if (pick?.decisionId !== decision.id) return setLocal(next);
+    // Removals first, so the additions never meet the max.
+    for (const id of selected) if (!next.includes(id)) pick.toggle(id);
+    for (const id of next) if (!selected.includes(id)) pick.toggle(id);
+  };
   // A card off the board (the top of a deck) shows its art under its printed name.
   const peekName = (id: string, fallback: string) => {
     const card = (view.cards as Readonly<Record<string, { defId: string } | undefined>>)[id];
@@ -372,7 +382,9 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   // #474: cards the table doesn't show (the top of a deck) are laid out large,
   // in a row, in the sheet that drops from the top.
   const offBoard = offBoardOptions(view, decision);
-  const lead = offBoard ? peekLead(view, defs, decision, bounds, seat) : objectsInstruction(bounds);
+  const lead = offBoard
+    ? peekLead(view, defs, decision, bounds, seat)
+    : objectsInstruction(bounds, groups ? "rune" : undefined);
   // #533: on a phone the table is where the objects are chosen; the list folds
   // behind a toggle so the sheet stays a bar under the table.
   const [listOpen, setListOpen] = useState(false);
@@ -413,7 +425,52 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
         data-folded={offBoard || listOpen ? undefined : "true"}
         style={offBoard ? ({ "--peek-count": options.length } as CSSProperties) : undefined}
       >
-        {options.map((id) => {
+        {!offBoard && groups
+          ? groups.map((group) => {
+              const count = group.ids.filter((id) => selected.includes(id)).length;
+              const room = count + Math.max(0, bounds.max - selected.length);
+              const max = Math.min(group.ids.length, room);
+              const set = (value: number) =>
+                select(withGroupCount(selected, group, value, bounds.max));
+              return (
+                <li
+                  key={group.key}
+                  className={`${styles.row} ${styles.stepper} ${styles.groupRow}`}
+                  data-rune-group={group.key}
+                >
+                  <button
+                    type="button"
+                    aria-label={`Less: ${group.label}`}
+                    disabled={count <= 0}
+                    onClick={() => set(count - 1)}
+                  >
+                    −
+                  </button>
+                  <span className={styles.groupName}>
+                    <span className={styles.name} data-group-name="">
+                      {group.label}
+                    </span>
+                    <span
+                      className={styles.muted}
+                      data-group-count=""
+                      aria-label={`${group.label}: ${count} of ${group.ids.length} chosen`}
+                    >
+                      {count} of {group.ids.length}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`More: ${group.label}`}
+                    disabled={count >= max}
+                    onClick={() => set(count + 1)}
+                  >
+                    +
+                  </button>
+                </li>
+              );
+            })
+          : null}
+        {(!offBoard && groups ? [] : options).map((id) => {
           const chosen = selected.includes(id);
           const name = names[id] ?? id;
           return (

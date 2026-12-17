@@ -204,6 +204,12 @@
   width: min(30vw, calc(var(--placed-card-width) * 3.6));
 }
 
+/* #640: a choice of these runes spreads the row over the Base beside it (rune-row.ts
+   `runeReach`); the row sits above the Base, whose cards are dimmed meanwhile. */
+.areaRunes[data-spread] {
+  z-index: 5;
+}
+
 .playerOpponent .areaRunes {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -368,6 +374,59 @@
 .runes > li:hover > .runeMark,
 .runes > li:focus-within > .runeMark {
   display: none;
+}
+
+/* #640: a covered rune you can choose takes the click on the strip that shows. Its
+   button narrows to the strip (from the edge the row runs from) and the art keeps its
+   place, running on under the next rune, so the centre of the button is never covered.
+   While choosing, hover and focus do not lift a rune over the strip of the next one. */
+.runes[data-laid] > li[data-covered] > .runeButton[data-pick]:not(.runeButton + .runeButton) {
+  top: 0;
+  left: 0;
+  width: var(--rune-visible);
+  min-width: 0;
+  height: 100%;
+  transform: none;
+}
+
+.playerOpponent
+  .runes[data-laid]
+  > li[data-covered]
+  > .runeButton[data-pick]:not(.runeButton + .runeButton) {
+  left: auto;
+  right: 0;
+}
+
+.runes[data-laid] > li[data-covered] > .runeButton[data-pick] > .rune {
+  position: absolute;
+  top: 0;
+  left: 0;
+  flex: none;
+  width: var(--placed-card-width);
+  height: var(--placed-card-height);
+}
+
+.runes[data-laid] > li[data-covered][data-exhausted] > .runeButton[data-pick] > .rune {
+  top: calc((var(--placed-card-width) - var(--placed-card-height)) / 2);
+  left: calc((var(--placed-card-height) - var(--placed-card-width)) / 2);
+}
+
+.playerOpponent .runes[data-laid] > li[data-covered] > .runeButton[data-pick] > .rune {
+  left: auto;
+  right: 0;
+}
+
+.playerOpponent
+  .runes[data-laid]
+  > li[data-covered][data-exhausted]
+  > .runeButton[data-pick]
+  > .rune {
+  right: calc((var(--placed-card-height) - var(--placed-card-width)) / 2);
+}
+
+.runes > li:has(> .runeButton[data-pick]):hover,
+.runes > li:has(> .runeButton[data-pick]):focus-within {
+  z-index: auto;
 }
 
 .runeSlot {

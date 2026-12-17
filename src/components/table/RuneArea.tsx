@@ -8,7 +8,7 @@ import { useLogHighlight } from "./highlight";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { Pile } from "./Pile";
-import { runeRowLayout, type RuneRowLayout } from "./rune-row";
+import { runeReach, runeRowLayout, type RuneRowLayout } from "./rune-row";
 import pileStyles from "./pile.module.css";
 import styles from "./table.module.css";
 
@@ -22,18 +22,29 @@ const RUNE_GAP = 4;
  * while it fits, then one regular overlap step, never past the row. Null until measured;
  * the CSS keeps a plain flex row meanwhile.
  */
-function useRuneRow(ids: string, exhausted: readonly boolean[]) {
+function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean) {
   const ref = useRef<HTMLUListElement>(null);
   const [measure, setMeasure] = useState<{ available: number; w: number; h: number } | null>(null);
   useLayoutEffect(() => {
     const row = ref.current;
     if (!row) return;
+    // #640: while a choice offers these runes, the row grows over the Base beside it.
+    const base = spread
+      ? row.closest("[data-area]")?.querySelector<HTMLElement>(`.${styles.baseColumn}`)
+      : null;
     const read = () => {
       const card = row.querySelector<HTMLElement>("[data-rune-card]");
       if (!card) return;
       // clientWidth rounds a fractional width up; floor the computed one so the row never
       // passes its edge by a subpixel.
-      const available = Math.floor(parseFloat(getComputedStyle(row).width));
+      const own = Math.floor(parseFloat(getComputedStyle(row).width));
+      const rowBox = row.getBoundingClientRect();
+      const baseBox = base?.getBoundingClientRect();
+      const reach = runeReach(
+        { start: rowBox.left, end: rowBox.right },
+        baseBox ? { start: baseBox.left, end: baseBox.right } : null,
+      );
+      const available = own + Math.floor(reach);
       const next = { available, w: card.offsetWidth, h: card.offsetHeight };
       setMeasure((prev) =>
         prev && prev.available === next.available && prev.w === next.w && prev.h === next.h
@@ -48,8 +59,9 @@ function useRuneRow(ids: string, exhausted: readonly boolean[]) {
     observer.observe(row);
     const card = row.querySelector("[data-rune-card]");
     if (card) observer.observe(card);
+    if (base) observer.observe(base);
     return () => observer.disconnect();
-  }, [ids]);
+  }, [ids, spread]);
   const layout: RuneRowLayout | null =
     measure && measure.w > 0
       ? runeRowLayout({
@@ -107,9 +119,17 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   // A choice of runes on the table (#533) takes the tap: no Exhaust or Recycle meanwhile.
   const pick = usePick();
   const ready = runes.filter((rune) => !rune.exhausted).length;
+  // #640: a choice of these runes spreads the row over the Base (dimmed meanwhile), so every
+  // rune keeps a strip a finger wide; not while a card at the Base is a candidate too.
+  const spread =
+    pick !== null &&
+    pick.onTable &&
+    runes.some((rune) => pick.eligible.has(rune.id)) &&
+    !player.base.some((card) => pick.eligible.has(card.id));
   const { ref: rowRef, layout } = useRuneRow(
     runes.map((rune) => rune.id).join(" "),
     runes.map((rune) => rune.exhausted),
+    spread,
   );
   // The opponent's row runs from their Rune Deck on the right (the band is turned 180°).
   const edge = player.isViewer ? "left" : "right";
@@ -127,7 +147,11 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
   const poolShown =
     pool.energy > 0 || power.length > 0 || restricted || (mine?.picked ?? null) !== null;
   return (
-    <section aria-label={`${player.title}: Runes`} className={`${styles.zone} ${styles.areaRunes}`}>
+    <section
+      aria-label={`${player.title}: Runes`}
+      className={`${styles.zone} ${styles.areaRunes}`}
+      data-spread={spread || undefined}
+    >
       <Pile
         kind="rune-deck"
         owner={player.title}

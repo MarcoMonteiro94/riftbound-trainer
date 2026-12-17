@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runeRowLayout } from "@/components/table/rune-row";
+import { runeReach, runeRowLayout } from "@/components/table/rune-row";
 
 const W = 58;
 const H = 81;
@@ -69,5 +69,33 @@ describe("runeRowLayout", () => {
     const strips = layout.visible.slice(0, -1);
     for (const strip of strips) expect(strip).toBeCloseTo(strips[0]!);
     expect(layout.visible.at(-1)).toBe(H);
+  });
+});
+
+// #640: while a choice offers the runes, the row may grow over the Base beside it, so the
+// covered runes keep a strip at least a touch target wide.
+describe("runeReach", () => {
+  it("reaches to the far edge of a Base after the row", () => {
+    expect(runeReach({ start: 229, end: 435 }, { start: 447, end: 690 })).toBe(255);
+  });
+
+  it("reaches to the far edge of a Base before the row (the opponent's side)", () => {
+    expect(runeReach({ start: 754, end: 960 }, { start: 300, end: 742 })).toBe(454);
+  });
+
+  it("does not reach without a Base beside the row", () => {
+    expect(runeReach({ start: 0, end: 200 }, null)).toBe(0);
+    expect(runeReach({ start: 0, end: 200 }, { start: 100, end: 400 })).toBe(0);
+  });
+
+  it("gives 6 exhausted runes at 1440x900 a step over 44px", () => {
+    const layout = runeRowLayout({
+      available: 206 + runeReach({ start: 229, end: 435 }, { start: 447, end: 690 }),
+      cardWidth: 83,
+      cardHeight: 115,
+      gap: 4,
+      exhausted: Array.from({ length: 6 }, () => true),
+    });
+    expect(layout.step).toBeGreaterThanOrEqual(44);
   });
 });
