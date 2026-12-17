@@ -83,7 +83,7 @@ import { trashZoneFor } from "../trash";
 import { locateCard, locatorOf, moveCard, type CardLocation } from "../zones";
 import { locationOf } from "../query";
 import type { TriggeredAbility } from "./ability";
-import { TRIGGER_SUBJECT_BINDING, type TriggerCondition } from "./trigger";
+import { ABILITY_PLAYS_BINDING, TRIGGER_SUBJECT_BINDING, type TriggerCondition } from "./trigger";
 import type { KeywordInstance } from "./keyword";
 import { attachedAbilities, equipmentPlayEffects } from "./equipment";
 import { dependentKeywordAbilities } from "./dependent-keywords";
@@ -1585,12 +1585,18 @@ function putTriggerOnChain(
   }
   const triggerAbility = trigger.ability ?? abilityOf(ctx.defs, trigger.defId, trigger.abilityId);
   const actor = triggerAbility.actor === "eventPlayer" ? trigger.eventPlayer : undefined;
+  // "The third time you've played this ability this turn": the ordinal goes
+  // into the frame (`ABILITY_PLAYS_BINDING`, read with `boundIs`), so two plays of it
+  // in one batch each keep their own number.
+  const playKey = `${trigger.controller}:${trigger.defId}:${trigger.abilityId}`;
+  const abilityPlays = (draft.turnCounters.abilityPlayed[playKey] ?? 0) + 1;
+  (draft.turnCounters.abilityPlayed as Record<string, number>)[playKey] = abilityPlays;
   const frame: ExecutorFrame = {
     source: trigger.sourceId,
     sourceType: "ability",
     controller: trigger.controller,
     ...(actor === undefined ? {} : { actor }),
-    bindings: { ...trigger.bindings },
+    bindings: { ...trigger.bindings, [ABILITY_PLAYS_BINDING]: abilityPlays },
     targets: {},
     modes: [],
     ...(trigger.paidAdditional === undefined

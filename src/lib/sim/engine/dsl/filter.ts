@@ -39,6 +39,7 @@ export const FILTER_ZONES = [
   "facedown",
   "mainDeck",
   "sideLegends",
+  "collection",
   "chain",
 ] as const;
 
@@ -104,6 +105,8 @@ export interface ObjectFilter {
   readonly namedCard?: boolean;
   /** A unit or card whose domains include this one ("a Calm unit"). */
   readonly domain?: Domain;
+  /** "Within your Domains": every domain of the card is in the controller's Legend identity (colorless fits). */
+  readonly withinDomains?: true;
   /** Whether the object Moved this turn (`unitMoved`, its `movesThisTurn`). */
   readonly movedThisTurn?: boolean;
   /** For battlefields only: the battlefield the source is at ("this battlefield"). */

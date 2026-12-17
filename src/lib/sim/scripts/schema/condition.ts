@@ -69,6 +69,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     }),
     z.strictObject({ kind: z.literal("source"), filter: objectFilterSchema }),
     z.strictObject({ kind: z.literal("showdown") }),
+    z.strictObject({ kind: z.literal("united"), whose: whoseSchema }),
     z.strictObject({ kind: z.literal("combat") }),
     z.strictObject({
       kind: z.literal("eventPlayerTurn"),

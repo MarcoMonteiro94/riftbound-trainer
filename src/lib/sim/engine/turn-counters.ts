@@ -43,6 +43,7 @@ interface MutableTurnCounters {
   damageDealtBySource: Record<string, number>;
   damageReceivedByUnit: Record<string, number>;
   events: Record<string, Record<Seat, number>>;
+  abilityPlayed: Record<string, number>;
 }
 
 const zeroCardPlays = (): TurnCardPlayCounts => ({
@@ -81,6 +82,7 @@ export function emptyTurnCounters(): TurnCounters {
     damageDealtBySource: {},
     damageReceivedByUnit: {},
     events: {},
+    abilityPlayed: {},
   };
 }
 

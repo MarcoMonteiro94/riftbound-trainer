@@ -16,6 +16,8 @@ export const MAX_MULLIGAN = 2;
 export const RUNE_DECK_SIZE = 12;
 /** Battlefields each player brings to a 1v1 Duel (487.4). */
 export const DUEL_BATTLEFIELDS_PER_PLAYER = 3;
+/** Most cards in a player's collection (cards outside the game). */
+export const MAX_COLLECTION_SIZE = 60;
 /** Points to win a 1v1 Duel (487.3). */
 export const DUEL_VICTORY_SCORE = 8;
 
@@ -31,6 +33,8 @@ export const deckConfigSchema = z.object({
   battlefields: z.array(defIdSchema).length(DUEL_BATTLEFIELDS_PER_PLAYER),
   /** Neeko's extra legends chosen at deck construction (up to three, different from the starting legend). */
   sideLegends: z.array(defIdSchema).max(3).optional(),
+  /** The player's collection (cards outside the game, read by Journey to the Freljord). */
+  collection: z.array(defIdSchema).max(MAX_COLLECTION_SIZE).optional(),
 });
 
 export const gameConfigSchema = z.object({

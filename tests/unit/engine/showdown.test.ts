@@ -159,6 +159,7 @@ describe("Starting a Non-Combat Showdown (323.7, 323.11, 344–345, 335.1)", () 
       kind: "nonCombat",
       focus: "p1",
       focusPasses: [],
+      united: [],
       combat: null,
     });
     expect(state.battlefields[0]!.contestedBy).toBe("p1");

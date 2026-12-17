@@ -147,6 +147,14 @@ const characteristics = {
           },
         ],
       },
+      {
+        // "When you score here, you may replace this with the battlefield it replaced."
+        id: "brushRestore",
+        kind: "triggered",
+        trigger: { event: "scored", player: "you", here: true },
+        optional: true,
+        effect: { kind: "restoreBattlefield" },
+      },
     ],
   },
   "Baron Pit": { type: "battlefield", tags: [] },

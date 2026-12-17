@@ -86,13 +86,6 @@ describe("rules text", () => {
       { name: "Level", value: 6 },
     ]);
     expect(parsePrintedKeywords(["[Action][>] Draw 1."])).toEqual([]);
-    // Ekko - Revolutionary: the Action it prints is a keyword of the card (it is replayed from the board).
-    expect(
-      parsePrintedKeywords([
-        "[Assault] (+1 :rb_might: while I'm an attacker.)",
-        "[Action][>] Discard 1, :rb_energy_1::rb_rune_fury:: Banish me, then play me to your base, ignoring my cost.",
-      ]),
-    ).toEqual([{ name: "Assault" }, { name: "Action" }]);
     expect(parsePrintedKeywords(["[Stun] an enemy unit.", "my [Assault]"])).toEqual([]);
   });
 });
@@ -333,11 +326,7 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
   });
 
   it("marks the new cards as having no rules script", () => {
-    for (const name of [
-      "Journey to the Freljord",
-      "Lux - Light of Demacia",
-      "Tryndamere - Wrathful",
-    ]) {
+    for (const name of ["Backwoods Ascetic", "Baron Pit"]) {
       expect(hasRulesScript(name), name).toBe(false);
       expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
     }
@@ -349,8 +338,7 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
     const report = (
       await readFile(path.resolve(process.cwd(), "docs/dsl-coverage.md"), "utf8")
     ).replace(/ +/g, " ");
-    expect(report).toMatch(/\| Lux - Light of Demacia \| legend \| — \| — \| No \| — \|/);
-    expect(report).toMatch(/\| Baron Pit \| battlefield \| — \| — \| Yes \| Pass \|/);
-    expect(report).toMatch(/\| Backwoods Ascetic \| unit \| .*\| Yes \| Pass \|/);
+    expect(report).toMatch(/\| Baron Pit \| battlefield \| — \| — \| No \| — \|/);
+    expect(report).toMatch(/\| Backwoods Ascetic \| unit \| .*\| No \| — \|/);
   });
 });

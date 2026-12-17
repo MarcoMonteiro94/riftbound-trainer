@@ -4,7 +4,11 @@
  * Chosen Champion to an empty Champion Zone (Hallowed Tomb).
  */
 
-import { addBattlefieldToken, replaceBattlefieldWithToken } from "../../battlefields";
+import {
+  addBattlefieldToken,
+  replaceBattlefieldWithToken,
+  restoreReplacedBattlefield,
+} from "../../battlefields";
 import { markCleanup } from "../../cleanup";
 import { addEffect } from "../../layers";
 import { winGame } from "../../points";
@@ -37,6 +41,13 @@ export interface ReplaceBattlefieldStep {
   readonly bind?: string;
 }
 
+/** Brush: replace a battlefield token with the battlefield it replaced (default: the event's battlefield or the source). */
+export interface RestoreBattlefieldStep {
+  readonly kind: "restoreBattlefield";
+  readonly target?: ObjectRef;
+  readonly bind?: string;
+}
+
 /** Neeko: borrow a legend from the side legends into the Legend Zone while the source is on the board. */
 export interface BorrowLegendStep {
   readonly kind: "borrowLegend";
@@ -57,6 +68,7 @@ declare module "../step" {
     addBattlefieldToken: AddBattlefieldTokenStep;
     replaceBattlefield: ReplaceBattlefieldStep;
     returnToChampionZone: ReturnToChampionZoneStep;
+    restoreBattlefield: RestoreBattlefieldStep;
     borrowLegend: BorrowLegendStep;
   }
 }
@@ -117,6 +129,26 @@ const returnToChampionZone: StepHandler<ReturnToChampionZoneStep> = {
   },
 };
 
+const restoreBattlefield: StepHandler<RestoreBattlefieldStep> = {
+  run: (draft, step, env) => {
+    const state = draft as GameState;
+    let targets: CardInstanceId[];
+    if (step.target === undefined) {
+      // The battlefield the effect is "here" at: the source itself when it is a battlefield.
+      targets = env.frame.source === null ? [] : [env.frame.source];
+    } else {
+      targets = referencedObjects(state, step.target, env);
+    }
+    const restored: CardInstanceId[] = [];
+    for (const id of targets) {
+      if (locateCard(draft as GameState, id)?.zone !== "battlefieldCard") continue;
+      const next = restoreReplacedBattlefield(draft, id);
+      if (next !== null) restored.push(next);
+    }
+    return { did: restored.length > 0, value: restored };
+  },
+};
+
 const borrowLegend: StepHandler<BorrowLegendStep> = {
   run: (draft, step, env) => {
     const state = draft as GameState;
@@ -148,6 +180,7 @@ const borrowLegend: StepHandler<BorrowLegendStep> = {
 
 export const GAME_STEP_HANDLERS: Readonly<Record<string, StepHandler>> = Object.freeze({
   borrowLegend: borrowLegend as StepHandler,
+  restoreBattlefield: restoreBattlefield as StepHandler,
   winTheGame: winTheGame as StepHandler,
   addBattlefieldToken: addBattlefield as StepHandler,
   replaceBattlefield: replaceBattlefield as StepHandler,

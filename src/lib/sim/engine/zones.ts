@@ -35,6 +35,7 @@ export const NON_BOARD_ZONES = [
   "banishment",
   "hand",
   "sideLegends",
+  "collection",
 ] as const;
 
 export type ZoneName = (typeof BOARD_ZONES)[number] | (typeof NON_BOARD_ZONES)[number];
@@ -56,7 +57,8 @@ export type PlayerCardZone =
   | "base"
   | "championZone"
   | "legendZone"
-  | "sideLegends";
+  | "sideLegends"
+  | "collection";
 
 /** A destination for `moveCard`. */
 export type ZoneRef =
@@ -104,6 +106,7 @@ const PLAYER_CARD_ZONES: readonly PlayerCardZone[] = [
   "championZone",
   "legendZone",
   "sideLegends",
+  "collection",
 ];
 
 /**
@@ -259,6 +262,7 @@ const OWNER_ONLY_ZONES: ReadonlySet<ZoneName> = new Set([
   "championZone",
   "legendZone",
   "sideLegends",
+  "collection",
 ]);
 
 export interface MoveOptions {
@@ -562,6 +566,11 @@ export function moveCard(
     case "sideLegends": {
       const player = draft.players[to.seat] as { sideLegends?: CardInstanceId[] };
       (player.sideLegends ??= []).push(movedId);
+      break;
+    }
+    case "collection": {
+      const player = draft.players[to.seat] as { collection?: CardInstanceId[] };
+      (player.collection ??= []).push(movedId);
       break;
     }
     default:
