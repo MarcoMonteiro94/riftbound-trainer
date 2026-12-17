@@ -278,6 +278,9 @@ test.describe("board decisions and setup overlays (#474)", () => {
     for (const viewport of VIEWPORTS) {
       const label = `${viewport.width}x${viewport.height}`;
       await page.setViewportSize(viewport);
+      // #600: the same seed resumes the saved match, so each viewport starts from a clean save.
+      await page.goto("/practice?seed=1&vs=hotseat");
+      await page.evaluate(() => localStorage.removeItem("riftbound.practice.activeMatch"));
       await page.goto("/practice?seed=1&vs=hotseat");
       const mulligan = page.getByTestId("mulligan");
       await expect(mulligan).toBeVisible();

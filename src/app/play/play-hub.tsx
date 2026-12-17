@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { MatchHistory } from "./match-history";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CardImage, DomainGlyph } from "@/components/cards";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
@@ -232,6 +233,8 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
           </section>
         )}
       </header>
+
+      <MatchHistory />
 
       <section
         className={styles.tutorial}

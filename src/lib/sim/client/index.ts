@@ -16,3 +16,4 @@ export * from "./decision";
 export * from "./bot-protocol";
 export * from "./bot-runner";
 export * from "./paced-runner";
+export * from "./match-store";

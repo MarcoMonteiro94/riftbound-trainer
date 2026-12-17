@@ -1,0 +1,143 @@
+/**
+ * Persistência local da prática (#600): a partida em andamento (config + log
+ * de intents, retomada pelo `resume` do controller) e os resultados das
+ * partidas terminadas. Só localStorage; qualquer falha (modo privado, cota,
+ * JSON ruim) degrada em silêncio, como `equipped-deck.ts`.
+ *
+ * TypeScript puro: o storage entra por argumento (o padrão é o do navegador).
+ */
+
+import { z } from "zod";
+
+export const ACTIVE_MATCH_KEY = "riftbound.practice.activeMatch";
+export const MATCH_RESULTS_KEY = "riftbound.practice.results";
+export const MATCH_STORE_CHANGE_EVENT = "riftbound-match-store-change";
+/** Quantos resultados ficam guardados; o hub mostra os mais recentes. */
+export const MAX_MATCH_RESULTS = 20;
+
+const seatSchema = z.enum(["p1", "p2"]);
+
+const activeMatchSchema = z.object({
+  v: z.literal(1),
+  /** The setup the log belongs to (seed, opponent, decks, first player; not the level). */
+  key: z.string(),
+  /** The `/practice` link that reopens this match. */
+  href: z.string(),
+  label: z.string(),
+  vs: z.enum(["bot", "hotseat"]),
+  level: z.string().optional(),
+  turn: z.number().int().nonnegative(),
+  intents: z.array(z.record(z.string(), z.unknown())),
+  applied: z.number().int().nonnegative(),
+  /** `hashState` of the state shown: a log that replays to another hash is discarded. */
+  hash: z.string(),
+});
+
+export type ActiveMatch = z.infer<typeof activeMatchSchema>;
+
+const matchResultSchema = z.object({
+  id: z.string(),
+  endedAt: z.string(),
+  label: z.string(),
+  opponent: z.string(),
+  vs: z.enum(["bot", "hotseat"]),
+  level: z.string().optional(),
+  seed: z.number(),
+  winner: seatSchema,
+  reason: z.string(),
+  turns: z.number().int().nonnegative(),
+  /** The link of the same setup (same seed and decks): "Rematch". */
+  href: z.string(),
+});
+
+export type MatchResult = z.infer<typeof matchResultSchema>;
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function notifyChange(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(new Event(MATCH_STORE_CHANGE_EVENT));
+  } catch {
+    // Sem DOM: só o storage importa.
+  }
+}
+
+function readJson(key: string, store: Storage | null): unknown {
+  try {
+    const raw = store?.getItem(key);
+    return raw ? (JSON.parse(raw) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(key: string, value: unknown, store: Storage | null): void {
+  try {
+    store?.setItem(key, JSON.stringify(value));
+  } catch {
+    // The match keeps running; only the memory across reloads is lost.
+  }
+  notifyChange();
+}
+
+function remove(key: string, store: Storage | null): void {
+  try {
+    store?.removeItem(key);
+  } catch {
+    // Nothing to do: see `writeJson`.
+  }
+  notifyChange();
+}
+
+export function readActiveMatch(store: Storage | null = browserStorage()): ActiveMatch | null {
+  const parsed = activeMatchSchema.safeParse(readJson(ACTIVE_MATCH_KEY, store));
+  return parsed.success ? parsed.data : null;
+}
+
+export function writeActiveMatch(
+  match: ActiveMatch,
+  store: Storage | null = browserStorage(),
+): void {
+  writeJson(ACTIVE_MATCH_KEY, match, store);
+}
+
+export function clearActiveMatch(store: Storage | null = browserStorage()): void {
+  remove(ACTIVE_MATCH_KEY, store);
+}
+
+/** The recorded results, newest first; entries that do not parse are dropped. */
+export function readMatchResults(store: Storage | null = browserStorage()): MatchResult[] {
+  const raw = readJson(MATCH_RESULTS_KEY, store);
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const parsed = matchResultSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+export function recordMatchResult(
+  result: MatchResult,
+  store: Storage | null = browserStorage(),
+): void {
+  const rest = readMatchResults(store).filter((item) => item.id !== result.id);
+  writeJson(MATCH_RESULTS_KEY, [result, ...rest].slice(0, MAX_MATCH_RESULTS), store);
+}
+
+export function deleteMatchResult(id: string, store: Storage | null = browserStorage()): void {
+  writeJson(
+    MATCH_RESULTS_KEY,
+    readMatchResults(store).filter((item) => item.id !== id),
+    store,
+  );
+}
+
+export function clearMatchResults(store: Storage | null = browserStorage()): void {
+  remove(MATCH_RESULTS_KEY, store);
+}

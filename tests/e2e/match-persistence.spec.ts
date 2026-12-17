@@ -1,0 +1,74 @@
+import { expect, test, type Page } from "@playwright/test";
+import { clickHeaderButton } from "./helpers";
+
+// #600: the match in progress survives a reload (and reopening a bare /practice
+// or "Continue match" in the hub), and a finished match becomes a local result
+// the hub lists with Rematch and a delete button.
+
+const table = (page: Page) => page.getByTestId("match-table");
+const header = (page: Page) => page.locator("header");
+
+async function seq(page: Page): Promise<number> {
+  return Number(await table(page).getAttribute("data-seq"));
+}
+
+/** Keeps the opening hand and starts the game if it is the human who goes first. */
+async function openGame(page: Page) {
+  await page.goto("/practice?seed=3&vs=bot&setup=auto");
+  await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  const start = page.getByRole("button", { name: "Start game" });
+  const turn = header(page).getByText(/^Turn \d/);
+  await expect(start.or(turn)).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await expect(turn).toBeVisible();
+}
+
+test("a reload resumes the match instead of going back to the mulligan", async ({ page }) => {
+  await openGame(page);
+  const before = await seq(page);
+  expect(before).toBeGreaterThan(0);
+
+  await page.reload();
+  await expect(table(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your mulligan" })).toHaveCount(0);
+  await expect(header(page).getByText(/^Turn \d/)).toBeVisible();
+  expect(await seq(page)).toBeGreaterThanOrEqual(before);
+});
+
+test("the hub continues the match, and a bare /practice reopens it", async ({ page }) => {
+  await openGame(page);
+  await page.goto("/play");
+  const cta = page.getByTestId("continue-cta");
+  await expect(cta).toBeVisible();
+  await cta.click();
+  await expect(page).toHaveURL(/\/practice\?seed=3/);
+  await expect(table(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your mulligan" })).toHaveCount(0);
+
+  await page.goto("/practice");
+  await expect(page).toHaveURL(/\/practice\?seed=3/);
+  await expect(page.getByRole("heading", { name: "Your mulligan" })).toHaveCount(0);
+});
+
+test("a finished match is listed in the hub with Rematch and can be deleted", async ({ page }) => {
+  await openGame(page);
+  await clickHeaderButton(page, "Concede");
+  await page.getByRole("button", { name: "Concede game" }).click();
+  await expect(page.getByTestId("game-result")).toBeVisible();
+
+  await page.goto("/play");
+  await expect(page.getByTestId("continue-cta")).toHaveCount(0);
+  const rows = page.getByTestId("recent-match");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Lost");
+  await expect(rows.first()).toContainText("Conceded");
+
+  await rows.first().getByRole("link", { name: "Rematch" }).click();
+  await expect(page).toHaveURL(/\/practice\?seed=3/);
+  await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
+
+  await page.goto("/play");
+  await page.getByRole("button", { name: /^Delete match/ }).click();
+  await expect(page.getByTestId("recent-matches")).toHaveCount(0);
+});

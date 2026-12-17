@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { BotLevel } from "@/lib/sim/ai";
 import { deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
-import { DEFAULT_PRACTICE_DECKS, type SavedPracticeDeck } from "@/lib/sim/client";
+import { DEFAULT_PRACTICE_DECKS, readActiveMatch, type SavedPracticeDeck } from "@/lib/sim/client";
 import { isLocalDeckId, useLocalDecks } from "@/app/decks/local-deck";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { writeEquippedDeck } from "@/app/play/equipped-deck";
 import { PracticeSkeleton } from "@/components/states/Skeletons";
 import { DEFAULT_HOT_SEAT_PREFS, type HotSeatPrefs } from "./practice-controls";
+import { practiceMatchKey } from "./practice-persistence";
 import { PracticeSession } from "./practice-session";
 import {
   BOT_LEVEL_CHANGE_EVENT,
@@ -125,10 +126,7 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
   };
   // One match per setup: a new seed or scenario remounts the table with a new
   // controller; anything else (a hash change, a re-render, a new level) keeps the match.
-  const key =
-    setup.kind === "seed"
-      ? `seed:${setup.seed}:${opponentOf(setup)}:${(setup.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(setup.decks ?? DEFAULT_PRACTICE_DECKS).p2}:${setup.first ?? ""}`
-      : `scenario:${setup.id}:${opponentOf(setup)}`;
+  const key = practiceMatchKey(setup);
   return (
     <PracticeTable
       key={key}
@@ -208,6 +206,12 @@ function PracticeTable({
 function PickSeed({ query }: { query: string }) {
   const router = useRouter();
   useEffect(() => {
+    // A bare `/practice` reopens the match in progress (#600); any query asks for a new one.
+    const active = query === "" ? readActiveMatch() : null;
+    if (active) {
+      router.replace(active.href);
+      return;
+    }
     const params = new URLSearchParams({ seed: String(randomSeed()) });
     for (const [key, value] of new URLSearchParams(query)) {
       if (key !== "seed") params.append(key, value);
