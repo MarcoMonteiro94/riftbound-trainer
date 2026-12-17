@@ -16,6 +16,8 @@ export interface TipContext {
   readonly scored: boolean;
   readonly finished: boolean;
   readonly firstPlayer: Seat;
+  /** Número do turno (1 = primeiro turno do First Player). */
+  readonly turnNumber: number;
 }
 
 export interface TipCopy {
@@ -33,6 +35,7 @@ export function tipContext(
     scored: state.players.p1.points > 0 || state.players.p2.points > 0,
     finished: state.status.kind === "finished",
     firstPlayer: state.turn.firstPlayer,
+    turnNumber: state.turn.number,
   };
 }
 
@@ -48,7 +51,8 @@ export function activeTip(ctx: TipContext, seen: ReadonlySet<TipId>): TipId | nu
   if (ctx.phase === "ready") return seen.has("ready") ? null : "ready";
   if ((ctx.chain || ctx.showdown) && !seen.has("firstChain")) return "firstChain";
   if (ctx.scored && !seen.has("firstScoring")) return "firstScoring";
-  if (ctx.phase === "main" && !seen.has("firstMain")) return "firstMain";
+  // "Your first turn" só vale nos dois primeiros turnos (um por jogador).
+  if (ctx.phase === "main" && ctx.turnNumber <= 2 && !seen.has("firstMain")) return "firstMain";
   return null;
 }
 

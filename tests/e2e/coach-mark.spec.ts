@@ -91,7 +91,10 @@ test("a tip never covers a control and the board never scrolls, in every viewpor
       await page.goto(`/practice?scenario=${scenario}`);
       await expect(page.getByTestId("match-table")).toBeVisible();
       // Let the coach mark settle after the board's own layout passes.
-      await expect(coach(page)).not.toHaveAttribute("data-state", "measuring");
+      // #696: large-hand is turn 13, past the first-turn tip, so no coach mark exists there.
+      if (scenario !== "large-hand") {
+        await expect(coach(page)).not.toHaveAttribute("data-state", "measuring");
+      }
       await page.waitForTimeout(150);
       const where = `${scenario} at ${viewport.width}x${viewport.height}`;
       // The tip re-places while the hand eases in, so check the settled board.
