@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { MatchHistory } from "./match-history";
+import { GuidedTutorialBlock } from "./guided-tutorial-block";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { DeckCover, DomainGlyphs, domainList } from "@/app/decks/deck-art";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
@@ -197,6 +198,8 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
       </header>
 
       <MatchHistory />
+
+      <GuidedTutorialBlock />
 
       <section
         className={styles.tutorial}

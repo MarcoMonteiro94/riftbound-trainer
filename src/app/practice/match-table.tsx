@@ -174,6 +174,12 @@ export interface MatchTableProps {
   readonly onPrefsChange?: (prefs: HotSeatPrefs) => void;
   /** Undo/redo buttons and shortcuts; false outside practice mode (F7 online). Default true. */
   readonly undoEnabled?: boolean;
+  /**
+   * The guided tutorial (#688): its coach replaces the first-match tips and
+   * stays on screen at every size. Leaving keeps the tutorial's progress, so it
+   * asks nothing, and there is no concede.
+   */
+  readonly coach?: React.ReactNode;
 }
 
 /**
@@ -212,6 +218,7 @@ export function MatchTable({
   prefs: controlledPrefs,
   onPrefsChange,
   undoEnabled = true,
+  coach,
 }: MatchTableProps) {
   const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
   const prefs = controlledPrefs ?? localPrefs;
@@ -249,6 +256,8 @@ export function MatchTable({
   // ask inline before remounting or leaving (#273).
   const live = view.status.kind !== "finished";
   const playing = live && view.status.kind === "playing";
+  // The tutorial saves every step: leaving it loses nothing, so it is not guarded.
+  const guarded = live && coach === undefined;
   type PendingLeave =
     | { readonly kind: "action"; readonly confirmLabel: string; readonly run: () => void }
     | { readonly kind: "link"; readonly confirmLabel: string; readonly href: string }
@@ -271,11 +280,11 @@ export function MatchTable({
     }
   }, [leave]);
   const guard = (run: () => void) => {
-    if (live) ask({ kind: "action", confirmLabel: "Abandon match", run });
+    if (guarded) ask({ kind: "action", confirmLabel: "Abandon match", run });
     else run();
   };
   const leaveGuard = useLeaveGuard({
-    active: live,
+    active: guarded,
     fallbackHref: "/play",
     onAttempt: () => ask({ kind: "back", confirmLabel: "Leave match" }),
   });
@@ -297,7 +306,7 @@ export function MatchTable({
   const guardedRestart = onRestart ? () => guard(onRestart) : undefined;
   const guardedNewGame = onNewGame ? () => guard(onNewGame) : undefined;
   const protectPlayLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!live) return;
+    if (!guarded) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
@@ -327,7 +336,7 @@ export function MatchTable({
 
   const seenTips = useSeenTips();
   const tips = tipContext(view);
-  const tip = activeTip(tips, seenTips);
+  const tip = coach === undefined ? activeTip(tips, seenTips) : null;
   // #532: on desktop the tip floats over the bottom of the rail; the rail
   // reserves its height so a decision's Confirm is never under it.
   const [tipHeight, setTipHeight] = useState(0);
@@ -429,8 +438,9 @@ export function MatchTable({
             onToggleLog={() => setLogOpen((open) => !open)}
             onPlayLinkClick={protectPlayLink}
             onOpenHelp={openHelp}
+            concede={coach === undefined}
           />
-          {leave && live && (
+          {leave && guarded && (
             <AbandonConfirmation
               confirmLabel={leave.confirmLabel}
               onKeepPlaying={() => setLeave(null)}
@@ -448,6 +458,7 @@ export function MatchTable({
               />
             </div>
           ) : null}
+          {coach !== undefined ? <div className={styles.coachOverlay}>{coach}</div> : null}
           <PickProvider seat={seat}>
             <div className={styles.body}>
               {/* #502: the final board stays; the engine offers no intent once the
@@ -844,6 +855,7 @@ function MatchHeader({
   onToggleLog,
   onPlayLinkClick,
   onOpenHelp,
+  concede,
 }: {
   sourceLabel: string;
   sourceKind: "deck" | "scenario";
@@ -868,6 +880,8 @@ function MatchHeader({
   onToggleLog: () => void;
   onPlayLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onOpenHelp: () => void;
+  /** The Concede control; off in the tutorial (#688). */
+  concede: boolean;
 }) {
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const newlyScored = (who: Seat) => scoreFeedback?.seat === who;
@@ -1000,9 +1014,11 @@ function MatchHeader({
           {setupButton}
         </div>
         {/* Keyed by seat: a confirmation never carries over to the other player. */}
-        <div className={styles.concedeArea}>
-          <ConcedeControl key={seat} seat={seat} />
-        </div>
+        {concede ? (
+          <div className={styles.concedeArea}>
+            <ConcedeControl key={seat} seat={seat} />
+          </div>
+        ) : null}
       </div>
     </header>
   );
