@@ -60,6 +60,7 @@ const GAME_EVENT_KINDS = [
   "stunned",
   "becameEmpowered",
   "mightChanged",
+  "mightGiven",
   "becameMighty",
   "countersChanged",
   "xpChanged",

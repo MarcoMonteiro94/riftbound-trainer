@@ -120,18 +120,20 @@ export function TurnLog({
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const active = hover ?? pinned;
 
-  const labelOf = (seat: Seat) =>
-    bot !== null
-      ? seat === bot
-        ? "Bot"
-        : seat === viewer
-          ? "You"
-          : seat === "p1"
-            ? "Player 1"
-            : "Player 2"
-      : seat === "p1"
-        ? "Player 1"
-        : "Player 2";
+  const labelOf = (seat: Seat | null) =>
+    seat === null
+      ? "Game"
+      : bot !== null
+        ? seat === bot
+          ? "Bot"
+          : seat === viewer
+            ? "You"
+            : seat === "p1"
+              ? "Player 1"
+              : "Player 2"
+        : seat === "p1"
+          ? "Player 1"
+          : "Player 2";
 
   useEffect(() => {
     onHighlight?.(active);
@@ -225,7 +227,7 @@ export function TurnLog({
             <ol className={styles.log} aria-label={`${section.title} entries`}>
               {section.chunks.map((chunk) => (
                 <ActionItem
-                  key={`${chunk.action.index}-${chunk.lines[0]?.turn}`}
+                  key={`${chunk.action.index}-${chunk.lines[0]?.turn}-${chunk.seat ?? "game"}-${section.chunks.indexOf(chunk)}`}
                   chunk={chunk}
                   labelOf={labelOf}
                   last={chunk.action === lastBot && isLastChunk(sections, chunk)}
@@ -269,7 +271,7 @@ function ActionItem({
   onPin,
 }: {
   chunk: TurnChunk;
-  labelOf: (seat: Seat) => string;
+  labelOf: (seat: Seat | null) => string;
   last: boolean;
   current: boolean;
   active: LogCardRef | null;
@@ -280,11 +282,11 @@ function ActionItem({
   return (
     <li
       className={styles.action}
-      data-seat={chunk.action.seat}
+      data-seat={chunk.seat ?? "game"}
       data-last-bot-action={last ? "true" : undefined}
       aria-current={current ? "step" : undefined}
     >
-      <span className={styles.who}>{labelOf(chunk.action.seat)}</span>
+      <span className={styles.who}>{labelOf(chunk.seat)}</span>
       <span className={styles.lines}>
         {chunk.lines.map((line, i) => (
           <span key={i} className={styles.line} data-kind={line.kind}>

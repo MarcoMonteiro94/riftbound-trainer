@@ -855,6 +855,14 @@ const giveMight: StepHandler<GiveMightStep> = {
           },
           env.ctx.rules.effectProviders,
         );
+        env.ctx.events.push({
+          kind: "mightGiven",
+          seat: env.frame.actor ?? env.frame.controller,
+          source: sourceId,
+          unit: target,
+          amount,
+          duration,
+        });
       }
       return done(units);
     }

@@ -9,6 +9,27 @@ const action = (page: Page) => page.getByTestId("chain-action");
 const header = (page: Page) => page.locator("header");
 const botLines = (page: Page) => page.locator('[data-testid="turn-log"] [data-seat="p2"]');
 
+/**
+ * The log folds the earlier turns away; the bot's lines are in the turn it played,
+ * so open them before counting (#615: the next turn's draw is no longer the bot's).
+ */
+async function botLineCount(page: Page): Promise<number> {
+  // On a phone the full log is a sheet: open it to read, then close it.
+  const sheet = page.getByRole("button", { name: "Close log" });
+  const openSheet = page.getByRole("button", { name: "Board log" });
+  const opened =
+    (await openSheet.isVisible()) && !(await page.getByTestId("log-section").isVisible());
+  if (opened) await openSheet.tap();
+  const more = page.getByRole("button", { name: /earlier turns$/ });
+  if ((await more.count()) > 0 && (await more.getAttribute("aria-expanded")) !== "true") {
+    await more.click();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+  }
+  const count = await botLines(page).count();
+  if (opened) await sheet.click();
+  return count;
+}
+
 /** Keeps the opening hand and starts the game if it is the human who goes first. */
 async function openGame(page: Page) {
   await page.goto("/practice?seed=1&vs=bot");
@@ -98,7 +119,7 @@ test("the bot's actions are in the log under its seat label, the last one highli
     await expect(page.getByTestId("turn-log")).toBeVisible();
   }
   const lines = botLines(page);
-  expect(await lines.count()).toBeGreaterThan(0);
+  expect(await botLineCount(page)).toBeGreaterThan(0);
   await expect(lines.first()).toContainText("Bot");
   await expect(page.locator('[data-last-bot-action="true"]')).toHaveCount(1);
   await expect(page.getByTestId("bot-status")).toContainText("Bot's last action");
@@ -113,7 +134,7 @@ test("undo after the bot's turn goes back to before the human's last move", asyn
   const first = await firstTurn(page);
   await action(page).click();
   const before = await waitForMyTurn(page, await snapshot(page));
-  expect(await botLines(page).count()).toBeGreaterThan(first.botLines);
+  expect(await botLineCount(page)).toBeGreaterThan(first.botLines);
   await clickHeaderButton(page, "Undo");
   await expect(table(page)).toHaveAttribute("data-seq", before.seq);
   await expect(botLines(page)).toHaveCount(before.botLines);

@@ -1607,6 +1607,18 @@ export type GameEvent =
       readonly to: number;
     }
   /**
+   * `seat`'s effect from `source` gave `unit` `amount` Might for `duration`
+   * (a `giveMight` step, #616); the line the log explains the effect with.
+   */
+  | {
+      readonly kind: "mightGiven";
+      readonly seat: Seat;
+      readonly source: CardInstanceId;
+      readonly unit: CardInstanceId;
+      readonly amount: number;
+      readonly duration: string;
+    }
+  /**
    * 708, 710: a unit's effective Might went from below 5 to 5 or more
    * (`from` < 5 <= `to`). Synthesized by the engine like `mightChanged`.
    */

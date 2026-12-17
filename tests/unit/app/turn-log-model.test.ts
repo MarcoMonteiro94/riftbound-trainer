@@ -66,6 +66,58 @@ describe("groupActionsByTurn", () => {
   });
 });
 
+describe("chunk label is the real actor of each line (#615)", () => {
+  const seatsOf = (actions: LoggedAction[]) =>
+    groupActionsByTurn(actions).flatMap((s) =>
+      s.chunks.map((c) => [c.seat, c.lines.map((l) => l.text)] as const),
+    );
+
+  it("a turn-start draw of the other seat is not labelled with the intent's actor", () => {
+    // p1 ends the turn (the intent's actor); the next turn opens for p2, who draws.
+    const end = action(
+      0,
+      [
+        line(1, "phaseStarted", "You ended the turn"),
+        line(2, "turnStarted", "Turn 2 · Opponent", { seat: "p2" }),
+        line(2, "cardsDrawn", "Opponent drew 1 card", { seat: "p2" }),
+      ],
+      "p1",
+    );
+    expect(seatsOf([end])).toEqual([
+      ["p1", ["You ended the turn"]],
+      ["p2", ["Opponent drew 1 card"]],
+    ]);
+  });
+
+  it("opponent turn, combat and a trigger each keep their own seat", () => {
+    const attack = action(
+      1,
+      [
+        line(2, "cardPlayed", "Opponent played X", { seat: "p2" }),
+        line(2, "combatStarted", "Combat at A", { seat: "p2" }),
+        line(2, "targeted", "You triggered Y", { seat: "p1" }),
+        line(2, "cardPlayed", "Y dealt 2 damage", { seat: "p1" }),
+      ],
+      "p2",
+    );
+    expect(seatsOf([attack])).toEqual([
+      ["p2", ["Opponent played X", "Combat at A"]],
+      ["p1", ["You triggered Y", "Y dealt 2 damage"]],
+    ]);
+  });
+
+  it("a line with no actor gets the Game label", () => {
+    const ready = action(1, [line(2, "runeActivated", "Cards readied", { seat: null })], "p2");
+    const [chunk] = groupActionsByTurn([ready])[0]!.chunks;
+    expect(chunk!.seat).toBeNull();
+    expect(
+      copyLogText(groupActionsByTurn([ready]), (seat) =>
+        seat === null ? "Game" : seat === "p1" ? "You" : "Bot",
+      ),
+    ).toContain("Game: Cards readied");
+  });
+});
+
 describe("splitLine", () => {
   it("cuts the card names out of the text", () => {
     const parts = splitLine(
@@ -91,7 +143,8 @@ describe("splitLine", () => {
 });
 
 describe("copyLogText", () => {
-  const labelOf = (seat: "p1" | "p2") => (seat === "p1" ? "You" : "Bot");
+  const labelOf = (seat: "p1" | "p2" | null) =>
+    seat === null ? "Game" : seat === "p1" ? "You" : "Bot";
   it("writes turn headers and seat labels as readable English", () => {
     const sections: TurnSection[] = [
       {
@@ -100,6 +153,7 @@ describe("copyLogText", () => {
         chunks: [
           {
             action: action(0, [line(1, "cardPlayed", "You played X")], "p1"),
+            seat: "p1",
             lines: [line(1, "cardPlayed", "You played X")],
           },
         ],
@@ -110,6 +164,7 @@ describe("copyLogText", () => {
         chunks: [
           {
             action: action(1, [line(2, "cardsDrawn", "Opponent drew 1 card")], "p2"),
+            seat: "p2",
             lines: [line(2, "cardsDrawn", "Opponent drew 1 card", { seat: "p2" })],
           },
         ],
