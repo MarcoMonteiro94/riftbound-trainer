@@ -178,6 +178,7 @@ function chooseCostDiscards(
       options,
       min: discard.count,
       max: discard.count,
+      action: "discard",
     });
     if (chosen !== undefined) item.payload = { ...item.payload, costDiscards: chosen };
   };
@@ -216,6 +217,7 @@ function chooseCostRecycles(
       options,
       min: recycle.count,
       max: recycle.count,
+      action: "recycle",
     });
     if (chosen !== undefined) item.payload = { ...item.payload, costRecycled: chosen };
   };
@@ -248,6 +250,7 @@ function chooseCostObjects(
         kind: "chooseObjects",
         options,
         ...range,
+        action: part.kind,
       });
       if (chosen === undefined) return;
       if (item.frame === undefined) {

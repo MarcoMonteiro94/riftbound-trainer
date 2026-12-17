@@ -1846,7 +1846,7 @@ function chooseTriggerDiscard(
     askDecision(
       draft,
       actor,
-      { kind: "chooseObjects", options, min: count, max: count },
+      { kind: "chooseObjects", options, min: count, max: count, action: "discard" },
       TRIGGER_COST_DISCARD_CONTINUATION,
       { item: item.id },
       ctx,
@@ -1947,7 +1947,7 @@ function resumeCost(
       askDecision(
         draft,
         actor,
-        { kind: "chooseObjects", options, min: count, max: count },
+        { kind: "chooseObjects", options, min: count, max: count, action: "spendBuff" },
         TRIGGER_COST_BUFF_CONTINUATION,
         { item: item.id },
         ctx,

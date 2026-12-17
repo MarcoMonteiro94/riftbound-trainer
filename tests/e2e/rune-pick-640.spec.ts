@@ -49,7 +49,7 @@ test("Annie with 6 exhausted runes: every rune is clickable on the table, the li
     await expect(page.locator(TABLE)).toBeVisible();
     const counter = decision(page).getByTestId("objects-counter");
     await expect(counter, at).toHaveText("0 of up to 2 chosen");
-    await expect(decision(page), at).toContainText("Choose up to 2 runes.");
+    await expect(decision(page), at).toContainText("Annie - Dark Child: ready up to 2 runes");
 
     const picks = page.locator(TABLE).getByRole("button", { name: /^Choose .*Rune/ });
     await expect(picks, at).toHaveCount(6);

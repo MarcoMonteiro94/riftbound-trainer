@@ -358,14 +358,14 @@ const doneMoved = (draft: Draft<GameState>, cards: readonly CardInstanceId[]): S
  */
 function selectThen(
   draft: Draft<GameState>,
-  step: { readonly target: ObjectRef; readonly amount?: Amount },
+  step: { readonly kind: string; readonly target: ObjectRef; readonly amount?: Amount },
   env: StepEnv,
   act: (cards: CardInstanceId[]) => StepOutcome,
 ): StepOutcome {
   const options = selected(draft as GameState, step.target, env);
   if (step.amount === undefined) return act(options);
   const { min, max } = chooseRange(draft as GameState, step.amount, env.evalCtx, options.length);
-  return { ask: { kind: "chooseObjects", options, min, max } };
+  return { ask: { kind: "chooseObjects", options, min, max, action: step.kind } };
 }
 
 /* ---------------------------------------------------------------- */
@@ -462,7 +462,7 @@ const discard: StepHandler<DiscardStep> = {
       return discardCards(draft, seat, picked, true, env);
     }
     // 423.1.a: the player who discards chooses.
-    return { ask: { kind: "chooseObjects", options, min, max }, seat };
+    return { ask: { kind: "chooseObjects", options, min, max, action: "discard" }, seat };
   },
   resume: (draft, step, answer, env) =>
     discardCards(draft, seatOf(draft as GameState, env, step.who), ids(answer), false, env),
@@ -781,7 +781,13 @@ const predict: StepHandler<PredictStep> = {
     if (cards.length === 0) return done([]);
     // 437.1.a: which to recycle (any number of them).
     return {
-      ask: { kind: "chooseObjects", options: cards, min: 0, max: cards.length },
+      ask: {
+        kind: "chooseObjects",
+        options: cards,
+        min: 0,
+        max: cards.length,
+        action: "recycle",
+      },
       memo: { stage: "recycle", top: cards },
     };
   },
@@ -1027,7 +1033,7 @@ function putOnDeckAdvance(
     const { min, max } = chooseRange(state, amount, env.evalCtx, candidates.length);
     if (candidates.length === 0 || max === 0) return { did: false, value: [] };
     return {
-      ask: { kind: "chooseObjects", options: candidates, min, max },
+      ask: { kind: "chooseObjects", options: candidates, min, max, action: "putOnDeck" },
       seat: chooser,
       memo: { stage: "select" } as unknown as DecisionValue,
     };

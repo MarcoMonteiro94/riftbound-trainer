@@ -56,7 +56,7 @@ describe.each([false, true])("rune choice grouped by type (pick provider: %s)", 
     for (const row of rows) {
       expect(row.querySelector("[data-group-count]")?.textContent).toBe("0 of 3");
     }
-    expect(container.textContent).toContain("Choose up to 2 runes.");
+    expect(container.textContent).toContain("Annie - Dark Child: ready up to 2 runes");
     expect(container.textContent).not.toMatch(/Rune #\d/);
     expect(confirm()).toBeDefined();
   });

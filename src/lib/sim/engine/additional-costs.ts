@@ -405,6 +405,7 @@ export function chooseAdditionalCosts(def: CardDefinition, baseCost: Cost): Choo
           options,
           min,
           max,
+          action: part.kind,
         });
         if (chosen === undefined) return "waiting";
         const picked = (chosen as string[]).map(cardInstanceId);

@@ -34,7 +34,7 @@ test("Falling Star: first target on play, second after the first deal, same unit
   await action.click();
 
   // Resolving deals 3 to the first target, then asks for the second.
-  await expect(decision(page)).toContainText("Choose 1 object.");
+  await expect(decision(page)).toContainText("Falling Star: choose 1 unit");
   await expect(page.locator(`[data-card-id="${targetId}"]`)).toHaveAttribute("data-damage", "3");
   await expect(page.locator(`[data-pick-id="${targetId}"]`)).toBeVisible();
   await page.locator(`[data-pick-id="${targetId}"]`).click();

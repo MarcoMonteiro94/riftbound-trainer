@@ -193,7 +193,7 @@ describe("DecisionHost", () => {
     const c = render(createScenarioController("decision-choose-objects"));
     const options = c.getState().pendingDecision!.options as string[];
     expect(options).toHaveLength(4);
-    expect(container.textContent).toContain("Choose up to 2 objects.");
+    expect(container.textContent).toContain("a-exhaust-two: exhaust up to 2 units");
     const counter = () => container.querySelector('[data-testid="objects-counter"]')!.textContent;
     const confirm = () => button("Confirm")!;
     const items = () => [...container.querySelectorAll<HTMLButtonElement>("ul button")];

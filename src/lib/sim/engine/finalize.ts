@@ -717,10 +717,14 @@ export function finalizeOrAsk(
         }
       }
       const asked: GameEvent[] = [];
+      // #639: an object choice names the card being played, which is not on the Chain yet.
+      const source = request.item.sourceId;
       askDecision(
         draft,
         awaiting.seat,
-        awaiting.request,
+        awaiting.request.kind === "chooseObjects" && source !== undefined
+          ? { ...awaiting.request, source }
+          : awaiting.request,
         ask.continuation,
         ask.saved(awaiting.key),
         { defs: env.defs, rules: env.rules, events: asked },

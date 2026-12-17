@@ -725,6 +725,20 @@ export type DecisionRequest =
       readonly distinctNames?: true;
       /** The chosen objects' Might must add up to at most `max` ("total Might 4 or less"). */
       readonly totalMight?: { readonly max: number; readonly mights: readonly number[] };
+      /**
+       * #639: what is done to the chosen objects, for the prompt to name the
+       * verb: the kind of the step that acts on them ("discard", "ready",
+       * "recycle"…) or of the cost part ("kill", "exhaust"…). Public.
+       */
+      readonly action?: string;
+      /** #639: the objects are targets (355.7) chosen as the spell or ability is played. */
+      readonly target?: true;
+      /**
+       * #639: the card being played (or whose ability is activated) that asks,
+       * while it is not on the Chain yet. Only the deciding seat sees it
+       * (`projectState`): a card played from hand is still hidden there.
+       */
+      readonly source?: CardInstanceId;
     }
   | {
       readonly kind: "chooseMode";
@@ -790,6 +804,9 @@ function optionsAndParams(request: DecisionRequest): {
         params: {
           min: request.min,
           max: request.max,
+          ...(request.action === undefined ? {} : { action: request.action }),
+          ...(request.target ? { target: true } : {}),
+          ...(request.source === undefined ? {} : { source: request.source }),
           ...(request.distinctNames ? { distinctNames: true } : {}),
           ...(request.totalMight
             ? {
