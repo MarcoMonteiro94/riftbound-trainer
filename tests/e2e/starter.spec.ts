@@ -46,7 +46,7 @@ async function longPress(page: Page, selector: string) {
 }
 
 test("/practice?seed=1 deals the Annie and Garen starters in the hands", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&setup=auto");
   await expect(table(page)).toBeVisible();
   const annie = deckNames("annie");
   const garen = deckNames("garen");
@@ -65,7 +65,7 @@ test("/practice?seed=1 deals the Annie and Garen starters in the hands", async (
   await page.getByRole("button", { name: "Keep hand" }).click();
   await controls.getByRole("button", { name: "Hot-seat" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
-  await expect(page).toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
+  await expect(page).toHaveURL(/\/practice\?seed=1&setup=auto&vs=hotseat$/);
   await openSetup(page);
   while (await page.getByRole("button", { name: "Keep hand" }).isVisible()) {
     await page.getByRole("button", { name: "Keep hand" }).click();
@@ -83,7 +83,7 @@ test("a starter card shows its rules text with symbols, never raw :rb_ codes", a
   isMobile,
 }) => {
   // Seed 6: p1's opening hand has Gust ("3 :rb_might:") and Pouty Poro (":rb_rune_rainbow:").
-  await page.goto("/practice?seed=6");
+  await page.goto("/practice?seed=6&setup=auto");
   await expect(table(page)).toBeVisible();
   const gust = page.locator('button[aria-label^="Gust"] [role="img"]').first();
   await expect(gust).toBeVisible();

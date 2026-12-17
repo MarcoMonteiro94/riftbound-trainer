@@ -13,7 +13,7 @@ test("the home links to /practice", async ({ page }) => {
 });
 
 test("/practice?seed=1 shows every area without horizontal scroll", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&setup=auto");
   await expect(table(page)).toBeVisible();
   for (const area of AREAS) {
     await expect(page.locator(`[data-area="${area}"]`)).toBeVisible();

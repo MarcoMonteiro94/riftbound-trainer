@@ -21,7 +21,7 @@ afterEach(() => {
   container.remove();
 });
 function mount(seed = 1) {
-  const controller = createPracticeController({ kind: "seed", seed });
+  const controller = createPracticeController({ kind: "seed", seed, setup: "auto" });
   act(() =>
     root.render(
       <MatchProvider controller={controller}>
@@ -195,4 +195,29 @@ describe("endReason", () => {
     expect(endReason(view, [entry(gained("p2"), ended)])).toBe("Victory Score reached");
     expect(endReason(view, [])).toBe("Victory Score reached");
   });
+});
+
+it("walks the interactive setup: battlefield pick, coin toss, turn order, mulligan (#606)", () => {
+  // Seed 3: Player 1 (the human) wins the toss. The bot is not attached here, so
+  // Player 2's pick is made by hand through the controller.
+  const controller = createPracticeController({ kind: "seed", seed: 3, setup: "interactive" });
+  act(() =>
+    root.render(
+      <MatchProvider controller={controller}>
+        <MatchLifecycle botSeat="p2" />
+      </MatchProvider>,
+    ),
+  );
+  expect(container.querySelector('[data-testid="battlefield-pick"]')).not.toBeNull();
+  expect(container.querySelectorAll("[data-battlefield-index]")).toHaveLength(3);
+  click(container.querySelector("[data-battlefield-index='1']")!.textContent!);
+  expect(container.querySelector('[data-testid="setup-waiting"]')).not.toBeNull();
+  act(() => {
+    controller.dispatch({ type: "chooseBattlefield", seat: "p2", index: 0 });
+  });
+  expect(container.textContent).toContain("You won the coin toss");
+  click("Go second");
+  expect(controller.getState().turn.firstPlayer).toBe("p2");
+  expect(container.querySelector('[data-testid="mulligan"]')).toBeNull();
+  expect(container.textContent).toContain("Opponent's mulligan");
 });

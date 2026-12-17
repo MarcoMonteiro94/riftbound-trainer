@@ -13,7 +13,7 @@ const botStatus = (page: Page) => page.getByTestId("bot-status");
 const speedToggle = (page: Page) => page.getByTestId("bot-speed-toggle");
 
 async function openGame(page: Page) {
-  await page.goto("/practice?seed=1&vs=bot");
+  await page.goto("/practice?seed=1&vs=bot&setup=auto");
   await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
   await page.getByRole("button", { name: "Keep hand" }).click();
   const start = page.getByRole("button", { name: "Start game" });

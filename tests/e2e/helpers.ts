@@ -74,3 +74,23 @@ export async function expectChainEmpty(page: Page): Promise<void> {
   if (phone) await expect(chainRegion(page)).toBeHidden();
   else await expect(chainRegion(page)).toContainText("Nothing on the chain.");
 }
+
+/** A click before hydration is lost: retry until the pick prompt gives way. */
+export async function pickBattlefield(page: Page, index: number): Promise<void> {
+  const pick = page.getByTestId("battlefield-pick");
+  // Past the pick: the waiting note, or already the next step (a fast bot).
+  const next = page.getByTestId("setup-waiting").or(page.getByTestId("turn-order-pick"));
+  await expect(async () => {
+    if ((await pick.count()) > 0)
+      await pick.getByRole("button").nth(index).click({ timeout: 1_000 });
+    await expect(next.or(page.getByTestId("turn-order-waiting"))).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+}
+
+/** The interactive setup (#606), whoever wins the toss: pick the first battlefield, go first. */
+export async function passSetup(page: Page): Promise<void> {
+  await pickBattlefield(page, 0);
+  const toss = page.getByTestId("turn-order-pick");
+  await expect(toss.or(page.getByTestId("mulligan"))).toBeVisible({ timeout: 10_000 });
+  if ((await toss.count()) > 0) await toss.getByRole("button", { name: "Go first" }).click();
+}

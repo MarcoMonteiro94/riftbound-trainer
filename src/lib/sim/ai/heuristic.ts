@@ -404,6 +404,12 @@ export function createHeuristicBot(
               const def = definition(input, id);
               return total + (def?.type === "unit" && def.energyCost <= 2 ? -1 : 1);
             }, 0);
+          case "chooseBattlefield":
+            // Todas as opções valem o mesmo: o desempate sorteia pelo rng do bot.
+            return 0;
+          case "chooseTurnOrder":
+            // Conservador: quem ganha o sorteio abre a partida.
+            return intent.order === "first" ? 1 : 0;
           case "hide": {
             // #605: hide a card only when playing it from the Facedown Zone will pay off
             // (a unit, or a spell with an effect the bot values). Playing it in the open

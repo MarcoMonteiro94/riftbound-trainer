@@ -617,7 +617,27 @@ export type GamePhase = (typeof GAME_PHASES)[number];
  * Where the match is. Setup ends in `mulligan` (117) and then `ready`, waiting
  * for `startGame`; after that the match is always in one of the turn's phases.
  */
-export type TurnPhase = "mulligan" | "ready" | GamePhase;
+export type TurnPhase = "battlefield" | "turnOrder" | "mulligan" | "ready" | GamePhase;
+
+/**
+ * Interactive setup (#606), present only in a match created with
+ * `setup: "interactive"`: each player secretly picks one of their three
+ * battlefields (487.4), a fair coin toss picks who chooses the turn order (115)
+ * and the winner goes first or second before the opening hands are drawn (116).
+ * Gone from the state once the turn order is chosen.
+ */
+export interface SetupState {
+  /** The battlefield definitions each seat may pick from; private to its owner. */
+  readonly options: Readonly<Record<Seat, readonly string[]>>;
+  /** Index into `options` of a seat's pick: private, null until the seat picks. */
+  readonly picks: Readonly<Record<Seat, number | null>>;
+  /** Public: who has already picked (never what). */
+  readonly picked: Readonly<Record<Seat, boolean>>;
+  /** The coin toss winner, who chooses the turn order; null until both picked. */
+  readonly coinWinner: Seat | null;
+  /** Practice (`GameConfig.firstPlayer`): this seat opens, so there is no coin toss. */
+  readonly forcedFirst?: Seat;
+}
 
 /**
  * The steps of the phases that have them: Beginning (315.2.a–b) and Ending
@@ -1157,6 +1177,8 @@ export interface GameState {
    * new one (124) and is no longer among them. Public.
    */
   readonly linked: Readonly<Record<string, readonly CardInstanceId[]>>;
+  /** Interactive setup in progress (#606); absent in an auto setup and once it is done. */
+  readonly setup?: SetupState;
   /** The last Combat that ended, for triggers queued after its events. Public. */
   readonly lastCombat?: CombatSummary;
 }
@@ -1320,6 +1342,22 @@ export type GameEvent =
    * hand and mulligan draws have no `cardsDrawn` (`mulligan` gives the count).
    */
   | { readonly kind: "cardsDrawn"; readonly seat: Seat; readonly cards: readonly CardInstanceId[] }
+  /** `seat` locked in a battlefield; which one stays secret until both chose (487.4). Public. */
+  | { readonly kind: "battlefieldChosen"; readonly seat: Seat }
+  /** Both picks are revealed: each seat's battlefield card entered play (487.5). Public. */
+  | {
+      readonly kind: "battlefieldsRevealed";
+      readonly battlefields: readonly { readonly seat: Seat; readonly card: CardInstanceId }[];
+    }
+  /** The fair method of 115 picked `winner` to choose the turn order. Public. */
+  | { readonly kind: "coinToss"; readonly winner: Seat }
+  /** `seat` (the coin toss winner) chose to go `order`; `firstPlayer` takes turn 1 (115). */
+  | {
+      readonly kind: "turnOrderChosen";
+      readonly seat: Seat;
+      readonly order: "first" | "second";
+      readonly firstPlayer: Seat;
+    }
   /** A player set aside `count` cards, drew as many and recycled them (117). */
   | { readonly kind: "mulligan"; readonly seat: Seat; readonly count: number }
   /** A Task asked `seat` for a decision of kind `decision` (412). */

@@ -87,6 +87,8 @@ const PHASES: Readonly<Record<GamePhase, string>> = {
 export function matchStatus(view: GameState, viewer: Seat, compact = false): string {
   if (view.status.kind === "finished") return "Game over";
   const { phase, number, turnPlayer } = view.turn;
+  if (phase === "battlefield") return "Choose battlefield";
+  if (phase === "turnOrder") return "Turn order";
   if (phase === "mulligan") return "Mulligan";
   if (phase === "ready") return "Ready to start";
   const who = turnPlayer === viewer ? "Your turn" : "Opponent's turn";
@@ -99,6 +101,7 @@ export function matchStatus(view: GameState, viewer: Seat, compact = false): str
 export function turnSide(view: GameState, viewer: Seat): "self" | "other" | null {
   if (view.status.kind === "finished") return null;
   const { phase, turnPlayer } = view.turn;
+  if (phase === "battlefield" || phase === "turnOrder") return null;
   if (phase === "mulligan" || phase === "ready") return null;
   return turnPlayer === viewer ? "self" : "other";
 }
@@ -110,6 +113,8 @@ export function turnHeading(
 ): { readonly title: string; readonly detail: string } {
   if (view.status.kind === "finished") return { title: "Game over", detail: "Match complete" };
   const { phase, number, turnPlayer } = view.turn;
+  if (phase === "battlefield") return { title: "Battlefields", detail: "Setup" };
+  if (phase === "turnOrder") return { title: "Turn order", detail: "Setup" };
   if (phase === "mulligan") return { title: "Mulligan", detail: "Setup" };
   if (phase === "ready") return { title: "Ready to start", detail: "Setup" };
   const who = turnPlayer === viewer ? "Your turn" : "Opponent's turn";
@@ -121,6 +126,8 @@ function shortHeading(title: string): string {
   if (title.startsWith("Turn ")) return `T${title.slice(5)}`;
   if (title === "Game over") return "Over";
   if (title === "Mulligan") return "Mull.";
+  if (title === "Battlefields") return "Setup";
+  if (title === "Turn order") return "Order";
   return "Ready";
 }
 
@@ -237,7 +244,7 @@ export function MatchTable({
   // A live match (mulligan included) is worth protecting: destructive actions
   // ask inline before remounting or leaving (#273).
   const live = view.status.kind !== "finished";
-  const playing = live && view.turn.phase !== "mulligan" && view.turn.phase !== "ready";
+  const playing = live && view.status.kind === "playing";
   type PendingLeave =
     | { readonly kind: "action"; readonly confirmLabel: string; readonly run: () => void }
     | { readonly kind: "link"; readonly confirmLabel: string; readonly href: string }

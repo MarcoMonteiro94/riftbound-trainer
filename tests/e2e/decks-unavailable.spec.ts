@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
-import { openSetup } from "./helpers";
+import { openSetup, passSetup } from "./helpers";
 
 const annie = STARTER_DECKS[0]!;
 const unavailableCopy =
@@ -74,6 +74,7 @@ test("/decks/import can save a legal local draft and play it in practice", async
   await expect(page.getByTestId("legality")).toHaveAttribute("data-legal", "true");
   await page.getByRole("link", { name: "Play in practice" }).click();
   await expect(page).toHaveURL(new RegExp(`/practice\\?seed=\\d+&p1=${localId}`));
+  await passSetup(page);
   await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(localId);
   const opening = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
@@ -116,13 +117,13 @@ test("pasted list → local draft → equipped on /play → bot match on Hard", 
 });
 
 test("/practice stays quiet with starters and explains a missing saved deck", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&setup=auto");
   await expect(page.getByRole("list", { name: "Opening hand" }).getByRole("button")).toHaveCount(4);
   await expect(page.getByText("Couldn't load all saved decks.")).toHaveCount(0);
   await expect(page.getByText(unavailableCopy)).toHaveCount(0);
   await noGenericRetry(page);
 
-  await page.goto("/practice?seed=1&p1=00000000-0000-4000-8000-000000000000");
+  await page.goto("/practice?seed=1&p1=00000000-0000-4000-8000-000000000000&setup=auto");
   await expect(page.getByTestId("practice-decks-unavailable")).toContainText(unavailableCopy);
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(page.getByText(/Unknown deck/)).toHaveCount(0);

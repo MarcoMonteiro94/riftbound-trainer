@@ -244,7 +244,9 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     // Quem mostra "bot pensando…" lê `isBotThinking`: avisa que o pedido abriu.
     notify();
     const input = botInput(state, seat, defs, {
-      rng: botRng(slot.botSeed, seat, state.seq),
+      // The secret battlefield pick (#606) does not depend on when the opponent picks:
+      // `seq` is 0 or 1 there depending on who clicked first, so it stays out of the rng.
+      rng: botRng(slot.botSeed, seat, state.turn.phase === "battlefield" ? 0 : state.seq),
       rules,
       legal,
     });
@@ -304,7 +306,12 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
    */
   const buildHistory = (): MatchHistory => {
     const firstViewer = history.findIndex((record) => record.entry.intent.seat === viewer);
-    const lock = firstViewer < 0 ? history.length : firstViewer;
+    // The reveal of the secret battlefield picks (#606) is a point of no return: going back
+    // across it would show the opponent's pick and let the viewer choose again.
+    const revealed = history.findIndex((record) =>
+      record.entry.events.some((event) => event.kind === "battlefieldsRevealed"),
+    );
+    const lock = Math.max(firstViewer < 0 ? history.length : firstViewer, revealed + 1);
     const starts: number[] = [];
     for (let i = lock; i < history.length; i++) {
       if (history[i]!.entry.intent.seat === viewer) starts.push(i);

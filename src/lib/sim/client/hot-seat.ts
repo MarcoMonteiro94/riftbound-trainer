@@ -15,6 +15,11 @@ import type { GameState, Seat } from "@/lib/sim/engine";
 export function seatToAct(state: GameState): Seat | null {
   if (state.status.kind === "finished") return null;
   if (state.pendingDecision !== null) return state.pendingDecision.seat;
+  if (state.turn.phase === "battlefield") {
+    // #606: both seats pick; the screen takes them in seat order.
+    return state.setup?.picked.p1 === false ? "p1" : state.setup?.picked.p2 === false ? "p2" : null;
+  }
+  if (state.turn.phase === "turnOrder") return state.setup?.coinWinner ?? null;
   if (state.turn.phase === "mulligan") return state.turn.mulliganSeat;
   if (state.turn.phase === "ready") return state.turn.firstPlayer;
   return state.chain.priority;

@@ -26,6 +26,9 @@ import {
   type PendingDecision,
 } from "./types";
 import { endMainPhase, startFirstTurn } from "./turn";
+import { OPENING_HAND_SIZE } from "./config";
+import { nextInt } from "./rng";
+import { SEATS, cardInstanceId, type CardInstance, type CardInstanceId, type Seat } from "./types";
 
 export interface ReducerContext {
   readonly defs: CardDefinitionMap;
@@ -61,6 +64,115 @@ export const activateRune: Reducer<"activateRune"> = (draft, intent, { defs, rul
     rules,
     reject,
   });
+};
+
+/**
+ * 487.4–487.5, #606: `seat` locks in one of its three battlefields. The pick is
+ * secret (it only shows as "chosen") until both seats have picked; then both
+ * battlefield cards enter the Battlefield Zone together and the coin toss of
+ * 115 runs on the match's rng, so the winner is fixed by the seed.
+ */
+export const chooseBattlefield: Reducer<"chooseBattlefield"> = (
+  draft,
+  intent,
+  { rules, reject },
+) => {
+  const setup = draft.setup;
+  if (draft.status.kind !== "setup" || draft.turn.phase !== "battlefield" || !setup) {
+    reject("invalid_phase", "Battlefields are chosen during setup, before the coin toss");
+  }
+  if (setup!.picked[intent.seat]) {
+    reject("invalid_intent", `${intent.seat} already chose a battlefield`);
+  }
+  if (intent.index >= setup!.options[intent.seat].length) {
+    reject("invalid_intent", `There is no battlefield ${intent.index} to choose`);
+  }
+  setup!.picks[intent.seat] = intent.index;
+  setup!.picked[intent.seat] = true;
+  const events: GameEvent[] = [{ kind: "battlefieldChosen", seat: intent.seat }];
+  if (!SEATS.every((seat) => setup!.picked[seat])) return events;
+
+  // 487.5: the chosen battlefields enter together; ids are minted only now, so
+  // an id says nothing about the pick (128.3).
+  const revealed: { seat: Seat; card: CardInstanceId }[] = [];
+  for (const seat of SEATS) {
+    const defId = setup!.options[seat][setup!.picks[seat]!]!;
+    const id = cardInstanceId(`c${draft.nextInstance}`);
+    draft.nextInstance += 1;
+    const card = {
+      id,
+      defId,
+      owner: seat,
+      controller: seat,
+      exhausted: false,
+      damage: 0,
+      damageBy: {},
+      lastDamage: null,
+    };
+    draft.cards[id] = card as CardInstance as Draft<CardInstance>;
+    draft.battlefields.push({
+      card: id,
+      owner: seat,
+      controller: null,
+      contestedBy: null,
+      units: [],
+      gear: [],
+      facedown: null,
+      staged: { showdown: false, combat: false },
+    });
+    revealed.push({ seat, card: id });
+  }
+  events.push({ kind: "battlefieldsRevealed", battlefields: revealed });
+
+  // Practice fixed the First Player (`GameConfig.firstPlayer`): no toss, no choice.
+  if (setup!.forcedFirst) {
+    beginMulligan(draft, setup!.forcedFirst, rules);
+    return events;
+  }
+
+  // 115: a fair random method (the seeded rng) picks who chooses the turn order.
+  const toss = nextInt(draft.rng, SEATS.length);
+  draft.rng = toss.rng;
+  const winner = SEATS[toss.value]!;
+  draft.setup = {
+    options: { p1: [], p2: [] },
+    picks: { p1: null, p2: null },
+    picked: { p1: true, p2: true },
+    coinWinner: winner,
+  };
+  draft.turn.phase = "turnOrder";
+  events.push({ kind: "coinToss", winner });
+  return events;
+};
+
+/** 116–117: the First Player is known; each seat draws 4 in turn order and the mulligan begins. */
+function beginMulligan(draft: Draft<GameState>, first: Seat, rules: EngineRules): void {
+  draft.turn.firstPlayer = first;
+  draft.turn.turnPlayer = first;
+  draft.turn.phase = "mulligan";
+  draft.turn.mulliganSeat = first;
+  delete draft.setup;
+  for (const seat of [first, opponentOf(first)]) {
+    drawCards(draft, seat, OPENING_HAND_SIZE, rules);
+  }
+}
+
+/**
+ * 115–116, #606: the coin toss winner decides to go first or second, then each
+ * player draws the opening hand in turn order and the mulligan (117) begins
+ * with the First Player.
+ */
+export const chooseTurnOrder: Reducer<"chooseTurnOrder"> = (draft, intent, ctx) => {
+  const { rules, reject } = ctx;
+  if (draft.status.kind !== "setup" || draft.turn.phase !== "turnOrder" || !draft.setup) {
+    reject("invalid_phase", "The turn order is chosen after the coin toss");
+  }
+  if (intent.seat !== draft.setup!.coinWinner) {
+    reject("not_your_turn", "Only the coin toss winner chooses the turn order");
+  }
+  const first = intent.order === "first" ? intent.seat : opponentOf(intent.seat);
+  beginMulligan(draft, first, rules);
+  return [{ kind: "turnOrderChosen", seat: intent.seat, order: intent.order, firstPlayer: first }];
 };
 
 /**
@@ -228,6 +340,8 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
 export const REDUCERS: { readonly [T in IntentType]: Reducer<T> } = {
   concede,
   activateRune,
+  chooseBattlefield,
+  chooseTurnOrder,
   mulligan,
   startGame,
   endTurn,

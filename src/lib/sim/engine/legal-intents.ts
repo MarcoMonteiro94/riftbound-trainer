@@ -91,6 +91,7 @@ export function legalIntents(
     return [...(sure ? candidates : candidates.filter(check)), ...[concede].filter(check)];
   }
   const candidates: IntentInput[] = [
+    ...setupCandidates(state, seat),
     ...mulliganCandidates(state, seat),
     ...startGameCandidates(state, seat),
     ...priorityCandidates(state, seat, defs, rules),
@@ -133,6 +134,22 @@ function decideCandidates(
     if (payWith === null) return [];
     return [payWith.length > 0 ? { ...intent, payWith } : intent];
   });
+}
+
+/** #606: the setup picks of a seat: its battlefield (487.4) or the turn order (115). */
+function setupCandidates(state: GameState, seat: Seat): IntentInput[] {
+  const setup = state.setup;
+  if (state.status.kind !== "setup" || !setup) return [];
+  if (state.turn.phase === "battlefield" && !setup.picked[seat]) {
+    return setup.options[seat].map((_, index) => ({ type: "chooseBattlefield", seat, index }));
+  }
+  if (state.turn.phase === "turnOrder" && setup.coinWinner === seat) {
+    return [
+      { type: "chooseTurnOrder", seat, order: "first" },
+      { type: "chooseTurnOrder", seat, order: "second" },
+    ];
+  }
+  return [];
 }
 
 /** 117.1: every subset of 0 to 2 hand cards, smallest first, in hand order. */

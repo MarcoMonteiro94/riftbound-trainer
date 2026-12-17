@@ -175,7 +175,15 @@ export function mctsBot(options: MctsBotOptions): Bot {
       // O resume da decisão pendente é privado e a projeção o esvazia.
       if (input.view.pendingDecision !== null) return heuristicBot.choose(input);
       // Um horizonte curto não chega ao resultado de trocar a mão inicial.
-      if (options.some((intent) => intent.type === "mulligan")) return heuristicBot.choose(input);
+      if (
+        options.some(
+          (intent) =>
+            intent.type === "mulligan" ||
+            intent.type === "chooseBattlefield" ||
+            intent.type === "chooseTurnOrder",
+        )
+      )
+        return heuristicBot.choose(input);
 
       const rootKeys = new Map(options.map((intent) => [intentKey(intent), intent]));
       const root = makeNode();

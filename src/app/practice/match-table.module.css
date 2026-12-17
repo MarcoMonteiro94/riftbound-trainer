@@ -681,7 +681,14 @@
 
 /* Mulligan and ready: the board behind is context, not content; dim it far
    enough that its labels and the hand under the overlay stop reading. */
-.lifecycleLayer:has(> [data-testid="mulligan"], > [data-testid="ready-to-start"]) {
+.lifecycleLayer:has(
+  > [data-testid="mulligan"],
+  > [data-testid="ready-to-start"],
+  > [data-testid="battlefield-pick"],
+  > [data-testid="turn-order-pick"],
+  > [data-testid="setup-waiting"],
+  > [data-testid="turn-order-waiting"]
+) {
   background: color-mix(in srgb, var(--color-bg) 93%, transparent);
 }
 

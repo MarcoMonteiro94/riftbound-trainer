@@ -235,6 +235,7 @@ describe("the worker protocol", () => {
     });
     const state = createGame(OPTIONS.config, DECK_DEFS);
     const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+    await runner.choose(input); // warms the worker: its script is loaded and it answered
     const first = runner.choose(input);
     runner.cancel();
     await expect(first).rejects.toBeInstanceOf(BotCancelledError);
@@ -242,6 +243,48 @@ describe("the worker protocol", () => {
     const second = await runner.choose(input);
     expect(created).toHaveLength(2);
     expect(second.seat).toBe("p1");
+  });
+
+  it("cancel keeps a worker that has not answered yet: terminating it aborts the script fetch", async () => {
+    const created: ReturnType<typeof fakeWorker>[] = [];
+    const runner = createBotRunner("facil", {
+      createWorker: () => {
+        const made = fakeWorker();
+        created.push(made);
+        return made.worker;
+      },
+    });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+    const first = runner.choose(input);
+    runner.cancel();
+    await expect(first).rejects.toBeInstanceOf(BotCancelledError);
+    expect(created[0]!.worker.terminated).toBe(false);
+    const second = await runner.choose(input);
+    expect(created).toHaveLength(1);
+    expect(second.seat).toBe("p1");
+  });
+
+  it("resends the request to a fresh worker when the worker script fails to load", async () => {
+    const created: ReturnType<typeof fakeWorker>[] = [];
+    const runner = createBotRunner("facil", {
+      createWorker: () => {
+        const made = fakeWorker();
+        // The first worker never answers: its script failed to load (aborted fetch).
+        if (created.length === 0) made.worker.postMessage = () => {};
+        created.push(made);
+        return made.worker;
+      },
+    });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
+    const chosen = runner.choose(input);
+    const first = created[0]!.worker;
+    first.onerror?.({ message: "load failed" });
+    const intent = await chosen;
+    expect(created).toHaveLength(2);
+    expect(first.terminated).toBe(true);
+    expect(intent.seat).toBe("p1");
   });
 
   it("the fallback gives the same move as calling the bot directly", async () => {

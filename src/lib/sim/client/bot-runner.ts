@@ -63,13 +63,21 @@ interface Pending {
   readonly id: number;
   readonly resolve: (intent: IntentInput) => void;
   readonly reject: (error: Error) => void;
+  /** Quantas vezes o pedido foi reenviado a um worker novo depois de uma falha de carga. */
+  readonly retries?: number;
+  /** A mensagem enviada ao worker, para reenviar. */
+  readonly message?: BotWorkerRequest;
 }
+
+const MAX_LOAD_RETRIES = 3;
 
 export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {}): BotRunner {
   const create = options.createWorker ?? defaultCreateWorker;
   let worker: WorkerLike | null = null;
   let pending: Pending | null = null;
   let nextId = 0;
+  /** O worker atual já respondeu a algum pedido (o script carregou e o host está de pé). */
+  let warm = false;
 
   const settle = (take: (p: Pending) => void) => {
     const current = pending;
@@ -82,17 +90,47 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
     const created = create();
     if (!created) return null;
     created.onmessage = ({ data }) => {
+      if (worker === created) warm = true;
       if (!pending || data.id !== pending.id) return;
       if (data.type === "intent") settle((p) => p.resolve(data.intent));
       else settle((p) => p.reject(new Error(data.message)));
     };
     created.onerror = (event) => {
-      settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
+      const failed = worker === created;
       // Um worker que falhou não é reutilizado: o próximo pedido cria outro.
-      if (worker === created) {
+      if (failed) {
         created.terminate();
         worker = null;
+        warm = false;
       }
+      // O chunk do worker pode falhar ao carregar logo depois de um `cancel` (o navegador
+      // aborta o fetch do script do worker encerrado): reenvia a um worker novo, com um
+      // pequeno atraso para o fetch abortado terminar, até `MAX_LOAD_RETRIES` vezes.
+      const current = pending;
+      const retries = current?.retries ?? 0;
+      const loadFailure = /load/i.test(event.message ?? "");
+      if (
+        failed &&
+        loadFailure &&
+        current &&
+        current.message !== undefined &&
+        retries < MAX_LOAD_RETRIES
+      ) {
+        pending = { ...current, retries: retries + 1 };
+        const message = current.message;
+        const id = current.id;
+        setTimeout(
+          () => {
+            if (pending?.id !== id) return;
+            const again = ensureWorker();
+            if (again) again.postMessage(message);
+            else settle((p) => p.reject(new Error("The bot worker failed.")));
+          },
+          100 * (retries + 1),
+        );
+        return;
+      }
+      settle((p) => p.reject(new Error(event.message ?? "The bot worker failed.")));
     };
     if (options.defs)
       created.postMessage({
@@ -132,21 +170,27 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
           });
           return;
         }
-        pending = { id, resolve, reject };
-        target.postMessage({
+        const message: BotWorkerRequest = {
           type: "choose",
           id,
           level,
           input: toWireInput(input, !options.defs),
-        });
+        };
+        pending = { id, resolve, reject, message };
+        target.postMessage(message);
       });
     },
     cancel() {
       if (!pending) return;
       drop();
       // A busca do worker é síncrona e não dá para interrompê-la: encerra e recria depois.
+      // Um worker que ainda não respondeu nada está carregando o script: encerrá-lo aborta
+      // o fetch do chunk e o worker novo falha ao carregar; ele fica, e a resposta
+      // atrasada é descartada pelo id.
+      if (!warm) return;
       worker?.terminate();
       worker = null;
+      warm = false;
     },
     dispose() {
       drop();

@@ -113,7 +113,7 @@ function inner(level: BotLevel, options: CreateBotOptions): Bot {
         choose(input) {
           // Um horizonte curto não chega ao resultado de trocar a mão inicial.
           // A heurística avalia essa escolha diretamente pelo custo das cartas.
-          if (input.legal.some((intent) => intent.type === "mulligan")) {
+          if (input.legal.some((intent) => SETUP_INTENTS.has(intent.type))) {
             return heuristicBot.choose(input);
           }
           return search.choose({ ...input, legal: searchCandidates(input) });
@@ -122,6 +122,13 @@ function inner(level: BotLevel, options: CreateBotOptions): Bot {
     }
   }
 }
+
+/** Passos de setup (battlefield, ordem, mulligan): a heurística decide direto. */
+const SETUP_INTENTS: ReadonlySet<string> = new Set([
+  "mulligan",
+  "chooseBattlefield",
+  "chooseTurnOrder",
+]);
 
 export function createBot(level: BotLevel, seed: number, options: CreateBotOptions = {}): Bot {
   if (!isBotLevel(level)) throw new Error(`createBot: unknown level "${String(level)}"`);

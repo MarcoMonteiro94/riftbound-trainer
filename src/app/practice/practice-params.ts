@@ -46,6 +46,12 @@ export type PracticeSetup =
       readonly decks?: PracticeDecks;
       /** Who is the First Player (`?first=p1|p2`); the seed's draw when absent. */
       readonly first?: Seat;
+      /**
+       * `?setup=auto|interactive` (#606): interactive opens with the battlefield pick,
+       * the coin toss and the turn order. Absent: interactive vs the bot without a fixed
+       * First Player, automatic otherwise (`effectiveSetup`).
+       */
+      readonly setup?: "auto" | "interactive";
     }
   | {
       readonly kind: "scenario";
@@ -207,6 +213,13 @@ export function parsePracticeParams(
     };
   }
   const first: Seat | null = rawFirst === "p1" || rawFirst === "p2" ? rawFirst : null;
+  const rawSetup = params.get("setup");
+  if (rawSetup !== null && rawSetup !== "" && rawSetup !== "interactive" && rawSetup !== "auto") {
+    return {
+      kind: "invalid",
+      reason: `Unknown setup "${rawSetup}". Known setups: auto, interactive.`,
+    };
+  }
   const decks = { ...DEFAULT_PRACTICE_DECKS };
   let picked = false;
   for (const seat of ["p1", "p2"] as const satisfies readonly Seat[]) {
@@ -227,6 +240,7 @@ export function parsePracticeParams(
     ...(explicitVs ? { vs: explicitVs } : {}),
     ...(explicitLevel ?? {}),
     ...(first ? { first } : {}),
+    ...(rawSetup === "interactive" || rawSetup === "auto" ? { setup: rawSetup } : {}),
   };
   if (picked) return { ...base, decks };
   return base;
@@ -243,9 +257,11 @@ export function practiceHref(
   vs: PracticeOpponent = "bot",
   level: BotLevel = DEFAULT_BOT_LEVEL,
   first?: Seat,
+  setup?: "auto" | "interactive",
 ): string {
   const query = new URLSearchParams({ seed: String(seed) });
   if (first) query.set("first", first);
+  if (setup) query.set("setup", setup);
   if (vs !== "bot") query.set("vs", vs);
   if (vs === "bot" && level !== DEFAULT_BOT_LEVEL) query.set("level", level);
   for (const seat of ["p1", "p2"] as const) {
@@ -280,7 +296,14 @@ export function practiceSourceLabel(
 export function practiceSetupHref(setup: PracticeSetup): string {
   const vs = opponentOf(setup);
   if (setup.kind === "seed") {
-    return practiceHref(setup.seed, setup.decks, vs, setup.level ?? DEFAULT_BOT_LEVEL, setup.first);
+    return practiceHref(
+      setup.seed,
+      setup.decks,
+      vs,
+      setup.level ?? DEFAULT_BOT_LEVEL,
+      setup.first,
+      setup.setup,
+    );
   }
   const query = new URLSearchParams({ scenario: setup.id });
   if (vs !== "hotseat") query.set("vs", vs);
@@ -288,6 +311,18 @@ export function practiceSetupHref(setup: PracticeSetup): string {
     query.set("level", setup.level);
   }
   return `/practice?${query.toString()}`;
+}
+
+/**
+ * #606: against the bot, the match opens with the interactive setup (battlefield
+ * pick, coin toss, first or second) unless the First Player is fixed (#601) or the
+ * link says `?setup=auto` (tests, replays of the old path). Hot-seat stays automatic.
+ */
+export function effectiveSetup(
+  setup: Extract<PracticeSetup, { kind: "seed" }>,
+): "auto" | "interactive" {
+  if (setup.setup) return setup.setup;
+  return opponentOf(setup) === "bot" && !setup.first ? "interactive" : "auto";
 }
 
 /** The controller for a setup; p1 is the seat at this screen. */
@@ -298,7 +333,12 @@ export function createPracticeController(
   if (setup.kind === "scenario") return createScenarioController(setup.id);
   const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
   const { config, defs, rules } = practiceMatchSetup(setup.seed, decks, savedDecks, setup.first);
-  return createMatchController({ config, defs, rules, viewer: "p1" });
+  return createMatchController({
+    config: { ...config, setup: effectiveSetup(setup) },
+    defs,
+    rules,
+    viewer: "p1",
+  });
 }
 
 /** A seed for a match started without one; `random` returns [0, 1). */

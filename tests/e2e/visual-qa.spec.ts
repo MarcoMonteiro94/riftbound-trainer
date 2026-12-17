@@ -257,7 +257,7 @@ test("all routes pass visual QA in dark and light without overflow or off-palett
     "/decks",
     "/decks/new",
     "/decks/import",
-    "/practice?seed=1",
+    "/practice?seed=1&setup=auto",
     "/practice?scenario=main-three-runes",
     "/decks/00000000-0000-4000-8000-000000000000",
     "/login",

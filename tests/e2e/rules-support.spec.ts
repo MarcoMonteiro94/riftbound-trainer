@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { openSetup, passSetup } from "./helpers";
 import { formatDeckText, STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
@@ -130,7 +130,7 @@ test("practice deck selector shows no support warning for starters or saved full
 }) => {
   test.setTimeout(60_000);
   // Starters are 100% supported: no warning in the deck selector.
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&setup=auto");
   await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toBeVisible();
   await expect(page.getByTestId("deck-support-warning")).toHaveCount(0);
@@ -153,6 +153,7 @@ test("practice deck selector shows no support warning for starters or saved full
   await row.click();
   await page.getByRole("link", { name: "Play in practice" }).click();
   await expect(page).toHaveURL(/\/practice\?.*p1=/);
+  await passSetup(page);
   await openSetup(page);
 
   const warning = page.getByTestId("deck-support-warning");

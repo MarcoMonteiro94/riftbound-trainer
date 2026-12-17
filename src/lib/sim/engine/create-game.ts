@@ -69,7 +69,10 @@ function checkDefinitions(seat: Seat, deck: DeckConfig, defs: CardDefinitionMap)
  * Build a Duel from a config: legends and champions in place (111, 112), one
  * battlefield per player drawn at random (487.4–487.5), both decks shuffled
  * (114), a random First Player (115) and 4 cards drawn each (116). The result
- * waits in the mulligan phase for the First Player (117).
+ * waits in the mulligan phase for the First Player (117). With
+ * `config.setup === "interactive"` the match instead opens in the `battlefield`
+ * phase: the players pick the battlefields, the coin toss winner chooses who
+ * goes first (`chooseBattlefield`, `chooseTurnOrder`) and the draws come after.
  *
  * `rules` reach the opening draws; today only the built-in Burn Out can apply
  * there, since a new game has no replacement effect in its state.
@@ -97,10 +100,16 @@ export function createGame(
     return result.items;
   };
 
+  // #606: an interactive setup leaves the battlefields, the First Player and the
+  // opening draw to the players' intents (`chooseBattlefield`, `chooseTurnOrder`).
+  const interactive = config.setup === "interactive";
   // 487.4: each player puts in one of their battlefields, at random.
   const battlefieldDefs = {} as Record<Seat, string>;
-  for (const seat of SEATS) {
-    battlefieldDefs[seat] = config.players[seat].battlefields[draw(DUEL_BATTLEFIELDS_PER_PLAYER)]!;
+  if (!interactive) {
+    for (const seat of SEATS) {
+      battlefieldDefs[seat] =
+        config.players[seat].battlefields[draw(DUEL_BATTLEFIELDS_PER_PLAYER)]!;
+    }
   }
   // 114: the Main Deck and the Rune Deck are shuffled separately.
   const order = {} as Record<Seat, { main: string[]; runes: string[] }>;
@@ -110,9 +119,10 @@ export function createGame(
       runes: shuffled(config.players[seat].runeDeck),
     };
   }
-  // 115: a fair random method picks the First Player; nobody chooses.
-  const drawnFirstPlayer = SEATS[draw(SEATS.length)]!;
-  // Practice may fix the First Player; the draw above still happens so the rng stays aligned.
+  // 115: a fair random method picks the First Player; nobody chooses (auto setup).
+  // Interactive: the toss runs once both battlefields are in (`chooseBattlefield`).
+  // Practice may fix the First Player; the draw still happens so the rng stays aligned.
+  const drawnFirstPlayer = interactive ? SEATS[0]! : SEATS[draw(SEATS.length)]!;
   const firstPlayer = config.firstPlayer ?? drawnFirstPlayer;
 
   // Every card of the match gets an instance id, but which number goes to which
@@ -128,7 +138,7 @@ export function createGame(
       champion: number;
       main: number[];
       runes: number[];
-      battlefield: number;
+      battlefield: number | null;
       sideLegends?: number[];
       collection?: number[];
     }
@@ -140,7 +150,7 @@ export function createGame(
       champion: slot(deck.champion, seat), // 112
       main: order[seat].main.map((defId) => slot(defId, seat)),
       runes: order[seat].runes.map((defId) => slot(defId, seat)),
-      battlefield: slot(battlefieldDefs[seat], seat),
+      battlefield: interactive ? null : slot(battlefieldDefs[seat], seat),
       ...(deck.sideLegends === undefined
         ? {}
         : { sideLegends: deck.sideLegends.map((defId) => slot(defId, seat)) }),
@@ -189,8 +199,9 @@ export function createGame(
   // The card's `controller` is just its owner; who controls the battlefield is
   // `BattlefieldState.controller`, and every battlefield starts uncontrolled,
   // not Contested and open (170.11.c).
-  const battlefields: BattlefieldState[] = SEATS.map((seat) => ({
-    card: idOf(layout[seat].battlefield),
+  // Interactive: they enter when both picks are revealed (`chooseBattlefield`).
+  const battlefields: BattlefieldState[] = (interactive ? [] : SEATS).map((seat) => ({
+    card: idOf(layout[seat].battlefield!),
     owner: seat,
     controller: null,
     contestedBy: null,
@@ -216,9 +227,9 @@ export function createGame(
       number: 0,
       turnPlayer: firstPlayer,
       firstPlayer,
-      phase: "mulligan",
+      phase: interactive ? "battlefield" : "mulligan",
       step: null,
-      mulliganSeat: firstPlayer,
+      mulliganSeat: interactive ? null : firstPlayer,
       turnsStarted: { p1: 0, p2: 0 },
     },
     status: { kind: "setup" },
@@ -239,7 +250,23 @@ export function createGame(
     pendingTriggers: [],
     delayed: [],
     linked: {},
+    ...(interactive
+      ? {
+          setup: {
+            options: {
+              p1: config.players.p1.battlefields,
+              p2: config.players.p2.battlefields,
+            },
+            picks: { p1: null, p2: null },
+            picked: { p1: false, p2: false },
+            coinWinner: null,
+            ...(config.firstPlayer ? { forcedFirst: config.firstPlayer } : {}),
+          },
+        }
+      : {}),
   };
+
+  if (interactive) return produce(initial, () => {});
 
   // 116: each player draws 4, in turn order.
   return produce(initial, (draft) => {

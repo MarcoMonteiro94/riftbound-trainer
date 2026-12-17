@@ -187,15 +187,15 @@ describe("decks in the query string", () => {
 
 describe("createPracticeController", () => {
   it("the same seed gives the same match", () => {
-    const a = createPracticeController({ kind: "seed", seed: 1 });
-    const b = createPracticeController({ kind: "seed", seed: 1 });
+    const a = createPracticeController({ kind: "seed", seed: 1, setup: "auto" });
+    const b = createPracticeController({ kind: "seed", seed: 1, setup: "auto" });
     expect(hashState(a.getState())).toBe(hashState(b.getState()));
     expect(a.viewer).toBe("p1");
     expect(a.getState().battlefields.length).toBeGreaterThan(0);
   });
 
   it("a seeded match defaults to the real starters (Annie × Garen)", () => {
-    const controller = createPracticeController({ kind: "seed", seed: 1 });
+    const controller = createPracticeController({ kind: "seed", seed: 1, setup: "auto" });
     const reference = createMatchController({
       ...starterMatchSetup(1),
       viewer: "p1",
@@ -217,8 +217,8 @@ describe("createPracticeController", () => {
   });
 
   it("different seeds give different matches", () => {
-    const a = createPracticeController({ kind: "seed", seed: 1 });
-    const b = createPracticeController({ kind: "seed", seed: 2 });
+    const a = createPracticeController({ kind: "seed", seed: 1, setup: "auto" });
+    const b = createPracticeController({ kind: "seed", seed: 2, setup: "auto" });
     expect(hashState(a.getState())).not.toBe(hashState(b.getState()));
   });
 
@@ -255,7 +255,34 @@ describe("practiceSourceLabel", () => {
   });
 
   it("shows the starter name and keeps scenarios as they were", () => {
-    expect(practiceSourceLabel({ kind: "seed", seed: 1 })).toBe("Annie – Dark Child · Seed 1");
+    expect(practiceSourceLabel({ kind: "seed", seed: 1, setup: "auto" })).toBe(
+      "Annie – Dark Child · Seed 1",
+    );
     expect(practiceSourceLabel({ kind: "scenario", id: "main-phase" })).toBe("Scenario main-phase");
+  });
+});
+
+describe("interactive setup param (#606)", () => {
+  it("is the default against the bot unless the First Player is fixed or setup=auto", () => {
+    const phase = (setup: Parameters<typeof createPracticeController>[0]) =>
+      createPracticeController(setup).getState().turn.phase;
+    expect(phase({ kind: "seed", seed: 1 })).toBe("battlefield");
+    expect(phase({ kind: "seed", seed: 1, setup: "auto" })).toBe("mulligan");
+    expect(phase({ kind: "seed", seed: 1, first: "p2" })).toBe("mulligan");
+    expect(phase({ kind: "seed", seed: 1, vs: "hotseat" })).toBe("mulligan");
+  });
+
+  it("reads ?setup=interactive, rejects other values and keeps it in the replay link", () => {
+    expect(params("seed=3&setup=interactive")).toEqual({
+      kind: "seed",
+      seed: 3,
+      setup: "interactive",
+    });
+    expect(params("seed=3&setup=auto")).toEqual({ kind: "seed", seed: 3, setup: "auto" });
+    expect(params("seed=3&setup=nope")).toMatchObject({ kind: "invalid" });
+    expect(params("seed=3")).toEqual({ kind: "seed", seed: 3 });
+    expect(practiceHref(3, undefined, "bot", "normal", undefined, "interactive")).toBe(
+      "/practice?seed=3&setup=interactive",
+    );
   });
 });

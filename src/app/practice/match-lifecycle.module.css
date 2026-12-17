@@ -840,3 +840,107 @@
     transition: none;
   }
 }
+
+/* ---------- setup prompts before the mulligan (#606) ----------
+   A popover like the result card: it sizes from the layer, never scrolls, and
+   the choices wrap (a column on a phone, a row from 560px). */
+.prompt {
+  width: min(480px, 100%);
+  margin-inline: auto;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  box-shadow: var(--shadow);
+}
+
+.promptKicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.promptChoices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.promptChoices > li {
+  display: flex;
+}
+
+.promptChoices .primary,
+.promptChoices .secondary {
+  flex: 1 1 0;
+  width: 100%;
+}
+
+@media (min-width: 560px) {
+  .promptChoices {
+    flex-direction: row;
+  }
+  .promptChoices > li {
+    flex: 1 1 0;
+  }
+}
+
+/* #606: the three battlefields as art with the name under it, side by side. */
+.promptWide {
+  width: min(640px, 100%);
+}
+
+.battlefieldChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.battlefieldOption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.battlefieldOption:hover {
+  border-color: var(--color-border-hover);
+}
+
+.battlefieldOption:active {
+  background: var(--color-tint-pressed);
+}
+
+.battlefieldOption:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.battlefieldOption .battlefieldArt {
+  width: 100%;
+  aspect-ratio: 7 / 5;
+}
+
+.battlefieldName {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

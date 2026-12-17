@@ -433,6 +433,16 @@ export function projectState(state: GameState, viewer: Seat): GameState {
           ),
         ),
       },
+      // #606: the opponent's battlefield options and pick stay secret until both chose (487.4).
+      ...(state.setup === undefined
+        ? {}
+        : {
+            setup: {
+              ...state.setup,
+              options: { ...state.setup.options, [opponentOf(viewer)]: [] },
+              picks: { ...state.setup.picks, [opponentOf(viewer)]: null },
+            },
+          }),
       rng: { state: 0 },
       nextInstance: 0,
     },

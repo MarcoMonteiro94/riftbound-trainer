@@ -108,7 +108,7 @@ test("direct Play, deep link and result Change deck keep the saved deck context"
   await expect(page).toHaveURL(/\/play#saved-decks$/);
   await expect(page.getByRole("region", { name: "Equipped deck" })).toContainText(name);
 
-  await page.goto(`/practice?seed=4&p1=${id}`);
+  await page.goto(`/practice?seed=4&p1=${id}&setup=auto`);
   await expect(page.getByTestId("match-source")).toContainText(name);
   await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(id);

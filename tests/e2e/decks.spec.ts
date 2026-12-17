@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSetup } from "./helpers";
+import { openSetup, passSetup } from "./helpers";
 import { STARTER_DECKS } from "../../src/lib/sim/cards";
 
 const annie = STARTER_DECKS[0]!;
@@ -101,6 +101,7 @@ test("a legal deck turns the panel green, saves and survives a reload, then dele
   }
   await play.click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&p1=/);
+  await passSetup(page);
   await openSetup(page);
   await expect(page.getByTestId("match-source")).toContainText(name);
   const p1 = page.getByLabel("Player 1 deck", { exact: true });
@@ -178,9 +179,9 @@ test("an incomplete deck saves as a draft", async ({ page }) => {
   await expect(page.getByTestId("play-missing")).toContainText("Fix");
   await expect(page.getByTestId("issues")).toContainText("minimum is 40");
   const id = new URL(page.url()).pathname.split("/").at(-1);
-  await page.goto(`/practice?seed=4&p1=${id}`);
+  await page.goto(`/practice?seed=4&p1=${id}&setup=auto`);
   await expect(page.getByRole("alert").filter({ hasText: "Unknown deck" })).toBeVisible();
-  await page.goto("/practice?seed=4");
+  await page.goto("/practice?seed=4&setup=auto");
   await expect(page.getByRole("option", { name, exact: true })).toHaveCount(0);
   await page.goto("/decks");
   await expect(

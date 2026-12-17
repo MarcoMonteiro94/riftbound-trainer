@@ -158,6 +158,7 @@ function PracticeTable({
   const router = useRouter();
   const decks = (setup.kind === "seed" ? setup.decks : undefined) ?? DEFAULT_PRACTICE_DECKS;
   const level = setup.level;
+  const interactive = setup.kind === "seed" ? setup.setup : undefined;
   return (
     <PracticeSession
       setup={setup}
@@ -171,6 +172,7 @@ function PracticeTable({
             opponentOf(setup),
             level,
             setup.kind === "seed" ? setup.first : undefined,
+            interactive,
           ),
         )
       }
@@ -179,7 +181,14 @@ function PracticeTable({
           ? (next) => {
               if (next.p1 !== decks.p1) writeEquippedDeck(next.p1);
               router.push(
-                practiceHref(setup.seed, next, opponentOf(setup), setup.level, setup.first),
+                practiceHref(
+                  setup.seed,
+                  next,
+                  opponentOf(setup),
+                  setup.level,
+                  setup.first,
+                  setup.setup,
+                ),
               );
             }
           : undefined
