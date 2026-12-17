@@ -50,8 +50,17 @@ describe("BotStatus countdown (#602)", () => {
       ),
     );
     await tick();
+    // #669: a quick move does not flash the indicator; it shows only after 1s.
+    expect(
+      container.querySelector('[data-testid="bot-status"]')?.getAttribute("data-thinking"),
+    ).toBe("true");
+    expect(container.textContent).not.toContain("Bot is thinking…");
+    expect(container.querySelector('[data-testid="bot-countdown"]')).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+    });
     const countdown = container.querySelector('[data-testid="bot-countdown"]');
-    expect(countdown?.textContent).toMatch(/^ ?[1-5]s$/);
+    expect(countdown?.textContent).toMatch(/^ ?[1-4]s$/);
     expect(container.textContent).toContain("Bot is thinking…");
     expect(controller.getBotDeadline()).not.toBeNull();
     resolveMove!(endTurn!);

@@ -187,6 +187,17 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
       drop();
       const id = nextId++;
       return new Promise<IntentInput>((resolve, reject) => {
+        // #669: com uma única opção legal (fora conceder) não há o que pensar: responde
+        // numa microtask, sem worker nem busca, ainda cancelável.
+        const choices = input.legal.filter((intent) => intent.type !== "concede");
+        if (choices.length === 1) {
+          const only = choices[0]!;
+          pending = { id, resolve, reject };
+          void Promise.resolve().then(() => {
+            if (pending?.id === id) settle((p) => p.resolve(only));
+          });
+          return;
+        }
         const target = ensureWorker();
         if (!target) {
           // Fallback síncrono: roda numa microtask, ainda cancelável.

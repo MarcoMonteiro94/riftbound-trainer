@@ -65,6 +65,61 @@ export interface LogContext {
   readonly view: GameState;
   readonly defs: CardDefinitionMap;
   readonly viewer: Seat;
+  /**
+   * The print (`defId`) the viewer saw for card ids of the events when they
+   * happened (`seenCards`, #669). It names a card the current `view` no longer
+   * shows under that id: a Rune recycled to the Rune Deck, a unit that died.
+   */
+  readonly seen?: SeenCards;
+}
+
+/** Card id → the `defId` a seat saw for it (never a hidden card). */
+export type SeenCards = Readonly<Record<string, string>>;
+
+/** Every card id an event names, at any depth. */
+function eventCardIds(
+  events: readonly GameEvent[],
+  isCard: (value: string) => boolean,
+): Set<CardInstanceId> {
+  const ids = new Set<CardInstanceId>();
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") {
+      if (isCard(value)) ids.add(value as CardInstanceId);
+    } else if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+    } else if (value !== null && typeof value === "object") {
+      for (const item of Object.values(value)) walk(item);
+    }
+  };
+  walk(events);
+  return ids;
+}
+
+/**
+ * What `viewer` saw of the cards `events` name, in the full states right
+ * before and right after them (#669): the print of each id the viewer could
+ * see in either one (the state after wins). Kept with each log entry, it lets
+ * a log formatted later still name a card that has since changed zones or
+ * been hidden. Hidden cards never enter it.
+ */
+export function seenCards(
+  before: GameState,
+  after: GameState,
+  events: readonly GameEvent[],
+  viewer: Seat,
+): SeenCards {
+  const ids = eventCardIds(events, (value) => value in before.cards || value in after.cards);
+  const seen: Record<string, string> = {};
+  if (ids.size === 0) return seen;
+  for (const state of [before, after]) {
+    const visible = visibleCards(state, viewer);
+    for (const cid of ids) {
+      if (!visible.has(cid)) continue;
+      const defId = state.cards[cid]?.defId;
+      if (defId !== undefined && defId !== HIDDEN_DEF_ID) seen[cid] = defId;
+    }
+  }
+  return seen;
 }
 
 export interface LogTurn {
@@ -149,7 +204,7 @@ function seatWords(viewer: Seat) {
  */
 function knownNames(
   events: readonly GameEvent[],
-  { view, defs, viewer }: LogContext,
+  { view, defs, viewer, seen }: LogContext,
 ): Map<CardInstanceId, string> {
   const names = new Map<CardInstanceId, string>();
   const nameOfDef = (defId: string): string | undefined =>
@@ -157,6 +212,11 @@ function knownNames(
   for (const cid of visibleCards(view, viewer)) {
     const name = nameOfDef(view.cards[cid]!.defId);
     if (name !== undefined) names.set(cid, name);
+  }
+  // What the viewer saw when the events happened names ids the view retired.
+  for (const [cid, defId] of Object.entries(seen ?? {})) {
+    const name = nameOfDef(defId);
+    if (name !== undefined) names.set(cid as CardInstanceId, name);
   }
   for (const event of events) {
     if (event.kind === "cardPlayed" || event.kind === "tokenCeasedToExist") {
@@ -185,6 +245,19 @@ function knownNames(
     for (const cid of pair) names.set(cid!, name);
   }
   return names;
+}
+
+/**
+ * The `seen` of several log entries for `viewer`, in one map (card ids are
+ * unique for the whole game), for formatting their events together.
+ */
+export function mergeSeen(
+  entries: readonly { readonly seen?: Readonly<Partial<Record<Seat, SeenCards>>> }[],
+  viewer: Seat,
+): SeenCards {
+  const merged: Record<string, string> = {};
+  for (const entry of entries) Object.assign(merged, entry.seen?.[viewer]);
+  return merged;
 }
 
 function unknownKind(event: never): never {

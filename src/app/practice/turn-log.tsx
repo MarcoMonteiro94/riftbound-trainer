@@ -12,7 +12,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CardInstanceId, Seat } from "@/lib/sim/engine";
-import { formatEvents, type LogEntry, type LogKind } from "@/lib/sim/client/log";
+import { formatEvents, mergeSeen, type LogEntry, type LogKind } from "@/lib/sim/client/log";
 import { useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import {
   copyLogText,
@@ -33,7 +33,7 @@ export function useLoggedActions(viewer: Seat): readonly LoggedAction[] {
   return useMemo(() => {
     const lines = formatEvents(
       log.flatMap((entry) => entry.events),
-      { view, defs, viewer },
+      { view, defs, viewer, seen: mergeSeen(log, viewer) },
     );
     const actions: LoggedAction[] = [];
     let cursor = 0;

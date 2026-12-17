@@ -24,6 +24,7 @@ import {
   type DeterminizePool,
 } from "@/lib/sim/ai";
 import { DEFAULT_BOT_TIMEOUT_MS } from "./bot-runner";
+import { seenCards, type SeenCards } from "./log";
 import {
   applyIntent,
   checkIntent,
@@ -79,6 +80,21 @@ export interface ResumeHistory {
 export interface LogEntry {
   readonly intent: Intent;
   readonly events: readonly GameEvent[];
+  /**
+   * What each seat saw of the cards the events name, right before and after
+   * them (#669): a log formatted later still names a card that changed zones.
+   */
+  readonly seen: Readonly<Record<Seat, SeenCards>>;
+}
+
+/** The log entry of one applied intent, with what each seat saw of its cards. */
+function logEntry(before: GameState, result: ReturnType<typeof applyIntent>): LogEntry {
+  const seen = (seat: Seat) => seenCards(before, result.state, result.events, seat);
+  return {
+    intent: result.intent,
+    events: result.events,
+    seen: { p1: seen("p1"), p2: seen("p2") },
+  };
 }
 
 /** One undo group of the timeline: a viewer intent plus the replies that followed it. */
@@ -211,8 +227,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     const entries: LogEntry[] = [];
     for (const input of intents) {
       const result = applyIntent(state, input, defs, rules);
+      entries.push(logEntry(state, result));
       state = result.state;
-      entries.push({ intent: result.intent, events: result.events });
     }
     return { state, entries };
   };
@@ -245,7 +261,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       if (index === applied) atApplied = cursor;
       const result = applyIntent(cursor, input, defs, rules);
       records.push({
-        entry: { intent: result.intent, events: result.events },
+        entry: logEntry(cursor, result),
         turnBefore: cursor.turn.number,
       });
       cursor = result.state;
@@ -441,7 +457,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       throw error;
     }
     const record: HistoryRecord = {
-      entry: { intent: result.intent, events: result.events },
+      entry: logEntry(state, result),
       turnBefore: state.turn.number,
       ...(auto ? { auto: true } : {}),
     };

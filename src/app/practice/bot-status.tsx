@@ -39,6 +39,9 @@ function useAutoResolve(): readonly [boolean, (enabled: boolean) => void] {
   return [enabled, storeAutoResolve];
 }
 
+/** How long the bot thinks before "Bot is thinking…" shows (#669). */
+export const THINKING_DELAY_MS = 1_000;
+
 export interface BotStatusProps {
   readonly viewer: Seat;
   readonly bot: Seat;
@@ -58,6 +61,14 @@ export function BotStatus({
   const thinking = useBotThinking();
   const deadline = useBotDeadline();
   const error = useBotError();
+  // #669: the indicator waits 1s, so a quick move (a single legal option) doesn't flash it.
+  const [shownFor, setShownFor] = useState<number | null>(null);
+  useEffect(() => {
+    if (!thinking || deadline === null) return;
+    const handle = setTimeout(() => setShownFor(deadline), THINKING_DELAY_MS);
+    return () => clearTimeout(handle);
+  }, [thinking, deadline]);
+  const showThinking = thinking && deadline !== null && shownFor === deadline;
   const [countdown, setCountdown] = useState<{ deadline: number; seconds: number } | null>(null);
   useEffect(() => {
     if (!thinking || deadline === null) return;
@@ -94,7 +105,7 @@ export function BotStatus({
               Retry bot turn
             </button>
           </div>
-        ) : thinking ? (
+        ) : showThinking ? (
           <p role="status" className={styles.thinking}>
             <span className={styles.dots} aria-hidden="true" />
             <span>

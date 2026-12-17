@@ -392,6 +392,33 @@ describe("the worker protocol", () => {
     await vi.waitFor(() => expect(controller.getBotDeadline()).toBeNull());
   });
 
+  it("answers a single legal option at once, without asking the worker (#669)", async () => {
+    const { worker, sent } = fakeWorker();
+    const runner = createBotRunner("facil", { defs: DECK_DEFS, createWorker: () => worker });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(7, "p1", state.seq) });
+    const only = input.legal.find((intent) => intent.type !== "concede")!;
+    const concede = input.legal.filter((intent) => intent.type === "concede");
+    const single = { ...input, legal: [only, ...concede] };
+    const started = Date.now();
+    await expect(runner.choose(single)).resolves.toEqual(only);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(sent.filter((m) => m.type === "choose")).toHaveLength(0);
+    runner.dispose();
+  });
+
+  it("a single-option answer can still be cancelled", async () => {
+    const { worker } = fakeWorker();
+    const runner = createBotRunner("facil", { defs: DECK_DEFS, createWorker: () => worker });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(7, "p1", state.seq) });
+    const only = input.legal.find((intent) => intent.type !== "concede")!;
+    const choice = runner.choose({ ...input, legal: [only] });
+    runner.cancel();
+    await expect(choice).rejects.toBeInstanceOf(BotCancelledError);
+    runner.dispose();
+  });
+
   it("has a default timeout and validates a custom one", () => {
     expect(createBotRunner("facil").timeoutMs).toBe(5_000);
     expect(() => createBotRunner("facil", { timeoutMs: 0 })).toThrow(/timeoutMs/);
