@@ -166,3 +166,11 @@
     min-height: 0;
   }
 }
+
+/* Portrait (#581): the strip sits right of End Turn, at its row's 50px, under the
+   track; thinner padding keeps the button's touch size. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .prompt {
+    padding: 2px 3px 2px 8px;
+  }
+}

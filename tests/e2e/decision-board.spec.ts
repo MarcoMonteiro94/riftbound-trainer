@@ -50,10 +50,15 @@ test("chooseObjects: the panel list chooses too (keyboard and screen readers)", 
 }) => {
   await page.goto("/practice?scenario=decision-choose-objects");
   // On a phone the list folds behind "List" so the sheet stays a bar (#533).
+  // Wait for the panel before asking whether "List" shows; a click before hydration is lost,
+  // so retry it until the list opens.
+  await expect(decision(page)).toContainText("Choose up to 2 objects.");
   const toggle = decision(page).getByRole("button", { name: "List", exact: true });
-  if (await toggle.isVisible()) await toggle.click();
   const list = decision(page).getByRole("list").getByRole("button");
-  await expect(list).toHaveCount(4);
+  await expect(async () => {
+    if (await toggle.isVisible()) await toggle.click();
+    await expect(list).toHaveCount(4, { timeout: 1000 });
+  }).toPass();
   await list.nth(2).click();
   await expect(decision(page).getByTestId("objects-counter")).toHaveText("1 of up to 2 chosen");
   // The same unit is pressed on the table.
