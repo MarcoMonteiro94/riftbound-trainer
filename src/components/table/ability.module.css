@@ -1,0 +1,91 @@
+/* Activated abilities (#617): a pip on the card, nothing else on the board; the buttons live in the action popover. */
+.abilityHost {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+/* The card is the toggle: a hairline ring like a playable card, gold when open. No lift, no size change. */
+.abilityToggle {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  outline: 1px solid var(--color-playable);
+  outline-offset: 1px;
+}
+.abilityToggle[aria-pressed="true"] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+.abilityToggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* A small lit dot in the corner: absolute, so it takes no room and never covers a zone. */
+.abilityPip {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 3;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-playable);
+  box-shadow:
+    0 0 0 1.5px var(--color-bg),
+    0 0 6px 1px var(--color-playable);
+  pointer-events: none;
+}
+.abilityHost[data-ability-open="true"] .abilityPip {
+  background: var(--color-primary);
+  box-shadow:
+    0 0 0 1.5px var(--color-bg),
+    0 0 8px 2px var(--color-primary);
+}
+
+/* Cost icons inside a popover button. */
+.abilityButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.costRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.costEnergy {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-fill-2);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.costPower {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 1px var(--color-bg);
+}
+.costExhaust {
+  flex: none;
+}
+.costText {
+  font-size: 11px;
+  font-weight: 600;
+}
