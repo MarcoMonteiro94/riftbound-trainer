@@ -34,6 +34,7 @@ import {
   type CardInstance,
   type CardInstanceId,
   type CardType,
+  type ContinuousEffect,
   type CombatResult,
   type GameEvent,
   type GameState,
@@ -41,7 +42,7 @@ import {
   type PlayOrigin,
   type Seat,
 } from "../types";
-import { locateCard, playOriginOf, type CardLocation } from "../zones";
+import { locateCard, locatorOf, playOriginOf, type CardLocation } from "../zones";
 import {
   isDynamicAmount,
   type Amount,
@@ -437,6 +438,18 @@ export interface MatchOptions {
    * the filter only narrows what it is.
    */
   readonly anyZone?: boolean;
+  /**
+   * Só para chamadores que leem um estado que não muda durante a varredura
+   * (`objectsMatching`): `locatorOf(state)` e os efeitos contínuos derivados
+   * uma vez, em vez de uma vez por objeto (#599).
+   */
+  readonly locate?: (id: CardInstanceId) => CardLocation | null;
+  readonly effects?: () => readonly ContinuousEffect[];
+}
+
+/** `locateCard`, pelo índice de `options.locate` quando o chamador passou um. */
+function locate(state: GameState, id: CardInstanceId, options: MatchOptions): CardLocation | null {
+  return options.locate === undefined ? locateCard(state, id) : options.locate(id);
 }
 
 /**
@@ -660,7 +673,7 @@ export function matchesFilter(
   // A projected state's hidden card (`projectState`): nothing is known of it, so no filter matches.
   if (instance.defId === HIDDEN_DEF_ID) return false;
   const def = defOf(ctx, instance);
-  const where = locateCard(state, objectId);
+  const where = locate(state, objectId, options);
 
   const types =
     filter.type === undefined
@@ -798,7 +811,7 @@ export function matchesFilter(
 
   const tags =
     filter.tags !== undefined || filter.namedTag !== undefined
-      ? tagsOf(state, ctx.defs, objectId, ctx.rules.effectProviders)
+      ? tagsOf(state, ctx.defs, objectId, ctx.rules.effectProviders, options.effects?.())
       : undefined;
   if (filter.tags !== undefined && !filter.tags.every((tag) => tags!.includes(tag))) {
     return false;
@@ -944,7 +957,14 @@ export function matchesFilter(
   // Printed, granted and removed keywords (801.3, layer 3).
   if (
     filter.keyword !== undefined &&
-    !hasKeyword(state, ctx.defs, objectId, filter.keyword, ctx.rules.effectProviders)
+    !hasKeyword(
+      state,
+      ctx.defs,
+      objectId,
+      filter.keyword,
+      ctx.rules.effectProviders,
+      options.effects?.(),
+    )
   ) {
     return false;
   }
@@ -1084,7 +1104,13 @@ export function matchesFilter(
       if (attachment === undefined || attachment.attachedTo !== objectId) return false;
       const attachmentDef = defOf(ctx, attachment);
       if (attachmentDef.type !== "gear") return false;
-      return tagsOf(state, ctx.defs, attachmentId, ctx.rules.effectProviders).includes("Equipment");
+      return tagsOf(
+        state,
+        ctx.defs,
+        attachmentId,
+        ctx.rules.effectProviders,
+        options.effects?.(),
+      ).includes("Equipment");
     });
     if (equipped !== filter.equipped) return false;
   }
@@ -1094,7 +1120,7 @@ export function matchesFilter(
     const same = boundObjects(ctx, filter.sameControllerAs).some((ref) => {
       const other = instanceOf(state, ref);
       if (other === undefined || other.defId === HIDDEN_DEF_ID) return false;
-      const otherWhere = locateCard(state, ref);
+      const otherWhere = locate(state, ref, options);
       return controllerOfObject(state, other, otherWhere) === controller;
     });
     if (!same) return false;
@@ -1128,11 +1154,12 @@ export function isUntargetable(
   state: GameState,
   objectId: CardInstanceId,
   ctx: EvalContext,
+  effects?: readonly ContinuousEffect[],
 ): boolean {
   const instance = instanceOf(state, objectId);
   if (!instance) return false;
   const controller = controllerOfObject(state, instance, locateCard(state, objectId));
-  return allEffects(state, ctx.defs, ctx.rules.effectProviders).some(
+  return (effects ?? allEffects(state, ctx.defs, ctx.rules.effectProviders)).some(
     (effect) =>
       effect.target === objectId &&
       effect.op.kind === "untargetable" &&
@@ -1159,6 +1186,11 @@ export function objectsMatching(
   ctx: EvalContext,
   options: MatchOptions = {},
 ): CardInstanceId[] {
+  // Os efeitos contínuos são derivados uma vez por chamada, não por objeto (#599).
+  let derived: readonly ContinuousEffect[] | undefined;
+  const effects = () => (derived ??= allEffects(state, ctx.defs, ctx.rules.effectProviders));
+  const scan: MatchOptions = { locate: locatorOf(state), effects };
+  const untargetable = (id: CardInstanceId) => isUntargetable(state, id, ctx, effects());
   return [
     ...Object.keys(state.cards).map(cardInstanceId),
     ...state.chain.items
@@ -1166,8 +1198,8 @@ export function objectsMatching(
       .map((item) => cardInstanceId(item.id)),
   ].filter(
     (id) =>
-      matchesFilter(state, id, filter, ctx) &&
-      !(options.targeting === true && isUntargetable(state, id, ctx)),
+      matchesFilter(state, id, filter, ctx, scan) &&
+      !(options.targeting === true && untargetable(id)),
   );
 }
 

@@ -238,11 +238,14 @@ export function keywordValue(
   id: CardInstanceId,
   kw: KeywordId,
   providers: readonly EffectProvider[] = [],
+  effects?: readonly ContinuousEffect[],
 ): number {
   if (KEYWORDS[kw].stacking !== "sum") {
     throw new InternalEngineError(`keywordValue: [${kw}] is not a summing keyword`);
   }
-  const found = keywordsOf(state, defs, id, providers).find((keyword) => keyword.id === kw);
+  const found = keywordsOf(state, defs, id, providers, effects).find(
+    (keyword) => keyword.id === kw,
+  );
   return found ? (found.value as number) : 0;
 }
 

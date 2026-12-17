@@ -1416,6 +1416,9 @@ function mightChangedEvents(
   providers: EngineRules["effectProviders"],
 ): GameEvent[] {
   const events: GameEvent[] = [];
+  // Os efeitos de cada estado são derivados uma vez, não uma vez por unidade (#599).
+  const effectsBefore = allEffects(before, defs, providers);
+  const effectsAfter = allEffects(after, defs, providers);
   const isUnitLocation = (where: CardLocation | null): boolean =>
     where?.zone === "base" || where?.zone === "battlefield";
   for (const id of (Object.keys(after.cards) as CardInstanceId[]).sort()) {
@@ -1425,8 +1428,8 @@ function mightChangedEvents(
     if (!isUnitLocation(locateCard(before, id)) || !isUnitLocation(locateCard(after, id))) {
       continue;
     }
-    const from = getMight(before, defs, id, providers);
-    const to = getMight(after, defs, id, providers);
+    const from = getMight(before, defs, id, providers, effectsBefore);
+    const to = getMight(after, defs, id, providers, effectsAfter);
     if (from !== to) {
       events.push({ kind: "mightChanged", unit: id, from, to });
       if (from < MIGHTY_THRESHOLD && to >= MIGHTY_THRESHOLD) {

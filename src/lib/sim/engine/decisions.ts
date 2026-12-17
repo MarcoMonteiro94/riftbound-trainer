@@ -88,6 +88,13 @@ export interface DecisionKind<A = unknown> {
     decision: PendingDecision,
     defs?: CardDefinitionMap,
   ) => readonly A[];
+  /**
+   * Every answer of `candidates` is legal by construction (#599), and answering
+   * is never refused after `isLegal`: `legalIntents` offers them without a dry
+   * run of each one, which for a Combat Damage split would deal the damage and
+   * settle the whole Combat once per candidate.
+   */
+  readonly candidatesAreLegal?: true;
   /** Whether the kind accepts an empty list of options (a free-form name). */
   readonly allowEmptyOptions?: true;
 }

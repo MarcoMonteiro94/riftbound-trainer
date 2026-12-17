@@ -326,6 +326,7 @@ export const assignCombatDamage: DecisionKind<Assignment> = Object.freeze<Decisi
         ? canonicalAssignment(total, targets)
         : undefined;
     },
+    candidatesAreLegal: true,
     candidates: (_state, decision) => {
       const { total, targets } = optionOf(decision.options);
       return assignmentCandidates(total, targets);

@@ -84,7 +84,11 @@ export function legalIntents(
   const concede: IntentInput = { type: "concede", seat };
   const check = (intent: IntentInput) => checkCanonicalIntent(state, intent, defs, rules).ok;
   if (state.pendingDecision !== null) {
-    return [...decideCandidates(state, seat, defs, rules), concede].filter(check);
+    const decision = state.pendingDecision;
+    const candidates = decideCandidates(state, seat, defs, rules);
+    // #599: the candidates of such a kind are legal by construction; skip their dry runs.
+    const sure = decision.seat === seat && decisionKind(decision.kind, rules).candidatesAreLegal;
+    return [...(sure ? candidates : candidates.filter(check)), ...[concede].filter(check)];
   }
   const candidates: IntentInput[] = [
     ...mulliganCandidates(state, seat),
