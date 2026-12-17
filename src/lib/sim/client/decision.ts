@@ -324,12 +324,15 @@ export function objectBounds(decision: PendingDecision): ObjectBounds {
   return { min, max, options };
 }
 
-const objects = (n: number) => `${n} ${n === 1 ? "object" : "objects"}`;
-
 /** How many objects to choose, in player words: "Choose up to 2 objects.", "Choose any number of objects."… */
-export function objectsInstruction({ min, max, options }: ObjectBounds): string {
+export function objectsInstruction(
+  { min, max, options }: ObjectBounds,
+  /** What the objects are, when they are all of one kind ("rune", #640). */
+  noun = "object",
+): string {
+  const objects = (n: number) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   if (min === max) return `Choose ${objects(max)}.`;
-  if (min === 0 && max === options) return "Choose any number of objects.";
+  if (min === 0 && max === options) return `Choose any number of ${noun}s.`;
   if (min === 0) return `Choose up to ${objects(max)}.`;
   return `Choose ${min} to ${objects(max)}.`;
 }
@@ -408,6 +411,65 @@ export function distributionProblem(
   if (left > 0) return `${left} left to assign.`;
   if (left < 0) return `${-left} too many.`;
   return null;
+}
+
+/**
+ * Runes of one type in a `chooseObjects` (#640): same card, same state, so any of them answers
+ * the same. `label` is the name, with "(ready)"/"(exhausted)" when the same type shows in both.
+ */
+export interface RuneGroup {
+  readonly key: string;
+  readonly name: string;
+  readonly label: string;
+  readonly exhausted: boolean;
+  /** In list (row) order. */
+  readonly ids: readonly string[];
+}
+
+/** The options as rune groups, in the order each first appears; null unless every option is a rune. */
+export function runeGroups(
+  view: Pick<GameState, "cards">,
+  defs: CardDefinitionMap,
+  ids: readonly string[],
+): readonly RuneGroup[] | null {
+  if (ids.length === 0) return null;
+  const groups = new Map<string, { name: string; exhausted: boolean; ids: string[] }>();
+  for (const id of ids) {
+    const card = view.cards[id as CardInstanceId];
+    const def = card ? defs[card.defId] : undefined;
+    if (!card || def?.type !== "rune") return null;
+    const key = `${card.defId}:${card.exhausted ? "exhausted" : "ready"}`;
+    const group = groups.get(key) ?? { name: def.name, exhausted: card.exhausted, ids: [] };
+    group.ids.push(id);
+    groups.set(key, group);
+  }
+  const all = [...groups.entries()];
+  return all.map(([key, group]) => {
+    const mixed = all.some(([, other]) => other.name === group.name && other !== group);
+    const state = group.exhausted ? "exhausted" : "ready";
+    return { key, ...group, label: mixed ? `${group.name} (${state})` : group.name };
+  });
+}
+
+/**
+ * The selection with `count` runes of `group` chosen: the group's chosen runes stay (the last
+ * ones leave first) and its first unchosen ones join, never past `max` in all.
+ */
+export function withGroupCount(
+  selected: readonly string[],
+  group: Pick<RuneGroup, "ids">,
+  count: number,
+  max: number,
+): readonly string[] {
+  const inGroup = selected.filter((id) => group.ids.includes(id));
+  const others = selected.length - inGroup.length;
+  const target = Math.max(0, Math.min(count, group.ids.length, max - others));
+  if (target <= inGroup.length) {
+    const drop = new Set(inGroup.slice(target));
+    return selected.filter((id) => !drop.has(id));
+  }
+  const added = group.ids.filter((id) => !selected.includes(id)).slice(0, target - inGroup.length);
+  return [...selected, ...added];
 }
 
 /** A thing a decision lists: a card by its name, a pending trigger by its source's. */

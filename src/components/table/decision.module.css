@@ -57,6 +57,33 @@
   font-weight: 600;
 }
 
+/* #640: one rune type per row: − / the type and "N of M" chosen / +, so every type
+   fits the panel at once with Confirm in view. */
+.groupRow {
+  padding: var(--space-1);
+}
+
+.groupName {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+}
+
+.groupName > .name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groupName > .muted {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 .actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

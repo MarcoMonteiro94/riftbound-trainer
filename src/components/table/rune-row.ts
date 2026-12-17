@@ -77,3 +77,20 @@ function place(
   );
   return { offsets, widths, visible, step, width };
 }
+
+/** A box's extent on the row's axis, in px (screen coordinates). */
+export interface Span {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * How far the row may grow past its own edge over the Base beside it (#640): up to the Base's
+ * far edge, on whichever side the Base sits; 0 with no Base, or one that overlaps the row.
+ */
+export function runeReach(row: Span, base: Span | null): number {
+  if (!base) return 0;
+  if (base.start >= row.end) return base.end - row.end;
+  if (base.end <= row.start) return row.start - base.start;
+  return 0;
+}

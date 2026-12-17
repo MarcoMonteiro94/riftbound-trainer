@@ -319,6 +319,9 @@ const decisionScenario = (
 const INCINERATE_SETUP = starterMatchSetup(31);
 const INCINERATE: GameConfigInput = INCINERATE_SETUP.config;
 const INCINERATE_DEFS: CardDefinitionMap = INCINERATE_SETUP.defs;
+/** p1's 6 runes at the Base in turn 5 of the Incinerate match (#640). */
+const INCINERATE_RUNES = ["c118", "c119", "c137", "c138", "c147", "c148"] as const;
+
 const INCINERATE_INTENTS: readonly IntentInput[] = [
   { type: "mulligan", seat: "p1", cardIds: [] },
   { type: "mulligan", seat: "p2", cardIds: [] },
@@ -501,6 +504,7 @@ export const SCENARIO_IDS = [
   "incinerate",
   "falling-star",
   "annie-ready-runes",
+  "annie-ready-runes-late",
   "irelia-discount",
   "large-hand",
   "hidden-card",
@@ -1030,6 +1034,23 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: INCINERATE_DEFS,
     viewer: "p1",
     intents: INCINERATE_INTENTS.slice(0, 5),
+  },
+  "annie-ready-runes-late": {
+    description:
+      "Annie × Garen starters (seed 31), turn 5 (#640): p1 exhausts all 6 runes and ends the turn; Annie - Dark Child asks which to ready (up to 2 of 6 exhausted runes, overlapping on a narrow row).",
+    config: INCINERATE,
+    defs: INCINERATE_DEFS,
+    viewer: "p1",
+    intents: [
+      ...INCINERATE_INTENTS,
+      ...INCINERATE_RUNES.map((runeId) => ({
+        type: "activateRune" as const,
+        seat: "p1" as const,
+        runeId,
+        ability: "exhaust" as const,
+      })),
+      { type: "endTurn", seat: "p1" },
+    ],
   },
   "screenshot-combat": {
     description:

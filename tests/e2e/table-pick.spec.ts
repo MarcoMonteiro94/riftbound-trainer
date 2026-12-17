@@ -50,6 +50,21 @@ async function expectListPressed(page: Page, count: number, at: string) {
   if (folded) await decision(page).getByRole("button", { name: "Hide list" }).click();
 }
 
+/** The rune rows of the panel list (#640) add up to `count` chosen. */
+async function expectGroupsChosen(page: Page, count: number, at: string) {
+  const toggle = decision(page).getByRole("button", { name: "List", exact: true });
+  const folded = await toggle.isVisible();
+  if (folded) await toggle.click();
+  const counts = await decision(page)
+    .locator("[data-group-count]")
+    .evaluateAll((els) => els.map((el) => Number(el.textContent!.split(" of ")[0])));
+  expect(
+    counts.reduce((sum, n) => sum + n, 0),
+    at,
+  ).toBe(count);
+  if (folded) await decision(page).getByRole("button", { name: "Hide list" }).click();
+}
+
 async function expectNoScroll(page: Page, at: string) {
   const scroll = await page.evaluate(() => ({
     sh: document.documentElement.scrollHeight,
@@ -89,8 +104,8 @@ test("Annie: tap 2 exhausted runes on the table, 2 of up to 2, Confirm readies t
     await picks.nth(1).click();
     await expect(counter, at).toHaveText("2 of up to 2 chosen");
     await expect(runes.locator('[data-pick="chosen"]'), at).toHaveCount(2);
-    // The panel list follows the table.
-    await expectListPressed(page, 2, at);
+    // The panel list follows the table: runes list one row per type (#640).
+    await expectGroupsChosen(page, 2, at);
     await expectNoScroll(page, at);
 
     const ids = await picks.evaluateAll((els) => els.map((el) => el.getAttribute("data-pick-id")));
