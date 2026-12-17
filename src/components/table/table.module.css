@@ -2009,13 +2009,13 @@
 }
 
 /* ---------- desktop reference sizes (rule 3 and rule 6) ---------- */
-@media (min-width: 900px) and (max-height: 760px) {
+@media (min-width: 900px) and (max-height: 500px) {
   .table {
     --card-width: 79.5px;
   }
 }
 
-@media (min-width: 900px) and (max-width: 1300px) {
+@media (min-width: 900px) and (max-width: 1300px) and (max-height: 500px) {
   .table {
     --bf-w: 375px;
     --bf-h: 251px;
@@ -2026,7 +2026,7 @@
   }
 }
 
-@media (min-width: 900px) and (max-width: 1100px) {
+@media (min-width: 900px) and (max-width: 1100px) and (max-height: 500px) {
   .table {
     --card-width: clamp(52px, 6vw, 62px);
     --bf-w: 260px;
@@ -2613,7 +2613,7 @@
 
 /* ---------- player plates on short desktops and phones (#509) ---------- */
 /* Short desktop: a slimmer plate and smaller nodes keep the opponent's track clear of End Turn. */
-@media (min-width: 900px) and (max-height: 800px) {
+@media (min-width: 900px) and (max-height: 500px) {
   .table {
     --plate-h: 32px;
     --plate-gap: 6px;
@@ -2870,7 +2870,7 @@
    The app header leaves the field about 660px: the opponent hand shows its
    lower 40% like a hand bleeding past the top edge and the battlefields keep
    232px, within 10% of the 251px reference. */
-@media (min-width: 900px) and (max-height: 760px) {
+@media (min-width: 900px) and (max-height: 500px) {
   .table {
     --bf-h: 232px;
   }
@@ -3248,7 +3248,7 @@
    hand stays at the screen edge. Below 800px of height the bands keep their
    old layout: the slack between a band and the battlefields is where the
    Move/Play button sits clear of the "Move here" chips (#536). */
-@media (min-width: 900px) and (min-height: 800px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .table {
     /* The bands never shrink below their content (.player has min-height: 0). */
     grid-template-rows: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
@@ -3270,30 +3270,28 @@
   }
 }
 
-/* ---------- #597: big desktops scale the whole board ----------
-   Up to 1440x900 the reference sizes above hold (spec §3.1/§3.2). Past 900px
-   tall the single --card-width grows with the viewport height (82.75px at 900px
-   → 9.194dvh), capped by the width (5.8vw keeps two battlefields, both tracks
-   and the side panel in the row), and every board size derives from it with
-   the 1440x900 ratios: battlefields 451x291, tracks 128px with 43px nodes,
-   the 128x72 plates and the 127px action column. */
-@media (min-width: 1101px) and (min-height: 901px) {
+/* ---------- #642: the desktop board is a canvas ----------
+   From 900x501 the board is laid out at one logical size, the 1440x900 field
+   (spec §3.1/§3.2), and match-table scales it whole to the room beside the
+   native side panel (board-canvas.ts). Its sizes are the 1440x900 ones at
+   every desktop viewport: the rules keyed to the viewport (short, narrow or
+   big desktops) only keep their landscape-phone half, and the lengths that
+   followed the viewport width take their 1440 values here. */
+@media (min-width: 900px) and (min-height: 501px) {
   .table {
-    --card-width: max(82.75px, min(9.194dvh, 5.8vw));
-    --bf-w: calc(var(--card-width) * 5.45);
-    --bf-h: calc(var(--card-width) * 3.5166);
-    --track-w: calc(var(--card-width) * 1.547);
-    --plate-w: var(--track-w);
+    --track-w: 128px;
   }
 
-  .scoreTrack {
-    --track-node: calc(var(--card-width) * 0.52);
+  .playerRow {
+    gap: 12px;
+  }
+
+  .areaRunes {
+    width: min(432px, calc(var(--placed-card-width) * 3.6));
   }
 
   .turnActions {
-    width: calc(var(--card-width) * 1.535);
-    --end-turn-h: calc(var(--card-width) * 0.6526);
-    --end-turn-font: calc(var(--card-width) * 0.145);
+    width: 127px;
   }
 }
 

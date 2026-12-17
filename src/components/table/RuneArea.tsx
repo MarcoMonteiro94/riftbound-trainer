@@ -8,7 +8,7 @@ import { useLogHighlight } from "./highlight";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { Pile } from "./Pile";
-import { runeReach, runeRowLayout, type RuneRowLayout } from "./rune-row";
+import { runeReach, runeRowLayout, runeSpreadReach, type RuneRowLayout } from "./rune-row";
 import pileStyles from "./pile.module.css";
 import styles from "./table.module.css";
 
@@ -25,6 +25,7 @@ const RUNE_GAP = 4;
 function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean) {
   const ref = useRef<HTMLUListElement>(null);
   const [measure, setMeasure] = useState<{ available: number; w: number; h: number } | null>(null);
+  const turned = exhausted.map((flag) => (flag ? "1" : "0")).join("");
   useLayoutEffect(() => {
     const row = ref.current;
     if (!row) return;
@@ -40,12 +41,24 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean)
       const own = Math.floor(parseFloat(getComputedStyle(row).width));
       const rowBox = row.getBoundingClientRect();
       const baseBox = base?.getBoundingClientRect();
-      const reach = runeReach(
-        { start: rowBox.left, end: rowBox.right },
-        baseBox ? { start: baseBox.left, end: baseBox.right } : null,
-      );
-      const available = own + Math.floor(reach);
-      const next = { available, w: card.offsetWidth, h: card.offsetHeight };
+      // The rects are on screen and the board may be scaled (#642): back to layout px.
+      const scale = row.offsetWidth > 0 ? rowBox.width / row.offsetWidth : 1;
+      const reach =
+        runeReach(
+          { start: rowBox.left, end: rowBox.right },
+          baseBox ? { start: baseBox.left, end: baseBox.right } : null,
+        ) / (scale > 0 ? scale : 1);
+      const w = card.offsetWidth;
+      const h = card.offsetHeight;
+      // #642: only as far over the Base as a pointer-sized step needs, so the Base stays readable.
+      const extra = runeSpreadReach(own, Math.floor(reach), {
+        cardWidth: w,
+        cardHeight: h,
+        gap: RUNE_GAP,
+        exhausted: [...turned].map((flag) => flag === "1"),
+      });
+      const available = own + extra;
+      const next = { available, w, h };
       setMeasure((prev) =>
         prev && prev.available === next.available && prev.w === next.w && prev.h === next.h
           ? prev
@@ -61,7 +74,7 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean)
     if (card) observer.observe(card);
     if (base) observer.observe(base);
     return () => observer.disconnect();
-  }, [ids, spread]);
+  }, [ids, spread, turned]);
   const layout: RuneRowLayout | null =
     measure && measure.w > 0
       ? runeRowLayout({

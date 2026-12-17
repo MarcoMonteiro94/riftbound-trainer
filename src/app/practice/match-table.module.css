@@ -2590,45 +2590,31 @@ a.boardRailButton {
   }
 }
 
-/* #597: on big desktops the side panel grows with the board (248px at 900px
-   tall, the same 9.194dvh card scale), up to 360px. The action column above
-   the board's End Turn grows with it. */
-/* #597: past the short desktop (1280x720 keeps its room for the base row's move
-   button) the hand shows a little more, ~20% past the bottom edge instead of 24%. */
-@media (min-width: 1101px) and (min-height: 761px) {
+/* #597: the hand shows ~20% past the bottom edge (24% before); the desktop board
+   is laid out at its 1440x900 size (#642), so this holds on every desktop. */
+@media (min-width: 900px) and (min-height: 501px) {
   .table [data-area="you"] [data-area="hand"] {
     margin-bottom: calc(var(--hand-card-height) * -0.26);
   }
 }
 
-@media (min-width: 1101px) and (min-height: 901px) {
-  .table {
-    --rail: clamp(248px, 27.56dvh, 360px);
-  }
-  .turnColumn > .switchSeat {
-    height: max(39px, 4.333dvh);
-    font-size: max(10px, 1.111dvh);
-  }
-  .turnColumn > .phaseLabel {
-    height: max(52px, 5.778dvh);
+/* #642: the board as a canvas. The side panel keeps its native size (248px,
+   text and controls 1:1, no zoom); the board is laid out at the logical size
+   use-board-canvas puts on the field and scaled whole to it, smaller on a
+   laptop and larger on a big screen. The overlays placed by viewport
+   coordinates (the card action, the top toast) are siblings of the table, so
+   the scale never moves them. */
+@media (min-width: 900px) and (min-height: 501px) {
+  /* The table's layout box stays at the logical size; only its paint is scaled. */
+  .field[data-canvas] div:has(> [data-testid="table"]) {
+    overflow: clip;
   }
 
-  /* #628: the rail's text and spacing grow with it (248px at 1440x900 and
-     below). Zoom keeps the 248px layout and scales it whole; the rail width
-     stays the clamp above. Sheets placed by coordinates (anchored or over the
-     top) and the fixed showdown prompt keep their own size. */
-  .table {
-    --panel-zoom: calc(var(--rail) / 248px);
-    --panel-head: calc(156px * var(--panel-zoom));
-  }
-  .panel > :not([data-anchored], [data-layout="top"], [data-mode]) {
-    zoom: var(--panel-zoom);
-  }
-  .header {
-    zoom: var(--panel-zoom);
-    top: calc(5px / var(--panel-zoom));
-    right: calc(5px / var(--panel-zoom));
-    width: 246px;
-    height: 156px;
+  .field[data-canvas] [data-testid="table"] {
+    flex: none;
+    width: var(--board-w);
+    height: var(--board-h);
+    transform: scale(var(--board-scale));
+    transform-origin: 0 0;
   }
 }

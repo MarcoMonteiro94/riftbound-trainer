@@ -46,6 +46,8 @@ function measure(page: Page, owner: "You" | "Opponent") {
     const poolRect = pool ? rect(pool) : null;
     const viewer = owner === "You";
     const items = [...row.querySelectorAll(":scope > li")];
+    // #642: the desktop board is scaled; the step and the gap are in its logical pixels.
+    const k = row.getBoundingClientRect().width / row.offsetWidth || 1;
     return {
       zone: rect(zone),
       row: rect(row),
@@ -58,8 +60,8 @@ function measure(page: Page, owner: "You" | "Opponent") {
         const r = li.getBoundingClientRect();
         const mark = li.querySelector(":scope > span[aria-hidden]");
         return {
-          start: viewer ? r.left : -r.right,
-          width: r.width,
+          start: (viewer ? r.left : -r.right) / k,
+          width: r.width / k,
           covered: li.hasAttribute("data-covered"),
           marked: li.hasAttribute("data-marked"),
           markShown: !!mark && getComputedStyle(mark).display !== "none",
