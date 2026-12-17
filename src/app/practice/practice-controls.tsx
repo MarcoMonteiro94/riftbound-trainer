@@ -300,12 +300,12 @@ export function PracticeControls({
       <div className={styles.actions}>
         {onRestart ? (
           <button type="button" className={styles.button} onClick={onRestart}>
-            {seeded ? "Restart (same seed)" : "Restart"}
+            {seeded ? "Replay same shuffle" : "Restart"}
           </button>
         ) : null}
         {onNewSeed ? (
           <button type="button" className={styles.button} onClick={onNewSeed}>
-            New seed
+            New game
           </button>
         ) : null}
       </div>

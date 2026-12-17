@@ -230,7 +230,7 @@ describe("hot-seat (#123)", () => {
   it("offers Restart and the seed only with the callbacks of a seeded match", () => {
     renderTable({ kind: "scenario", id: "main-phase" }, "Scenario main-phase");
     act(() => container.querySelector<HTMLButtonElement>('[data-testid="setup-toggle"]')!.click());
-    expect(button("New seed")).toBeUndefined();
+    expect(button("New game")).toBeUndefined();
     expect(container.textContent).not.toContain("Copy link");
   });
 });
