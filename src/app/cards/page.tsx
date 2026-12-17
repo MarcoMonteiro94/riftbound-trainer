@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import {
   CARD_PAGE_SIZE,
   catalogFacets,
+  libraryCardCount,
   libraryPage,
   getCardCatalog,
   parseCatalogFilters,
@@ -60,7 +61,7 @@ export default async function CardsPage({
         <CatalogBrowser
           initialFilters={filters}
           facets={catalogFacets(catalog)}
-          catalogSize={catalog.length}
+          catalogSize={libraryCardCount(catalog)}
           initialTotal={page.total}
           initialEntries={page.entries}
           catalog={toCatalogIndex(catalog)}

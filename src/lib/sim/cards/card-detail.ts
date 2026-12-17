@@ -63,6 +63,14 @@ export function groupLibraryEntries(cards: readonly CatalogCard[]): LibraryEntry
   return entries;
 }
 
+/**
+ * O número de cartas que o site anuncia: o de entradas da biblioteca (tokens de uma família contam
+ * uma vez), o mesmo que `/cards` lista sem filtro. Home, login e `/cards` usam este (#712).
+ */
+export function libraryCardCount(cards: readonly CatalogCard[]): number {
+  return groupLibraryEntries(cards).length;
+}
+
 /** `ogn-202-298` → `202`; `unl-t02` → `T02`; `ogn-030a-298` → `030a`. */
 export function printNumber(print: Pick<CardPrint, "riftbound_id">): string {
   const part = print.riftbound_id.split("-")[1] ?? "";
