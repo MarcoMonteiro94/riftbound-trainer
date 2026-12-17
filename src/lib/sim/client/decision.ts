@@ -523,14 +523,22 @@ export interface TargetSides {
  * #735: a target `chooseObjects` (`params.target`) among units counts how many
  * are controlled by the deciding seat (friendly) and how many by the opponent
  * (enemy). Null for any other choice (a discard, readying runes, the cards of
- * a deck) and when the options are not all units.
+ * a deck), when the options are not all units, and when the choice has no
+ * action (Equip and Quick-Draw only ever target friendly units, so they keep
+ * their one-tap flow).
  */
 export function targetSides(
   view: Pick<GameState, "cards">,
   defs: CardDefinitionMap,
   decision: PendingDecision,
 ): TargetSides | null {
-  if (decision.kind !== "chooseObjects" || decision.params.target !== true) return null;
+  if (
+    decision.kind !== "chooseObjects" ||
+    decision.params.target !== true ||
+    typeof decision.params.action !== "string"
+  ) {
+    return null;
+  }
   const options = decision.options.filter((option): option is string => typeof option === "string");
   if (options.length === 0 || options.length !== decision.options.length) return null;
   let friendly = 0;

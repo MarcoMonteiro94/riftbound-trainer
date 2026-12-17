@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cardInstanceId } from "@/lib/sim/engine";
 import {
   createScenarioController,
   ONLY_FRIENDLY_TARGETS_WARNING,
@@ -45,6 +46,30 @@ describe("targetSides (#735)", () => {
     const controller = createScenarioController("annie-ready-runes");
     const view = controller.getView("p1");
     expect(view.pendingDecision).toMatchObject({ kind: "chooseObjects" });
+    expect(targetSides(view, controller.defs, view.pendingDecision!)).toBeNull();
+  });
+
+  it("returns null for Equip targets, which can only be friendly and keep one tap", () => {
+    const controller = createScenarioController("equipment");
+    const play = controller
+      .legalIntents("p1")
+      .find(
+        (intent) =>
+          intent.type === "playCard" &&
+          controller.defs[controller.getState().cards[cardInstanceId(intent.cardId)]!.defId]
+            ?.name === "Guardian Angel",
+      )!;
+    controller.dispatch(play);
+    const state = controller.getState();
+    const gear = state.players.p1.base.find(
+      (id) => controller.defs[state.cards[id]!.defId]?.name === "Guardian Angel",
+    )!;
+    const equip = controller
+      .legalIntents("p1")
+      .find((intent) => intent.type === "activateAbility" && intent.sourceId === gear)!;
+    controller.dispatch(equip);
+    const view = controller.getView("p1");
+    expect(view.pendingDecision).toMatchObject({ kind: "chooseObjects", params: { target: true } });
     expect(targetSides(view, controller.defs, view.pendingDecision!)).toBeNull();
   });
 });
