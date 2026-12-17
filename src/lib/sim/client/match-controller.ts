@@ -54,6 +54,19 @@ export interface MatchControllerOptions {
    * form the baseline: undo never goes past them.
    */
   readonly initialIntents?: readonly IntentInput[];
+  /**
+   * Retoma uma partida salva (#600): o log de intents depois do baseline,
+   * inclusive o futuro desfeito, e quantos deles estão aplicados. Lança como
+   * `replay` se o log não vale mais; quem chama volta para uma partida nova.
+   */
+  readonly resume?: ResumeHistory;
+}
+
+/** The history after the baseline, as `exportHistory` saves it and `resume` reads it. */
+export interface ResumeHistory {
+  readonly intents: readonly IntentInput[];
+  /** How many of `intents` are applied (the rest is the undone future). */
+  readonly applied: number;
 }
 
 /** One applied intent, in the canonical form the schema parsed, with its events. */
@@ -143,6 +156,8 @@ export interface MatchController {
   canRedo(): boolean;
   /** The timeline steps after the baseline, with the applied position. */
   getHistory(): MatchHistory;
+  /** Every intent after the baseline (undone future included) and how many are applied: what to save. */
+  exportHistory(): { readonly intents: readonly Intent[]; readonly applied: number };
   /**
    * Move to the state after `step` (0-based in `getHistory().steps`): backward
    * replays the kept prefix, forward applies the undone future. A new dispatch
@@ -200,7 +215,32 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   /** How many entries of `history` are applied in the current state. */
   let appliedCount = 0;
   let state = baseline.state;
-  let log: readonly LogEntry[] = baseline.entries;
+  if (options.resume) {
+    const { intents, applied } = options.resume;
+    if (!Number.isInteger(applied) || applied < 0 || applied > intents.length) {
+      throw new Error(`resume: applied ${applied} is outside the ${intents.length} saved intents`);
+    }
+    const records: HistoryRecord[] = [];
+    let cursor = baseline.state;
+    let atApplied = baseline.state;
+    intents.forEach((input, index) => {
+      if (index === applied) atApplied = cursor;
+      const result = applyIntent(cursor, input, defs, rules);
+      records.push({
+        entry: { intent: result.intent, events: result.events },
+        turnBefore: cursor.turn.number,
+      });
+      cursor = result.state;
+    });
+    if (applied === intents.length) atApplied = cursor;
+    history = records;
+    appliedCount = applied;
+    state = atApplied;
+  }
+  let log: readonly LogEntry[] = [
+    ...baseline.entries,
+    ...history.slice(0, appliedCount).map((record) => record.entry),
+  ];
   let events: readonly GameEvent[] = log.flatMap((entry) => entry.events);
   let historySnapshot: MatchHistory | null = null;
   let version = 0;
@@ -408,6 +448,10 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     canUndo: () => !conceded() && historyOf().position > 0,
     canRedo: () => !conceded() && historyOf().position < historyOf().total,
     getHistory: () => historyOf(),
+    exportHistory: () => ({
+      intents: history.map((record) => record.entry.intent),
+      applied: appliedCount,
+    }),
     goToStep(step) {
       if (conceded()) return false;
       const target = historyOf().steps[step];

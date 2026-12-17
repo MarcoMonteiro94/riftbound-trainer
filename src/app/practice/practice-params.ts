@@ -20,6 +20,7 @@ import {
   SCENARIO_IDS,
   type MatchController,
   type PracticeDecks,
+  type ResumeHistory,
   type SavedPracticeDeck,
   type ScenarioId,
 } from "@/lib/sim/client";
@@ -329,6 +330,7 @@ export function effectiveSetup(
 export function createPracticeController(
   setup: PracticeSetup,
   savedDecks: readonly SavedPracticeDeck[] = [],
+  resume?: ResumeHistory,
 ): MatchController {
   if (setup.kind === "scenario") return createScenarioController(setup.id);
   const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
@@ -338,6 +340,7 @@ export function createPracticeController(
     defs,
     rules,
     viewer: "p1",
+    resume,
   });
 }
 

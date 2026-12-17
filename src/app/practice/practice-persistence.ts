@@ -1,0 +1,147 @@
+/**
+ * A partida da prática sobrevive ao reload (#600): o controller é salvo a cada
+ * mudança (log de intents + posição do undo) e reaberto no mesmo `hash`; a
+ * partida terminada vira um resultado local que o hub lista. Cenários não são
+ * salvos (são fixtures). Falha de storage degrada em silêncio.
+ */
+
+import { hashState } from "@/lib/sim/engine";
+import {
+  DEFAULT_PRACTICE_DECKS,
+  clearActiveMatch,
+  readActiveMatch,
+  recordMatchResult,
+  deleteMatchResult,
+  writeActiveMatch,
+  type ActiveMatch,
+  type MatchController,
+  type ResumeHistory,
+  type SavedPracticeDeck,
+} from "@/lib/sim/client";
+import {
+  createPracticeController,
+  opponentOf,
+  practiceDeckName,
+  practiceSetupHref,
+  practiceSourceLabel,
+  type PracticeSetup,
+} from "./practice-params";
+
+/** One match per setup; the bot level is not part of it (a new level keeps the match). */
+export function practiceMatchKey(setup: PracticeSetup): string {
+  if (setup.kind === "scenario") return `scenario:${setup.id}:${opponentOf(setup)}`;
+  const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
+  return `seed:${setup.seed}:${opponentOf(setup)}:${decks.p1}:${decks.p2}:${setup.first ?? ""}`;
+}
+
+/**
+ * The controller for a setup: the saved match when it is this one and still
+ * replays to the saved hash, a new one otherwise (the stale save is dropped).
+ */
+export function createPersistedController(
+  setup: PracticeSetup,
+  savedDecks: readonly SavedPracticeDeck[] = [],
+  store?: Storage | null,
+): MatchController {
+  if (setup.kind === "scenario") return createPracticeController(setup, savedDecks);
+  const saved = readActiveMatch(store);
+  if (saved && saved.key === practiceMatchKey(setup)) {
+    try {
+      const controller = createPracticeController(setup, savedDecks, {
+        intents: saved.intents as unknown as ResumeHistory["intents"],
+        applied: saved.applied,
+      });
+      if (hashState(controller.getState()) === saved.hash) return controller;
+    } catch {
+      // The log no longer applies (engine or deck changed): start over.
+    }
+    clearActiveMatch(store);
+  }
+  return createPracticeController(setup, savedDecks);
+}
+
+export interface PersistOptions {
+  readonly setup: PracticeSetup;
+  readonly savedDecks?: readonly SavedPracticeDeck[];
+  readonly store?: Storage | null;
+  /** Clock for the result's date and id; the engine stays pure, the app passes the time. */
+  readonly now?: () => Date;
+}
+
+/**
+ * Writes the match to storage: the active match while it is live; when it
+ * finishes the active match is cleared and one result is recorded. Returns the stop.
+ */
+export function persistMatch(
+  controller: MatchController,
+  { setup, savedDecks = [], store, now = () => new Date() }: PersistOptions,
+): () => void {
+  if (setup.kind === "scenario") return () => {};
+  const key = practiceMatchKey(setup);
+  const vs = opponentOf(setup);
+  const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
+  // Só na memória da sessão: o resultado já gravado de uma partida desfeita é retirado.
+  let resultId: string | undefined;
+
+  let lastSignature = "";
+  const sync = () => {
+    const { intents, applied } = controller.exportHistory();
+    // Notifications also come from "bot thinking": only a changed log is worth a write.
+    const signature = `${intents.length}:${applied}`;
+    if (signature === lastSignature) return;
+    lastSignature = signature;
+    const state = controller.getState();
+    if (intents.length === 0) {
+      // A fresh table does not erase another saved match until the first move.
+      if (readActiveMatch(store)?.key === key) clearActiveMatch(store);
+      resultId = undefined;
+      return;
+    }
+    if (state.status.kind === "finished") {
+      if (resultId === undefined) {
+        const id = `${now().getTime()}-${setup.seed}`;
+        resultId = id;
+        recordMatchResult(
+          {
+            id,
+            endedAt: now().toISOString(),
+            label: practiceSourceLabel(setup, savedDecks),
+            opponent: practiceDeckName(decks.p2, savedDecks),
+            vs,
+            ...(vs === "bot" && setup.level ? { level: setup.level } : {}),
+            seed: setup.seed,
+            winner: state.status.winner,
+            reason: state.status.reason,
+            turns: state.turn.number,
+            href: practiceSetupHref(setup),
+          },
+          store,
+        );
+      }
+      // Terminada: vira só o resultado; um Rematch ou um reload começa uma partida nova.
+      clearActiveMatch(store);
+      return;
+    } else if (resultId !== undefined) {
+      // Undid a finished match (a loss on points can be taken back): the result no longer stands.
+      deleteMatchResult(resultId, store);
+      resultId = undefined;
+    }
+    const active: ActiveMatch = {
+      v: 1,
+      key,
+      href: practiceSetupHref(setup),
+      label: practiceSourceLabel(setup, savedDecks),
+      vs,
+      ...(vs === "bot" && setup.level ? { level: setup.level } : {}),
+      turn: state.turn.number,
+      intents: intents as unknown as ActiveMatch["intents"],
+      applied,
+      hash: hashState(state),
+    };
+    writeActiveMatch(active, store);
+  };
+
+  sync();
+  const unsubscribe = controller.subscribe(sync);
+  return unsubscribe;
+}

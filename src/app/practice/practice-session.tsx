@@ -21,11 +21,13 @@ import type { BotLevel } from "@/lib/sim/ai";
 import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
 import { MatchTable } from "./match-table";
 import type { HotSeatPrefs } from "./practice-controls";
+import { createPersistedController, persistMatch } from "./practice-persistence";
 import {
   botLevelLabel,
   createPracticeController,
   levelOf,
   opponentOf,
+  practiceSetupHref,
   practiceSourceLabel,
   type PracticeOpponent,
   type PracticeSetup,
@@ -63,8 +65,21 @@ export function PracticeSession({
   // State, not a memo: the controller holds the match and must not be dropped.
   const [match, setMatch] = useState(() => ({
     round: 0,
-    controller: createPracticeController(setup, savedDecks),
+    controller: createPersistedController(setup, savedDecks),
   }));
+  // The match is saved after every change, so a reload or a closed tab resumes it (#600).
+  const { controller } = match;
+  // `setup` can be a new object on every render: the effect follows its link instead.
+  const latest = useRef({ setup, savedDecks });
+  useEffect(() => {
+    latest.current = { setup, savedDecks };
+  });
+  const setupHref = practiceSetupHref(setup);
+  useEffect(
+    () => persistMatch(controller, latest.current),
+    // The saved level and deck names follow the link; `latest` holds the rest.
+    [controller, setupHref],
+  );
   useEffect(() => {
     // The deck played becomes the equipped one, so "Change deck" opens on it.
     if (p1Deck !== null) writeEquippedDeck(p1Deck);
