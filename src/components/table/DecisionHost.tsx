@@ -32,10 +32,13 @@ import {
   distributionProblem,
   moveItem,
   objectBounds,
+  objectNoun,
   objectsCounter,
-  objectsInstruction,
   objectsProblem,
+  objectsPrompt,
+  objectsSource,
   peekInstruction,
+  peekPrompt,
   locationLabel,
   modeBounds,
   modeInstruction,
@@ -382,9 +385,15 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   // #474: cards the table doesn't show (the top of a deck) are laid out large,
   // in a row, in the sheet that drops from the top.
   const offBoard = offBoardOptions(view, decision);
+  // #639: the heading names the card and what it does to the objects.
   const lead = offBoard
     ? peekLead(view, defs, decision, bounds, seat)
-    : objectsInstruction(bounds, groups ? "rune" : undefined);
+    : objectsPrompt(
+        decision,
+        bounds,
+        objectsSource(view, defs, decision),
+        objectNoun(view, defs, options),
+      );
   // #533: on a phone the table is where the objects are chosen; the list folds
   // behind a toggle so the sheet stays a bar under the table.
   const [listOpen, setListOpen] = useState(false);
@@ -524,7 +533,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   );
 }
 
-/** The peek's heading: the resolving card's name and whose deck was looked at. */
+/** The peek's heading: the resolving card's name, what it does and whose deck was looked at. */
 function peekLead(
   view: GameState,
   defs: CardDefinitionMap,
@@ -532,16 +541,12 @@ function peekLead(
   bounds: ReturnType<typeof objectBounds>,
   seat: Seat,
 ): string {
-  const resolving = view.chain.items.find((item) => item.id === view.chain.resolvingItem);
-  const card =
-    resolving?.sourceId === undefined
-      ? undefined
-      : (view.cards as Readonly<Record<string, { defId: string } | undefined>>)[resolving.sourceId];
-  const source = card ? (defs[card.defId]?.name ?? null) : null;
+  const source = objectsSource(view, defs, decision);
   const first = decision.options.find((option): option is string => typeof option === "string");
   const yours =
     first !== undefined && (view.players[seat].mainDeck as readonly string[]).includes(first);
-  return peekInstruction(bounds, source, yours ? "yours" : "opponent's");
+  const deck = yours ? "yours" : "opponent's";
+  return peekPrompt(decision, bounds, source, deck) ?? peekInstruction(bounds, source, deck);
 }
 
 /** A looked-at card's printed art, or its name on a plain face. */

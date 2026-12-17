@@ -363,10 +363,12 @@ export function projectState(state: GameState, viewer: Seat): GameState {
             state.pendingDecision.params.replacement === true
               ? { replacement: true }
               : state.pendingDecision.seat !== viewer &&
-                  "totalMight" in state.pendingDecision.params
+                  ("totalMight" in state.pendingDecision.params ||
+                    "source" in state.pendingDecision.params)
                 ? Object.fromEntries(
                     Object.entries(state.pendingDecision.params).filter(
-                      ([key]) => key !== "totalMight",
+                      // #639: `source` may be a card still in its player's hand.
+                      ([key]) => key !== "totalMight" && key !== "source",
                     ),
                   )
                 : state.pendingDecision.params,

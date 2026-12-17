@@ -371,12 +371,47 @@ function splitTotalOf(
   return value;
 }
 
+/**
+ * #639: the kind of the first step of `program` that acts on the objects bound
+ * to `bind` (its `target` is `{ bound: bind }`): "ready" for "ready 2 runes",
+ * "deal" for "deal 2 to a unit". Undefined when no step reads it as its target.
+ */
+export function actionOfBound(program: Step | undefined, bind: string): string | undefined {
+  const walk = (node: unknown): string | undefined => {
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const found = walk(child);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    }
+    if (node === null || typeof node !== "object") return undefined;
+    const record = node as Readonly<Record<string, unknown>>;
+    const target = record.target as { readonly bound?: unknown } | undefined;
+    if (
+      typeof record.kind === "string" &&
+      typeof target === "object" &&
+      target !== null &&
+      target.bound === bind
+    ) {
+      return record.kind;
+    }
+    for (const value of Object.values(record)) {
+      const found = walk(value);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  return walk(program);
+}
+
 export function targetRequest(
   spec: TargetSpec,
   options: readonly CardInstanceId[],
   bonus = 0,
   state?: GameState,
   evalCtx?: EvalContext,
+  program?: Step,
 ): DecisionRequest & { readonly kind: "chooseObjects" } {
   let min: number;
   let max: number;
@@ -394,11 +429,14 @@ export function targetRequest(
     min = spec.count.exact;
     max = spec.count.exact;
   }
+  const action = actionOfBound(program, spec.bind);
   const base = {
     kind: "chooseObjects" as const,
     options: [...options],
     min,
     max: Math.min(max, options.length),
+    target: true as const,
+    ...(action === undefined ? {} : { action }),
   };
   if (spec.kind !== "choose" || spec.maxTotalMight === undefined) return base;
   if (state === undefined || evalCtx === undefined) {
@@ -563,6 +601,7 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
         splitBonusOf(state, spec, item.controller, env.defs, env.rules),
         state,
         evalCtxOf(frame, env.defs, env.rules, known),
+        program,
       ),
     );
     if (answer === undefined) {
@@ -692,6 +731,7 @@ export function finalizeTriggerTargets(
       splitBonusOf(state, spec, item.controller, ctx.defs, ctx.rules),
       state,
       optionsCtx,
+      program,
     );
     if (request.max === 0) {
       // "Up to" with nothing to choose: no target, and no decision (355.13).
@@ -881,6 +921,12 @@ interface ResolutionChoiceMemo {
   readonly chosen: readonly CardInstanceId[];
 }
 
+/** The effect of the Chain item resolving now (#639: what a resolution choice is for). */
+function resolvingProgram(state: GameState, env: StepEnv): Step | undefined {
+  const item = state.chain.items.find((candidate) => candidate.id === state.chain.resolvingItem);
+  return item === undefined ? undefined : effectOfItem(state, item, env.ctx.defs);
+}
+
 /**
  * Ask each seat in `seats` (from `at` on) to choose objects matching `step`'s
  * filter, with the filter read relative to that seat ("a gear they control").
@@ -906,8 +952,15 @@ function resolutionChoice(
     if (min === max && max === options.length) {
       return resolutionChoice(draft, step, env, seats, i + 1, [...chosen, ...options]);
     }
+    const action = actionOfBound(resolvingProgram(state, env), step.bind);
     return {
-      ask: { kind: "chooseObjects", options, min, max },
+      ask: {
+        kind: "chooseObjects",
+        options,
+        min,
+        max,
+        ...(action === undefined ? {} : { action }),
+      },
       seat,
       memo: { seats, at: i + 1, chosen } as unknown as DecisionValue,
     };

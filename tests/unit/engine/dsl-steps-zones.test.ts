@@ -187,7 +187,7 @@ describe("discard (423)", () => {
     );
     expect(result.suspended).toMatchObject({ seat: "p1", kind: "chooseObjects" });
     expect([...result.suspended!.options].sort()).toEqual(["c20", "c3"]);
-    expect(result.suspended!.params).toEqual({ min: 1, max: 1 });
+    expect(result.suspended!.params).toEqual({ min: 1, max: 1, action: "discard" });
 
     const after = decide(state, ["c20"]).state;
     // The trash card was banished through the binding `it`, so `it` named the trash id.
@@ -461,7 +461,7 @@ describe("predict (437)", () => {
     const { state, result } = start([{ kind: "predict", amount: 2 }], setup);
     expect(result.suspended).toMatchObject({ seat: "p1", kind: "chooseObjects" });
     expect(result.suspended!.options).toEqual(["c1", "c2"]);
-    expect(result.suspended!.params).toEqual({ min: 0, max: 2 });
+    expect(result.suspended!.params).toEqual({ min: 0, max: 2, action: "recycle" });
 
     const opponent = JSON.stringify(projectState(state, "p2"));
     expect(opponent).not.toMatch(/"c1"|"c2"/);

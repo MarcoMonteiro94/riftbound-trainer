@@ -370,6 +370,147 @@ export function objectsProblem(count: number, bounds: ObjectBounds): string | nu
   return count >= bounds.min && count <= bounds.max ? null : objectsInstruction(bounds);
 }
 
+/**
+ * #639: what a `chooseObjects` does to the objects, as a verb phrase over the
+ * count ("discard 1 card", "ready up to 2 runes"). The engine names the action
+ * in `params.action` (a step or cost part kind); one without wording here is
+ * a plain "choose".
+ */
+const OBJECT_VERBS: Readonly<Record<string, (count: string) => string>> = {
+  discard: (count) => `discard ${count}`,
+  recycle: (count) => `recycle ${count}`,
+  ready: (count) => `ready ${count}`,
+  exhaust: (count) => `exhaust ${count}`,
+  kill: (count) => `kill ${count}`,
+  stun: (count) => `stun ${count}`,
+  banish: (count) => `banish ${count}`,
+  move: (count) => `move ${count}`,
+  returnToHand: (count) => `return ${count} to hand`,
+  putInTrash: (count) => `put ${count} into the trash`,
+  putOnDeck: (count) => `put ${count} on the Main Deck`,
+  spendBuff: (count) => `spend a Buff from ${count}`,
+  gainControl: (count) => `gain control of ${count}`,
+};
+
+/** The kind of objects a choice is among, for its count ("2 runes"). */
+export type ObjectNoun = "card" | "unit" | "gear" | "spell" | "rune" | "battlefield" | "legend";
+
+/** The noun every option shares (its card type), or "card" when they differ or one is hidden. */
+export function objectNoun(
+  view: Pick<GameState, "cards">,
+  defs: CardDefinitionMap,
+  ids: readonly string[],
+): ObjectNoun {
+  const types = new Set(
+    ids.map((id) => {
+      const card = view.cards[id as CardInstanceId];
+      return card ? (defs[card.defId]?.type ?? null) : null;
+    }),
+  );
+  if (types.size !== 1) return "card";
+  const [type] = types;
+  return type ?? "card";
+}
+
+/** "1 rune", "2 runes"; gear is the same in the plural. */
+const nounCount = (n: number, noun: ObjectNoun) =>
+  `${n} ${n === 1 || noun === "gear" ? noun : `${noun}s`}`;
+
+/** The count of a choice: "1 card", "up to 2 runes", "1 to 3 units". */
+function countPhrase({ min, max }: ObjectBounds, noun: ObjectNoun): string {
+  if (min === max) return nounCount(max, noun);
+  if (min === 0) return `up to ${nounCount(max, noun)}`;
+  return `${min} to ${nounCount(max, noun)}`;
+}
+
+/** The count of targets: "a target", "2 targets", "up to 2 targets". */
+function targetPhrase({ min, max }: ObjectBounds): string {
+  const targets = (n: number) => (n === 1 ? "a target" : `${n} targets`);
+  if (min === max) return targets(max);
+  if (min === 0) return `up to ${max === 1 ? "1 target" : targets(max)}`;
+  return `${min} to ${max} targets`;
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "Source: phrase", or "Phrase." without a known source. */
+const withSource = (phrase: string, source: string | null) =>
+  source === null ? `${capitalize(phrase)}.` : `${source}: ${phrase}`;
+
+/**
+ * #639: the heading of a choice among objects on the table, naming the card
+ * and what it does: "Traveling Merchant: discard 1 card", "Incinerate: choose
+ * a target", "Annie - Dark Child: ready up to 2 runes". Without a known source
+ * it is a sentence ("Discard 1 card.").
+ */
+export function objectsPrompt(
+  decision: PendingDecision,
+  bounds: ObjectBounds,
+  source: string | null,
+  noun: ObjectNoun,
+): string {
+  const action = typeof decision.params.action === "string" ? decision.params.action : undefined;
+  const verb = action === undefined ? undefined : OBJECT_VERBS[action];
+  if (verb !== undefined) return withSource(verb(countPhrase(bounds, noun)), source);
+  if (decision.params.target === true) return withSource(`choose ${targetPhrase(bounds)}`, source);
+  return withSource(`choose ${countPhrase(bounds, noun)}`, source);
+}
+
+/**
+ * #639: the heading of a choice among cards looked at on a Main Deck when the
+ * effect names what it does: a Predict of 1 card is a question ("Mystic Poro:
+ * recycle the top card of your Main Deck?"); otherwise it reads "Source: recycle
+ * any of the top 3 cards of your Main Deck". Null when the choice has no action
+ * (the peek heading stays `peekInstruction`).
+ */
+export function peekPrompt(
+  decision: PendingDecision,
+  { min, max, options }: ObjectBounds,
+  source: string | null,
+  deck: "yours" | "opponent's",
+): string | null {
+  const action = typeof decision.params.action === "string" ? decision.params.action : undefined;
+  const verb = action === undefined ? undefined : OBJECT_VERBS[action];
+  if (verb === undefined) return null;
+  const owner = deck === "yours" ? "your" : "the opponent's";
+  if (options === 1 && min === 0 && max === 1) {
+    const question = verb(`the top card of ${owner} Main Deck`);
+    return source === null ? `${capitalize(question)}?` : `${source}: ${question}?`;
+  }
+  const top = `the top ${options} cards of ${owner} Main Deck`;
+  const count =
+    min === max
+      ? `${max} of ${top}`
+      : min === 0 && max === options
+        ? `any of ${top}`
+        : min === 0
+          ? `up to ${max} of ${top}`
+          : `${min} to ${max} of ${top}`;
+  return withSource(verb(count), source);
+}
+
+/**
+ * #639: the card a `chooseObjects` comes from, by name: the card being played
+ * (`params.source`, for the decider only, as it is not on the Chain yet), the
+ * resolving Chain item, or the pending item on top of the Chain (a triggered
+ * ability choosing its targets). Null when none is known.
+ */
+export function objectsSource(
+  view: Pick<GameState, "cards" | "chain">,
+  defs: CardDefinitionMap,
+  decision: PendingDecision,
+): string | null {
+  const nameOf = (id: string | undefined) => {
+    const card = id === undefined ? undefined : view.cards[id as CardInstanceId];
+    return card ? (defs[card.defId]?.name ?? null) : null;
+  };
+  if (typeof decision.params.source === "string") return nameOf(decision.params.source);
+  const resolving = view.chain.items.find((item) => item.id === view.chain.resolvingItem);
+  if (resolving !== undefined) return nameOf(resolving.sourceId);
+  const top = view.chain.items.at(-1);
+  return top !== undefined && top.status === "pending" ? nameOf(top.sourceId) : null;
+}
+
 /** The ids with the one at `from` moved to `to` (clamped to the list). */
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
   const next = [...items];

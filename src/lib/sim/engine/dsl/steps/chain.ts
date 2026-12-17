@@ -370,6 +370,7 @@ function remakeFrom(
       splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
       state,
       env.evalCtx,
+      effectOfItem(state, item, env.ctx.defs),
     );
     if (request.max > 0) {
       const memo: NewChoicesMemo = { item: item.id, index: at, chosen };
@@ -446,6 +447,7 @@ function remakeOwn(
       splitBonusOf(state, spec, item.controller, env.ctx.defs, env.ctx.rules),
       state,
       env.evalCtx,
+      effectOfItem(state, item, env.ctx.defs),
     );
     if (request.max > 0) {
       const memo: RemakeMemo = { index: at, chosen, modes: item.frame?.modes ?? [] };

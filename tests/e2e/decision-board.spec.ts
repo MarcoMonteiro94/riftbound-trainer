@@ -14,7 +14,7 @@ test("chooseObjects up to 2: tap two units on the table, a third won't select, c
   await page.goto("/practice?scenario=decision-choose-objects");
   const table = page.getByTestId("match-table");
   const seq = Number(await table.getAttribute("data-seq"));
-  await expect(decision(page)).toContainText("Choose up to 2 objects.");
+  await expect(decision(page)).toContainText("a-exhaust-two: exhaust up to 2 units");
   const counter = decision(page).getByTestId("objects-counter");
   await expect(counter).toHaveText("0 of up to 2 chosen");
   const confirm = decision(page).getByRole("button", { name: "Confirm" });
@@ -52,7 +52,7 @@ test("chooseObjects: the panel list chooses too (keyboard and screen readers)", 
   // On a phone the list folds behind "List" so the sheet stays a bar (#533).
   // Wait for the panel before asking whether "List" shows; a click before hydration is lost,
   // so retry it until the list opens.
-  await expect(decision(page)).toContainText("Choose up to 2 objects.");
+  await expect(decision(page)).toContainText("a-exhaust-two: exhaust up to 2 units");
   const toggle = decision(page).getByRole("button", { name: "List", exact: true });
   const list = decision(page).getByRole("list").getByRole("button");
   await expect(async () => {

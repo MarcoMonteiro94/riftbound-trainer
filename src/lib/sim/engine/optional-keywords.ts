@@ -450,6 +450,7 @@ function selectKeywordCostParts(
       kind: "chooseObjects",
       options,
       ...range,
+      action: part.kind,
     });
     if (chosen === undefined) return "waiting";
     const picked = (chosen as string[]).map((id) => id as CardInstanceId);
