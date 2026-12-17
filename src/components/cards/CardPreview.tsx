@@ -237,6 +237,8 @@ const GAP = 12;
 const MARGIN = 8;
 /** The floating preview: about three times a table card at 1440 (RiftAtlas uses 258). */
 const WIDTH = 260;
+/** The source art is 744px wide: at DPR 2 the preview asks for all of it (a 372px hint). */
+const FULL_ART_SIZES = "372px";
 /** A peek narrower than this is unreadable: it goes over the field center instead. */
 const MIN_PEEK_WIDTH = 150;
 /** Printed card height over width (5:7), and a Battlefield's (7:5). */
@@ -515,7 +517,7 @@ function PreviewLayer({
     <CardImage
       src={card.imageUrl}
       alt={`${card.name}, large`}
-      sizes={`${WIDTH}px`}
+      sizes={FULL_ART_SIZES}
       priority
       landscape={card.landscape}
       frameClassName={card.landscape ? styles.artWide : styles.art}

@@ -85,7 +85,7 @@ function RuneArt({ rune }: { readonly rune: RuneView }) {
     return (
       <CardImage
         src={rune.imageUrl}
-        sizes="48px"
+        sizes="128px"
         frameClassName={styles.runeArt}
         fallback={<RuneFallback rune={rune} />}
       />
@@ -138,7 +138,7 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
           runeDeckCard ? (
             <CardImage
               src={runeDeckCard.imageUrl}
-              sizes="84px"
+              sizes="128px"
               frameClassName={pileStyles.art}
               fallback={<span className={styles.runeFallback}>R</span>}
             />

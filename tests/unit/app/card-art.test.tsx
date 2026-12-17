@@ -46,8 +46,8 @@ describe("table Card art", () => {
   });
 
   it("sizes the art for its context", () => {
-    expect(render(view(), "hand").querySelector("img")?.getAttribute("sizes")).toBe("80px");
-    expect(render(view(), "board").querySelector("img")?.getAttribute("sizes")).toBe("72px");
+    expect(render(view(), "hand").querySelector("img")?.getAttribute("sizes")).toBe("128px");
+    expect(render(view(), "board").querySelector("img")?.getAttribute("sizes")).toBe("128px");
   });
 
   it("falls back to the text card when the image fails", () => {

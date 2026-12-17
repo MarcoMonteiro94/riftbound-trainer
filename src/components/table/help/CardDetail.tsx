@@ -66,7 +66,7 @@ export function CardDetail({ card, reason, nextStep, onClose }: CardDetailProps)
         <div className={styles.detailPreview} data-testid="card-detail-preview">
           <CardImage
             src={card.imageUrl}
-            sizes="112px"
+            sizes="128px"
             frameClassName={styles.detailArt}
             fallback={<span className={styles.artFallback}>{card.name}</span>}
           />

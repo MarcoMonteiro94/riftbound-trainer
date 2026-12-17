@@ -118,11 +118,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
         {...highlight}
         {...bind}
       >
-        <CardImage
-          src={card.imageUrl}
-          sizes={size === "hand" ? "80px" : "72px"}
-          frameClassName={styles.cardArt}
-        />
+        <CardImage src={card.imageUrl} sizes="128px" frameClassName={styles.cardArt} />
         <span className={styles.cardTop} aria-hidden="true">
           {showCost ? (
             <span className={styles.cost}>
