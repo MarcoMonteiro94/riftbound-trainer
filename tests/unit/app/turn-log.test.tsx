@@ -284,3 +284,26 @@ it("toasts the bot's new line, then hides it after a few seconds", () => {
   });
   expect(container.querySelector('[data-testid="log-toast"]')).toBeNull();
 });
+
+// #684: the result popover already says who won: no bot toast over its title.
+it("does not toast the bot's line once the game is over", () => {
+  const c = createScenarioController("main-phase");
+  act(() =>
+    root.render(
+      <MatchProvider controller={c}>
+        <LogToast viewer="p2" bot="p1" logOpen={false} onOpen={() => {}} />
+      </MatchProvider>,
+    ),
+  );
+  // The bot acts and its line toasts; the game then ends while the toast is up.
+  const intent = c.legalIntents("p1").find((i) => i.type === "endTurn");
+  act(() => {
+    c.dispatch(intent!);
+  });
+  expect(container.querySelector('[data-testid="log-toast"]')).not.toBeNull();
+  act(() => {
+    c.dispatch({ type: "concede", seat: "p2" });
+  });
+  expect(c.getState().status.kind).toBe("finished");
+  expect(container.querySelector('[data-testid="log-toast"]')).toBeNull();
+});

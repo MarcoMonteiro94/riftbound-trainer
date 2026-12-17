@@ -44,6 +44,7 @@ import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import {
   decisionFromChain,
   decisionLayout,
+  pickFromHand,
   promptOnTable,
   targetPickSheet,
 } from "@/components/table/decision-layout";
@@ -1099,6 +1100,8 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   // #534: on a phone, a prompt about units on the table (damage, distribution)
   // sits beside their battlefield, not over it.
   const tablePrompt = sheetOpen && layout === "prompt" && promptOnTable(decision);
+  // #684: a discard from the hand: on a landscape phone the bar sits at the top.
+  const fromHand = sheetOpen && layout === "objects" && pickFromHand(view, decision, seat);
   // #537: on desktop, combat damage is assigned right beside the contested
   // battlefield, on the side facing the rest of the row, with its units in sight.
   const beside =
@@ -1212,6 +1215,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-anchored={bfRow !== null ? "true" : undefined}
       data-side={side}
       data-table-prompt={tablePrompt ? "true" : undefined}
+      data-from-hand={fromHand ? "true" : undefined}
       data-beside={beside}
       data-at-chain={atChain && bfRow !== null ? (chainCard !== null ? "card" : "top") : undefined}
       style={
