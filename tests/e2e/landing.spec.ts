@@ -140,6 +140,9 @@ test("featured cards, starters and the spotlight use real catalog art and names"
   const spotlightName = (await spotlight.getAttribute("data-card-name")) ?? "";
   expect(findCatalogCard(spotlightName), spotlightName).toBeTruthy();
   await expect(spotlight).toContainText(spotlightName);
+  // #665: rules text uses the card-detail renderer, no raw markup.
+  await expect(spotlight.getByTestId("card-text")).toBeVisible();
+  await expect(spotlight.getByTestId("card-text")).not.toContainText(/[[\]]|:rb_/);
   const spotImg = spotlight.locator("img");
   await spotImg.scrollIntoViewIfNeeded();
   await expect
