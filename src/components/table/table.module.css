@@ -160,6 +160,11 @@
 }
 
 .zoneCount {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
   letter-spacing: 0;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -975,6 +980,7 @@
 }
 
 .cardBottom {
+  order: 2;
   margin-top: auto;
   padding-top: 0;
 }
@@ -1022,6 +1028,7 @@
 }
 
 .cardName {
+  order: 1;
   position: relative;
   z-index: 2;
   margin-top: auto;

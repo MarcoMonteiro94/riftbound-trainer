@@ -6,8 +6,6 @@ const PIXEL = Buffer.from(
   "base64",
 );
 
-test.use({ deviceScaleFactor: 2 });
-
 async function recordArt(page: Page) {
   const sources: string[] = [];
   await page.route("**/_next/image*", (route) => {
@@ -31,7 +29,8 @@ async function expectSharp(page: Page) {
   expect(images.length).toBeGreaterThan(0);
   for (const { width, src, dpr } of images) {
     const w = Number(src.searchParams.get("w"));
-    const required = Math.min(Math.ceil(width * dpr), 744);
+    // 2x the displayed width even on a 1x screen; the source tops out at 744px.
+    const required = Math.min(Math.ceil(width * Math.max(2, dpr)), 744);
     expect(w, `${width}px wide asked for ${w}w`).toBeGreaterThanOrEqual(required);
     expect(src.searchParams.get("q")).toBe("90");
   }
@@ -44,38 +43,64 @@ function expectSingleSource(sources: readonly string[]) {
   }
 }
 
-test("/cards art comes from the single source and is sharp at 2x", async ({ page }) => {
-  const sources = await recordArt(page);
-  await page.goto("/cards");
-  await expect(page.getByTestId("card-art").first()).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await expectSharp(page);
-  expectSingleSource(sources);
-});
+for (const dpr of [1, 2, 3]) {
+  test.describe(`DPR ${dpr}`, () => {
+    test.use({ deviceScaleFactor: dpr });
 
-test("the table art comes from the single source and is sharp at 2x", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "the 2x desktop board is the reference");
-  const sources = await recordArt(page);
-  await page.goto("/dev/table?scenario=full-board");
-  await expect(page.locator('[data-area="hand"]').getByTestId("card-art").first()).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await expectSharp(page);
-  expectSingleSource(sources);
-});
+    test(`/cards art comes from the single source and is sharp at ${dpr}x`, async ({ page }) => {
+      const sources = await recordArt(page);
+      await page.goto("/cards");
+      await expect(page.getByTestId("card-art").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectSharp(page);
+      expectSingleSource(sources);
+    });
 
-test("the large preview asks for the full 744px art at 2x", async ({ page, isMobile }) => {
-  test.skip(isMobile, "hover preview is desktop-only");
-  await recordArt(page);
-  await page.goto("/dev/table?scenario=full-board");
-  await page.locator('[data-area="hand"]').getByRole("img").last().hover();
-  const art = page.getByTestId("card-preview").getByTestId("card-art");
-  await expect(art).toBeVisible();
-  await expect
-    .poll(() =>
-      art.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).searchParams.get("w")),
-    )
-    .toBe("744");
-});
+    test(`the table art comes from the single source and is sharp at ${dpr}x`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "the 2x desktop board is the reference");
+      const sources = await recordArt(page);
+      await page.goto("/dev/table?scenario=full-board");
+      await expect(
+        page.locator('[data-area="hand"]').getByTestId("card-art").first(),
+      ).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectSharp(page);
+      expectSingleSource(sources);
+    });
+
+    test(`the large preview asks for the full 744px art at ${dpr}x`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "hover preview is desktop-only");
+      await recordArt(page);
+      await page.goto("/dev/table?scenario=full-board");
+      await page.locator('[data-area="hand"]').getByRole("img").last().hover();
+      const art = page.getByTestId("card-preview").getByTestId("card-art");
+      await expect(art).toBeVisible();
+      await expect
+        .poll(async () =>
+          Number(
+            await art.evaluate((img: HTMLImageElement) =>
+              new URL(img.currentSrc).searchParams.get("w"),
+            ),
+          ),
+        )
+        .toBeGreaterThanOrEqual(744);
+    });
+
+    test(`board cards carry no text name over the printed art at ${dpr}x`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "the desktop board is the reference");
+      await recordArt(page);
+      await page.goto("/dev/table?scenario=full-board");
+      const card = page.locator('[data-area="hand"]').getByRole("img").last();
+      await expect(card.getByTestId("card-art")).toBeVisible();
+      const name = ((await card.getAttribute("aria-label")) ?? "").split(",")[0] ?? "";
+      expect(name).not.toBe("");
+      expect(await card.evaluate((el) => el.textContent ?? "")).not.toContain(name);
+    });
+  });
+}

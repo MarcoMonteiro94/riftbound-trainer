@@ -118,7 +118,17 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
         {...highlight}
         {...bind}
       >
-        <CardImage src={card.imageUrl} sizes="128px" frameClassName={styles.cardArt} />
+        <CardImage
+          src={card.imageUrl}
+          sizes="128px"
+          frameClassName={styles.cardArt}
+          // The printed art already carries the name: the text name is only the no-art fallback.
+          fallback={
+            <span className={styles.cardName} aria-hidden="true">
+              {card.name}
+            </span>
+          }
+        />
         <span className={styles.cardTop} aria-hidden="true">
           {showCost ? (
             <span className={styles.cost}>
@@ -140,9 +150,6 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
             <span />
           )}
           {card.damage > 0 ? <span className={styles.damage}>{card.damage}</span> : null}
-        </span>
-        <span className={styles.cardName} aria-hidden="true">
-          {card.name}
         </span>
         {card.keywords.length > 0 ? (
           <span className={styles.cardKeywords} aria-hidden="true">
