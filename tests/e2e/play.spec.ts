@@ -183,7 +183,7 @@ test("the match setup panel carries opponent deck, level and First Player into t
   await page.getByRole("link", { name: "Play vs Bot" }).click();
   await expect(page).toHaveURL(/\/practice\?.*seed=\d+/);
   const url = new URL(page.url());
-  expect(["annie", "garen"]).toContain(url.searchParams.get("p2"));
+  expect(url.searchParams.get("p2")).toBeTruthy(); // any playable deck (starter or saved)
   expect(url.searchParams.get("level")).toBe("mestre");
   expect(url.searchParams.get("first")).toBe("p2");
   await expect(page.getByTestId("match-table")).toBeVisible();
