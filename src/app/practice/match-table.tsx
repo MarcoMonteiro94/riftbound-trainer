@@ -38,7 +38,7 @@ import {
 } from "@/lib/sim/client/react";
 import { DecisionHost } from "@/components/table/DecisionHost";
 import { PickProvider, usePick } from "@/components/table/pick-interaction";
-import { objectBounds, seatToAct, type PracticeDecks } from "@/lib/sim/client";
+import { objectBounds, seatToAct, targetSides, type PracticeDecks } from "@/lib/sim/client";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
 import {
@@ -1093,6 +1093,7 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
           onTable: pick.onTable,
           bounds: objectBounds(decision),
           selected: pick.selected.length,
+          onlyFriendly: targetSides(view, defs, decision)?.onlyFriendly === true,
         })
       : "open";
   const sheetOpen =

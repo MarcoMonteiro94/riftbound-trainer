@@ -22,6 +22,7 @@ import {
 } from "./fixtures/decks";
 import { createMatchController, type MatchController } from "./match-controller";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
+import { DISINTEGRATE } from "@/lib/sim/scripts/cards/disintegrate";
 
 export interface Scenario {
   readonly description: string;
@@ -382,6 +383,36 @@ const INCINERATE_INTENTS: readonly IntentInput[] = [
 ];
 
 /**
+ * Disintegrate with the real printed name and script, free to play on turn 5
+ * like Falling Star (#619): the two friendly units are on a battlefield and
+ * the opponent has none, so every legal target is friendly (#735).
+ */
+const DISINTEGRATE_DEF: CardDefinition = {
+  ...toCardDefinition(findCatalogCard("Disintegrate")!),
+  id: "a-disintegrate",
+  energyCost: 0,
+  powerCost: [],
+  effect: DISINTEGRATE.effect,
+};
+const DISINTEGRATE_DEFS: CardDefinitionMap = {
+  ...DECK_DEFS,
+  [DISINTEGRATE_DEF.id]: DISINTEGRATE_DEF,
+};
+
+/** Turn 5 of `two-units` with both friendly units moved to a battlefield, ready for Disintegrate. */
+const DISINTEGRATE_FRIENDLIES_INTENTS: readonly IntentInput[] = [
+  ...EQUIPMENT_INTENTS,
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83", "c93"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
+];
+
+/**
  * Real printed names for the synthetic fixture deck, for the scenarios used in
  * visual review: the board shows the catalogue art and rules text instead of
  * text-only fixture tiles. The effects and ids stay the fixtures'.
@@ -503,6 +534,7 @@ export const SCENARIO_IDS = [
   "decision-look-top",
   "restricted-pool",
   "incinerate",
+  "disintegrate-friendlies",
   "falling-star",
   "annie-ready-runes",
   "annie-ready-runes-late",
@@ -1068,6 +1100,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: INCINERATE_DEFS,
     viewer: "p1",
     intents: INCINERATE_INTENTS,
+  },
+  "disintegrate-friendlies": {
+    description:
+      "Turn 5: two friendly units moved to a battlefield and Disintegrate in hand, with no enemy unit on a battlefield (friendly-only targets, #735).",
+    config: spellsConfig("p1", DISINTEGRATE_DEF.id),
+    defs: DISINTEGRATE_DEFS,
+    viewer: "p1",
+    intents: DISINTEGRATE_FRIENDLIES_INTENTS,
   },
   "falling-star": {
     description:

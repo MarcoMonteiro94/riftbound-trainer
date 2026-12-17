@@ -220,6 +220,32 @@ describe("DecisionHost", () => {
     expect(lastIntent(c)).toMatchObject({ type: "decide", answer: [] });
   });
 
+  it("friendly-only targets show the sides and warning and still confirm the chosen (#735)", () => {
+    const controller = createScenarioController("disintegrate-friendlies");
+    const state = controller.getState();
+    const card = state.players.p1.hand.find(
+      (id) => controller.defs[state.cards[id]!.defId]?.name === "Disintegrate",
+    )!;
+    controller.dispatch(
+      controller
+        .legalIntents("p1")
+        .find((intent) => intent.type === "playCard" && intent.cardId === card)!,
+    );
+    const c = render(controller);
+    expect(container.textContent).toContain("Disintegrate: choose a target");
+    expect(container.querySelector('[data-testid="target-sides"]')?.textContent).toBe(
+      "2 friendly · 0 enemy",
+    );
+    expect(container.querySelector('[data-testid="friendly-target-warning"]')?.textContent).toBe(
+      "No enemy targets: only friendly targets are legal.",
+    );
+    const option = c.getState().pendingDecision!.options[0] as string;
+    click(container.querySelector<HTMLButtonElement>("ul button")!);
+    click(button("Confirm"));
+    expect(lastIntent(c)).toMatchObject({ type: "decide", answer: [option] });
+    expect(c.getState().pendingDecision).toBeNull();
+  });
+
   it("orderItems moves items up and down and sends the order", () => {
     const c = render(createScenarioController("decision-order-items"));
     const [first, second] = c.getState().pendingDecision!.options as string[];
