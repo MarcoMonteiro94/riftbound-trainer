@@ -399,13 +399,8 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
         `${label} bf height`,
       ).toBeLessThanOrEqual(0.1);
     }
-    // Mirrored sides: the opponent's cards face the other way; labels stay upright.
-    const matrix = m.opponentCardTransform
-      .match(/matrix\(([^)]+)\)/)?.[1]
-      ?.split(",")
-      .map(Number);
-    expect(matrix?.[0], `${label}: opponent card rotated`).toBeCloseTo(-1, 1);
-    expect(matrix?.[3], `${label}: opponent card rotated`).toBeCloseTo(-1, 1);
+    // Mirrored zones, upright cards (#630): the opponent's cards read like your own.
+    expect(m.opponentCardTransform, `${label}: opponent card upright`).toBe("none");
     expect(m.opponentLabelTransform, `${label}: opponent label upright`).toBe("none");
     // Score tracks are on the board, never in the header.
     expect(m.tracksInHeader).toBe(false);

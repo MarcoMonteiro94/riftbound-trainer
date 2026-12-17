@@ -172,3 +172,11 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* #628: past 1440x900 the hover preview grows with the board's cards (the same
+   rule as --card-width: 9.194dvh capped by 5.8vw, from 82.75px). */
+@media (min-width: 1101px) and (min-height: 901px) {
+  .preview:not([data-mode="touch"], [data-mode="dialog"]) {
+    width: calc(260px * max(1, min(100dvh / 900px, 5.8vw / 82.75px)));
+  }
+}

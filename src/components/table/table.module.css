@@ -1019,35 +1019,14 @@
   transform: rotate(90deg);
 }
 
-/* The opponent's cards face the other way by OWNER; labels and counters stay upright. */
-.table[data-viewer="p1"] .card[data-owner="p2"],
-.table[data-viewer="p2"] .card[data-owner="p1"] {
-  transform: rotate(180deg);
-}
-
-.table[data-viewer="p1"] .card[data-owner="p2"].exhausted,
-.table[data-viewer="p2"] .card[data-owner="p1"].exhausted {
-  transform: rotate(270deg);
-}
-
-.playerOpponent .rune {
-  transform: rotate(180deg);
-}
-
-.playerOpponent .rune.runeExhausted {
-  transform: rotate(270deg);
-}
-
+/* #630: the opponent's cards face the viewer like their own, readable (art,
+   text, badges); only the zones are mirrored. */
 .playerOpponent .runeRow {
   direction: rtl;
 }
 
 .playerOpponent .runeRow > * {
   direction: ltr;
-}
-
-.bfArtFlipped {
-  transform: rotate(180deg);
 }
 
 .stunned {

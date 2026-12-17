@@ -30,8 +30,12 @@ export function Battlefield({
   const yourGear = gear.filter((card) => !opponentGear.includes(card));
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
-  const flipped = battlefield.controller !== null && battlefield.controller !== viewer;
-  const controllerSide = battlefield.controller === null ? undefined : flipped ? "opponent" : "you";
+  const controllerSide =
+    battlefield.controller === null
+      ? undefined
+      : battlefield.controller === viewer
+        ? "you"
+        : "opponent";
   const unitCount = yourUnits.length + opponentUnits.length;
   const { bind, portal } = useCardPreview(
     {
@@ -113,7 +117,7 @@ export function Battlefield({
                 src={printed.imageUrl}
                 sizes="(min-width: 900px) 160px, 120px"
                 landscape
-                frameClassName={`${styles.bfArt} ${flipped ? styles.bfArtFlipped : ""}`}
+                frameClassName={styles.bfArt}
               />
             </button>
           ) : (

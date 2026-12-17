@@ -2612,4 +2612,23 @@ a.boardRailButton {
   .turnColumn > .phaseLabel {
     height: max(52px, 5.778dvh);
   }
+
+  /* #628: the rail's text and spacing grow with it (248px at 1440x900 and
+     below). Zoom keeps the 248px layout and scales it whole; the rail width
+     stays the clamp above. Sheets placed by coordinates (anchored or over the
+     top) and the fixed showdown prompt keep their own size. */
+  .table {
+    --panel-zoom: calc(var(--rail) / 248px);
+    --panel-head: calc(156px * var(--panel-zoom));
+  }
+  .panel > :not([data-anchored], [data-layout="top"], [data-mode]) {
+    zoom: var(--panel-zoom);
+  }
+  .header {
+    zoom: var(--panel-zoom);
+    top: calc(5px / var(--panel-zoom));
+    right: calc(5px / var(--panel-zoom));
+    width: 246px;
+    height: 156px;
+  }
 }

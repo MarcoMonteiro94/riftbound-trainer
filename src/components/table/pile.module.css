@@ -84,12 +84,6 @@ summary.pile::before {
   word-break: break-word;
 }
 
-.pile[data-flipped] .art,
-.pile[data-flipped] .tile,
-.pile[data-flipped] .back {
-  transform: rotate(180deg);
-}
-
 .chip {
   position: absolute;
   top: 2px;
