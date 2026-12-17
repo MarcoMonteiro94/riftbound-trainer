@@ -127,7 +127,7 @@ export interface FinalizationRequest {
    * Step 4: pays what the pool lacks before the cost is debited (357.1.a:
    * Add abilities, which need no Priority, 430.3). Returns their events.
    */
-  readonly prepay?: (draft: Draft<GameState>) => GameEvent[];
+  readonly prepay?: (draft: Draft<GameState>, cost: Cost) => GameEvent[];
   /** Step 2: the subject's own choices, before the hooks'. */
   readonly choose?: ChooseHook;
   /** Payment confirmations after modes and targets establish the complete cost. */
@@ -213,7 +213,7 @@ export function payTotal(
   request: FinalizationRequest,
   env: FinalizationEnv,
 ): GameEvent[] {
-  const events = [...(request.prepay?.(draft) ?? [])];
+  const events = [...(request.prepay?.(draft, cost) ?? [])];
   const context = spendContext(draft as GameState, request.spendUse ?? { kind: "other" });
   if (request.autoPay !== undefined) {
     const payWith = canonicalPayment(

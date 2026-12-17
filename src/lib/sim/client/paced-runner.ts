@@ -24,13 +24,15 @@ export interface PacedRunnerOptions {
 }
 
 export interface PacedRunner extends BotRunnerLike {
+  /** O teto de tempo do runner interno, para a contagem na UI. */
+  readonly timeoutMs?: number;
   /** Solta já as jogadas que esperam (o jogador ligou "Skip animation"). */
   flush(): void;
   dispose(): void;
 }
 
 export function createPacedRunner(
-  inner: BotRunnerLike & { dispose?: () => void },
+  inner: BotRunnerLike & { dispose?: () => void; timeoutMs?: number },
   options: PacedRunnerOptions = {},
 ): PacedRunner {
   const delayMs = options.delayMs ?? BOT_DELAY_MS;
@@ -85,5 +87,6 @@ export function createPacedRunner(
       this.cancel();
       inner.dispose?.();
     },
+    ...(inner.timeoutMs === undefined ? {} : { timeoutMs: inner.timeoutMs }),
   };
 }

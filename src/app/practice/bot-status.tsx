@@ -6,9 +6,14 @@
  * do bot em vez de deixar a partida parada sem explicação.
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Seat } from "@/lib/sim/engine";
-import { useBotError, useBotThinking, useMatchController } from "@/lib/sim/client/react";
+import {
+  useBotDeadline,
+  useBotError,
+  useBotThinking,
+  useMatchController,
+} from "@/lib/sim/client/react";
 import { botActionText, lastBotAction, useLoggedActions } from "./turn-log";
 import { AUTO_RESOLVE_CHANGE_EVENT, storeAutoResolve, storedAutoResolve } from "./practice-params";
 import styles from "./bot-status.module.css";
@@ -51,7 +56,25 @@ export function BotStatus({
   const controller = useMatchController();
   const [autoResolve, setAutoResolve] = useAutoResolve();
   const thinking = useBotThinking();
+  const deadline = useBotDeadline();
   const error = useBotError();
+  const [countdown, setCountdown] = useState<{ deadline: number; seconds: number } | null>(null);
+  useEffect(() => {
+    if (!thinking || deadline === null) return;
+    const update = () =>
+      setCountdown({
+        deadline,
+        seconds: Math.max(0, Math.ceil((deadline - Date.now()) / 1000)),
+      });
+    const first = setTimeout(update, 0);
+    const handle = setInterval(update, 250);
+    return () => {
+      clearTimeout(first);
+      clearInterval(handle);
+    };
+  }, [thinking, deadline]);
+  const remainingSeconds =
+    thinking && deadline !== null && countdown?.deadline === deadline ? countdown.seconds : null;
   const last = lastBotAction(useLoggedActions(viewer), bot);
   const text = botActionText(last, bot);
   return (
@@ -74,7 +97,12 @@ export function BotStatus({
         ) : thinking ? (
           <p role="status" className={styles.thinking}>
             <span className={styles.dots} aria-hidden="true" />
-            Bot is thinking…
+            <span>
+              Bot is thinking…
+              {remainingSeconds !== null ? (
+                <span data-testid="bot-countdown"> {remainingSeconds}s</span>
+              ) : null}
+            </span>
           </p>
         ) : (
           <p role="status" className={styles.idle}>

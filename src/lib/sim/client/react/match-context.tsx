@@ -203,6 +203,12 @@ export function useBotThinking(): boolean {
   return useMatchSnapshot(useCallback(() => controller.isBotThinking(), [controller]));
 }
 
+/** Prazo (epoch ms) do pedido de jogada em andamento, para a contagem na UI. */
+export function useBotDeadline(): number | null {
+  const { controller } = useStore();
+  return useMatchSnapshot(useCallback(() => controller.getBotDeadline(), [controller]));
+}
+
 /** The last bot failure (an illegal move, a worker error) or null. */
 export function useBotError(): Error | null {
   const { controller } = useStore();

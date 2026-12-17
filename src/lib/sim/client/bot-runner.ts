@@ -4,7 +4,7 @@
  * fallback síncrono no mesmo processo, com o `BotInput` completo.
  */
 
-import type { BotInput, DeterminizePool } from "@/lib/sim/ai";
+import { heuristicBot, type BotInput, type DeterminizePool } from "@/lib/sim/ai";
 import type { CardDefinitionMap, IntentInput } from "@/lib/sim/engine";
 import {
   botForLevel,
@@ -21,13 +21,22 @@ export class BotCancelledError extends Error {
   }
 }
 
+/** Teto padrão de tempo por decisão do bot, em ms (#602). */
+export const DEFAULT_BOT_TIMEOUT_MS = 5_000;
+
 export interface BotRunner {
-  /** A jogada para `input.seat`; rejeita com `BotCancelledError` se `cancel()` vier antes. */
+  /**
+   * A jogada para `input.seat`; rejeita com `BotCancelledError` se `cancel()`
+   * vier antes. Se o worker estourar `timeoutMs`, resolve com o melhor
+   * candidato do heurístico em vez de deixar o jogador sem resposta.
+   */
   choose(input: BotInput): Promise<IntentInput>;
   /** Descarta o pedido em andamento (o worker é encerrado e recriado sob demanda). */
   cancel(): void;
   /** Libera o worker. */
   dispose(): void;
+  /** Teto de tempo por decisão aplicado por este runner. */
+  readonly timeoutMs: number;
 }
 
 /** O pedaço de `Worker` que o runner usa (permite injetar um falso nos testes). */
@@ -50,6 +59,19 @@ export interface BotRunnerOptions {
   readonly seed?: number;
   /** Cria o worker; o padrão é `bot-worker.ts` quando `Worker` existe, senão `null` (fallback). */
   readonly createWorker?: () => WorkerLike | null;
+  /** Teto de tempo por decisão em ms; padrão `DEFAULT_BOT_TIMEOUT_MS`. */
+  readonly timeoutMs?: number;
+}
+
+/** Melhor candidato do heurístico, para o fallback do teto de tempo. */
+function heuristicFallback(input: BotInput): IntentInput {
+  try {
+    return heuristicBot.choose(input);
+  } catch {
+    const legal = input.legal.find((intent) => intent.type !== "concede") ?? input.legal[0];
+    if (!legal) throw new Error("No legal action for the bot.");
+    return legal;
+  }
 }
 
 function defaultCreateWorker(): WorkerLike | null {
@@ -73,13 +95,26 @@ const MAX_LOAD_RETRIES = 3;
 
 export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {}): BotRunner {
   const create = options.createWorker ?? defaultCreateWorker;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_BOT_TIMEOUT_MS;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error("createBotRunner: timeoutMs must be a finite number > 0");
+  }
   let worker: WorkerLike | null = null;
   let pending: Pending | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   let nextId = 0;
   /** O worker atual já respondeu a algum pedido (o script carregou e o host está de pé). */
   let warm = false;
 
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
   const settle = (take: (p: Pending) => void) => {
+    clearTimer();
     const current = pending;
     pending = null;
     if (current) take(current);
@@ -178,6 +213,18 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
         };
         pending = { id, resolve, reject, message };
         target.postMessage(message);
+        timer = setTimeout(() => {
+          if (pending?.id !== id) return;
+          // Estourou: descarta o worker travado e devolve o melhor candidato
+          // do heurístico, para o turno nunca ficar sem resposta.
+          clearTimer();
+          const current = pending;
+          pending = null;
+          (worker ?? target).terminate();
+          worker = null;
+          warm = false;
+          current.resolve(heuristicFallback(input));
+        }, timeoutMs);
       });
     },
     cancel() {
@@ -197,5 +244,6 @@ export function createBotRunner(level: BotLevel, options: BotRunnerOptions = {})
       worker?.terminate();
       worker = null;
     },
+    timeoutMs,
   };
 }

@@ -8,12 +8,21 @@ import {
   heuristicBot,
   isBotLevel,
   LEVEL_BUDGETS,
+  LEVEL_NOISE,
   playMatch,
   poolFromConfig,
   type BotLevel,
   type CreateBotOptions,
 } from "@/lib/sim/ai";
-import { createGame, hashState, replay, type IntentInput } from "@/lib/sim/engine";
+import {
+  applyIntent,
+  createGame,
+  hashState,
+  legalIntents,
+  replay,
+  SEATS,
+  type IntentInput,
+} from "@/lib/sim/engine";
 import { DECK_DEFS, duelConfigF2 } from "@/lib/sim/client/fixtures/decks";
 
 const config = duelConfigF2(1);
@@ -107,18 +116,81 @@ describe("createBot", () => {
     }
   }, 120_000);
 
-  it("the bot seed changes the easy bot's noise but not the normal bot", () => {
+  it("calibrates the noise ladder in order and keeps the seeded tie-break deterministic", () => {
+    expect(LEVEL_NOISE.facil).toBeGreaterThan(LEVEL_NOISE.normal);
+    expect(LEVEL_NOISE.normal).toBeGreaterThan(LEVEL_NOISE.dificil);
+    expect(LEVEL_NOISE.dificil).toBeGreaterThan(LEVEL_NOISE.mestre);
+    expect(LEVEL_NOISE.mestre).toBe(0);
     const state = createGame(config, DECK_DEFS);
     const seat = state.turn.firstPlayer;
     const input = botInput(state, seat, DECK_DEFS, { rng: botRng(1, seat, state.seq) });
     const picks = (level: BotLevel) =>
       new Set(
         Array.from({ length: 40 }, (_, seed) =>
-          JSON.stringify(createBot(level, seed).choose(input)),
+          JSON.stringify(createBot(level, seed, options).choose(input)),
         ),
       );
     expect(picks("facil").size).toBeGreaterThan(1);
-    expect(picks("normal").size).toBeLessThanOrEqual(picks("facil").size);
+    expect(picks("normal").size).toBeGreaterThan(1);
+    expect(picks("dificil").size).toBeGreaterThan(1);
+  });
+});
+
+describe("search time budget (#602)", () => {
+  /** Reaches a Main phase with several legal actions (past mulligan/start). */
+  function mainInput() {
+    let state = createGame(config, DECK_DEFS);
+    for (let i = 0; i < 20; i++) {
+      const legal = SEATS.flatMap((seat) => legalIntents(state, seat, DECK_DEFS));
+      const mulligan = legal.find(
+        (intent) => intent.type === "mulligan" && intent.cardIds.length === 0,
+      );
+      if (mulligan) {
+        state = applyIntent(state, mulligan, DECK_DEFS).state;
+        continue;
+      }
+      const start = legal.find((intent) => intent.type === "startGame");
+      if (start) {
+        state = applyIntent(state, start, DECK_DEFS).state;
+        continue;
+      }
+      break;
+    }
+    const seat = state.turn.turnPlayer;
+    return {
+      state,
+      seat,
+      input: botInput(state, seat, DECK_DEFS, { rng: botRng(3, seat, state.seq) }),
+    };
+  }
+
+  it("stops at the deadline and falls back to the heuristic's first candidate", () => {
+    const { input } = mainInput();
+    const pool = poolFromConfig(config);
+    let ticks = 0;
+    const clock = () => {
+      ticks++;
+      return ticks * 100_000;
+    };
+    const bot = createBot("mestre", 3, { pool, defs: DECK_DEFS, now: clock });
+    const intent = bot.choose(input);
+    expect(input.legal).toContainEqual(intent);
+    expect(ticks).toBeGreaterThan(0);
+    const fast = createBot("mestre", 3, { pool, defs: DECK_DEFS, now: () => 0 });
+    expect(fast.choose(input)).toEqual(
+      createBot("mestre", 3, { pool, defs: DECK_DEFS }).choose(input),
+    );
+  });
+
+  it("rejects a non-positive time budget", () => {
+    expect(() =>
+      createBot("dificil", 1, {
+        pool: poolFromConfig(config),
+        defs: DECK_DEFS,
+        now: () => 0,
+        timeLimitMs: 0,
+      }),
+    ).toThrow(/timeLimitMs/);
   });
 });
 

@@ -37,6 +37,7 @@ export function createBotWorkerHost(): BotWorkerHost {
         const bot = botForLevel(request.level, seed, {
           pool,
           defs: defs ?? input.defs,
+          now: () => performance.now(),
         });
         const intent = bot.choose(input);
         return { type: "intent", id: request.id, intent };

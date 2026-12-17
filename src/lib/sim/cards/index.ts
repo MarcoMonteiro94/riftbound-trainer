@@ -7,6 +7,7 @@ export * from "./deck-list";
 export * from "./deck-list-to-config";
 export * from "./decks/starters";
 export * from "./decks/starter-defs";
+export * from "./decks/catalog-decks";
 
 export { TOKEN_DEFINITIONS, withTokenDefinitions } from "./tokens";
 export * from "./catalog-filter";
