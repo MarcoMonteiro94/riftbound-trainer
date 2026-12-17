@@ -21,6 +21,7 @@ import {
   withSpells,
 } from "./fixtures/decks";
 import { createMatchController, type MatchController } from "./match-controller";
+import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
 
 export interface Scenario {
   readonly description: string;
@@ -135,6 +136,23 @@ const FLOW_SPELL: CardDefinition = {
 const FLOW_FROM_TRASH: GameConfigInput = {
   ...MAIN_THREE_RUNES,
   players: { p1: DECK_B, p2: withSpells(DECK_A, FLOW_SPELL.id) },
+};
+
+/**
+ * Falling Star (#619): the real card name/art, with the script's effect and a
+ * free cost so the board test can play it on turn 5. The second target is
+ * chosen while resolving, after the first deal.
+ */
+const FALLING_STAR_DEF: CardDefinition = {
+  ...toCardDefinition(findCatalogCard("Falling Star")!),
+  id: "a-falling-star",
+  energyCost: 0,
+  powerCost: [],
+  effect: FALLING_STAR.effect,
+};
+const FALLING_STAR_DEFS: CardDefinitionMap = {
+  ...DECK_DEFS,
+  [FALLING_STAR_DEF.id]: FALLING_STAR_DEF,
 };
 
 const BASE_P1 = { kind: "base", seat: "p1" } as const;
@@ -426,6 +444,7 @@ export const SCENARIO_IDS = [
   "decision-look-top",
   "restricted-pool",
   "incinerate",
+  "falling-star",
   "annie-ready-runes",
   "irelia-discount",
   "large-hand",
@@ -896,6 +915,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: INCINERATE_DEFS,
     viewer: "p1",
     intents: INCINERATE_INTENTS,
+  },
+  "falling-star": {
+    description:
+      "Turn 5: p1 holds Falling Star and p2 has two units at a battlefield; the first target is chosen when played and the second after the first deal.",
+    config: spellsConfig("p1", FALLING_STAR_DEF.id),
+    defs: FALLING_STAR_DEFS,
+    viewer: "p1",
+    intents: OPPONENT_HOLDS_A_BATTLEFIELD,
   },
   "annie-ready-runes": {
     description:
