@@ -71,6 +71,12 @@ export interface CardView {
   readonly rulesText: readonly string[];
   /** Accessible name: "Annie - Fiery, unit, cost 5, 4 Might, ready". */
   readonly label: string;
+  /**
+   * Units only: the gear attached to it (Equip, Quick-Draw), drawn on the unit
+   * instead of as loose cards; `attachments` keeps their names. Absent when
+   * nothing is attached (#618).
+   */
+  readonly equipped?: readonly CardView[];
 }
 
 export interface RuneView {
@@ -307,6 +313,37 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
   };
 }
 
+/**
+ * The cards of one zone (Base, a battlefield's units and gear) with each gear
+ * attached to a unit of that zone moved onto the unit: `units` get their
+ * `equipped`, `loose` keeps the rest (#618).
+ */
+function withAttachments(
+  ctx: Ctx,
+  unitIds: readonly CardInstanceId[],
+  otherIds: readonly CardInstanceId[],
+): { readonly units: readonly CardView[]; readonly loose: readonly CardView[] } {
+  const hosts = new Set(unitIds);
+  const hostOf = (id: CardInstanceId) => {
+    const host = ctx.state.cards[id]?.attachedTo;
+    return host !== undefined && hosts.has(host) ? host : undefined;
+  };
+  const attached = new Map<CardInstanceId, CardView[]>();
+  const loose: CardView[] = [];
+  for (const id of otherIds) {
+    const host = hostOf(id);
+    if (host === undefined) loose.push(cardView(ctx, id));
+    else attached.set(host, [...(attached.get(host) ?? []), cardView(ctx, id)]);
+  }
+  const units = unitIds.map((id) => {
+    const unit = cardView(ctx, id);
+    const gear = attached.get(id);
+    if (gear === undefined) return unit;
+    return { ...unit, equipped: gear };
+  });
+  return { units, loose };
+}
+
 function runeView(ctx: Ctx, id: CardInstanceId): RuneView {
   const card = cardView(ctx, id);
   return {
@@ -377,7 +414,10 @@ function playerView(
     points: zones.points,
     legend,
     champion: zones.championZone.map(view),
-    base: zones.base.filter((id) => !isRune(id)).map(view),
+    base: baseCards(
+      ctx,
+      zones.base.filter((id) => !isRune(id)),
+    ),
     runes,
     pool: ctx.state.runePools[seat],
     hand: zones.hand.map(view),
@@ -389,6 +429,19 @@ function playerView(
     banishmentCount: zones.banishment.length,
     banishment: zones.banishment.map(view),
   };
+}
+
+/** The Base in its order, a gear attached to a unit there drawn on the unit (#618). */
+function baseCards(ctx: Ctx, ids: readonly CardInstanceId[]): readonly CardView[] {
+  const isUnit = (id: CardInstanceId) =>
+    ctx.defs[ctx.state.cards[id]?.defId ?? ""]?.type === "unit";
+  const { units, loose } = withAttachments(
+    ctx,
+    ids.filter(isUnit),
+    ids.filter((id) => !isUnit(id)),
+  );
+  const byId = new Map([...units, ...loose].map((card) => [card.id, card]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export interface TableViewOptions {
@@ -429,7 +482,7 @@ export function buildTableView(
         : status === "controlled"
           ? `Controlled by ${whose(bf.controller!, viewer)}`
           : "Uncontrolled";
-    const units = bf.units.map(view);
+    const { units, loose: gear } = withAttachments(ctx, bf.units, bf.gear);
     const yourUnits = units.filter((unit) => unit.controller === viewer);
     const opponentUnits = units.filter((unit) => unit.controller !== viewer);
     const name = defs[state.cards[bf.card]?.defId ?? ""]?.name ?? "Battlefield";
@@ -460,7 +513,7 @@ export function buildTableView(
       opponentUnits,
       yourMight: sideMight(yourUnits),
       opponentMight: sideMight(opponentUnits),
-      gear: bf.gear.map(view),
+      gear,
       facedown: bf.facedown === null ? null : facedownView(view(bf.facedown)),
     };
   });

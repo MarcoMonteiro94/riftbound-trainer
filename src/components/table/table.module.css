@@ -768,6 +768,108 @@
   flex: none;
 }
 
+/* Gear attached to a unit (#618): a tag band over the unit's own card, just
+   above its Might, never a loose card. Exhausted (turned 90°), the band sits
+   across the middle, the part of the slot the turned card still covers. */
+.cardSlot[data-equipped] {
+  position: relative;
+}
+
+.attached {
+  position: absolute;
+  right: 2px;
+  bottom: 18px;
+  left: 2px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.attached[data-exhausted] {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.attachedPick {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* When the unit itself is a button (a target, a move, an Equip host), the tag
+   never takes its click: on a small card it covers the card's middle. A gear
+   that is its own target or Equip button still takes clicks through its
+   wrapper, which has the same box. */
+.cardSlot:has(> button) > .attached .attachedTag {
+  pointer-events: none;
+}
+
+/* An attached gear that can be Equipped again (#611): a bare button around its tag. */
+.attached .cardButton,
+.cornerZone .attached .cardButton {
+  display: block;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.attachedPick[data-pick="chosen"] .attachedTag {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 0;
+}
+
+.attachedTag {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 13px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--color-primary-line) 80%, var(--color-border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg-deep) 90%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1;
+  pointer-events: auto;
+}
+
+.attachedTag[data-highlighted] {
+  border-color: var(--color-primary);
+}
+
+.attachedIcon {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  color: var(--color-primary);
+}
+
+.attachedName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .fan {
   gap: 0;
   display: flex;
@@ -822,6 +924,12 @@
 .areaChampion .fan .card {
   width: var(--placed-card-width);
   height: var(--placed-card-height);
+}
+
+/* Unattached gear at the Base stays in the Base row, smaller than a unit (#618). */
+.baseBand .fan .card[data-card-type="gear"] {
+  width: calc(var(--placed-card-width) * 0.72);
+  height: calc(var(--placed-card-height) * 0.72);
 }
 
 /* An exhausted card reserves its turned width in the row, so it never covers
@@ -1539,6 +1647,40 @@
   gap: 3px;
 }
 
+/* A side's row: its units fan, then its loose gear, small (#618). */
+.bfRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.bfUnitsYou .bfRow {
+  align-items: flex-end;
+}
+
+.bfRow > .fan {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.bfGear {
+  flex: none;
+}
+
+.bfGear .cards {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
+.bfGear .card {
+  width: calc(var(--bf-unit-w) * 0.6);
+  height: calc(var(--bf-unit-h) * 0.6);
+}
+
 .unitOwner {
   display: none;
 }
@@ -1917,9 +2059,10 @@
     font-size: 9px;
   }
 
+  /* The prompt strip in the chain slot already names the fight and Focus;
+     over the opponent's units this line was unreadable (#618). */
   .bfShowdown {
-    top: 14px;
-    font-size: 8px;
+    display: none;
   }
 
   .chip {

@@ -4,7 +4,7 @@ import { HandCard, HideDestination, PlayDestination } from "./play-interaction";
 import { MoveDestination } from "./move-interaction";
 import { PickTarget } from "./pick-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
-import type { BattlefieldView } from "@/lib/sim/client";
+import type { BattlefieldView, CardView } from "@/lib/sim/client";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, useCardPreview } from "@/components/cards";
 import { Card, CardList } from "./Card";
@@ -25,6 +25,9 @@ export function Battlefield({
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
   const feedback = useBattlefieldFeedback(battlefield.id);
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
+  // Loose gear (not attached) sits small in its controller's row, never under the art (#618).
+  const opponentGear = gear.filter((card) => viewer !== undefined && card.controller !== viewer);
+  const yourGear = gear.filter((card) => !opponentGear.includes(card));
   const empty = yourUnits.length === 0 && opponentUnits.length === 0 && gear.length === 0;
   const printed = findCatalogCard(name);
   const flipped = battlefield.controller !== null && battlefield.controller !== viewer;
@@ -87,10 +90,15 @@ export function Battlefield({
       ) : null}
       <div className={styles.bfBody}>
         <div className={styles.bfSide}>
-          {opponentUnits.length > 0 ? (
+          {opponentUnits.length > 0 || opponentGear.length > 0 ? (
             <div className={styles.bfUnits}>
               {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
-              <CardList cards={opponentUnits} fan label={`Opponent's units at ${name}`} />
+              <div className={styles.bfRow}>
+                {opponentUnits.length > 0 ? (
+                  <CardList cards={opponentUnits} fan label={`Opponent's units at ${name}`} />
+                ) : null}
+                <LooseGear cards={opponentGear} label={`Opponent's gear at ${name}`} />
+              </div>
             </div>
           ) : null}
           {printed?.imageUrl ? (
@@ -111,13 +119,17 @@ export function Battlefield({
           ) : (
             <span className={styles.bfRune} aria-hidden="true" data-bf-art="" />
           )}
-          {yourUnits.length > 0 ? (
+          {yourUnits.length > 0 || yourGear.length > 0 ? (
             <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
               {bothSides ? <span className={styles.unitOwner}>You</span> : null}
-              <CardList cards={yourUnits} fan label={`Your units at ${name}`} />
+              <div className={styles.bfRow}>
+                {yourUnits.length > 0 ? (
+                  <CardList cards={yourUnits} fan label={`Your units at ${name}`} />
+                ) : null}
+                <LooseGear cards={yourGear} label={`Your gear at ${name}`} />
+              </div>
             </div>
           ) : null}
-          {gear.length > 0 ? <CardList cards={gear} label={`Gear at ${name}`} /> : null}
           {empty ? <p className={styles.empty}>No units</p> : null}
         </div>
         {facedown !== null ? (
@@ -145,6 +157,16 @@ export function Battlefield({
         />
       ) : null}
     </section>
+  );
+}
+
+/** Gear at a battlefield attached to no unit there: small cards at the end of its side's row. */
+function LooseGear({ cards, label }: { cards: readonly CardView[]; label: string }) {
+  if (cards.length === 0) return null;
+  return (
+    <div className={styles.bfGear} data-testid="battlefield-gear">
+      <CardList cards={cards} label={label} />
+    </div>
   );
 }
 

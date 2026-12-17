@@ -1482,7 +1482,10 @@
 /* The rail is a stacking context on desktop: lift it while it holds a
    decision placed over the table, so the table's cards stay underneath. */
 .panel:has(> .sheet[data-layout="prompt"][data-anchored]:not([data-collapsed])),
-.panel:has(> .sheet[data-layout="top"]:not([data-collapsed])) {
+.panel:has(> .sheet[data-layout="top"]:not([data-collapsed])),
+/* The Showdown prompt beside a battlefield too: its Pass Focus stays above the
+   battlefield's units and gear (#618). */
+.panel:has(> [data-testid="battlefield-prompt"][data-anchored]) {
   z-index: 46;
 }
 
