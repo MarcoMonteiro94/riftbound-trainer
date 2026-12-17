@@ -93,9 +93,7 @@ test("ending the turn makes the bot play its turn and hand it back in under 10 s
   const seq = Number(await table(page).getAttribute("data-seq"));
   const started = Date.now();
   await action(page).click();
-  // Annie - Dark Child's end-of-turn trigger goes on the chain: resolve it (#594).
-  await expect(action(page)).toHaveText("Resolve");
-  await action(page).click();
+  // Annie - Dark Child's end-of-turn trigger passes by itself (#641).
   await expect(header(page).getByText(/Opponent's turn/)).toBeVisible();
   await waitForMyTurn(page, first);
   expect(Date.now() - started).toBeLessThan(10_000);
@@ -132,8 +130,10 @@ test("the bot's actions are in the log under its seat label, the last one highli
 test("undo after the bot's turn goes back to before the human's last move", async ({ page }) => {
   await openGame(page);
   const first = await firstTurn(page);
+  // End Turn is the human's last move now: the trigger passes by itself (#641).
+  const beforeEnd = await snapshot(page);
   await action(page).click();
-  const before = await waitForMyTurn(page, await snapshot(page));
+  const before = await waitForMyTurn(page, beforeEnd);
   expect(await botLineCount(page)).toBeGreaterThan(first.botLines);
   await clickHeaderButton(page, "Undo");
   await expect(table(page)).toHaveAttribute("data-seq", before.seq);

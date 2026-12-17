@@ -6,10 +6,33 @@
  * do bot em vez de deixar a partida parada sem explicação.
  */
 
+import { useEffect, useSyncExternalStore } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { useBotError, useBotThinking, useMatchController } from "@/lib/sim/client/react";
 import { botActionText, lastBotAction, useLoggedActions } from "./turn-log";
+import { AUTO_RESOLVE_CHANGE_EVENT, storeAutoResolve, storedAutoResolve } from "./practice-params";
 import styles from "./bot-status.module.css";
+
+/** "Resolve triggers automatically" (#641): saved, applied to the controller. */
+function useAutoResolve(): readonly [boolean, (enabled: boolean) => void] {
+  const controller = useMatchController();
+  const enabled = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener(AUTO_RESOLVE_CHANGE_EVENT, notify);
+      window.addEventListener("storage", notify);
+      return () => {
+        window.removeEventListener(AUTO_RESOLVE_CHANGE_EVENT, notify);
+        window.removeEventListener("storage", notify);
+      };
+    },
+    storedAutoResolve,
+    () => true,
+  );
+  useEffect(() => {
+    controller.setAutoResolveTriggers(enabled);
+  }, [controller, enabled]);
+  return [enabled, storeAutoResolve];
+}
 
 export interface BotStatusProps {
   readonly viewer: Seat;
@@ -26,6 +49,7 @@ export function BotStatus({
   onSkipAnimationChange,
 }: BotStatusProps) {
   const controller = useMatchController();
+  const [autoResolve, setAutoResolve] = useAutoResolve();
   const thinking = useBotThinking();
   const error = useBotError();
   const last = lastBotAction(useLoggedActions(viewer), bot);
@@ -64,6 +88,15 @@ export function BotStatus({
           </p>
         )}
       </div>
+      <label className={styles.speed}>
+        <input
+          type="checkbox"
+          data-testid="auto-resolve-toggle"
+          checked={autoResolve}
+          onChange={(event) => setAutoResolve(event.target.checked)}
+        />
+        <span>Resolve triggers automatically</span>
+      </label>
       {onSkipAnimationChange ? (
         <label className={styles.speed}>
           <input

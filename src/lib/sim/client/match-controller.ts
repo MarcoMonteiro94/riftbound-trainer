@@ -60,6 +60,11 @@ export interface MatchControllerOptions {
    * `replay` se o log não vale mais; quem chama volta para uma partida nova.
    */
   readonly resume?: ResumeHistory;
+  /**
+   * Liga o auto-resolve (#641): quando só o viewer tem Priority e a chain tem um único
+   * item, um gatilho obrigatório dele, o controller passa a Priority por ele. Desligado por padrão.
+   */
+  readonly autoResolveTriggers?: boolean;
 }
 
 /** The history after the baseline, as `exportHistory` saves it and `resume` reads it. */
@@ -180,6 +185,9 @@ export interface MatchController {
    * algo a fazer ("Retry bot turn"). Não muda o estado nem o log.
    */
   retryBot(): void;
+  /** Liga/desliga o auto-resolve dos gatilhos do viewer (#641); vale a partir do próximo dispatch. */
+  setAutoResolveTriggers(enabled: boolean): void;
+  getAutoResolveTriggers(): boolean;
   /** Increases on every change: a snapshot key for `useSyncExternalStore`. */
   getVersion(): number;
   /** Called after every change; returns the unsubscribe. */
@@ -208,6 +216,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     readonly entry: LogEntry;
     /** The turn before this intent; kept with the entry so timeline labels survive rewind. */
     readonly turnBefore: number;
+    /** Passe automático de um gatilho (#641): não abre um passo de undo, anda com o passo anterior. */
+    readonly auto?: boolean;
   }
 
   /** Every intent after the baseline, including undone future steps. */
@@ -244,6 +254,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
   let events: readonly GameEvent[] = log.flatMap((entry) => entry.events);
   let historySnapshot: MatchHistory | null = null;
   let version = 0;
+  let autoResolve = options.autoResolveTriggers ?? false;
   let views = new Map<Seat, GameState>();
   const listeners = new Set<MatchListener>();
 
@@ -354,7 +365,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     const lock = Math.max(firstViewer < 0 ? history.length : firstViewer, revealed + 1);
     const starts: number[] = [];
     for (let i = lock; i < history.length; i++) {
-      if (history[i]!.entry.intent.seat === viewer) starts.push(i);
+      const record = history[i]!;
+      if (record.entry.intent.seat === viewer && record.auto !== true) starts.push(i);
     }
     const ends = starts.map((_, i) => (i + 1 < starts.length ? starts[i + 1]! : history.length));
     let position = 0;
@@ -390,6 +402,43 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     commit(next);
   };
 
+  /** Gatilho obrigatório do viewer sozinho na chain, com a Priority dele: o passe sai sem clique (#641). */
+  const autoResolvable = (): boolean => {
+    if (!autoResolve || state.status.kind !== "playing" || state.pendingDecision) return false;
+    const { chain } = state;
+    const [item] = chain.items;
+    return (
+      chain.items.length === 1 &&
+      item!.origin === "triggered" &&
+      item!.controller === viewer &&
+      chain.priority === viewer &&
+      legalIntents(state, viewer, defs, rules).some((legal) => legal.type === "passPriority")
+    );
+  };
+
+  const dispatchIntent = (intent: IntentInput, auto: boolean): DispatchResult => {
+    let result: ReturnType<typeof applyIntent>;
+    try {
+      result = applyIntent(state, intent, defs, rules);
+    } catch (error) {
+      if (isIllegalIntentError(error)) {
+        return { ok: false, error: { code: error.code, message: error.message } };
+      }
+      throw error;
+    }
+    const record: HistoryRecord = {
+      entry: { intent: result.intent, events: result.events },
+      turnBefore: state.turn.number,
+      ...(auto ? { auto: true } : {}),
+    };
+    history = [...history.slice(0, appliedCount), record];
+    appliedCount = history.length;
+    commit(result.state);
+    // Um passe automático pode revelar outro gatilho do viewer: repete até não haver mais.
+    if (autoResolvable()) dispatchIntent({ type: "passPriority", seat: viewer }, true);
+    return { ok: true };
+  };
+
   const controller: MatchController = {
     viewer,
     config,
@@ -412,25 +461,11 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
         ? { ok: true }
         : { ok: false, error: { code: result.error.code, message: result.error.message } };
     },
-    dispatch(intent) {
-      let result: ReturnType<typeof applyIntent>;
-      try {
-        result = applyIntent(state, intent, defs, rules);
-      } catch (error) {
-        if (isIllegalIntentError(error)) {
-          return { ok: false, error: { code: error.code, message: error.message } };
-        }
-        throw error;
-      }
-      const record: HistoryRecord = {
-        entry: { intent: result.intent, events: result.events },
-        turnBefore: state.turn.number,
-      };
-      history = [...history.slice(0, appliedCount), record];
-      appliedCount = history.length;
-      commit(result.state);
-      return { ok: true };
+    dispatch: (intent) => dispatchIntent(intent, false),
+    setAutoResolveTriggers(enabled) {
+      autoResolve = enabled;
     },
+    getAutoResolveTriggers: () => autoResolve,
     getLog: () => log,
     getEvents: () => events,
     undo() {
