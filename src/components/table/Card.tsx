@@ -4,11 +4,11 @@ import { useContext } from "react";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
-import { HandCard, UnplayableReasonContext } from "./play-interaction";
+import { HandCard, PlayContext, UnplayableReasonContext } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
 import { PickCard, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
 import styles from "./table.module.css";
@@ -60,6 +60,25 @@ export function previewOf(card: CardView): PreviewCard | null {
     rulesText: card.rulesText,
     landscape: card.type === "battlefield",
   };
+}
+
+/** The link glyph of an Attachment (Equipment attached to a unit or vice versa). */
+function AttachIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="8"
+      height="8"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
 }
 
 /** One card, read-only. Its accessible name carries every state shown. */
@@ -156,9 +175,31 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
             {card.keywords.join(" · ")}
           </span>
         ) : null}
+        {card.attachedTo != null && card.might === null ? (
+          <span
+            className={styles.attachedBadge}
+            data-attached="true"
+            title="Attached"
+            aria-hidden="true"
+          >
+            <AttachIcon />
+          </span>
+        ) : null}
         {card.might !== null ? (
           <span className={styles.cardBottom} aria-hidden="true">
-            {card.buffs > 0 ? <span className={styles.buff}>+{card.buffs}</span> : <span />}
+            <span className={styles.cardStatus}>
+              {card.buffs > 0 ? <span className={styles.buff}>+{card.buffs}</span> : null}
+              {(card.attachments?.length ?? 0) > 0 ? (
+                <span
+                  className={styles.attachedBadge}
+                  data-attached-gear={card.attachments?.length}
+                  title={`Attached: ${card.attachments!.join(", ")}`}
+                >
+                  <AttachIcon />
+                </span>
+              ) : null}
+              {card.buffs === 0 && (card.attachments?.length ?? 0) === 0 ? <span /> : null}
+            </span>
             <span className={`${styles.might} ${mightTone(card.might)}`}>
               {card.might.effective}
             </span>
@@ -175,6 +216,31 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
       </div>
       {portal}
     </>
+  );
+}
+
+/**
+ * A card on the board: a toggle button when it can be Equipped (the viewer's
+ * Equipment with a legal Equip activation), otherwise the unit move wrapper or
+ * the bare card. A hidden card is never selectable.
+ */
+function BoardCard({ card, children }: { card: CardView; children: ReactNode }) {
+  const play = useContext(PlayContext);
+  if (!play || card.hidden || card.type !== "gear" || !play.canEquip(card.id)) {
+    return <UnitCard card={card}>{children}</UnitCard>;
+  }
+  const selected = play.selected === card.id;
+  return (
+    <button
+      type="button"
+      aria-label={`Select ${card.label}, playable`}
+      aria-pressed={selected}
+      className={styles.cardButton}
+      data-equip-card={card.id}
+      onClick={() => play.select(card.id)}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -233,9 +299,9 @@ export function CardList({
                     <Card card={card} size={size} />
                   </HandCard>
                 ) : (
-                  <UnitCard card={card}>
+                  <BoardCard card={card}>
                     <Card card={card} size={size} />
-                  </UnitCard>
+                  </BoardCard>
                 )
               }
             >

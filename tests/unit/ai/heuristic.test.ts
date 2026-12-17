@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { botInput, botRng, heuristicBot, playMatch, randomBot } from "@/lib/sim/ai";
+import { findCatalogCard, toCardDefinition } from "@/lib/sim/cards";
 import {
   createGame,
   applyIntent,
@@ -235,4 +236,40 @@ it("does not hide a card that would do nothing once played", () => {
   const input = botInput(state, "p1", HIDDEN_DEFS, { rng: botRng(1, "p1", state.seq) });
   expect(input.legal.some((intent) => intent.type === "hide")).toBe(true);
   expect(heuristicBot.choose(input).type).not.toBe("hide");
+});
+
+it("equips a detached Guardian Angel to a friendly unit", () => {
+  const angel = toCardDefinition(findCatalogCard("Guardian Angel")!);
+  const defs = { ...DECK_DEFS, [angel.id]: angel };
+  const initial = buildState({
+    p1: {
+      base: [angel.id, "a-unit-2", "a-unit-5"],
+      runes: ["a-rune-calm"],
+    },
+  });
+  // Exhaust the units so only Equip and ending the turn compete.
+  const state = {
+    ...initial,
+    cards: Object.fromEntries(
+      Object.entries(initial.cards).map(([id, card]) => [
+        id,
+        initial.players.p1.base.includes(card.id as never) ? { ...card, exhausted: true } : card,
+      ]),
+    ),
+  };
+  const input = botInput(state, "p1", defs, { rng: botRng(1, "p1", state.seq) });
+  const choice = heuristicBot.choose(input);
+  expect(choice).toMatchObject({ type: "activateAbility", abilityId: "kw:equip:0" });
+  const after = applyIntent(state, choice, defs).state;
+  expect(after.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
+  const answer = heuristicBot.choose(
+    botInput(after, "p1", defs, { rng: botRng(1, "p1", after.seq) }),
+  );
+  expect(answer).toMatchObject({ type: "decide" });
+  const chosen = (answer as { answer: readonly string[] }).answer;
+  expect(chosen).toHaveLength(1);
+  const target = after.cards[chosen[0] as never];
+  expect(target?.controller).toBe("p1");
+  expect(after.players.p1.base).toContain(chosen[0]);
+  expect(defs[target!.defId]?.type).toBe("unit");
 });

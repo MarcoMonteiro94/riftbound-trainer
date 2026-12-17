@@ -13,7 +13,14 @@ import {
   type RuneActivation,
   type Seat,
 } from "@/lib/sim/engine";
-import { autoPay, buildTableView, type CardView, type TableView } from "@/lib/sim/client";
+import {
+  autoPay,
+  buildTableView,
+  equipIntentFor,
+  equipableCards,
+  type CardView,
+  type TableView,
+} from "@/lib/sim/client";
 import {
   groupMoveDestinations,
   legalLocationsFor,
@@ -247,6 +254,7 @@ export function PlayTable({
   const hideable = new Set<string>(
     intents.flatMap((intent) => (intent.type === "hide" ? [intent.cardId as string] : [])),
   );
+  const equipable = new Set<string>(equipableCards(intents));
   // Unidades selecionadas para mover; como a carta da mão, valem só para o
   // estado em que foram escolhidas.
   const [moving, setMoving] = useState<{ ids: readonly string[]; view: GameState } | null>(null);
@@ -500,6 +508,34 @@ export function PlayTable({
     }
     setSelection(null);
   };
+  const equip = () => {
+    if (!selected) return;
+    const cardId = cardInstanceId(selected);
+    const current = controller.getView(me);
+    const currentIntents = controller.legalIntents(me);
+    const intent = equipIntentFor(currentIntents, cardId);
+    const name = defs[current.cards[cardId]?.defId ?? ""]?.name ?? "the Equipment";
+    if (!intent) {
+      setError("This Equipment can no longer be equipped.");
+      cancel();
+      return;
+    }
+    const result = dispatch(intent);
+    setError(result.ok ? null : `Couldn't equip ${name}: ${result.error.message}`);
+    if (result.ok) {
+      confirmed();
+      const pending = controller.getView(me).pendingDecision;
+      if (
+        pending !== null &&
+        pending.seat === me &&
+        pending.kind === "chooseObjects" &&
+        pending.id !== pendingDecision?.id
+      ) {
+        setTargetSource({ decisionId: pending.id, cardId, name });
+      }
+    }
+    cancel();
+  };
   const reason = (id: string): string | null => {
     if (playable.has(id) || hideable.has(id)) return null;
     if (view.status.kind === "finished") return "Game over";
@@ -567,6 +603,9 @@ export function PlayTable({
   const canConfirm = noLocation || onlyLocation.length === 1;
   const canPlaySelected = selected !== null && playable.has(selected);
   const hideTargetIds = hideTargets(selected);
+  const equipIntent =
+    selected !== null ? equipIntentFor(intents, cardInstanceId(selected)) : undefined;
+  const selectedEquip = equipIntent !== undefined && !canConfirm && onlyLocation.length === 0;
   const runeChoice =
     canPlaySelected && selected !== null && chosen === null && !hiding && hasRuneChoice(selected);
   const acting = targetMode === null && (selected !== null || group.length > 0);
@@ -631,6 +670,7 @@ export function PlayTable({
         hideOnly: (id) => hideable.has(id) && !playable.has(id),
         canHideAt,
         hideAt,
+        canEquip: (id) => equipable.has(id),
       }}
     >
       <RuneContext.Provider value={runeInteraction}>
@@ -705,15 +745,17 @@ export function PlayTable({
                 <p role="status" className={styles.srOnly}>
                   {hiding
                     ? `Choose where to hide ${cardName}`
-                    : chosen
-                      ? covers
-                        ? canConfirm
-                          ? `Cost covered. Play ${cardName}?`
-                          : `Cost covered. Choose where to play ${cardName}`
-                        : `Choose runes to pay for ${cardName}`
-                      : canConfirm
-                        ? `Play ${cardName}?`
-                        : `Choose where to play ${cardName}`}
+                    : selectedEquip
+                      ? `Equip ${cardName}?`
+                      : chosen
+                        ? covers
+                          ? canConfirm
+                            ? `Cost covered. Play ${cardName}?`
+                            : `Cost covered. Choose where to play ${cardName}`
+                          : `Choose runes to pay for ${cardName}`
+                        : canConfirm
+                          ? `Play ${cardName}?`
+                          : `Choose where to play ${cardName}`}
                 </p>
                 <button
                   type="button"
@@ -725,7 +767,7 @@ export function PlayTable({
                 >
                   <ToastIcon kind="view" />
                 </button>
-                {runeChoice ? (
+                {runeChoice && !selectedEquip ? (
                   <button
                     type="button"
                     className={styles.actionIcon}
@@ -752,7 +794,16 @@ export function PlayTable({
                     Hide
                   </button>
                 ) : null}
-                {hiding ? null : canConfirm ? (
+                {hiding ? null : selectedEquip ? (
+                  <button
+                    type="button"
+                    className={styles.actionPrimary}
+                    aria-label="Equip"
+                    onClick={equip}
+                  >
+                    Equip
+                  </button>
+                ) : canConfirm ? (
                   <button
                     type="button"
                     className={styles.actionPrimary}
