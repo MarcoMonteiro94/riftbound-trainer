@@ -2435,6 +2435,14 @@
     min-height: var(--bf-h);
   }
 
+  /* A prompt about units on the table (#534, assigning damage) sits under the
+     battlefields: while it is open they keep their base height, so the prompt
+     keeps its room and the rest of the board does not move. */
+  [data-testid="match-table"]:has([data-table-prompt="true"]) .battlefields {
+    align-self: start;
+    height: var(--bf-h);
+  }
+
   .plateYou {
     align-self: start;
   }
