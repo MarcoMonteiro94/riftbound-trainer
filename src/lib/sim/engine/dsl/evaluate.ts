@@ -1252,6 +1252,10 @@ export function seatOfPlayer(
       const instance = instanceOf(state, id);
       if (instance !== undefined) return instance.controller;
     }
+    // 186.1: um token morto deixou de existir; quem o controlava consta no `lookBack`
+    // do `unitKilled` (o bind de `kill` guarda o id novo, no Trash, que não existe mais).
+    const lookedBack = killedTokenController(events, value);
+    if (lookedBack !== null) return lookedBack;
     throw new InternalEngineError(
       `No bound object to read the controller of "${ref.controllerOf.bound}"`,
     );
@@ -1279,6 +1283,26 @@ export function seatOfPlayer(
     }
   }
   throw new InternalEngineError(`No bound object to read the owner of "${ref.ownerOf.bound}"`);
+}
+
+/**
+ * O controlador que um token morto tinha ao morrer: o `unitKilled` de um dos
+ * `ids` (o id do bind de `kill` é o `trashId`) leva o `lookBack` com o token como
+ * estava no board. Nulo quando nenhum deles é um token morto neste lote de eventos.
+ */
+function killedTokenController(
+  events: readonly GameEvent[] | undefined,
+  ids: readonly CardInstanceId[],
+): Seat | null {
+  if (events === undefined) return null;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i]!;
+    if (event.kind !== "unitKilled" || event.lookBack === undefined) continue;
+    if (ids.includes(event.trashId) || ids.includes(event.unit)) {
+      return event.lookBack.card.controller;
+    }
+  }
+  return null;
 }
 
 /**
