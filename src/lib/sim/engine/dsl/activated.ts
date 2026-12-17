@@ -87,6 +87,7 @@ import {
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
 import { addsUnresolvedC } from "./steps/resources";
+import { canSpendXp } from "./steps/status";
 import { watchesExhausted } from "./triggers";
 
 /** The step kind that Adds to the Rune Pool (430, `steps/resources.ts`). */
@@ -643,6 +644,13 @@ function activateWithAnswers(
   const baseCost = options[intent.costChoice ?? 0];
   if (baseCost === undefined) {
     return reject("invalid_intent", `${def.name}'s ability has no cost ${intent.costChoice}`);
+  }
+
+  // 203.3: XP is spent only if the player has all of it. Checked before any
+  // choice: a target-dependent cost defers the payment past the target step,
+  // which would leave a pending decision no answer can satisfy (#651).
+  if (!canSpendXp(draft as GameState, seat, baseCost.spendXp ?? 0)) {
+    reject("cannot_pay_cost", `${seat} cannot pay ${JSON.stringify(baseCost)}`);
   }
 
   const add = isAddAbility(ability);
