@@ -79,6 +79,12 @@ export function MatchLifecycle({
       />
     );
   }
+  if (view.turn.phase === "battlefield") {
+    return <BattlefieldStep key={`${view.seq}:${viewer}`} viewer={viewer} botSeat={botSeat} />;
+  }
+  if (view.turn.phase === "turnOrder") {
+    return <TurnOrderStep key={`${view.seq}:${viewer}`} viewer={viewer} botSeat={botSeat} />;
+  }
   const deciding = view.turn.mulliganSeat;
   if (deciding !== null && deciding === botSeat) return <BotMulligan />;
   if (deciding !== null) {
@@ -88,6 +94,131 @@ export function MatchLifecycle({
     return <ReadyToStart viewer={viewer} botStarts={view.turn.firstPlayer === botSeat} />;
   }
   return null;
+}
+
+/**
+ * Setup steps before the mulligan (#606, 487): pick a battlefield in secret,
+ * then the coin toss winner picks the turn order. Same popover as the result
+ * card, so it never scrolls: 1440x900, 390x844 and 844x390.
+ */
+function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
+  const heading = useFocusOnMount<HTMLHeadingElement>();
+  const view = useView(viewer);
+  const dispatch = useDispatch();
+  const { defs } = useMatchController();
+  const [error, setError] = useState<string | null>(null);
+  const options = view.setup?.options[viewer] ?? [];
+  const picked = view.setup?.picked[viewer] ?? false;
+  const pick = (index: number) => {
+    const result = dispatch({ type: "chooseBattlefield", seat: viewer, index });
+    if (!result.ok) setError(`Couldn't pick the battlefield: ${result.error.message}`);
+  };
+  if (picked) {
+    return (
+      <section
+        className={`${styles.lifecycle} ${styles.prompt}`}
+        aria-labelledby="setup-wait-title"
+        data-testid="setup-waiting"
+      >
+        <p className={styles.promptKicker}>Setup · 1 of 3</p>
+        <h2 id="setup-wait-title" className={styles.title} ref={heading} tabIndex={-1}>
+          Battlefield chosen
+        </h2>
+        <p className={styles.muted} role="status">
+          {botSeat ? "Waiting for the Opponent to choose a battlefield…" : "Waiting…"}
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section
+      className={`${styles.lifecycle} ${styles.prompt}`}
+      aria-labelledby="battlefield-title"
+      data-testid="battlefield-pick"
+      data-seat={viewer}
+    >
+      <p className={styles.promptKicker}>Setup · 1 of 3</p>
+      <h2 id="battlefield-title" className={styles.title} ref={heading} tabIndex={-1}>
+        Choose your battlefield
+      </h2>
+      <p className={styles.muted}>Your opponent picks in secret too. Both are revealed together.</p>
+      <ul className={styles.promptChoices} aria-label="Battlefields">
+        {options.map((defId, index) => (
+          <li key={`${defId}:${index}`}>
+            <button
+              type="button"
+              className={styles.secondary}
+              data-battlefield-index={index}
+              onClick={() => pick(index)}
+            >
+              {defs[defId]?.name ?? defId}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The coin toss result and, for the winner, the first-or-second choice. */
+function TurnOrderStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
+  const heading = useFocusOnMount<HTMLHeadingElement>();
+  const view = useView(viewer);
+  const dispatch = useDispatch();
+  const [error, setError] = useState<string | null>(null);
+  const winner = view.setup?.coinWinner ?? null;
+  const choose = (order: "first" | "second") => {
+    const result = dispatch({ type: "chooseTurnOrder", seat: viewer, order });
+    if (!result.ok) setError(`Couldn't choose the turn order: ${result.error.message}`);
+  };
+  if (winner !== viewer) {
+    return (
+      <section
+        className={`${styles.lifecycle} ${styles.prompt}`}
+        aria-labelledby="toss-title"
+        data-testid="turn-order-waiting"
+      >
+        <p className={styles.promptKicker}>Setup · 2 of 3</p>
+        <h2 id="toss-title" className={styles.title} ref={heading} tabIndex={-1}>
+          Opponent won the coin toss
+        </h2>
+        <p className={styles.muted} role="status">
+          {botSeat ? "The Opponent is choosing who goes first…" : "Waiting…"}
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section
+      className={`${styles.lifecycle} ${styles.prompt}`}
+      aria-labelledby="toss-title"
+      data-testid="turn-order-pick"
+    >
+      <p className={styles.promptKicker}>Setup · 2 of 3</p>
+      <h2 id="toss-title" className={styles.title} ref={heading} tabIndex={-1}>
+        You won the coin toss
+      </h2>
+      <p className={styles.muted}>Choose who takes the first turn.</p>
+      <div className={styles.promptChoices}>
+        <button type="button" className={styles.primary} onClick={() => choose("first")}>
+          Go first
+        </button>
+        <button type="button" className={styles.secondary} onClick={() => choose("second")}>
+          Go second
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </section>
+  );
 }
 
 /** The bot decides its own mulligan; its hand stays hidden. */

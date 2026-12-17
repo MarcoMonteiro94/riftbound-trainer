@@ -105,6 +105,7 @@ export function PracticeSession({
               ? {
                   seed: setup.seed,
                   decks: setup.decks ?? DEFAULT_PRACTICE_DECKS,
+                  setup: setup.setup,
                   savedDecks,
                   savedDecksUnavailable,
                   first: setup.first,

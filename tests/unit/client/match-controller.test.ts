@@ -406,3 +406,21 @@ describe("getView", () => {
     expect(controller.getView("p2")).not.toBe(view);
   });
 });
+
+describe("undo in the interactive setup (#606)", () => {
+  const SETUP: MatchControllerOptions = {
+    ...OPTIONS,
+    config: { ...duelConfig(7), setup: "interactive" },
+  };
+
+  it("cannot go back across the reveal of the secret battlefield picks", () => {
+    const controller = createMatchController(SETUP);
+    expect(controller.dispatch({ type: "chooseBattlefield", seat: "p2", index: 2 }).ok).toBe(true);
+    expect(controller.dispatch({ type: "chooseBattlefield", seat: "p1", index: 0 }).ok).toBe(true);
+    expect(controller.getState().turn.phase).toBe("turnOrder");
+    // The pick that revealed both battlefields is locked: nothing before the reveal is undoable.
+    expect(controller.canUndo()).toBe(false);
+    expect(controller.undo()).toBe(false);
+    expect(controller.getState().turn.phase).toBe("turnOrder");
+  });
+});

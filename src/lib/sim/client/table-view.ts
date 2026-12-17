@@ -173,6 +173,8 @@ export interface TableView {
 }
 
 const PHASE_NAMES: Readonly<Record<TurnPhase, string>> = {
+  battlefield: "Battlefields",
+  turnOrder: "Turn order",
   mulligan: "Mulligan",
   ready: "Setup",
   awaken: "Awaken Phase",

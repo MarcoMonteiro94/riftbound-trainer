@@ -259,3 +259,18 @@ describe("practiceSourceLabel", () => {
     expect(practiceSourceLabel({ kind: "scenario", id: "main-phase" })).toBe("Scenario main-phase");
   });
 });
+
+describe("interactive setup param (#606)", () => {
+  it("reads ?setup=interactive, rejects other values and keeps it in the replay link", () => {
+    expect(params("seed=3&setup=interactive")).toEqual({
+      kind: "seed",
+      seed: 3,
+      setup: "interactive",
+    });
+    expect(params("seed=3&setup=auto")).toMatchObject({ kind: "invalid" });
+    expect(params("seed=3")).toEqual({ kind: "seed", seed: 3 });
+    expect(practiceHref(3, undefined, "bot", "normal", undefined, "interactive")).toBe(
+      "/practice?seed=3&setup=interactive",
+    );
+  });
+});

@@ -48,6 +48,14 @@ export const gameConfigSchema = z.object({
    * ids) é igual ao da mesma seed sem override.
    */
   firstPlayer: z.enum(["p1", "p2"]).optional(),
+  /**
+   * How the Setup Process runs (#606). `auto` (the default) settles the
+   * battlefields, the First Player and the opening hands inside `createGame`;
+   * `interactive` leaves them as the players' choices (`chooseBattlefield`,
+   * `chooseTurnOrder`) before the mulligan. With `firstPlayer` set, the coin
+   * toss and the turn order choice are skipped: that seat opens.
+   */
+  setup: z.enum(["auto", "interactive"]).default("auto"),
 });
 
 export type DeckConfig = z.infer<typeof deckConfigSchema>;

@@ -8,7 +8,7 @@
  */
 
 import { z } from "zod";
-import { MAX_MULLIGAN } from "./config";
+import { DUEL_BATTLEFIELDS_PER_PLAYER, MAX_MULLIGAN } from "./config";
 import { SEATS, cardInstanceId } from "./types";
 
 export const seatSchema = z.enum(SEATS);
@@ -46,6 +46,28 @@ export const mulliganIntent = z.object({
     .array(cardInstanceIdSchema)
     .max(MAX_MULLIGAN)
     .refine((ids) => new Set(ids).size === ids.length, "cardIds must not repeat a card"),
+});
+
+/**
+ * 487.4: `seat` secretly picks which of its three battlefields to use, by its
+ * position in the deck's list. Both seats may pick, in either order; once both
+ * did, the picks are revealed and the coin toss runs (115).
+ */
+export const chooseBattlefieldIntent = z.object({
+  ...base,
+  type: z.literal("chooseBattlefield"),
+  index: z
+    .number()
+    .int()
+    .min(0)
+    .max(DUEL_BATTLEFIELDS_PER_PLAYER - 1),
+});
+
+/** 115: the coin toss winner chooses to go first or second. */
+export const chooseTurnOrderIntent = z.object({
+  ...base,
+  type: z.literal("chooseTurnOrder"),
+  order: z.enum(["first", "second"]),
 });
 
 /**
@@ -195,6 +217,8 @@ export const standardMoveIntent = z.object({
 export const intentSchema = z.discriminatedUnion("type", [
   concedeIntent,
   activateRuneIntent,
+  chooseBattlefieldIntent,
+  chooseTurnOrderIntent,
   mulliganIntent,
   startGameIntent,
   endTurnIntent,

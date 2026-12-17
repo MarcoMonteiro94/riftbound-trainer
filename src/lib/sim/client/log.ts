@@ -324,6 +324,23 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
             ? `${who(event.seat)} kept ${own(event.seat)} opening hand`
             : `${who(event.seat)} mulliganed ${plural(event.count, "card", "cards")}`;
         break;
+      case "battlefieldChosen":
+        seat = event.seat;
+        text = `${who(event.seat)} chose a battlefield`;
+        break;
+      case "battlefieldsRevealed": {
+        const named = event.battlefields.map((entry) => card(entry.card, "a battlefield"));
+        text = named.length > 0 ? `Battlefields revealed: ${list(named)}` : "Battlefields revealed";
+        break;
+      }
+      case "coinToss":
+        seat = event.winner;
+        text = `${who(event.winner)} won the coin toss`;
+        break;
+      case "turnOrderChosen":
+        seat = event.seat;
+        text = `${who(event.seat)} chose to go ${event.order}`;
+        break;
       case "decisionRequested":
         seat = event.seat;
         minor = true;

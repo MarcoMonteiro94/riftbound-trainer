@@ -52,8 +52,10 @@ export interface MatchResult {
  * The seat expected to act now: the one with a legal intent besides
  * `concede`. The engine gives exactly one such seat in a running match.
  */
-function actingSeat(legal: Record<Seat, IntentInput[]>): Seat {
+function actingSeat(state: GameState, legal: Record<Seat, IntentInput[]>): Seat {
   const acting = SEATS.filter((seat) => legal[seat].some((intent) => intent.type !== "concede"));
+  // Escolha de battlefield (interactive setup): os dois assentos agem; p1 escolhe antes.
+  if (acting.length === 2 && state.turn.phase === "battlefield") return acting[0]!;
   if (acting.length !== 1) {
     throw new Error(`playMatch: expected one seat to act, got [${acting.join(", ")}]`);
   }
@@ -76,7 +78,7 @@ export function playMatch(
       p1: legalIntents(state, "p1", defs, rules, TRUSTED),
       p2: legalIntents(state, "p2", defs, rules, TRUSTED),
     };
-    const seat = actingSeat(legal);
+    const seat = actingSeat(state, legal);
     const bot = bots[seat];
     const intent = bot.choose(
       botInput(state, seat, defs, {
