@@ -83,7 +83,8 @@
 
 .rowCopy {
   display: flex;
-  flex: 1 1 14rem;
+  /* #499: small basis so the badge and the match share a line; the actions wrap below. */
+  flex: 1 1 8rem;
   flex-direction: column;
   min-width: 0;
 }
