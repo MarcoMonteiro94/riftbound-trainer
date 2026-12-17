@@ -133,3 +133,14 @@ test("/practice stays quiet with starters and explains a missing saved deck", as
   await expect(page.getByText(/Unknown deck/)).toHaveCount(0);
   await noGenericRetry(page);
 });
+
+test("/play Retry without a database confirms 'Still unavailable' (#700)", async ({ page }) => {
+  await page.goto("/play");
+  const notice = page.getByTestId("play-decks-unavailable");
+  await expect(notice).toBeVisible();
+  const retry = notice.getByRole("button", { name: "Retry" });
+  await retry.click();
+  await expect(notice.getByText("Still unavailable")).toBeVisible();
+  await expect(notice.getByRole("button", { name: "Retry" })).toBeEnabled();
+  await expect(notice.getByRole("button")).not.toHaveAttribute("aria-busy", "true");
+});

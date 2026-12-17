@@ -282,3 +282,8 @@
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
+
+.noticeButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
