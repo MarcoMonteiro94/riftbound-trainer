@@ -10,8 +10,10 @@ import {
   findCatalogCard,
   getCardCatalog,
   STARTER_DECKS,
+  unsupportedCardCount,
   type DeckList,
 } from "@/lib/sim/cards";
+import type { SavedDeck } from "@/lib/db/decks";
 import type { Domain } from "@/lib/sim/engine";
 
 export type PlayDeckKind = "starter" | "saved" | "local";
@@ -28,6 +30,12 @@ export interface PlayDeckView {
   readonly runeCount: number;
   readonly battlefieldCount: number;
   readonly unscriptedCount: number;
+  /** A Draft (not legal) deck is listed but cannot be equipped or played. */
+  readonly isLegal: boolean;
+  /** Main Deck copies without full rules support (#271). Saved decks only. */
+  readonly unsupportedCount: number;
+  /** Saved decks only: last update, epoch ms. */
+  readonly updatedAt?: number;
   /** Saved decks only: the deck editor. */
   readonly editHref?: string;
 }
@@ -39,6 +47,9 @@ export interface SavedPlayDeckInput {
   readonly champion: string;
   readonly list: DeckList;
   readonly unscriptedCount: number;
+  readonly isLegal?: boolean;
+  readonly unsupportedCount?: number;
+  readonly updatedAt?: number;
 }
 
 function artOf(name: string): string | null {
@@ -66,6 +77,8 @@ export function playStarterDecks(): readonly PlayDeckView[] {
     runeCount: sumCounts(deck.runes),
     battlefieldCount: deck.battlefields.length,
     unscriptedCount: 0,
+    isLegal: true,
+    unsupportedCount: 0,
   }));
 }
 
@@ -81,8 +94,44 @@ export function savedPlayDeck(input: SavedPlayDeckInput): PlayDeckView {
     runeCount: sumCounts(input.list.runes),
     battlefieldCount: input.list.battlefields.length,
     unscriptedCount: input.unscriptedCount,
+    isLegal: input.isLegal ?? true,
+    unsupportedCount: input.unsupportedCount ?? 0,
+    ...(input.updatedAt === undefined ? {} : { updatedAt: input.updatedAt }),
     editHref: `/decks/${input.id}`,
   };
+}
+
+/**
+ * Every saved deck as a view, Draft ones included: `/decks` and `/play` list the
+ * same set. A deck that does not convert to a match config is a Draft too.
+ */
+export function savedDeckViews(
+  saved: readonly (SavedDeck & { readonly unsupportedCount?: number })[],
+): readonly PlayDeckView[] {
+  const catalog = getCardCatalog();
+  return saved.map((deck) => {
+    const { id, name, legend, champion, list, updatedAt } = deck;
+    const unsupportedCount = unsupportedCardCount(list, catalog, "main");
+    let unscriptedCount = 0;
+    let isLegal = deck.isLegal;
+    try {
+      unscriptedCount = deckListToConfig(list, catalog).unscriptedCount;
+    } catch (error) {
+      if (!(error instanceof DeckLegalityError)) throw error;
+      isLegal = false;
+    }
+    return savedPlayDeck({
+      id,
+      name,
+      legend,
+      champion,
+      list,
+      unscriptedCount,
+      isLegal,
+      unsupportedCount,
+      updatedAt: updatedAt.getTime(),
+    });
+  });
 }
 
 /** The minimal shape of a local draft (`LocalDeckRecord`), so this module stays free of client storage. */

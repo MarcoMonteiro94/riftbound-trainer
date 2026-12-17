@@ -20,6 +20,10 @@ test("/decks and /decks/[id] show the unavailable state with Retry and README li
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(page.getByRole("link", { name: "README" })).toBeVisible();
   await expect(page.getByRole("link", { name: ".env.example" })).toBeVisible();
+  // A warning, not an error: the built-in starters are still listed and playable.
+  await expect(page.getByTestId("starter-row")).toHaveCount(STARTER_DECKS.length);
+  await expect(page.getByRole("link", { name: `Play ${annie.name}` })).toBeVisible();
+  await expect(page.getByTestId("decks-empty")).toHaveCount(0);
   await noGenericRetry(page);
 
   await page.goto("/decks/00000000-0000-4000-8000-000000000000");

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { DeckListItem } from "./deck-handlers";
-import { listDecksAction } from "./actions";
+import { loadDeckCatalog } from "@/app/play/deck-catalog";
+import type { PlayDeckView } from "@/app/play/play-decks";
+import { DeckCover, DomainGlyphs, domainList } from "./deck-art";
 import { LocalDeckList } from "./local-deck-list";
 import { PersistenceNotice } from "./persistence-notice";
 import styles from "./decks.module.css";
@@ -13,15 +14,78 @@ export const dynamic = "force-dynamic";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
-/** `/decks`: the saved decks, newest first, each marked Legal or Draft. */
+const counts = (deck: PlayDeckView) =>
+  `${deck.mainCount} main · ${deck.runeCount} runes · ${deck.battlefieldCount} battlefields`;
+
+function DeckRow({ deck }: { readonly deck: PlayDeckView }) {
+  const isStarter = deck.kind === "starter";
+  const body = (
+    <>
+      <DeckCover artUrls={deck.artUrls} size="large" />
+      <span className={styles.text}>
+        <span className={styles.name}>
+          {deck.name}
+          <DomainGlyphs domains={deck.domains} />
+        </span>
+        <span className={styles.meta}>
+          {deck.legendName} · {domainList(deck.domains)}
+        </span>
+        <span className={styles.meta}>
+          {isStarter
+            ? `Starter · ${counts(deck)}`
+            : `Updated ${dateFormat.format(deck.updatedAt ?? 0)} · ${counts(deck)}`}
+        </span>
+      </span>
+      <span className={styles.badges}>
+        {isStarter ? (
+          <span className={styles.legal} data-testid="deck-status">
+            Starter
+          </span>
+        ) : (
+          <>
+            <span className={deck.isLegal ? styles.legal : styles.draft} data-testid="deck-status">
+              {deck.isLegal ? "Legal" : "Draft"}
+            </span>
+            <span
+              className={deck.unsupportedCount > 0 ? styles.unsupported : styles.supported}
+              data-testid="deck-support"
+            >
+              {deck.unsupportedCount > 0 ? SUPPORT_DECK_MISSING : SUPPORT_READY}
+            </span>
+          </>
+        )}
+      </span>
+    </>
+  );
+  return (
+    <li className={styles.rowWrap}>
+      {deck.editHref ? (
+        <Link href={deck.editHref} className={styles.row} data-testid="deck-row">
+          {body}
+        </Link>
+      ) : (
+        <div className={styles.row} data-testid="starter-row">
+          {body}
+        </div>
+      )}
+      {deck.isLegal && (
+        <Link
+          href={`/practice?p1=${encodeURIComponent(deck.id)}`}
+          className={styles.play}
+          aria-label={`Play ${deck.name}`}
+          data-testid="deck-play"
+        >
+          Play
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** `/decks`: the starters and the saved decks, the same set `/play` lists. */
 export default async function DecksPage() {
-  let decks: DeckListItem[] | null = null;
-  try {
-    const result = await listDecksAction();
-    decks = result.ok ? result.value : null;
-  } catch {
-    decks = null;
-  }
+  const { decks, unavailable } = await loadDeckCatalog();
+  const hasSaved = decks.some((deck) => deck.kind === "saved");
   return (
     <main>
       <div className={styles.head}>
@@ -35,51 +99,27 @@ export default async function DecksPage() {
           </Link>
         </div>
       </div>
-      {decks === null ? (
-        <PersistenceNotice testId="decks-unavailable" />
-      ) : decks.length === 0 ? (
+      {unavailable && <PersistenceNotice testId="decks-unavailable" />}
+      <ul className={styles.list} data-testid="deck-list">
+        {decks.map((deck) => (
+          <DeckRow key={deck.id} deck={deck} />
+        ))}
+      </ul>
+      {!unavailable && !hasSaved && (
         <div className={styles.empty} data-testid="decks-empty">
-          <p className={styles.emptyTitle}>No decks yet.</p>
-          <p className={styles.muted}>Pick a Legend and a Chosen Champion to build your first.</p>
+          <p className={styles.emptyTitle}>No saved decks yet.</p>
+          <p className={styles.muted}>
+            The starters above are ready to play. Build your own or bring a list from elsewhere.
+          </p>
+          <div className={styles.emptyActions}>
+            <Link href="/decks/new" className={styles.primary}>
+              New deck
+            </Link>
+            <Link href="/decks/import" className={styles.secondary}>
+              Import list
+            </Link>
+          </div>
         </div>
-      ) : (
-        <ul className={styles.list} data-testid="deck-list">
-          {decks.map((deck) => (
-            <li key={deck.id} className={styles.rowWrap}>
-              <Link href={`/decks/${deck.id}`} className={styles.row} data-testid="deck-row">
-                <span className={styles.name}>{deck.name}</span>
-                <span className={styles.meta}>
-                  {deck.legend} · {deck.champion}
-                </span>
-                <span className={styles.meta}>Updated {dateFormat.format(deck.updatedAt)}</span>
-                <span className={styles.badges}>
-                  <span
-                    className={deck.isLegal ? styles.legal : styles.draft}
-                    data-testid="deck-status"
-                  >
-                    {deck.isLegal ? "Legal" : "Draft"}
-                  </span>
-                  <span
-                    className={deck.unsupportedCount > 0 ? styles.unsupported : styles.supported}
-                    data-testid="deck-support"
-                  >
-                    {deck.unsupportedCount > 0 ? SUPPORT_DECK_MISSING : SUPPORT_READY}
-                  </span>
-                </span>
-              </Link>
-              {deck.isLegal && (
-                <Link
-                  href={`/practice?p1=${encodeURIComponent(deck.id)}`}
-                  className={styles.play}
-                  aria-label={`Play ${deck.name}`}
-                  data-testid="deck-play"
-                >
-                  Play
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
       )}
       <LocalDeckList />
     </main>
