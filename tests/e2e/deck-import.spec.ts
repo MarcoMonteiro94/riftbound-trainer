@@ -206,6 +206,7 @@ test("the skipped-lines count matches the lines listed; list-wide notes are sepa
   await expect(skipped.nth(1)).toContainText("Line 2:");
   await expect(skipped.nth(2)).toContainText("Line 4:");
   await expect(page.getByTestId("import-notes").locator("li")).toHaveCount(2);
+});
 
 test("a list with Rune Pool and Sideboard imports its runes with no skipped lines", async ({
   page,
