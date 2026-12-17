@@ -469,7 +469,12 @@ const remakeChoicesHandler: StepHandler<RemakeChoicesStep> = {
     const item = resolvingItem(state);
     if (item === undefined) throw new InternalEngineError("remakeChoices: nothing is resolving");
     const mode = modeStepOf(effectOfItem(state, item, env.ctx.defs));
-    if (mode) return { ask: modeRequest(mode, item, state), seat: item.controller, memo: "modes" };
+    if (mode)
+      return {
+        ask: modeRequest(mode, item, state, { defs: env.ctx.defs, rules: env.ctx.rules }),
+        seat: item.controller,
+        memo: "modes",
+      };
     return remakeOwn(state, { ...item, frame: env.frame }, 0, {}, env);
   },
   resume(draft, _step, answer, env, memo): StepOutcome {
