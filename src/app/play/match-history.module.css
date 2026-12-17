@@ -173,3 +173,8 @@
 .textButton:active {
   background-color: var(--color-tint-pressed);
 }
+
+/* #666: the seed is a detail of the row, after the date, never its title. */
+.rowSeed::before {
+  content: " · ";
+}

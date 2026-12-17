@@ -123,19 +123,21 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
   expect(change?.textContent).toBe("Change deck");
 });
 
-it("#677: a seeded Rematch asks for a new seed instead of replaying the old one", () => {
+it("#666/#677: New game asks for a new seed; Replay same shuffle keeps the opening hand", () => {
   const onNewGame = vi.fn();
   act(() =>
     root.render(
       <PracticeSession setup={{ kind: "seed", seed: 1, vs: "hotseat" }} onNewGame={onNewGame} />,
     ),
   );
+  const original = cards().map((card) => card.dataset.cardId);
   click("Concede");
   click("Concede game");
-  click("Rematch");
+  click("New game");
   expect(onNewGame).toHaveBeenCalledTimes(1);
-  click("Rematch");
-  expect(onNewGame).toHaveBeenCalledTimes(2);
+  click("Replay same shuffle");
+  expect(cards().map((card) => card.dataset.cardId)).toEqual(original);
+  expect(onNewGame).toHaveBeenCalledTimes(1);
 });
 
 it("#502: the result sits over the final board, folds into a chip and opens again", () => {
@@ -155,7 +157,7 @@ it("#502: the result sits over the final board, folds into a chip and opens agai
   expect(header.textContent).not.toContain("Redo");
   const secondary = container.querySelector('[data-testid="result-secondary"]')!;
   expect([...secondary.children].map((child) => child.textContent)).toEqual([
-    "Play again",
+    "Replay same shuffle",
     "Change deck",
     "Back to Play",
   ]);
@@ -217,4 +219,42 @@ it("walks the interactive setup: battlefield pick, coin toss, turn order, mullig
   expect(controller.getState().turn.firstPlayer).toBe("p2");
   expect(container.querySelector('[data-testid="mulligan"]')).toBeNull();
   expect(container.textContent).toContain("Opponent's mulligan");
+});
+
+it("#666: the finished board shows no turn indicator nor priority controls; the actions say what they do", () => {
+  let newGames = 0;
+  act(() =>
+    root.render(
+      <PracticeSession
+        setup={{ kind: "seed", seed: 1, vs: "hotseat" }}
+        onNewGame={() => newGames++}
+      />,
+    ),
+  );
+  click("Keep hand");
+  click("Keep hand");
+  click("Start game");
+  expect(container.querySelector('[data-testid="chain-action"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="phase-label"]')).not.toBeNull();
+  click("Concede");
+  click("Concede game");
+  const result = container.querySelector<HTMLElement>('[data-testid="game-result"]')!;
+  expect(result).not.toBeNull();
+  // Neither End Turn nor Pass (not even disabled), nor whose turn it is.
+  expect(container.querySelector('[data-testid="chain-action"]')).toBeNull();
+  expect(container.querySelector('[data-testid="phase-label"]')).toBeNull();
+  const notice = container.querySelector<HTMLElement>('[data-testid="match-notice"]');
+  expect(notice?.dataset.kind ?? "result").toBe("result");
+  const field = container.querySelector<HTMLElement>('[data-area="field"]')!;
+  expect(field.textContent).not.toMatch(/Your turn|Opponent's turn/);
+  // One primary action, a new shuffle, and the same-shuffle replay named as such.
+  const buttons = [...result.querySelectorAll("button")].map((b) => b.textContent);
+  expect(buttons).toContain("New game");
+  expect(buttons).toContain("Replay same shuffle");
+  expect(buttons).not.toContain("Rematch");
+  expect(buttons).not.toContain("Play again");
+  const primary = result.querySelector<HTMLButtonElement>("button[data-primary]")!;
+  expect(primary.textContent).toBe("New game");
+  act(() => primary.click());
+  expect(newGames).toBe(1);
 });

@@ -198,6 +198,18 @@ describe("buildMatchFeedback", () => {
     ]);
   });
 
+  it("#666: a batch that ends the game announces no new turn", () => {
+    const c = createScenarioController("incinerate");
+    const view = c.getView("p1");
+    const ended: GameEvent[] = [
+      { kind: "turnStarted", turnPlayer: "p2", number: 14 },
+      { kind: "gameEnded", winner: "p2", reason: "victory" },
+    ];
+    const feedback = buildMatchFeedback(ended, view, c.defs, "p1", 1);
+    expect(feedback.turn).toBeNull();
+    expect(feedback.notices.map((n) => [n.kind, n.text])).toEqual([["result", "Opponent wins"]]);
+  });
+
   it("returns empty feedback for an empty batch", () => {
     const c = createScenarioController("incinerate");
     const feedback = buildMatchFeedback(EMPTY_EVENTS, c.getView("p1"), c.defs, "p1", 0);

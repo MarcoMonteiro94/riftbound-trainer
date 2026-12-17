@@ -337,6 +337,15 @@ export function practiceSourceLabel(
   return `${practiceDeckName(p1, savedDecks)} · Seed ${setup.seed}`;
 }
 
+/** #666: the player's side alone, without the seed: the deck name, or the scenario. */
+export function practiceTitle(
+  setup: PracticeSetup,
+  savedDecks: readonly SavedPracticeDeck[] = [],
+): string {
+  if (setup.kind === "scenario") return `Scenario ${setup.id}`;
+  return practiceDeckName(setup.decks?.p1 ?? DEFAULT_PRACTICE_DECKS.p1, savedDecks);
+}
+
 /** The link that replays a setup as-is (seed or scenario, opponent, level, decks). */
 export function practiceSetupHref(setup: PracticeSetup): string {
   const vs = opponentOf(setup);

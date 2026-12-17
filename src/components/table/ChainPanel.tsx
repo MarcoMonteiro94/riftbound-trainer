@@ -103,7 +103,7 @@ export function useMainAction(seat: Seat) {
         ? "showdown"
         : "column";
   const resolves = kind === "passPriority" && passResolves(view.chain, seat);
-  return { intent, kind, place, label: resolves ? "Resolve" : LABELS[kind] };
+  return { intent, kind, place, over, label: resolves ? "Resolve" : LABELS[kind] };
 }
 
 /**
@@ -128,7 +128,8 @@ export function ChainAction({
   if (place !== "column" && action.place === place && !action.intent && decision?.seat === seat) {
     return null;
   }
-  if (action.place !== place) {
+  // #666: with the match over there is no Priority to pass; the column keeps its empty dock.
+  if (action.place !== place || action.over) {
     return place === "column" ? (
       <div className={styles.actionDock} data-testid="chain-dock" data-moved={action.place} />
     ) : null;

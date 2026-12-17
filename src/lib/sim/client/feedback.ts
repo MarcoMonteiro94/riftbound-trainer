@@ -256,5 +256,16 @@ export function buildMatchFeedback(
     }
   }
 
+  // #666: o lote que encerra a partida não anuncia um turno novo; o resultado já ocupa a mesa.
+  if (events.some((event) => event.kind === "gameEnded")) {
+    return {
+      cards,
+      battlefields,
+      score,
+      turn: null,
+      conquest,
+      notices: notices.filter((notice) => notice.kind !== "turn"),
+    };
+  }
   return { cards, battlefields, score, turn, conquest, notices };
 }

@@ -67,6 +67,13 @@ test("the result opens over the frozen final board, folds away and opens again",
     await expect(header.getByRole("button", { name: /^Undo/ }), label).toHaveCount(0);
     await expect(header.getByRole("button", { name: /^Redo/ }), label).toHaveCount(0);
 
+    // #666: no Priority controls nor whose turn it is on the finished board.
+    await expect(page.getByTestId("chain-action"), label).toHaveCount(0);
+    await expect(page.getByTestId("phase-label"), label).toHaveCount(0);
+    await expect(page.locator('[data-testid="match-notice"][data-kind="turn"]'), label).toHaveCount(
+      0,
+    );
+
     // The popover fits on screen, smaller than the board it covers.
     const box = (await result.boundingBox())!;
     const fieldBox = (await field.boundingBox())!;
@@ -76,13 +83,13 @@ test("the result opens over the frozen final board, folds away and opens again",
     expect(box.x + box.width, label).toBeLessThanOrEqual(viewport.width);
     expect(box.width * box.height, label).toBeLessThan(fieldBox.width * fieldBox.height);
 
-    // Result, final score and turns, then Rematch and an even row of the rest.
+    // Result, final score and turns, then New game and an even row of the rest (#666).
     await expect(result.getByRole("heading", { name: "Opponent wins" }), label).toBeVisible();
     await expect(result.getByLabel("Final score"), label).toContainText("Opponent");
     await expect(result.getByLabel("Match summary"), label).toContainText("Turns");
-    const rematch = (await result.getByRole("button", { name: "Rematch" }).boundingBox())!;
+    const rematch = (await result.getByRole("button", { name: "New game" }).boundingBox())!;
     const row = result.getByTestId("result-secondary").locator("> *");
-    await expect(row, label).toHaveText(["Play again", "Change deck", "Back to Play"]);
+    await expect(row, label).toHaveText(["Replay same shuffle", "Change deck", "Back to Play"]);
     const cells = await row.evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();

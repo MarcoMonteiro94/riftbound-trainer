@@ -426,8 +426,11 @@
 }
 .resultSecondary > * {
   min-width: 0;
-  padding-inline: var(--space-2);
-  white-space: nowrap;
+  padding: var(--space-1) var(--space-2);
+  /* #666: "Replay same shuffle" breaks into two lines in a narrow cell instead of clipping. */
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* The folded result: a chip at the top of the board. */

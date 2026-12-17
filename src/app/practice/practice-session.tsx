@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Uma sessão de prática: guarda o controller da partida e o troca na revanche
- * (cenário: mesmo setup). Rematch e "Play again" de uma partida com seed ficam
- * com quem monta a sessão, que escolhe uma seed nova (#677).
+ * Uma sessão de prática: guarda o controller da partida e o troca no "Replay same shuffle"
+ * (mesmo setup, logo mesma seed e mesmas mãos iniciais). "New game" e o Rematch do
+ * histórico (#666, #677) ficam com quem monta a sessão, que escolhe uma seed nova.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -113,8 +113,9 @@ export function PracticeSession({
           onVsChange={onVsChange}
           botLevel={vs === "bot" ? level : undefined}
           onLevelChange={onLevelChange}
-          // A seeded Rematch draws a new seed (#677): the link changes, so a reload resumes it.
-          onRematch={setup.kind === "seed" ? onNewGame : restart}
+          // #666: the result card's "Replay same shuffle" keeps the seed; its "New game" draws a
+          // new one (#677), so the link changes and a reload resumes it.
+          onRematch={restart}
           onRestart={restart}
           onNewGame={onNewGame}
           seeded={

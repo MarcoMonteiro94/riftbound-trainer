@@ -59,6 +59,20 @@ function levelText(level: string | undefined): string {
   return level && isBotLevel(level) ? `Bot · ${botLevelLabel(level)}` : "Bot";
 }
 
+/**
+ * #666: the player's side without the seed. Saves from before #666 carry only
+ * the header label ("Annie · Seed 3"): the seed is cut off it.
+ */
+/** #666: a match ended in the mulligan (turn 0) reads as such, not "0 turns". */
+function turnsText(turns: number): string {
+  if (turns === 0) return "Before turn 1";
+  return turns === 1 ? "1 turn" : `${turns} turns`;
+}
+
+export function deckTitle(match: { readonly deck?: string; readonly label: string }): string {
+  return match.deck ?? match.label.replace(/ · Seed -?\d+$/, "");
+}
+
 function resultTitle(result: MatchResult): string {
   if (result.vs === "bot") return result.winner === "p1" ? "Won" : "Lost";
   return result.winner === "p1" ? "Player 1 won" : "Player 2 won";
@@ -91,7 +105,7 @@ export function MatchHistory() {
           <div className={styles.copy}>
             <p className={styles.overline}>Match in progress</p>
             <h2 id="history-title" className={styles.title}>
-              {live.label}
+              {deckTitle(live)}
             </h2>
             <p className={styles.meta}>
               {live.vs === "bot" ? levelText(live.level) : "Hot-seat"} · Turn {live.turn}
@@ -114,38 +128,49 @@ export function MatchHistory() {
             </button>
           </div>
           <ul className={styles.list}>
-            {results.map((result) => (
-              <li key={result.id} className={styles.row} data-testid="recent-match">
-                <span
-                  className={`${styles.badge} ${result.winner === "p1" ? styles.win : styles.loss}`}
-                >
-                  {resultTitle(result)}
-                </span>
-                <span className={styles.rowCopy}>
-                  <span className={styles.rowName}>
-                    {result.label} vs {result.opponent}
-                  </span>
-                  <span className={styles.rowMeta}>
-                    {result.vs === "bot" ? levelText(result.level) : "Hot-seat"} · {result.turns}{" "}
-                    turns · {reasonText(result)} · {dateText(result.endedAt)}
-                  </span>
-                </span>
-                <span className={styles.rowActions}>
-                  <Link href={rematchHref(result.href)} className={styles.outline}>
-                    <RotateCcw aria-hidden="true" size={14} />
-                    Rematch
-                  </Link>
-                  <button
-                    type="button"
-                    className={styles.iconButton}
-                    aria-label={`Delete match ${result.label} vs ${result.opponent}`}
-                    onClick={() => deleteMatchResult(result.id)}
+            {results.map((result) => {
+              const matchup = `${deckTitle(result)} vs ${result.opponent}`;
+              return (
+                <li key={result.id} className={styles.row} data-testid="recent-match">
+                  <span
+                    className={`${styles.badge} ${result.winner === "p1" ? styles.win : styles.loss}`}
                   >
-                    <Trash2 aria-hidden="true" size={16} />
-                  </button>
-                </span>
-              </li>
-            ))}
+                    {resultTitle(result)}
+                  </span>
+                  <span className={styles.rowCopy}>
+                    <span className={styles.rowName} data-testid="recent-match-title">
+                      {matchup}
+                    </span>
+                    <span className={styles.rowMeta}>
+                      {result.vs === "bot" ? levelText(result.level) : "Hot-seat"} ·{" "}
+                      {turnsText(result.turns)} · {reasonText(result)} · {dateText(result.endedAt)}
+                      <span className={styles.rowSeed} data-testid="recent-match-seed">
+                        Seed {result.seed}
+                      </span>
+                    </span>
+                  </span>
+                  <span className={styles.rowActions}>
+                    <Link
+                      href={rematchHref(result.href)}
+                      className={styles.outline}
+                      aria-label={`Rematch: ${matchup}`}
+                      title="Same decks, new shuffle"
+                    >
+                      <RotateCcw aria-hidden="true" size={14} />
+                      Rematch
+                    </Link>
+                    <button
+                      type="button"
+                      className={styles.iconButton}
+                      aria-label={`Delete match ${matchup}`}
+                      onClick={() => deleteMatchResult(result.id)}
+                    >
+                      <Trash2 aria-hidden="true" size={16} />
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
