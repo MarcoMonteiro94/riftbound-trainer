@@ -44,9 +44,9 @@ test("library badges and the Playable in trainer filter persist across reload", 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/cards$/);
   await openFilters(page);
-  await page.getByRole("button", { name: "Playable in trainer", exact: true }).click();
+  await page.getByRole("button", { name: "Trainer-ready", exact: true }).click();
   await expect(page).toHaveURL(/playable=1/);
-  await expect(page.getByTestId("active-filters")).toContainText("Playable in trainer");
+  await expect(page.getByTestId("active-filters")).toContainText("Trainer-ready");
   await expect(page.getByTestId("result-count")).toHaveText("1113");
   await expect
     .poll(() =>
@@ -60,7 +60,7 @@ test("library badges and the Playable in trainer filter persist across reload", 
   await page.reload();
   await expect(page).toHaveURL(/playable=1/);
   await expect(page.getByTestId("result-count")).toHaveText("1113");
-  await expect(page.getByTestId("active-filters")).toContainText("Playable in trainer");
+  await expect(page.getByTestId("active-filters")).toContainText("Trainer-ready");
 });
 
 test("deck builder adds Unlicensed Armory as Trainer-ready without a support warning", async ({
@@ -90,7 +90,7 @@ test("deck builder adds Unlicensed Armory as Trainer-ready without a support war
   await expect(page.getByTestId("deck-notice")).not.toContainText("no rules script");
 
   if (isMobile(page)) await page.getByRole("tab", { name: "Deck", exact: true }).click();
-  await expect(page.getByTestId("support-summary")).toHaveText("Full rules support");
+  await expect(page.getByTestId("support-summary")).toHaveText("Trainer-ready");
 
   await page.getByRole("button", { name: "Save deck" }).click();
   await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}/);
@@ -99,7 +99,7 @@ test("deck builder adds Unlicensed Armory as Trainer-ready without a support war
   await page.goto("/decks");
   const row = page.getByTestId("deck-row").filter({ hasText: name });
   await expect(row.getByTestId("deck-status")).toHaveText("Draft");
-  await expect(row.getByTestId("deck-support")).toHaveText("Full support");
+  await expect(row.getByTestId("deck-support")).toHaveText("Trainer-ready");
 });
 
 test("import preview lists Unlicensed Armory as supported and still saves a draft", async ({
@@ -121,7 +121,7 @@ test("import preview lists Unlicensed Armory as supported and still saves a draf
   await page.getByRole("button", { name: "Save deck" }).click();
   await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}/);
   await expect(page.getByTestId("save-status")).toHaveText("Saved as a draft.");
-  await expect(page.getByTestId("support-summary")).toHaveText("Full rules support");
+  await expect(page.getByTestId("support-summary")).toHaveText("Trainer-ready");
   await expect(page.getByTestId("legality-status")).toContainText("Draft");
 });
 
@@ -149,7 +149,7 @@ test("practice deck selector shows no support warning for starters or saved full
 
   await page.goto("/decks");
   const row = page.getByTestId("deck-row").filter({ hasText: name });
-  await expect(row.getByTestId("deck-support")).toHaveText("Full support");
+  await expect(row.getByTestId("deck-support")).toHaveText("Trainer-ready");
   await row.click();
   await page.getByRole("link", { name: "Play in practice" }).click();
   await expect(page).toHaveURL(/\/practice\?.*p1=/);

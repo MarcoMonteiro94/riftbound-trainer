@@ -32,6 +32,7 @@ import { AddToDeck } from "./add-to-deck";
 import { LIBRARY_URL_KEY } from "./library-url";
 import type { EditableDeck } from "./editable-decks";
 import styles from "./cards.module.css";
+import { SUPPORT_READY } from "@/components/cards/support-labels";
 
 /** The first row of art is eager so it can be the LCP; the rest load lazily. */
 const LCP_EAGER_COUNT = 6;
@@ -135,7 +136,7 @@ function ActiveFilters({ filters }: { readonly filters: CatalogFilters }) {
   if (filters.playable) {
     chips.push(
       <li key="playable" className={styles.activeChip}>
-        Playable in trainer
+        {SUPPORT_READY}
       </li>,
     );
   }
@@ -469,7 +470,7 @@ export function CatalogBrowser({
                   aria-pressed={filters.playable}
                   onClick={() => commit({ ...latest.current, playable: !latest.current.playable })}
                 >
-                  Playable in trainer
+                  {SUPPORT_READY}
                 </button>
               </div>
             </fieldset>

@@ -49,6 +49,13 @@ test("pasting a starter list imports a legal deck with the same cards", async ({
   await expect(page.getByTestId("legality")).toHaveAttribute("data-legal", "true");
   await expect(page.getByTestId("legality-status")).toHaveText("Legal deck");
   await expect(page.getByTestId("save-status")).toHaveText("Saved as a legal deck.");
+  await expect(page.getByTestId("save-status")).toHaveAttribute("role", "status");
+  await expect(page.getByTestId("save-status")).toBeVisible();
+  // #668: nothing left to save, so Save changes is disabled until the next edit.
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await page.getByLabel("Deck name").fill(`${name} b`);
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  await page.getByLabel("Deck name").fill(name);
 
   // The Chosen Champion's own row is not a deck entry; its copy in the Main Deck is.
   const expected: [string, number][] = [
@@ -61,7 +68,7 @@ test("pasting a starter list imports a legal deck with the same cards", async ({
   await page.goto("/decks");
   const row = page.getByTestId("deck-row").filter({ hasText: name });
   await expect(row.getByTestId("deck-status")).toHaveText("Legal");
-  await expect(row.getByTestId("deck-support")).toHaveText("Full support");
+  await expect(row.getByTestId("deck-support")).toHaveText("Trainer-ready");
 });
 
 test("a misspelled card is a warning with its line number and the rest still imports", async ({

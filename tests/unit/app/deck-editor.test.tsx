@@ -194,20 +194,20 @@ describe("DeckEditor workspace", () => {
     expect(unsupportedCard.querySelector('[data-testid="rules-support"]')?.textContent).toBe(
       "No rules script",
     );
-    expect(byId("support-summary").textContent).toBe("Full rules support");
+    expect(byId("support-summary").textContent).toBe("Trainer-ready");
     await click(
       unsupportedCard.querySelector(`[aria-label="Add ${UNSCRIPTED_CARD}"]`) as HTMLElement,
     );
     expect(byId("deck-notice").getAttribute("data-tone")).toBe("warning");
     expect(byId("deck-notice").textContent).toContain(`${UNSCRIPTED_CARD} has no rules script`);
-    expect(byId("support-summary").textContent).toBe("1 of 40 cards lack full rules support");
+    expect(byId("support-summary").textContent).toBe("1 of 40 cards not trainer-ready");
     expect(byId("counter-main").textContent).toBe("2/40");
 
     await type(host.querySelector('input[type="search"]') as HTMLInputElement, "Incinerate");
     await settle();
     await click(tile("Incinerate")!.querySelector('[aria-label="Add Incinerate"]') as HTMLElement);
     expect(byId("deck-notice").textContent).toBe("");
-    expect(byId("support-summary").textContent).toBe("1 of 40 cards lack full rules support");
+    expect(byId("support-summary").textContent).toBe("1 of 40 cards not trainer-ready");
     const incinerate = tile("Incinerate")!;
     expect(incinerate.querySelector('[data-testid="rules-support"]')?.textContent).toBe(
       "Trainer-ready",

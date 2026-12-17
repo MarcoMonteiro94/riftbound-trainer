@@ -5,6 +5,7 @@ import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
 import { RulesText } from "./RulesText";
 import { useCardPreview } from "./CardPreview";
 import styles from "./cards.module.css";
+import { SUPPORT_READY, SUPPORT_MISSING } from "./support-labels";
 
 const TYPE_NAMES: Record<CatalogCard["type"], string> = {
   unit: "Unit",
@@ -142,7 +143,7 @@ export function CardTile({
           data-testid="rules-support"
           data-support={ready ? "ready" : "none"}
         >
-          {ready ? "Trainer-ready" : "No rules script"}
+          {ready ? SUPPORT_READY : SUPPORT_MISSING}
         </span>
         {card.domains.length > 0 && (
           <ul className={styles.chips} aria-label="Domains">
