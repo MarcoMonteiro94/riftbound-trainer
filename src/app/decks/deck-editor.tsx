@@ -33,6 +33,7 @@ import {
   findLegend,
   fromCatalogIndex,
   legendOptions,
+  mainDeckCounterText,
   MIN_MAIN_DECK_SIZE,
   removeCard,
   RUNE_COUNT,
@@ -676,7 +677,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
             <Counter
               id="main"
               label="Main"
-              value={counts.main}
+              text={mainDeckCounterText(counts.main)}
               target={MIN_MAIN_DECK_SIZE}
               met={counts.main >= MIN_MAIN_DECK_SIZE}
             />
@@ -1334,7 +1335,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
               <div className={styles.group}>
                 <h2 className={styles.groupHead}>
                   <span>Main Deck</span>
-                  <span className={styles.groupCount}>{counts.main}/40</span>
+                  <span className={styles.groupCount}>{mainDeckCounterText(counts.main)}</span>
                 </h2>
                 {list.champion === "" && list.mainDeck.length === 0 ? (
                   <p className={styles.groupEmpty}>No cards yet.</p>
@@ -1476,7 +1477,8 @@ function SlotCard(props: {
 function Counter(props: {
   id: string;
   label: string;
-  value: number;
+  value?: number;
+  text?: string;
   target: number;
   met: boolean;
 }) {
@@ -1484,7 +1486,7 @@ function Counter(props: {
     <div className={styles.counter} data-met={props.met}>
       <span className={styles.counterLabel}>{props.label}</span>
       <span className={styles.counterValue} data-testid={`counter-${props.id}`}>
-        {props.value}/{props.target}
+        {props.text ?? `${props.value}/${props.target}`}
       </span>
     </div>
   );

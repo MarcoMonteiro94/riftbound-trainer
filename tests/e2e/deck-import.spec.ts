@@ -109,7 +109,7 @@ test("a Piltover Archive list imports and opens in the deck builder with the sam
   await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
   await expect(page.getByTestId("import-legend")).toHaveText(annie.legend);
   await expect(page.getByTestId("import-champion")).toHaveText(annie.champion);
-  await expect(page.getByTestId("import-counter-main")).toHaveText("41/40");
+  await expect(page.getByTestId("import-counter-main")).toHaveText("41 (min 40)");
   await expect(page.getByTestId("import-counter-runes")).toHaveText("12/12");
   await expect(page.getByTestId("import-counter-battlefields")).toHaveText("3/3");
   await expect(page.getByTestId("import-warnings")).toHaveCount(0);

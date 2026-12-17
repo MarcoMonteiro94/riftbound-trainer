@@ -225,6 +225,16 @@ export interface DeckCounts {
   readonly battlefields: number;
 }
 
+/**
+ * Texto do contador do Main Deck. O mínimo é 40 (103.3), então acima disso o deck segue legal:
+ * "41/40" pareceria estouro, por isso vira "41 (min 40)".
+ */
+export function mainDeckCounterText(count: number): string {
+  return count > MIN_MAIN_DECK_SIZE
+    ? `${count} (min ${MIN_MAIN_DECK_SIZE})`
+    : `${count}/${MIN_MAIN_DECK_SIZE}`;
+}
+
 export function deckCounts(list: DeckList): DeckCounts {
   return {
     main: sum(list.mainDeck) + (list.champion === "" ? 0 : 1),

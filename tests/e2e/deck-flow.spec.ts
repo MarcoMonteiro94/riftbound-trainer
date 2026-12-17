@@ -53,7 +53,7 @@ test("cards → add to deck → editor count → Save & play → practice with t
   await add.click();
 
   await expect(page).toHaveURL(new RegExp(`/decks/${id}(\\?|$)`));
-  await expect(page.getByTestId("counter-main")).toHaveText("41/40");
+  await expect(page.getByTestId("counter-main")).toHaveText("41 (min 40)");
   const flashRow = page.locator('[data-testid="deck-entry"][data-card-name="Flash"]');
   await expect(flashRow.getByTestId("entry-count")).toHaveText("3");
 
@@ -67,7 +67,7 @@ test("cards → add to deck → editor count → Save & play → practice with t
 
   // The dirty deck was saved before the match started.
   await page.goto(`/decks/${id}`);
-  await expect(page.getByTestId("counter-main")).toHaveText("41/40");
+  await expect(page.getByTestId("counter-main")).toHaveText("41 (min 40)");
   await expect(
     page.locator('[data-testid="deck-entry"][data-card-name="Flash"]').getByTestId("entry-count"),
   ).toHaveText("3");

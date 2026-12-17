@@ -10,6 +10,7 @@ import {
   costCurve,
   deckBreakdown,
   deckCounts,
+  mainDeckCounterText,
   emptyDeckList,
   filterByDomain,
   findLegend,
@@ -149,6 +150,12 @@ describe("counters, curve and legality", () => {
   it("counts the Main Deck with the Chosen Champion", () => {
     expect(deckCounts(emptyDeckList())).toEqual({ main: 0, runes: 0, battlefields: 0 });
     expect(deckCounts(withAnnie())).toEqual({ main: 1, runes: 0, battlefields: 0 });
+  });
+
+  it("shows the Main Deck counter as a minimum once past 40, never as an overflow", () => {
+    expect(mainDeckCounterText(0)).toBe("0/40");
+    expect(mainDeckCounterText(40)).toBe("40/40");
+    expect(mainDeckCounterText(41)).toBe("41 (min 40)");
   });
 
   it("builds a legal deck from empty with the editor operations", () => {
