@@ -16,6 +16,7 @@ import { Card } from "@/components/table";
 import { CardImage } from "@/components/cards";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { markFirstMatchCompleted } from "@/app/play/tutorial";
+import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import styles from "./match-lifecycle.module.css";
 
 /**
@@ -652,11 +653,17 @@ function ResultChip({
   useEffect(() => {
     button.current?.focus({ preventScroll: true });
   }, []);
+  // #683: on a portrait phone the chip sits in the action row, empty once the game is
+  // over, instead of over the opponent's hand and the top notices ("Opponent wins").
+  const slot = useAnchorRect("[data-chain-slot]");
+  const anchored = slot !== null && slot.height >= 40 && slot.width >= 200;
   return (
     <button
       type="button"
       ref={button}
       className={styles.resultChip}
+      style={anchored ? anchorVars("chip-slot", slot) : undefined}
+      data-anchored={anchored ? "" : undefined}
       data-testid="game-result-chip"
       data-outcome={won ? "win" : "loss"}
       onClick={onOpen}

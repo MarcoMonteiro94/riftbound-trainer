@@ -29,6 +29,7 @@ export const TABLE_PREVIEW_IDS = [
   "full-board",
   "crowded-battlefield",
   "board-1440",
+  "recruit-swarm",
   ...SCENARIO_IDS,
 ] as const;
 export type TablePreviewId = (typeof TABLE_PREVIEW_IDS)[number];
@@ -255,9 +256,41 @@ export function crowdedBoardPreview(): TablePreview {
   return { state, defs, viewer: "p1" };
 }
 
+/**
+ * #683: the full board with 5 of p2's Recruit tokens at the contested battlefield, next to
+ * Garen and the Vanguard Sergeant, after two Recruit the Vanguard: a row of identical units.
+ */
+export function recruitSwarmPreview(): TablePreview {
+  const { defs, state: full } = fullBoardPreview();
+  const state = produce(full, (draft) => {
+    const contested = draft.battlefields[1]!;
+    for (let n = 0; n < 5; n += 1) {
+      const id = mintInstanceId(draft);
+      draft.cards[id] = {
+        id,
+        defId: tokenDefinitionId("Recruit"),
+        owner: "p2",
+        controller: "p2",
+        token: true,
+        exhausted: false,
+        damage: 0,
+        damageBy: {},
+        lastDamage: null,
+        timestamp: draft.nextTimestamp++,
+      };
+      contested.units.push(id);
+    }
+    draft.players.p2.trash.push(take(draft, defs, "p2", "Recruit the Vanguard"));
+  });
+  return { state, defs, viewer: "p1" };
+}
+
 /** The seat a preview is seen from, without building it. */
 export function tablePreviewViewer(id: TablePreviewId): Seat {
-  return id === "full-board" || id === "crowded-battlefield" || id === "board-1440"
+  return id === "full-board" ||
+    id === "crowded-battlefield" ||
+    id === "board-1440" ||
+    id === "recruit-swarm"
     ? "p1"
     : SCENARIOS[id].viewer;
 }
@@ -266,6 +299,7 @@ export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "full-board") return fullBoardPreview();
   if (id === "crowded-battlefield") return crowdedBattlefieldPreview();
   if (id === "board-1440") return crowdedBoardPreview();
+  if (id === "recruit-swarm") return recruitSwarmPreview();
   const { defs, viewer } = SCENARIOS[id];
   return { state: createScenarioController(id).getState(), defs, viewer };
 }

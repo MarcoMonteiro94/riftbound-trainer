@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { runeReach, runeRowLayout, runeSpreadReach } from "@/components/table/rune-row";
+import {
+  RUNE_STACK_STEP,
+  runeReach,
+  runeRowLayout,
+  runeSpreadReach,
+} from "@/components/table/rune-row";
 
 const W = 58;
 const H = 81;
@@ -14,7 +19,15 @@ const row = (available: number, pattern: string) =>
 
 describe("runeRowLayout", () => {
   it("is empty without runes", () => {
-    expect(row(200, "")).toEqual({ offsets: [], widths: [], visible: [], step: null, width: 0 });
+    expect(row(200, "")).toEqual({
+      offsets: [],
+      widths: [],
+      visible: [],
+      step: null,
+      width: 0,
+      stackedWith: [],
+      stackCount: [],
+    });
   });
 
   it("lays runes side by side with the gap while they fit", () => {
@@ -123,5 +136,64 @@ describe("runeSpreadReach", () => {
   it("never grows past the Base", () => {
     const exhausted = Array.from({ length: 8 }, () => true);
     expect(runeSpreadReach(206, 100, { ...cards, exhausted }, 44)).toBe(100);
+  });
+});
+
+// #683: a full row stacks its exhausted runes tight, with a count on the pile, so the ready
+// runes keep their room instead of all runes sharing one unreadable overlap.
+describe("runeRowLayout with stacking", () => {
+  const stacked = (available: number, pattern: string) =>
+    runeRowLayout({
+      available,
+      cardWidth: 50,
+      cardHeight: 70,
+      gap: 4,
+      exhausted: [...pattern].map((c) => c === "E"),
+      stack: true,
+    });
+
+  it("leaves a row with room as it is", () => {
+    const layout = stacked(400, "REEE");
+    expect(layout.step).toBeNull();
+    expect(layout.stackedWith).toEqual([false, false, false, false]);
+    expect(layout.stackCount).toEqual([0, 0, 0, 0]);
+  });
+
+  it("stacks the exhausted runes of a full row and keeps the ready one whole", () => {
+    const layout = stacked(170, "REEE");
+    expect(layout.visible[0]).toBe(50);
+    const steps = layout.offsets.slice(1).map((at, i) => at - layout.offsets[i]!);
+    expect(steps).toEqual([54, RUNE_STACK_STEP, RUNE_STACK_STEP]);
+    expect(layout.stackedWith).toEqual([false, true, true, false]);
+    // The count sits on the top card of the pile, the one that shows whole.
+    expect(layout.stackCount).toEqual([0, 0, 0, 3]);
+    expect(layout.width).toBeLessThanOrEqual(170);
+  });
+
+  it("counts each run of exhausted runes on its own", () => {
+    const layout = stacked(200, "EERRREEE");
+    expect(layout.stackCount).toEqual([0, 2, 0, 0, 0, 0, 0, 3]);
+    expect(layout.stackedWith).toEqual([true, false, false, false, false, true, true, false]);
+  });
+
+  it("still overlaps the other steps when the stacks alone do not fit", () => {
+    const layout = stacked(140, "RRRRREE");
+    expect(layout.step).not.toBeNull();
+    expect(layout.width).toBeLessThanOrEqual(140 + 1e-6);
+    const steps = layout.offsets.slice(1).map((at, i) => at - layout.offsets[i]!);
+    expect(steps.at(-1)).toBe(RUNE_STACK_STEP);
+  });
+
+  it("tightens the piles too when even a full pile passes the edge", () => {
+    const layout = stacked(150, "EEEEEEEEEEEE");
+    expect(layout.width).toBeLessThanOrEqual(150 + 1e-6);
+    const steps = layout.offsets.slice(1).map((at, i) => at - layout.offsets[i]!);
+    expect(Math.max(...steps)).toBeLessThan(RUNE_STACK_STEP);
+    expect(layout.stackCount.at(-1)).toBe(12);
+  });
+
+  it("never stacks without the flag, so a choice keeps every rune its strip", () => {
+    const layout = row(170, "REEE");
+    expect(layout.stackedWith).toEqual([false, false, false, false]);
   });
 });

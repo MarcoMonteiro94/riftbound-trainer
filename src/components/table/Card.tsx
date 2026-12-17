@@ -5,10 +5,12 @@ import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards"
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
 import { HandCard, PlayContext, UnplayableReasonContext } from "./play-interaction";
-import { AbilityCard } from "./ability-interaction";
+import { AbilityCard, AbilityContext } from "./ability-interaction";
 import { MoveContext, UnitCard } from "./move-interaction";
-import { PickCard, PickTarget, useTargetMark } from "./pick-interaction";
+import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
+import { useTargeting } from "./targeting";
+import { unitStackKey, unitStacks } from "./unit-stack";
 import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -279,6 +281,7 @@ export function CardList({
   fan = false,
   label,
   playable = size === "hand",
+  stack = false,
 }: {
   readonly cards: readonly CardView[];
   readonly size?: "board" | "hand";
@@ -287,14 +290,35 @@ export function CardList({
   readonly fan?: boolean;
   readonly label?: string;
   readonly playable?: boolean;
+  /**
+   * #683: identical units pile under a "×N" counter in a crowded row (a battlefield). Off
+   * while any card of the row is something to tap: each one keeps its own target.
+   */
+  readonly stack?: boolean;
 }) {
   const play = useContext(PlayContext);
   const move = useContext(MoveContext);
+  const ability = useContext(AbilityContext);
+  const pick = usePick();
+  const targeting = useTargeting();
+  const tappable = cards.some(
+    (card) =>
+      isBoardButton(card, play, move) ||
+      (pick?.eligible.has(card.id) ?? false) ||
+      (targeting?.eligible.has(card.id) ?? false) ||
+      (!card.hidden && (ability?.optionsOf(card.id).length ?? 0) > 0),
+  );
+  const stacks = stack && !tappable ? unitStacks(cards.map(unitStackKey)) : null;
+  const piled = stacks?.piled.filter(Boolean).length ?? 0;
+  const edges = stacks?.piled.filter((on, i) => on && !stacks.deep[i]).length ?? 0;
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
-        "--hand-count": Math.max(cards.length, 1),
-        "--exhausted-count": cards.filter((card) => card.exhausted).length,
+        "--hand-count": Math.max(cards.length - piled, 1),
+        "--exhausted-count": cards.filter(
+          (card, index) => card.exhausted && !(stacks?.piled[index] ?? false),
+        ).length,
+        "--piled-count": edges,
       } as CSSProperties)
     : undefined;
   const arc = fan && size === "hand" ? fanSlots(cards.length) : null;
@@ -317,6 +341,7 @@ export function CardList({
             }
             data-fan-angle={slot?.angle}
             data-fan-drop={slot?.drop}
+            data-stacked={stacks?.piled[index] ? (stacks.deep[index] ? "deep" : "") : undefined}
           >
             <PickCard
               card={card}
@@ -337,6 +362,11 @@ export function CardList({
               <Card card={card} size={size} />
             </PickCard>
             {card.equipped ? <AttachedGear unit={card} /> : null}
+            {(stacks?.count[index] ?? 0) > 1 ? (
+              <b className={styles.unitStack} aria-hidden="true" data-unit-stack="">
+                ×{stacks!.count[index]}
+              </b>
+            ) : null}
           </li>
         );
       })}

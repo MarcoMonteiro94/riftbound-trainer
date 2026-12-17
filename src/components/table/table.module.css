@@ -366,6 +366,31 @@
   right: 1px;
 }
 
+/* #683: the top card of a pile of exhausted runes carries how many the pile holds,
+   on the side the pile runs under (left on your row, right on the opponent's). */
+.runeStack {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  z-index: 3;
+  padding: 1px 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.playerOpponent .runeStack {
+  left: auto;
+  right: 1px;
+}
+
 .runes > li:hover,
 .runes > li:focus-within {
   z-index: 4;
@@ -3160,11 +3185,22 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.bfMight[data-side="opponent"] {
+/* #683: the opponent's badge is an item of the header row (chip, Might, count), so
+   the Showdown chip and the Might read side by side instead of on top of each other. */
+.bfHead > .bfMight[data-side="opponent"] {
   --might-accent: var(--color-primary);
-  top: 0;
-  right: 22px;
+  position: relative;
+  right: auto;
   bottom: auto;
+  flex: none;
+  align-self: flex-start;
+  margin-top: -2px;
+}
+.bfHead > .chipShowdown {
+  flex: none;
+}
+.bfTitle {
+  margin-right: auto;
 }
 .bfMightIcon {
   width: 10px;
@@ -3323,13 +3359,69 @@
       4px,
       calc(
         (
-            100% - (var(--hand-count) - var(--exhausted-count)) * var(--fan-slot-w) -
+            100% - var(--piled-count, 0) * var(--unit-stack-step) -
+              (var(--hand-count) - var(--exhausted-count)) * var(--fan-slot-w) -
               var(--exhausted-count) * var(--fan-slot-x)
           ) /
           (var(--hand-count) - 1)
       )
     );
   }
+
+  /* #683: identical units pile behind each other, under a "×N" counter on the top card:
+     the first two behind it show a 4px edge, the rest ("deep") sit right under it. The
+     rest of the row fans in what the piles leave. */
+  .bfUnits .fan,
+  .bfUnitsYou .fan {
+    --unit-stack-step: 4px;
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked],
+  .bfUnitsYou .fan > .cardSlot[data-stacked] {
+    margin-left: calc(var(--unit-stack-step) - var(--fan-slot-w));
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked]:has(.exhausted),
+  .bfUnitsYou .fan > .cardSlot[data-stacked]:has(.exhausted) {
+    margin-left: calc(var(--unit-stack-step) - var(--fan-slot-x));
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked="deep"],
+  .bfUnitsYou .fan > .cardSlot[data-stacked="deep"] {
+    margin-left: calc(0px - var(--fan-slot-w));
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked="deep"]:has(.exhausted),
+  .bfUnitsYou .fan > .cardSlot[data-stacked="deep"]:has(.exhausted) {
+    margin-left: calc(0px - var(--fan-slot-x));
+  }
+
+  .cardSlot > .unitStack {
+    display: block;
+  }
+}
+
+.unitStack {
+  display: none;
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  z-index: 3;
+  padding: 1px 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cardSlot:has(> .unitStack) {
+  position: relative;
 }
 
 /* #610: without End Turn (a read-only table) the action row leaves no empty band. */
