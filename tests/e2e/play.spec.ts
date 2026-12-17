@@ -17,7 +17,7 @@ test("/play is reachable from the shell and shows the mode cards", async ({ page
   for (const name of ["Play vs Bot", "Practice · Hot-seat", "Starter decks", "Online 1v1"]) {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   }
-  await expect(page.getByRole("heading", { name: "New to Riftbound?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "First match with tips" })).toBeVisible();
 });
 
 test("Play vs Bot opens /practice against the bot", async ({ page }) => {
@@ -98,8 +98,8 @@ test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page
   );
   const block = page.getByTestId("tutorial-block");
   await expect(block).toBeVisible();
-  await expect(block).toContainText("New to Riftbound?");
-  await page.getByRole("link", { name: "Start tutorial" }).click();
+  await expect(block).toContainText("First match with tips");
+  await page.getByRole("link", { name: "Start first match" }).click();
   await expect(page).toHaveURL(/\/practice\?/);
   const url = new URL(page.url());
   expect(url.searchParams.get("vs")).toBe("bot");
@@ -119,17 +119,17 @@ test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("the tutorial block becomes Replay tutorial after a completed match", async ({ page }) => {
+test("the tutorial block becomes Replay first match after a completed match", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
   await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();
   await expect(page.getByTestId("game-result")).toBeVisible();
   await page.goto("/play");
   const block = page.getByTestId("tutorial-block");
-  await expect(block).toContainText("Replay the tutorial");
-  const replay = page.getByRole("link", { name: "Replay tutorial" });
+  await expect(block).toContainText("Replay the first match");
+  const replay = page.getByRole("link", { name: "Replay first match" });
   await expect(replay).toBeVisible();
-  await expect(page.getByRole("link", { name: "Start tutorial" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Start first match" })).toHaveCount(0);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   const url = new URL((await replay.getAttribute("href"))!, "http://x");
   expect(url.searchParams.get("vs")).toBe("bot");

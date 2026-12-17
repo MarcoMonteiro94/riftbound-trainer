@@ -76,6 +76,8 @@ const BATTLEFIELD_SELECTOR = '[data-area="battlefield"]';
 /** #642: the line never runs across the side panel's decision or its text either. */
 const PANEL_TEXT_SELECTOR =
   '[data-area="panel"] :is([data-testid="decision"], h2, h3, h4, p, li, dt, dd)';
+/** #685: the desktop side column, kept whole by the tip. */
+const SIDE_PANEL_SELECTOR = '[data-area="panel"]';
 /** Room the line keeps from a battlefield's edge, so it never runs along one either. */
 const LINE_CLEARANCE = 6;
 
@@ -233,10 +235,16 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
     const controls = obstacles(root, KEEP_CLEAR);
     const zones = obstacles(root, ZONES);
     const cardBoxes = obstacles(root, CARD_SELECTOR);
-    const blocked = [...controls, ...zones, ...cardBoxes];
+    // #685: on desktop the side panel (bot status, chain, decision and the turn log)
+    // is a column of its own: the tip stays on the board and never covers it.
+    const sidePanel = obstacles(root, SIDE_PANEL_SELECTOR).filter(
+      (box) => box.left >= viewport.width / 2,
+    );
+    const blocked = [...controls, ...zones, ...cardBoxes, ...sidePanel];
     // The line may end on its own zone, so a battlefield that holds the anchor is not in the way.
     const cards = [
       ...cardBoxes,
+      ...sidePanel,
       ...obstacles(root, BATTLEFIELD_SELECTOR)
         .filter((box) => anchor === null || !contains(box, anchor))
         .map((box) => ({
@@ -304,7 +312,7 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
           viewport,
           anchor: target,
           size: chipSize,
-          obstacles: [...controls, ...cards],
+          obstacles: [...controls, ...cards.filter((box) => !sidePanel.includes(box))],
           gap: 4,
           margin,
           current,

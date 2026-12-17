@@ -1,6 +1,6 @@
 /**
  * The /play tutorial CTA (#292): opens practice against the Easy bot with the
- * first-match tips enabled, and changes to "Replay tutorial" once the player
+ * first-match tips enabled, and changes to "Replay first match" once the player
  * has finished a match.
  */
 
