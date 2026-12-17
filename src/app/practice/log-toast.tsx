@@ -33,8 +33,11 @@ export function LogToast({
   const [seen, setSeen] = useState(index);
   // With the log open the line is already in front of the player: it counts as seen.
   // The setup prompt (#606) already says what the bot did: no toast over it.
-  const phase = useView(viewer).turn.phase;
-  const inSetup = phase === "battlefield" || phase === "turnOrder";
+  // Nor over the result (#684): the popover already says who won.
+  const view = useView(viewer);
+  const phase = view.turn.phase;
+  const inSetup =
+    phase === "battlefield" || phase === "turnOrder" || view.status.kind === "finished";
   if ((logOpen || inSetup) && index !== seen) setSeen(index);
   const fresh = index !== seen && text !== undefined && !logOpen && !inSetup;
   useEffect(() => {

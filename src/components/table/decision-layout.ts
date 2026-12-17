@@ -8,7 +8,12 @@
  * - `prompt`: everything else (options, a player, a name, top or bottom, a
  *   restricted pool) is a compact prompt over the battlefields.
  */
-import { ASSIGN_COMBAT_DAMAGE, type GameState, type PendingDecision } from "@/lib/sim/engine";
+import {
+  ASSIGN_COMBAT_DAMAGE,
+  type GameState,
+  type PendingDecision,
+  type Seat,
+} from "@/lib/sim/engine";
 
 export type DecisionLayout = "top" | "objects" | "prompt";
 
@@ -18,6 +23,32 @@ export function offBoardOptions(view: GameState, decision: PendingDecision): boo
   if (options.length === 0 || options.length !== decision.options.length) return false;
   const decks = Object.values(view.players).map((player) => new Set<string>(player.mainDeck));
   return options.every((id) => decks.some((deck) => deck.has(id)));
+}
+
+/**
+ * #684: a choice of objects that `seat` makes among cards of its own hand (a
+ * discard), with none on the opponent's side of the table. On a landscape
+ * phone its bar goes to the top, over the opponent's row, so the hand at the
+ * bottom stays in sight and is tapped directly.
+ */
+export function pickFromHand(
+  view: GameState,
+  decision: PendingDecision | null,
+  seat: Seat,
+): boolean {
+  if (decision === null || decision.kind !== "chooseObjects" || decision.seat !== seat) {
+    return false;
+  }
+  const ids = decision.options.filter((option): option is string => typeof option === "string");
+  const hand = new Set<string>(view.players[seat].hand);
+  const opponent = view.players[seat === "p1" ? "p2" : "p1"];
+  const across = new Set<string>([
+    ...opponent.hand,
+    ...opponent.base,
+    ...opponent.championZone,
+    ...opponent.legendZone,
+  ]);
+  return ids.some((id) => hand.has(id)) && !ids.some((id) => across.has(id));
 }
 
 export function decisionLayout(
