@@ -41,12 +41,12 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 
 | Type        | Cards | Scripts present | Scripts valid |
 | ----------- | ----- | --------------- | ------------- |
-| unit        | 568   | 561             | 561           |
+| unit        | 568   | 562             | 562           |
 | gear        | 138   | 138             | 138           |
-| spell       | 273   | 272             | 272           |
+| spell       | 273   | 273             | 273           |
 | rune        | 6     | 6               | 6             |
 | battlefield | 76    | 76              | 76            |
-| legend      | 60    | 59              | 59            |
+| legend      | 60    | 60              | 60            |
 
 ## Registered steps
 
@@ -114,6 +114,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 - `remakeChoices`
 - `removeCounter`
 - `replaceBattlefield`
+- `restoreBattlefield`
 - `restrictPlayer`
 - `returnToChampionZone`
 - `returnToHand`
@@ -625,7 +626,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Jinx - Demolitionist                 | unit        | Accelerate, Assault 2                   | —                    | Yes    | Pass       |
 | Jinx - Loose Cannon                  | legend      | —                                       | —                    | Yes    | Pass       |
 | Jinx - Rebel                         | unit        | —                                       | —                    | Yes    | Pass       |
-| Journey to the Freljord              | spell       | —                                       | —                    | No     | —          |
+| Journey to the Freljord              | spell       | —                                       | —                    | Yes    | Pass       |
 | K'Sante - Courageous                 | unit        | Accelerate, Shield 2                    | —                    | Yes    | Pass       |
 | K'Sante - Dauntless                  | unit        | Shield                                  | —                    | Yes    | Pass       |
 | K'Sante - Pride of Nazumah           | legend      | —                                       | —                    | Yes    | Pass       |
@@ -701,7 +702,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Lux - Crownguard                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Lux - Illuminated                    | unit        | —                                       | —                    | Yes    | Pass       |
 | Lux - Lady of Luminosity             | legend      | —                                       | —                    | Yes    | Pass       |
-| Lux - Light of Demacia               | legend      | —                                       | —                    | No     | —          |
+| Lux - Light of Demacia               | legend      | —                                       | —                    | Yes    | Pass       |
 | Machine Evangel                      | unit        | Deathknell                              | —                    | Yes    | Pass       |
 | Maddened Marauder                    | unit        | Tank                                    | —                    | Yes    | Pass       |
 | Maduli the Gatekeeper                | unit        | —                                       | —                    | Yes    | Pass       |
@@ -1153,7 +1154,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Trove Golem                          | unit        | —                                       | —                    | Yes    | Pass       |
 | Trusty Ramhound                      | unit        | —                                       | —                    | Yes    | Pass       |
 | Tryndamere - Barbarian               | unit        | —                                       | —                    | Yes    | Pass       |
-| Tryndamere - Wrathful                | unit        | Ganking                                 | —                    | No     | —          |
+| Tryndamere - Wrathful                | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Turn to Dust                         | spell       | —                                       | —                    | Yes    | Pass       |
 | Twilight Reveler                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Twilight Shroud                      | spell       | Flow                                    | —                    | Yes    | Pass       |

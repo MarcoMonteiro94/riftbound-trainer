@@ -332,14 +332,13 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
     }
   });
 
-  it("marks the new cards as having no rules script", () => {
+  it("scripts the cards that were left without rules script (#589)", () => {
     for (const name of [
       "Journey to the Freljord",
       "Lux - Light of Demacia",
       "Tryndamere - Wrathful",
     ]) {
-      expect(hasRulesScript(name), name).toBe(false);
-      expect(cardRulesSupport(findCatalogCard(name)!), name).toBe(false);
+      expect(hasRulesScript(name), name).toBe(true);
     }
     expect(cardRulesSupport(findCatalogCard("Fury Rune")!)).toBe(true);
     expect(cardRulesSupport(findCatalogCard("Incinerate")!)).toBe(true);
@@ -349,7 +348,7 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
     const report = (
       await readFile(path.resolve(process.cwd(), "docs/dsl-coverage.md"), "utf8")
     ).replace(/ +/g, " ");
-    expect(report).toMatch(/\| Lux - Light of Demacia \| legend \| — \| — \| No \| — \|/);
+    expect(report).toMatch(/\| Lux - Light of Demacia \| legend \| — \| — \| Yes \| Pass \|/);
     expect(report).toMatch(/\| Baron Pit \| battlefield \| — \| — \| Yes \| Pass \|/);
     expect(report).toMatch(/\| Backwoods Ascetic \| unit \| .*\| Yes \| Pass \|/);
   });

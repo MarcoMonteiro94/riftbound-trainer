@@ -106,6 +106,8 @@ export type Condition =
   | { readonly kind: "source"; readonly filter: ObjectFilter }
   /** A Showdown is ongoing (308). */
   | { readonly kind: "showdown" }
+  /** A Showdown is ongoing and `whose` units began it as [United]: 2+ of them at its battlefield. */
+  | { readonly kind: "united"; readonly whose: Whose }
   /** A Combat is ongoing (461). */
   | { readonly kind: "combat" }
   | { readonly kind: "turn"; readonly whose: "yours" | "opponents" }

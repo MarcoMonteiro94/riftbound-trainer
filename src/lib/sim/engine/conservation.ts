@@ -33,6 +33,7 @@ export function assertConservation(state: GameState): void {
       "championZone",
       "legendZone",
       "sideLegends",
+      "collection",
     ] as const) {
       for (const id of zones[zone] ?? []) {
         visit(id, `${seat}.${zone}`);

@@ -20,6 +20,7 @@ import {
   objectCostBinding,
   objectCostParts,
   SHOW_OFF_BINDING,
+  ABILITY_PLAYS_BINDING,
   TRIGGER_SUBJECT_BINDING,
   type Ability,
   type CostExpr,
@@ -191,9 +192,12 @@ class Checker {
       }
       case "triggered":
         this.reads(with_(scope, TRIGGER_SUBJECT_BINDING), ability.trigger, `${path}.trigger`);
-        this.step(with_(scope, TRIGGER_SUBJECT_BINDING), ability.effect, `${path}.effect`, {
-          inEffect: true,
-        });
+        this.step(
+          with_(with_(scope, TRIGGER_SUBJECT_BINDING), ABILITY_PLAYS_BINDING),
+          ability.effect,
+          `${path}.effect`,
+          { inEffect: true },
+        );
         return;
     }
   }

@@ -13,6 +13,13 @@ export type GameEventKind = GameEvent["kind"];
 /** The implicit binding of a Triggered Ability's effect: the object(s) the event concerned as "it". */
 export const TRIGGER_SUBJECT_BINDING = "it";
 
+/**
+ * The implicit numeric binding of a Triggered Ability's effect: how many times
+ * its controller has played this ability this turn, this play included
+ * ("if this is the third time you've played this ability this turn").
+ */
+export const ABILITY_PLAYS_BINDING = "abilityPlays";
+
 export interface TriggerCondition {
   readonly event: GameEventKind;
   /** The object the event concerns must match (`{ self: true }`: "when I …"). */

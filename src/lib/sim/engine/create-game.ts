@@ -62,6 +62,7 @@ function checkDefinitions(seat: Seat, deck: DeckConfig, defs: CardDefinitionMap)
   for (const defId of deck.runeDeck) check(defId, "rune", ["rune"]);
   for (const defId of deck.battlefields) check(defId, "battlefield", ["battlefield"]);
   for (const defId of deck.sideLegends ?? []) check(defId, "side legend", ["legend"]);
+  for (const defId of deck.collection ?? []) check(defId, "collection card", MAIN_DECK_TYPES);
 }
 
 /**
@@ -127,6 +128,7 @@ export function createGame(
       runes: number[];
       battlefield: number;
       sideLegends?: number[];
+      collection?: number[];
     }
   >;
   for (const seat of SEATS) {
@@ -140,6 +142,9 @@ export function createGame(
       ...(deck.sideLegends === undefined
         ? {}
         : { sideLegends: deck.sideLegends.map((defId) => slot(defId, seat)) }),
+      ...(deck.collection === undefined
+        ? {}
+        : { collection: deck.collection.map((defId) => slot(defId, seat)) }),
     };
   }
   const numbers = shuffled(slots.map((_, index) => index));
@@ -170,6 +175,7 @@ export function createGame(
       mainDeck: at.main.map(idOf),
       runeDeck: at.runes.map(idOf),
       ...(at.sideLegends === undefined ? {} : { sideLegends: at.sideLegends.map(idOf) }),
+      ...(at.collection === undefined ? {} : { collection: at.collection.map(idOf) }),
       hand: [],
       trash: [],
       banishment: [],

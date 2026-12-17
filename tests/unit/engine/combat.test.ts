@@ -114,6 +114,7 @@ describe("Starting a Combat (323.8, 323.12, 462–464, 466.2)", () => {
       kind: "combat",
       focus: "p1",
       focusPasses: [],
+      united: [],
       combat: {
         attacker: "p1",
         defender: "p2",

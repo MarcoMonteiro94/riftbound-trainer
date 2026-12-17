@@ -72,6 +72,7 @@ import { REPAIR_SPECIALIST } from "./repair-specialist";
 import { PUBLIC_EXECUTION } from "./public-execution";
 import { AMBESSA_RESPECTED_AND_FEARED } from "./ambessa-respected-and-feared";
 import { BLUE_SENTINEL } from "./blue-sentinel";
+import { JOURNEY_TO_THE_FRELJORD } from "./journey-to-the-freljord";
 import { IVERN_GREEN_FATHER } from "./ivern-green-father";
 import { ENDLESS_RICHES } from "./endless-riches";
 import { BARON_NASHOR } from "./baron-nashor";
@@ -197,6 +198,7 @@ import { MASTER_YI_HONED } from "./master-yi-honed";
 import { HIGHLANDER } from "./highlander";
 import { BLAST_OF_POWER } from "./blast-of-power";
 import { FINAL_SPARK } from "./final-spark";
+import { LUX_LIGHT_OF_DEMACIA } from "./lux-light-of-demacia";
 import { LUX_LADY_OF_LUMINOSITY } from "./lux-lady-of-luminosity";
 import { MASTER_YI_MEDITATIVE } from "./master-yi-meditative";
 import { ZEPHYR_SAGE } from "./zephyr-sage";
@@ -799,6 +801,7 @@ import { PARTY_FAVORS } from "./party-favors";
 import { DRAVEN_GLORIOUS_EXECUTIONER } from "./draven-glorious-executioner";
 import { NIDALEE_CAT_FORM } from "./nidalee-cat-form";
 import { TRYNDAMERE_BARBARIAN } from "./tryndamere-barbarian";
+import { TRYNDAMERE_WRATHFUL } from "./tryndamere-wrathful";
 import { FIORA_GRAND_DUELIST } from "./fiora-grand-duelist";
 import { BACK_OFF } from "./back-off";
 import { KENNEN_HEART_OF_THE_TEMPEST } from "./kennen-heart-of-the-tempest";
@@ -1120,6 +1123,7 @@ export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
   BLUE_SENTINEL,
   IVERN_GREEN_FATHER,
+  JOURNEY_TO_THE_FRELJORD,
   ENDLESS_RICHES,
   LOTUS_TRAP,
   COUNTER_STRIKE,
@@ -1200,6 +1204,7 @@ export const CARD_SCRIPT_MODULES = [
   BLAST_OF_POWER,
   FINAL_SPARK,
   LUX_LADY_OF_LUMINOSITY,
+  LUX_LIGHT_OF_DEMACIA,
   MASTER_YI_MEDITATIVE,
   ZEPHYR_SAGE,
   LUX_ILLUMINATED,
@@ -1770,6 +1775,7 @@ export const CARD_SCRIPT_MODULES = [
   DRAVEN_GLORIOUS_EXECUTIONER,
   NIDALEE_CAT_FORM,
   TRYNDAMERE_BARBARIAN,
+  TRYNDAMERE_WRATHFUL,
   FIORA_GRAND_DUELIST,
   BACK_OFF,
   KENNEN_HEART_OF_THE_TEMPEST,

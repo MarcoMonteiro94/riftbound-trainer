@@ -20,6 +20,7 @@
  */
 
 import type { Draft } from "immer";
+import { unitedSeatsAt } from "./battlefields";
 import type { EngineRules } from "./chain";
 import { combatDamageStep } from "./combat-damage";
 import { combatResolutionStep } from "./combat-resolution";
@@ -259,7 +260,14 @@ function openCombat(draft: Draft<GameState>, battlefield: CardInstanceId, ctx: C
   const existing = draft.showdown;
   const opensShowdown = existing === null;
   if (existing === null) {
-    draft.showdown = { battlefield, kind: "combat", focus: attacker, focusPasses: [], combat };
+    draft.showdown = {
+      battlefield,
+      kind: "combat",
+      focus: attacker,
+      focusPasses: [],
+      combat,
+      united: unitedSeatsAt(draft, battlefield),
+    };
     ctx.events.push({ kind: "showdownStarted", battlefield, focus: attacker });
   } else {
     if (existing.battlefield !== battlefield || existing.kind !== "nonCombat") {

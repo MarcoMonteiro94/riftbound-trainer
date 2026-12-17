@@ -276,6 +276,11 @@ export interface TurnCounters {
   readonly damageReceivedByUnit: Readonly<Record<string, number>>;
   /** Raw count per event kind and seat, for `firstTime`/`nth` on any event. */
   readonly events: Readonly<Record<string, Readonly<Record<Seat, number>>>>;
+  /**
+   * Times each triggered ability was put on the chain this turn, by
+   * `seat:defId:abilityId` ("the third time you've played this ability").
+   */
+  readonly abilityPlayed: Readonly<Record<string, number>>;
 }
 
 /** A permission granted by a card's own effect to play it from another zone (#412). */
@@ -330,6 +335,11 @@ export interface PlayerZones {
   readonly legendZone: readonly CardInstanceId[];
   /** Neeko's extra legends chosen at deck construction (public), outside play until chosen. */
   readonly sideLegends?: readonly CardInstanceId[];
+  /**
+   * The player's collection (Journey to the Freljord): cards the player owns outside the
+   * game, chosen at deck construction. Private to the owner (hidden from the opponent).
+   */
+  readonly collection?: readonly CardInstanceId[];
   readonly points: number;
   /** 728–733: the player's XP, public (729.2), with no limit (733); absent means 0. */
   readonly xp?: number;
@@ -472,6 +482,12 @@ export interface ShowdownState {
   readonly focusPasses: readonly Seat[];
   /** Set exactly when `kind` is `combat`. */
   readonly combat: CombatState | null;
+  /**
+   * [United]: the seats that had 2+ units at the battlefield when the Showdown
+   * began. Fixed at the start; a Non-Combat Showdown that becomes a Combat
+   * keeps it. Public (it is read off the board).
+   */
+  readonly united?: readonly Seat[];
 }
 
 /**

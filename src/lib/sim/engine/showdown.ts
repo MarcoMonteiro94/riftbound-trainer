@@ -17,6 +17,7 @@
 
 import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
+import { unitedSeatsAt } from "./battlefields";
 import { closeCombatShowdown } from "./combat";
 import { requestDecision } from "./decisions";
 import { InternalEngineError } from "./errors";
@@ -139,7 +140,14 @@ export function beginShowdown(
     throw new InternalEngineError(`Cannot begin a Showdown at ${battlefield}`);
   }
   bf.staged.showdown = false;
-  draft.showdown = { battlefield, kind: "nonCombat", focus, focusPasses: [], combat: null };
+  draft.showdown = {
+    battlefield,
+    kind: "nonCombat",
+    focus,
+    focusPasses: [],
+    combat: null,
+    united: unitedSeatsAt(draft, battlefield),
+  };
   ctx.events.push({ kind: "showdownStarted", battlefield, focus });
   ctx.rules.showdown.start(draft, battlefield, ctx);
 }

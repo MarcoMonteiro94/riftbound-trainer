@@ -13,7 +13,8 @@
  *   (108.4.d); the Rune Deck keeps its length in the projection too.
  *   A private observation (`seenBy`) makes that object visible only to its
  *   viewers until it receives a new id (124). Grants themselves stay private.
- * - **Private:** a hand is seen only by its owner (108.7.c); its size is
+ * - **Private:** a collection (outside the game) is seen only by its owner and left out of the
+ *   opponent's projection. A hand is seen only by its owner (108.7.c); its size is
  *   public (108.7.e). A facedown card is seen only by its controller
  *   (107.3.f); the occupied Facedown Zone stays visible to both.
  * - **Public:** everything else — Base and battlefields (107.1.d, 107.2.c),
@@ -72,6 +73,7 @@ import { facedownCardsOf } from "./zones";
 import {
   SEATS,
   cardInstanceId,
+  opponentOf,
   type CardInstance,
   type CardInstanceId,
   type GameState,
@@ -155,6 +157,9 @@ function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
 
 function buildView(state: GameState, viewer: Seat): View {
   const allIds = new Set<string>(Object.keys(state.cards));
+  // The opponent's collection (cards outside the game) is not part of the
+  // viewer's world: its cards and references to them vanish (they read as retired ids).
+  for (const id of state.players[opponentOf(viewer)].collection ?? []) allIds.delete(id);
   const zones = new Map<string, HiddenZone>();
   const zoneOf = new Map<CardInstanceId, string>();
   const handles = new Map<string, CardInstanceId>();
@@ -246,8 +251,11 @@ function projectPlayer(state: GameState, owner: Seat, view: View): PlayerZones {
   const player = state.players[owner];
   const zone = (name: string, real: readonly CardInstanceId[]) =>
     view.zones.get(`${owner}:${name}`)?.projected ?? real;
+  // The collection is private to its owner: the opponent's one is left out.
+  const { collection, ...rest } = player;
   return {
-    ...player,
+    ...rest,
+    ...(owner === view.viewer && collection !== undefined ? { collection } : {}),
     mainDeck: zone("mainDeck", player.mainDeck),
     runeDeck: zone("runeDeck", player.runeDeck),
     hand: zone("hand", player.hand),
@@ -416,6 +424,15 @@ export function projectState(state: GameState, viewer: Seat): GameState {
           view.visible.has(key.split(":", 1)[0] as CardInstanceId),
         ),
       ),
+      // As chaves levam o defId (`seat:defId:abilityId`): o oponente não as vê.
+      turnCounters: {
+        ...state.turnCounters,
+        abilityPlayed: Object.fromEntries(
+          Object.entries(state.turnCounters.abilityPlayed).filter(([key]) =>
+            key.startsWith(`${viewer}:`),
+          ),
+        ),
+      },
       rng: { state: 0 },
       nextInstance: 0,
     },

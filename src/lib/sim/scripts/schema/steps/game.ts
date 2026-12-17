@@ -39,6 +39,12 @@ export const returnToChampionZoneStepSchema = z.strictObject({
   bind,
 }) satisfies z.ZodType<StepKinds["returnToChampionZone"]>;
 
+export const restoreBattlefieldStepSchema = z.strictObject({
+  kind: z.literal("restoreBattlefield"),
+  target: objectRefSchema.optional(),
+  bind,
+}) satisfies z.ZodType<StepKinds["restoreBattlefield"]>;
+
 export const borrowLegendStepSchema = z.strictObject({
   kind: z.literal("borrowLegend"),
   target: objectRefSchema,
@@ -47,6 +53,7 @@ export const borrowLegendStepSchema = z.strictObject({
 
 export const GAME_STEP_SCHEMAS = [
   borrowLegendStepSchema,
+  restoreBattlefieldStepSchema,
   winTheGameStepSchema,
   addBattlefieldTokenStepSchema,
   replaceBattlefieldStepSchema,

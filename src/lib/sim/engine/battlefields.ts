@@ -117,6 +117,51 @@ export function addBattlefieldToken(
   return { card: newBattlefieldToken(draft, token, owner), added: true };
 }
 
+/** The Score records, ongoing Showdown and pending effects follow a battlefield card swapped for another. */
+function followBattlefieldCard(draft: Draft<GameState>, old: CardInstanceId, id: CardInstanceId) {
+  for (const seat of SEATS) {
+    const scored = draft.scoredThisTurn[seat];
+    if (scored.includes(old)) {
+      draft.scoredThisTurn[seat] = [...new Set(scored.map((card) => (card === old ? id : card)))];
+    }
+    const conquered = draft.conqueredThisTurn[seat];
+    if (conquered.includes(old)) {
+      draft.conqueredThisTurn[seat] = [
+        ...new Set(conquered.map((card) => (card === old ? id : card))),
+      ];
+    }
+  }
+  if (draft.showdown?.battlefield === old) draft.showdown.battlefield = id;
+  for (const trigger of draft.pendingTriggers) {
+    if (trigger.eventBattlefield === old) trigger.eventBattlefield = id;
+  }
+  for (const item of draft.chain.items) {
+    if (item.frame?.eventBattlefield === old) item.frame.eventBattlefield = id;
+  }
+}
+
+/**
+ * Brush: "replace this with the battlefield it replaced". The token battlefield
+ * `battlefield` ceases to exist and the card kept in `replacedCard` takes its
+ * place, with the units, gear, control and Facedown Zone unchanged. Returns the
+ * restored card, or null when `battlefield` replaced nothing.
+ */
+export function restoreReplacedBattlefield(
+  draft: Draft<GameState>,
+  battlefield: CardInstanceId,
+): CardInstanceId | null {
+  const bf = draft.battlefields.find((candidate) => candidate.card === battlefield);
+  if (bf === undefined || bf.replacedCard === undefined) return null;
+  const restored = bf.replacedCard;
+  if (draft.cards[restored] === undefined) return null;
+  bf.card = restored;
+  delete bf.replacedCard;
+  followBattlefieldCard(draft, battlefield, restored);
+  if (draft.cards[battlefield]?.token === true) delete draft.cards[battlefield];
+  markCleanup(draft, "boardChange");
+  return restored;
+}
+
 /**
  * Replace the battlefield `battlefield` with the battlefield token `token`
  * (Ivern's Brush): the units, gear, Facedown Zone, control and Staged state
@@ -152,26 +197,17 @@ export function replaceBattlefieldWithToken(
   bf.card = id;
   if (replaced === undefined) delete bf.replacedCard;
   else bf.replacedCard = replaced;
-  for (const seat of SEATS) {
-    const scored = draft.scoredThisTurn[seat];
-    if (scored.includes(old)) {
-      draft.scoredThisTurn[seat] = [...new Set(scored.map((card) => (card === old ? id : card)))];
-    }
-    const conquered = draft.conqueredThisTurn[seat];
-    if (conquered.includes(old)) {
-      draft.conqueredThisTurn[seat] = [
-        ...new Set(conquered.map((card) => (card === old ? id : card))),
-      ];
-    }
-  }
-  if (draft.showdown?.battlefield === old) draft.showdown.battlefield = id;
-  for (const trigger of draft.pendingTriggers) {
-    if (trigger.eventBattlefield === old) trigger.eventBattlefield = id;
-  }
-  for (const item of draft.chain.items) {
-    if (item.frame?.eventBattlefield === old) item.frame.eventBattlefield = id;
-  }
+  followBattlefieldCard(draft, old, id);
   if (oldCard?.token === true) delete draft.cards[old];
   markCleanup(draft, "boardChange");
   return id;
+}
+
+/** [United]: the seats with 2+ units at `battlefield` right now. */
+export function unitedSeatsAt(state: GameState, battlefield: CardInstanceId): Seat[] {
+  const bf = state.battlefields.find((candidate) => candidate.card === battlefield);
+  if (bf === undefined) return [];
+  return SEATS.filter(
+    (seat) => bf.units.filter((unit) => state.cards[unit]?.controller === seat).length >= 2,
+  );
 }

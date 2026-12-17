@@ -537,6 +537,7 @@ function abilityMatches(
     filter.token === true ||
     filter.battlefieldStatus !== undefined ||
     filter.domain !== undefined ||
+    filter.withinDomains !== undefined ||
     filter.inCombat !== undefined ||
     filter.inCombatWith !== undefined ||
     filter.chosenBy !== undefined ||
@@ -813,6 +814,14 @@ export function matchesFilter(
     if ((named !== undefined && def.name === named) !== filter.namedCard) return false;
   }
   if (filter.domain !== undefined && !def.domains.includes(filter.domain)) return false;
+  if (filter.withinDomains === true) {
+    const identity = new Set<string>();
+    for (const legend of state.players[ctx.controller].legendZone) {
+      for (const domain of ctx.defs[state.cards[legend]!.defId]?.domains ?? [])
+        identity.add(domain);
+    }
+    if (!def.domains.every((domain) => identity.has(domain))) return false;
+  }
   if (filter.inCombat !== undefined) {
     const inCombat = state.showdown?.combat?.designations[objectId] !== undefined;
     if (inCombat !== filter.inCombat) return false;
@@ -1332,6 +1341,8 @@ export function evaluateCondition(
       return ctx.source !== null && matchesFilter(state, ctx.source, condition.filter, ctx);
     case "showdown":
       return state.showdown !== null;
+    case "united":
+      return state.showdown?.united?.includes(seatOf(ctx, condition.whose)) === true;
     case "combat":
       return state.showdown?.combat !== null && state.showdown?.combat !== undefined;
     case "eventPlayerTurn": {
