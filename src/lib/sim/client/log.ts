@@ -99,6 +99,24 @@ const DOMAIN_NAMES: Readonly<Record<Domain, string>> = {
   order: "Order",
 };
 
+/** How long an effect lasts, in the words of the cards ("this turn"); "" when it is for good. */
+function durationPhrase(duration: string, seat: Seat, viewer?: Seat): string {
+  switch (duration) {
+    case "thisTurn":
+      return "this turn";
+    case "thisCombat":
+      return "this combat";
+    case "untilEndOfNextTurn":
+      return "until the end of next turn";
+    case "untilYourNextTurn":
+      return `until ${viewer === undefined || seat === viewer ? "your" : "their"} next turn`;
+    case "untilYourNextEndingPhase":
+      return `until ${viewer === undefined || seat === viewer ? "your" : "their"} next Ending Phase`;
+    default:
+      return "";
+  }
+}
+
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
 
@@ -322,9 +340,17 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         const source = event.source === null ? "" : card(event.source, "");
         text =
           source === ""
-            ? `${who(event.seat)} chose ${targets} as targets`
-            : `${who(event.seat)} chose ${targets} as targets of ${source}`;
-        if (event.targets.length === 1) text = text.replace(" as targets", " as the target");
+            ? `${who(event.seat)} targeted ${targets}`
+            : `${who(event.seat)} targeted ${targets} with ${source}`;
+        break;
+      }
+      case "mightGiven": {
+        seat = event.seat;
+        const sign = event.amount > 0 ? "+" : "";
+        const span = durationPhrase(event.duration, event.seat, viewer);
+        text =
+          `${card(event.source, "a card")} gave ${sign}${event.amount} Might to ` +
+          `${card(event.unit, "a unit")}${span === "" ? "" : ` ${span}`}`;
         break;
       }
       case "countered": {

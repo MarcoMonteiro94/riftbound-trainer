@@ -167,11 +167,17 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
   const view = useView(seat);
   const canYes = accepts(true);
+  const sourceId = decisionFromChain(view, decision) ? view.chain.items.at(-1)?.sourceId : null;
+  const sourceDef = sourceId == null ? undefined : defs[view.cards[sourceId]?.defId ?? ""];
+  const questionSource =
+    sourceDef === undefined
+      ? undefined
+      : { name: sourceDef.name, rulesText: findCatalogCard(sourceDef.name)?.rulesText ?? [] };
   return (
     <div className={styles.panel} role="group" aria-label="Yes or no">
       {/* #578: the card of the resolving chain item that asks. */}
       {decisionFromChain(view, decision) ? <DecisionSource seat={seat} defs={defs} /> : null}
-      <p className={styles.lead}>{yesNoQuestion(decision)}</p>
+      <p className={styles.lead}>{yesNoQuestion(decision, questionSource)}</p>
       {canYes ? null : <p className={styles.muted}>You can&apos;t do it now.</p>}
       <div className={styles.actions}>
         <button

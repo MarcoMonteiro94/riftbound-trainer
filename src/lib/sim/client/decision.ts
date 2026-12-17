@@ -50,8 +50,58 @@ const KEYWORD_NAMES: Readonly<Record<string, string | undefined>> = {
   showOff: "Show Off",
 };
 
-/** The question of a `yesNo` ("you may"), naming the cost a "yes" pays when there is one. */
-export function yesNoQuestion(decision: PendingDecision): string {
+/** The icon tokens of the printed text, in player words. */
+function printedTokens(text: string): string {
+  return text
+    .replace(/:rb_energy_(\d+):/g, "$1 Energy")
+    .replace(/:rb_rune_(\w+):/g, (_, name: string) =>
+      name === "rainbow"
+        ? "Power of any domain"
+        : `${name[0]!.toUpperCase()}${name.slice(1)} Power`,
+    )
+    .replace(/:rb_might:/g, "Might")
+    .replace(/:rb_exhaust:/g, "Exhaust")
+    .replace(/:rb_\w+:/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/**
+ * The optional clause of a printed ability ("they may give a unit they control
+ * here +1 Might this turn" → "give a unit they control here +1 Might this
+ * turn"), or null when the text has no "may". The sentence ends at its period.
+ */
+export function optionalClause(rulesText: readonly string[]): string | null {
+  const clauses = rulesText.flatMap((line) => {
+    const match = /\bmay (.+?)\.?$/.exec(printedTokens(line));
+    return match === null ? [] : [match[1]!];
+  });
+  // With two "may" abilities the printed text cannot say which one asks.
+  return clauses.length === 1 ? clauses[0]! : null;
+}
+
+/** The card that asks a "you may" and its printed text, for the question to name it (#616). */
+export interface QuestionSource {
+  readonly name: string;
+  readonly rulesText: readonly string[];
+}
+
+/**
+ * The question of a `yesNo` ("you may"): with the source card it reads "Abandoned
+ * Hall: give a unit they control here +1 Might this turn?"; without the clause of
+ * the printed text it names the cost a "yes" pays when there is one.
+ */
+export function yesNoQuestion(decision: PendingDecision, source?: QuestionSource): string {
+  if (source !== undefined && decision.params.replacement !== true) {
+    const clause = KEYWORD_NAMES[String(decision.params.keyword)]
+      ? null
+      : optionalClause(source.rulesText);
+    if (clause !== null) return `${source.name}: ${clause}?`;
+  }
+  return plainYesNoQuestion(decision);
+}
+
+function plainYesNoQuestion(decision: PendingDecision): string {
   if (decision.params.replacement === true) {
     const source = decision.params.replacementSource;
     return typeof source === "string"

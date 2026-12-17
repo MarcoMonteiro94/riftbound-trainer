@@ -18,6 +18,8 @@ export interface LoggedAction {
 /** As linhas de uma ação que caem em um turno. */
 export interface TurnChunk {
   readonly action: LoggedAction;
+  /** O ator real das linhas (#615), não o assento do intent; null = evento sem ator ("Game"). */
+  readonly seat: Seat | null;
   readonly lines: readonly LogEntry[];
 }
 
@@ -53,7 +55,7 @@ export function groupActionsByTurn(
     return section;
   };
   for (const action of actions) {
-    let chunk: { turn: number; lines: LogEntry[] } | null = null;
+    let chunk: { turn: number; seat: Seat | null; lines: LogEntry[] } | null = null;
     for (const line of action.lines) {
       if (hideMinor && line.minor) continue;
       const section = sectionOf(line.turn);
@@ -62,9 +64,9 @@ export function groupActionsByTurn(
         chunk = null;
         continue;
       }
-      if (chunk === null || chunk.turn !== line.turn) {
-        chunk = { turn: line.turn, lines: [] };
-        section.chunks.push({ action, lines: chunk.lines });
+      if (chunk === null || chunk.turn !== line.turn || chunk.seat !== line.seat) {
+        chunk = { turn: line.turn, seat: line.seat, lines: [] };
+        section.chunks.push({ action, seat: line.seat, lines: chunk.lines });
       }
       chunk.lines.push(line);
     }
@@ -112,13 +114,13 @@ export function splitLine(line: LogEntry): LinePart[] {
 /** The log as readable English text: turn headers, then one labelled line per entry. */
 export function copyLogText(
   sections: readonly TurnSection[],
-  labelOf: (seat: Seat) => string,
+  labelOf: (seat: Seat | null) => string,
 ): string {
   return sections
     .map((section) => {
       const rows = [section.title];
       for (const chunk of section.chunks) {
-        const label = labelOf(chunk.action.seat);
+        const label = labelOf(chunk.seat);
         for (const line of chunk.lines) rows.push(`${label}: ${line.text}`);
       }
       return rows.join("\n");

@@ -902,6 +902,10 @@ function resolutionChoice(
     if (options.length === 0) continue;
     const { min, max } = resolutionBounds(step.count, options.length);
     if (max === 0) continue;
+    // #616: with exactly as many options as must be chosen there is no choice to make.
+    if (min === max && max === options.length) {
+      return resolutionChoice(draft, step, env, seats, i + 1, [...chosen, ...options]);
+    }
     return {
       ask: { kind: "chooseObjects", options, min, max },
       seat,

@@ -372,6 +372,7 @@ export const SCENARIO_IDS = [
   "champion-ready",
   "flow-from-trash",
   "decision-yes-no",
+  "abandoned-hall",
   "screenshot-combat",
   "screenshot-decision",
   "replacement-enter-ready",
@@ -894,6 +895,31 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
       { type: "passFocus", seat: "p1" },
       { type: "passFocus", seat: "p2" },
+    ],
+  },
+  "abandoned-hall": {
+    description:
+      "Turn 3: you hold Abandoned Hall with one unit there and play a spell; the Hall asks whether to give that unit +1 Might (#616).",
+    config: duelConfig(SEED),
+    defs: {
+      ...DECK_DEFS,
+      "b-bf-3": { ...toCardDefinition(findCatalogCard("Abandoned Hall")!), id: "b-bf-3" },
+    },
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      {
+        type: "standardMove",
+        seat: "p1",
+        unitIds: ["c83"],
+        destination: { kind: "battlefield", id: "c5" },
+      },
+      { type: "passFocus", seat: "p1" },
+      { type: "passFocus", seat: "p2" },
+      { type: "playCard", seat: "p1", cardId: "c73", payWith: [...PAY_C78_C79] },
     ],
   },
   "irelia-discount": {
