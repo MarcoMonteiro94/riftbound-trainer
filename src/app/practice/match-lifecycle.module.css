@@ -746,6 +746,23 @@
   text-transform: uppercase;
 }
 
+/* #594 (spec §9): on wide screens each panel is about 1110x240 at 1440, the
+   opponent's against the centre from above and ours from below. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .ready .starter {
+    box-sizing: border-box;
+    justify-self: center;
+    width: min(1110px, 100%);
+    height: min(240px, 100%);
+  }
+  .ready .starter[data-side="opponent"] {
+    align-self: end;
+  }
+  .ready .starter[data-side="you"] {
+    align-self: start;
+  }
+}
+
 .miniHand {
   --tcard-w: 44px;
   --tcard-h: 62px;

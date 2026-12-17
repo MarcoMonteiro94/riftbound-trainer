@@ -6,6 +6,7 @@ import { MatchProvider } from "@/lib/sim/client/react";
 import { createPracticeController } from "@/app/practice/practice-params";
 import { PracticeSession } from "@/app/practice/practice-session";
 import { ConcedeControl, endReason, MatchLifecycle } from "@/app/practice/match-lifecycle";
+import { KEEP_CLEAR } from "@/components/table/help/OnboardingTip";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -80,6 +81,14 @@ it.each([1, 7])(
     });
   },
 );
+it("#594: both starter titles are kept clear of the coach mark", () => {
+  mount();
+  click("Keep hand");
+  click("Keep hand");
+  const labels = [...container.querySelectorAll('[data-testid="starter-label"]')];
+  expect(labels.map((label) => label.textContent)).toHaveLength(2);
+  for (const label of labels) expect(label.matches(KEEP_CLEAR)).toBe(true);
+});
 it("requires confirmation to concede, supports cancel, then names the opponent as winner", () => {
   const controller = mount();
   click("Concede");

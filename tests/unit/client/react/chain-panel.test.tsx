@@ -11,6 +11,7 @@ import {
   type MatchController,
 } from "@/lib/sim/client";
 import { DECK_DEFS } from "@/lib/sim/client/fixtures/decks";
+import { passResolves } from "@/components/table/ChainPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -62,7 +63,11 @@ it("shows the spell and passes Priority through both seats before resolving", ()
   expect(container.textContent).toContain("Closed · Neutral");
   expect(container.textContent).toContain("Controller: You");
   expect(container.querySelector('[aria-label="Chain items"]')?.textContent).toContain("a-spell");
-  act(() => button("Pass").click());
+  // #594: the owner holds Priority over their own spell, so the button reads Resolve.
+  expect(container.querySelector('[data-testid="chain-action"]')?.textContent).toBe("Resolve");
+  act(() => button("Resolve").click());
+  expect(controller.getState().chain.items).toHaveLength(1);
+  expect(controller.getState().chain.priority).toBe("p2");
   // Hot-seat: Priority went to p2 and the screen followed it.
   expect(container.textContent).toContain("Priority: You");
   expect(container.textContent).toContain("Controller: Opponent");
@@ -149,7 +154,8 @@ it("offers Pass for a turn-walk trigger in the Beginning Phase (#163)", () => {
   render(controller);
   expect(container.textContent).toContain("Closed · Neutral");
   expect(container.textContent).toContain("Triggered ability");
-  expect(button("Pass").disabled).toBe(false);
+  // #594: p1 owns the trigger and holds Priority: their pass lets it resolve.
+  expect(button("Resolve").disabled).toBe(false);
 });
 
 it("keeps the chain action and its engine error in the action dock", () => {
@@ -168,4 +174,21 @@ it("keeps the chain action and its engine error in the action dock", () => {
   act(() => button("End Turn").click());
   const alert = dock?.querySelector('[role="alert"]');
   expect(alert?.textContent).toBe("Cannot do that now.");
+});
+
+// #594 (spec §7): "Resolve" while the owner of the top item holds Priority or
+// once the other player has passed; "Pass" over the other player's item.
+it("labels the pass Resolve for the owner holding Priority and Pass over the other player's item", () => {
+  const item = (controller: "p1" | "p2") => ({ controller });
+  expect(passResolves({ items: [item("p1")], priority: "p1", passes: [] }, "p1")).toBe(true);
+  expect(passResolves({ items: [item("p2")], priority: "p1", passes: [] }, "p1")).toBe(false);
+  expect(passResolves({ items: [item("p1")], priority: "p2", passes: ["p1"] }, "p2")).toBe(true);
+  expect(passResolves({ items: [item("p2")], priority: "p1", passes: ["p2"] }, "p1")).toBe(true);
+  // Without Priority the owner's button is not the one that resolves.
+  expect(passResolves({ items: [item("p1")], priority: "p2", passes: ["p1"] }, "p1")).toBe(false);
+  // The newest item decides: a response by the other player on top reads Pass.
+  expect(passResolves({ items: [item("p1"), item("p2")], priority: "p1", passes: [] }, "p1")).toBe(
+    false,
+  );
+  expect(passResolves({ items: [], priority: null, passes: [] }, "p1")).toBe(false);
 });

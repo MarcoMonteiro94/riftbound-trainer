@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // #508 (spec §2, G16): the Base, the rune rows and the battlefields are drawn with
-// corner brackets, not a full rectangle; empty zones show no placeholder text; a
+// corner brackets, not a full rectangle (on desktop the battlefields add a thin full
+// border, #594); empty zones show no placeholder text; a
 // battlefield shows its controller by the corner colour on that player's side and a
 // small unit count in the corner, with no status pill; there is no sentence under
 // the runes, and the Energy/Power box shows only with something in the pool or
@@ -65,12 +66,20 @@ test("zones are corner brackets, not rectangles, and never scroll the board", as
       page.getByRole("region", { name: "Opponent's Base" }),
       page.getByRole("region", { name: /: Runes$/ }).first(),
       page.getByRole("region", { name: /: Runes$/ }).last(),
-      page.locator(`${TABLE} [data-area="battlefield"]`).first(),
-      page.locator(`${TABLE} [data-area="battlefield"]`).last(),
     ];
     for (const zone of zones) {
       const { drawnSides, gradients } = await chrome(zone);
       expect(drawnSides, `${at}: no full border`).toEqual([]);
+      expect(gradients, `${at}: eight corner strokes`).toBeGreaterThanOrEqual(8);
+    }
+    // #594 (spec §3): on desktop a battlefield is a full thin rectangle with the
+    // brackets on top; on phones it keeps the brackets only.
+    const desktop = viewport.width >= 900 && viewport.height > 500;
+    for (const battlefield of await page.locator(`${TABLE} [data-area="battlefield"]`).all()) {
+      const { drawnSides, gradients } = await chrome(battlefield);
+      expect(drawnSides, `${at}: battlefield border`).toEqual(
+        desktop ? ["Top", "Right", "Bottom", "Left"] : [],
+      );
       expect(gradients, `${at}: eight corner strokes`).toBeGreaterThanOrEqual(8);
     }
     const scroll = await page.evaluate(() => ({

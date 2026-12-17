@@ -685,6 +685,15 @@
   background: color-mix(in srgb, var(--color-bg) 93%, transparent);
 }
 
+/* #594 (spec §9): on wide screens "who starts" sits inside the field; the
+   side panel stays visible beside it (the body's 4px padding and gap). */
+@media (min-width: 900px) and (min-height: 501px) {
+  .lifecycleLayer:has(> [data-testid="ready-to-start"]) {
+    inset: 4px calc(var(--rail) + 8px) 4px 4px;
+    border-radius: 12px;
+  }
+}
+
 /* Portrait phones: the bot status floats under the header; start the setup
    overlay below it instead of under it. */
 @media (max-width: 899.98px) and (min-height: 501px) {
@@ -2180,6 +2189,46 @@
   .turnColumn > .switchSeat:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
+  }
+  /* #594 (§3.5, §11.25): the phase under End Turn, in the column's free strip
+     above the plate; 32px, so the board keeps its height and never scrolls. */
+  .turnColumn > .phaseLabel {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    padding: 0 6px;
+    border-left: 3px solid var(--color-domain-calm);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+    color: var(--color-text);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 12px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .turnColumn > .phaseLabel[data-turn="other"] {
+    border-left-color: var(--color-primary);
+  }
+  .turnColumn > .phaseLabel .phaseWho {
+    color: var(--color-text-muted);
+    font-size: 8px;
+  }
+  /* #594 r2: with the chain open its card takes the strip under the column, and
+     Resolve/Pass sits on that card; the phase fills End Turn's empty dock. */
+  .turnColumn:has(> [data-testid="chain-dock"][data-moved="chain"]) > .phaseLabel {
+    top: 0;
+    height: 100%;
+    background: var(--color-fill-2);
   }
 }
 

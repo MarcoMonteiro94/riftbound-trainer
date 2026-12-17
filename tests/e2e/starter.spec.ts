@@ -121,7 +121,7 @@ test("Incinerate: play the spell, choose the enemy unit at a battlefield, deal 2
   await expect(page.getByTestId("decision")).toContainText("No decision pending.");
 
   const action = page.getByTestId("chain-action");
-  await expect(action).toHaveText("Pass");
+  await expect(action).toHaveText("Resolve");
   await action.click();
   await action.click();
 

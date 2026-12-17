@@ -98,9 +98,9 @@ test("Annie: tap 2 exhausted runes on the table, 2 of up to 2, Confirm readies t
     await expect(page.locator("[data-pick]"), at).toHaveCount(0);
     // Annie is on the chain; both seats pass (hot-seat) and it resolves.
     const action = page.getByTestId("chain-action");
-    await expect(action, at).toHaveText("Pass");
+    await expect(action, at).toHaveText("Resolve");
     await action.click();
-    // #537: the last pass resolves the item.
+    // #537: the last pass resolves the item; #594: the owner sees Resolve too.
     await expect(action, at).toHaveText("Resolve");
     await action.click();
     await expect(page.getByTestId("chain-state"), at).toHaveText(/^Open/);
