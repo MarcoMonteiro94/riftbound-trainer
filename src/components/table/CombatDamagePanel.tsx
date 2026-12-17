@@ -68,6 +68,9 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
     <form
       className={styles.panel}
       aria-label="Assign combat damage"
+      // #683: from three targets the phone sheet packs them in a grid, so every
+      // target and Confirm damage fit without a scroll inside the sheet.
+      data-compact={pending.targets.length >= 3 ? "" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (problem !== null) return;
@@ -97,7 +100,9 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
           return (
             <li key={target.id} className={styles.target}>
               <label htmlFor={inputId} className={styles.name}>
-                {name}
+                <span className={styles.targetName} data-target-name="">
+                  {name}
+                </span>
                 <span className={styles.lethal}>
                   {target.lethalRemaining === null
                     ? "Can't be dealt damage"
@@ -138,25 +143,29 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
           );
         })}
       </ul>
-      <p className={styles.total} data-testid="damage-assigned">
-        Assigned {assigned} of {pending.total}
-      </p>
-      <p
-        id={problemId}
-        className={problem === null || stillCounting ? styles.ok : styles.problem}
-        role="status"
-        data-testid="damage-problem"
-      >
-        {problem ?? "Ready to confirm."}
-      </p>
-      <button
-        type="submit"
-        className={styles.confirm}
-        disabled={problem !== null}
-        aria-describedby={problemId}
-      >
-        Confirm damage
-      </button>
+      <div className={styles.footer} data-damage-footer="">
+        <div className={styles.status}>
+          <p className={styles.total} data-testid="damage-assigned">
+            Assigned {assigned} of {pending.total}
+          </p>
+          <p
+            id={problemId}
+            className={problem === null || stillCounting ? styles.ok : styles.problem}
+            role="status"
+            data-testid="damage-problem"
+          >
+            {problem ?? "Ready to confirm."}
+          </p>
+        </div>
+        <button
+          type="submit"
+          className={styles.confirm}
+          disabled={problem !== null}
+          aria-describedby={problemId}
+        >
+          Confirm damage
+        </button>
+      </div>
       {error ? (
         <p role="alert" className={styles.problem}>
           {error}

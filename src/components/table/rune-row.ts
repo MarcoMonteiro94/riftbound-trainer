@@ -8,7 +8,14 @@
  * it, the shorter ones keep their natural length, and the last rune shows whole. The row
  * never wraps and no box reaches past `available` (unless one card alone is wider), so it
  * stays inside its zone.
+ *
+ * #683: with `stack`, a row that would overlap first piles each run of exhausted runes with a
+ * short fixed step (a count on the top card says how many), so the ready runes keep their
+ * room; only if the row still does not fit do the other steps shrink to a shared step.
  */
+
+/** The step between two exhausted runes piled together (#683), in px. */
+export const RUNE_STACK_STEP = 10;
 
 export interface RuneRowInput {
   /** Width the row may use, in px. */
@@ -20,6 +27,8 @@ export interface RuneRowInput {
   readonly gap: number;
   /** One entry per rune, in row order. */
   readonly exhausted: readonly boolean[];
+  /** Pile the exhausted runes of a full row (#683); off while the runes are being chosen. */
+  readonly stack?: boolean;
 }
 
 export interface RuneRowLayout {
@@ -33,15 +42,33 @@ export interface RuneRowLayout {
   readonly step: number | null;
   /** Extent of the row (the furthest box edge), never above `available` while a card fits. */
   readonly width: number;
+  /** Whether each rune is piled under the next one (both exhausted, #683). */
+  readonly stackedWith: readonly boolean[];
+  /** On the top card of a pile, how many runes the pile holds; 0 elsewhere. */
+  readonly stackCount: readonly number[];
 }
 
 export function runeRowLayout(input: RuneRowInput): RuneRowLayout {
   const { cardWidth, cardHeight, gap, exhausted } = input;
   const widths = exhausted.map((turned) => (turned ? cardHeight : cardWidth));
-  if (widths.length === 0) return { offsets: [], widths: [], visible: [], step: null, width: 0 };
-  const natural = widths.slice(0, -1).map((width) => width + gap);
+  if (widths.length === 0) {
+    return {
+      offsets: [],
+      widths: [],
+      visible: [],
+      step: null,
+      width: 0,
+      stackedWith: [],
+      stackCount: [],
+    };
+  }
   const available = Math.max(0, input.available);
-  const fits = (step: number | null) => place(widths, natural, step).width <= available;
+  const natural = widths.slice(0, -1).map((width) => width + gap);
+  let piled = exhausted.map(() => false);
+  if (input.stack && place(widths, natural, null).width > available) {
+    piled = exhausted.map((turned, index) => turned && exhausted[index + 1] === true);
+  }
+  const fits = (step: number | null) => place(widths, natural, step, piled).width <= available;
   let step: number | null = null;
   if (!fits(null)) {
     // The extent only grows with the step: the longest step that keeps every box inside.
@@ -54,7 +81,7 @@ export function runeRowLayout(input: RuneRowInput): RuneRowLayout {
     }
     step = low;
   }
-  return place(widths, natural, step);
+  return place(widths, natural, step, piled);
 }
 
 /** Offsets for a shared step (null: the natural steps), and the row's full extent. */
@@ -62,8 +89,16 @@ function place(
   widths: readonly number[],
   natural: readonly number[],
   step: number | null,
+  piled: readonly boolean[] = widths.map(() => false),
 ): RuneRowLayout {
-  const steps = natural.map((length) => (step === null ? length : Math.min(length, step)));
+  const steps = natural.map((length, index) =>
+    // A pile that still overflows shrinks with the rest of the row, never past its edge.
+    piled[index]
+      ? Math.min(RUNE_STACK_STEP, step ?? RUNE_STACK_STEP)
+      : step === null
+        ? length
+        : Math.min(length, step),
+  );
   const offsets: number[] = [];
   let at = 0;
   let width = 0;
@@ -75,7 +110,13 @@ function place(
   const visible = widths.map((box, index) =>
     index < steps.length ? Math.min(box, steps[index]!) : box,
   );
-  return { offsets, widths, visible, step, width };
+  const stackCount = piled.map((_, index) => {
+    if (index === 0 || !piled[index - 1] || piled[index]) return 0;
+    let first = index - 1;
+    while (first > 0 && piled[first - 1]) first -= 1;
+    return index - first + 1;
+  });
+  return { offsets, widths, visible, step, width, stackedWith: [...piled], stackCount };
 }
 
 /** A box's extent on the row's axis, in px (screen coordinates). */

@@ -89,6 +89,8 @@ export function Battlefield({
             {showdown}
           </span>
         ) : null}
+        {/* #683: the opponent's Might joins the header row, so it never sits on the chip. */}
+        <MightBadge side="opponent" might={battlefield.opponentMight} />
         <b className={styles.bfUnitCount} aria-hidden="true" data-testid="battlefield-unit-count">
           {unitCount}
         </b>
@@ -105,7 +107,7 @@ export function Battlefield({
               {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
               <div className={styles.bfRow}>
                 {opponentUnits.length > 0 ? (
-                  <CardList cards={opponentUnits} fan label={`Opponent's units at ${name}`} />
+                  <CardList cards={opponentUnits} fan stack label={`Opponent's units at ${name}`} />
                 ) : null}
                 <LooseGear cards={opponentGear} label={`Opponent's gear at ${name}`} />
               </div>
@@ -134,7 +136,7 @@ export function Battlefield({
               {bothSides ? <span className={styles.unitOwner}>You</span> : null}
               <div className={styles.bfRow}>
                 {yourUnits.length > 0 ? (
-                  <CardList cards={yourUnits} fan label={`Your units at ${name}`} />
+                  <CardList cards={yourUnits} fan stack label={`Your units at ${name}`} />
                 ) : null}
                 <LooseGear cards={yourGear} label={`Your gear at ${name}`} />
               </div>
@@ -158,7 +160,6 @@ export function Battlefield({
           </section>
         ) : null}
       </div>
-      <MightBadge side="opponent" might={battlefield.opponentMight} />
       <MightBadge side="you" might={battlefield.yourMight} />
       {portal}
       {feedback ? (

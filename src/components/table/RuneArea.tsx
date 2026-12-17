@@ -22,7 +22,7 @@ const RUNE_GAP = 4;
  * while it fits, then one regular overlap step, never past the row. Null until measured;
  * the CSS keeps a plain flex row meanwhile.
  */
-function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean) {
+function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean, stack: boolean) {
   const ref = useRef<HTMLUListElement>(null);
   const [measure, setMeasure] = useState<{ available: number; w: number; h: number } | null>(null);
   const turned = exhausted.map((flag) => (flag ? "1" : "0")).join("");
@@ -83,6 +83,7 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean)
           cardHeight: measure.h,
           gap: RUNE_GAP,
           exhausted,
+          stack,
         })
       : null;
   return { ref, layout };
@@ -139,10 +140,15 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
     pick.onTable &&
     runes.some((rune) => pick.eligible.has(rune.id)) &&
     !player.base.some((card) => pick.eligible.has(card.id));
+  // #683: a full row piles its exhausted runes, except while the runes are being chosen
+  // (a pick or a payment), when each one keeps a strip of its own to tap.
+  const stack =
+    !runes.some((rune) => pick?.eligible.has(rune.id) ?? false) && (mine?.picked ?? null) === null;
   const { ref: rowRef, layout } = useRuneRow(
     runes.map((rune) => rune.id).join(" "),
     runes.map((rune) => rune.exhausted),
     spread,
+    stack,
   );
   // The opponent's row runs from their Rune Deck on the right (the band is turned 180°).
   const edge = player.isViewer ? "left" : "right";
@@ -206,8 +212,12 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
                 data-rune-id={rune.id}
                 data-exhausted={rune.exhausted || undefined}
                 data-covered={covered(layout, index) || undefined}
+                data-stacked={layout?.stackedWith[index] || undefined}
                 data-marked={
-                  (covered(layout, index) && layout!.visible[index]! >= MARK_MIN) || undefined
+                  (covered(layout, index) &&
+                    !layout!.stackedWith[index] &&
+                    layout!.visible[index]! >= MARK_MIN) ||
+                  undefined
                 }
                 className={mine ? styles.runeSlot : undefined}
                 style={
@@ -223,6 +233,11 @@ export function RuneArea({ player }: { readonly player: PlayerView }) {
                   <span className={styles.runeMark} aria-hidden="true">
                     <DomainGlyph domain={rune.domain} />
                   </span>
+                ) : null}
+                {(layout?.stackCount[index] ?? 0) > 1 ? (
+                  <b className={styles.runeStack} aria-hidden="true" data-rune-stack="">
+                    ×{layout!.stackCount[index]}
+                  </b>
                 ) : null}
                 {pick?.eligible.has(rune.id) ? (
                   <PickTarget

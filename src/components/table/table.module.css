@@ -366,6 +366,31 @@
   right: 1px;
 }
 
+/* #683: the top card of a pile of exhausted runes carries how many the pile holds,
+   on the side the pile runs under (left on your row, right on the opponent's). */
+.runeStack {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  z-index: 3;
+  padding: 1px 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.playerOpponent .runeStack {
+  left: auto;
+  right: 1px;
+}
+
 .runes > li:hover,
 .runes > li:focus-within {
   z-index: 4;
@@ -3160,11 +3185,22 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.bfMight[data-side="opponent"] {
+/* #683: the opponent's badge is an item of the header row (chip, Might, count), so
+   the Showdown chip and the Might read side by side instead of on top of each other. */
+.bfHead > .bfMight[data-side="opponent"] {
   --might-accent: var(--color-primary);
-  top: 0;
-  right: 22px;
+  position: relative;
+  right: auto;
   bottom: auto;
+  flex: none;
+  align-self: flex-start;
+  margin-top: -2px;
+}
+.bfHead > .chipShowdown {
+  flex: none;
+}
+.bfTitle {
+  margin-right: auto;
 }
 .bfMightIcon {
   width: 10px;
@@ -3323,13 +3359,69 @@
       4px,
       calc(
         (
-            100% - (var(--hand-count) - var(--exhausted-count)) * var(--fan-slot-w) -
-              var(--exhausted-count) * var(--fan-slot-x)
+            100% - var(--piled-count, 0) * var(--unit-stack-step) -
+              (var(--fan-count) - var(--fan-exhausted)) * var(--fan-slot-w) - var(--fan-exhausted) *
+              var(--fan-slot-x)
           ) /
-          (var(--hand-count) - 1)
+          (var(--fan-count) - 1)
       )
     );
   }
+
+  /* #683: identical units pile behind each other, under a "×N" counter on the top card:
+     the first two behind it show a 4px edge, the rest ("deep") sit right under it. The
+     rest of the row fans in what the piles leave. */
+  .bfUnits .fan,
+  .bfUnitsYou .fan {
+    --unit-stack-step: 4px;
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked],
+  .bfUnitsYou .fan > .cardSlot[data-stacked] {
+    margin-left: calc(var(--unit-stack-step) - var(--fan-slot-w));
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked]:has(.exhausted),
+  .bfUnitsYou .fan > .cardSlot[data-stacked]:has(.exhausted) {
+    margin-left: calc(var(--unit-stack-step) - var(--fan-slot-x));
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked="deep"],
+  .bfUnitsYou .fan > .cardSlot[data-stacked="deep"] {
+    margin-left: calc(0px - var(--fan-slot-w));
+  }
+
+  .bfUnits .fan > .cardSlot[data-stacked="deep"]:has(.exhausted),
+  .bfUnitsYou .fan > .cardSlot[data-stacked="deep"]:has(.exhausted) {
+    margin-left: calc(0px - var(--fan-slot-x));
+  }
+
+  .cardSlot > .unitStack {
+    display: block;
+  }
+}
+
+.unitStack {
+  display: none;
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  z-index: 3;
+  padding: 1px 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cardSlot:has(> .unitStack) {
+  position: relative;
 }
 
 /* #610: without End Turn (a read-only table) the action row leaves no empty band. */
@@ -3373,5 +3465,65 @@
   .facedownLabel {
     font-size: 8px;
     line-height: 11px;
+  }
+}
+
+/* ---------- r455: short portrait phones (Chrome Android, 412x~700) ----------
+   #581 let the battlefields take the height the bands leave (minmax(0, 1fr)), but
+   the bands are a fixed height: under ~800px of viewport the battlefield row fell
+   to ~70px and your plate, track and End Turn rode over its cards. The row now
+   never goes under the battlefields' own size (min-height --bf-h plus #643's 4px
+   margins: minmax(auto, 1fr)). To keep the board on screen the card unit u shrinks
+   with the height, only as much as the budget needs: 2 bands (10.2u + 22px),
+   tracks 58px, action row 50px, gaps 10px, margins 8px and battlefields (3.6u) fit in
+   100dvh - 48px (the bottom rail), so u <= (100dvh - 196px) / 13.8. Shorter still,
+   the opponent's hand shows its lower 60%, bleeding past the top edge as on
+   landscape phones, and gives its 0.75u back: u <= (100dvh - 196px) / 13.05. */
+/* Registered so the unit computes to px: --card-width: var(--u) then reads as a length. */
+@property --u {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 43px;
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table {
+    grid-template-rows: auto auto minmax(auto, 1fr) auto auto auto;
+  }
+}
+
+@media (max-width: 480px) and (min-height: 501px) and (max-height: 799.98px) {
+  .table {
+    --u-fit: calc((100dvh - 196px) / 13.8);
+    --u: max(30px, min(43px, var(--u-fit)));
+    --card-width: var(--u);
+    --card-height: calc(var(--u) * 1.393);
+    --placed-card-width: calc(var(--u) * 1.155);
+    --placed-card-height: calc(var(--u) * 1.155 * 1.393);
+    --hand-card-width: calc(var(--u) * 1.35);
+    --hand-card-height: calc(var(--u) * 1.35 * 1.393);
+    --bf-h: calc(var(--u) * 3.605);
+  }
+}
+
+@media (max-width: 380px) and (min-height: 501px) and (max-height: 799.98px) {
+  .table {
+    --u: max(28px, min(37.6px, var(--u-fit)));
+    --bf-h: calc(var(--u) * 3.378);
+  }
+}
+
+/* Where 43px (37.6px at 380) would not fit even so, the opponent's hand bleeds. */
+@media (min-width: 381px) and (max-width: 480px) and (min-height: 501px) and (max-height: 759.98px),
+  (max-width: 380px) and (min-height: 501px) and (max-height: 699.98px) {
+  .table {
+    --u-fit: calc((100dvh - 196px) / 13.05);
+  }
+
+  .playerOpponent .handZone {
+    justify-content: flex-end;
+    height: calc(var(--thand-h) * 0.6);
+    padding: 0;
+    overflow: hidden;
   }
 }

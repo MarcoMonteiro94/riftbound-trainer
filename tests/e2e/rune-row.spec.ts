@@ -29,7 +29,14 @@ interface RowMeasure {
   pool: Rect | null;
   battlefields: Rect[];
   runes: Rect[];
-  slots: { start: number; width: number; covered: boolean; marked: boolean; markShown: boolean }[];
+  slots: {
+    start: number;
+    width: number;
+    covered: boolean;
+    stacked: boolean;
+    marked: boolean;
+    markShown: boolean;
+  }[];
   step: number | null;
   viewer: boolean;
 }
@@ -63,6 +70,7 @@ function measure(page: Page, owner: "You" | "Opponent") {
           start: (viewer ? r.left : -r.right) / k,
           width: r.width / k,
           covered: li.hasAttribute("data-covered"),
+          stacked: li.hasAttribute("data-stacked"),
           marked: li.hasAttribute("data-marked"),
           markShown: !!mark && getComputedStyle(mark).display !== "none",
         };
@@ -119,10 +127,12 @@ test("rune rows of 1 to 12 runes stay in their zone with a regular step", async 
         }
 
         // The step between runes: their natural spacing (box plus a 4px gap) up to one
-        // shared overlap step.
+        // shared overlap step; #683: exhausted runes piled together step 10px, less when even
+        // the piled row passes the edge.
         for (let i = 1; i < m.slots.length; i++) {
           const natural = m.slots[i - 1]!.width + 4;
-          const expected = m.step === null ? natural : Math.min(natural, m.step);
+          const shared = m.step === null ? natural : Math.min(natural, m.step);
+          const expected = m.slots[i - 1]!.stacked ? Math.min(10, m.step ?? 10) : shared;
           expect(m.slots[i]!.start - m.slots[i - 1]!.start, `${at}: step ${i}`).toBeCloseTo(
             expected,
             0,
@@ -132,7 +142,7 @@ test("rune rows of 1 to 12 runes stay in their zone with a regular step", async 
         for (const slot of m.slots) expect(slot.markShown, at).toBe(slot.marked);
         if (m.step !== null && m.step >= 8) {
           expect(
-            m.slots.every((slot) => slot.marked === slot.covered),
+            m.slots.every((slot) => slot.marked === (slot.covered && !slot.stacked)),
             `${at}: every covered rune shows its domain`,
           ).toBe(true);
         }

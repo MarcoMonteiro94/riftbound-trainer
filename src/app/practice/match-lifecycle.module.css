@@ -451,6 +451,20 @@
   cursor: pointer;
   animation: resultIn var(--dur-fast) var(--ease);
 }
+/* #683: a portrait phone puts the folded chip in the empty action row (its box comes
+   from the chain slot), clear of the opponent's hand and of the notices at the top. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .resultChip[data-anchored] {
+    position: fixed;
+    top: calc(var(--chip-slot-top) + (var(--chip-slot-height) - var(--touch-min)) / 2);
+    left: calc(var(--chip-slot-left) + var(--chip-slot-width) / 2);
+    width: max-content;
+    max-width: var(--chip-slot-width);
+    margin: 0;
+    /* translate, not transform: the entry animation owns transform. */
+    translate: -50% 0;
+  }
+}
 .resultChip[data-outcome="win"] {
   border-color: var(--color-primary);
 }

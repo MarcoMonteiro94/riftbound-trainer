@@ -477,6 +477,7 @@ export const SCENARIO_IDS = [
   "equipment",
   "occupied-battlefield",
   "assign-damage",
+  "assign-damage-crowd",
   "champion-ready",
   "flow-from-trash",
   "decision-yes-no",
@@ -520,6 +521,48 @@ export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
 const ASSIGN_DAMAGE_INTENTS: readonly IntentInput[] = [
   ...OPPONENT_HOLDS_A_BATTLEFIELD,
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
+];
+
+/**
+ * #683: p2's units cost nothing, so p2 plays four on turn 2 and holds c5 with all of them;
+ * p1 attacks with c83 and assigns 2 damage among four enemy units (a crowded damage sheet).
+ */
+const CROWD_DEFS: CardDefinitionMap = Object.fromEntries(
+  Object.entries(SCENIC_DEFS).map(([id, def]) => [
+    id,
+    id.startsWith("b-unit") ? { ...def, energyCost: 0, powerCost: [] } : def,
+  ]),
+);
+
+const ASSIGN_DAMAGE_CROWD_INTENTS: readonly IntentInput[] = [
+  ...KEEP_BOTH_AND_START,
+  { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+  { type: "endTurn", seat: "p1" },
+  ...["c74", "c75", "c76", "c77"].map((cardId) => ({
+    type: "playCard" as const,
+    seat: "p2" as const,
+    cardId,
+    location: BASE_P2,
+  })),
+  { type: "endTurn", seat: "p2" },
+  { type: "endTurn", seat: "p1" },
+  {
+    type: "standardMove",
+    seat: "p2",
+    unitIds: ["c90", "c93", "c96", "c99"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p2" },
+  { type: "passFocus", seat: "p1" },
+  { type: "endTurn", seat: "p2" },
   {
     type: "standardMove",
     seat: "p1",
@@ -715,6 +758,13 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: DECK_DEFS,
     viewer: "p1",
     intents: ASSIGN_DAMAGE_INTENTS,
+  },
+  "assign-damage-crowd": {
+    description: "p1 attacked p2's battlefield and assigns 2 damage among four enemy units (#683).",
+    config: duelConfig(SEED),
+    defs: CROWD_DEFS,
+    viewer: "p1",
+    intents: ASSIGN_DAMAGE_CROWD_INTENTS,
   },
   "replacement-enter-ready": {
     description: "A unit may enter the board ready.",

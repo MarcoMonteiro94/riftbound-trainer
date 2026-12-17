@@ -765,6 +765,12 @@
   }
 }
 
+/* #683: folded, the result chip already reads "Defeat" or "Victory"; the transient
+   "Opponent wins" notice would sit on it (landscape) or beside it, so it stays out. */
+.table:has([data-testid="game-result-chip"]) [data-testid="match-notice"][data-kind="result"] {
+  display: none;
+}
+
 /* Transient notices and the bot toast stack over the header chrome only. */
 .toasts {
   position: fixed;
@@ -2466,6 +2472,12 @@ a.boardRailButton {
   .menuToggle[aria-expanded="true"] {
     border-color: var(--color-primary);
     background: var(--color-primary-soft);
+  }
+  /* #683: a top sheet runs under the Menu's corner; its head keeps clear of that
+     column (44px wide, 3px from the edge, a 4px gap), so Minimize is never under
+     the Menu and the Menu is there once the sheet is minimized. */
+  .sheet[data-layout="top"]:not([data-collapsed]) > .sheetHead {
+    padding-right: max(0px, calc(44px + 3px + var(--space-1) - var(--space-2)));
   }
   .menuToggle:focus-visible {
     outline: 2px solid var(--color-focus);
