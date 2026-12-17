@@ -350,7 +350,8 @@ test("RiftAtlas grammar: rule 3 card sizes, rule 6 battlefields, mirrored sides 
     { width: 1280, height: 720, card: 79.5, bf: [375, 251] },
     { width: 390, height: 844, card: 43, bf: [183, 155] },
     { width: 360, height: 740, card: 37.6, bf: [168, 127] },
-    { width: 844, height: 390, card: 40.9, bf: [289, 83] },
+    // 289x83 on RiftAtlas; here the battlefields take the height the bands leave (#580).
+    { width: 844, height: 390, card: 40.9, bf: [289, 158] },
   ] as const;
   for (const ref of reference) {
     await page.setViewportSize({ width: ref.width, height: ref.height });
