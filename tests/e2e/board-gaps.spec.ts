@@ -129,4 +129,53 @@ test.describe("board gaps from audit 3 (#594)", () => {
     ).toBe(true);
     await expectNoPageScroll(page, "844x390 board");
   });
+
+  test("844x390: with the chain open the phase stays whole, clear of the chain card", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto("/practice?scenario=chain-stack");
+    const phase = page.getByTestId("phase-label");
+    await expect(phase).toBeVisible();
+    await expect(phase).toContainText(/main phase/i);
+    const chain = page.getByRole("region", { name: "Chain", exact: true });
+    await expect(chain.getByTestId("chain-action")).toBeVisible();
+    const label = await box(phase);
+    const card = await box(chain);
+    const intersects =
+      label.x < card.x + card.width &&
+      card.x < label.x + label.width &&
+      label.y < card.y + card.height &&
+      card.y < label.y + label.height;
+    expect(
+      intersects,
+      `phase ${JSON.stringify(label)} under the chain ${JSON.stringify(card)}`,
+    ).toBe(false);
+    // Nothing paints over it: its corners and centre hit the label itself.
+    const covered = await phase.evaluate((el) => {
+      // It ignores the pointer (it is a label); let hit testing see it here.
+      el.style.pointerEvents = "auto";
+      const r = el.getBoundingClientRect();
+      const points: [number, number][] = [
+        [r.left + 4, r.top + 4],
+        [r.right - 4, r.top + 4],
+        [r.left + r.width / 2, r.top + r.height / 2],
+        [r.left + 4, r.bottom - 4],
+        [r.right - 4, r.bottom - 4],
+      ];
+      const hidden = points.filter(
+        ([x, y]) => !el.contains(document.elementFromPoint(x, y)),
+      ).length;
+      el.style.pointerEvents = "";
+      return hidden;
+    });
+    expect(covered, "points of the phase covered").toBe(0);
+    expect(
+      await phase.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      "phase label cut short",
+    ).toBe(true);
+    const plate = await box(page.getByTestId("player-plate-you"));
+    expect(label.y + label.height, "above the plate").toBeLessThanOrEqual(plate.y);
+    await expectNoPageScroll(page, "844x390 chain");
+  });
 });
