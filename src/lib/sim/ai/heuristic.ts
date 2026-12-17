@@ -207,6 +207,35 @@ function effectValue(step: Step | undefined, input: BotInput): number {
   }
 }
 
+/** Quanto vale entrar pronta ([Accelerate]): a unidade já pode se mover e defender neste turno. */
+const ACCELERATE_VALUE = 2;
+
+/**
+ * Valor de aceitar um gatilho opcional ("you may"): `effectValue` mais os passos que o bot
+ * não pontua ao jogar uma magia (jogar carta/token, XP, mover, dano). Só vale para o `yesNo`:
+ * `playCard` e `hide` continuam com `effectValue` puro.
+ */
+function optionalValue(step: Step | undefined, input: BotInput): number {
+  switch (step?.kind) {
+    case "playCardFrom":
+      return 3;
+    case "playToken":
+      return 2;
+    case "gainXp":
+      return 1;
+    case "move":
+      return 1;
+    case "deal":
+      return 2;
+    case "may":
+      return Math.max(0, optionalValue(step.step, input));
+    case "sequence":
+      return step.steps.reduce((total, part) => total + optionalValue(part, input), 0);
+    default:
+      return effectValue(step, input);
+  }
+}
+
 function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeights): number {
   const decision = input.view.pendingDecision;
   switch (decision?.kind) {
@@ -217,9 +246,9 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
       const payment = cost && typeof cost === "object" && !Array.isArray(cost) ? cost : {};
       const energy = "energy" in payment && typeof payment.energy === "number" ? payment.energy : 0;
       const power = "power" in payment && Array.isArray(payment.power) ? payment.power.length : 0;
-      return answer === true
-        ? effectValue(step, input) - energy * weights.energy - power * weights.power - 0.01
-        : 0;
+      const value =
+        decision.params.keyword === "accelerate" ? ACCELERATE_VALUE : optionalValue(step, input);
+      return answer === true ? value - energy * weights.energy - power * weights.power - 0.01 : 0;
     }
     case "chooseObjects": {
       if (!Array.isArray(answer)) return 0;
