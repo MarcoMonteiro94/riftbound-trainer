@@ -23,6 +23,7 @@ import {
   type BotInput,
   type DeterminizePool,
 } from "@/lib/sim/ai";
+import { DEFAULT_BOT_TIMEOUT_MS } from "./bot-runner";
 import {
   applyIntent,
   checkIntent,
@@ -121,6 +122,8 @@ export type MatchListener = () => void;
 export interface BotRunnerLike {
   choose(input: BotInput): Promise<IntentInput>;
   cancel(): void;
+  /** Teto de tempo por decisão em ms, quando o runner informa (para a contagem). */
+  readonly timeoutMs?: number;
 }
 
 export interface AttachBotOptions {
@@ -178,6 +181,11 @@ export interface MatchController {
   attachBot(seat: Seat, runner: BotRunnerLike, options?: AttachBotOptions): () => void;
   /** Há um pedido de jogada em andamento. */
   isBotThinking(): boolean;
+  /**
+   * Prazo (epoch ms) do pedido de jogada mais próximo de estourar, para a
+   * contagem da UI; `null` quando nenhum bot está pensando.
+   */
+  getBotDeadline(): number | null;
   /** O último erro de um bot (rejeição, intent ilegal) ou `null`; limpa na próxima mudança de estado. */
   getBotError(): Error | null;
   /**
@@ -263,6 +271,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     readonly botSeed: number;
     /** O token do pedido em andamento; mudar/limpar descarta a resposta. */
     pending: number | null;
+    /** Quando o pedido em andamento estoura o teto do runner (epoch ms). */
+    deadline: number | null;
   }
   const bots = new Map<Seat, BotSlot>();
   let requestCounter = 0;
@@ -278,6 +288,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     for (const slot of bots.values()) {
       if (slot.pending === null) continue;
       slot.pending = null;
+      slot.deadline = null;
       slot.runner.cancel();
     }
   };
@@ -292,6 +303,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     if (!legal.some((intent) => intent.type !== "concede")) return;
     const token = ++requestCounter;
     slot.pending = token;
+    slot.deadline = Date.now() + (slot.runner.timeoutMs ?? DEFAULT_BOT_TIMEOUT_MS);
     // Quem mostra "bot pensando…" lê `isBotThinking`: avisa que o pedido abriu.
     notify();
     const input = botInput(state, seat, defs, {
@@ -305,6 +317,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       (intent) => {
         if (slot.pending !== token) return;
         slot.pending = null;
+        slot.deadline = null;
         if (intent.seat !== seat) {
           failBot(new Error(`The ${seat} bot answered for ${intent.seat}.`));
           return;
@@ -316,6 +329,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
       (error) => {
         if (slot.pending !== token) return;
         slot.pending = null;
+        slot.deadline = null;
         failBot(error);
       },
     );
@@ -501,6 +515,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
         runner,
         botSeed: attachOptions.botSeed ?? Math.floor(Math.random() * 0x100000000),
         pending: null,
+        deadline: null,
       };
       bots.set(seat, slot);
       askBots();
@@ -509,11 +524,20 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
         bots.delete(seat);
         if (slot.pending !== null) {
           slot.pending = null;
+          slot.deadline = null;
           runner.cancel();
         }
       };
     },
     isBotThinking: () => [...bots.values()].some((slot) => slot.pending !== null),
+    getBotDeadline() {
+      let earliest: number | null = null;
+      for (const slot of bots.values()) {
+        if (slot.pending === null || slot.deadline === null) continue;
+        if (earliest === null || slot.deadline < earliest) earliest = slot.deadline;
+      }
+      return earliest;
+    },
     getBotError: () => botError,
     retryBot() {
       if (state.status.kind === "finished") return;

@@ -80,6 +80,7 @@ import { definitionsMayHavePassiveOp, EFFECT_PROVIDERS } from "./dsl/passives";
 import { hasRestriction } from "./restrictions";
 import type { Reducer } from "./reducers";
 import { activatePayWith } from "./rune-abilities";
+import { canonicalPayment } from "./payment";
 import { payCost, spendContext } from "./runes";
 import {
   chainItemId,
@@ -1160,17 +1161,42 @@ function playWithAnswers(
     // timing is read before the card went on the chain. With an optional
     // additional cost taken, the `decide` that said "yes" already paid the
     // total (`optional-keywords.ts`), so they are not used.
-    prepay: (d) => {
+    prepay: (d, total) => {
       // The item just put on the chain (354) is the last one.
       const pending = d.chain.items.at(-1)!;
       const additional = payAdditionalCosts(d, pending, seat, { defs, rules }, reject);
       const keyword = payOptionalKeywordCosts(d, pending, seat, { defs, rules }, reject);
       const payWith = paidWithKeywords(pending) ? [] : (intent.payWith ?? []);
-      return [
+      const events = [
         ...additional,
         ...keyword,
         ...activatePayWith(d, seat, payWith, timing, { defs, rules, reject }),
       ];
+      // Uma escolha da etapa 2 (um alvo com Deflect, um custo adicional) pode
+      // mudar o total depois que o `payWith` original foi calculado (#602):
+      // completa o que faltar com o pagamento canônico sobre o estado atual.
+      const hasChosen =
+        Object.keys(answers).length > 0 || Object.keys(pending.frame?.targets ?? {}).length > 0;
+      const costChanged =
+        total.energy !== baseCost.energy || total.power.join() !== baseCost.power.join();
+      if (hasChosen && costChanged) {
+        const context = spendContext(d as GameState, {
+          kind: "playCard",
+          cardType: def.type,
+        });
+        const completion = canonicalPayment(
+          d as GameState,
+          seat,
+          total,
+          defs,
+          def.domains,
+          context,
+        );
+        if (completion !== null && completion.length > 0) {
+          events.push(...activatePayWith(d, seat, completion, timing, { defs, rules, reject }));
+        }
+      }
+      return events;
     },
     // 355.1.a: the optional keywords' yes/no, after the Location.
     choose: (d, item, env) => {

@@ -47,9 +47,9 @@
 import {
   applyIntent,
   getMight,
+  InternalEngineError,
   isIllegalIntentError,
   legalIntents,
-  nextInt,
   nextUint32,
   opponentOf,
   SEATS,
@@ -84,6 +84,25 @@ export interface MctsBotOptions {
   readonly rolloutDepth?: number;
   /** Constante de exploração do UCB1, com recompensas em [0, 1]. Padrão: 0.7. */
   readonly exploration?: number;
+  /**
+   * Teto de tempo em ms para a busca inteira da decisão; exige `now`. Quando
+   * definido, a busca para de iniciar iterações (e de dar passos de rollout)
+   * depois do teto, usando o que já visitou. O engine não lê relógio: quem
+   * passa `now` é o host (worker/arena). Sem `timeLimitMs`, a busca é determinista
+   * e para em `iterations`.
+   */
+  readonly timeLimitMs?: number;
+  /** Relógio injetado pelo host, em ms monotônicos; só usado com `timeLimitMs`. */
+  readonly now?: () => number;
+  /**
+   * Conservador (#602): o primeiro intent oferecido (a escolha do heurístico
+   * base) só é trocado por outro candidato com vantagem clara na média
+   * (`overrideMargin`) e pelo menos `minVisits` visitas. Com orçamento curto em
+   * decks reais, evita que ruído de poucas simulações piore a jogada.
+   */
+  readonly conservative?: boolean;
+  readonly overrideMargin?: number;
+  readonly minVisits?: number;
   readonly name?: string;
 }
 
@@ -151,6 +170,9 @@ export function evaluate(
 }
 
 function ucb(child: Node, exploration: number): number {
+  // Um nó criado numa iteração abortada (teto de tempo, erro da determinização)
+  // ainda não tem visitas: continua sendo o primeiro a explorar.
+  if (child.visits === 0) return Number.POSITIVE_INFINITY;
   return child.total / child.visits + exploration * Math.sqrt(Math.log(child.avail) / child.visits);
 }
 
@@ -158,10 +180,21 @@ export function mctsBot(options: MctsBotOptions): Bot {
   if (!Number.isInteger(options.iterations) || options.iterations < 1) {
     throw new Error("mctsBot: iterations must be an integer >= 1");
   }
+  if (options.timeLimitMs !== undefined) {
+    if (!Number.isFinite(options.timeLimitMs) || options.timeLimitMs <= 0) {
+      throw new Error("mctsBot: timeLimitMs must be a finite number > 0");
+    }
+    if (options.now === undefined) throw new Error("mctsBot: timeLimitMs needs a now clock");
+  }
   const { iterations, pool, defs: catalog } = options;
+  const timeLimitMs = options.timeLimitMs;
+  const now = options.now;
   const rollout = options.rolloutBot ?? randomBot;
   const rolloutDepth = options.rolloutDepth ?? DEFAULT_ROLLOUT_DEPTH;
   const exploration = options.exploration ?? DEFAULT_EXPLORATION;
+  const conservative = options.conservative === true;
+  const overrideMargin = options.overrideMargin ?? 0.08;
+  const minVisits = options.minVisits ?? 2;
 
   return {
     name: options.name ?? "mcts",
@@ -189,10 +222,23 @@ export function mctsBot(options: MctsBotOptions): Bot {
       const root = makeNode();
       const deadRoot = new Set<string>();
       let rng = input.rng;
+      const started = timeLimitMs === undefined ? 0 : now!();
+      const expired = () =>
+        timeLimitMs !== undefined && now !== undefined && now() - started >= timeLimitMs;
       for (let i = 0; i < iterations; i++) {
+        // Sempre roda a primeira iteração; as seguintes param no teto de tempo.
+        if (i > 0 && expired()) break;
         const drawn = nextUint32(rng);
         rng = drawn.rng;
-        iterate(input, root, deadRoot, drawn.value);
+        try {
+          iterate(input, root, deadRoot, drawn.value, expired);
+        } catch (error) {
+          // Limites da determinização (ex.: habilidade oculta sem definição
+          // no estado sorteado): descarta a iteração em vez de quebrar a
+          // jogada real; o Nível conservador cai na escolha do heurístico.
+          if (error instanceof DeterminizeError || error instanceof InternalEngineError) continue;
+          throw error;
+        }
       }
 
       let best: IntentInput | undefined;
@@ -200,7 +246,7 @@ export function mctsBot(options: MctsBotOptions): Bot {
       let bestMean = -1;
       for (const [key, intent] of rootKeys) {
         const child = root.children.get(key);
-        if (!child) continue;
+        if (!child || child.visits === 0) continue;
         const mean = child.total / child.visits;
         if (child.visits > bestVisits || (child.visits === bestVisits && mean > bestMean)) {
           best = intent;
@@ -208,12 +254,41 @@ export function mctsBot(options: MctsBotOptions): Bot {
           bestMean = mean;
         }
       }
+      if (conservative) {
+        const prior = options[0]!;
+        const priorChild = root.children.get(intentKey(prior));
+        if (!best || priorChild === undefined || priorChild.visits === 0) return prior;
+        const priorMean = priorChild.total / priorChild.visits;
+        // Só troca a escolha do heurístico com vantagem clara e amostra mínima.
+        let challenger: { intent: IntentInput; visits: number; mean: number } | undefined;
+        for (const [key, intent] of rootKeys) {
+          if (key === intentKey(prior)) continue;
+          const child = root.children.get(key);
+          if (!child || child.visits < minVisits) continue;
+          const mean = child.total / child.visits;
+          if (mean < priorMean + overrideMargin) continue;
+          if (
+            challenger === undefined ||
+            child.visits > challenger.visits ||
+            (child.visits === challenger.visits && mean > challenger.mean)
+          ) {
+            challenger = { intent, visits: child.visits, mean };
+          }
+        }
+        return challenger?.intent ?? prior;
+      }
       return best ?? heuristicBot.choose(input);
     },
   };
 
   /** Uma iteração: determinização, descida, expansão, rollout, retropropagação. */
-  function iterate(input: BotInput, root: Node, deadRoot: Set<string>, seed: number): void {
+  function iterate(
+    input: BotInput,
+    root: Node,
+    deadRoot: Set<string>,
+    seed: number,
+    expired: () => boolean,
+  ): void {
     const { seat } = input;
     const simRules = input.rules;
     let state: GameState;
@@ -224,7 +299,6 @@ export function mctsBot(options: MctsBotOptions): Bot {
       throw error;
     }
     const rolloutSeed = nextUint32(seedFrom(seed, 2)).value;
-    let pickRng = seedFrom(seed, 3);
 
     const path: Node[] = [root];
     let node = root;
@@ -247,6 +321,7 @@ export function mctsBot(options: MctsBotOptions): Bot {
     };
 
     while (state.status.kind !== "finished" && steps < MAX_SIM_STEPS) {
+      if (steps > 0 && expired()) break;
       if (steps > 0 && horizon <= 0) break;
       if (steps > 0) horizon--;
       // Na raiz o assento e os intents já vêm do host: poupa um `legalIntents` por iteração.
@@ -275,9 +350,9 @@ export function mctsBot(options: MctsBotOptions): Bot {
         const untried = [...available].filter(([key]) => !node.children.has(key));
         let key: string;
         if (untried.length > 0) {
-          const draw = nextInt(pickRng, untried.length);
-          pickRng = draw.rng;
-          key = untried[draw.value]![0];
+          // Ordem determinista (a do host): com orçamento curto, o melhor
+          // candidato do heurístico (o primeiro) é sempre avaliado primeiro.
+          key = untried[0]![0];
         } else {
           let top = Number.NEGATIVE_INFINITY;
           key = "";

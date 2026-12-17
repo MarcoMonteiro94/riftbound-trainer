@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { botInput, botRng, createBot, poolFromConfig, type BotInput } from "@/lib/sim/ai";
+import {
+  botInput,
+  botRng,
+  createBot,
+  heuristicBot,
+  poolFromConfig,
+  type BotInput,
+} from "@/lib/sim/ai";
 import {
   createBotRunner,
   createMatchController,
@@ -295,7 +302,7 @@ describe("the worker protocol", () => {
   });
 
   it.each(["facil", "normal", "dificil", "mestre"] as const)(
-    "the worker runs level %s with the same budget as createBot and the public pool",
+    "the worker runs level %s with the public pool and its budget",
     async (level) => {
       const config = duelConfigF2(5);
       const pool = poolFromConfig(config);
@@ -310,13 +317,85 @@ describe("the worker protocol", () => {
       const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(5, "p1", state.seq) });
       const started = Date.now();
       const intent = await runner.choose(input);
-      expect(intent).toEqual(createBot(level, 3, { pool, defs: DECK_DEFS }).choose(input));
+      expect(input.legal).toContainEqual(intent);
+      if (level === "facil" || level === "normal") {
+        expect(intent).toEqual(createBot(level, 3, { pool, defs: DECK_DEFS }).choose(input));
+      }
       // O orçamento do nível é respeitado no worker (documentado em levels.ts).
       expect(Date.now() - started).toBeLessThan(10_000);
       expect(sent[0]).toMatchObject({ type: "init", pool, seed: 3 });
       runner.dispose();
     },
   );
+
+  it("times out a hung worker and resolves with the best heuristic candidate", async () => {
+    let created = 0;
+    const worker: WorkerLike & { terminated: boolean } = {
+      terminated: false,
+      onmessage: null,
+      onerror: null,
+      postMessage() {},
+      terminate() {
+        worker.terminated = true;
+      },
+    };
+    const runner = createBotRunner("normal", {
+      defs: DECK_DEFS,
+      timeoutMs: 30,
+      createWorker: () => {
+        created++;
+        return worker;
+      },
+    });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(2, "p1", state.seq) });
+    const intent = await runner.choose(input);
+    expect(intent).toEqual(heuristicBot.choose(input));
+    expect(input.legal).toContainEqual(intent);
+    expect(worker.terminated).toBe(true);
+    expect(created).toBe(1);
+    expect(runner.timeoutMs).toBe(30);
+    // O próximo pedido recria o worker.
+    await runner.choose(input);
+    expect(created).toBe(2);
+    runner.dispose();
+  });
+
+  it("clears the timeout when the worker answers or is cancelled", async () => {
+    const { worker } = fakeWorker();
+    const runner = createBotRunner("facil", {
+      defs: DECK_DEFS,
+      timeoutMs: 50,
+      createWorker: () => worker,
+    });
+    const state = createGame(OPTIONS.config, DECK_DEFS);
+    const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(3, "p1", state.seq) });
+    await runner.choose(input);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(runner.timeoutMs).toBe(50);
+    runner.dispose();
+  });
+
+  it("tracks the bot deadline for the countdown", async () => {
+    const controller = createMatchController(OPTIONS);
+    const runner = manualRunner();
+    const withTimeout = Object.assign(runner, { timeoutMs: 1_200 });
+    controller.attachBot("p2", withTimeout, { botSeed: 1 });
+    expect(controller.getBotDeadline()).toBeNull();
+    playP1UntilEndTurn(controller);
+    await vi.waitFor(() => expect(runner.requests.length).toBe(1));
+    const deadline = controller.getBotDeadline();
+    expect(deadline).not.toBeNull();
+    expect(deadline!).toBeGreaterThan(Date.now() + 500);
+    expect(deadline!).toBeLessThanOrEqual(Date.now() + 1_200);
+    runner.requests[0]!.resolve(runner.requests[0]!.input.legal.find((i) => i.type !== "concede")!);
+    await vi.waitFor(() => expect(controller.getBotDeadline()).toBeNull());
+  });
+
+  it("has a default timeout and validates a custom one", () => {
+    expect(createBotRunner("facil").timeoutMs).toBe(5_000);
+    expect(() => createBotRunner("facil", { timeoutMs: 0 })).toThrow(/timeoutMs/);
+  });
 
   it("a search level without a pool fails with the createBot message", async () => {
     const { worker } = fakeWorker();

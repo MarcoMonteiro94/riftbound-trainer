@@ -26,6 +26,42 @@ const tick = () =>
     await new Promise((resolve) => setTimeout(resolve, 10));
   });
 
+describe("BotStatus countdown (#602)", () => {
+  it("shows a countdown while the bot is thinking and clears it when the move arrives", async () => {
+    const controller = createScenarioController("opponent-turn");
+    const endTurn = controller
+      .legalIntents("p2")
+      .find((intent): intent is IntentInput => intent.type === "endTurn");
+    expect(endTurn).toBeDefined();
+    let resolveMove: ((intent: IntentInput) => void) | undefined;
+    const detach = controller.attachBot("p2", {
+      choose: () =>
+        new Promise<IntentInput>((resolve) => {
+          resolveMove = resolve;
+        }),
+      cancel: () => {},
+      timeoutMs: 5_000,
+    });
+    act(() =>
+      root.render(
+        <MatchProvider controller={controller}>
+          <BotStatus viewer="p1" bot="p2" />
+        </MatchProvider>,
+      ),
+    );
+    await tick();
+    const countdown = container.querySelector('[data-testid="bot-countdown"]');
+    expect(countdown?.textContent).toMatch(/^ ?[1-5]s$/);
+    expect(container.textContent).toContain("Bot is thinking…");
+    expect(controller.getBotDeadline()).not.toBeNull();
+    resolveMove!(endTurn!);
+    await tick();
+    expect(container.querySelector('[data-testid="bot-countdown"]')).toBeNull();
+    expect(controller.getBotDeadline()).toBeNull();
+    detach();
+  });
+});
+
 describe("BotStatus error retry (#276)", () => {
   it("shows Retry bot turn on a worker failure and retries the bot's move", async () => {
     const controller = createScenarioController("opponent-turn");

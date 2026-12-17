@@ -1,23 +1,33 @@
 /**
- * Níveis de dificuldade (#130): `createBot(level, seed, options)` monta o bot de cada
- * nível sobre os que já existem.
+ * Níveis de dificuldade (#130, calibrados em decks reais na #602):
+ * `createBot(level, seed, options)` monta o bot de cada nível.
  *
  * | nível     | bot                                                         |
  * | --------- | ----------------------------------------------------------- |
- * | `facil`   | heurístico com pesos piores e ruído nas notas               |
- * | `normal`  | heurístico (`heuristicBot`, pesos padrão, sem ruído)        |
- * | `dificil` | MCTS com orçamento baixo (`LEVEL_BUDGETS.dificil`)          |
- * | `mestre`  | MCTS com orçamento alto (`LEVEL_BUDGETS.mestre`)            |
+ * | `facil`   | heurístico com pesos ruins e ruído alto (`EASY_*`)           |
+ * | `normal`  | heurístico com ruído moderado (`LEVEL_NOISE.normal`)        |
+ * | `dificil` | heurístico com ruído + MCTS no teto de 0,8 s                |
+ * | `mestre`  | heurístico sem ruído + MCTS no teto de 1,5 s                |
+ *
+ * ## Calibração (#602)
+ *
+ * O orçamento antigo foi medido só nos decks sintéticos: em decks reais o
+ * MCTS ficava lento (> 100 s em algumas partidas) e ainda perdia para o
+ * heurístico com poucas iterações. Os níveis agora são calibrados no catálogo
+ * (`pnpm ai:arena --deck-pool=catalog`, ≥ 40 partidas alternando assentos):
+ * o ruído do heurístico separa `facil` < `normal` < `dificil` < `mestre`
+ * (≥ 60% de vitória para cada nível sobre o anterior) e a busca de `dificil`/
+ * `mestre` roda num teto de tempo com fallback conservador: o primeiro
+ * candidato do heurístico (o preferido) só é trocado quando outro candidato
+ * tem média claramente melhor com amostra mínima. Assim o p95 por jogada fica
+ * ≤ 1,5 s em `dificil` e ≤ 3 s em `mestre` em decks reais, sem piorar a força.
  *
  * ## Orçamento
  *
- * `facil`/`normal` não buscam (< 1 ms por jogada na arena). `dificil` usa 8
- * iterações com profundidade 8 (~0,64 s por jogada) e `mestre` 16 iterações
- * com profundidade 12 (~1,36 s por jogada), medidos na arena com os decks
- * sintéticos e seeds fixas (detalhes e taxa de vitória no PR da #130). O
- * orçamento é em iterações (o engine não lê o relógio), com o caminho rápido
- * de `legalIntents`/`applyIntent` (#126) dentro das simulações; o `dificil`
- * fica abaixo de 1 s por jogada.
+ * `facil`/`normal` não buscam (< 1 ms por jogada). `dificil`/`mestre` usam o
+ * caminho rápido de `legalIntents`/`applyIntent` (#126) e param em
+ * `iterations` ou em `LEVEL_TIME_BUDGETS` (o relógio é injetado pelo host via
+ * `now`; sem `now`, a busca é determinista e para em `iterations`).
  *
  * ## Seed
  *
@@ -42,13 +52,29 @@ export function isBotLevel(value: unknown): value is BotLevel {
   return typeof value === "string" && (BOT_LEVELS as readonly string[]).includes(value);
 }
 
-/** Iterações de MCTS por decisão dos níveis que buscam. */
-export const LEVEL_BUDGETS = Object.freeze({ dificil: 8, mestre: 16 }) satisfies Partial<
+/** Teto de iterações de MCTS por decisão dos níveis que buscam. */
+export const LEVEL_BUDGETS = Object.freeze({ dificil: 4, mestre: 8 }) satisfies Partial<
   Record<BotLevel, number>
 >;
 
 /** Horizonte (intents simulados por iteração) de cada nível que busca. */
-export const LEVEL_ROLLOUT_DEPTH = Object.freeze({ dificil: 8, mestre: 12 });
+export const LEVEL_ROLLOUT_DEPTH = Object.freeze({ dificil: 1, mestre: 2 });
+
+/**
+ * Ruído (amplitude na nota do heurístico) de cada nível; `facil` também usa
+ * `EASY_WEIGHTS`/`EASY_NOISE`. Calibrado em decks reais na arena: cada nível
+ * vence o anterior em ≥ 60% de 40 partidas (`--deck-pool=catalog --alternate`).
+ */
+export const LEVEL_NOISE = Object.freeze({ facil: 20, normal: 8, dificil: 4, mestre: 0 });
+
+/**
+ * Teto de tempo (ms) por decisão dos níveis que buscam, aplicado pelo host
+ * (worker/arena): a busca para no teto e usa o que visitou. Os valores deixam
+ * folga para o p95 de 1,5 s (`dificil`) e 3 s (`mestre`) com decks reais.
+ */
+export const LEVEL_TIME_BUDGETS = Object.freeze({ dificil: 800, mestre: 1500 }) satisfies Partial<
+  Record<BotLevel, number>
+>;
 
 /** O "fácil": o heurístico com pesos piores e ruído na nota de cada intent. */
 export const EASY_WEIGHTS = Object.freeze({
@@ -59,18 +85,20 @@ export const EASY_WEIGHTS = Object.freeze({
   damageTrade: 0.3,
   reaction: 0.5,
 }) satisfies typeof DEFAULT_HEURISTIC_WEIGHTS;
-export const EASY_NOISE = 4;
+export const EASY_NOISE = 20;
 
-/** Concentra o orçamento curto em quatro candidatos, incluindo o favorito do v1. */
-function searchCandidates(input: BotInput): readonly IntentInput[] {
-  if (input.view.pendingDecision) return input.legal;
-  let remaining = input.legal.filter((intent) => intent.type !== "concede");
-  if (remaining.length <= 4) return input.legal;
-  const candidates: IntentInput[] = [];
-  while (candidates.length < 4) {
-    const next = heuristicBot.choose({ ...input, legal: remaining });
+/** Concentra o orçamento curto em quatro candidatos, sempre com o favorito do heurístico base primeiro. */
+function searchCandidates(input: BotInput, bot: Bot): readonly IntentInput[] {
+  const remaining = input.legal.filter((intent) => intent.type !== "concede");
+  if (remaining.length === 0) return input.legal;
+  const first = bot.choose(input);
+  if (remaining.length === 1) return [first];
+  const candidates: IntentInput[] = [first];
+  let rest = remaining.filter((intent) => intent !== first);
+  while (candidates.length < 4 && rest.length > 0) {
+    const next = bot.choose({ ...input, legal: rest });
     candidates.push(next);
-    remaining = remaining.filter((intent) => intent !== next);
+    rest = rest.filter((intent) => intent !== next);
   }
   return candidates;
 }
@@ -86,41 +114,56 @@ export interface CreateBotOptions {
   readonly pool?: DeterminizePool;
   /** Definições de toda carta do `pool`. Obrigatório em `dificil` e `mestre`. */
   readonly defs?: CardDefinitionMap;
+  /** Teto de tempo por decisão (ms); o host passa junto com `now`. */
+  readonly timeLimitMs?: number;
+  /** Relógio monotônico injetado pelo host (worker/arena); ver `mctsBot`. */
+  readonly now?: () => number;
 }
 
 function inner(level: BotLevel, options: CreateBotOptions): Bot {
-  switch (level) {
-    case "facil":
-      return createHeuristicBot(EASY_WEIGHTS, { noise: EASY_NOISE, name: "facil" });
-    case "normal":
-      return heuristicBot;
-    case "dificil":
-    case "mestre": {
-      const { pool, defs } = options;
-      if (!pool || !defs) {
-        throw new Error(`createBot: level "${level}" needs a card pool and the card definitions`);
-      }
-      const search = mctsBot({
-        iterations: LEVEL_BUDGETS[level],
-        rolloutDepth: LEVEL_ROLLOUT_DEPTH[level],
-        pool,
-        defs,
-        name: level,
-        rolloutBot: heuristicBot,
-      });
-      return {
-        name: level,
-        choose(input) {
-          // Um horizonte curto não chega ao resultado de trocar a mão inicial.
-          // A heurística avalia essa escolha diretamente pelo custo das cartas.
-          if (input.legal.some((intent) => SETUP_INTENTS.has(intent.type))) {
-            return heuristicBot.choose(input);
-          }
-          return search.choose({ ...input, legal: searchCandidates(input) });
-        },
-      };
-    }
+  const noise = LEVEL_NOISE[level];
+  const base =
+    level === "facil"
+      ? createHeuristicBot(EASY_WEIGHTS, { noise: EASY_NOISE, name: level })
+      : noise > 0
+        ? createHeuristicBot(DEFAULT_HEURISTIC_WEIGHTS, { noise, name: level })
+        : heuristicBot;
+  if (level === "facil" || level === "normal") return base;
+  const { pool, defs } = options;
+  if (!pool || !defs) {
+    throw new Error(`createBot: level "${level}" needs a card pool and the card definitions`);
   }
+  const timeLimitMs =
+    options.timeLimitMs ?? (options.now === undefined ? undefined : LEVEL_TIME_BUDGETS[level]);
+  const search = mctsBot({
+    iterations: LEVEL_BUDGETS[level],
+    rolloutDepth: LEVEL_ROLLOUT_DEPTH[level],
+    pool,
+    defs,
+    name: level,
+    rolloutBot: heuristicBot,
+    conservative: true,
+    overrideMargin: 0.15,
+    minVisits: 3,
+    ...(timeLimitMs === undefined ? {} : { timeLimitMs }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  return {
+    name: level,
+    choose(input) {
+      // Um horizonte curto não chega ao resultado de trocar a mão inicial.
+      // A heurística avalia essa escolha diretamente pelo custo das cartas.
+      if (
+        input.legal.some((intent) => SETUP_INTENTS.has(intent.type)) ||
+        input.view.pendingDecision !== null
+      ) {
+        return base.choose(input);
+      }
+      // Os candidatos saem do próprio heurístico do nível: o primeiro é a
+      // escolha dele, e o MCTS conservador só troca com vantagem clara.
+      return search.choose({ ...input, legal: searchCandidates(input, base) });
+    },
+  };
 }
 
 /** Passos de setup (battlefield, ordem, mulligan): a heurística decide direto. */

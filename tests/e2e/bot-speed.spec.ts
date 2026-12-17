@@ -89,6 +89,51 @@ test("with Skip animation on, End Turn returns to the human's turn in under 2 s"
   expect(Date.now() - started).toBeLessThan(2_000);
 });
 
+test("a slow worker shows a countdown and falls back to the heuristic move", async ({ page }) => {
+  // Swallow the first choose message: the worker never answers, so the runner's
+  // time cap must fire, show the countdown and play the heuristic candidate.
+  await page.addInitScript(() => {
+    const RealWorker = window.Worker;
+    let swallowed = false;
+    class SlowFirstWorker {
+      private inner: Worker;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: { message?: string }) => void) | null = null;
+      constructor(url: string | URL, options?: WorkerOptions) {
+        this.inner = new RealWorker(url, options);
+        this.inner.onmessage = (event) => this.onmessage?.(event);
+        this.inner.onerror = (event) => this.onerror?.({ message: (event as ErrorEvent).message });
+      }
+      postMessage(message: unknown) {
+        if (
+          !swallowed &&
+          typeof message === "object" &&
+          message !== null &&
+          (message as { type?: string }).type === "choose"
+        ) {
+          swallowed = true;
+          return;
+        }
+        this.inner.postMessage(message);
+      }
+      terminate() {
+        this.inner.terminate();
+      }
+    }
+    window.Worker = SlowFirstWorker as unknown as typeof Worker;
+  });
+  await page.goto("/practice?scenario=opponent-turn&vs=bot&level=facil");
+  await expect(table(page)).toBeVisible();
+  const countdown = page.getByTestId("bot-countdown");
+  await expect(countdown).toBeVisible({ timeout: 3_000 });
+  await expect(countdown).toContainText(/\d+s/);
+  const initial = await countdown.textContent();
+  await page.waitForTimeout(1_200);
+  await expect(countdown).not.toHaveText(initial ?? "");
+  await expect(botStatus(page)).toHaveAttribute("data-thinking", "false", { timeout: 12_000 });
+  await expect(header(page).getByText(/Your turn · Main/)).toBeVisible({ timeout: 12_000 });
+});
+
 test("a bot failure shows Retry bot turn and Retry resumes the match", async ({ page }) => {
   // Fail the first bot Worker's choice, then delegate to the real worker.
   await page.addInitScript(() => {

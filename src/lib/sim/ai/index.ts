@@ -13,6 +13,8 @@ export {
   isBotLevel,
   LEVEL_BUDGETS,
   LEVEL_ROLLOUT_DEPTH,
+  LEVEL_NOISE,
+  LEVEL_TIME_BUDGETS,
   type BotLevel,
   type CreateBotOptions,
 } from "./levels";
