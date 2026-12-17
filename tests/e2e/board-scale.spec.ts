@@ -100,7 +100,8 @@ test("#597: desktop board sizes match the reference and scale with the screen", 
 
     // Board cards use the card width; the battlefield card is about 1.6 cards wide.
     expect(near(m.legend!.width, m.card, 0.05), `${label}: legend width`).toBe(true);
-    expect(near(m.handCard!.width, m.card, 0.08), `${label}: hand card width`).toBe(true);
+    // #699: hand cards are 10% larger than the placed ones.
+    expect(near(m.handCard!.width, m.card * 1.1, 0.08), `${label}: hand card width`).toBe(true);
     expect(near(m.bfArt!.width, m.card * 1.6, 0.06), `${label}: bf card width`).toBe(true);
 
     // The side panel is native: 248px on every desktop.
@@ -110,10 +111,10 @@ test("#597: desktop board sizes match the reference and scale with the screen", 
     expect(m.endTurn, `${label}: End Turn`).not.toBeNull();
     expect(m.endTurn!.width / m.endTurn!.height).toBeGreaterThan(2);
 
-    // The hand bleeds about 20% past the bottom edge.
-    const bleed = m.handCard!.y + m.handCard!.height - m.viewport.h;
-    expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeGreaterThanOrEqual(0.12);
-    expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeLessThanOrEqual(0.24);
+    // #699: the whole hand is on screen, no bleed past the bottom edge.
+    expect(m.handCard!.y + m.handCard!.height, `${label}: hand on screen`).toBeLessThanOrEqual(
+      m.viewport.h,
+    );
 
     // Both bands touch the battlefields: no dead strip between them (in board px).
     const top = m.battlefields[0]!;

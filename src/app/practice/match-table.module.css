@@ -2611,15 +2611,29 @@ a.boardRailButton {
    is laid out at its 1440x900 size (#642), so this holds on every desktop. #669:
    the fan doesn't drop its edge cards here (they showed only 75%, the name at the
    edge): every card shows the same ~84%. The selected card keeps its drop, so its
-   play action sits where it did. */
+   play action sits where it did. #699: the hand no longer bleeds: the whole card
+   (name and text included) sits inside the board, in the slack the bands left
+   between the Base row and the bottom edge, and that slack also pays for hand
+   cards 10% larger than the placed ones. The board is a canvas (#642), so this
+   holds at 1440x900, 1920x1080 and every other desktop. */
 @media (min-width: 900px) and (min-height: 501px) {
   .table [data-area="you"] [data-area="hand"] {
     --fan-drop-scale: 0;
-    margin-bottom: calc(var(--hand-card-height) * -0.26);
+    --hand-card-width: calc(var(--card-width) * 1.1);
+    --hand-card-height: calc(var(--card-width) * 1.1 * 1.393);
+    margin-bottom: 0;
   }
 
   .table [data-area="you"] [data-area="hand"] li:has([aria-pressed="true"]) {
     --fan-drop-scale: 1;
+  }
+
+  /* #699: with a "Playable from Trash/Banishment" strip under the Base the band
+     has no slack left, so the hand keeps the placed size and the #597 bleed. */
+  .table [data-area="you"]:has([data-area="play-from-zone"]) [data-area="hand"] {
+    --hand-card-width: var(--card-width);
+    --hand-card-height: calc(var(--card-width) * 1.393);
+    margin-bottom: calc(var(--hand-card-height) * -0.26);
   }
 }
 
