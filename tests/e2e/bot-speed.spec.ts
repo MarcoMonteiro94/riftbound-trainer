@@ -72,7 +72,7 @@ test("Skip animation persists across reload and rematch", async ({ page }) => {
   await expect(table(page)).toBeVisible();
   await expect(speedToggle(page)).toBeChecked();
   await openSetup(page);
-  await page.getByRole("button", { name: "Restart (same seed)" }).click();
+  await page.getByRole("button", { name: "Replay same shuffle" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(table(page)).toBeVisible();
   await expect(speedToggle(page)).toBeChecked();

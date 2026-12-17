@@ -83,7 +83,7 @@ test("restarting with the same seed brings back the same opening hand", async ({
     "data-mulligan-seat",
     seat!,
   );
-  await controls(page).getByRole("button", { name: "Restart (same seed)" }).click();
+  await controls(page).getByRole("button", { name: "Replay same shuffle" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page.locator("section[data-mulligan-seat]")).toHaveAttribute(
     "data-mulligan-seat",
@@ -93,7 +93,7 @@ test("restarting with the same seed brings back the same opening hand", async ({
   await expect(page).toHaveURL(/\/practice\?seed=5&vs=hotseat$/);
 });
 
-test("New seed starts another match and the link can be copied", async ({ page, context }) => {
+test("New game starts another match and the link can be copied", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/practice?seed=5&vs=hotseat");
   await openSetup(page);
@@ -104,7 +104,7 @@ test("New seed starts another match and the link can be copied", async ({ page, 
   ).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/\/practice\?seed=5&vs=hotseat$/);
-  await controls(page).getByRole("button", { name: "New seed" }).click();
+  await controls(page).getByRole("button", { name: "New game" }).click();
   await page.getByRole("button", { name: "Abandon match" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&vs=hotseat$/);
   await expect(page).not.toHaveURL(/\/practice\?seed=5&vs=hotseat$/);

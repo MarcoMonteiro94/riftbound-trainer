@@ -119,17 +119,17 @@ describe("PracticeSession abandonment guards", () => {
     expect(spies.onVsChange).toHaveBeenCalledWith("bot");
   });
 
-  it("asks before Restart and New seed; cancel leaves seq and hand intact", () => {
+  it("asks before Replay same shuffle and New game; cancel leaves seq and hand intact", () => {
     const spies = renderSession();
     click(button("Keep hand")!);
     const before = seq();
 
-    click(button("Restart (same seed)")!);
+    click(button("Replay same shuffle")!);
     expect(confirmBox()?.textContent).toContain("Abandon current match?");
     click(button("Keep playing")!);
     expect(seq()).toBe(before);
 
-    click(button("Restart (same seed)")!);
+    click(button("Replay same shuffle")!);
     click(button("Abandon match")!);
     expect(seq()).toBe("0");
     expect(container.querySelector('[aria-label="Opening hand"]')).not.toBeNull();
@@ -137,14 +137,14 @@ describe("PracticeSession abandonment guards", () => {
     click(button("Keep hand")!);
     const mid = seq();
     openSetup();
-    click(button("New seed")!);
+    click(button("New game")!);
     expect(confirmBox()).not.toBeNull();
     expect(spies.onNewGame).not.toHaveBeenCalled();
     click(button("Keep playing")!);
     expect(seq()).toBe(mid);
     expect(spies.onNewGame).not.toHaveBeenCalled();
 
-    click(button("New seed")!);
+    click(button("New game")!);
     click(button("Abandon match")!);
     expect(spies.onNewGame).toHaveBeenCalledOnce();
   });
