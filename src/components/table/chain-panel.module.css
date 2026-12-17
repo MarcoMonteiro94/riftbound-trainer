@@ -287,7 +287,8 @@
 
 .action {
   width: 100%;
-  min-height: 54px;
+  /* #597: the board's action column scales it on big desktops. */
+  min-height: var(--end-turn-h, 54px);
   border: 1px solid color-mix(in srgb, var(--color-success) 70%, var(--color-border-hover));
   border-radius: 4px;
   background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-deep));
@@ -334,7 +335,8 @@
   border-radius: 3px;
   background: color-mix(in srgb, var(--color-bg-deep) 88%, transparent);
   color: var(--color-text);
-  font-size: 12px;
+  /* #597: the board scales the font on big desktops. */
+  font-size: var(--end-turn-font, 12px);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   backdrop-filter: blur(6px);

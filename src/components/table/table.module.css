@@ -2991,3 +2991,30 @@
     border-color: var(--color-primary);
   }
 }
+
+/* ---------- #597: big desktops scale the whole board ----------
+   Up to 1440x900 the reference sizes above hold (spec §3.1/§3.2). Past 900px
+   tall the single --card-width grows with the viewport height (82.75px at 900px
+   → 9.194dvh), capped by the width (5.8vw keeps two battlefields, both tracks
+   and the side panel in the row), and every board size derives from it with
+   the 1440x900 ratios: battlefields 451x291, tracks 128px with 43px nodes,
+   the 128x72 plates and the 127px action column. */
+@media (min-width: 1101px) and (min-height: 901px) {
+  .table {
+    --card-width: max(82.75px, min(9.194dvh, 5.8vw));
+    --bf-w: calc(var(--card-width) * 5.45);
+    --bf-h: calc(var(--card-width) * 3.5166);
+    --track-w: calc(var(--card-width) * 1.547);
+    --plate-w: var(--track-w);
+  }
+
+  .scoreTrack {
+    --track-node: calc(var(--card-width) * 0.52);
+  }
+
+  .turnActions {
+    width: calc(var(--card-width) * 1.535);
+    --end-turn-h: calc(var(--card-width) * 0.6526);
+    --end-turn-font: calc(var(--card-width) * 0.145);
+  }
+}
