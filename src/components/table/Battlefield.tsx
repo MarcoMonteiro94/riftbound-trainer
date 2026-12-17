@@ -160,10 +160,6 @@ export function Battlefield({
   );
 }
 
-/**
- * #506: a side's total Might, in a notch of the battlefield edge on its
- * owner's side (bottom for you, top for the opponent). None without units.
- */
 /** Gear at a battlefield attached to no unit there: small cards at the end of its side's row. */
 function LooseGear({ cards, label }: { cards: readonly CardView[]; label: string }) {
   if (cards.length === 0) return null;
@@ -174,6 +170,10 @@ function LooseGear({ cards, label }: { cards: readonly CardView[]; label: string
   );
 }
 
+/**
+ * #506: a side's total Might, in a notch of the battlefield edge on its
+ * owner's side (bottom for you, top for the opponent). None without units.
+ */
 function MightBadge({
   side,
   might,
