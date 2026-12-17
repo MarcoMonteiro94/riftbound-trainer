@@ -2,8 +2,8 @@
 
 /**
  * Uma sessão de prática: guarda o controller da partida e o troca na revanche
- * (mesmo setup, logo mesma seed e mesmas mãos iniciais). "Play again" fica com
- * quem monta a sessão, que escolhe uma seed nova.
+ * (cenário: mesmo setup). Rematch e "Play again" de uma partida com seed ficam
+ * com quem monta a sessão, que escolhe uma seed nova (#677).
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -90,7 +90,7 @@ export function PracticeSession({
     vs === "bot"
       ? { p1: { name: "You" }, p2: { name: `Bot · ${botLevelLabel(level)}` } }
       : { p1: { name: "Player 1" }, p2: { name: "Player 2" } };
-  const rematch = () =>
+  const restart = () =>
     setMatch(({ round }) => ({
       round: round + 1,
       controller: createPracticeController(setup, savedDecks),
@@ -113,7 +113,9 @@ export function PracticeSession({
           onVsChange={onVsChange}
           botLevel={vs === "bot" ? level : undefined}
           onLevelChange={onLevelChange}
-          onRematch={rematch}
+          // A seeded Rematch draws a new seed (#677): the link changes, so a reload resumes it.
+          onRematch={setup.kind === "seed" ? onNewGame : restart}
+          onRestart={restart}
           onNewGame={onNewGame}
           seeded={
             setup.kind === "seed"

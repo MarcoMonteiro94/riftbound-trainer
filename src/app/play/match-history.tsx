@@ -19,7 +19,7 @@ import {
   type ActiveMatch,
   type MatchResult,
 } from "@/lib/sim/client/match-store";
-import { botLevelLabel } from "@/app/practice/practice-params";
+import { botLevelLabel, rematchHref } from "@/app/practice/practice-params";
 import { isBotLevel } from "@/lib/sim/ai";
 import styles from "./match-history.module.css";
 
@@ -131,7 +131,7 @@ export function MatchHistory() {
                   </span>
                 </span>
                 <span className={styles.rowActions}>
-                  <Link href={result.href} className={styles.outline}>
+                  <Link href={rematchHref(result.href)} className={styles.outline}>
                     <RotateCcw aria-hidden="true" size={14} />
                     Rematch
                   </Link>

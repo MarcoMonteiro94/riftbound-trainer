@@ -41,7 +41,7 @@ export interface MatchLifecycleProps {
   readonly seat?: Seat;
   /** O assento que o bot joga (#132), ou nada no hot-seat: a mão dele nunca aparece. */
   readonly botSeat?: Seat;
-  /** Same seed, same opening hands. */
+  /** A new match: a fresh seed when the match is seeded (#677). */
   readonly onRematch?: () => void;
   /** A fresh seed. */
   readonly onNewGame?: () => void;

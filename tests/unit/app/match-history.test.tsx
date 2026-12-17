@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MatchHistory } from "@/app/play/match-history";
+import { rematchHref } from "@/app/practice/practice-params";
 import {
   readMatchResults,
   recordMatchResult,
@@ -70,6 +71,14 @@ describe("MatchHistory (hub)", () => {
     expect(container.textContent).toContain("Turn 4");
   });
 
+  it("#677: Rematch drops the seed, and `new=1` stands in when nothing else is left", () => {
+    expect(rematchHref("/practice?seed=3&p2=garen&level=dificil")).toBe(
+      "/practice?p2=garen&level=dificil",
+    );
+    expect(rematchHref("/practice?seed=3")).toBe("/practice?new=1");
+    expect(rematchHref("/practice?scenario=x")).toBe("/practice?scenario=x");
+  });
+
   it("lists the last 5 results with Rematch, deletes one and clears all", () => {
     for (let i = 1; i <= 7; i++) recordMatchResult(result(`r${i}`, i % 2 ? "p1" : "p2"));
     act(() => root.render(<MatchHistory />));
@@ -81,7 +90,7 @@ describe("MatchHistory (hub)", () => {
     expect(rows()[1]!.textContent).toContain("Lost"); // r6
     const rematch = rows()[0]!.querySelector<HTMLAnchorElement>("a")!;
     expect(rematch.textContent).toContain("Rematch");
-    expect(rematch.getAttribute("href")).toBe("/practice?seed=3&level=dificil&r=r7");
+    expect(rematch.getAttribute("href")).toBe("/practice?level=dificil&r=r7");
 
     act(() => rows()[0]!.querySelector<HTMLButtonElement>("button")!.click());
     expect(readMatchResults().map((r) => r.id)).not.toContain("r7");
