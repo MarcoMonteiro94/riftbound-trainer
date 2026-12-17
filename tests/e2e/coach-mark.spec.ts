@@ -93,11 +93,20 @@ test("a tip never covers a control and the board never scrolls, in every viewpor
       // Let the coach mark settle after the board's own layout passes.
       await expect(coach(page)).not.toHaveAttribute("data-state", "measuring");
       await page.waitForTimeout(150);
-      const result = await audit(page);
       const where = `${scenario} at ${viewport.width}x${viewport.height}`;
-      expect(result.covered, `controls under the tip, ${where}`).toEqual([]);
-      expect(result.overlaps, `zones under the tip, ${where}`).toEqual([]);
-      expect(result.scrolls, `the page scrolls, ${where}`).toBe(false);
+      // The tip re-places while the hand eases in, so check the settled board.
+      await expect
+        .poll(
+          async () => {
+            const result = await audit(page);
+            return { covered: result.covered, overlaps: result.overlaps, scrolls: result.scrolls };
+          },
+          {
+            message: `controls or zones under the tip, or the page scrolls, ${where}`,
+            timeout: 3_000,
+          },
+        )
+        .toEqual({ covered: [], overlaps: [], scrolls: false });
     }
   }
 });

@@ -100,7 +100,8 @@ jobs:
   e2e:
     name: e2e (Playwright smoke)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The suite already took ~19.6 of 20 minutes on main; retries pushed it over.
+    timeout-minutes: 30
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
