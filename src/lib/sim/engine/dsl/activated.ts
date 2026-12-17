@@ -88,7 +88,6 @@ import {
 import { abilityUses, isInactive, markAbilityUsed, worksInZone } from "./passives";
 import type { Step } from "./step";
 import { addsUnresolvedC } from "./steps/resources";
-import { canSpendXp } from "./steps/status";
 import { watchesExhausted } from "./triggers";
 
 /** The step kind that Adds to the Rune Pool (430, `steps/resources.ts`). */
@@ -151,6 +150,21 @@ export function otherCost(cost: CostExpr): CostExpr {
 /** The key of the choice of the cards a cost discards (`AwaitedChoice.key`). */
 export const COST_DISCARD_KEY = "cost:discard";
 
+/** The cards of `seat`'s hand that can pay a discard cost (423.1.a). */
+function discardableCards(
+  state: GameState,
+  discard: NonNullable<CostExpr["discard"]>,
+  seat: Seat,
+  evalCtx: EvalContext,
+): CardInstanceId[] {
+  const hand = state.players[seat].hand;
+  return discard.filter === undefined
+    ? [...hand]
+    : objectsMatching(state, { ...discard.filter, zone: "hand" }, evalCtx).filter((id) =>
+        hand.includes(id),
+      );
+}
+
 /**
  * Step 2 (402, 357.2): the cards a "discard N" cost discards, chosen by the
  * player (423.1.a) among the cards of their hand that match its filter, kept
@@ -163,13 +177,7 @@ function chooseCostDiscards(
   evalCtx: EvalContext,
 ): ChooseHook {
   return (draft, item, env) => {
-    const hand = draft.players[seat].hand;
-    const options =
-      discard.filter === undefined
-        ? [...hand]
-        : objectsMatching(draft as GameState, { ...discard.filter, zone: "hand" }, evalCtx).filter(
-            (id) => hand.includes(id),
-          );
+    const options = discardableCards(draft as GameState, discard, seat, evalCtx);
     if (options.length < discard.count) {
       env.reject("cannot_pay_cost", `Not enough cards in hand to discard ${discard.count} (203.3)`);
     }
@@ -187,6 +195,21 @@ function chooseCostDiscards(
 /** The key of the choice of the cards a "Recycle N from your trash" cost recycles. */
 export const COST_RECYCLE_KEY = "cost:recycleFromTrash";
 
+/** The cards of `seat`'s trash that can pay a recycle-from-trash cost. */
+function recyclableCards(
+  state: GameState,
+  recycle: NonNullable<CostExpr["recycleFromTrash"]>,
+  seat: Seat,
+  evalCtx: EvalContext,
+): CardInstanceId[] {
+  const trash = state.players[seat].trash;
+  return recycle.filter === undefined
+    ? [...trash]
+    : objectsMatching(state, { ...recycle.filter, zone: "trash" }, evalCtx).filter((id) =>
+        trash.includes(id),
+      );
+}
+
 /**
  * Step 2 (402, 357.2): the cards a "Recycle N from your trash" cost recycles,
  * chosen by the player among the cards of their trash that match its filter,
@@ -199,13 +222,7 @@ function chooseCostRecycles(
   evalCtx: EvalContext,
 ): ChooseHook {
   return (draft, item, env) => {
-    const trash = draft.players[seat].trash;
-    const options =
-      recycle.filter === undefined
-        ? [...trash]
-        : objectsMatching(draft as GameState, { ...recycle.filter, zone: "trash" }, evalCtx).filter(
-            (id) => trash.includes(id),
-          );
+    const options = recyclableCards(draft as GameState, recycle, seat, evalCtx);
     if (options.length < recycle.count) {
       env.reject(
         "cannot_pay_cost",
@@ -650,10 +667,47 @@ function activateWithAnswers(
     return reject("invalid_intent", `${def.name}'s ability has no cost ${intent.costChoice}`);
   }
 
-  // 203.3: XP is spent only if the player has all of it. Checked before any
-  // choice: a target-dependent cost defers the payment past the target step,
-  // which would leave a pending decision no answer can satisfy (#651).
-  if (!canSpendXp(draft as GameState, seat, baseCost.spendXp ?? 0)) {
+  // 203.3, 403.3: check every Base Cost part that does not depend on the
+  // targets before any choice (#651, #670). Energy and Power stay for step 4:
+  // Deflect and the "choose target" modifiers can change them once the targets
+  // are chosen (809.1.c); checking them here would reject a play a valid target
+  // makes payable. The parts the cost payer does not own are checked here too
+  // (discard, recycle from trash, XP, the object and "this" parts).
+  const checkEnv: StepEnv = {
+    frame: {
+      source: source.id,
+      sourceType: "ability",
+      controller: seat,
+      bindings: {},
+      targets: {},
+      modes: [],
+    },
+    evalCtx,
+    ctx: { defs, rules, events: [] },
+  };
+  const payerOnly = Object.fromEntries(
+    Object.entries(baseCost).filter(
+      ([key]) =>
+        key !== "energy" &&
+        key !== "power" &&
+        key !== "exhaustSelf" &&
+        key !== "discard" &&
+        key !== "recycleFromTrash" &&
+        key !== "recycleSelf",
+    ),
+  ) as CostExpr;
+  if (baseCost.exhaustSelf === true && draft.cards[source.id]!.exhausted === true) {
+    reject("card_exhausted", `${def.name} is exhausted`);
+  }
+  if (
+    !rules.costPayer.canPay(draft as GameState, payerOnly, seat, checkEnv) ||
+    (baseCost.discard !== undefined &&
+      discardableCards(draft as GameState, baseCost.discard, seat, evalCtx).length <
+        baseCost.discard.count) ||
+    (baseCost.recycleFromTrash !== undefined &&
+      recyclableCards(draft as GameState, baseCost.recycleFromTrash, seat, evalCtx).length <
+        baseCost.recycleFromTrash.count)
+  ) {
     reject("cannot_pay_cost", `${seat} cannot pay ${JSON.stringify(baseCost)}`);
   }
 
