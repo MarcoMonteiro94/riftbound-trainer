@@ -480,7 +480,11 @@ describe("Two staged Showdowns (323.11)", () => {
     const ended = passFocus(state, "p2");
     state = ended.state;
     expect(state.battlefields[1]!.controller).toBe("p1");
-    expect(ended.events).toContainEqual({ kind: "showdownEnded", battlefield: bf(state, 1) });
+    expect(ended.events).toContainEqual({
+      kind: "showdownEnded",
+      battlefield: bf(state, 1),
+      passedBy: "p2",
+    });
     expect(ended.events).toContainEqual({
       kind: "showdownStarted",
       battlefield: bf(state, 0),

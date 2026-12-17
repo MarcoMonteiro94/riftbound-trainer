@@ -556,7 +556,11 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         text = `${who(event.from)} passed Focus to ${whom(event.to)}`;
         break;
       case "showdownEnded":
-        text = `Showdown at ${bf(event.battlefield)} ended`;
+        seat = event.passedBy ?? null;
+        text =
+          event.passedBy === undefined
+            ? `Showdown at ${bf(event.battlefield)} ended`
+            : `${who(event.passedBy)} passed Focus: Showdown at ${bf(event.battlefield)} ended`;
         break;
       case "combatStaged":
         text = `Combat staged at ${bf(event.battlefield)}`;

@@ -262,7 +262,7 @@ describe("Phase 2 events are part of GameEvent", () => {
       { kind: "showdownStaged", battlefield: BF },
       { kind: "showdownStarted", battlefield: BF, focus: "p1" },
       { kind: "focusPassed", battlefield: BF, from: "p1", to: "p2" },
-      { kind: "showdownEnded", battlefield: BF },
+      { kind: "showdownEnded", battlefield: BF, passedBy: "p2" },
       { kind: "combatStaged", battlefield: BF },
       { kind: "combatStarted", battlefield: BF, attacker: "p1", defender: "p2" },
       {

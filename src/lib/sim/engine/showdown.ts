@@ -179,7 +179,7 @@ export function passFocus(draft: Draft<GameState>, seat: Seat, ctx: ShowdownCont
   const showdown = draft.showdown!;
   if (!showdown.focusPasses.includes(seat)) showdown.focusPasses.push(seat);
   if (SEATS.every((s) => showdown.focusPasses.includes(s))) {
-    endShowdown(draft, ctx);
+    endShowdown(draft, ctx, seat);
     return true;
   }
   passFocusOn(draft, ctx.events);
@@ -198,9 +198,10 @@ export function passFocus(draft: Draft<GameState>, seat: Seat, ctx: ShowdownCont
  * when that player did not control it, 348.2.a.1), so it stops being
  * Contested (190.3.b). Then the Showdown is over (`showdownEnded`). A
  * battlefield left with no units keeps Contested until the next Cleanup
- * removes it (190.3.b.1, step 8). The caller marks that Cleanup.
+ * removes it (190.3.b.1, step 8). The caller marks that Cleanup. `passedBy` é quem passou por último (o
+ * pass que fechou o Showdown não emite `focusPassed`; o log o lê daqui, #733).
  */
-export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext): void {
+export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext, passedBy?: Seat): void {
   const showdown = draft.showdown;
   if (showdown === null) throw new InternalEngineError("No Showdown to end");
   const battlefield = showdown.battlefield;
@@ -217,5 +218,9 @@ export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext): void
     bf.contestedBy = null;
   }
   draft.showdown = null;
-  ctx.events.push({ kind: "showdownEnded", battlefield });
+  ctx.events.push(
+    passedBy === undefined
+      ? { kind: "showdownEnded", battlefield }
+      : { kind: "showdownEnded", battlefield, passedBy },
+  );
 }
