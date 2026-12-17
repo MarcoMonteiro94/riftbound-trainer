@@ -147,6 +147,7 @@
 }
 
 .modeOnline {
+  align-self: start;
   background-color: var(--color-surface);
   border-left-style: dashed;
 }
@@ -238,7 +239,6 @@
 
 .chip,
 .chipGold,
-.chipSoon,
 .chipMuted {
   display: inline-flex;
   align-items: center;
@@ -258,11 +258,6 @@
   border-color: var(--color-primary);
   background-color: var(--color-primary-soft);
   color: var(--color-text);
-}
-
-.chipSoon {
-  border-style: dashed;
-  color: var(--color-text-muted);
 }
 
 .chipMuted {

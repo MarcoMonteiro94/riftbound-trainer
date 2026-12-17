@@ -451,7 +451,6 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
             <div className={styles.modeMain}>
               <div className={styles.modeTitle}>
                 <h3>Online 1v1</h3>
-                <span className={styles.chipSoon}>Coming soon</span>
               </div>
               <p className={styles.modeDesc}>
                 Challenge a friend over the internet. Not available yet — local bot and hot-seat are

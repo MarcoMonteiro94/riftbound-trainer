@@ -194,3 +194,19 @@ test("the match setup panel carries opponent deck, level and First Player into t
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("Online 1v1 card shows one Coming soon indicator and no dead space", async ({ page }) => {
+  await page.goto("/play");
+  const online = page.getByTestId("mode-online");
+  await expect(online).toBeVisible();
+  await expect(online.getByText("Coming soon")).toHaveCount(1);
+  await expect(online.getByRole("button", { name: "Coming soon" })).toBeDisabled();
+  if (isMobile(page)) return;
+  // Card height tracks its content: the CTA sits right under the text block.
+  const gap = await online.evaluate((el) => {
+    const main = el.querySelector("[class*=modeMain]")!.getBoundingClientRect();
+    const cta = el.querySelector("[class*=modeCta]")!.getBoundingClientRect();
+    return cta.top - main.bottom;
+  });
+  expect(gap).toBeLessThan(32);
+});
