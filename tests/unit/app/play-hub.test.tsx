@@ -55,7 +55,9 @@ describe("PlayHub", () => {
     expect(container.textContent).toContain("First match with tips");
     expect(container.textContent).toContain("Channel runes");
     expect(container.textContent).toContain("Online 1v1");
-    expect(container.textContent).toContain("Coming soon");
+    // One "Coming soon" indicator only (the disabled button), not a chip too.
+    const occurrences = container.textContent?.split("Coming soon").length ?? 0;
+    expect(occurrences - 1).toBe(1);
     const online = [...container.querySelectorAll("button")].find((b) =>
       b.textContent?.includes("Coming soon"),
     );
