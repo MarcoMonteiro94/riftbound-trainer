@@ -235,7 +235,11 @@ export function useCardPreview(
       const pointerType = e.detail > 0 ? pressedWith.current : null;
       pressedWith.current = null;
       if (card === null || !options.clickToOpen) return;
-      if (options.mouseClickHovers && (pointerType === "mouse" || pointerType === "pen")) {
+      if (
+        options.mouseClickHovers &&
+        (pointerType === "mouse" || pointerType === "pen") &&
+        canHover()
+      ) {
         clear();
         setOpen({
           mode: "hover",
