@@ -377,8 +377,22 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   // the viewer must not name that card's definition: the source id is
   // relabelled by the walk and the definition becomes the hidden placeholder
   // (a trigger from a Main Deck card, Nocturne - Horrifying).
-  const hiddenSource = (id: CardInstanceId | undefined): boolean =>
-    id !== undefined && !view.visible.has(id);
+  //
+  // A retired id (`?` in the view) may be a card that moved to another hidden
+  // zone (its definition is still secret) or a public token that ceased to
+  // exist (Bomb's Deploy/Deathknell, 186.1: the definition is public). Hide the
+  // payload only if a hidden card with that definition still exists.
+  const hiddenDefIds = new Set<string>();
+  for (const id of view.zoneOf.keys()) {
+    const card = state.cards[id];
+    if (card !== undefined) hiddenDefIds.add(card.defId);
+  }
+  const hiddenSource = (id: CardInstanceId | undefined, defId: unknown): boolean => {
+    if (id === undefined) return false;
+    if (view.zoneOf.has(id) || (id !== "?" && isHandle(id))) return true;
+    if (view.visible.has(id)) return false;
+    return typeof defId === "string" && hiddenDefIds.has(defId);
+  };
   const hidePayload = (payload: Record<string, unknown>): Record<string, unknown> => {
     if (typeof payload.defId !== "string") return payload;
     const { ability: _ability, ...rest } = payload;
@@ -388,17 +402,18 @@ export function projectState(state: GameState, viewer: Seat): GameState {
   const chain = {
     ...state.chain,
     items: state.chain.items.map((item) => {
-      if (!hiddenSource(item.sourceId)) return item;
+      const payload = item.payload as unknown as Record<string, unknown>;
+      if (!hiddenSource(item.sourceId, payload.defId)) return item;
       const { abilityId: _abilityId, ...rest } = item;
       void _abilityId;
       return {
         ...rest,
-        payload: hidePayload(item.payload as unknown as Record<string, unknown>) as never,
+        payload: hidePayload(payload) as never,
       };
     }),
   };
   const pendingTriggers = state.pendingTriggers.map((trigger) => {
-    if (!hiddenSource(trigger.sourceId)) return trigger;
+    if (!hiddenSource(trigger.sourceId, trigger.defId)) return trigger;
     const { ability: _ability, ...rest } = trigger;
     void _ability;
     return { ...rest, defId: HIDDEN_DEF_ID };

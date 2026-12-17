@@ -60,13 +60,17 @@ import {
   nextUint32,
   seedRng,
   shuffle,
+  type ActivatedAbility,
   type CardDefinitionMap,
   type CardInstance,
   type CardInstanceId,
+  type ChainItem,
   type GameConfigInput,
   type GameState,
+  type PendingTrigger,
   type RngState,
   type Seat,
+  type TriggeredAbility,
 } from "@/lib/sim/engine";
 
 /** As cartas que um assento pode ter nas zonas ocultas, uma entrada por cópia. */
@@ -305,12 +309,77 @@ export function determinize(
     if (card && card.controller !== seat) markSeen(card.id);
   }
 
+  // 4b. Itens na Chain ou gatilhos pendentes cuja fonte estava oculta na
+  // projeção chegam com `defId === HIDDEN_DEF_ID` (a projeção esconde qual carta
+  // oculta é). Numa partida real isso não acontece: a definição vem do estado
+  // completo. Aqui a fonte reconstruída decide quando há uma carta; se não há
+  // (um token que deixou de existir, ou uma carta oculta sem identidade
+  // recuperável), a habilidade vira um gatilho neutro sem efeito, com uma
+  // definição real de `defs` (nunca `__hidden__`).
+  const fallbackDefId = (): string => {
+    // Prefer a definition the seat cannot see (a hidden card of the rebuilt
+    // state): the projection keeps hiding the payload, so `projectState` is
+    // unchanged.
+    const hidden = [...new Set(defOf.values())].sort()[0];
+    if (hidden !== undefined) return hidden;
+    const first = Object.keys(defs).sort()[0];
+    if (first === undefined)
+      throw new DeterminizeError("No card definitions to repair a hidden source");
+    return first;
+  };
+  const validDefId = (preferred: string | undefined): string =>
+    preferred !== undefined && preferred !== HIDDEN_DEF_ID && Object.hasOwn(defs, preferred)
+      ? preferred
+      : fallbackDefId();
+  const noopEffect = { kind: "sequence" as const, steps: [] };
+  const noopTriggered = (id: string): TriggeredAbility => ({
+    id,
+    kind: "triggered",
+    trigger: { event: "cardPlayed" },
+    effect: noopEffect,
+  });
+  const noopActivated = (id: string): ActivatedAbility => ({
+    id,
+    kind: "activated",
+    cost: {},
+    effect: noopEffect,
+  });
+  const repairedPending: PendingTrigger[] = swept.pendingTriggers.map((trigger) => {
+    if (trigger.defId !== HIDDEN_DEF_ID) return trigger;
+    const source = cards[trigger.sourceId];
+    const printed =
+      source === undefined
+        ? undefined
+        : defs[source.defId]?.abilities?.find(
+            (ability): ability is TriggeredAbility =>
+              ability.kind === "triggered" && ability.id === trigger.abilityId,
+          );
+    if (source !== undefined && printed !== undefined) return { ...trigger, defId: source.defId };
+    const defId = validDefId(source?.defId);
+    return { ...trigger, defId, ability: noopTriggered(trigger.abilityId) };
+  });
+  const repairedItems: ChainItem[] = swept.chain.items.map((item) => {
+    const payload = item.payload as unknown as Record<string, unknown>;
+    if (payload.defId !== HIDDEN_DEF_ID) return item;
+    const source = item.sourceId === undefined ? undefined : cards[item.sourceId];
+    const defId = validDefId(source?.defId);
+    const id = item.abilityId ?? "hiddenSource";
+    const ability = item.origin === "triggered" ? noopTriggered(id) : noopActivated(id);
+    return {
+      ...item,
+      ...(item.abilityId === undefined ? { abilityId: id } : {}),
+      payload: { ...payload, defId, ability } as unknown as ChainItem["payload"],
+    };
+  });
+
   // 5. O contador de ids e o rng do estado sorteado.
   const stateRng = seedRng(nextUint32(current).value);
   return {
     ...swept,
     cards,
     players,
+    chain: { ...swept.chain, items: repairedItems },
+    pendingTriggers: repairedPending,
     nextInstance: nextId,
     rng: stateRng,
   };
