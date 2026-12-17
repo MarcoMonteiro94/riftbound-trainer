@@ -43,7 +43,15 @@ export interface PlacementInput {
   readonly margin: number;
   /** A spot already in use: kept while it is still free, so the tip does not jump. */
   readonly current?: Point | null;
+  /**
+   * #628: a further test a free spot must pass (the line to the anchor has a
+   * clear route). Asked in order of preference, so the nearest accepted spot wins.
+   */
+  readonly accept?: (point: Point) => boolean;
 }
+
+/** Free spots checked against `accept` before the tip gives up and waits. */
+const MAX_ACCEPT_CHECKS = 400;
 
 const right = (box: Box) => box.left + box.width;
 const bottom = (box: Box) => box.top + box.height;
@@ -85,7 +93,8 @@ export function placeCoachMark(input: PlacementInput): Point | null {
     const box = { left, top, width: size.width, height: size.height };
     return blocked.every((other) => !overlaps(box, other));
   };
-  if (input.current && free(input.current.x, input.current.y)) {
+  const accept = input.accept ?? (() => true);
+  if (input.current && free(input.current.x, input.current.y) && accept(input.current)) {
     return input.current;
   }
 
@@ -107,7 +116,7 @@ export function placeCoachMark(input: PlacementInput): Point | null {
   xs.add(Math.round(maxLeft));
   ys.add(Math.round(maxTop));
 
-  let best: { point: Point; score: number } | null = null;
+  const spots: { point: Point; score: number }[] = [];
   for (const x of xs) {
     for (const y of ys) {
       if (!free(x, y)) continue;
@@ -117,11 +126,37 @@ export function placeCoachMark(input: PlacementInput): Point | null {
         x + size.width / 2 - (anchor.left + anchor.width / 2),
         y + size.height / 2 - (anchor.top + anchor.height / 2),
       );
-      const score = distance(box, anchor) * 4 + offset;
-      if (best === null || score < best.score) best = { point: { x, y }, score };
+      spots.push({ point: { x, y }, score: distance(box, anchor) * 4 + offset });
     }
   }
-  return best?.point ?? null;
+  spots.sort((a, b) => a.score - b.score);
+  const checks = input.accept === undefined ? spots.length : MAX_ACCEPT_CHECKS;
+  for (const spot of spots.slice(0, checks)) {
+    if (accept(spot.point)) return spot.point;
+  }
+  return null;
+}
+
+export interface TipPlacementInput extends Omit<PlacementInput, "accept"> {
+  /** What the line to the anchor must not run across: cards and battlefields. */
+  readonly lineObstacles: readonly Box[];
+  /** The line stays inside these bounds (the viewport). */
+  readonly bounds?: Size;
+}
+
+/**
+ * #628: the free spot nearest the anchor whose line to it has a clear route,
+ * with that line; null when none has, and the tip waits as a chip.
+ */
+export function placeTip(
+  input: TipPlacementInput,
+): { readonly at: Point; readonly line: readonly Point[] } | null {
+  const { anchor, size, lineObstacles, bounds } = input;
+  const lineFor = (point: Point) =>
+    clearRoute({ left: point.x, top: point.y, ...size }, anchor, lineObstacles, 8, bounds);
+  const at = placeCoachMark({ ...input, accept: (point) => lineFor(point) !== null });
+  if (at === null) return null;
+  return { at, line: lineFor(at)! };
 }
 
 /** The ends of the line from the tip to the anchor: the nearest points of the two boxes. */
@@ -139,15 +174,33 @@ export function connector(tip: Box, anchor: Box): { from: Point; to: Point } {
   return { from: { x: fx, y: fy }, to: { x: tx, y: ty } };
 }
 
-/** True when the segment a-b passes through the box (sampled every few pixels). */
+/**
+ * True when the segment a-b passes through the inside of the box; running
+ * along an edge does not count. Liang-Barsky clipping, so it is cheap enough
+ * to test every spot a tip might take (#628).
+ */
 function crosses(a: Point, b: Point, box: Box): boolean {
-  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3));
-  for (let i = 0; i <= steps; i += 1) {
-    const x = a.x + ((b.x - a.x) * i) / steps;
-    const y = a.y + ((b.y - a.y) * i) / steps;
-    if (x > box.left && x < right(box) && y > box.top && y < bottom(box)) return true;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  const edges: readonly (readonly [number, number])[] = [
+    [-dx, a.x - box.left],
+    [dx, right(box) - a.x],
+    [-dy, a.y - box.top],
+    [dy, bottom(box) - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q <= 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 >= t1) return false;
   }
-  return false;
+  return (t1 - t0) * Math.hypot(dx, dy) > 0.5;
 }
 
 function length(path: readonly Point[]): number {
@@ -174,6 +227,18 @@ export function route(
   offset = 8,
   bounds?: { readonly width: number; readonly height: number },
 ): readonly Point[] {
+  const straight = connector(tip, anchor);
+  return clearRoute(tip, anchor, obstacles, offset, bounds) ?? [straight.from, straight.to];
+}
+
+/** The shortest clear route of `route`, or null when every one is blocked (#628). */
+export function clearRoute(
+  tip: Box,
+  anchor: Box,
+  obstacles: readonly Box[],
+  offset = 8,
+  bounds?: { readonly width: number; readonly height: number },
+): readonly Point[] | null {
   const straight = connector(tip, anchor);
   const clear = (path: readonly Point[]) =>
     path.every(
@@ -239,5 +304,5 @@ export function route(
     if (!inside(path) || !clear(path)) continue;
     if (best === null || length(path) < length(best)) best = path;
   }
-  return best ?? direct;
+  return best;
 }

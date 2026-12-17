@@ -5,8 +5,9 @@ import type { Seat } from "@/lib/sim/engine";
 import { tipContent, type TipContext, type TipId } from "@/lib/sim/client/onboarding-tips";
 import {
   CARD_SELECTOR,
+  clearRoute,
   placeCoachMark,
-  route,
+  placeTip,
   type Box,
   type Point,
   type Size,
@@ -60,7 +61,15 @@ export const KEEP_CLEAR = [
   // The score and who is playing stay readable.
   '[data-testid^="score-track-"]',
   '[data-testid^="player-plate-"]',
+  // #628: the End Turn column (Switch seat, End Turn, the phase) stays whole.
+  '[data-area="turn-actions"]',
+  '[data-testid="phase-label"]',
 ].join(",");
+
+/** #628: the line to the zone never runs across a battlefield, as it never crosses a card. */
+const BATTLEFIELD_SELECTOR = '[data-area="battlefield"]';
+/** Room the line keeps from a battlefield's edge, so it never runs along one either. */
+const LINE_CLEARANCE = 6;
 
 /**
  * Board zones (#577): a tip never sits on a battlefield, the runes, a base,
@@ -84,7 +93,7 @@ type Layout =
       readonly at: Point;
       readonly anchor: Box | null;
       readonly size: Size;
-      /** Cards on the table: the line goes around them. */
+      /** Cards and battlefields on the table: the line goes around them. */
       readonly cards: readonly Box[];
     }
   /**
@@ -137,6 +146,12 @@ function obstacles(root: Element, selector: string): Box[] {
   }
   return boxes;
 }
+
+const contains = (outer: Box, inner: Box) =>
+  inner.left >= outer.left &&
+  inner.top >= outer.top &&
+  inner.left + inner.width <= outer.left + outer.width &&
+  inner.top + inner.height <= outer.top + outer.height;
 
 const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 const sameBox = (a: Box | null, b: Box | null) =>
@@ -209,25 +224,40 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
     };
     const controls = obstacles(root, KEEP_CLEAR);
     const zones = obstacles(root, ZONES);
-    const cards = obstacles(root, CARD_SELECTOR);
-    const blocked = [...controls, ...zones, ...cards];
+    const cardBoxes = obstacles(root, CARD_SELECTOR);
+    const blocked = [...controls, ...zones, ...cardBoxes];
+    // The line may end on its own zone, so a battlefield that holds the anchor is not in the way.
+    const cards = [
+      ...cardBoxes,
+      ...obstacles(root, BATTLEFIELD_SELECTOR)
+        .filter((box) => anchor === null || !contains(box, anchor))
+        .map((box) => ({
+          left: box.left - LINE_CLEARANCE,
+          top: box.top - LINE_CLEARANCE,
+          width: box.width + 2 * LINE_CLEARANCE,
+          height: box.height + 2 * LINE_CLEARANCE,
+        })),
+    ];
     const previous = layoutRef.current;
     const margin = viewport.width < 640 ? 4 : 8;
     const size = { width: card.offsetWidth, height: card.offsetHeight };
     // On a phone a pending decision owns the screen: the tip waits as a chip.
     const yields =
       viewport.width < 900 && document.querySelector('[data-decision="pending"]') !== null;
+    // #628: a spot counts only when its line reaches the zone without crossing a battlefield.
     const at = yields
       ? null
-      : placeCoachMark({
+      : (placeTip({
           viewport,
           anchor: target,
           size,
           obstacles: blocked,
+          lineObstacles: anchor === null ? [] : cards,
+          bounds: viewport,
           gap: GAP,
           margin,
           current: previous.mode === "placed" ? previous.at : null,
-        });
+        })?.at ?? null);
     let next: Layout;
     if (at !== null) next = { mode: "placed", at, anchor, size, cards };
     else {
@@ -235,7 +265,21 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
       const current = previous.mode === "waiting" ? previous.at : null;
       // The chip goes to free space; on a board with none it may sit on an
       // empty stretch of a zone, never on a card or a control.
+      const chipLine = (point: Point) =>
+        anchor === null ||
+        clearRoute({ left: point.x, top: point.y, ...chipSize }, anchor, cards, 8, viewport) !==
+          null;
       const chipAt =
+        placeCoachMark({
+          viewport,
+          anchor: target,
+          size: chipSize,
+          obstacles: blocked,
+          gap: 4,
+          margin,
+          current,
+          accept: chipLine,
+        }) ??
         placeCoachMark({
           viewport,
           anchor: target,
@@ -347,13 +391,21 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
     typeof window === "undefined"
       ? undefined
       : { width: window.innerWidth, height: window.innerHeight };
+  // #628: with no clear route (an opened chip over the scrim) no line is drawn:
+  // a line never runs across a battlefield or a card.
   const line =
     anchor === null
       ? null
       : showCard && cardAt !== null && (mode === "placed" || mode === "waiting")
-        ? route({ left: cardAt.x, top: cardAt.y, ...layout.size }, anchor, layout.cards, 8, bounds)
+        ? clearRoute(
+            { left: cardAt.x, top: cardAt.y, ...layout.size },
+            anchor,
+            layout.cards,
+            8,
+            bounds,
+          )
         : mode === "waiting"
-          ? route(
+          ? clearRoute(
               { left: layout.at.x, top: layout.at.y, ...layout.chipSize },
               anchor,
               layout.cards,

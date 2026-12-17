@@ -46,7 +46,11 @@ export function Table({
           className={`${styles.plateSlot} ${styles.plateYou}`}
         />
         <div className={styles.actionRow}>
-          {turnAction ? <div className={styles.turnActions}>{turnAction}</div> : null}
+          {turnAction ? (
+            <div className={styles.turnActions} data-area="turn-actions">
+              {turnAction}
+            </div>
+          ) : null}
           <div className={styles.chainSlot} data-chain-slot aria-hidden="true" />
         </div>
         <PlayerArea player={table.you} />

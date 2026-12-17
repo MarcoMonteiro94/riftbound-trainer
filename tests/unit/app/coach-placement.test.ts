@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearRoute,
   connector,
   distance,
   overlaps,
   placeCoachMark,
+  placeTip,
   route,
   type Box,
   type Point,
@@ -138,5 +140,128 @@ describe("route", () => {
     const path = route(tip, anchor, [wall]);
     const straight = connector(tip, anchor);
     expect(path).toEqual([straight.from, straight.to]);
+  });
+});
+
+// #628: the line never runs across a battlefield, and a spot whose line has no
+// clear route is not a spot: the tip waits as a chip instead.
+describe("clearRoute", () => {
+  const tip = box(800, 400, 300, 160);
+  const anchor = box(100, 420, 300, 120);
+
+  it("returns the route when one is clear", () => {
+    expect(clearRoute(tip, anchor, [])).toEqual(route(tip, anchor, []));
+  });
+
+  it("returns null when every route is blocked", () => {
+    expect(clearRoute(tip, anchor, [box(0, 0, 1440, 900)])).toBeNull();
+  });
+});
+
+describe("placeCoachMark accept", () => {
+  it("skips the spots the caller rejects", () => {
+    const anchor = box(600, 400, 200, 100);
+    const point = placeCoachMark({
+      viewport,
+      anchor,
+      size,
+      obstacles: [],
+      gap: 12,
+      margin: 8,
+      accept: (p) => p.y > 520,
+    });
+    expect(point).not.toBeNull();
+    expect(point!.y).toBeGreaterThan(520);
+  });
+
+  it("drops the current spot once it is rejected", () => {
+    const anchor = box(600, 400, 200, 100);
+    const current = { x: 300, y: 420 };
+    const point = placeCoachMark({
+      viewport,
+      anchor,
+      size,
+      obstacles: [],
+      gap: 12,
+      margin: 8,
+      current,
+      accept: (p) => p.x !== current.x || p.y !== current.y,
+    });
+    expect(point).not.toEqual(current);
+  });
+
+  it("returns null when every spot is rejected", () => {
+    const anchor = box(600, 400, 200, 100);
+    const point = placeCoachMark({
+      viewport,
+      anchor,
+      size,
+      obstacles: [],
+      gap: 12,
+      margin: 8,
+      accept: () => false,
+    });
+    expect(point).toBeNull();
+  });
+});
+
+describe("placeTip (#628)", () => {
+  // The 1920x1080 board of the i597 shots: your score track on the far left,
+  // two battlefields across the middle, the only free room right of them.
+  const vp = { width: 1920, height: 1080 };
+  const track = box(15, 615, 140, 360);
+  const battlefields = [box(264, 365, 541, 349), box(813, 365, 541, 349)];
+  const bands = [box(160, 0, 1300, 360), box(160, 720, 1300, 360)];
+  const panel = box(1618, 4, 298, 1072);
+
+  it("never draws its line across a battlefield: with no clear route it waits", () => {
+    const placed = placeTip({
+      viewport: vp,
+      anchor: track,
+      size,
+      obstacles: [...battlefields, ...bands, panel],
+      lineObstacles: battlefields,
+      gap: 12,
+      margin: 8,
+    });
+    if (placed !== null) {
+      for (const bf of battlefields) {
+        for (let i = 1; i < placed.line.length; i += 1) {
+          expect(hits(placed.line[i - 1]!, placed.line[i]!, bf)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("is placed with its line when a clear spot exists", () => {
+    const anchor = box(600, 400, 200, 100);
+    const placed = placeTip({
+      viewport,
+      anchor,
+      size,
+      obstacles: [],
+      lineObstacles: [],
+      gap: 12,
+      margin: 8,
+    });
+    expect(placed).not.toBeNull();
+    expect(placed!.line.length).toBeGreaterThanOrEqual(2);
+    expect(overlaps(tipBox(placed!.at), anchor)).toBe(false);
+  });
+
+  it("returns null when the only free spots would cross a battlefield", () => {
+    // The tip fits only right of a wall-to-wall battlefield, the anchor is left of it.
+    const anchor = box(20, 400, 100, 100);
+    const wall = box(140, 0, 900, 900);
+    const placed = placeTip({
+      viewport,
+      anchor,
+      size,
+      obstacles: [wall],
+      lineObstacles: [wall],
+      gap: 12,
+      margin: 8,
+    });
+    expect(placed).toBeNull();
   });
 });
