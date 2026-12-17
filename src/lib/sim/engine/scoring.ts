@@ -18,7 +18,7 @@ import type { Draft } from "immer";
 import type { EngineRules } from "./chain";
 import { drawCards } from "./deck";
 import { InternalEngineError } from "./errors";
-import { gainPoints, victoryScoreOf } from "./points";
+import { gainPoints, victoryScoreOf, victoryWinner } from "./points";
 import { hasScriptReplacement, perform } from "./replacement";
 import { hasRestriction } from "./restrictions";
 import type {
@@ -146,10 +146,17 @@ export function establishControl(
 
 /**
  * 315.2.b, 471.2: in the Scoring Step the Turn Player Holds each battlefield
- * they control, in the order of the battlefields.
+ * they control, in the order of the battlefields, until someone already has
+ * the winning score (the later Holds do not Score).
  */
 export function holdControlledBattlefields(draft: Draft<GameState>, ctx: ScoringContext): void {
   const seat = draft.turn.turnPlayer;
   const held = draft.battlefields.filter((bf) => bf.controller === seat).map((bf) => bf.card);
-  for (const battlefield of held) score(draft, seat, battlefield, "hold", ctx);
+  for (const battlefield of held) {
+    // O jogo termina no primeiro ponto que leva ao Victory Score (323.1, 474): se
+    // um Hold já deu a vitória, os seguintes não pontuam (#637). O Cleanup seguinte encerra.
+    if (draft.status.kind === "finished") return;
+    if (victoryWinner(draft as GameState, ctx.defs, ctx.rules.effectProviders) !== null) return;
+    score(draft, seat, battlefield, "hold", ctx);
+  }
 }

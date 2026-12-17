@@ -111,6 +111,23 @@ describe("Hold in the Scoring Step (315.2.b, 471.2)", () => {
     expect(state.status).toEqual({ kind: "finished", winner: "p1", reason: "victory" });
   });
 
+  it("two Holds at 7 points end the game at 8: the second Hold does not Score (#637)", () => {
+    const start = withPoints(control(control(base("p2"), 0, "p1"), 1, "p1"), "p1", 7);
+    const [bf0] = bfs(start);
+    const { state, events } = endTurn(start);
+    expect(state.players.p1.points).toBe(8);
+    expect(scored(events).map((e) => e.battlefield)).toEqual([bf0]);
+    expect(state.scoredThisTurn.p1).toEqual([bf0]);
+    expect(state.status).toEqual({ kind: "finished", winner: "p1", reason: "victory" });
+  });
+
+  it("two Holds at 6 points both Score: the Victory Score is not reached before the second", () => {
+    const start = withPoints(control(control(base("p2"), 0, "p1"), 1, "p1"), "p1", 6);
+    const { state } = endTurn(start);
+    expect(state.players.p1.points).toBe(8);
+    expect(state.status).toEqual({ kind: "finished", winner: "p1", reason: "victory" });
+  });
+
   it("battlefields the opponent or nobody controls are not Held", () => {
     const start = control(base("p2"), 1, "p2");
     const { state, events } = endTurn(start);
