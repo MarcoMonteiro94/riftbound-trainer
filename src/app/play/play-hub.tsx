@@ -163,8 +163,8 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
           <p className={styles.overline}>Play</p>
           <h1>Choose your mode</h1>
           <p className={styles.sub}>
-            Pick how you want to train. Every mode runs on the deck equipped on the right — swap it
-            any time from your saved decks.
+            Pick how you want to train. Every mode runs on your equipped deck — swap it any time
+            from your saved decks.
           </p>
           <p className={styles.stats}>
             <span className={styles.statNumber}>{starters.length}</span> starter decks ·{" "}
@@ -180,8 +180,9 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
               <p className={styles.eqMeta}>
                 <DomainGlyphs domains={equipped.domains} />
                 <span>{domainList(equipped.domains)}</span>
-                <span aria-hidden="true">·</span>
-                <span className={styles.mono}>{deckCounts(equipped)}</span>
+              </p>
+              <p className={`${styles.eqMeta} ${styles.mono}`} data-testid="equipped-counts">
+                {deckCounts(equipped)}
               </p>
             </div>
             <div className={styles.eqActions}>
