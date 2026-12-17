@@ -2,9 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 // #669: on a desktop the hand bleeds past the bottom edge, but the cost (top
 // corner) and the name of every hand card stay inside the viewport, without
-// scrolling. The printed name band ends about 64% down the card; the check
-// asks for 72% of each card's box (rotation included) on screen.
-const NAME_BAND = 0.72;
+// scrolling. The printed name band ends about 64% down the card, and a rotated
+// edge card hides it first; the check asks for 78% of each card's box (rotation
+// included) on screen. Before the fix the edge cards of a full fan showed 75%.
+const NAME_BAND = 0.78;
 
 async function expectHandInView(page: Page, label: string, count?: number) {
   const cards = page.locator('[data-area="hand"] ul > li');

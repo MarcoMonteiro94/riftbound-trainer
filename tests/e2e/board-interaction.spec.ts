@@ -91,11 +91,11 @@ test("hand fan: 11 cards arc, overlap near 45% and never scroll in the 5 referen
     const centerCard = metrics.slots[5]!;
     if (viewport.width >= 900 && viewport.height > 500) {
       const bleed = centerCard.bottom - viewport.height;
-      expect(bleed, `${label}: desktop hand bleeds ~10%`).toBeGreaterThanOrEqual(
-        centerCard.height * 0.04,
+      expect(bleed, `${label}: desktop hand bleeds ~20%`).toBeGreaterThanOrEqual(
+        centerCard.height * 0.15,
       );
-      expect(bleed, `${label}: desktop hand bleeds ~10%`).toBeLessThanOrEqual(
-        centerCard.height * 0.16,
+      expect(bleed, `${label}: desktop hand bleeds ~20%`).toBeLessThanOrEqual(
+        centerCard.height * 0.26,
       );
     } else {
       expect(centerCard.bottom, `${label}: phone hand stays on screen`).toBeLessThanOrEqual(
