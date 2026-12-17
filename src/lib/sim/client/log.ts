@@ -58,6 +58,18 @@ export interface LogEntry {
    * Turn headers are not minor.
    */
   readonly minor: boolean;
+  /**
+   * Only on a Rune's Add line (`runeActivated`): who acted ("You") and what it
+   * added, so `mergePayments` can fold consecutive lines into one (#732).
+   */
+  readonly payment?: RunePayment;
+}
+
+/** What Rune lines added: Energy and Power by domain, in order of appearance. */
+export interface RunePayment {
+  readonly actor: string;
+  readonly energy: number;
+  readonly power: readonly (readonly [Domain, number])[];
 }
 
 export interface LogContext {
@@ -313,6 +325,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       location.kind === "base" ? `${whose(location.seat)} Base` : bf(location.id);
     let seat: Seat | null = null;
     let minor = false;
+    let payment: RunePayment | undefined;
     let text: string;
 
     switch (event.kind) {
@@ -353,6 +366,11 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
             : `${event.added.amount} ${DOMAIN_NAMES[event.added.power]} Power`;
         const verb = event.ability === "exhaust" ? "exhausted" : "recycled";
         text = `${who(event.seat)} ${verb} ${rune} and added ${added}`;
+        payment = {
+          actor: who(event.seat),
+          energy: "energy" in event.added ? event.added.energy : 0,
+          power: "energy" in event.added ? [] : [[event.added.power, event.added.amount]],
+        };
         break;
       }
       case "cardPlayed":
@@ -712,9 +730,50 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       cardRefs: refs.map((ref) => boardRefs.get(ref) ?? ref),
       cardNames: refNames,
       minor,
+      ...(payment === undefined ? {} : { payment }),
     });
   }
   return entries;
+}
+
+/** "You paid 4: 2 Energy + 2 Fury Power". */
+function paymentText(payment: RunePayment): string {
+  const parts: string[] = [];
+  if (payment.energy > 0) parts.push(`${payment.energy} Energy`);
+  for (const [domain, amount] of payment.power)
+    parts.push(`${amount} ${DOMAIN_NAMES[domain]} Power`);
+  const total = payment.energy + payment.power.reduce((sum, [, amount]) => sum + amount, 0);
+  return `${payment.actor} paid ${total}: ${parts.join(" + ")}`;
+}
+
+/**
+ * Folds `next`, a Rune's Add line, into `previous`, the line right before it in
+ * the same turn and by the same seat (#732). Returns null when they do not fold
+ * (`previous` is not a Rune line). Paying a card's cost makes one such line per
+ * Rune; together they read "You paid 4: 2 Energy + 2 Fury Power".
+ */
+export function mergePayments(previous: LogEntry, next: LogEntry): LogEntry | null {
+  const a = previous.payment;
+  const b = next.payment;
+  if (a === undefined || b === undefined) return null;
+  if (previous.turn !== next.turn || previous.seat !== next.seat || a.actor !== b.actor)
+    return null;
+  const power = new Map<Domain, number>(a.power);
+  for (const [domain, amount] of b.power) power.set(domain, (power.get(domain) ?? 0) + amount);
+  const payment: RunePayment = {
+    actor: a.actor,
+    energy: a.energy + b.energy,
+    power: [...power],
+  };
+  // A merged line names no Rune: the Runes are bookkeeping, the cost is the point.
+  return {
+    ...previous,
+    text: paymentText(payment),
+    cardRefs: [],
+    cardNames: [],
+    minor: previous.minor && next.minor,
+    payment,
+  };
 }
 
 /**

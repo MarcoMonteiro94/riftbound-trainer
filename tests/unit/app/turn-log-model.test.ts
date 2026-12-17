@@ -178,3 +178,58 @@ describe("copyLogText", () => {
     expect(text.indexOf("Turn 1")).toBeLessThan(text.indexOf("Turn 2"));
   });
 });
+
+describe("rune payment lines (#732)", () => {
+  const rune = (
+    text: string,
+    payment: NonNullable<LogEntry["payment"]>,
+    seat: "p1" | "p2" = "p1",
+  ) => line(2, "runeActivated", text, { payment, seat });
+  const you = (energy: number, power: [import("@/lib/sim/engine").Domain, number][] = []) => ({
+    actor: "You",
+    energy,
+    power,
+  });
+
+  it("folds consecutive Rune lines of a seat into one paid line", () => {
+    const lines = [
+      rune("You exhausted Fury Rune and added 1 Energy", you(1)),
+      rune("You exhausted Fury Rune and added 1 Energy", you(1)),
+      rune("You recycled Fury Rune and added 1 Fury Power", you(0, [["fury", 1]])),
+      rune("You recycled Mind Rune and added 1 Mind Power", you(0, [["mind", 1]])),
+      line(2, "cardPlayed", "You played Bilgewater Tracker"),
+    ];
+    const [section] = groupActionsByTurn([action(0, lines)]);
+    const texts = section!.chunks.flatMap((c) => c.lines.map((l) => l.text));
+    expect(texts).toEqual([
+      "You paid 4: 2 Energy + 1 Fury Power + 1 Mind Power",
+      "You played Bilgewater Tracker",
+    ]);
+  });
+
+  it("keeps a single Rune line and never folds across seats or other events", () => {
+    const solo = rune("You exhausted Fury Rune and added 1 Energy", you(1));
+    const other = rune(
+      "Opponent exhausted Calm Rune and added 1 Energy",
+      { ...you(1), actor: "Opponent" },
+      "p2",
+    );
+    const sections = groupActionsByTurn([
+      action(0, [solo, line(2, "cardPlayed", "You played X"), solo]),
+      action(1, [other], "p2"),
+    ]);
+    const texts = sections[0]!.chunks.flatMap((c) => c.lines.map((l) => l.text));
+    expect(texts).toEqual([
+      "You exhausted Fury Rune and added 1 Energy",
+      "You played X",
+      "You exhausted Fury Rune and added 1 Energy",
+      "Opponent exhausted Calm Rune and added 1 Energy",
+    ]);
+  });
+
+  it("shows the folded line in Key events too", () => {
+    const lines = [rune("a", you(1)), rune("b", you(2))];
+    const [section] = groupActionsByTurn([action(0, lines)], { hideMinor: true });
+    expect(section!.chunks[0]!.lines.map((l) => l.text)).toEqual(["You paid 3: 3 Energy"]);
+  });
+});
