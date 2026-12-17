@@ -751,6 +751,11 @@
   display: contents;
 }
 
+/* #688: the tutorial's coach places itself too, and shows at every size. */
+.coachOverlay {
+  display: contents;
+}
+
 @media (max-height: 500px) {
   .modalSetup {
     position: fixed;

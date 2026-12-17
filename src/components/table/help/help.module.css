@@ -81,6 +81,7 @@
 
 .tipActions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -132,6 +133,10 @@
   }
   .tip .tipEyebrow {
     display: none;
+  }
+  /* The tutorial keeps its step count (#688). */
+  .coach[data-kind="tutorial"] .tip .tipEyebrow {
+    display: block;
   }
   .tip .tipTitle {
     font-size: var(--text-body);
@@ -191,6 +196,38 @@
 
 .tipDismiss {
   flex: none;
+}
+
+/* Tutorial actions are links (#688): same look as the buttons. */
+.tipDismiss,
+.tipPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.tipPrimary {
+  flex: none;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tipPrimary:active {
+  background-color: var(--color-primary-pressed);
+}
+
+@media (hover: hover) {
+  .tipPrimary:hover {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .tipDismiss:active,
