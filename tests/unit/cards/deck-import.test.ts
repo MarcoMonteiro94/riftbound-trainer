@@ -15,6 +15,14 @@ const sorted = (entries: DeckList["mainDeck"]) =>
   [...entries].sort((a, b) => a.name.localeCompare(b.name));
 
 describe("previewDeckImport", () => {
+  it("separates skipped lines from list-wide notes so the counts match (#714)", () => {
+    const preview = previewDeckImport("hello world\n3 Nonexistent Card\n2 Incinerate\nLegend: Foo");
+    expect(preview.lineWarnings.map((w) => w.line)).toEqual([1, 2, 4]);
+    expect(preview.lineWarnings.every((w) => w.message.startsWith(`Line ${w.line}:`))).toBe(true);
+    expect(preview.listNotes.map((w) => w.line)).toEqual([null, null]);
+    expect(preview.warnings).toHaveLength(5);
+  });
+
   it("reads a starter list into a legal deck with the same cards", () => {
     const preview = previewDeckImport(formatDeckText(annie));
     expect(preview.warnings).toEqual([]);

@@ -16,6 +16,10 @@ export interface DeckImportPreview {
   readonly list: DeckList;
   /** Avisos por linha do texto (a mensagem já começa com "Line N:"). */
   readonly warnings: readonly DeckTextWarning[];
+  /** Os avisos que apontam uma linha: é o que a tela chama de "lines skipped" (#714). */
+  readonly lineWarnings: readonly DeckTextWarning[];
+  /** Avisos sobre a lista toda (sem Legend, campeão inferido...): não são linhas ignoradas. */
+  readonly listNotes: readonly DeckTextWarning[];
   /** Problemas de legalidade; só existem quando há Legend e Chosen Champion. */
   readonly issues: readonly DeckIssue[];
   readonly counts: DeckCounts;
@@ -36,6 +40,8 @@ export function previewDeckImport(
   return {
     list,
     warnings,
+    lineWarnings: warnings.filter((w) => w.line !== null),
+    listNotes: warnings.filter((w) => w.line === null),
     issues: ready ? validateDeck(list, catalog) : [],
     counts: deckCounts(list),
     unsupported: unsupportedCards(list, catalog),
