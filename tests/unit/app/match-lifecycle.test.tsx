@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { createPracticeController } from "@/app/practice/practice-params";
 import { PracticeSession } from "@/app/practice/practice-session";
@@ -123,22 +123,19 @@ it("requires confirmation to concede, supports cancel, then names the opponent a
   expect(change?.textContent).toBe("Change deck");
 });
 
-it("rematch creates a fresh mulligan with the same opening hand", () => {
+it("#677: a seeded Rematch asks for a new seed instead of replaying the old one", () => {
+  const onNewGame = vi.fn();
   act(() =>
     root.render(
-      <PracticeSession setup={{ kind: "seed", seed: 1, vs: "hotseat" }} onNewGame={() => {}} />,
+      <PracticeSession setup={{ kind: "seed", seed: 1, vs: "hotseat" }} onNewGame={onNewGame} />,
     ),
   );
-  const original = cards().map((card) => card.dataset.cardId);
-  act(() => cards()[0]!.click());
-  click("Confirm mulligan");
-  click("Keep hand");
-  click("Start game");
   click("Concede");
   click("Concede game");
   click("Rematch");
-  expect(cards().map((card) => card.dataset.cardId)).toEqual(original);
-  expect(container.textContent).toContain("0 of 2 selected");
+  expect(onNewGame).toHaveBeenCalledTimes(1);
+  click("Rematch");
+  expect(onNewGame).toHaveBeenCalledTimes(2);
 });
 
 it("#502: the result sits over the final board, folds into a chip and opens again", () => {

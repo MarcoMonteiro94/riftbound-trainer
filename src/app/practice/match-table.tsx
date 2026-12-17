@@ -159,8 +159,10 @@ export interface MatchTableProps {
   /** The bot's difficulty, shown on the table and chosen in the practice controls. */
   readonly botLevel?: BotLevel;
   readonly onLevelChange?: (level: BotLevel) => void;
-  /** Restart with the same setup (same opening hands). */
+  /** Rematch from the result screen: a new seed when the match is seeded (#677). */
   readonly onRematch?: () => void;
+  /** Restart with the same setup (same opening hands). */
+  readonly onRestart?: () => void;
   /** Start over with a new seed. */
   readonly onNewGame?: () => void;
   /** A seeded match: its seed and decks, for the practice controls. */
@@ -202,6 +204,7 @@ export function MatchTable({
   botLevel,
   onLevelChange,
   onRematch,
+  onRestart,
   onNewGame,
   seeded,
   onDecksChange,
@@ -290,6 +293,7 @@ export function MatchTable({
     ? (next: PracticeDecks) => guard(() => onDecksChange(next))
     : undefined;
   const guardedRematch = onRematch ? () => guard(onRematch) : undefined;
+  const guardedRestart = onRestart ? () => guard(onRestart) : undefined;
   const guardedNewGame = onNewGame ? () => guard(onNewGame) : undefined;
   const protectPlayLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!live) return;
@@ -594,7 +598,7 @@ export function MatchTable({
                         onPrefsChange={setPrefs}
                         seeded={seeded}
                         onDecksChange={guardedDecksChange}
-                        onRestart={guardedRematch}
+                        onRestart={guardedRestart}
                         onNewSeed={seeded ? guardedNewGame : undefined}
                       />
                     </div>

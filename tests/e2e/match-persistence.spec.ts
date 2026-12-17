@@ -65,7 +65,9 @@ test("a finished match is listed in the hub with Rematch and can be deleted", as
   await expect(rows.first()).toContainText("Conceded");
 
   await rows.first().getByRole("link", { name: "Rematch" }).click();
-  await expect(page).toHaveURL(/\/practice\?seed=3/);
+  // A Rematch draws a new seed (#677).
+  await expect(page).toHaveURL(/\/practice\?seed=\d+/);
+  await expect(page).not.toHaveURL(/seed=3(&|$)/);
   await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
 
   await page.goto("/play");

@@ -77,22 +77,28 @@ test("after both mulligans, Start game goes to the First Player's Main phase", a
   await expect(page.getByRole("heading", { name: "Ready to start" })).toHaveCount(0);
 });
 
-test("conceding shows the opponent as winner; Rematch returns to the same opening hand", async ({
+test("conceding shows the opponent as winner; Rematch draws a new seed each time (#677)", async ({
   page,
 }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
   await expect(mulliganCards(page)).not.toHaveCount(0);
-  const opening = await cardIds(page);
-  await clickHeaderButton(page, "Concede");
-  await page.getByRole("button", { name: "Concede game" }).click();
-  const result = page.getByTestId("game-result");
-  await expect(result.getByRole("heading", { name: "Opponent wins" })).toBeVisible();
-  await expect(result.getByText("You conceded.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Concede", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Rematch" }).click();
-  await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
-  expect(await cardIds(page)).toEqual(opening);
-  await expect(page).toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
+  const seeds = [1];
+  for (let round = 0; round < 2; round++) {
+    await clickHeaderButton(page, "Concede");
+    await page.getByRole("button", { name: "Concede game" }).click();
+    const result = page.getByTestId("game-result");
+    await expect(result.getByRole("heading", { name: "Opponent wins" })).toBeVisible();
+    await expect(result.getByText("You conceded.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Concede", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Rematch" }).click();
+    await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/practice\?seed=\d+&vs=hotseat$/);
+    seeds.push(Number(new URL(page.url()).searchParams.get("seed")));
+  }
+  expect(new Set(seeds).size).toBe(3);
+  // A reload keeps the seed of the match in progress.
+  await page.reload();
+  expect(Number(new URL(page.url()).searchParams.get("seed"))).toBe(seeds[2]);
 });
 
 test("Play again starts a match with a new seed", async ({ page }) => {

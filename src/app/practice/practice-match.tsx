@@ -20,6 +20,7 @@ import {
   parsePracticeParams,
   practiceHref,
   practiceSetupHref,
+  NEW_MATCH_PARAM,
   randomSeed,
   storeBotLevel,
   storeSkipAnimation,
@@ -214,7 +215,7 @@ function PickSeed({ query }: { query: string }) {
     }
     const params = new URLSearchParams({ seed: String(randomSeed()) });
     for (const [key, value] of new URLSearchParams(query)) {
-      if (key !== "seed") params.append(key, value);
+      if (key !== "seed" && key !== NEW_MATCH_PARAM) params.append(key, value);
     }
     router.replace(`/practice?${params}`);
   }, [query, router]);

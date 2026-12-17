@@ -298,6 +298,23 @@ export function practiceHref(
   return `/practice?${query.toString()}`;
 }
 
+/**
+ * The link of a Rematch from the history: the match's link without its seed, so
+ * `/practice` draws a new one (#677). With nothing else in the query, `new=1`
+ * keeps it from reopening the match in progress. A scenario keeps its own link.
+ */
+export function rematchHref(href: string): string {
+  const [path, query = ""] = href.split("?");
+  const params = new URLSearchParams(query);
+  if (!params.has("seed")) return href;
+  params.delete("seed");
+  if ([...params].length === 0) params.set(NEW_MATCH_PARAM, "1");
+  return `${path}?${params.toString()}`;
+}
+
+/** Query flag that asks `/practice` for a new match; dropped once the seed is picked. */
+export const NEW_MATCH_PARAM = "new";
+
 /** The deck name the table header shows: a saved deck's name, a starter's name, or the id. */
 export function practiceDeckName(
   id: string,
