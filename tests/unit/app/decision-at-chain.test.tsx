@@ -76,6 +76,12 @@ describe("optional effect prompt (#578)", () => {
     expect(container.querySelector('[data-testid="chain-action"]')).toBeNull();
   });
 
+  it("keeps it, disabled, for the seat that waits on the other's decision", () => {
+    render(createScenarioController("decision-opponent"), "chain");
+    const action = container.querySelector<HTMLButtonElement>('[data-testid="chain-action"]');
+    expect(action?.disabled).toBe(true);
+  });
+
   it("keeps the chain's Pass/Resolve when nothing is pending", () => {
     render(createScenarioController("chain-stack"), "chain");
     expect(container.querySelector('[data-testid="chain-action"]')).not.toBeNull();

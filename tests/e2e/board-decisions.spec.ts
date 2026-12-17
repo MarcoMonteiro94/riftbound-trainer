@@ -119,7 +119,13 @@ test.describe("board decisions and setup overlays (#474)", () => {
         const portraitPhone = viewport.width < 900 && viewport.height > 500;
         const onTable = (await sheet.getAttribute("data-table-prompt")) === "true";
         const beside = await sheet.getAttribute("data-beside");
-        if (beside !== null) {
+        const atChain = await sheet.getAttribute("data-at-chain");
+        if (atChain !== null) {
+          // #578: a chain item's optional effect is asked above the row, by the chain.
+          expect(box.y + box.height, `${label}: above the battlefields`).toBeLessThanOrEqual(
+            row.y + 1,
+          );
+        } else if (beside !== null) {
           // #537: on desktop, combat damage sits right beside the contested battlefield.
           const target = (await page.locator('[data-battlefield-id="c5"]').boundingBox())!;
           const gap =

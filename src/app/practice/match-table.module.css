@@ -1563,26 +1563,55 @@
 .sheet[data-layout="prompt"][data-anchored][data-at-chain]:not([data-collapsed]) {
   top: calc(var(--field-top, var(--header-height, 51px)) + 4px);
   left: calc(var(--field-left, 0px) + var(--field-width, 100vw) / 2);
-  max-height: calc(100dvh - var(--field-top, var(--header-height, 51px)) - 8px);
+  display: flex;
+  flex-direction: column;
+  /* Under the header and above the battlefield row: the card's text gives way
+     first, never the question or Yes/No. */
+  max-height: min(
+    calc(100dvh - var(--field-top, var(--header-height, 51px)) - 8px),
+    calc(var(--bf-row-top, 100dvh) - var(--field-top, var(--header-height, 51px)) - 12px)
+  );
   transform: translateX(-50%);
+}
+.sheet[data-at-chain]:not([data-collapsed]) [role="group"] {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.sheet[data-at-chain]:not([data-collapsed]) [data-testid="decision-source"] {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-height: 800px) {
+  .sheet[data-at-chain]:not([data-collapsed]) [data-testid="decision-source"] > :first-child {
+    width: 30px;
+  }
 }
 
 @media (min-width: 900px) and (min-height: 501px) {
   .sheet[data-layout="prompt"][data-anchored][data-at-chain="card"]:not([data-collapsed]) {
     --chain-prompt-width: min(340px, calc(100vw - 16px));
-    top: calc(var(--chain-card-top) + var(--chain-card-height) / 2);
+    /* Its bottom edge is level with the chain card's middle, but never lower
+       than just above the battlefield row: the battlefields stay in sight. */
+    top: min(
+      calc(var(--chain-card-top) + var(--chain-card-height) / 2),
+      calc(var(--bf-row-top) - 8px)
+    );
     left: max(
       8px,
       calc(var(--field-left, 0px) + var(--field-width, 100vw) - var(--chain-prompt-width) - 14px)
     );
     width: var(--chain-prompt-width);
+    max-height: calc(var(--bf-row-top) - var(--field-top, 0px) - 12px);
     overflow: visible;
-    transform: translateY(-50%);
+    transform: translateY(-100%);
   }
   /* The pointer toward the chain item it comes from. */
   .sheet[data-layout="prompt"][data-anchored][data-at-chain="card"]:not([data-collapsed])::after {
     position: absolute;
-    top: 50%;
+    bottom: 22px;
     right: -7px;
     width: 12px;
     height: 12px;
@@ -1590,7 +1619,64 @@
     border-right: 1px solid var(--color-primary-line);
     background-color: var(--color-bg-deep);
     content: "";
-    transform: translateY(-50%) rotate(45deg);
+    transform: rotate(45deg);
+  }
+}
+
+/* Landscape phones: one strip under the header, like the conquer strip, so the
+   battlefield row right under it stays in sight: the card (art and name), the
+   question, Yes and No, then Setup and Minimize. */
+@media (max-height: 500px) {
+  .sheet[data-layout="prompt"][data-anchored][data-at-chain]:not([data-collapsed]) {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    width: calc(var(--field-width, 100vw) - 16px);
+    max-width: 780px;
+    padding: 4px var(--space-2);
+  }
+  .sheet[data-at-chain]:not([data-collapsed]) > .sheetHead {
+    order: 2;
+    flex: none;
+    min-height: 0;
+  }
+  .sheet[data-at-chain]:not([data-collapsed]) .panelTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sheet[data-at-chain]:not([data-collapsed]) [role="group"] {
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+  }
+  .sheet[data-at-chain]:not([data-collapsed])
+    [role="group"]
+    > :not([data-testid="decision-source"]) {
+    flex: none;
+  }
+  .sheet[data-at-chain]:not([data-collapsed]) [role="group"] button {
+    min-width: 76px;
+  }
+  .sheet[data-at-chain]:not([data-collapsed]) [data-testid="decision-source"] {
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 0;
+    padding: 2px var(--space-1);
+  }
+  .sheet[data-at-chain]:not([data-collapsed]) [data-testid="decision-source"] > :first-child {
+    width: 26px;
+  }
+  .sheet[data-at-chain]:not([data-collapsed])
+    [data-testid="decision-source"]
+    > :last-child
+    > :not(:first-child) {
+    display: none;
   }
 }
 

@@ -100,9 +100,10 @@ export function ChainAction({
   const dispatch = useDispatch();
   const decision = usePendingDecision(seat);
   const [error, setError] = useState<string | null>(null);
-  // #578: while a decision is open the chain and the showdown wait on it; their
-  // button would only sit there disabled next to the prompt, so it steps aside.
-  if (place !== "column" && action.place === place && !action.intent && decision !== null) {
+  // #578: while this seat's decision is open the chain and the showdown wait on
+  // it; their button would only sit there disabled next to the prompt, so it
+  // steps aside. A seat waiting on the other's decision keeps it, disabled.
+  if (place !== "column" && action.place === place && !action.intent && decision?.seat === seat) {
     return null;
   }
   if (action.place !== place) {
