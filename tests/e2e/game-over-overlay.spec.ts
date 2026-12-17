@@ -96,13 +96,22 @@ test("the result opens over the frozen final board, folds away and opens again",
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       }),
     );
+    // #499: under 520px "Replay same shuffle" takes its own row (one line), the other two share the row below.
+    const narrow = viewport.width < 520;
+    const even = narrow ? cells.slice(1) : cells;
+    if (narrow) {
+      expect(cells[0]!.y, label).toBeLessThan(cells[1]!.y);
+      expect(cells[0]!.width, label).toBeGreaterThan(cells[1]!.width * 1.5);
+    }
     for (const cell of cells) {
-      expect(Math.abs(cell.width - cells[0]!.width), label).toBeLessThanOrEqual(1);
-      expect(Math.abs(cell.y - cells[0]!.y), label).toBeLessThanOrEqual(1);
       expect(Math.round(cell.height), label).toBeGreaterThanOrEqual(44);
       expect(cell.y, label).toBeGreaterThan(rematch.y);
     }
-    const gaps = cells.slice(1).map((cell, i) => cell.x - (cells[i]!.x + cells[i]!.width));
+    for (const cell of even) {
+      expect(Math.abs(cell.width - even[0]!.width), label).toBeLessThanOrEqual(1);
+      expect(Math.abs(cell.y - even[0]!.y), label).toBeLessThanOrEqual(1);
+    }
+    const gaps = even.slice(1).map((cell, i) => cell.x - (even[i]!.x + even[i]!.width));
     for (const gap of gaps) expect(Math.abs(gap - gaps[0]!), label).toBeLessThanOrEqual(1);
     expect(await noScroll(page), label).toEqual({ height: 0, width: 0 });
 
