@@ -2649,6 +2649,15 @@ a.boardRailButton {
     overflow: clip;
   }
 
+  /* #701: the server HTML and the frames before use-board-canvas measures the
+     field have no data-canvas, so the board would paint once unscaled and then
+     jump to its scale. It stays transparent until the scale is set; opacity,
+     not visibility, so no descendant can show through. The phone never gets
+     data-canvas and this media query never applies there. */
+  .field:not([data-canvas]) [data-testid="table"] {
+    opacity: 0;
+  }
+
   .field[data-canvas] [data-testid="table"] {
     flex: none;
     width: var(--board-w);
