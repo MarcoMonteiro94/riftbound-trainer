@@ -287,6 +287,19 @@ export const passiveEffects: EffectProvider = (state, defs) => derivePassives(st
 const victoryScoreEffectsOnly: EffectProvider = (state, defs) =>
   derivePassives(state, defs, undefined, "victoryScore");
 
+/**
+ * `victoryScoreEffectsOnly` de uma derivação: o estado não muda enquanto ela
+ * roda (tudo é síncrono e puro), então os efeitos de Victory Score são os mesmos
+ * em cada leitura de tags/palavras-chave por objeto e são derivados uma vez (#599).
+ */
+function victoryScoreOnceFor(state: GameState, defs: CardDefinitionMap): EffectProvider {
+  let derived: readonly ContinuousEffect[] | undefined;
+  return (current, currentDefs) =>
+    current === state && currentDefs === defs
+      ? (derived ??= victoryScoreEffectsOnly(state, defs))
+      : victoryScoreEffectsOnly(current, currentDefs);
+}
+
 /** 725, 821.1.c: evaluate only the chosen Equipment's cost text for this payment. */
 export function inactiveEquipCosts(
   state: GameState,
@@ -302,6 +315,7 @@ function derivePassives(
   equipSource?: CardInstanceId,
   onlyOp?: EffectSpec["op"]["kind"],
 ): ContinuousEffect[] {
+  const victoryOnce = victoryScoreOnceFor(state, defs);
   // Read once per card in this call: the sorts below compare the same ids many times (#126).
   const stamps = new Map<CardInstanceId, number>();
   const timestampOf = (id: CardInstanceId) => {
@@ -460,8 +474,7 @@ function derivePassives(
       const ctx: EvalContext = {
         defs,
         rules: {
-          effectProviders:
-            onlyOp === undefined ? [buffProvider, victoryScoreEffectsOnly] : [buffProvider],
+          effectProviders: onlyOp === undefined ? [buffProvider, victoryOnce] : [buffProvider],
         },
         source: id,
         controller,
@@ -663,12 +676,14 @@ const combatKeywordMight: EffectProvider = (state, defs) => {
   const designations = state.showdown?.combat?.designations;
   if (designations === undefined) return [];
   const effects: ContinuousEffect[] = [];
+  // #599: the effects the keywords are read through, once for every designated unit.
+  const sources = allEffects(state, defs, KEYWORD_SOURCES);
   for (const id of Object.keys(designations).sort() as CardInstanceId[]) {
     const designation = designations[id];
     const card = Object.hasOwn(state.cards, id) ? state.cards[id] : undefined;
     if (!card || !Object.hasOwn(defs, card.defId)) continue;
     const keyword = designation === "attacker" ? "assault" : "shield";
-    const amount = keywordValue(state, defs, id, keyword, KEYWORD_SOURCES);
+    const amount = keywordValue(state, defs, id, keyword, KEYWORD_SOURCES, sources);
     if (amount <= 0) continue;
     effects.push({
       id: `combat:${keyword}:${id}`,

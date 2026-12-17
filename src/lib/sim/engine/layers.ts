@@ -156,8 +156,35 @@ export function allEffects(
   providers: readonly EffectProvider[],
 ): ContinuousEffect[] {
   const plain = readable(state);
+  // #599: o resultado depende só do estado, das defs e dos providers. Um estado congelado
+  // (saída de `produce`) nunca muda, então vale guardar o cálculo por identidade: sem isso,
+  // cada leitura de Might/keyword de cada unidade refaz todos os passivos do jogo.
+  if (!Object.isFrozen(plain)) return computeEffects(plain, defs, providers);
+  let byDefs = effectsCache.get(plain);
+  if (byDefs === undefined) effectsCache.set(plain, (byDefs = new WeakMap()));
+  let byProviders = byDefs.get(defs);
+  if (byProviders === undefined) byDefs.set(defs, (byProviders = new WeakMap()));
+  let cached = byProviders.get(providers);
+  if (cached === undefined) {
+    cached = Object.freeze(computeEffects(plain, defs, providers)) as ContinuousEffect[];
+    byProviders.set(providers, cached);
+  }
+  return cached;
+}
+
+function computeEffects(
+  plain: GameState,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[],
+): ContinuousEffect[] {
   return [...plain.effects, ...providers.flatMap((provide) => provide(plain, defs))];
 }
+
+/** `allEffects` por estado congelado, defs e lista de providers (identidade). */
+const effectsCache = new WeakMap<
+  GameState,
+  WeakMap<CardDefinitionMap, WeakMap<readonly EffectProvider[], ContinuousEffect[]>>
+>();
 
 /**
  * The stored and provided effects on `id`, checked against their layer. Shared
@@ -201,9 +228,12 @@ export function resolveMight(
   defs: CardDefinitionMap,
   id: CardInstanceId,
   providers: readonly EffectProvider[] = [],
+  all?: readonly ContinuousEffect[],
 ): ResolvedMight {
   const printed = printedMight(state, defs, id);
-  const effects = collectEffects(state, defs, id, providers).sort(byTimestamp);
+  const effects = (
+    all === undefined ? collectEffects(state, defs, id, providers) : effectsOn(all, id)
+  ).sort(byTimestamp);
   const inLayer = (layer: EffectLayer) => effects.filter((effect) => effect.layer === layer);
 
   // Layer 1 (Copy, 479.1): no op yet. Layer 3 (479.3) is keywords (`keywords.ts`).
@@ -234,8 +264,9 @@ export function getMight(
   defs: CardDefinitionMap,
   id: CardInstanceId,
   providers: readonly EffectProvider[] = [],
+  all?: readonly ContinuousEffect[],
 ): number {
-  return resolveMight(state, defs, id, providers).effective;
+  return resolveMight(state, defs, id, providers, all).effective;
 }
 
 /** 143.2.c: the Might spells, abilities and Combat read: a negative Might counts as 0. */
