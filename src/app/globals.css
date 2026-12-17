@@ -18,7 +18,8 @@ body {
   font-size: var(--text-body);
   line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  /* Subpixel glyph advances: with hinted integer advances small text loses its word spaces. */
+  text-rendering: geometricPrecision;
 }
 
 h1 {

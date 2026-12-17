@@ -31,9 +31,9 @@ test("real starter cards show their art and name in the hand and on the battlefi
   const first = cards.first();
   await expect(first.getByTestId("card-art-frame")).toBeVisible();
   await expect(first.getByTestId("card-art")).toBeVisible();
-  const name = first.locator('[class*="cardName"]');
-  await expect(name).toBeVisible();
-  await expect(name).not.toBeEmpty();
+  // The printed art carries the name: no text overlay, the name stays the accessible name.
+  await expect(first).toHaveAttribute("aria-label", /\S/);
+  await expect(first.locator('[class*="cardName"]')).toHaveCount(0);
 
   for (const battlefield of ["Windswept Hillock", "Trifarian War Camp"]) {
     const region = page.getByRole("region", { name: `Battlefield ${battlefield}` });

@@ -11,6 +11,17 @@ const LANDSCAPE = { width: 700, height: 500 };
 /** Must be listed in `images.qualities` (next.config.ts): the optimizer's default q75 softens the art. */
 const ART_QUALITY = 90;
 
+/**
+ * Art is always served at 2x the displayed width, even on a 1x screen: the hint is doubled
+ * (`128px` becomes `256px`, `22vw` becomes `44vw`; media conditions in parentheses are untouched),
+ * and the optimizer caps the result at the source's 744px.
+ */
+export function supersample(sizes: string): string {
+  return sizes.replace(/(\([^)]*\))|(\d+(?:\.\d+)?)(px|vw)/g, (match, condition, value, unit) =>
+    condition ? match : `${Number(value) * 2}${unit}`,
+  );
+}
+
 export interface CardImageProps {
   /** Official art (catalog `imageUrl`); null or a failed load renders `fallback`. */
   readonly src: string | null | undefined;
@@ -62,7 +73,7 @@ export function CardImage({
         alt={alt}
         width={dimensions.width}
         height={dimensions.height}
-        sizes={sizes}
+        sizes={supersample(sizes)}
         quality={ART_QUALITY}
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}

@@ -437,13 +437,14 @@ test("landscape phone: its own layout keeps a full-width board, compact actions 
     const box = (await battlefield.boundingBox())!;
     expect(box.width).toBeGreaterThan(200);
   }
-  // Landscape hand keeps art and names in a compact fan (#473 review P2-4).
+  // Landscape hand keeps art (which carries the name) in a compact fan (#473 review P2-4).
   const handCards = page.locator('[data-area="hand"] [role="img"]');
   expect(await handCards.count()).toBeGreaterThan(1);
   for (const index of [0, 1]) {
     const card = handCards.nth(index);
     await expect(card.getByTestId("card-art-frame")).toBeVisible();
-    await expect(card.locator('[class*="cardName"]')).not.toBeEmpty();
+    // The printed art carries the name; the card keeps it as its accessible name.
+    await expect(card).toHaveAttribute("aria-label", /\S/);
   }
   const firstBox = (await handCards.nth(0).boundingBox())!;
   const secondBox = (await handCards.nth(1).boundingBox())!;

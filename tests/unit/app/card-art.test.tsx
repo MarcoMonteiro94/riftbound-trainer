@@ -46,8 +46,17 @@ describe("table Card art", () => {
   });
 
   it("sizes the art for its context", () => {
-    expect(render(view(), "hand").querySelector("img")?.getAttribute("sizes")).toBe("128px");
-    expect(render(view(), "board").querySelector("img")?.getAttribute("sizes")).toBe("128px");
+    expect(render(view(), "hand").querySelector("img")?.getAttribute("sizes")).toBe("256px");
+    expect(render(view(), "board").querySelector("img")?.getAttribute("sizes")).toBe("256px");
+  });
+
+  it("shows no text name over the art, only as the no-art fallback", () => {
+    const el = render(view());
+    expect(el.textContent).not.toContain("Incinerate");
+    act(() => {
+      el.querySelector('[data-testid="card-art"]')!.dispatchEvent(new Event("error"));
+    });
+    expect(el.textContent).toContain("Incinerate");
   });
 
   it("falls back to the text card when the image fails", () => {
