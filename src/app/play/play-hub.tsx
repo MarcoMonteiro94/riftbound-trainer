@@ -12,19 +12,28 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useSyncExternalStore, type CSSProperties } from "react";
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CardImage, DomainGlyph } from "@/components/cards";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
-import type { Domain } from "@/lib/sim/engine";
+import { BOT_LEVELS, type BotLevel } from "@/lib/sim/ai";
+import type { Domain, Seat } from "@/lib/sim/engine";
+import { useLocalDecks } from "@/app/decks/local-deck";
+import {
+  BOT_LEVEL_CHANGE_EVENT,
+  BOT_LEVEL_LABELS,
+  DEFAULT_BOT_LEVEL,
+  storedBotLevel,
+} from "@/app/practice/practice-params";
 import { replayTips } from "@/lib/sim/client/onboarding-store";
 import {
   EQUIPPED_DECK_CHANGE_EVENT,
   normalizeEquippedDeck,
+  opponentDeckFor,
   playPracticeHref,
   readEquippedDeck,
   writeEquippedDeck,
 } from "./equipped-deck";
-import type { PlayDeckView } from "./play-decks";
+import { localPlayDecks, type PlayDeckView } from "./play-decks";
 import { FIRST_MATCH_DONE_EVENT, hasCompletedFirstMatch, tutorialPracticeHref } from "./tutorial";
 import styles from "./play.module.css";
 
@@ -71,6 +80,30 @@ function DomainGlyphs({ domains }: { readonly domains: readonly Domain[] }) {
   );
 }
 
+const OPPONENT_DEFAULT = "default";
+const OPPONENT_SURPRISE = "surprise";
+type FirstChoice = "random" | Seat;
+const FIRST_CHOICES: readonly { value: FirstChoice; label: string }[] = [
+  { value: "random", label: "Random" },
+  { value: "p1", label: "Me" },
+  { value: "p2", label: "Bot" },
+];
+
+function unscriptedWarning(count: number): string {
+  return count === 1
+    ? "1 card has no rules script and will play without rules text."
+    : `${count} cards have no rules scripts and will play without rules text.`;
+}
+
+function subscribeBotLevel(onChange: () => void): () => void {
+  window.addEventListener(BOT_LEVEL_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(BOT_LEVEL_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
 export interface PlayHubProps {
   readonly decks: readonly PlayDeckView[];
   readonly savedDecksUnavailable: boolean;
@@ -90,7 +123,13 @@ function subscribeTutorial(onChange: () => void): () => void {
   };
 }
 
-export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
+export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubProps) {
+  // Local drafts live in this browser's storage, so they join after hydration.
+  const localRecords = useLocalDecks();
+  const decks = useMemo(
+    () => [...serverDecks, ...(localRecords ? localPlayDecks(localRecords) : [])],
+    [serverDecks, localRecords],
+  );
   const deckIds = useMemo(() => decks.map((deck) => deck.id), [decks]);
   const equippedId = useSyncExternalStore(
     subscribeEquipped,
@@ -106,13 +145,43 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
 
   const equipped = decks.find((deck) => deck.id === equippedId) ?? decks[0];
   const starters = decks.filter((deck) => deck.kind === "starter");
+
+  // Pre-match setup for the bot match: opponent deck, difficulty, First Player.
+  const [opponentChoice, setOpponentChoice] = useState<string>(OPPONENT_DEFAULT);
+  const [levelChoice, setLevelChoice] = useState<BotLevel | null>(null);
+  const [firstChoice, setFirstChoice] = useState<FirstChoice>("random");
+  const storedLevel = useSyncExternalStore(subscribeBotLevel, storedBotLevel, () => null);
+  const level = levelChoice ?? storedLevel ?? DEFAULT_BOT_LEVEL;
+  // "Surprise me" is rolled when it is picked (render stays free of randomness).
+  const [surpriseRoll, setSurpriseRoll] = useState<number | null>(null);
+  const defaultOpponentId = opponentDeckFor(equippedId);
+  const surpriseId =
+    surpriseRoll === null || decks.length === 0
+      ? defaultOpponentId
+      : decks[Math.floor(surpriseRoll * decks.length)]!.id;
+  const opponentId =
+    opponentChoice === OPPONENT_DEFAULT
+      ? defaultOpponentId
+      : opponentChoice === OPPONENT_SURPRISE
+        ? surpriseId
+        : decks.some((deck) => deck.id === opponentChoice)
+          ? opponentChoice
+          : defaultOpponentId;
+  const opponent = decks.find((deck) => deck.id === opponentId);
+
   const hrefFor = (p1?: string) =>
     playPracticeHref({
       opponent: "bot",
       equippedId,
       ...(p1 ? { p1 } : {}),
     });
-  const botHref = hrefFor();
+  const botHref = playPracticeHref({
+    opponent: "bot",
+    equippedId,
+    p2: opponentId,
+    level,
+    ...(firstChoice === "random" ? {} : { first: firstChoice }),
+  });
   const hotseatHref = playPracticeHref({
     opponent: "hotseat",
     equippedId,
@@ -189,6 +258,94 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
           <GraduationCap aria-hidden="true" size={16} />
           {completedFirstMatch ? "Replay tutorial" : "Start tutorial"}
         </Link>
+      </section>
+
+      <section className={styles.setup} aria-labelledby="setup-title" data-testid="prematch">
+        <div className={styles.setupHead}>
+          <p className={styles.overline}>Play vs Bot</p>
+          <h2 id="setup-title">Match setup</h2>
+        </div>
+        <div className={styles.setupGrid}>
+          <div className={styles.setupField}>
+            <span className={styles.setupLabel}>Your deck</span>
+            <p className={styles.setupValue} data-testid="setup-your-deck">
+              {equipped?.name}
+            </p>
+            {equipped && equipped.unscriptedCount > 0 && (
+              <p className={styles.deckWarning} data-testid="setup-warning-you">
+                {unscriptedWarning(equipped.unscriptedCount)}
+              </p>
+            )}
+          </div>
+          <div className={styles.setupField}>
+            <label className={styles.setupLabel} htmlFor="setup-opponent">
+              Opponent deck
+            </label>
+            <select
+              id="setup-opponent"
+              className={styles.select}
+              value={opponentChoice}
+              onChange={(event) => {
+                setOpponentChoice(event.target.value);
+                if (event.target.value === OPPONENT_SURPRISE) setSurpriseRoll(Math.random());
+              }}
+            >
+              <option value={OPPONENT_DEFAULT}>
+                Default ({decks.find((deck) => deck.id === defaultOpponentId)?.name ?? "starter"})
+              </option>
+              <option value={OPPONENT_SURPRISE}>Surprise me</option>
+              {decks.map((deck) => (
+                <option key={deck.id} value={deck.id}>
+                  {deck.name}
+                </option>
+              ))}
+            </select>
+            {opponentChoice === OPPONENT_SURPRISE && opponent && (
+              <p className={styles.setupHint}>Today&apos;s pick: {opponent.name}</p>
+            )}
+            {opponent && opponent.unscriptedCount > 0 && (
+              <p className={styles.deckWarning} data-testid="setup-warning-opponent">
+                {unscriptedWarning(opponent.unscriptedCount)}
+              </p>
+            )}
+          </div>
+          <div className={styles.setupField} role="group" aria-label="Bot level">
+            <span className={styles.setupLabel} aria-hidden="true">
+              Bot level
+            </span>
+            <div className={styles.segmented}>
+              {BOT_LEVELS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={styles.segment}
+                  aria-pressed={level === option}
+                  onClick={() => setLevelChoice(option)}
+                >
+                  {BOT_LEVEL_LABELS[option]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={styles.setupField} role="group" aria-label="Who goes first">
+            <span className={styles.setupLabel} aria-hidden="true">
+              Who goes first
+            </span>
+            <div className={styles.segmented}>
+              {FIRST_CHOICES.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={styles.segment}
+                  aria-pressed={firstChoice === value}
+                  onClick={() => setFirstChoice(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </section>
 
       <section aria-labelledby="modes-title" className={styles.modesSection}>
@@ -370,19 +527,21 @@ export function PlayHub({ decks, savedDecksUnavailable }: PlayHubProps) {
                       <DomainGlyphs domains={deck.domains} />
                     </p>
                     <p className={styles.deckMeta}>
-                      {deck.kind === "starter" ? "Starter" : "Saved deck"} ·{" "}
-                      {domainList(deck.domains)} · {deckCounts(deck)}
+                      {deck.kind === "starter"
+                        ? "Starter"
+                        : deck.kind === "local"
+                          ? "Local draft"
+                          : "Saved deck"}{" "}
+                      · {domainList(deck.domains)} · {deckCounts(deck)}
                     </p>
                     {deck.unscriptedCount > 0 && (
                       <p className={styles.deckWarning} data-testid="deck-support-warning">
-                        {deck.unscriptedCount === 1
-                          ? "1 card has no rules script and will play without rules text."
-                          : `${deck.unscriptedCount} cards have no rules scripts and will play without rules text.`}
+                        {unscriptedWarning(deck.unscriptedCount)}
                       </p>
                     )}
                   </div>
                   <div className={styles.deckActions}>
-                    {deck.kind === "saved" && (
+                    {deck.kind !== "starter" && (
                       <Link
                         href={hrefFor(deck.id)}
                         className={styles.outlineButton}

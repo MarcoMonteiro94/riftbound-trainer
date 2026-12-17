@@ -4,6 +4,7 @@
  */
 
 import type { BotLevel } from "@/lib/sim/ai";
+import type { Seat } from "@/lib/sim/engine";
 import { practiceHref } from "@/app/practice/practice-params";
 import type { PracticeOpponent } from "@/app/practice/practice-params";
 
@@ -70,6 +71,10 @@ export interface PlayPracticeHrefOptions {
   readonly p1?: string;
   /** The bot difficulty; omitted when the practice default should apply. */
   readonly level?: BotLevel;
+  /** Player 2's deck; the other starter when absent. */
+  readonly p2?: string;
+  /** Who is the First Player; the seed's draw when absent. */
+  readonly first?: Seat;
 }
 
 /**
@@ -82,8 +87,9 @@ export function playPracticeHref({
   equippedId,
   p1 = equippedId,
   level,
+  p2 = opponentDeckFor(p1),
+  first,
 }: PlayPracticeHrefOptions): string {
-  const p2 = opponentDeckFor(p1);
   const url = new URL(
     seed === undefined ? "/practice" : practiceHref(seed, { p1, p2 }, opponent),
     "http://local",
@@ -94,6 +100,7 @@ export function playPracticeHref({
   url.searchParams.set("p1", p1);
   url.searchParams.set("p2", p2);
   url.searchParams.set("vs", opponent);
+  if (first !== undefined) url.searchParams.set("first", first);
   if (opponent === "bot" && level !== undefined) {
     url.searchParams.set("level", level);
   }

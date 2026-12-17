@@ -127,7 +127,7 @@ export function PracticeMatch({ savedDecks, savedDecksUnavailable }: SavedDeckPr
   // controller; anything else (a hash change, a re-render, a new level) keeps the match.
   const key =
     setup.kind === "seed"
-      ? `seed:${setup.seed}:${opponentOf(setup)}:${(setup.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(setup.decks ?? DEFAULT_PRACTICE_DECKS).p2}`
+      ? `seed:${setup.seed}:${opponentOf(setup)}:${(setup.decks ?? DEFAULT_PRACTICE_DECKS).p1}:${(setup.decks ?? DEFAULT_PRACTICE_DECKS).p2}:${setup.first ?? ""}`
       : `scenario:${setup.id}:${opponentOf(setup)}`;
   return (
     <PracticeTable
@@ -163,12 +163,24 @@ function PracticeTable({
       setup={setup}
       savedDecks={savedDecks}
       savedDecksUnavailable={savedDecksUnavailable}
-      onNewGame={() => router.push(practiceHref(randomSeed(), decks, opponentOf(setup), level))}
+      onNewGame={() =>
+        router.push(
+          practiceHref(
+            randomSeed(),
+            decks,
+            opponentOf(setup),
+            level,
+            setup.kind === "seed" ? setup.first : undefined,
+          ),
+        )
+      }
       onDecksChange={
         setup.kind === "seed"
           ? (next) => {
               if (next.p1 !== decks.p1) writeEquippedDeck(next.p1);
-              router.push(practiceHref(setup.seed, next, opponentOf(setup), setup.level));
+              router.push(
+                practiceHref(setup.seed, next, opponentOf(setup), setup.level, setup.first),
+              );
             }
           : undefined
       }
