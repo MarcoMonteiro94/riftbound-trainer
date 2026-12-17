@@ -14,7 +14,7 @@ async function seq(page: Page): Promise<number> {
 
 /** Keeps the opening hand and starts the game if it is the human who goes first. */
 async function openGame(page: Page) {
-  await page.goto("/practice?seed=3&vs=bot");
+  await page.goto("/practice?seed=3&vs=bot&setup=auto");
   await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
   await page.getByRole("button", { name: "Keep hand" }).click();
   const start = page.getByRole("button", { name: "Start game" });
