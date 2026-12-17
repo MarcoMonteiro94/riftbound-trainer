@@ -245,14 +245,14 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
         data-testid="tutorial-block"
       >
         <div className={styles.tutorialCopy}>
-          <p className={styles.overline}>Tutorial</p>
+          <p className={styles.overline}>First match</p>
           <h2 id="tutorial-title" className={styles.tutorialTitle}>
-            {completedFirstMatch ? "Replay the tutorial" : "Start with the tutorial"}
+            {completedFirstMatch ? "Replay the first match" : "First match with tips"}
           </h2>
           <p className={styles.tutorialDesc}>
             {completedFirstMatch
-              ? "Run the guided match again against the Easy bot with first-match tips turned back on."
-              : "New to Riftbound? Play a guided match against the Easy bot while first-match tips walk you from mulligan to scoring."}
+              ? "Play the Easy bot again with first-match tips turned back on. Tips cover the mulligan, your first turn, the chain and scoring; Help replays them any time."
+              : "New to Riftbound? Play the Easy bot with a few tips along the way: mulligan, your first turn, the chain and scoring. Help replays them any time."}
           </p>
         </div>
         <Link
@@ -262,7 +262,7 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
           onClick={() => replayTips()}
         >
           <GraduationCap aria-hidden="true" size={16} />
-          {completedFirstMatch ? "Replay tutorial" : "Start tutorial"}
+          {completedFirstMatch ? "Replay first match" : "Start first match"}
         </Link>
       </section>
 

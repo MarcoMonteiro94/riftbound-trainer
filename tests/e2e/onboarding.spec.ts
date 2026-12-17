@@ -155,3 +155,30 @@ test("the header Help control is reachable and at least 44px on a phone", async 
     expect(target!.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+// #685: on desktop the first-match tip stays on the board; the side column
+// (chain, decision, turn log) is never covered, and the tip can be shown again.
+test("on desktop the first-match tip never covers the side panel and Help replays it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the side column is a desktop layout");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/practice?scenario=main-phase");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await expect(shownTip(page)).toBeVisible();
+  const overlap = await page.evaluate(() => {
+    const panel = document.querySelector('[data-area="panel"]')!.getBoundingClientRect();
+    const shown = document.querySelector<HTMLElement>(
+      '[data-testid="coach-mark"] [data-shown="true"]',
+    )!;
+    const r = shown.getBoundingClientRect();
+    return Math.min(r.right, panel.right) - Math.max(r.left, panel.left) > 0.5;
+  });
+  expect(overlap, "the tip overlaps the side panel").toBe(false);
+  await dismissTip(page);
+  await expect(shownTip(page)).toHaveCount(0);
+  await helpButton(page).click();
+  await overlay(page).getByRole("button", { name: "Replay tips" }).click();
+  await page.keyboard.press("Escape");
+  await expect(shownTip(page)).toBeVisible();
+});

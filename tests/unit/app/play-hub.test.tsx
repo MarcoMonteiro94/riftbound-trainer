@@ -52,7 +52,7 @@ describe("PlayHub", () => {
     expect(container.textContent).toContain("Practice · Hot-seat");
     expect(container.textContent).toContain("Annie – Dark Child");
     expect(container.textContent).toContain("Garen – Might of Demacia");
-    expect(container.textContent).toContain("New to Riftbound?");
+    expect(container.textContent).toContain("First match with tips");
     expect(container.textContent).toContain("Channel runes");
     expect(container.textContent).toContain("Online 1v1");
     expect(container.textContent).toContain("Coming soon");
@@ -102,26 +102,26 @@ describe("PlayHub", () => {
   it("offers the tutorial CTA against the Easy bot and clears seen tips on the way in", () => {
     window.localStorage.setItem(SEEN_TIPS_KEY, JSON.stringify(["mulligan", "firstMain"]));
     act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
-    const tutorial = new URL(link("Start tutorial")!.href, "http://x");
+    const tutorial = new URL(link("Start first match")!.href, "http://x");
     expect(tutorial.pathname).toBe("/practice");
     expect(tutorial.searchParams.get("vs")).toBe("bot");
     expect(tutorial.searchParams.get("level")).toBe("facil");
     expect(tutorial.searchParams.get("p1")).toBe("annie");
     expect(tutorial.searchParams.get("p2")).toBe("garen");
-    expect(container.textContent).toContain("New to Riftbound?");
-    const cta = link("Start tutorial")!;
+    expect(container.textContent).toContain("First match with tips");
+    const cta = link("Start first match")!;
     cta.addEventListener("click", (event) => event.preventDefault());
     act(() => cta.click());
     expect(window.localStorage.getItem(SEEN_TIPS_KEY)).toBeNull();
   });
 
-  it("turns the tutorial block into Replay tutorial after the first completed match", () => {
+  it("turns the first-match block into Replay first match after the first completed match", () => {
     window.localStorage.setItem(FIRST_MATCH_DONE_KEY, "1");
     act(() => root.render(<PlayHub decks={playStarterDecks()} savedDecksUnavailable={false} />));
-    expect(container.textContent).toContain("Replay the tutorial");
-    expect(link("Replay tutorial")).toBeDefined();
-    expect(link("Start tutorial")).toBeUndefined();
-    const replay = new URL(link("Replay tutorial")!.href, "http://x");
+    expect(container.textContent).toContain("Replay the first match");
+    expect(link("Replay first match")).toBeDefined();
+    expect(link("Start first match")).toBeUndefined();
+    const replay = new URL(link("Replay first match")!.href, "http://x");
     expect(replay.searchParams.get("level")).toBe("facil");
     expect(replay.searchParams.get("vs")).toBe("bot");
   });
