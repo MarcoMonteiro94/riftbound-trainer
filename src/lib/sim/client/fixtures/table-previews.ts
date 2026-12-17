@@ -23,7 +23,7 @@ import {
 import { createMatchController } from "../match-controller";
 import { SCENARIO_IDS, createScenarioController, SCENARIOS } from "../scenarios";
 
-export const TABLE_PREVIEW_IDS = ["full-board", ...SCENARIO_IDS] as const;
+export const TABLE_PREVIEW_IDS = ["full-board", "crowded-battlefield", ...SCENARIO_IDS] as const;
 export type TablePreviewId = (typeof TABLE_PREVIEW_IDS)[number];
 
 export function isTablePreviewId(value: unknown): value is TablePreviewId {
@@ -176,13 +176,41 @@ export function fullBoardPreview(): TablePreview {
   return { state, defs, viewer: "p1" };
 }
 
+/**
+ * #610: the full board with crowded battlefields. Each side's next units from the Main Deck
+ * join them: 5 of p1's at the held one, and 4 of p2's (2 exhausted) against 3 of p1's at the
+ * contested one. Both Facedown Zones stay occupied.
+ */
+export function crowdedBattlefieldPreview(): TablePreview {
+  const { state: full, defs, viewer } = fullBoardPreview();
+  const state = produce(full, (draft) => {
+    const [held, contested] = draft.battlefields;
+    if (!held || !contested) throw new Error("table preview: a Duel has 2 battlefields");
+    const units = (seat: Seat, count: number) => {
+      const deck = draft.players[seat].mainDeck;
+      const picked = deck.filter((id) => defs[draft.cards[id]!.defId]?.type === "unit");
+      if (picked.length < count) throw new Error(`table preview: ${seat} has too few units`);
+      const ids = picked.slice(0, count);
+      draft.players[seat].mainDeck = deck.filter((id) => !ids.includes(id));
+      for (const id of ids) draft.cards[id]!.timestamp = draft.nextTimestamp++;
+      return ids;
+    };
+    held.units.push(...units("p1", 1));
+    const [first, second] = units("p2", 2);
+    draft.cards[first!]!.exhausted = true;
+    contested.units.push(first!, second!, ...units("p1", 2));
+  });
+  return { state, defs, viewer };
+}
+
 /** The seat a preview is seen from, without building it. */
 export function tablePreviewViewer(id: TablePreviewId): Seat {
-  return id === "full-board" ? "p1" : SCENARIOS[id].viewer;
+  return id === "full-board" || id === "crowded-battlefield" ? "p1" : SCENARIOS[id].viewer;
 }
 
 export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "full-board") return fullBoardPreview();
+  if (id === "crowded-battlefield") return crowdedBattlefieldPreview();
   const { defs, viewer } = SCENARIOS[id];
   return { state: createScenarioController(id).getState(), defs, viewer };
 }
