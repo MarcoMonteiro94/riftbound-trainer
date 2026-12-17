@@ -107,7 +107,20 @@ const characteristics = {
     ],
   },
   Ionian: { type: "unit", might: 1, tags: ["Ionian"] },
-  Scrap: { type: "gear", tags: ["Scrap"] },
+  Scrap: {
+    type: "gear",
+    tags: ["Scrap"],
+    // "[Reaction], :rb_exhaust:, Kill this: [Add] :rb_energy_1:."
+    abilities: [
+      {
+        id: "add",
+        kind: "activated",
+        keywords: [{ id: "reaction" }],
+        cost: { exhaustSelf: true, killSelf: true },
+        effect: { kind: "add", energy: 1 },
+      },
+    ],
+  },
   Brush: {
     type: "battlefield",
     tags: [],

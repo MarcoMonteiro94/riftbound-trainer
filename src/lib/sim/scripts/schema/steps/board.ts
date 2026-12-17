@@ -147,6 +147,7 @@ export const becomeUnitGearStepSchema = z.strictObject({
   target: objectRefSchema,
   bind: nameSchema.optional(),
   duration: z.lazy(() => effectDurationSchema).optional(),
+  might: z.number().int().min(0).optional(),
 }) satisfies z.ZodType<StepKinds["becomeUnitGear"]>;
 
 export const BOARD_STEP_SCHEMAS = [

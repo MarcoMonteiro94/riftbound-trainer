@@ -262,6 +262,10 @@ export interface TurnCounters {
   readonly combatStarted: Readonly<Record<Seat, number>>;
   readonly combatEnded: Readonly<Record<Seat, number>>;
   readonly unitDied: Readonly<Record<Seat, number>>;
+  /** Gear that died under each seat's control this turn (a token gear counts). */
+  readonly gearDied: Readonly<Record<Seat, number>>;
+  /** Tokens (unit or gear) that died under each seat's control this turn. */
+  readonly tokenDied: Readonly<Record<Seat, number>>;
   readonly hidden: Readonly<Record<Seat, number>>;
   readonly drawn: Readonly<Record<Seat, number>>;
   /** Points each seat scored from Holding this turn (471.2, 473.1). */

@@ -9,6 +9,7 @@
  * the distinct tags among a set of objects or the excess damage of an event.
  */
 
+import type { TurnCounterEvent } from "./condition";
 import type { ObjectFilter } from "./filter";
 
 /** A reference to a value a previous step bound with `bind: name`. */
@@ -61,6 +62,8 @@ export type DynamicAmount =
   | { readonly points: "you" | "opponent" }
   /** Points a player scored by Holding this turn, relative to the effect's controller. */
   | { readonly heldPointsThisTurn: "you" | "opponent" }
+  /** A turn history counter of `whose` (E12): "for each friendly gear that died this turn". */
+  | { readonly turnCount: { readonly event: TurnCounterEvent; readonly whose: "you" | "opponent" } }
   /** "For each of the following tags among your units" (Daisy, Friendship). */
   | { readonly tagsAmong: readonly string[]; readonly of?: ObjectFilter }
   /** 468: the excess damage the triggering event (or combat) assigned. */
@@ -96,6 +99,7 @@ const DYNAMIC_AMOUNT_KEYS = [
   "countersOn",
   "points",
   "heldPointsThisTurn",
+  "turnCount",
   "tagsAmong",
   "excessDamage",
   "multiply",

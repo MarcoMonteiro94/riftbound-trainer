@@ -65,6 +65,8 @@ export type ObjectRef = "self" | BoundRef | ObjectFilter;
 
 /** The counter type of a Buff (427.1, 702). */
 export const BUFF_COUNTER = "buff";
+/** A "+1 Might counter": each one is +1 Might while its unit is on the board. */
+export const MIGHT_COUNTER = "might";
 
 interface TargetStep {
   readonly target: ObjectRef;
@@ -375,7 +377,7 @@ function changeCounters(
     by: env.frame.controller,
   });
   // Losing a Buff lowers the Might (703), which may make damage lethal (142.4.b).
-  if (type === BUFF_COUNTER) markCleanup(draft, "effectsChanged");
+  if (type === BUFF_COUNTER || type === MIGHT_COUNTER) markCleanup(draft, "effectsChanged");
 }
 
 /**
@@ -544,12 +546,16 @@ function canStart(state: GameState, env: StepEnv, duration: EffectDuration): boo
  */
 export const buffProvider: EffectProvider = (state) => {
   const buffed: { id: CardInstanceId; count: number }[] = [];
+  const mighty: { id: CardInstanceId; count: number }[] = [];
   for (const id of Object.keys(state.cards) as CardInstanceId[]) {
-    const count = counterCount(state.cards[id]!, BUFF_COUNTER);
-    if (count === 0 || !onBoard(state, id)) continue;
-    buffed.push({ id, count });
+    const card = state.cards[id]!;
+    const count = counterCount(card, BUFF_COUNTER);
+    const mightCount = counterCount(card, MIGHT_COUNTER);
+    if ((count === 0 && mightCount === 0) || !onBoard(state, id)) continue;
+    if (count > 0) buffed.push({ id, count });
+    if (mightCount > 0) mighty.push({ id, count: mightCount });
   }
-  if (buffed.length === 0) return [];
+  if (buffed.length === 0 && mighty.length === 0) return [];
   buffed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   let bonusFor: Map<string, number> | undefined;
   for (const effect of state.effects) {
@@ -576,6 +582,21 @@ export const buffProvider: EffectProvider = (state) => {
         target: id,
         layer: 4,
         op: { kind: "modifyMight", amount },
+        duration: "permanent",
+      });
+    }
+  }
+  // "+1 Might counter" (Conflicted Conscript, Tryndamere, ...): a plain +1 each, never boosted by buffBonus.
+  mighty.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const { id, count } of mighty) {
+    for (let i = 0; i < count; i += 1) {
+      effects.push({
+        id: `mightCounter:${id}:${i}`,
+        timestamp: state.cards[id]!.timestamp ?? -1,
+        sourceId: id,
+        target: id,
+        layer: 4,
+        op: { kind: "modifyMight", amount: 1 },
         duration: "permanent",
       });
     }

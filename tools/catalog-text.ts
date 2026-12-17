@@ -48,6 +48,8 @@ export function parseRulesText(text: string | null | undefined): string[] {
     .filter((line) => line !== "" && line !== "[NO TEXT]" && line !== "•");
 }
 
+const BANISH_AND_REPLAY = /:\s*Banish me, then play me\b/;
+
 /**
  * The keywords printed at the start of a line: "[Assault 2] (+2 ...)" gives
  * Assault 2, "[Deathknell][>] Draw 1." gives Deathknell, "[Level 6][>] ..."
@@ -56,7 +58,9 @@ export function parseRulesText(text: string | null | undefined): string[] {
  *   "Your Sand Soldiers have [Weaponmaster]");
  * - list items (a choice of keywords to grant);
  * - "[Action][>]" / "[Reaction][>]", which give one ability its timing, not
- *   the card (only "[Reaction]" alone is the card's timing, 813).
+ *   the card (only "[Reaction]" alone is the card's timing, 813). The one exception
+ *   is Ekko - Revolutionary's "[Action][>] ...: Banish me, then play me ...", which
+ *   keeps the Action keyword it had before the RiftHunt snapshot (#585).
  */
 export function parsePrintedKeywords(rulesText: readonly string[]): PrintedKeyword[] {
   const found: PrintedKeyword[] = [];
@@ -70,7 +74,10 @@ export function parsePrintedKeywords(rulesText: readonly string[]): PrintedKeywo
       const parsed = /^(.+?)(?:\s+(\d+))?$/.exec(token.trim());
       const [, name = "", value] = parsed ?? [];
       if (!Object.hasOwn(PRINTED_KEYWORDS, name)) break;
-      const timesAnAbility = (name === "Action" || name === "Reaction") && arrow !== undefined;
+      const timesAnAbility =
+        (name === "Action" || name === "Reaction") &&
+        arrow !== undefined &&
+        !BANISH_AND_REPLAY.test(rest);
       if (!timesAnAbility) {
         const keyword: PrintedKeyword =
           value === undefined ? { name } : { name, value: Number.parseInt(value, 10) };

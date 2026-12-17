@@ -1092,6 +1092,29 @@ import { RAUCOUS_ANTHEM } from "./rad-raucous-anthem";
 import { REMEMBER_THE_FALLEN } from "./rad-remember-the-fallen";
 import { SERAPHINE_NOT_ALONE } from "./rad-seraphine-not-alone";
 import { TRIFARIAN_CAPTAIN } from "./rad-trifarian-captain";
+import { WANDERERS_SEAL } from "./wanderers-seal";
+import { SCRAP } from "./scrap";
+import { BACKWOODS_ASCETIC } from "./backwoods-ascetic";
+import { CONFLICTED_CONSCRIPT } from "./conflicted-conscript";
+import { SINGED_MAD_CHEMIST } from "./singed-mad-chemist";
+import { PILTOVAN_DEMOLISHER } from "./piltovan-demolisher";
+import { UPGRADE } from "./upgrade";
+import { BIRD_BOMB } from "./bird-bomb";
+import { BIRD_BUFF } from "./bird-buff";
+import { BIRD_RECRUIT } from "./bird-recruit";
+import { BIRD } from "./bird";
+import { BUFF_RECRUIT } from "./buff-recruit";
+import { BUFF_TOKEN } from "./buff-token";
+import { EMPOWERED_RECRUIT } from "./empowered-recruit";
+import { MECH_TOKEN } from "./mech";
+import { MECH_EMPOWERED } from "./mech-empowered";
+import { MECH_RECRUIT } from "./mech-recruit";
+import { REFLECTION_TOKEN } from "./reflection";
+import { XP_TRACKER } from "./xp-tracker";
+import { BARON_PIT_TOKEN } from "./baron-pit";
+import { GOLD_MECH } from "./gold-mech";
+import { BOMB_GOLD } from "./bomb-gold";
+import { BRUSH_TOKEN } from "./brush";
 
 export const CARD_SCRIPT_MODULES = [
   ...BASIC_RUNE_SCRIPTS,
@@ -2179,4 +2202,27 @@ export const CARD_SCRIPT_MODULES = [
   REMEMBER_THE_FALLEN,
   SERAPHINE_NOT_ALONE,
   TRIFARIAN_CAPTAIN,
+  WANDERERS_SEAL,
+  SCRAP,
+  BACKWOODS_ASCETIC,
+  CONFLICTED_CONSCRIPT,
+  SINGED_MAD_CHEMIST,
+  PILTOVAN_DEMOLISHER,
+  UPGRADE,
+  BIRD_BOMB,
+  BIRD_BUFF,
+  BIRD_RECRUIT,
+  BIRD,
+  BUFF_RECRUIT,
+  BUFF_TOKEN,
+  EMPOWERED_RECRUIT,
+  MECH_TOKEN,
+  MECH_EMPOWERED,
+  MECH_RECRUIT,
+  REFLECTION_TOKEN,
+  XP_TRACKER,
+  BARON_PIT_TOKEN,
+  GOLD_MECH,
+  BOMB_GOLD,
+  BRUSH_TOKEN,
 ];

@@ -225,6 +225,7 @@ const AMOUNT_MARKERS = [
   "countersOn",
   "points",
   "heldPointsThisTurn",
+  "turnCount",
   "tagsAmong",
   "excessDamage",
   "empowerTimesOf",
@@ -1681,6 +1682,10 @@ export function evaluateAmount(state: GameState, amount: Amount, ctx: EvalContex
   if ("points" in amount) {
     const seat = amount.points === "you" ? ctx.controller : opponentOf(ctx.controller);
     return state.players[seat].points;
+  }
+  if ("turnCount" in amount) {
+    const seat = amount.turnCount.whose === "you" ? ctx.controller : opponentOf(ctx.controller);
+    return turnCounterValue(state.turnCounters, amount.turnCount.event, seat);
   }
   if ("heldPointsThisTurn" in amount) {
     const seat = amount.heldPointsThisTurn === "you" ? ctx.controller : opponentOf(ctx.controller);

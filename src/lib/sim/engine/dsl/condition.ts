@@ -28,6 +28,8 @@ export const TURN_COUNTER_EVENTS = [
   "combatStarted",
   "combatEnded",
   "unitDied",
+  "gearDied",
+  "tokenDied",
   "cardHidden",
 ] as const;
 export type TurnCounterEvent = (typeof TURN_COUNTER_EVENTS)[number];
