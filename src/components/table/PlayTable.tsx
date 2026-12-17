@@ -107,6 +107,10 @@ function ToastIcon({ kind }: { kind: ToastIconKind }) {
 const KEEPS_SELECTION =
   'button, a, input, select, textarea, label, [role="button"], [role="dialog"], [role="menu"], [data-card-action], [data-preview-avoid]';
 
+/** The cards with the gear attached to each (#618). */
+const andAttached = (cards: readonly CardView[]): readonly CardView[] =>
+  cards.flatMap((card) => [card, ...(card.attachments ?? [])]);
+
 function findCard(table: TableView, id: string): CardView | null {
   const groups: readonly CardView[] = [
     ...table.you.hand,
@@ -128,7 +132,7 @@ function findCard(table: TableView, id: string): CardView | null {
       ...(b.facedown ? [b.facedown] : []),
     ]),
   ];
-  return groups.find((card) => card.id === id) ?? null;
+  return andAttached(groups).find((card) => card.id === id) ?? null;
 }
 
 /** Interaction layer over the read-only table; only the driver commits a play. */
@@ -575,7 +579,9 @@ export function PlayTable({
         ...table.you.trash,
         ...table.you.banishment,
         ...table.battlefields.flatMap((bf) => (bf.facedown ? [bf.facedown] : [])),
-      ].find((card) => card.id === detailId) ?? null)
+      ]
+        .flatMap((card) => andAttached([card]))
+        .find((card) => card.id === detailId) ?? null)
     : null;
   const detailReason = detailId ? reason(detailId) : null;
   const cardName = selected ? defs[view.cards[cardInstanceId(selected)]!.defId]?.name : null;

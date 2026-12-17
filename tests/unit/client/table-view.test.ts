@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { assertConservation, projectState } from "@/lib/sim/engine";
 import { buildTableView, cardLabel, HIDDEN_CARD_LABEL, type CardView } from "@/lib/sim/client";
+import { createScenarioController, SCENARIOS } from "@/lib/sim/client/scenarios";
 import {
   fullBoardPreview,
   projectedPreview,
@@ -248,5 +249,31 @@ describe("battlefield Might by side (#506)", () => {
     // The pit has 4 of yours (one unit): +2 makes 6, -9 makes it -5, so 0.
     expect(buildTableView(modify(2), defs, viewer).battlefields[1]!.yourMight).toBe(6);
     expect(buildTableView(modify(-9), defs, viewer).battlefields[1]!.yourMight).toBe(0);
+  });
+});
+
+describe("gear attached to a unit (#618)", () => {
+  const gearCombat = () => {
+    const { defs, viewer } = SCENARIOS["gear-combat"];
+    const state = createScenarioController("gear-combat").getState();
+    return buildTableView(projectState(state, viewer), defs, viewer);
+  };
+
+  it("rides on its unit and leaves the battlefield's loose gear", () => {
+    const view = gearCombat();
+    const pit = view.battlefields.find((b) => b.yourUnits.some((u) => u.id === "c83"))!;
+    const unit = pit.yourUnits.find((u) => u.id === "c83")!;
+    expect(unit.attachments?.map((g) => [g.id, g.name])).toEqual([["c113", "Long Sword"]]);
+    expect(pit.gear.map((g) => g.id)).not.toContain("c113");
+    expect(unit.label).toMatch(/, equipped with Long Sword$/);
+  });
+
+  it("keeps unattached gear at the Base, and units without gear carry none", () => {
+    const view = gearCombat();
+    expect(view.you.base.map((c) => c.name)).toContain("Doran's Shield");
+    const others = view.battlefields.flatMap((b) => [...b.yourUnits, ...b.opponentUnits]);
+    expect(others.filter((u) => u.id !== "c83").every((u) => u.attachments === undefined)).toBe(
+      true,
+    );
   });
 });

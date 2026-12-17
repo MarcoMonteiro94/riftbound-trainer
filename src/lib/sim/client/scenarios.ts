@@ -430,6 +430,7 @@ export const SCENARIO_IDS = [
   "irelia-discount",
   "large-hand",
   "hidden-card",
+  "gear-combat",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -443,6 +444,41 @@ const ASSIGN_DAMAGE_INTENTS: readonly IntentInput[] = [
   },
   { type: "passFocus", seat: "p1" },
   { type: "passFocus", seat: "p2" },
+];
+
+/** Long Sword for the gear scenario: free to play, so p1 attaches it on turn 5 (#618). */
+const LONG_SWORD: CardDefinition = {
+  ...toCardDefinition(findCatalogCard("Long Sword")!),
+  id: "long-sword",
+  energyCost: 0,
+  powerCost: [],
+  mightBonus: 2,
+};
+
+/**
+ * Turn 5 of `OPPONENT_HOLDS_A_BATTLEFIELD`, with p1's spells swapped for Long
+ * Sword: p1 plays Doran's Shield (c109, left unattached at the Base), attaches
+ * a Long Sword (c113) to c83 by Quick-Draw and attacks p2's battlefield c5
+ * with it. Combat, p1 holds Focus.
+ */
+const GEAR_COMBAT_INTENTS: readonly IntentInput[] = [
+  ...OPPONENT_HOLDS_A_BATTLEFIELD,
+  {
+    type: "playCard",
+    seat: "p1",
+    cardId: "c103",
+    payWith: [{ runeId: "c94", ability: "exhaust" }],
+  },
+  { type: "playCard", seat: "p1", cardId: "c72" },
+  { type: "decide", seat: "p1", decisionId: "dc115", answer: ["c83"] },
+  { type: "passPriority", seat: "p1" },
+  { type: "passPriority", seat: "p2" },
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
 ];
 
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
@@ -953,6 +989,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passFocus", seat: "p2" },
       { type: "playCard", seat: "p1", cardId: "c73", payWith: [...PAY_C78_C79] },
     ],
+  },
+  "gear-combat": {
+    description:
+      "Combat at Navori Fighting Pit: p1 attacked with a unit equipped with Long Sword and holds Focus (#618).",
+    config: spellsConfig("p1", LONG_SWORD.id),
+    defs: { ...SCENIC_DEFS, [LONG_SWORD.id]: LONG_SWORD },
+    viewer: "p1",
+    intents: GEAR_COMBAT_INTENTS,
   },
   "irelia-discount": {
     description:

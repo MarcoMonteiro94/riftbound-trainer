@@ -6,7 +6,7 @@ import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
 import { HandCard, PlayContext, UnplayableReasonContext } from "./play-interaction";
 import { UnitCard } from "./move-interaction";
-import { PickCard, useTargetMark } from "./pick-interaction";
+import { PickCard, PickTarget, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
@@ -280,6 +280,7 @@ export function CardList({
           <li
             key={card.id}
             className={styles.cardSlot}
+            data-equipped={card.attachments ? "true" : undefined}
             style={
               slot === undefined
                 ? undefined
@@ -307,9 +308,82 @@ export function CardList({
             >
               <Card card={card} size={size} />
             </PickCard>
+            {card.attachments ? <AttachedGear unit={card} /> : null}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={styles.attachedIcon}
+    >
+      <path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2" />
+    </svg>
+  );
+}
+
+/** One gear attached to a unit: a tag inside the unit's card, its own preview and target. */
+function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
+  const highlight = useLogHighlight<HTMLSpanElement>(gear.id);
+  const targetMark = useTargetMark(gear.id);
+  const { bind, portal } = useCardPreview(previewOf(gear), { placement: "center" });
+  return (
+    <>
+      <span
+        role="img"
+        aria-label={`${gear.label}, attached to ${unit.name}`}
+        title={gear.name}
+        tabIndex={-1}
+        className={styles.attachedTag}
+        data-card-id={gear.id}
+        data-card-type="gear"
+        data-attached-to={unit.id}
+        data-target={targetMark}
+        {...highlight}
+        {...bind}
+      >
+        <GearIcon />
+        <span className={styles.attachedName}>{gear.name}</span>
+      </span>
+      {portal}
+    </>
+  );
+}
+
+/**
+ * The gear attached to a unit (#618), drawn over the unit's own card instead
+ * of as loose cards. A sibling of the unit's button, so an attached gear that
+ * is one of the objects to choose stays its own target.
+ */
+function AttachedGear({ unit }: { unit: CardView }) {
+  return (
+    <span
+      className={styles.attached}
+      data-attachments={unit.id}
+      data-exhausted={unit.exhausted || undefined}
+    >
+      {(unit.attachments ?? []).map((gear) => (
+        <PickTarget
+          key={gear.id}
+          id={gear.id}
+          label={`${gear.label}, attached to ${unit.name}`}
+          className={styles.attachedPick}
+          otherwise={<GearTag gear={gear} unit={unit} />}
+        >
+          <GearTag gear={gear} unit={unit} />
+        </PickTarget>
+      ))}
+    </span>
   );
 }
