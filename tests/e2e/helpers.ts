@@ -94,3 +94,18 @@ export async function passSetup(page: Page): Promise<void> {
   await expect(toss.or(page.getByTestId("mulligan"))).toBeVisible({ timeout: 10_000 });
   if ((await toss.count()) > 0) await toss.getByRole("button", { name: "Go first" }).click();
 }
+
+/**
+ * #717: on a desktop the board is laid out unscaled and transparent until
+ * use-board-canvas sets its scale after hydration (#642, #701). `toBeVisible`
+ * passes on that transparent first frame, so a measurement taken right after it
+ * reads the unscaled layout (a 1280x720 battlefield 373px wide instead of 451px).
+ * Waits for the scale wherever the canvas applies (the query in board-canvas.ts);
+ * the phone layout has no canvas and shows from the first frame.
+ */
+export async function waitForBoard(page: Page): Promise<void> {
+  const canvas = await page.evaluate(
+    () => window.matchMedia("(min-width: 900px) and (min-height: 501px)").matches,
+  );
+  if (canvas) await expect(page.locator("[data-canvas]")).toHaveAttribute("data-canvas", "true");
+}

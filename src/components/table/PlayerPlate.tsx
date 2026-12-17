@@ -23,7 +23,7 @@ export function PlayerPlate({
   const side = player.isViewer ? "you" : "opponent";
   return (
     <div
-      className={`${styles.plate} ${side === "you" ? styles.you : styles.opponent} ${className ?? ""}`}
+      className={`${side === "you" ? styles.plate : `${styles.plate} ${styles.opponent}`} ${className ?? ""}`}
       data-testid={`player-plate-${side}`}
       data-active={active}
       role="group"
