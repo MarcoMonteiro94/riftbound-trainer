@@ -207,6 +207,25 @@ function effectValue(step: Step | undefined, input: BotInput): number {
   }
 }
 
+/** O que custa descartar uma carta da mão para pagar uma habilidade (#710). */
+const DISCARD_COST = 1.5;
+
+/**
+ * Valor de uma habilidade ativada paga com Energy, Power ou descarte. "Banish me, then play me"
+ * (Ekko - Revolutionary) vale o que a unidade ganha ao reentrar pronta e sem dano; os outros
+ * efeitos valem `stepValue`.
+ */
+function abilityValue(step: Step | undefined, sourceId: string, input: BotInput): number {
+  const replays =
+    step?.kind === "sequence" &&
+    step.steps.some((part) => part.kind === "banish" && part.target === "self") &&
+    step.steps.some((part) => part.kind === "playCardFrom");
+  if (!replays) return stepValue(step, input);
+  const card = input.view.cards[cardInstanceId(sourceId)];
+  if (!card) return 0;
+  return (card.exhausted ? 2 : 0) + Math.min(card.damage, 4) * 0.5;
+}
+
 /** Quanto vale entrar pronta ([Accelerate]): a unidade já pode se mover e defender neste turno. */
 const ACCELERATE_VALUE = 2;
 
@@ -423,8 +442,25 @@ export function createHeuristicBot(
             const cost = intent.costChoice
               ? ability.alternativeCosts?.[intent.costChoice - 1]
               : ability.cost;
-            if (!cost?.exhaustSelf && !cost?.killSelf && !cost?.recycleSelf) return -1;
-            return effectValue(ability.effect, input) - (cost.energy ?? 0) * scoring.energy - 0.1;
+            if (!cost) return -1;
+            const selfCost = cost.exhaustSelf || cost.killSelf || cost.recycleSelf;
+            if (selfCost) {
+              return effectValue(ability.effect, input) - (cost.energy ?? 0) * scoring.energy - 0.1;
+            }
+            // #710: a cost paid only with Energy, Power and cards in hand (Ekko - Revolutionary) is
+            // worth it when the effect beats what it takes; any other cost stays out of reach.
+            const paysWith = Object.keys(cost).every((key) =>
+              ["energy", "power", "discard"].includes(key),
+            );
+            const discards = cost.discard?.count ?? 0;
+            const price =
+              (cost.energy ?? 0) * scoring.energy +
+              (cost.power?.length ?? 0) * scoring.power +
+              discards * DISCARD_COST;
+            if (!paysWith || price === 0 || discards > view.players[input.seat].hand.length - 1) {
+              return -1;
+            }
+            return abilityValue(ability.effect, intent.sourceId, input) - price - 0.1;
           }
           case "activateRune":
             // Canonical payments already include the required Add abilities.
