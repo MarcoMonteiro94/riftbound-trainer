@@ -188,7 +188,7 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const box = (await sheet.boundingBox())!;
       expect(box.height, `${label}: sheet height`).toBeLessThanOrEqual(viewport.height * 0.65);
       const looked = sheet.getByRole("list", { name: "Looked cards" });
-      const cards = looked.getByRole("button");
+      const cards = looked.locator("button:not([data-view-card])");
       expect(await cards.count(), `${label}: looked cards`).toBe(3);
       for (let index = 0; index < 3; index++) {
         await expectInViewport(page, cards.nth(index), `${label} card ${index}`);
@@ -285,7 +285,9 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const mulligan = page.getByTestId("mulligan");
       await expect(mulligan).toBeVisible();
       await expectNoPageScroll(page, label);
-      const cards = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+      const cards = page
+        .getByRole("list", { name: "Opening hand" })
+        .locator("button:not([data-view-card])");
       expect(await cards.count()).toBe(4);
       const first = (await cards.nth(0).boundingBox())!;
       for (let index = 0; index < 4; index++) {

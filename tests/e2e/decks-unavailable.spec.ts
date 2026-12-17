@@ -81,7 +81,9 @@ test("/decks/import can save a legal local draft and play it in practice", async
   await passSetup(page);
   await openSetup(page);
   await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(localId);
-  const opening = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  const opening = page
+    .getByRole("list", { name: "Opening hand" })
+    .locator("button:not([data-view-card])");
   await expect(opening).toHaveCount(4);
   await noGenericRetry(page);
 });
@@ -117,12 +119,16 @@ test("pasted list → local draft → equipped on /play → bot match on Hard", 
     "aria-pressed",
     "true",
   );
-  await expect(page.getByRole("list", { name: "Opening hand" }).getByRole("button")).toHaveCount(4);
+  await expect(
+    page.getByRole("list", { name: "Opening hand" }).locator("button:not([data-view-card])"),
+  ).toHaveCount(4);
 });
 
 test("/practice stays quiet with starters and explains a missing saved deck", async ({ page }) => {
   await page.goto("/practice?seed=1&setup=auto");
-  await expect(page.getByRole("list", { name: "Opening hand" }).getByRole("button")).toHaveCount(4);
+  await expect(
+    page.getByRole("list", { name: "Opening hand" }).locator("button:not([data-view-card])"),
+  ).toHaveCount(4);
   await expect(page.getByText("Couldn't load all saved decks.")).toHaveCount(0);
   await expect(page.getByText(unavailableCopy)).toHaveCount(0);
   await noGenericRetry(page);

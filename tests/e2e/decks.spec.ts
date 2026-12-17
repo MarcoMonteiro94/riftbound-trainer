@@ -26,7 +26,9 @@ async function addCopies(page: Page, tab: string, name: string, copies: number) 
 }
 
 async function expectAnnieOpeningHand(page: Page) {
-  const opening = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  const opening = page
+    .getByRole("list", { name: "Opening hand" })
+    .locator("button:not([data-view-card])");
   await expect(opening).toHaveCount(4);
   for (const card of await opening.all()) {
     const label = await card.getAttribute("aria-label");

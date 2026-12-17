@@ -12,7 +12,9 @@ test("pick a battlefield, win the toss, go second: the opponent opens", async ({
 
   const pick = page.getByTestId("battlefield-pick");
   await expect(pick.getByRole("heading", { name: "Choose your battlefield" })).toBeVisible();
-  await expect(pick.getByRole("list", { name: "Battlefields" }).getByRole("button")).toHaveCount(3);
+  await expect(
+    pick.getByRole("list", { name: "Battlefields" }).locator("button:not([data-view-card])"),
+  ).toHaveCount(3);
   await pickBattlefield(page, 0);
 
   const toss = page.getByTestId("turn-order-pick");

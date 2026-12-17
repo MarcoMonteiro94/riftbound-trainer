@@ -60,7 +60,8 @@ import {
   useView,
 } from "@/lib/sim/client/react";
 import { findCatalogCard } from "@/lib/sim/cards";
-import { CardImage, RulesText } from "@/components/cards";
+import { CardImage, RulesText, ViewCardButton } from "@/components/cards";
+import { catalogPreview } from "@/components/cards/catalog-preview";
 import { CombatDamagePanel } from "./CombatDamagePanel";
 import { usePick } from "./pick-interaction";
 import { decisionFromChain, offBoardOptions } from "./decision-layout";
@@ -147,13 +148,16 @@ export function DecisionSource({ seat, defs }: { seat: Seat; defs: CardDefinitio
   const rulesText = printed?.rulesText ?? [];
   return (
     <div className={styles.source} data-testid="decision-source">
-      <div className={styles.sourceArt}>
-        <CardImage
-          src={printed?.imageUrl ?? null}
-          sizes="48px"
-          fallback={<span className={styles.sourceFallback}>{def.name.slice(0, 1)}</span>}
-        />
-      </div>
+      {/* #725: the art of the card asking is its View action. */}
+      <ViewCardButton card={catalogPreview(def.name)}>
+        <span className={styles.sourceArt}>
+          <CardImage
+            src={printed?.imageUrl ?? null}
+            sizes="48px"
+            fallback={<span className={styles.sourceFallback}>{def.name.slice(0, 1)}</span>}
+          />
+        </span>
+      </ViewCardButton>
       <div className={styles.sourceText}>
         <p className={styles.sourceName}>{def.name}</p>
         {item?.kind === "ability" ? (
@@ -499,6 +503,12 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
                   </span>
                 ) : null}
               </button>
+              {offBoard ? (
+                <ViewCardButton
+                  card={catalogPreview(peekName(id, name))}
+                  className={styles.peekView}
+                />
+              ) : null}
             </li>
           );
         })}

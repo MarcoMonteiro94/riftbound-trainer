@@ -82,7 +82,7 @@ export async function pickBattlefield(page: Page, index: number): Promise<void> 
   const next = page.getByTestId("setup-waiting").or(page.getByTestId("turn-order-pick"));
   await expect(async () => {
     if ((await pick.count()) > 0)
-      await pick.getByRole("button").nth(index).click({ timeout: 1_000 });
+      await pick.locator("[data-battlefield-index]").nth(index).click({ timeout: 1_000 });
     await expect(next.or(page.getByTestId("turn-order-waiting"))).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
 }

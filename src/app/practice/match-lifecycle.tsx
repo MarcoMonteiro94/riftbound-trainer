@@ -12,9 +12,9 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
 import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
-import { Card } from "@/components/table";
-import { CardImage } from "@/components/cards";
-import { findCatalogCard } from "@/lib/sim/cards";
+import { Card, previewOf } from "@/components/table";
+import { CardImage, useCardPreview, ViewCardButton } from "@/components/cards";
+import { catalogPreview } from "@/components/cards/catalog-preview";
 import { markFirstMatchCompleted } from "@/app/play/tutorial";
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import styles from "./match-lifecycle.module.css";
@@ -83,7 +83,10 @@ export function MatchLifecycle({
     );
   }
   if (view.turn.phase === "battlefield") {
-    return <BattlefieldStep key={`${view.seq}:${viewer}`} viewer={viewer} botSeat={botSeat} />;
+    // #725: keyed on the viewer's own pick, not on seq: the opponent's secret pick
+    // must not remount the step (it would close a card opened large and move focus).
+    const picked = view.setup?.picked[viewer] ?? false;
+    return <BattlefieldStep key={`${viewer}:${picked}`} viewer={viewer} botSeat={botSeat} />;
   }
   if (view.turn.phase === "turnOrder") {
     return <TurnOrderStep key={`${view.seq}:${viewer}`} viewer={viewer} botSeat={botSeat} />;
@@ -146,34 +149,100 @@ function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) 
       </h2>
       <p className={styles.muted}>Your opponent picks in secret too. Both are revealed together.</p>
       <ul className={styles.battlefieldChoices} aria-label="Battlefields">
-        {options.map((defId, index) => {
-          const name = defs[defId]?.name ?? defId;
-          return (
-            <li key={`${defId}:${index}`}>
-              <button
-                type="button"
-                className={styles.battlefieldOption}
-                data-battlefield-index={index}
-                onClick={() => pick(index)}
-              >
-                <CardImage
-                  src={findCatalogCard(name)?.imageUrl}
-                  sizes="(min-width: 560px) 190px, 100px"
-                  landscape
-                  frameClassName={styles.battlefieldArt}
-                />
-                <span className={styles.battlefieldName}>{name}</span>
-              </button>
-            </li>
-          );
-        })}
+        {options.map((defId, index) => (
+          <BattlefieldChoice
+            key={`${defId}:${index}`}
+            name={defs[defId]?.name ?? defId}
+            index={index}
+            onPick={pick}
+          />
+        ))}
       </ul>
+      <Identities viewer={viewer} />
       {error && (
         <p role="alert" className={styles.error}>
           {error}
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * One battlefield to pick (#725): the art picks it; hover shows it large on a
+ * mouse, a long press opens it on touch, and the eye opens it everywhere.
+ */
+function BattlefieldChoice({
+  name,
+  index,
+  onPick,
+}: {
+  name: string;
+  index: number;
+  onPick: (index: number) => void;
+}) {
+  const card = catalogPreview(name);
+  const { bind, portal } = useCardPreview(card, { peek: false });
+  return (
+    <li className={styles.battlefieldChoice}>
+      <button
+        type="button"
+        className={styles.battlefieldOption}
+        data-battlefield-index={index}
+        {...bind}
+        onClick={() => onPick(index)}
+      >
+        <CardImage
+          src={card?.imageUrl}
+          sizes="(min-width: 560px) 190px, 100px"
+          landscape
+          frameClassName={styles.battlefieldArt}
+        />
+        <span className={styles.battlefieldName}>{name}</span>
+      </button>
+      <ViewCardButton card={card} className={styles.choiceView} />
+      {portal}
+    </li>
+  );
+}
+
+/**
+ * #725: the Legend and the Chosen Champion of each side, already face up on the
+ * table behind the setup, as small cards that open large.
+ */
+function Identities({ viewer }: { viewer: Seat }) {
+  const view = useView(viewer);
+  const { defs } = useMatchController();
+  const table = buildTableView(view, defs, viewer);
+  const sides = [
+    { who: "You", player: table.you },
+    { who: "Opponent", player: table.opponent },
+  ];
+  return (
+    <div className={styles.identities} aria-label="Legends and Champions" role="group">
+      {sides.map(({ who, player }) => {
+        const cards = [player.legend, ...player.champion].filter(
+          (card): card is NonNullable<typeof card> => card !== null,
+        );
+        return (
+          <div key={who} className={styles.identitySide}>
+            <span className={styles.identityWho}>{who}</span>
+            {cards.map((card) => (
+              <ViewCardButton key={card.id} card={previewOf(card)} className={styles.identity}>
+                <span className={styles.identityArt}>
+                  <CardImage
+                    src={card.imageUrl}
+                    sizes="40px"
+                    fallback={<span className={styles.identityFallback} />}
+                  />
+                </span>
+                <span className={styles.identityName}>{card.name}</span>
+              </ViewCardButton>
+            ))}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -318,6 +387,7 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
                 >
                   <Card card={card} size="hand" />
                 </button>
+                <ViewCardButton card={previewOf(card)} className={styles.cardView} />
               </li>
             );
           })}

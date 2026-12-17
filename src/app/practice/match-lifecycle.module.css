@@ -975,3 +975,94 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* #725: the View eye sits on the top right corner of a card it does not pick. */
+.battlefieldChoice,
+.hand > li {
+  position: relative;
+}
+
+/* Scoped under the card's li so it wins over the eye's own position, whatever the CSS order. */
+.battlefieldChoice > .choiceView,
+.hand > li > .cardView {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+/* The eye rides along with a card marked to set aside, so it never covers it. */
+.hand > li > .cardView {
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.hand > li > .card[aria-pressed="true"] ~ .cardView {
+  transform: translateY(calc(-1 * var(--space-2)));
+}
+
+.setup .hand > li > .card[aria-pressed="true"] ~ .cardView {
+  transform: translate(-4%, -20px);
+}
+
+/* #725: Legend and Champion of each side, small cards that open large. */
+.identities {
+  display: grid;
+  gap: var(--space-1) var(--space-4);
+  justify-content: center;
+  max-width: 100%;
+}
+
+.identitySide {
+  display: grid;
+  grid-template-columns: 4.5rem repeat(2, minmax(0, max-content));
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Phone landscape: both sides on one line, so the setup card keeps its height. */
+@media (max-height: 500px) {
+  .identities {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .identitySide {
+    grid-template-columns: auto repeat(2, minmax(0, max-content));
+  }
+}
+
+.identityWho {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-align: end;
+}
+
+.identity {
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.identityArt {
+  flex: none;
+  width: 28px;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-fill-1);
+}
+
+.identityFallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.identityName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

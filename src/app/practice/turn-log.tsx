@@ -21,6 +21,8 @@ import {
   type LoggedAction,
   type TurnChunk,
 } from "./turn-log-model";
+import { ViewCardButton } from "@/components/cards";
+import { catalogPreview } from "@/components/cards/catalog-preview";
 import styles from "./turn-log.module.css";
 
 export type { LoggedAction } from "./turn-log-model";
@@ -325,21 +327,27 @@ function LineText({
       {splitLine(line).map((part, i) => {
         if (part.kind === "text") return <Fragment key={i}>{part.text}</Fragment>;
         const card = { ref: part.ref, name: part.text };
+        const isPinned = pinned?.ref === part.ref;
         return (
-          <button
-            key={i}
-            type="button"
-            className={styles.cardName}
-            aria-pressed={pinned?.ref === part.ref}
-            data-active={active?.ref === part.ref ? "true" : undefined}
-            onPointerEnter={(e) => e.pointerType === "mouse" && onHover(card)}
-            onPointerLeave={(e) => e.pointerType === "mouse" && onHover(null)}
-            onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(card)}
-            onBlur={() => onHover(null)}
-            onClick={() => onPin(card)}
-          >
-            {part.text}
-          </button>
+          <Fragment key={i}>
+            <button
+              type="button"
+              className={styles.cardName}
+              aria-pressed={isPinned}
+              data-active={active?.ref === part.ref ? "true" : undefined}
+              onPointerEnter={(e) => e.pointerType === "mouse" && onHover(card)}
+              onPointerLeave={(e) => e.pointerType === "mouse" && onHover(null)}
+              onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover(card)}
+              onBlur={() => onHover(null)}
+              onClick={() => onPin(card)}
+            >
+              {part.text}
+            </button>
+            {/* #725: the pinned name offers View, so the card opens large from the log. */}
+            {isPinned ? (
+              <ViewCardButton card={catalogPreview(part.text)} className={styles.logView} />
+            ) : null}
+          </Fragment>
         );
       })}
     </>

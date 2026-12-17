@@ -51,7 +51,9 @@ test("/practice?seed=1 deals the Annie and Garen starters in the hands", async (
   const annie = deckNames("annie");
   const garen = deckNames("garen");
   // Player 1's opening hand shows Annie starter catalog names.
-  const opening = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  const opening = page
+    .getByRole("list", { name: "Opening hand" })
+    .locator("button:not([data-view-card])");
   await expect(opening).not.toHaveCount(0);
   const p1 = await opening.evaluateAll((items) =>
     items.map((button) => button.getAttribute("aria-label")!.split(",")[0]!),

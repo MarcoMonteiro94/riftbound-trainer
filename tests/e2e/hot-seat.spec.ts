@@ -21,7 +21,9 @@ async function names(page: Page, list: string): Promise<string[]> {
 }
 
 const openingHand = async (page: Page) => {
-  const buttons = page.getByRole("list", { name: "Opening hand" }).getByRole("button");
+  const buttons = page
+    .getByRole("list", { name: "Opening hand" })
+    .locator("button:not([data-view-card])");
   await expect(buttons.first()).toBeVisible();
   return buttons.evaluateAll((items) => items.map((b) => b.getAttribute("data-card-id")!));
 };

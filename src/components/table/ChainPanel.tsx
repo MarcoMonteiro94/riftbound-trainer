@@ -32,7 +32,8 @@ import type {
 } from "@/lib/sim/engine";
 import { useDispatch, useLegalIntents, usePendingDecision, useView } from "@/lib/sim/client/react";
 import { findCatalogCard } from "@/lib/sim/cards";
-import { CardImage } from "@/components/cards";
+import { CardImage, ViewCardButton } from "@/components/cards";
+import { catalogPreview } from "@/components/cards/catalog-preview";
 import { TargetArrow } from "./TargetArrow";
 import styles from "./chain-panel.module.css";
 
@@ -370,7 +371,10 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
                   title={itemLabel(item)}
                   data-chain-source={item.kind === "card" ? item.id : undefined}
                 >
-                  <ItemArt name={sourceName(item)} sizes="36px" className={styles.thumb} />
+                  {/* #725: the thumbnail is the View action of the item's card. */}
+                  <ViewCardButton card={catalogPreview(sourceName(item))}>
+                    <ItemArt name={sourceName(item)} sizes="36px" className={styles.thumb} />
+                  </ViewCardButton>
                   <span className={styles.itemText}>
                     {index === 0 && <span className={styles.top}>Top</span>}
                     <strong className={styles.source}>{itemLabel(item)}</strong>
