@@ -3,7 +3,7 @@ import { clickHeaderButton } from "./helpers";
 
 // #600: the match in progress survives a reload (and reopening a bare /practice
 // or "Continue match" in the hub), and a finished match becomes a local result
-// the hub lists with Rematch and a delete button.
+// the hub lists with a same-shuffle replay and a delete button.
 
 const table = (page: Page) => page.getByTestId("match-table");
 const header = (page: Page) => page.locator("header");
@@ -51,7 +51,9 @@ test("the hub continues the match, and a bare /practice reopens it", async ({ pa
   await expect(page.getByRole("heading", { name: "Your mulligan" })).toHaveCount(0);
 });
 
-test("a finished match is listed in the hub with Rematch and can be deleted", async ({ page }) => {
+test("a finished match is listed in the hub with a same-shuffle replay and can be deleted", async ({
+  page,
+}) => {
   await openGame(page);
   await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();
@@ -63,8 +65,14 @@ test("a finished match is listed in the hub with Rematch and can be deleted", as
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Lost");
   await expect(rows.first()).toContainText("Conceded");
+  // #666: deck vs deck in the title; the seed only in the detail line.
+  await expect(rows.first().getByTestId("recent-match-title")).not.toContainText("Seed");
+  await expect(rows.first().getByTestId("recent-match-seed")).toHaveText("Seed 3");
 
-  await rows.first().getByRole("link", { name: "Rematch" }).click();
+  await rows
+    .first()
+    .getByRole("link", { name: /^Rematch/ })
+    .click();
   // A Rematch draws a new seed (#677).
   await expect(page).toHaveURL(/\/practice\?seed=\d+/);
   await expect(page).not.toHaveURL(/seed=3(&|$)/);

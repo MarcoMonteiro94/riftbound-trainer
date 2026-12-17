@@ -96,7 +96,9 @@ test("the match header carries turn, score, win condition, seed, seat and contro
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("the result screen shows the summary and keeps Rematch and Back to Play", async ({ page }) => {
+test("the result screen shows the summary and keeps New game, Replay same shuffle and Back to Play", async ({
+  page,
+}) => {
   await page.goto("/practice?seed=1&vs=hotseat");
   await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
   await clickHeaderButton(page, "Concede");
@@ -111,8 +113,8 @@ test("the result screen shows the summary and keeps Rematch and Back to Play", a
   const summary = result.getByLabel("Match summary");
   await expect(summary).toContainText("First to");
   await expect(summary).toContainText("Turns");
-  await expect(result.getByRole("button", { name: "Rematch" })).toBeVisible();
-  await expect(result.getByRole("button", { name: "Play again" })).toBeVisible();
+  await expect(result.getByRole("button", { name: "New game" })).toBeVisible();
+  await expect(result.getByRole("button", { name: "Replay same shuffle" })).toBeVisible();
   const back = result.getByRole("link", { name: "Back to Play" });
   await expect(back).toBeVisible();
   const box = (await back.boundingBox())!;

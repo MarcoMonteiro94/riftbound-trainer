@@ -41,9 +41,9 @@ export interface MatchLifecycleProps {
   readonly seat?: Seat;
   /** O assento que o bot joga (#132), ou nada no hot-seat: a mão dele nunca aparece. */
   readonly botSeat?: Seat;
-  /** A new match: a fresh seed when the match is seeded (#677). */
+  /** "Replay same shuffle" (#666): same seed, same opening hands. */
   readonly onRematch?: () => void;
-  /** A fresh seed. */
+  /** "New game": a fresh seed (#677). */
   readonly onNewGame?: () => void;
   /**
    * #502: the result sits over the frozen final board and can fold into a chip
@@ -517,7 +517,8 @@ interface ResultCardProps {
 
 /**
  * The result over the final board (#502): outcome, final score and turns, one
- * primary action (Rematch) and the others in an even row under it. Escape or
+ * primary action (New game, a new shuffle; #666) and the others in an even row
+ * under it, "Replay same shuffle" first. Escape or
  * "View board" folds it into a chip.
  */
 function ResultCard({
@@ -591,19 +592,36 @@ function ResultCard({
         </dl>
       </div>
       <div className={styles.resultActions}>
-        {onRematch && (
+        {onNewGame ? (
           <button
             type="button"
             className={`${styles.primary} ${styles.resultPrimary}`}
+            data-primary="true"
+            title="Same decks, new shuffle"
+            onClick={onNewGame}
+          >
+            New game
+          </button>
+        ) : onRematch ? (
+          <button
+            type="button"
+            className={`${styles.primary} ${styles.resultPrimary}`}
+            data-primary="true"
+            title="Same decks and the same shuffle"
             onClick={onRematch}
           >
-            Rematch
+            Replay same shuffle
           </button>
-        )}
+        ) : null}
         <div className={styles.resultSecondary} data-testid="result-secondary">
-          {onNewGame && (
-            <button type="button" className={styles.secondary} onClick={onNewGame}>
-              Play again
+          {onNewGame && onRematch && (
+            <button
+              type="button"
+              className={styles.secondary}
+              title="Same decks and the same shuffle"
+              onClick={onRematch}
+            >
+              Replay same shuffle
             </button>
           )}
           <Link href="/play#saved-decks" className={styles.secondary}>

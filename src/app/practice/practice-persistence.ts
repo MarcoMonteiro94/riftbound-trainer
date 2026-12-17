@@ -24,6 +24,7 @@ import {
   practiceDeckName,
   practiceSetupHref,
   practiceSourceLabel,
+  practiceTitle,
   type PracticeSetup,
 } from "./practice-params";
 
@@ -106,6 +107,7 @@ export function persistMatch(
             id,
             endedAt: now().toISOString(),
             label: practiceSourceLabel(setup, savedDecks),
+            deck: practiceTitle(setup, savedDecks),
             opponent: practiceDeckName(decks.p2, savedDecks),
             vs,
             ...(vs === "bot" && setup.level ? { level: setup.level } : {}),
@@ -131,6 +133,7 @@ export function persistMatch(
       key,
       href: practiceSetupHref(setup),
       label: practiceSourceLabel(setup, savedDecks),
+      deck: practiceTitle(setup, savedDecks),
       vs,
       ...(vs === "bot" && setup.level ? { level: setup.level } : {}),
       turn: state.turn.number,

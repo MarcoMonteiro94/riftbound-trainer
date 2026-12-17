@@ -24,6 +24,8 @@ const activeMatchSchema = z.object({
   /** The `/practice` link that reopens this match. */
   href: z.string(),
   label: z.string(),
+  /** #666: the player's deck (or the scenario) alone, for the hub title; absent in older saves. */
+  deck: z.string().optional(),
   vs: z.enum(["bot", "hotseat"]),
   level: z.string().optional(),
   turn: z.number().int().nonnegative(),
@@ -39,6 +41,8 @@ const matchResultSchema = z.object({
   id: z.string(),
   endedAt: z.string(),
   label: z.string(),
+  /** #666: the player's deck (or the scenario) alone, for the hub title; absent in older saves. */
+  deck: z.string().optional(),
   opponent: z.string(),
   vs: z.enum(["bot", "hotseat"]),
   level: z.string().optional(),
@@ -46,7 +50,7 @@ const matchResultSchema = z.object({
   winner: seatSchema,
   reason: z.string(),
   turns: z.number().int().nonnegative(),
-  /** The link of the same setup (same seed and decks): "Rematch". */
+  /** The link of the same setup (same seed and decks): "Replay same shuffle". */
   href: z.string(),
 });
 

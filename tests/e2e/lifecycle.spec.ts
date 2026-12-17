@@ -77,9 +77,25 @@ test("after both mulligans, Start game goes to the First Player's Main phase", a
   await expect(page.getByRole("heading", { name: "Ready to start" })).toHaveCount(0);
 });
 
-test("conceding shows the opponent as winner; Rematch draws a new seed each time (#677)", async ({
+test("conceding shows the opponent as winner; Replay same shuffle returns to the same opening hand", async ({
   page,
 }) => {
+  await page.goto("/practice?seed=1&vs=hotseat");
+  await expect(mulliganCards(page)).not.toHaveCount(0);
+  const opening = await cardIds(page);
+  await clickHeaderButton(page, "Concede");
+  await page.getByRole("button", { name: "Concede game" }).click();
+  const result = page.getByTestId("game-result");
+  await expect(result.getByRole("heading", { name: "Opponent wins" })).toBeVisible();
+  await expect(result.getByText("You conceded.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Concede", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Replay same shuffle" }).click();
+  await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
+  expect(await cardIds(page)).toEqual(opening);
+  await expect(page).toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
+});
+
+test("New game draws a new seed each time and a reload keeps it (#677)", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
   await expect(mulliganCards(page)).not.toHaveCount(0);
   const seeds = [1];
@@ -90,7 +106,7 @@ test("conceding shows the opponent as winner; Rematch draws a new seed each time
     await expect(result.getByRole("heading", { name: "Opponent wins" })).toBeVisible();
     await expect(result.getByText("You conceded.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Concede", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Rematch" }).click();
+    await page.getByRole("button", { name: "New game" }).click();
     await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();
     await expect(page).toHaveURL(/\/practice\?seed=\d+&vs=hotseat$/);
     seeds.push(Number(new URL(page.url()).searchParams.get("seed")));
@@ -101,11 +117,11 @@ test("conceding shows the opponent as winner; Rematch draws a new seed each time
   expect(Number(new URL(page.url()).searchParams.get("seed"))).toBe(seeds[2]);
 });
 
-test("Play again starts a match with a new seed", async ({ page }) => {
+test("New game starts a match with a new seed", async ({ page }) => {
   await page.goto("/practice?seed=1&vs=hotseat");
   await clickHeaderButton(page, "Concede");
   await page.getByRole("button", { name: "Concede game" }).click();
-  await page.getByRole("button", { name: "Play again" }).click();
+  await page.getByRole("button", { name: "New game" }).click();
   await expect(page).toHaveURL(/\/practice\?seed=\d+&vs=hotseat$/);
   await expect(page).not.toHaveURL(/\/practice\?seed=1&vs=hotseat$/);
   await expect(page.getByRole("heading", { name: /mulligan/i })).toBeVisible();

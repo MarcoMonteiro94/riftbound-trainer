@@ -69,6 +69,8 @@ describe("MatchHistory (hub)", () => {
     expect(cta.getAttribute("href")).toBe("/practice?seed=3");
     expect(container.textContent).toContain("Bot · Normal");
     expect(container.textContent).toContain("Turn 4");
+    expect(container.querySelector("#history-title")!.textContent).toBe("Annie");
+    expect(container.textContent).not.toContain("Seed 3");
   });
 
   it("#677: Rematch drops the seed, and `new=1` stands in when nothing else is left", () => {
@@ -77,6 +79,40 @@ describe("MatchHistory (hub)", () => {
     );
     expect(rematchHref("/practice?seed=3")).toBe("/practice?new=1");
     expect(rematchHref("/practice?scenario=x")).toBe("/practice?scenario=x");
+  });
+
+  it("#666: a row reads deck vs deck, the result and the date; the seed stays in a detail", () => {
+    recordMatchResult({ ...result("legacy"), label: "Annie · Seed 991624157", seed: 991624157 });
+    recordMatchResult({ ...result("new"), deck: "Annie", label: "Annie · Seed 3" });
+    act(() => root.render(<MatchHistory />));
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-testid=recent-match]")];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const title = row.querySelector("[data-testid=recent-match-title]")!;
+      expect(title.textContent).toBe("Annie vs Garen");
+      expect(row.textContent).toContain("Won");
+      expect(row.textContent).toContain("Dec 17");
+    }
+    const legacy = rows[1]!;
+    const seed = legacy.querySelector("[data-testid=recent-match-seed]")!;
+    expect(seed.textContent).toBe("Seed 991624157");
+    expect(seed.closest("[data-testid=recent-match-title]")).toBeNull();
+    const replay = legacy.querySelector<HTMLAnchorElement>("a")!;
+    expect(replay.getAttribute("aria-label")).toBe("Rematch: Annie vs Garen");
+  });
+
+  it("#666: the turn count reads like the result card, never 0 turns", () => {
+    recordMatchResult({ ...result("five"), turns: 5 });
+    recordMatchResult({ ...result("one"), turns: 1 });
+    recordMatchResult({ ...result("mulligan"), turns: 0 });
+    act(() => root.render(<MatchHistory />));
+    const meta = [...container.querySelectorAll("[data-testid=recent-match]")].map(
+      (row) => row.textContent ?? "",
+    );
+    expect(meta[0]).toContain("Before turn 1");
+    expect(meta[0]).not.toContain("0 turns");
+    expect(meta[1]).toContain("1 turn ·");
+    expect(meta[2]).toContain("5 turns");
   });
 
   it("lists the last 5 results with Rematch, deletes one and clears all", () => {

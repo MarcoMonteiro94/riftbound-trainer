@@ -160,7 +160,7 @@ export interface MatchTableProps {
   /** The bot's difficulty, shown on the table and chosen in the practice controls. */
   readonly botLevel?: BotLevel;
   readonly onLevelChange?: (level: BotLevel) => void;
-  /** Rematch from the result screen: a new seed when the match is seeded (#677). */
+  /** "Replay same shuffle" on the result screen (#666): same seed, same opening hands. */
   readonly onRematch?: () => void;
   /** Restart with the same setup (same opening hands). */
   readonly onRestart?: () => void;
