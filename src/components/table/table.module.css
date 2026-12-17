@@ -2926,3 +2926,33 @@
     max-width: calc((100% - var(--bf-card-width)) / 2 - 4px);
   }
 }
+
+/* ---------- #594: zones at desktop sizes (spec §3) ----------
+   A battlefield is a full thin rectangle (1px at 15% of the text, about 4px of
+   radius); the controller's brackets stay on top of it and Contested keeps its
+   primary border. The free height goes to the two bands, not around the
+   battlefields: each band's zone row touches the battlefield edge and its
+   hand stays at the screen edge. Below 800px of height the bands keep their
+   old layout: the slack between a band and the battlefields is where the
+   Move/Play button sits clear of the "Move here" chips (#536). */
+@media (min-width: 900px) and (min-height: 800px) {
+  .table {
+    /* The bands never shrink below their content (.player has min-height: 0). */
+    grid-template-rows: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  }
+
+  .player {
+    justify-content: space-between;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .battlefield {
+    border-color: color-mix(in srgb, var(--color-text) 15%, transparent);
+    border-radius: 4px;
+  }
+
+  .battlefield.contested {
+    border-color: var(--color-primary);
+  }
+}

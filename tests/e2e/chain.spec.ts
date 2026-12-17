@@ -20,7 +20,7 @@ test("a spell on the chain resolves after both seats pass Priority", async ({ pa
   await expect(items(page).getByRole("listitem")).toHaveCount(1);
   await expect(items(page)).toContainText("Controller: You");
   await expect(page.getByTestId("chain-state")).toHaveText("Closed · Neutral");
-  await expect(action(page)).toHaveText("Pass");
+  await expect(action(page)).toHaveText("Resolve");
   await expect(action(page)).toBeEnabled();
 
   await action(page).click();

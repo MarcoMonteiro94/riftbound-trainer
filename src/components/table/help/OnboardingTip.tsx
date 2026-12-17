@@ -34,7 +34,7 @@ const ANCHORS: Record<TipId, readonly string[]> = {
  * the hand), the surfaces that hold a decision or a prompt, whose text the
  * player reads before acting, and the score.
  */
-const KEEP_CLEAR = [
+export const KEEP_CLEAR = [
   "button",
   "a[href]",
   "input",
@@ -55,6 +55,8 @@ const KEEP_CLEAR = [
   '[id$="-title"]',
   '[data-testid="mulligan"] :is(p, ul)',
   '[data-testid="ready-to-start"] p',
+  // #594: who starts reads whole; the tip never covers a panel's title.
+  '[data-testid="starter-label"]',
   // The score and who is playing stay readable.
   '[data-testid^="score-track-"]',
   '[data-testid^="player-plate-"]',

@@ -240,7 +240,7 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
         data-side="opponent"
         data-starts={opponentStarts ? "true" : undefined}
       >
-        <span className={styles.starterLabel}>
+        <span className={styles.starterLabel} data-testid="starter-label">
           {opponentStarts ? "Opponent starts" : "Opponent goes second"}
         </span>
       </div>
@@ -265,7 +265,7 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
         data-side="you"
         data-starts={opponentStarts ? undefined : "true"}
       >
-        <span className={styles.starterLabel}>
+        <span className={styles.starterLabel} data-testid="starter-label">
           {opponentStarts ? "You go second" : "You start"}
         </span>
         <div className={styles.setupActions}>

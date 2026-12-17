@@ -46,14 +46,16 @@ test.describe("decisions beside the battlefield or the chain (#537)", () => {
   test.skip(({ isMobile }) => isMobile, "one pass sets each viewport itself");
   test.setTimeout(180_000);
 
-  test("Pass, then Resolve, sits on the chain and resolves it", async ({ page }) => {
+  test("Resolve sits on the chain and resolves it (#594: the owner sees Resolve too)", async ({
+    page,
+  }) => {
     for (const viewport of VIEWPORTS) {
       const label = `${viewport.width}x${viewport.height}`;
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=spell-on-chain");
       await expect(action(page)).toHaveCount(1);
       // On the chain itself, not in the action column.
-      await expect(chain(page).getByTestId("chain-action")).toHaveText("Pass");
+      await expect(chain(page).getByTestId("chain-action")).toHaveText("Resolve");
       await expect(page.getByTestId("chain-dock").first()).toHaveAttribute("data-moved", "chain");
       await expectInViewport(page, action(page), `${label} pass`);
       await expectNoPageScroll(page, label);

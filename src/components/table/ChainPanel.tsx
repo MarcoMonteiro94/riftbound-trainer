@@ -5,7 +5,8 @@
  * first), who has Priority or Focus, the chain state (Open/Closed,
  * Neutral/Showdown) and, while the chain holds something, the primary button.
  * The button is derived only from the `legalIntents` of the seat the screen
- * plays: passPriority ("Pass", or "Resolve" when the other player has passed),
+ * plays: passPriority ("Resolve" when the pass lets the top item resolve, "Pass"
+ * otherwise; see `useMainAction`),
  * passFocus ("Pass Focus") or endTurn ("End Turn").
  *
  * Desktop: it sits in the side column. The status lines come first, then the
@@ -57,9 +58,32 @@ function isMainAction(intent: IntentInput): intent is MainAction {
 export type ActionPlace = "column" | "chain" | "showdown";
 
 /**
+ * Whether `seat`'s pass of Priority reads "Resolve" rather than "Pass".
+ * 339.1: once every other player has passed in sequence, this pass resolves
+ * the top item. #594 (spec §7, as in the RiftAtlas): while the owner of the
+ * top item holds Priority, the owner's pass is "Resolve" too; the owner does
+ * not answer their own item and lets it resolve unless the other player
+ * responds. "Pass" stays for passing over the other player's item.
+ */
+export function passResolves(
+  chain: {
+    readonly items: readonly Pick<ChainItem, "controller">[];
+    readonly priority: Seat | null;
+    readonly passes: readonly Seat[];
+  },
+  seat: Seat,
+): boolean {
+  const top = chain.items[chain.items.length - 1];
+  if (top === undefined) return false;
+  if (chain.passes.some((other) => other !== seat)) return true;
+  return top.controller === seat && chain.priority === seat;
+}
+
+/**
  * The primary action and where it sits (#537, spec §7). It lives in one place
  * at a time, next to what it decides: on the chain panel while the chain holds
- * something ("Pass", or "Resolve" once the other player has passed), on the
+ * something ("Resolve" once the other player has passed or while its owner
+ * holds Priority, "Pass" otherwise), on the
  * showdown prompt beside the contested battlefield while a Showdown is open
  * ("Pass Focus"), and in the action column otherwise ("End Turn").
  */
@@ -78,9 +102,7 @@ export function useMainAction(seat: Seat) {
       : view.showdown !== null
         ? "showdown"
         : "column";
-  // 339.1: once every other player has passed in sequence, this pass resolves the top item.
-  const resolves =
-    kind === "passPriority" && count > 0 && view.chain.passes.some((other) => other !== seat);
+  const resolves = kind === "passPriority" && passResolves(view.chain, seat);
   return { intent, kind, place, label: resolves ? "Resolve" : LABELS[kind] };
 }
 

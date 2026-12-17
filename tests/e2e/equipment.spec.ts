@@ -12,7 +12,7 @@ test("Quick-Draw increases the unit's displayed Might when its Play Effect resol
     .click();
   await page.getByRole("button", { name: "Confirm play" }).click();
   const pass = page.getByTestId("chain-action");
-  await expect(pass).toHaveText("Pass");
+  await expect(pass).toHaveText("Resolve");
   await pass.click();
   await expect(page.getByTestId("active-seat")).toHaveText("Player 2");
   await pass.click();

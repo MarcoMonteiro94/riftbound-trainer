@@ -86,7 +86,7 @@ test.describe("board decisions and setup overlays (#474)", () => {
       }
       const items = card.getByRole("list", { name: "Chain items" });
       await expect(items.getByRole("listitem")).toHaveCount(3);
-      await expect(page.getByTestId("chain-action")).toHaveText("Pass");
+      await expect(page.getByTestId("chain-action")).toHaveText("Resolve");
       await expectNoPageScroll(page, `${label} open`);
     }
   });
