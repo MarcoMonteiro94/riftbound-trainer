@@ -146,6 +146,15 @@
   text-decoration: none;
 }
 
+/* Touch: the name is a link, so its row is a 44px target. */
+@media (pointer: coarse) {
+  .nameLink {
+    display: flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+}
+
 .nameLink:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
