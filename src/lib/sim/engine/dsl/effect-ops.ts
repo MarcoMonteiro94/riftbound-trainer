@@ -170,6 +170,12 @@ export type EffectOp =
       readonly keyword?: KeywordId;
       readonly at?: "here";
     }
+  /**
+   * "My hold effects are also conquer effects, and vice versa" (Skyfall of Areion):
+   * the triggered abilities of the unit (target is the card) that name a Score method
+   * (`trigger.method`) trigger on either one.
+   */
+  | { readonly kind: "equateScoreMethods" }
   /** 467.2.c.6: the unit (target is the card) must be assigned combat damage last. */
   | { readonly kind: "assignedLast" }
   /**

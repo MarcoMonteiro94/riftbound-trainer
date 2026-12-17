@@ -139,6 +139,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       compare: numberComparisonSchema,
     }),
     z.strictObject({ kind: z.literal("sourceBuffed") }),
+    z.strictObject({ kind: z.literal("attachedThisTurn") }),
     z.strictObject({
       kind: z.literal("hasBeenDealtDamageThisTurn"),
       of: objectValueRefSchema.optional(),

@@ -68,6 +68,8 @@ export interface EvalContext {
   readonly rules: Pick<EngineRules, "effectProviders">;
   /** The object the ability or spell comes from (359.3.f.1); null when there is none. */
   readonly source: CardInstanceId | null;
+  /** O Equipment dono do Effect Text anexado em execução (435.1.c); só nas passivas dele. */
+  readonly linkSource?: CardInstanceId;
   /** Whether the source effect is a spell or an ability, for source-typed untargetable. */
   readonly sourceType?: "spell" | "ability";
   /** The player "you", "friendly" and "enemy" are relative to (740.1, 359.3.f.4). */
@@ -1488,6 +1490,10 @@ export function evaluateCondition(
         throw new InternalEngineError(`"${condition.bound}" is not a set of objects`);
       }
       return value.some((id) => state.cards[id]?.empowered === true);
+    }
+    case "attachedThisTurn": {
+      const gear = ctx.linkSource === undefined ? null : state.cards[ctx.linkSource];
+      return gear?.attachedTo === ctx.source && gear?.attachedTurn === state.turn.number;
     }
     case "sourceBuffed":
       return ctx.source !== null && (state.cards[ctx.source]?.counters?.buff ?? 0) > 0;

@@ -695,6 +695,7 @@ function triggersOn(
   after: GameState,
   evalCtx: EvalContext,
   before?: GameState,
+  equatesScoreMethods: () => boolean = () => false,
 ): CardInstanceId[] | null {
   const { trigger } = ability;
   if (!namesEvent(trigger, event.kind)) return null;
@@ -726,7 +727,9 @@ function triggersOn(
     if (event.kind !== "stepStarted" || event.step !== trigger.step) return null;
   }
   if (trigger.method !== undefined) {
-    if (event.kind !== "scored" || event.method !== trigger.method) return null;
+    if (event.kind !== "scored") return null;
+    // Skyfall of Areion: hold and conquer effects of the unit are one and the same.
+    if (event.method !== trigger.method && !equatesScoreMethods()) return null;
   }
   if (trigger.counter !== undefined || trigger.counterChange !== undefined) {
     if (event.kind !== "countersChanged") return null;
@@ -1215,6 +1218,10 @@ export function collectTriggers(
           state,
           source.playedAs === undefined ? evalCtx : abilityEvalCtx,
           lookBack,
+          () =>
+            effectsFor(state).some(
+              (effect) => effect.op.kind === "equateScoreMethods" && effect.target === source.id,
+            ),
         );
         if (subjects === null) continue;
         if (!ordinalMatches(ability.trigger, controller, alreadyBatched)) continue;

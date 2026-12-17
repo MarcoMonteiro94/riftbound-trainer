@@ -304,6 +304,7 @@ export function detachCard(draft: Draft<GameState>, id: CardInstanceId): boolean
     if (top.attachments.length === 0) delete top.attachments;
   }
   delete card.attachedTo;
+  delete card.attachedTurn;
   endAttachedEffects(draft, id);
   return true;
 }
