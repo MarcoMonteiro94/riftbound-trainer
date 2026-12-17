@@ -2409,6 +2409,163 @@
   }
 }
 
+/* ---------- #581: portrait vertical budget (spec §3.3, rules 11.22 and 11.23) ----------
+   End Turn leaves its own row for the start of your track, under your plate, and
+   the chain card or showdown strip floats over the track as in the RiftAtlas. The
+   battlefields take the height that frees. Each band has two rows: runes beside
+   the Base (a zone with a faint fill), then the Rune Deck, Energy/Power, Legend,
+   Champion and piles; the opponent's mirror it, the Base row next to the track. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .table {
+    --plate-h: 24px;
+    --budget-end-turn-h: var(--touch-min);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "opp"
+      "trackOpp"
+      "bf"
+      "trackYou"
+      "you";
+    row-gap: 2px;
+  }
+
+  .battlefields {
+    align-self: stretch;
+    height: auto;
+    min-height: var(--bf-h);
+  }
+
+  .plateYou {
+    align-self: start;
+  }
+
+  .scoreTrackYou {
+    align-self: end;
+    margin-bottom: calc((var(--budget-end-turn-h) - var(--track-node)) / 2);
+  }
+
+  .actionRow {
+    grid-area: trackYou;
+    position: relative;
+    align-self: stretch;
+    align-items: flex-end;
+    min-height: calc(var(--plate-h) + 3px + var(--budget-end-turn-h));
+    pointer-events: none;
+  }
+
+  .actionRow > * {
+    pointer-events: auto;
+  }
+
+  .turnActions {
+    width: var(--plate-w);
+  }
+
+  .turnActions [data-testid="chain-action"] {
+    min-height: var(--budget-end-turn-h);
+  }
+
+  /* Over the track, right of End Turn, down to the row's foot so it stays off your band;
+     the slot only gives the chain card its place. */
+  .chainSlot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: min(236px, calc(100% - var(--plate-w) - 8px));
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .playerRow {
+    grid-template-columns: minmax(0, 1fr) 52%;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "runes base"
+      "runes corner";
+    align-items: stretch;
+    gap: 2px 6px;
+  }
+
+  .playerOpponent .playerRow {
+    grid-template-columns: 52% minmax(0, 1fr);
+    grid-template-areas:
+      "corner runes"
+      "base runes";
+  }
+
+  /* Runes on the Base's row; the Rune Deck and the pool on the corner's row. */
+  .areaRunes {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "label label"
+      "row row"
+      "deck pool";
+    align-items: start;
+    gap: 1px 4px;
+    padding: 2px 3px;
+    box-sizing: border-box;
+  }
+
+  .playerOpponent .areaRunes {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "pool deck"
+      "label label"
+      "row row";
+  }
+
+  .areaRunes > [data-pile] {
+    align-self: end;
+  }
+
+  .playerOpponent .areaRunes > [data-pile] {
+    align-self: start;
+  }
+
+  .areaRunes > .runeRow {
+    display: contents;
+  }
+
+  .areaRunes .runes {
+    grid-area: row;
+    width: 100%;
+  }
+
+  .areaRunes .pool {
+    grid-area: pool;
+    align-self: center;
+    justify-self: start;
+    flex-direction: column;
+  }
+
+  .playerOpponent .areaRunes .pool {
+    justify-self: end;
+  }
+
+  .baseColumn {
+    min-height: calc(var(--placed-card-height) + 6px);
+  }
+
+  /* .player outranks the #508 block, which comes later in this file. */
+  .player .baseBand {
+    --corner: color-mix(in srgb, var(--color-text) 26%, transparent);
+    --corner-top-len: 12px;
+    --corner-bottom-len: 12px;
+    --zone-fill: linear-gradient(
+      color-mix(in srgb, var(--color-fill-1) 30%, transparent),
+      color-mix(in srgb, var(--color-fill-1) 18%, transparent)
+    );
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .cornerRight {
+    align-self: center;
+  }
+}
+
 /* ---------- #473: short desktop (1280x720) fits without overlap ----------
    The app header leaves the field about 660px: the opponent hand shows its
    lower 40% like a hand bleeding past the top edge and the battlefields keep
