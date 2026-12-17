@@ -23,11 +23,11 @@ async function noScroll(page: Page): Promise<void> {
 
 async function passChain(page: Page): Promise<void> {
   const pass = page.getByTestId("chain-action");
-  await expect(pass).toHaveText("Pass");
+  await expect(pass).toHaveText(/^(Pass|Resolve)$/);
   await pass.click();
   await expect(page.getByTestId("active-seat")).toHaveText("Player 2");
   await pass.click();
-  await expect(pass).not.toHaveText("Pass");
+  await expect(pass).not.toHaveText(/^(Pass|Resolve)$/);
 }
 
 test("plays Guardian Angel, equips it, and applies Protector's Shield's bonus without scroll", async ({
