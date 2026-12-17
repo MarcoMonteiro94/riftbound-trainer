@@ -19,7 +19,8 @@
  *   controller here (its owner when nobody took control, 378.1); a
  *   battlefield's ability belongs to the player who controls the battlefield,
  *   and nobody may activate it while it is uncontrolled (378.1 leaves it
- *   out). Abilities that others may activate (378.2) are not modelled;
+ *   out). An ability marked `anyPlayer` (378.2) may be activated by any
+ *   player while its source is on the board;
  * - the timing (381): the controller's Main Phase in a Neutral Open State,
  *   unless the ability has [Action] or [Reaction] (`timingOf`, 806, 813), and
  *   Priority (312.1);

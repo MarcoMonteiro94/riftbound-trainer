@@ -49,7 +49,7 @@ import { playSourceOf, type PlaySource } from "./play-from";
 import { canonicalPayment, decisionPayment, runesOf } from "./payment";
 import { spendContext } from "./runes";
 import { activeEffects, worksInZone } from "./dsl/passives";
-import { activatedAbilitiesOf, baseCostOptions } from "./dsl/activated";
+import { activatedAbilitiesOf, baseCostOptions, mayActivate } from "./dsl/activated";
 import { ambushLocations, validPlayLocations } from "./locations";
 import { locationOf } from "./query";
 import { facedownCardsOf, locateCard } from "./zones";
@@ -314,10 +314,15 @@ function priorityCandidates(
   candidates.push(...hideCandidates(state, seat, defs, rules, active()));
   candidates.push(...activateAbilityCandidates(state, seat, defs, rules));
 
-  for (const rune of runesOf(state, seat, defs)) {
-    if (!rune.exhausted)
-      candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "exhaust" });
-    candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "recycle" });
+  // Own runes first, then the opponent's: `checkIntent` keeps the other
+  // player's runes only when their ability says any player may use it (378.2).
+  const runeSeats: readonly Seat[] = seat === "p1" ? ["p1", "p2"] : ["p2", "p1"];
+  for (const owner of runeSeats) {
+    for (const rune of runesOf(state, owner, defs)) {
+      if (!rune.exhausted)
+        candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "exhaust" });
+      candidates.push({ type: "activateRune", seat, runeId: rune.id, ability: "recycle" });
+    }
   }
   candidates.push(...standardMoveCandidates(state, seat, defs, rules));
   return candidates;
@@ -415,9 +420,7 @@ function activateAbilityCandidates(
   for (const sourceId of [...sources].sort(compareIds)) {
     const card = state.cards[sourceId];
     const def = definitionOf(state, defs, sourceId);
-    if (!card || !def || def.type === "rune") continue;
-    const isBattlefield = state.battlefields.some((bf) => bf.card === sourceId);
-    if (!isBattlefield && card.controller !== seat) continue;
+    if (!card || !def) continue;
     const abilities = activatedAbilitiesOf(
       state,
       defs,
@@ -428,23 +431,20 @@ function activateAbilityCandidates(
     if (abilities.length === 0) continue;
     const where = locateCard(state, sourceId);
     if (where === null) continue;
-    if (
-      isBattlefield &&
-      abilities.every((ability) => ability.kind !== "activated" || ability.anyPlayer !== true) &&
-      state.battlefields.find((bf) => bf.card === sourceId)?.controller !== seat
-    ) {
-      continue;
-    }
     for (const ability of abilities) {
       if (!worksInZone(where, ability.zone)) continue;
+      // Basic Runes cover `exhaust`/`recycle` through `activateRune`; other rune
+      // abilities (or any player's, 378.2) use `activateAbility`.
       if (
-        isBattlefield &&
-        ability.kind === "activated" &&
-        ability.anyPlayer !== true &&
-        state.battlefields.find((bf) => bf.card === sourceId)?.controller !== seat
+        def.type === "rune" &&
+        (ability.kind !== "activated" ||
+          ability.anyPlayer !== true ||
+          ability.id === "exhaust" ||
+          ability.id === "recycle")
       ) {
         continue;
       }
+      if (!mayActivate(state, { source: card, def, ability, where }, seat)) continue;
       const options = baseCostOptions(ability);
       options.forEach((cost, index) => {
         if (cost.exhaustSelf && card.exhausted) return;

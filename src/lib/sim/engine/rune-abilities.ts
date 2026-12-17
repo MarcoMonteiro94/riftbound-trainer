@@ -12,6 +12,9 @@
  * (430.2): it never goes on the chain and Priority does not change. Its cost
  * is paid ([E], "Recycle this", the Rune Pool, then what the cost payer
  * handles) and its effect runs right after.
+ *
+ * An Add ability marked `anyPlayer` (378.2) may be activated by any player
+ * while its source is on the board, through `activateRune` or `payWith`.
  */
 
 import type { Draft } from "immer";
@@ -22,6 +25,7 @@ import {
   exhaustSource,
   findAbility,
   isAddAbility,
+  mayActivate,
   otherCost,
   payOthers,
   poolCost,
@@ -109,8 +113,8 @@ export function activateAddAbility(
   if (addsUnresolvedC(ability.effect, def.domains)) {
     return reject("invalid_target", `${def.name} has several domains: its Add [C] is not modelled`);
   }
-  const activator = activatorOf(draft as GameState, act);
-  if (activator !== seat) {
+  if (!mayActivate(draft as GameState, act, seat)) {
+    const activator = activatorOf(draft as GameState, act);
     return reject("not_controller", `${def.name} is controlled by ${activator ?? "nobody"} (378)`);
   }
   const keyword = timingOf(draft as GameState, defs, ability);
@@ -237,9 +241,6 @@ export function activateRuneAbility(
   }
   if (locateCard(draft as GameState, id)?.zone !== "base") {
     return ctx.reject("invalid_target", `Rune ${runeId} is not on the board`);
-  }
-  if (rune.controller !== seat) {
-    return ctx.reject("not_controller", `Rune ${runeId} is controlled by ${rune.controller}`);
   }
   return activateAddAbility(draft, seat, id, ability, timing, ctx);
 }

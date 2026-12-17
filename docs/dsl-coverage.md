@@ -48,6 +48,17 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | battlefield | 76    | 76              | 76            |
 | legend      | 60    | 60              | 60            |
 
+## Unmodelled engine paths
+
+Documented gaps that no catalog card reaches today (#655). Refused paths fail with a clear message (or are omitted from `legalIntents`); `pnpm cards:import` warns when a new card may depend on one. `pnpm cards:coverage` keeps this table in sync with the scripts.
+
+| Path                 | Rule                                                                 | Status                                                                                                                                                               | Catalog cards | Tests                                                                     |
+| -------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| add-c-multi-domain   | Add [C] from a multi-domain source (163.2.a.1)                       | Refused explicitly: `legalIntents` omits the ability, `applyIntent` rejects it, `toCardDefinition` rejects the card and the Add step throws; never resolved wrong    | None          | tests/unit/engine/issue-655.test.ts, tests/unit/cards/issue-655.test.ts   |
+| any-player-378.2     | Abilities other players may activate (378.2)                         | Modelled: `anyPlayer` activated abilities, including Add abilities through `activateAbility`, `activateRune` and `payWith`; `legalIntents` offers them to every seat | Black Market  | tests/unit/engine/issue-655.test.ts                                       |
+| delayed-activated    | Delayed Activated ability, not Triggered/Passive/Replacement (391.1) | Refused explicitly: `buildScriptMap`/`delayedAbilitySchema` rejects the script with a clear message and `createDelayed` throws; never silently dropped               | None          | tests/unit/scripts/issue-655.test.ts, tests/unit/engine/issue-655.test.ts |
+| delayed-trigger-cost | Delayed Trigger with a cost (391.2)                                  | Refused explicitly: `buildScriptMap`/`delayedAbilitySchema` rejects the script with a clear message and `createDelayed` throws; never silently ignored               | None          | tests/unit/scripts/issue-655.test.ts, tests/unit/engine/issue-655.test.ts |
+
 ## Registered steps
 
 - `activateConquer`

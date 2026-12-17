@@ -30,6 +30,7 @@ import type {
   RunePool,
   Seat,
 } from "../../types";
+import type { Ability } from "../ability";
 import type { Amount } from "../amount";
 import type { PlayerExpr } from "../condition";
 import { evaluateAmount, seatOfPlayer } from "../evaluate";
@@ -88,7 +89,9 @@ function sourceDef(state: GameState, env: StepEnv): CardDefinition | undefined {
 /**
  * Where one Power symbol of an Add goes: a domain, or universal Power. [C]
  * of a multi-domain source would be the player's choice; no card does that
- * (no non-basic rune exists), so it is an engine bug until one does.
+ * (no non-basic rune exists), so it is an engine bug until one does. The
+ * script/card guard (`findUnmodelledUses`) refuses such cards up front; this
+ * is the last-resort guard if a definition bypasses it.
  */
 function powerDestination(
   state: GameState,
@@ -100,13 +103,17 @@ function powerDestination(
   const domains = sourceDef(state, env)?.domains ?? [];
   if (domains.length === 0) return "universal";
   if (domains.length === 1) return domains[0]!;
-  throw new InternalEngineError("Add [C] from a source of several domains is not modelled");
+  const name = sourceDef(state, env)?.name ?? "the source";
+  throw new InternalEngineError(
+    `Add [C] from ${name} with several domains is not modelled (163.2.a.1)`,
+  );
 }
 
 /**
  * Whether `step` holds an Add [C] that a source of `domains` cannot resolve
  * (several domains: the player's choice, not modelled). Activating such an
- * ability is rejected up front instead of failing mid-resolution.
+ * ability is rejected up front instead of failing mid-resolution, including
+ * when the Add is nested in control steps or a created Delayed Ability.
  */
 export function addsUnresolvedC(step: Step, domains: readonly Domain[]): boolean {
   if (domains.length < 2) return false;
@@ -115,11 +122,57 @@ export function addsUnresolvedC(step: Step, domains: readonly Domain[]): boolean
       return step.power?.includes("C") ?? false;
     case "sequence":
       return step.steps.some((inner) => addsUnresolvedC(inner, domains));
+    case "if":
+      return (
+        addsUnresolvedC(step.then, domains) ||
+        (step.else !== undefined && addsUnresolvedC(step.else, domains))
+      );
+    case "may":
+      return addsUnresolvedC(step.step, domains);
+    case "chooseMode":
+      return step.modes.some((inner) => addsUnresolvedC(inner, domains));
+    case "eachPlayer":
+      return addsUnresolvedC(step.step, domains);
+    case "repeat":
+      return addsUnresolvedC(step.step, domains);
     case "payToDo":
       return addsUnresolvedC(step.step, domains);
+    case "ifYouDid":
+      return (
+        addsUnresolvedC(step.then, domains) ||
+        (step.else !== undefined && addsUnresolvedC(step.else, domains))
+      );
+    case "doThis":
+      return addsUnresolvedC(step.step, domains);
+    case "doModes":
+      return step.modes.some((mode) => mode.some((inner) => addsUnresolvedC(inner, domains)));
+    case "createDelayed":
+      return delayedAddsUnresolvedC(step.delayed.ability, domains);
     default:
       return false;
   }
+}
+
+function delayedAddsUnresolvedC(ability: Ability, domains: readonly Domain[]): boolean {
+  switch (ability.kind) {
+    case "passive":
+      return false;
+    case "replacement":
+      return (
+        ability.replaceWith !== "skip" &&
+        ability.replaceWith.some(
+          (item) =>
+            "kind" in item && !isStepModifier(item.kind) && addsUnresolvedC(item as Step, domains),
+        )
+      );
+    case "activated":
+    case "triggered":
+      return addsUnresolvedC(ability.effect, domains);
+  }
+}
+
+function isStepModifier(kind: string): boolean {
+  return kind === "modifyEntry" || kind === "modifyPlayToken" || kind === "modifyEvent";
 }
 
 /**

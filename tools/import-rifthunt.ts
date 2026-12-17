@@ -16,13 +16,15 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { format, resolveConfig } from "prettier";
-import { cardOverridesSchema } from "@/lib/sim/cards/catalog-schema";
+import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
+import { cardOverridesSchema, catalogSchema } from "@/lib/sim/cards/catalog-schema";
 import {
   buildRiftHuntCatalog,
   rifthuntBulkSchema,
   rifthuntSearchPageSchema,
   type RiftHuntCard,
 } from "./rifthunt";
+import { formatUnmodelledWarning, unmodelledPathWarnings } from "./unmodelled-paths";
 
 const API = "https://api.rifthunt.com";
 const PAGE_LIMIT = 175;
@@ -53,6 +55,13 @@ async function fetchAll() {
 
 async function main() {
   const file = path.join(DATA_DIR, "catalog.json");
+  const knownNames = new Set<string>();
+  try {
+    const previous = catalogSchema.parse(JSON.parse(await readFile(file, "utf8")));
+    for (const card of previous) knownNames.add(card.name);
+  } catch {
+    // First import: no previous catalog to compare against.
+  }
   const overrides = cardOverridesSchema.parse(
     JSON.parse(await readFile(path.join(DATA_DIR, "overrides.json"), "utf8")),
   );
@@ -82,6 +91,13 @@ async function main() {
   console.log(
     `${unverified.length} card(s) with several/no domains and Power; ${asC.length} read as [C] (check new ones against the card image)`,
   );
+  const warnings = unmodelledPathWarnings(cards, knownNames, CARD_SCRIPTS);
+  if (warnings.length > 0) {
+    console.warn(
+      `${warnings.length} warning(s) for new cards that may depend on unmodelled engine paths:\n`,
+    );
+    for (const warning of warnings) console.warn(`- ${formatUnmodelledWarning(warning)}`);
+  }
 }
 
 main().catch((error: unknown) => {

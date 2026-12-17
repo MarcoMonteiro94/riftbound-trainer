@@ -175,10 +175,10 @@ const createDelayed: StepHandler<CreateDelayedStep> = {
       ability.kind !== "passive" &&
       ability.kind !== "replacement"
     ) {
-      throw new InternalEngineError(`A Delayed ${ability.kind} ability is not modelled`);
+      throw new InternalEngineError(`A Delayed ${ability.kind} ability is not modelled (391.1)`);
     }
     if (ability.kind === "triggered" && ability.cost !== undefined) {
-      throw new InternalEngineError("A Delayed Trigger with a cost is not modelled");
+      throw new InternalEngineError("A Delayed Trigger with a cost is not modelled (391.2)");
     }
     const state = draft as GameState;
     // 359.3.e.16: a window that ended before it was generated.
