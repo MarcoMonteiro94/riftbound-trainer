@@ -19,6 +19,7 @@ function ctx(overrides: Partial<TipContext> = {}): TipContext {
     scored: false,
     finished: false,
     firstPlayer: "p1",
+    turnNumber: 1,
     ...overrides,
   };
 }
@@ -48,6 +49,14 @@ describe("activeTip", () => {
     expect(copy.body).toMatch(/Base/);
     expect(copy.body).toMatch(/Battlefield/);
     expect(activeTip(context, seen("firstMain"))).toBeNull();
+  });
+
+  it("stops showing the first Main tip after the first turns", () => {
+    expect(activeTip(ctx({ turnNumber: 2 }), none)).toBe("firstMain");
+    expect(activeTip(ctx({ turnNumber: 3 }), none)).toBeNull();
+    const large = tipContext(createScenarioController("large-hand").getState());
+    expect(large.turnNumber).toBeGreaterThan(2);
+    expect(activeTip(large, none)).toBeNull();
   });
 
   it("shows the Chain / Showdown tip while the Chain or a Showdown is active", () => {

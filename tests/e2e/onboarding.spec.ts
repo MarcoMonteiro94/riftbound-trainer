@@ -21,6 +21,13 @@ const detail = (page: Page) => page.getByTestId("card-detail");
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+test("The first-turn tip is gone on a later turn (#696)", async ({ page }) => {
+  await page.goto("/practice?scenario=large-hand");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  await expect(page.getByTestId("match-header")).toContainText("Turn 13");
+  await expect(tip(page)).toHaveCount(0);
+});
+
 test("Turn 1 shows the first-turn tip, dismisses it and remembers the choice across reloads", async ({
   page,
 }) => {
