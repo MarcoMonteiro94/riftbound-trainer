@@ -122,6 +122,10 @@ describe("five opponent Recruits at a battlefield", () => {
     expect(slots[6]!.contains(badges[0]!)).toBe(true);
     // Every Recruit is still in the list, by name, for a screen reader.
     expect(row.querySelectorAll('[aria-label^="Recruit"]').length).toBe(5);
+    // The phone fan spaces the 3 cards outside the pile; the desktop row, which never piles,
+    // still counts all 7.
+    expect(row.style.getPropertyValue("--fan-count")).toBe("3");
+    expect(row.style.getPropertyValue("--hand-count")).toBe("7");
   });
 });
 

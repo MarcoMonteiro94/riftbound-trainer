@@ -314,8 +314,12 @@ export function CardList({
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
-        "--hand-count": Math.max(cards.length - piled, 1),
-        "--exhausted-count": cards.filter(
+        "--hand-count": cards.length,
+        "--exhausted-count": cards.filter((card) => card.exhausted).length,
+        // #683: the phone fan lays out only the cards that are not piled; the desktop rows,
+        // which never pile, keep the counts above.
+        "--fan-count": Math.max(cards.length - piled, 1),
+        "--fan-exhausted": cards.filter(
           (card, index) => card.exhausted && !(stacks?.piled[index] ?? false),
         ).length,
         "--piled-count": edges,

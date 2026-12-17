@@ -3360,10 +3360,10 @@
       calc(
         (
             100% - var(--piled-count, 0) * var(--unit-stack-step) -
-              (var(--hand-count) - var(--exhausted-count)) * var(--fan-slot-w) -
-              var(--exhausted-count) * var(--fan-slot-x)
+              (var(--fan-count) - var(--fan-exhausted)) * var(--fan-slot-w) - var(--fan-exhausted) *
+              var(--fan-slot-x)
           ) /
-          (var(--hand-count) - 1)
+          (var(--fan-count) - 1)
       )
     );
   }

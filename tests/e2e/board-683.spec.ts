@@ -33,6 +33,7 @@ function overlap(a: Box, b: Box) {
 }
 
 async function box(locator: Locator): Promise<Box> {
+  await expect(locator).toBeVisible();
   const found = await locator.boundingBox();
   expect(found, "a box").not.toBeNull();
   return found!;
@@ -134,12 +135,13 @@ for (const viewport of VIEWPORTS) {
       await page.goto("/dev/table?scenario=full-board&youRunes=REEE");
       const row = page.locator('section[aria-label="You: Runes"] ul');
       await expect(row.locator("li")).toHaveCount(4);
+      // The row is laid out once it is measured: the counter shows then.
+      await expect(row.locator("[data-rune-stack]")).toHaveText("×3");
       const ready = await box(row.locator("li").first());
       const next = await box(row.locator("li").nth(1));
       expect(next.x, `${label}: the ready rune whole`).toBeGreaterThanOrEqual(
         ready.x + ready.width - 0.5,
       );
-      await expect(row.locator("[data-rune-stack]")).toHaveText("×3");
     });
 
     test("five identical Recruits pile under one counter, the other units readable", async ({
