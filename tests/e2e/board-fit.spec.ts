@@ -106,9 +106,14 @@ async function boardMetrics(page: Page) {
         node = node.parentElement;
       }
       if (hidden) continue;
-      // #473: on desktop the hand fan deliberately bleeds ~20% past the bottom
-      // edge; it is still checked horizontally and never scrolls the page.
-      if (el.closest('[data-area="hand"]') && window.innerWidth >= 900 && window.innerHeight > 500)
+      // #473/#699: the desktop hand fan used to bleed past the bottom edge; it is
+      // now whole on screen, except with a "Playable from" strip in your band.
+      if (
+        el.closest('[data-area="hand"]') &&
+        el.closest('[data-area="you"]')?.querySelector('[data-area="play-from-zone"]') &&
+        window.innerWidth >= 900 &&
+        window.innerHeight > 500
+      )
         continue;
       // #473/#503: on a short desktop the opponent's hand shows only its lower
       // strip; its zone clips the rest and is itself checked.

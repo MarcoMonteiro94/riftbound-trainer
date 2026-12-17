@@ -117,8 +117,12 @@ export function placeBy(
 const KEEP_CLEAR = '[data-area="you"] :is([data-rune-card], [data-pile="rune-deck"])';
 
 /** What the button must not cover beyond the destinations: the viewer's other cards and
- * piles, and every other control on screen (the rails). */
-function obstacles(scope: HTMLElement | null, anchor: HTMLElement): Rect[] {
+ * piles, and every other control on screen (the rails). #699: on a desktop the hand now
+ * fills the strip under the Base row, so for a card outside the hand (a unit to move) the
+ * hand is not an obstacle: the button may sit over the top of the fan, as it does on a
+ * phone, instead of over the units it moves. */
+export function obstacleElements(scope: HTMLElement | null, anchor: HTMLElement): HTMLElement[] {
+  const anchorInHand = anchor.closest('[data-area="hand"]') !== null;
   const cards = scope
     ? [
         ...scope.querySelectorAll<HTMLElement>(
@@ -127,9 +131,17 @@ function obstacles(scope: HTMLElement | null, anchor: HTMLElement): Rect[] {
       ]
     : [];
   const controls = [...document.querySelectorAll<HTMLElement>("button, a[href], summary")];
-  return [...cards, ...controls]
-    .filter((el) => el !== anchor && !anchor.contains(el) && !el.closest("[data-card-action]"))
-    .map((el) => el.getBoundingClientRect());
+  return [...cards, ...controls].filter(
+    (el) =>
+      el !== anchor &&
+      !anchor.contains(el) &&
+      !el.closest("[data-card-action]") &&
+      (anchorInHand || el.closest('[data-area="hand"]') === null),
+  );
+}
+
+function obstacles(scope: HTMLElement | null, anchor: HTMLElement): Rect[] {
+  return obstacleElements(scope, anchor).map((el) => el.getBoundingClientRect());
 }
 
 /**

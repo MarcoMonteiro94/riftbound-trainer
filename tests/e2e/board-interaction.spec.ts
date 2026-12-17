@@ -89,19 +89,10 @@ test("hand fan: 11 cards arc, overlap near 45% and never scroll in the 5 referen
       expect(span / viewport.width, `${label}: compact landscape fan`).toBeLessThanOrEqual(0.45);
     }
     const centerCard = metrics.slots[5]!;
-    if (viewport.width >= 900 && viewport.height > 500) {
-      const bleed = centerCard.bottom - viewport.height;
-      expect(bleed, `${label}: desktop hand bleeds ~20%`).toBeGreaterThanOrEqual(
-        centerCard.height * 0.15,
-      );
-      expect(bleed, `${label}: desktop hand bleeds ~20%`).toBeLessThanOrEqual(
-        centerCard.height * 0.26,
-      );
-    } else {
-      expect(centerCard.bottom, `${label}: phone hand stays on screen`).toBeLessThanOrEqual(
-        viewport.height + 1,
-      );
-    }
+    // #699: the desktop hand no longer bleeds; every viewport keeps it on screen.
+    expect(centerCard.bottom, `${label}: hand stays on screen`).toBeLessThanOrEqual(
+      viewport.height + 1,
+    );
   }
 });
 
@@ -130,8 +121,8 @@ test("desktop: hand cards rise 12px on hover, open the preview by the hand and s
   const hand = page.locator('[data-area="hand"]');
   const center = hand.locator("ul > li").last().locator('[role="img"]');
   const before = (await center.boundingBox())!;
-  // Move onto the visible upper part of the card without Playwright scrolling
-  // the hidden board container (the desktop fan bleeds past the bottom edge).
+  // Move onto the upper part of the card without Playwright scrolling the board
+  // container.
   await page.mouse.move(before.x + before.width / 2, before.y + 24);
   await page.waitForTimeout(400);
   const after = (await center.boundingBox())!;

@@ -1,11 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// #669: on a desktop the hand bleeds past the bottom edge, but the cost (top
-// corner) and the name of every hand card stay inside the viewport, without
-// scrolling. The printed name band ends about 64% down the card, and a rotated
-// edge card hides it first; the check asks for 78% of each card's box (rotation
-// included) on screen. Before the fix the edge cards of a full fan showed 75%.
-const NAME_BAND = 0.78;
+// #669/#699: on a desktop every hand card is whole on screen (cost, name and
+// text), without scrolling: each card's box, rotation included, ends inside the
+// viewport. Before #699 the fan bled ~26% past the bottom edge (y=925 at 1440x900).
 
 async function expectHandInView(page: Page, label: string, count?: number) {
   const cards = page.locator('[data-area="hand"] ul > li');
@@ -25,10 +22,9 @@ async function expectHandInView(page: Page, label: string, count?: number) {
     expect(box.x + box.width, `${label}: card ${i + 1} right edge`).toBeLessThanOrEqual(
       viewport.width + 1,
     );
-    expect(
-      box.y + box.height * NAME_BAND,
-      `${label}: card ${i + 1} name on screen`,
-    ).toBeLessThanOrEqual(viewport.height);
+    expect(box.y + box.height, `${label}: card ${i + 1} whole on screen`).toBeLessThanOrEqual(
+      viewport.height,
+    );
   }
 }
 
@@ -40,6 +36,7 @@ test("a full hand keeps every cost and name on screen at 1440x900 and the other 
     { width: 1440, height: 900 },
     { width: 1280, height: 720 },
     { width: 1920, height: 950 },
+    { width: 1920, height: 1080 },
   ]) {
     await page.setViewportSize(viewport);
     await page.goto("/practice?scenario=large-hand");
@@ -48,18 +45,36 @@ test("a full hand keeps every cost and name on screen at 1440x900 and the other 
   }
 });
 
-test("Play vs Bot (Easy) at 1440x900: the opening hand's costs and names are on screen", async ({
-  page,
-}, testInfo) => {
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+]) {
+  const size = `${viewport.width}x${viewport.height}`;
+  test(`Play vs Bot (Easy) at ${size}: the opening hand is whole on screen`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "desktop viewport");
+    await page.setViewportSize(viewport);
+    await page.goto("/practice?seed=1&vs=bot&level=facil&setup=auto");
+    await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
+    await page.getByRole("button", { name: "Keep hand" }).click();
+    const start = page.getByRole("button", { name: "Start game" });
+    const turn = page.getByTestId("match-header").getByText(/^Turn \d/);
+    await expect(start.or(turn)).toBeVisible();
+    if (await start.isVisible()) await start.click();
+    await expect(turn).toBeVisible();
+    await expectHandInView(page, `${size} vs Bot`);
+  });
+}
+
+test("#699: desktop hand cards are larger than the placed ones", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop viewport");
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/practice?seed=1&vs=bot&level=facil&setup=auto");
-  await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
-  await page.getByRole("button", { name: "Keep hand" }).click();
-  const start = page.getByRole("button", { name: "Start game" });
-  const turn = page.getByTestId("match-header").getByText(/^Turn \d/);
-  await expect(start.or(turn)).toBeVisible();
-  if (await start.isVisible()) await start.click();
-  await expect(turn).toBeVisible();
-  await expectHandInView(page, "1440x900 vs Bot");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/practice?scenario=large-hand");
+  await expect(page.locator("[data-canvas]")).toHaveCount(1);
+  const legend = (await page
+    .locator('[data-area="you"] [aria-label="Your Legend"] [role="img"]')
+    .boundingBox())!;
+  const card = (await page.locator('[data-area="hand"] ul > li').nth(5).boundingBox())!;
+  expect(card.width / legend.width, "hand card vs placed card").toBeGreaterThan(1.05);
 });

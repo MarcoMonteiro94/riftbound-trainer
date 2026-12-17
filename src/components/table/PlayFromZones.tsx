@@ -27,6 +27,7 @@ export function PlayFromZones({ player }: { readonly player: PlayerView }) {
         cards.length === 0 ? null : (
           <Zone
             key={name}
+            area="play-from-zone"
             label={`Playable from ${name}`}
             count={cards.length}
             className={styles.playFromZone}
