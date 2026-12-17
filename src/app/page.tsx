@@ -463,7 +463,7 @@ export default function HomePage() {
             <div className={styles.spotlightArt}>
               <CardArt
                 card={spotlight}
-                sizes="(max-width: 720px) 55vw, 220px"
+                sizes="(max-width: 720px) 55vw, 280px"
                 alt={spotlight.name}
                 frameClassName={styles.spotlightFrame}
               />

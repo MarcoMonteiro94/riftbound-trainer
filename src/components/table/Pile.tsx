@@ -16,7 +16,9 @@ export function pileLabel(owner: string, zone: string, count: number) {
 export function PileTop({ card }: { readonly card: CardView }) {
   const tile = <span className={styles.tile}>{card.hidden ? "" : card.name}</span>;
   if (card.hidden || card.facedown) return <span className={styles.back} />;
-  return <CardImage src={card.imageUrl} sizes="84px" frameClassName={styles.art} fallback={tile} />;
+  return (
+    <CardImage src={card.imageUrl} sizes="128px" frameClassName={styles.art} fallback={tile} />
+  );
 }
 
 /**

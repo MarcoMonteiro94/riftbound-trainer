@@ -8,6 +8,9 @@ import styles from "./cards.module.css";
 const PORTRAIT = { width: 500, height: 700 };
 const LANDSCAPE = { width: 700, height: 500 };
 
+/** Must be listed in `images.qualities` (next.config.ts): the optimizer's default q75 softens the art. */
+const ART_QUALITY = 90;
+
 export interface CardImageProps {
   /** Official art (catalog `imageUrl`); null or a failed load renders `fallback`. */
   readonly src: string | null | undefined;
@@ -60,6 +63,7 @@ export function CardImage({
         width={dimensions.width}
         height={dimensions.height}
         sizes={sizes}
+        quality={ART_QUALITY}
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}
         preload={priority}
