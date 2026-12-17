@@ -144,11 +144,13 @@
 
 .coverSmall {
   width: 46px;
-  height: 48px;
+  height: 50px;
 }
 
-.coverFront,
-.coverBack {
+.cover .coverFront,
+.cover .coverBack {
+  /* .frame (cards.module.css) é position: relative com a mesma especificidade de uma classe só;
+     sem o prefixo .cover a ordem do CSS decide e as miniaturas empilham em fluxo (#663). */
   position: absolute;
   display: block;
   overflow: hidden;
@@ -168,13 +170,13 @@
   width: 30px;
 }
 
-.coverBack {
+.cover .coverBack {
   top: 4px;
   right: 2px;
   transform: rotate(5deg);
 }
 
-.coverFront {
+.cover .coverFront {
   top: 0;
   left: 0;
   z-index: 1;

@@ -53,7 +53,10 @@ function DeckCover({
 }) {
   const [legend, champion] = deck.artUrls;
   return (
-    <span className={`${styles.cover} ${size === "large" ? styles.coverLarge : styles.coverSmall}`}>
+    <span
+      className={`${styles.cover} ${size === "large" ? styles.coverLarge : styles.coverSmall}`}
+      data-deck-cover
+    >
       <CardImage
         src={champion}
         sizes="80px"
