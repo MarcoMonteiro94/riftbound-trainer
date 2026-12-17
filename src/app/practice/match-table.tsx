@@ -41,7 +41,12 @@ import { PickProvider, usePick } from "@/components/table/pick-interaction";
 import { objectBounds, seatToAct, type PracticeDecks } from "@/lib/sim/client";
 import { ChainAction, ChainPanel } from "@/components/table/ChainPanel";
 import { BattlefieldPrompt } from "@/components/table/BattlefieldPrompt";
-import { decisionLayout, promptOnTable, targetPickSheet } from "@/components/table/decision-layout";
+import {
+  decisionFromChain,
+  decisionLayout,
+  promptOnTable,
+  targetPickSheet,
+} from "@/components/table/decision-layout";
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import { UndoRedoControls } from "./undo-redo";
 import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
@@ -1024,7 +1029,16 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   const layout =
     decision !== null && decision.seat === seat ? decisionLayout(view, decision) : null;
   const bfRow = useAnchorRect(layout === null ? null : '[data-area="battlefields"]', decision?.id);
-  const field = useAnchorRect(layout === "top" ? '[data-area="field"]' : null, decision?.id);
+  // #578: the optional effect of the resolving chain item sits beside that
+  // item on desktop (the large top card of the side column) and at the top of
+  // the field on phones, where the chain is a small floating card.
+  const atChain = layout === "prompt" && decisionFromChain(view, decision);
+  const field = useAnchorRect(
+    layout === "top" || atChain ? '[data-area="field"]' : null,
+    decision?.id,
+  );
+  const chainTop = useAnchorRect(atChain ? '[data-chain-top="true"]' : null, decision?.id);
+  const chainCard = chainTop !== null && chainTop.width > 0 ? chainTop : null;
   // A prompt during a Showdown (combat damage, a reaction's choice) keeps the
   // contested battlefield in sight: it sits over the other half of the row.
   const contested = layout === "prompt" ? (view.showdown?.battlefield ?? null) : null;
@@ -1169,12 +1183,14 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
       data-side={side}
       data-table-prompt={tablePrompt ? "true" : undefined}
       data-beside={beside}
+      data-at-chain={atChain && bfRow !== null ? (chainCard !== null ? "card" : "top") : undefined}
       style={
         bfRow !== null
           ? {
               ...anchorVars("bf-row", bfRow),
               ...(field !== null ? anchorVars("field", field) : {}),
               ...(beside !== undefined && target !== null ? anchorVars("bf-target", target) : {}),
+              ...(chainCard !== null ? anchorVars("chain-card", chainCard) : {}),
             }
           : undefined
       }
