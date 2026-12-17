@@ -222,3 +222,28 @@ test("a list with Rune Pool and Sideboard imports its runes with no skipped line
   await expect(page.getByTestId("import-warnings")).toHaveCount(0);
   await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
 });
+
+test("the preview lists each recognized card with count and art, and flags unknown lines (#734)", async ({
+  page,
+}) => {
+  const lines = formatDeckText(annie).split("\n");
+  const at = lines.indexOf("Main Deck:") + 1;
+  lines.splice(at, 0, "2 Incinerat0r");
+  await page.goto("/decks/import");
+  await paste(page, lines.join("\n"));
+
+  const cards = page.getByTestId("import-cards");
+  await expect(cards).toBeVisible();
+  const top = annie.mainDeck[0]!;
+  const row = cards.locator(`[data-section="mainDeck"] [data-card-name="${top.name}"]`);
+  await expect(row).toContainText(`×${top.count}`);
+  await expect(row.getByTestId("card-art-frame")).toBeVisible();
+  await expect(cards.locator(`[data-section="legend"]`)).toContainText(annie.legend);
+  await expect(cards.locator(`[data-section="battlefields"] li`)).toHaveCount(3);
+
+  const bad = page.getByTestId("import-unrecognized").locator("li");
+  await expect(bad).toHaveCount(1);
+  await expect(bad).toContainText("2 Incinerat0r");
+  await expect(bad).toContainText("Not in the catalog");
+  await expect(bad).toHaveAttribute("data-state", "unknown");
+});

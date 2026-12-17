@@ -11,6 +11,7 @@ import {
   RUNE_COUNT,
   type CatalogCard,
 } from "@/lib/sim/cards";
+import { CardImage } from "@/components/cards";
 import { createDeckAction } from "./actions";
 import { DECK_NAME_MAX } from "./deck-handlers";
 import { writeLocalDeck } from "./local-deck";
@@ -30,7 +31,8 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
   const [pending, startTransition] = useTransition();
 
   const preview = useMemo(() => previewDeckImport(text, catalog), [text, catalog]);
-  const { list, lineWarnings, listNotes, issues, counts, unsupported } = preview;
+  const { list, cards, unrecognized, lineWarnings, listNotes, issues, counts, unsupported } =
+    preview;
   const unsupportedCopies = unsupported.reduce((total, card) => total + card.count, 0);
   const legal = preview.ready && issues.length === 0;
 
@@ -158,6 +160,68 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
                     : `Draft · ${issues.length === 1 ? "1 issue" : `${issues.length} issues`}`}
               </p>
 
+              <div className={styles.group} data-testid="import-cards">
+                <h2 className={styles.sectionTitle}>Cards read</h2>
+                {unrecognized.length > 0 && (
+                  <ul className={styles.cardList} data-testid="import-unrecognized">
+                    {unrecognized.map((u) => (
+                      <li
+                        key={u.line}
+                        className={styles.cardRow}
+                        data-state={u.reason}
+                        data-line={u.line}
+                      >
+                        <span className={styles.thumbMissing} aria-hidden="true">
+                          ?
+                        </span>
+                        <span className={styles.cardName}>
+                          {u.text}
+                          <small className={styles.rowNote}>
+                            {u.reason === "ambiguous"
+                              ? `Line ${u.line} · Matches more than one card`
+                              : `Line ${u.line} · Not in the catalog`}
+                          </small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {cards.map((section) => (
+                  <div key={section.id} data-section={section.id}>
+                    <h3 className={styles.label}>
+                      {section.label}
+                      <span className={styles.muted}> · {sectionTotal(section.rows)}</span>
+                    </h3>
+                    <ul className={styles.cardList}>
+                      {section.rows.map((row) => (
+                        <li
+                          key={row.name}
+                          className={styles.cardRow}
+                          data-state={row.state}
+                          data-card-name={row.name}
+                        >
+                          <CardImage
+                            src={row.imageUrl}
+                            sizes="44px"
+                            landscape={row.landscape}
+                            frameClassName={row.landscape ? styles.thumbWide : styles.thumb}
+                            fallback={
+                              <span className={styles.thumbMissing} aria-hidden="true">
+                                ?
+                              </span>
+                            }
+                          />
+                          <span className={styles.cardName}>{row.name}</span>
+                          <span className={styles.cardCount} data-testid="import-card-count">
+                            ×{row.count}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
               {lineWarnings.length > 0 && (
                 <div className={styles.group}>
                   <h2 className={styles.sectionTitle} data-testid="import-skipped-title">
@@ -273,6 +337,9 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
     </div>
   );
 }
+
+const sectionTotal = (rows: readonly { readonly count: number }[]) =>
+  rows.reduce((total, row) => total + row.count, 0);
 
 function Counter(props: {
   id: string;

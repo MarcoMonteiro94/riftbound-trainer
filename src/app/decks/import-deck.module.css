@@ -306,3 +306,70 @@
 .secondary:active:not([aria-disabled="true"]) {
   background-color: var(--color-tint-pressed);
 }
+
+/* Cards read (#734): one row per recognized card, then the lines that did not match. */
+.cardList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.cardRow[data-state="unknown"],
+.cardRow[data-state="ambiguous"] {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background-color: var(--color-danger-bg);
+}
+
+.thumb,
+.thumbWide,
+.thumbMissing {
+  flex: none;
+  width: 32px;
+  aspect-ratio: 5 / 7;
+}
+
+.thumbWide {
+  width: 44px;
+  aspect-ratio: 7 / 5;
+}
+
+.thumbMissing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.cardName {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rowNote {
+  color: var(--color-danger-text);
+}
+
+.cardCount {
+  flex: none;
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
+}

@@ -325,6 +325,7 @@ describe("lines that are not recognized", () => {
       {
         line: 7,
         text: "2 Not A Real Card",
+        reason: "unknown",
         message: 'Line 7: "2 Not A Real Card" is not a card in the catalog.',
       },
     ]);
