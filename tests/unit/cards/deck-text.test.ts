@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  deckCounts,
   deckListSchema,
   formatDeckText,
   formatPiltoverArchiveText,
   getCardCatalog,
   parseDeckText,
+  previewDeckImport,
   STARTER_DECKS,
   validateDeck,
   type CatalogCard,
@@ -523,5 +525,53 @@ describe("the parser output", () => {
     const { list, warnings } = parseDeckText("Main Deck:\n3 Gust\n3 Incinerate", tiny);
     expect(list.mainDeck).toEqual([{ name: "Gust", count: 3 }]);
     expect(warnings.some(({ line }) => line === 3)).toBe(true);
+  });
+});
+
+describe("Rune Pool and other site headers (#716)", () => {
+  const vex = parseDeckText(fixture("deck-text/vex-gloomist-rune-pool.txt"), catalog);
+
+  it("reads a real Vex list with Rune Pool and Sideboard without warnings", () => {
+    expect(vex.warnings).toEqual([]);
+    expect(vex.list.legend).toBe("Vex - Gloomist");
+    expect(vex.list.champion).toBe("Vex - Apathetic");
+    expect(vex.list.runes).toEqual([
+      { name: "Chaos Rune", count: 7 },
+      { name: "Calm Rune", count: 5 },
+    ]);
+    expect(vex.list.battlefields).toHaveLength(3);
+    expect(vex.list.sideboard?.reduce((n, e) => n + e.count, 0)).toBe(10);
+  });
+
+  it("counts the Chosen Champion once, with its extra copy in the Main Deck", () => {
+    expect(vex.list.mainDeck.find((e) => e.name === "Vex - Apathetic")?.count).toBe(1);
+    expect(deckCounts(vex.list).main).toBe(40);
+    expect(
+      previewDeckImport(fixture("deck-text/vex-gloomist-rune-pool.txt"), catalog).issues,
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["Rune Pool:", "Rune Pool"],
+    ["RUNE POOL:", "RUNE POOL"],
+    ["RunePool:", "RunePool"],
+    ["Rune_Pool:", "Rune_Pool"],
+    ["Rune Pool (12):", "Rune Pool (12)"],
+    ["Rune Pool", "Rune Pool"],
+    ["Runes", "Runes"],
+    ["Rune Deck:", "Rune Deck"],
+  ])("accepts the header %s", (header) => {
+    const { list, warnings } = parseDeckText(`${header}\n7 Chaos Rune\n5 Calm Rune\n`, catalog);
+    expect(warnings.filter((w) => w.line !== null)).toEqual([]);
+    expect(list.runes).toEqual([
+      { name: "Chaos Rune", count: 7 },
+      { name: "Calm Rune", count: 5 },
+    ]);
+  });
+
+  it("accepts Side Board as the sideboard", () => {
+    const { list, warnings } = parseDeckText("Side Board:\n2 Gust\n", catalog);
+    expect(warnings.filter((w) => w.line !== null)).toEqual([]);
+    expect(list.sideboard).toEqual([{ name: "Gust", count: 2 }]);
   });
 });
