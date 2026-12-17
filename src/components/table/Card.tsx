@@ -280,7 +280,7 @@ export function CardList({
           <li
             key={card.id}
             className={styles.cardSlot}
-            data-equipped={card.attachments ? "true" : undefined}
+            data-equipped={card.equipped ? "true" : undefined}
             style={
               slot === undefined
                 ? undefined
@@ -308,7 +308,7 @@ export function CardList({
             >
               <Card card={card} size={size} />
             </PickCard>
-            {card.attachments ? <AttachedGear unit={card} /> : null}
+            {card.equipped ? <AttachedGear unit={card} /> : null}
           </li>
         );
       })}
@@ -342,7 +342,7 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
     <>
       <span
         role="img"
-        aria-label={`${gear.label}, attached to ${unit.name}`}
+        aria-label={gear.label}
         title={gear.name}
         tabIndex={-1}
         className={styles.attachedTag}
@@ -364,7 +364,8 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
 /**
  * The gear attached to a unit (#618), drawn over the unit's own card instead
  * of as loose cards. A sibling of the unit's button, so an attached gear that
- * is one of the objects to choose stays its own target.
+ * is one of the objects to choose stays its own target, and one that can be
+ * Equipped again stays selectable (#611).
  */
 function AttachedGear({ unit }: { unit: CardView }) {
   return (
@@ -373,13 +374,17 @@ function AttachedGear({ unit }: { unit: CardView }) {
       data-attachments={unit.id}
       data-exhausted={unit.exhausted || undefined}
     >
-      {(unit.attachments ?? []).map((gear) => (
+      {(unit.equipped ?? []).map((gear) => (
         <PickTarget
           key={gear.id}
           id={gear.id}
-          label={`${gear.label}, attached to ${unit.name}`}
+          label={`${gear.label} to ${unit.name}`}
           className={styles.attachedPick}
-          otherwise={<GearTag gear={gear} unit={unit} />}
+          otherwise={
+            <BoardCard card={gear}>
+              <GearTag gear={gear} unit={unit} />
+            </BoardCard>
+          }
         >
           <GearTag gear={gear} unit={unit} />
         </PickTarget>

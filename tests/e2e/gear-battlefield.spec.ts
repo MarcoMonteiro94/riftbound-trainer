@@ -61,8 +61,8 @@ for (const { project, viewport } of VIEWPORTS) {
       page,
     }) => {
       const bf = pit(page);
-      const unit = bf.getByRole("img", { name: /^Pouty Poro, .*, equipped with Long Sword$/ });
-      const gear = bf.getByRole("img", { name: /^Long Sword, .*attached to Pouty Poro$/ });
+      const unit = bf.getByRole("img", { name: /^Pouty Poro, .*, with Long Sword attached$/ });
+      const gear = bf.getByRole("img", { name: /^Long Sword, gear.*, attached$/ });
       await expect(gear).toBeVisible();
       expect(inside(await box(gear), await box(unit))).toBe(true);
       // The gear is not also a loose card at the battlefield.

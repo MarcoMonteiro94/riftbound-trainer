@@ -99,7 +99,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `match-controller.ts`: única porta da UI/bot/prática para o engine; guarda config + histórico de intents (log aplicado + passos futuros para redo/timeline, respeitando a baseline de cenário).
 - `bot-runner.ts` (`createBotRunner`: Web Worker com fallback síncrono), `bot-worker.ts` + `bot-worker-host.ts` (lado do worker, com o pool público e o orçamento de cada nível), `bot-protocol.ts` (mensagens serializáveis, `BotLevel` de `src/lib/sim/ai/levels.ts`); o controller usa `attachBot(seat, runner)`.
 - `src/lib/sim/client/react/match-context.tsx`: provider e hooks (`useSyncExternalStore`) sobre o controller.
-- `table-view.ts`, `combat.ts`, `derive.ts`, `decision.ts`: modelos de leitura planos a partir da projeção e dos intents legais (`decision.ts`: textos e resposta das decisões pendentes); em `table-view.ts` o gear anexado a uma unidade vai em `CardView.attachments` da unidade, fora do `gear` do battlefield e da Base, #618).
+- `table-view.ts`, `combat.ts`, `derive.ts`, `decision.ts`: modelos de leitura planos a partir da projeção e dos intents legais (`decision.ts`: textos e resposta das decisões pendentes); em `table-view.ts` o gear anexado a uma unidade vai em `CardView.equipped` da unidade (os nomes ficam em `attachments`, #611), fora do `gear` do battlefield e da Base, #618).
 - `paced-runner.ts`: `createPacedRunner`, a pausa entre as ações do bot na prática ("Skip animation" a tira).
 - `auto-pay.ts`: escolhe como pagar um custo sem perguntar ao jogador.
 - `log.ts`: eventos do engine → linhas de log em inglês.

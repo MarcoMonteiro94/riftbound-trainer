@@ -73,9 +73,10 @@ export interface CardView {
   readonly label: string;
   /**
    * Units only: the gear attached to it (Equip, Quick-Draw), drawn on the unit
-   * instead of as loose cards. Absent when nothing is attached (#618).
+   * instead of as loose cards; `attachments` keeps their names. Absent when
+   * nothing is attached (#618).
    */
-  readonly attachments?: readonly CardView[];
+  readonly equipped?: readonly CardView[];
 }
 
 export interface RuneView {
@@ -315,7 +316,7 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
 /**
  * The cards of one zone (Base, a battlefield's units and gear) with each gear
  * attached to a unit of that zone moved onto the unit: `units` get their
- * `attachments`, `loose` keeps the rest (#618).
+ * `equipped`, `loose` keeps the rest (#618).
  */
 function withAttachments(
   ctx: Ctx,
@@ -338,8 +339,7 @@ function withAttachments(
     const unit = cardView(ctx, id);
     const gear = attached.get(id);
     if (gear === undefined) return unit;
-    const names = gear.map((g) => g.name).join(", ");
-    return { ...unit, attachments: gear, label: `${unit.label}, equipped with ${names}` };
+    return { ...unit, equipped: gear };
   });
   return { units, loose };
 }

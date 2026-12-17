@@ -263,17 +263,15 @@ describe("gear attached to a unit (#618)", () => {
     const view = gearCombat();
     const pit = view.battlefields.find((b) => b.yourUnits.some((u) => u.id === "c83"))!;
     const unit = pit.yourUnits.find((u) => u.id === "c83")!;
-    expect(unit.attachments?.map((g) => [g.id, g.name])).toEqual([["c113", "Long Sword"]]);
+    expect(unit.equipped?.map((g) => [g.id, g.name])).toEqual([["c113", "Long Sword"]]);
     expect(pit.gear.map((g) => g.id)).not.toContain("c113");
-    expect(unit.label).toMatch(/, equipped with Long Sword$/);
+    expect(unit.label).toMatch(/, with Long Sword attached$/);
   });
 
   it("keeps unattached gear at the Base, and units without gear carry none", () => {
     const view = gearCombat();
     expect(view.you.base.map((c) => c.name)).toContain("Doran's Shield");
     const others = view.battlefields.flatMap((b) => [...b.yourUnits, ...b.opponentUnits]);
-    expect(others.filter((u) => u.id !== "c83").every((u) => u.attachments === undefined)).toBe(
-      true,
-    );
+    expect(others.filter((u) => u.id !== "c83").every((u) => u.equipped === undefined)).toBe(true);
   });
 });

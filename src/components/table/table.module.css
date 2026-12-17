@@ -806,6 +806,29 @@
   pointer-events: auto;
 }
 
+/* When the unit itself is a button (a target, a move, an Equip host), the tag
+   never takes its click: on a small card it covers the card's middle. A gear
+   that is its own target or Equip button still takes clicks through its
+   wrapper, which has the same box. */
+.cardSlot:has(> button) > .attached .attachedTag {
+  pointer-events: none;
+}
+
+/* An attached gear that can be Equipped again (#611): a bare button around its tag. */
+.attached .cardButton,
+.cornerZone .attached .cardButton {
+  display: block;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
 .attachedPick[data-pick="chosen"] .attachedTag {
   outline: 2px solid var(--color-primary);
   outline-offset: 0;

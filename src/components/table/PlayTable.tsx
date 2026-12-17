@@ -109,7 +109,7 @@ const KEEPS_SELECTION =
 
 /** The cards with the gear attached to each (#618). */
 const andAttached = (cards: readonly CardView[]): readonly CardView[] =>
-  cards.flatMap((card) => [card, ...(card.attachments ?? [])]);
+  cards.flatMap((card) => [card, ...(card.equipped ?? [])]);
 
 function findCard(table: TableView, id: string): CardView | null {
   const groups: readonly CardView[] = [
