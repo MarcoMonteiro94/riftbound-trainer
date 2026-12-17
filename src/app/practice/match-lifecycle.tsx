@@ -618,7 +618,7 @@ function ResultCard({
           {onNewGame && onRematch && (
             <button
               type="button"
-              className={styles.secondary}
+              className={`${styles.secondary} ${styles.resultReplay}`}
               title="Same decks and the same shuffle"
               onClick={onRematch}
             >
