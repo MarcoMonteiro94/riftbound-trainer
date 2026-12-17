@@ -138,12 +138,13 @@ test("with a decision pending and a tip active, every decision button is the ele
   }
 });
 
-test("a placed tip outlines its zone and draws a line to it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "the desktop board has room beside the zone");
+test("a desktop tip draws a line to its zone and opens from its chip", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the desktop board");
   await page.goto("/practice?scenario=main-phase");
-  await expect(coach(page)).toHaveAttribute("data-state", "placed");
-  await expect(tip(page)).toBeVisible();
-  await expect(tip(page)).toContainText("Your first turn");
+  // #685: the tip stays off the side panel; with no room on the board it waits as a chip.
+  await expect(coach(page)).toHaveAttribute("data-state", /placed|waiting/);
   const line = coach(page).locator("svg polyline");
   await expect(line).toHaveCount(1);
   const runes = (await page
@@ -160,6 +161,9 @@ test("a placed tip outlines its zone and draws a line to it", async ({ page }, t
   expect(end.x).toBeLessThanOrEqual(runes.x + runes.width + 1);
   expect(end.y).toBeGreaterThanOrEqual(runes.y - 1);
   expect(end.y).toBeLessThanOrEqual(runes.y + runes.height + 1);
+  if ((await coach(page).getAttribute("data-state")) === "waiting") await chip(page).click();
+  await expect(tip(page)).toBeVisible();
+  await expect(tip(page)).toContainText("Your first turn");
 });
 
 test("on a phone the tip waits behind a pending decision, then shows as a chip that opens and closes", async ({
