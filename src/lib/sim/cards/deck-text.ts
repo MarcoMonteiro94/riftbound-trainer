@@ -49,6 +49,8 @@ export interface DeckTextWarning {
   readonly line: number | null;
   /** O texto da linha, sem comentário, quando o aviso é sobre uma linha. */
   readonly text?: string;
+  /** Por que a linha não virou carta: nome fora do catálogo ou código/nome que casa com várias (#734). */
+  readonly reason?: "unknown" | "ambiguous";
   /** Inglês, mostrado ao jogador. */
   readonly message: string;
 }
@@ -368,8 +370,13 @@ export function parseDeckText(
   let section: Section | undefined;
 
   const lines = text.replace(/^﻿/, "").split(/\r\n|\r|\n/);
-  const warn = (line: number, source: string, message: string) =>
-    warnings.push({ line, text: source, message: `Line ${line}: ${message}` });
+  const warn = (line: number, source: string, message: string, reason?: "unknown" | "ambiguous") =>
+    warnings.push({
+      line,
+      text: source,
+      ...(reason === undefined ? {} : { reason }),
+      message: `Line ${line}: ${message}`,
+    });
 
   const isCardName = (source: string, idx: CatalogIndex) => resolve(source, idx).kind === "card";
 
@@ -390,13 +397,14 @@ export function parseDeckText(
         lineNumber,
         source,
         `"${source}" matches more than one card; write the card name instead.`,
+        "ambiguous",
       );
       return;
     }
     if (resolution.kind === "unknown") {
       const suggestion = suggestName(source, index);
       const hint = suggestion === undefined ? "" : ` Did you mean "${suggestion}"?`;
-      warn(lineNumber, source, `"${source}" is not a card in the catalog.${hint}`);
+      warn(lineNumber, source, `"${source}" is not a card in the catalog.${hint}`, "unknown");
       return;
     }
     if (count < 1 || count > MAX_LINE_COUNT) {

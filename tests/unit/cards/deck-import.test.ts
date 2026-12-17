@@ -14,6 +14,55 @@ const annie = STARTER_DECKS[0]!;
 const sorted = (entries: DeckList["mainDeck"]) =>
   [...entries].sort((a, b) => a.name.localeCompare(b.name));
 
+describe("previewDeckImport cards (#734)", () => {
+  it("lists every recognized card by section with name, count and art", () => {
+    const { cards } = previewDeckImport(formatDeckText(annie));
+    expect(cards.map((s) => s.id)).toEqual([
+      "legend",
+      "champion",
+      "mainDeck",
+      "runes",
+      "battlefields",
+    ]);
+    const byId = Object.fromEntries(cards.map((s) => [s.id, s]));
+    expect(byId.legend!.rows).toEqual([
+      expect.objectContaining({ name: annie.legend, count: 1, state: "recognized" }),
+    ]);
+    expect(byId.champion!.rows[0]).toMatchObject({ name: annie.champion, count: 1 });
+    expect(byId.mainDeck!.rows.map((r) => [r.name, r.count])).toEqual(
+      annie.mainDeck.map((e) => [e.name, e.count]),
+    );
+    expect(byId.runes!.rows.map((r) => r.count).reduce((a, b) => a + b, 0)).toBe(12);
+    expect(byId.battlefields!.rows).toHaveLength(3);
+    const first = byId.mainDeck!.rows[0]!;
+    expect(first.imageUrl === null || first.imageUrl.startsWith("https://")).toBe(true);
+    expect(byId.battlefields!.rows.every((r) => r.landscape)).toBe(true);
+    expect(byId.mainDeck!.rows.every((r) => !r.landscape)).toBe(true);
+  });
+
+  it("shows the matched canonical name for a loose line", () => {
+    const text = formatDeckText(annie).replace(annie.legend, annie.legend.toUpperCase());
+    const { cards } = previewDeckImport(text);
+    expect(cards[0]!.rows[0]!.name).toBe(annie.legend);
+  });
+
+  it("flags unknown and ambiguous lines as unrecognized rows with the line number", () => {
+    const text = `${formatDeckText(annie)}\n2 Incinerat0r\n`;
+    const preview = previewDeckImport(text);
+    const bad = preview.unrecognized;
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toMatchObject({ text: "2 Incinerat0r", reason: "unknown" });
+    expect(bad[0]!.line).toBeGreaterThan(1);
+    expect(bad[0]!.message).toContain("is not a card in the catalog");
+  });
+
+  it("shows nothing for an empty text", () => {
+    const preview = previewDeckImport("   ");
+    expect(preview.cards).toEqual([]);
+    expect(preview.unrecognized).toEqual([]);
+  });
+});
+
 describe("previewDeckImport", () => {
   it("separates skipped lines from list-wide notes so the counts match (#714)", () => {
     const preview = previewDeckImport("hello world\n3 Nonexistent Card\n2 Incinerate\nLegend: Foo");
