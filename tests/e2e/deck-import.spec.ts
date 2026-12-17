@@ -192,3 +192,17 @@ test("export copies the list, downloads a .txt, and re-importing gives the same 
   expect(await editorCards(page)).toEqual(original);
   await expect(page.getByTestId("legality-status")).toHaveText("Legal deck");
 });
+
+test("the skipped-lines count matches the lines listed; list-wide notes are separate", async ({
+  page,
+}) => {
+  await page.goto("/decks/import");
+  await paste(page, "hello world\n3 Nonexistent Card\n2 Incinerate\nLegend: Foo");
+  await expect(page.getByTestId("import-skipped-title")).toHaveText("3 lines skipped");
+  const skipped = page.getByTestId("import-warnings").locator("li");
+  await expect(skipped).toHaveCount(3);
+  await expect(skipped.nth(0)).toContainText("Line 1:");
+  await expect(skipped.nth(1)).toContainText("Line 2:");
+  await expect(skipped.nth(2)).toContainText("Line 4:");
+  await expect(page.getByTestId("import-notes").locator("li")).toHaveCount(2);
+});

@@ -29,7 +29,7 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
   const [pending, startTransition] = useTransition();
 
   const preview = useMemo(() => previewDeckImport(text, catalog), [text, catalog]);
-  const { list, warnings, issues, counts, unsupported } = preview;
+  const { list, lineWarnings, listNotes, issues, counts, unsupported } = preview;
   const unsupportedCopies = unsupported.reduce((total, card) => total + card.count, 0);
   const legal = preview.ready && issues.length === 0;
 
@@ -157,16 +157,29 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
                     : `Draft · ${issues.length === 1 ? "1 issue" : `${issues.length} issues`}`}
               </p>
 
-              {warnings.length > 0 && (
+              {lineWarnings.length > 0 && (
                 <div className={styles.group}>
-                  <h2 className={styles.sectionTitle}>
-                    {warnings.length === 1 ? "1 line skipped" : `${warnings.length} lines skipped`}
+                  <h2 className={styles.sectionTitle} data-testid="import-skipped-title">
+                    {lineWarnings.length === 1
+                      ? "1 line skipped"
+                      : `${lineWarnings.length} lines skipped`}
                   </h2>
                   <ul className={styles.warnings} data-testid="import-warnings">
-                    {warnings.map((w, i) => (
+                    {lineWarnings.map((w, i) => (
                       <li key={i} data-line={w.line ?? undefined}>
                         {w.message}
                       </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {listNotes.length > 0 && (
+                <div className={styles.group}>
+                  <h2 className={styles.sectionTitle}>Notes</h2>
+                  <ul className={styles.warnings} data-testid="import-notes">
+                    {listNotes.map((w, i) => (
+                      <li key={i}>{w.message}</li>
                     ))}
                   </ul>
                 </div>
