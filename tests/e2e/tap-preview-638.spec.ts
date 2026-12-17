@@ -13,6 +13,10 @@ async function center(locator: Locator): Promise<{ x: number; y: number }> {
 }
 
 async function chooseLongSwordTarget(page: Page, how: "mouse" | "tap"): Promise<void> {
+  // #641 resolves a lone mandatory trigger by itself: off, Long Sword's waits for Resolve.
+  await page.addInitScript(() =>
+    window.localStorage.setItem("riftbound.autoResolveTriggers", "false"),
+  );
   await page.goto("/practice?scenario=gear-combat&vs=bot");
   await expect(page.locator(TABLE)).toBeVisible();
   await page
