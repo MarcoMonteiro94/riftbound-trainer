@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SavedDeck } from "@/lib/db/decks";
+import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const listSavedDecks = vi.fn();
+vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
+vi.mock("@/lib/db/decks", () => ({ listSavedDecks: (db: unknown) => listSavedDecks(db) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+const { loadDeckCatalog } = await import("@/app/play/deck-catalog");
+const { default: DecksPage } = await import("@/app/decks/page");
+const { PlayHub } = await import("@/app/play/play-hub");
+
+const annie = STARTER_DECKS[0]!;
+const annieList: DeckList = {
+  legend: annie.legend,
+  champion: annie.champion,
+  mainDeck: annie.mainDeck.map(({ name, count }) => ({ name, count })),
+  runes: annie.runes.map(({ name, count }) => ({ name, count })),
+  battlefields: [...annie.battlefields],
+};
+
+const saved = (id: string, name: string, list: DeckList, isLegal: boolean): SavedDeck => ({
+  id,
+  name,
+  legend: list.legend,
+  champion: list.champion,
+  format: "constructed",
+  isLegal,
+  createdAt: new Date("2026-01-01T00:00:00Z"),
+  updatedAt: new Date("2026-01-02T00:00:00Z"),
+  list,
+});
+
+const draftList: DeckList = { ...annieList, mainDeck: annieList.mainDeck.slice(0, 3) };
+const ID_LEGAL = "11111111-1111-4111-8111-111111111111";
+const ID_DRAFT = "22222222-2222-4222-8222-222222222222";
+
+beforeEach(() => {
+  listSavedDecks.mockReset();
+});
+
+describe("loadDeckCatalog", () => {
+  it("lists the starters first, then every saved deck, Draft included, with art and domains", async () => {
+    listSavedDecks.mockResolvedValue([
+      saved(ID_LEGAL, "A6 Annie", annieList, true),
+      saved(ID_DRAFT, "Half built", draftList, false),
+    ]);
+    const { decks, unavailable } = await loadDeckCatalog();
+    expect(unavailable).toBe(false);
+    expect(decks.map((deck) => deck.name)).toEqual([
+      ...STARTER_DECKS.map((deck) => deck.name),
+      "A6 Annie",
+      "Half built",
+    ]);
+    const [legal, draft] = decks.slice(-2);
+    expect(legal!.isLegal).toBe(true);
+    expect(draft!.isLegal).toBe(false);
+    for (const deck of decks) {
+      expect(deck.domains.length).toBeGreaterThan(0);
+      expect(deck.artUrls[0]).toBeTruthy();
+    }
+  });
+
+  it("falls back to the starters and flags unavailable when the database fails", async () => {
+    listSavedDecks.mockImplementation(() => {
+      throw new Error("DATABASE_URL is not set");
+    });
+    const { decks, unavailable } = await loadDeckCatalog();
+    expect(unavailable).toBe(true);
+    expect(decks.map((deck) => deck.kind)).toEqual(STARTER_DECKS.map(() => "starter"));
+  });
+});
+
+describe("/decks", () => {
+  it("renders the same decks /play lists", async () => {
+    listSavedDecks.mockResolvedValue([saved(ID_LEGAL, "A6 Annie", annieList, true)]);
+    const html = renderToStaticMarkup(await DecksPage());
+    const { decks } = await loadDeckCatalog();
+    for (const deck of decks) expect(html).toContain(deck.name);
+    expect(html).toContain('data-testid="deck-row"');
+    expect(html).not.toContain("decks-empty");
+    expect(html).not.toContain("decks-unavailable");
+  });
+
+  it("without a database shows the starters and a notice, not an error", async () => {
+    listSavedDecks.mockImplementation(() => {
+      throw new Error("no db");
+    });
+    const html = renderToStaticMarkup(await DecksPage());
+    expect(html).toContain('data-testid="decks-unavailable"');
+    for (const deck of STARTER_DECKS) expect(html).toContain(deck.name);
+    expect(html).not.toContain("decks-empty");
+  });
+
+  it("with no saved decks the empty state offers New deck and Import list", async () => {
+    listSavedDecks.mockResolvedValue([]);
+    const html = renderToStaticMarkup(await DecksPage());
+    const empty = html.slice(html.indexOf('data-testid="decks-empty"'));
+    expect(empty).toContain('href="/decks/new"');
+    expect(empty).toContain('href="/decks/import"');
+    for (const deck of STARTER_DECKS) expect(html).toContain(deck.name);
+  });
+});
+
+describe("/play Saved decks", () => {
+  it("lists a Draft saved deck as Draft with no Play or Equip", async () => {
+    listSavedDecks.mockResolvedValue([saved(ID_DRAFT, "Half built", draftList, false)]);
+    const { decks } = await loadDeckCatalog();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => root.render(<PlayHub decks={decks} savedDecksUnavailable={false} />));
+    const row = container.querySelector(`[data-testid="deck-${ID_DRAFT}"]`)!;
+    expect(row.textContent).toContain("Half built");
+    expect(row.querySelector('[data-testid="deck-draft"]')?.textContent).toBe("Draft");
+    expect(row.querySelector('[aria-label="Play Half built"]')).toBeNull();
+    expect(row.querySelector('[aria-label="Equip Half built"]')).toBeNull();
+    expect(row.querySelector('[aria-label="Open Half built"]')).not.toBeNull();
+    act(() => root.unmount());
+    container.remove();
+  });
+});

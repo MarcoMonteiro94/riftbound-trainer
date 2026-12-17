@@ -1,0 +1,23 @@
+/**
+ * O conjunto de decks que `/decks` e `/play` listam: starters + decks salvos
+ * (inclusive Draft). Sem banco, só os starters e `unavailable: true`.
+ */
+import { getDb } from "@/lib/db";
+import { listSavedDecks } from "@/lib/db/decks";
+import { playStarterDecks, savedDeckViews, type PlayDeckView } from "./play-decks";
+
+export interface DeckCatalog {
+  readonly decks: readonly PlayDeckView[];
+  /** The database could not be read: saved decks are missing from `decks`. */
+  readonly unavailable: boolean;
+}
+
+export async function loadDeckCatalog(): Promise<DeckCatalog> {
+  const starters = playStarterDecks();
+  try {
+    const saved = await listSavedDecks(getDb());
+    return { decks: [...starters, ...savedDeckViews(saved)], unavailable: false };
+  } catch {
+    return { decks: starters, unavailable: true };
+  }
+}

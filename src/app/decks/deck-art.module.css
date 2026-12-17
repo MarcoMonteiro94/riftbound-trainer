@@ -1,0 +1,72 @@
+/* Capa e glifos de domínio de um deck, compartilhados por /decks e /play. Tokens only. */
+
+.domains {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.domainGlyph {
+  width: 14px;
+  height: 14px;
+}
+
+.cover {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.coverLarge {
+  width: 66px;
+  height: 68px;
+}
+
+.coverSmall {
+  width: 46px;
+  height: 50px;
+}
+
+.cover .coverFront,
+.cover .coverBack {
+  /* .frame (cards.module.css) é position: relative com a mesma especificidade de uma classe só;
+     sem o prefixo .cover a ordem do CSS decide e as miniaturas empilham em fluxo (#663). */
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 5 / 7;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-fill-1);
+}
+
+.coverLarge .coverFront,
+.coverLarge .coverBack {
+  width: 42px;
+}
+
+.coverSmall .coverFront,
+.coverSmall .coverBack {
+  width: 30px;
+}
+
+.cover .coverBack {
+  top: 4px;
+  right: 2px;
+  transform: rotate(5deg);
+}
+
+.cover .coverFront {
+  top: 0;
+  left: 0;
+  z-index: 1;
+  transform: rotate(-5deg);
+}
+
+.coverFallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: var(--color-fill-2);
+}

@@ -20,14 +20,16 @@ export function LocalDeckList() {
           return (
             <li key={deck.id} className={styles.rowWrap}>
               <Link href={`/decks/local/${deck.id}`} className={styles.row} data-testid="local-row">
-                <span className={styles.name}>{deck.name}</span>
-                <span className={styles.meta}>
-                  {deck.list.legend} · {deck.list.champion}
-                </span>
-                <span className={styles.meta}>
-                  {deck.updatedAt > 0
-                    ? `Updated ${dateFormat.format(deck.updatedAt)}`
-                    : "Local draft"}
+                <span className={styles.text}>
+                  <span className={styles.name}>{deck.name}</span>
+                  <span className={styles.meta}>
+                    {deck.list.legend} · {deck.list.champion}
+                  </span>
+                  <span className={styles.meta}>
+                    {deck.updatedAt > 0
+                      ? `Updated ${dateFormat.format(deck.updatedAt)}`
+                      : "Local draft"}
+                  </span>
                 </span>
                 <span className={legal ? styles.legal : styles.draft} data-testid="local-status">
                   {legal ? "Legal" : "Draft"}

@@ -14,10 +14,10 @@ import {
 import Link from "next/link";
 import { MatchHistory } from "./match-history";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { CardImage, DomainGlyph } from "@/components/cards";
+import { DeckCover, DomainGlyphs, domainList } from "@/app/decks/deck-art";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { BOT_LEVELS, type BotLevel } from "@/lib/sim/ai";
-import type { Domain, Seat } from "@/lib/sim/engine";
+import type { Seat } from "@/lib/sim/engine";
 import { useLocalDecks } from "@/app/decks/local-deck";
 import {
   BOT_LEVEL_CHANGE_EVENT,
@@ -38,51 +38,8 @@ import { localPlayDecks, type PlayDeckView } from "./play-decks";
 import { FIRST_MATCH_DONE_EVENT, hasCompletedFirstMatch, tutorialPracticeHref } from "./tutorial";
 import styles from "./play.module.css";
 
-const domainName = (domain: Domain) => domain[0]!.toUpperCase() + domain.slice(1);
-const domainList = (domains: readonly Domain[]) =>
-  domains.length === 0 ? "Colorless" : domains.map(domainName).join(" / ");
 const deckCounts = (deck: PlayDeckView) =>
   `${deck.mainCount} main · ${deck.runeCount} runes · ${deck.battlefieldCount} battlefields`;
-
-function DeckCover({
-  deck,
-  size,
-}: {
-  readonly deck: PlayDeckView;
-  readonly size: "large" | "small";
-}) {
-  const [legend, champion] = deck.artUrls;
-  return (
-    <span
-      className={`${styles.cover} ${size === "large" ? styles.coverLarge : styles.coverSmall}`}
-      data-deck-cover
-    >
-      <CardImage
-        src={champion}
-        sizes="80px"
-        frameClassName={styles.coverBack}
-        fallback={<span className={styles.coverFallback} />}
-      />
-      <CardImage
-        src={legend}
-        sizes="80px"
-        frameClassName={styles.coverFront}
-        fallback={<span className={styles.coverFallback} />}
-      />
-    </span>
-  );
-}
-
-function DomainGlyphs({ domains }: { readonly domains: readonly Domain[] }) {
-  if (domains.length === 0) return null;
-  return (
-    <span className={styles.domains} aria-label={domainList(domains)}>
-      {domains.map((domain) => (
-        <DomainGlyph key={domain} domain={domain} className={styles.domainGlyph} />
-      ))}
-    </span>
-  );
-}
 
 const OPPONENT_DEFAULT = "default";
 const OPPONENT_SURPRISE = "surprise";
@@ -130,10 +87,12 @@ function subscribeTutorial(onChange: () => void): () => void {
 export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubProps) {
   // Local drafts live in this browser's storage, so they join after hydration.
   const localRecords = useLocalDecks();
-  const decks = useMemo(
+  const allDecks = useMemo(
     () => [...serverDecks, ...(localRecords ? localPlayDecks(localRecords) : [])],
     [serverDecks, localRecords],
   );
+  // Drafts are listed under "Saved decks" but cannot be equipped or played.
+  const decks = useMemo(() => allDecks.filter((deck) => deck.isLegal), [allDecks]);
   const deckIds = useMemo(() => decks.map((deck) => deck.id), [decks]);
   const equippedId = useSyncExternalStore(
     subscribeEquipped,
@@ -213,7 +172,7 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
         </div>
         {equipped && (
           <section className={styles.equipped} aria-label="Equipped deck">
-            <DeckCover deck={equipped} size="large" />
+            <DeckCover artUrls={equipped.artUrls} size="large" />
             <div className={styles.eqText}>
               <p className={styles.overline}>Equipped deck</p>
               <p className={styles.eqName}>{equipped.name}</p>
@@ -458,7 +417,7 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
                       className={styles.starterLink}
                       aria-label={`Play ${deck.name}`}
                     >
-                      <DeckCover deck={deck} size="small" />
+                      <DeckCover artUrls={deck.artUrls} size="small" />
                       <span className={styles.starterText}>
                         <span className={styles.starterName}>{deck.name}</span>
                         <span className={styles.starterMeta}>{domainList(deck.domains)}</span>
@@ -522,11 +481,11 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
             </Link>
           </div>
           <ul className={styles.deckList}>
-            {decks.map((deck) => {
+            {allDecks.map((deck) => {
               const isEquipped = deck.id === equippedId;
               return (
                 <li key={deck.id} className={styles.deckRow} data-testid={`deck-${deck.id}`}>
-                  <DeckCover deck={deck} size="large" />
+                  <DeckCover artUrls={deck.artUrls} size="large" />
                   <div className={styles.deckText}>
                     <p className={styles.deckName}>
                       {deck.name}
@@ -547,7 +506,7 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
                     )}
                   </div>
                   <div className={styles.deckActions}>
-                    {deck.kind !== "starter" && (
+                    {deck.kind !== "starter" && deck.isLegal && (
                       <Link
                         href={hrefFor(deck.id)}
                         className={styles.outlineButton}
@@ -558,7 +517,11 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
                         Play
                       </Link>
                     )}
-                    {isEquipped ? (
+                    {!deck.isLegal ? (
+                      <span className={styles.chip} data-testid="deck-draft">
+                        Draft
+                      </span>
+                    ) : isEquipped ? (
                       <span className={styles.chipGold}>
                         <Check aria-hidden="true" size={12} />
                         Equipped
