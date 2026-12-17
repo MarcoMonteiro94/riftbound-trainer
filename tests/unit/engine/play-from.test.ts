@@ -14,6 +14,7 @@ import {
   type IntentInput,
   type Seat,
   type Step,
+  prospectiveCost,
 } from "@/lib/sim/engine";
 import { DEFAULT_RULES } from "@/lib/sim/engine/rules";
 import { cardScriptSchema } from "@/lib/sim/scripts/schema/card-script";
@@ -417,6 +418,31 @@ describe("Flow (829): playing a spell from the Trash", () => {
 });
 
 describe("a permission to play from another zone (366.1, 356.1.a)", () => {
+  // #682: the UI prices cards on the projected view, where `nextInstance` is scrubbed to 0.
+  it("prospectiveCost on a projected view never mints over an existing id", () => {
+    const first = cardInstanceId("c0");
+    const state = start([[first, "legion", "p1", "trash"]], 3, 1);
+    const view = projectState(state, "p1");
+    expect(view.nextInstance).toBe(0);
+    expect(view.cards[first]).toBeDefined();
+    const before = JSON.stringify(view);
+    const cost = prospectiveCost(view, "p1", first, DEFS.legion!, DEFS, DEFAULT_RULES);
+    expect(cost).not.toBeNull();
+    expect(JSON.stringify(view)).toBe(before);
+    expect(view.nextInstance).toBe(0);
+  });
+
+  it("prospectiveCost leaves the real state, nextInstance included, untouched", () => {
+    const state = start([[LEGION, "legion", "p1", "trash"]], 3, 1);
+    const next = state.nextInstance;
+    const cost = prospectiveCost(state, "p1", LEGION, DEFS.legion!, DEFS, DEFAULT_RULES);
+    expect(cost).not.toBeNull();
+    expect(state.nextInstance).toBe(next);
+    expect(Object.keys(state.cards).every((id) => Number(id.slice(1)) < state.nextInstance)).toBe(
+      true,
+    );
+  });
+
   it("Undying Legion fake plays from the trash for [3][C] instead of its printed cost", () => {
     const state = start([[LEGION, "legion", "p1", "trash"]], 3, 1);
     const { state: after, events } = run(state, play(LEGION));

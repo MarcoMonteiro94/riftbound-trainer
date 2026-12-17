@@ -770,6 +770,17 @@ export function printedCost(def: CardDefinition): Cost {
   return { energy: Math.max(0, def.energyCost), power: [...def.powerCost] };
 }
 
+/** One above the highest `c<n>` card id in `state`. */
+function nextFreeInstance(state: GameState): number {
+  let next = 0;
+  for (const id of Object.keys(state.cards)) {
+    if (id.charCodeAt(0) !== 99) continue; // "c"
+    const n = Number(id.slice(1));
+    if (Number.isInteger(n) && n >= next) next = n + 1;
+  }
+  return next;
+}
+
 /**
  * The total cost `seat` would pay to play `cardId` now: its base cost through
  * the pipeline's cost hooks (356), priced on the card as a Pending item
@@ -811,6 +822,9 @@ export function prospectiveCost(
   let sourceId = cardId;
   if (origin !== "hand") {
     priced = produce(state, (draft) => {
+      // Throwaway copy (#682): the projected view scrubs `nextInstance` to 0, so
+      // mint above every id in this copy; the caller's state is never touched.
+      draft.nextInstance = Math.max(draft.nextInstance, nextFreeInstance(state));
       sourceId = moveCard(draft, cardId, { zone: "chain", payload }, { controller: seat });
     });
   }
