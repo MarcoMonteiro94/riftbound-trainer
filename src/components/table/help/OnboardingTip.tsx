@@ -64,6 +64,11 @@ export const KEEP_CLEAR = [
   // #628: the End Turn column (Switch seat, End Turn, the phase) stays whole.
   '[data-area="turn-actions"]',
   '[data-testid="phase-label"]',
+  // #642: the side panel's text reads whole (the bot's last action, Skip
+  // animation, the log), and so does every control's label.
+  '[data-testid="bot-status"]',
+  "label",
+  '[data-area="panel"] :is(h2, h3, h4, p, li, dt, dd)',
 ].join(",");
 
 /** #628: the line to the zone never runs across a battlefield, as it never crosses a card. */

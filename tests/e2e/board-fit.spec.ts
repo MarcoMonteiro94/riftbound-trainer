@@ -513,10 +513,18 @@ test("battlefields show name, controller, status and landscape art, and open the
     const box = (await art.boundingBox())!;
     if (testInfo.project.name === "desktop") expect(box.width).toBeGreaterThan(box.height);
     else expect(box.width).toBeGreaterThan(60);
-    await preview.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(page.getByTestId("card-preview")).toContainText(name);
-    await page.getByRole("button", { name: "Close preview" }).click();
+    if (testInfo.project.name === "desktop") {
+      // #642: a mouse click previews it beside the zone until the pointer leaves.
+      await preview.click();
+      await expect(page.getByTestId("card-preview")).toContainText(name);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.mouse.move(2, 2);
+    } else {
+      await preview.tap();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByTestId("card-preview")).toContainText(name);
+      await page.getByRole("button", { name: "Close preview" }).click();
+    }
     await expect(page.getByTestId("card-preview")).toHaveCount(0);
   }
 });

@@ -1078,6 +1078,58 @@
   transform: rotate(90deg);
 }
 
+/* #642: the caption of a turned card. rotate(90deg) takes the card's right
+   edge to the bottom of what the viewer sees. The strip is laid out horizontally
+   (no vertical writing-mode, which the board keeps free of side tags) as long as
+   the card is tall, then turned -90° onto that edge: under the card's own turn
+   it reads left to right and upright. It carries the name and the Might, so the
+   Might badge of the card itself, sideways, goes. */
+.exhausted:has(.exhaustedCaption) {
+  container-type: size;
+}
+
+.exhaustedCaption {
+  --caption-h: 18px;
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: calc(100% - var(--caption-h));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 100cqh;
+  height: var(--caption-h);
+  padding: 1px 3px;
+  transform-origin: top left;
+  transform: rotate(-90deg);
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--color-bg-deep) 90%, transparent) 70%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.exhaustedName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.exhaustedCaption .might {
+  flex: none;
+}
+
+.exhausted .cardBottom .might {
+  display: none;
+}
+
 /* #630: the opponent's cards face the viewer like their own, readable (art,
    text, badges); only the zones are mirrored. */
 .playerOpponent .runeRow {
@@ -1576,6 +1628,29 @@
   min-height: 0;
   padding: var(--bf-label-h) 0 2px;
   box-sizing: border-box;
+}
+
+/* #642: a battlefield with units on one side only gives that side the empty
+   side's room: the units show at Base size, next to the art. */
+@media (min-width: 900px) {
+  .bfSide:is([data-sides="opponent"], [data-sides="you"]) {
+    --bf-unit-h: min(
+      var(--placed-card-height),
+      calc(var(--bf-h) - var(--bf-card-height) - var(--bf-label-h) - 8px)
+    );
+    --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+    --bf-unit-slot: max(var(--bf-unit-w), var(--touch-min));
+  }
+
+  .bfSide[data-sides="opponent"] {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-content: center;
+  }
+
+  .bfSide[data-sides="you"] {
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    align-content: center;
+  }
 }
 
 .bfArtWrap {

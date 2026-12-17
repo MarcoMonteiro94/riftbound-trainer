@@ -206,6 +206,18 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
             </span>
           </span>
         ) : null}
+        {card.exhausted && card.type !== "rune" ? (
+          // #642: turned 90°, the printed name and the Might badge read sideways;
+          // this caption reads upright along the turned card's bottom edge.
+          <span className={styles.exhaustedCaption} data-exhausted-caption="" aria-hidden="true">
+            <span className={styles.exhaustedName}>{card.name}</span>
+            {card.might !== null ? (
+              <span className={`${styles.might} ${mightTone(card.might)}`} data-caption-might="">
+                {card.might.effective}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         {feedback ? (
           <span
             key={feedback.nonce}
