@@ -10,18 +10,29 @@ import {
   STARTER_COVERS,
   starterShowcases,
 } from "@/app/landing-model";
-import { getCardCatalog, STARTER_DECKS, findCatalogCard } from "@/lib/sim/cards";
+import {
+  findCatalogCard,
+  getCardCatalog,
+  libraryCardCount,
+  libraryPage,
+  parseCatalogFilters,
+  STARTER_DECKS,
+} from "@/lib/sim/cards";
 import { DOMAINS } from "@/lib/sim/engine";
 
 describe("landing model", () => {
   it("derives the stats from the real catalog and starters", () => {
     const cards = getCardCatalog();
     expect(landingStats(cards)).toEqual({
-      cards: cards.length,
+      cards: libraryCardCount(cards),
       starters: STARTER_DECKS.length,
       domains: DOMAINS.length,
     });
-    expect(landingStats(cards).cards).toBe(1121);
+    // The home, /login and /cards headline all use the library count, so they agree (#712).
+    expect(landingStats(cards).cards).toBe(
+      libraryPage(cards, parseCatalogFilters(new URLSearchParams())).total,
+    );
+    expect(landingStats(cards).cards).toBeLessThanOrEqual(cards.length);
   });
 
   it("resolves every curated name to a real catalog card with art", () => {

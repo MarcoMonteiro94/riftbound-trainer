@@ -7,6 +7,7 @@
 import { DOMAINS, type Domain } from "@/lib/sim/engine";
 import {
   findCatalogCard,
+  libraryCardCount,
   STARTER_DECKS,
   type CatalogCard,
   type StarterDeck,
@@ -77,7 +78,11 @@ function requireCards(names: readonly string[]): CatalogCard[] {
 }
 
 export function landingStats(cards: readonly CatalogCard[]): LandingStats {
-  return { cards: cards.length, starters: STARTER_DECKS.length, domains: DOMAINS.length };
+  return {
+    cards: libraryCardCount(cards),
+    starters: STARTER_DECKS.length,
+    domains: DOMAINS.length,
+  };
 }
 
 /** The starter decks with their real covers, domains and card counts. */

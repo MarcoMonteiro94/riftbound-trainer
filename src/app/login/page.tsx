@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { findCatalogCard, getCardCatalog, STARTER_DECKS } from "@/lib/sim/cards";
+import { findCatalogCard, getCardCatalog, libraryCardCount, STARTER_DECKS } from "@/lib/sim/cards";
 import { LoginScreen, type LoginArtCard } from "./login-screen";
 
 export const metadata: Metadata = { title: "Sign in · Riftbound Trainer" };
@@ -23,7 +23,7 @@ export default function LoginPage() {
   return (
     <LoginScreen
       artCards={artCards}
-      cardCount={catalog.length}
+      cardCount={libraryCardCount(catalog)}
       starterDeckCount={STARTER_DECKS.length}
     />
   );
