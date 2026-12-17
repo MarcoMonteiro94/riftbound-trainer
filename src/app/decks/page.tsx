@@ -5,6 +5,7 @@ import { listDecksAction } from "./actions";
 import { LocalDeckList } from "./local-deck-list";
 import { PersistenceNotice } from "./persistence-notice";
 import styles from "./decks.module.css";
+import { SUPPORT_DECK_MISSING, SUPPORT_READY } from "@/components/cards/support-labels";
 
 export const metadata: Metadata = { title: "Decks · Riftbound Trainer" };
 // The list reads the database on every request.
@@ -62,7 +63,7 @@ export default async function DecksPage() {
                     className={deck.unsupportedCount > 0 ? styles.unsupported : styles.supported}
                     data-testid="deck-support"
                   >
-                    {deck.unsupportedCount > 0 ? "No full support" : "Full support"}
+                    {deck.unsupportedCount > 0 ? SUPPORT_DECK_MISSING : SUPPORT_READY}
                   </span>
                 </span>
               </Link>

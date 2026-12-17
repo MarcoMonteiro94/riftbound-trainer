@@ -7,6 +7,7 @@ import { CardImage } from "./CardImage";
 import { useCardPreview } from "./CardPreview";
 import { DomainGlyph, MightGlyph, RainbowGlyph } from "./glyphs";
 import styles from "./library-card.module.css";
+import { SUPPORT_READY, SUPPORT_MISSING } from "./support-labels";
 
 const TYPE_NAMES: Record<CatalogCard["type"], string> = {
   unit: "Unit",
@@ -177,7 +178,7 @@ export function LibraryCard({
           data-testid="rules-support"
           data-support={ready ? "ready" : "none"}
         >
-          {ready ? "Trainer-ready" : "No rules script"}
+          {ready ? SUPPORT_READY : SUPPORT_MISSING}
         </span>
       </div>
     </article>

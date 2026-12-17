@@ -61,6 +61,7 @@ import {
 import { DECK_NAME_MAX } from "./deck-handlers";
 import { deleteLocalDeck, isLocalDeckId, writeLocalDeck } from "./local-deck";
 import styles from "./deck-editor.module.css";
+import { deckSupportSummary } from "@/components/cards/support-labels";
 
 const PAGE_SIZE = 40;
 /** The first row of art is eager so it can be the LCP; the rest load lazily. */
@@ -626,7 +627,9 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     });
   }
 
+  // Salvar só vale com algo novo: um deck já salvo e sem alteração fica desabilitado (#668).
   const saveBlocked = !ready || name.trim() === "" || pending;
+  const saveDisabled = saveBlocked || (id !== null && !dirty);
   const saveHint = !legend
     ? "Choose a Legend to save."
     : list.champion === ""
@@ -700,9 +703,10 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
             <button
               type="button"
               className={styles.primary}
-              aria-disabled={saveBlocked}
+              aria-disabled={saveDisabled}
+              data-testid="save-button"
               onClick={() => {
-                if (!saveBlocked) onSave();
+                if (!saveDisabled) onSave();
               }}
             >
               {save.kind === "saving"
@@ -808,7 +812,13 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
           ) : (
             <p
               role="status"
-              className={save.kind === "error" ? styles.error : styles.saveStatus}
+              className={
+                save.kind === "error"
+                  ? styles.error
+                  : save.kind === "saved" && !dirty
+                    ? styles.saveConfirmed
+                    : styles.saveStatus
+              }
               data-testid="save-status"
             >
               {save.kind === "saved" && !dirty
@@ -1208,9 +1218,7 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
               data-unsupported={unsupportedMain}
               role="status"
             >
-              {unsupportedMain > 0
-                ? `${unsupportedMain} of ${MIN_MAIN_DECK_SIZE} cards lack full rules support`
-                : "Full rules support"}
+              {deckSupportSummary(unsupportedMain, MIN_MAIN_DECK_SIZE)}
             </p>
 
             <section
