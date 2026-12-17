@@ -3040,9 +3040,11 @@
     padding: 2px;
   }
 
+  /* #610: the opponent's row starts under the battlefield's name, never over it. */
   .bfSide {
+    --bf-name-band: 12px;
     grid-template-rows: minmax(0, 1fr);
-    padding: 0;
+    padding: var(--bf-name-band) 0 0;
   }
 
   .bfSide > * {
@@ -3050,8 +3052,14 @@
   }
 
   .bfSide:has(> .bfUnits:not(.bfUnitsYou)):has(> .bfUnitsYou) {
-    --bf-unit-h: min(var(--placed-card-height), calc((100cqh - 2px) / 2));
+    --bf-unit-h: min(var(--placed-card-height), calc((100cqh - var(--bf-name-band) - 2px) / 2));
     --bf-unit-w: calc(var(--bf-unit-h) / 1.393);
+  }
+
+  /* The opponent's row starts right of the Facedown card, never over it. */
+  .battlefield:has(.facedown) .bfUnits:not(.bfUnitsYou) {
+    padding-left: calc(var(--placed-card-width) * 0.55 + 4px);
+    box-sizing: border-box;
   }
 
   .bfUnits {
@@ -3138,5 +3146,53 @@
     width: calc(var(--card-width) * 1.535);
     --end-turn-h: calc(var(--card-width) * 0.6526);
     --end-turn-font: calc(var(--card-width) * 0.145);
+  }
+}
+
+/* ---------- #610: a crowded battlefield fans its units evenly ----------
+   Each slot is as wide as its card as drawn (an exhausted unit is turned 90°), and
+   every pair of neighbours overlaps by the same amount, the one that fits the row:
+   no card hides more of the next than the fan needs. */
+@media (max-width: 899.98px), (max-height: 500px) {
+  .bfUnits .fan,
+  .bfUnitsYou .fan {
+    --fan-slot-w: max(var(--bf-unit-w), var(--touch-min));
+    --fan-slot-x: max(var(--bf-unit-h), var(--touch-min));
+    gap: 0;
+  }
+
+  .bfUnits .fan .cardSlot,
+  .bfUnitsYou .fan .cardSlot {
+    width: var(--fan-slot-w);
+  }
+
+  .bfUnits .fan .cardSlot:has(.exhausted),
+  .bfUnitsYou .fan .cardSlot:has(.exhausted) {
+    width: var(--fan-slot-x);
+  }
+
+  .bfUnits .fan > .cardSlot + .cardSlot,
+  .bfUnitsYou .fan > .cardSlot + .cardSlot {
+    margin-left: min(
+      4px,
+      calc(
+        (
+            100% - (var(--hand-count) - var(--exhausted-count)) * var(--fan-slot-w) -
+              var(--exhausted-count) * var(--fan-slot-x)
+          ) /
+          (var(--hand-count) - 1)
+      )
+    );
+  }
+}
+
+/* #610: without End Turn (a read-only table) the action row leaves no empty band. */
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .actionRow:not(:has(> .turnActions)) {
+    min-height: 0;
+  }
+
+  .actionRow:not(:has(> .turnActions)) > .chainSlot {
+    height: 0;
   }
 }
