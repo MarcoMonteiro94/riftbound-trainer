@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 import { botInput, botRng, heuristicBot, playMatch, randomBot } from "@/lib/sim/ai";
-import { createGame, applyIntent, hashState, replay, type IntentInput } from "@/lib/sim/engine";
+import {
+  createGame,
+  applyIntent,
+  hashState,
+  replay,
+  type GameState,
+  type IntentInput,
+} from "@/lib/sim/engine";
 import { DECK_DEFS, duelConfigF2 } from "@/lib/sim/client/fixtures/decks";
 import { SCENARIOS } from "@/lib/sim/client/scenarios";
 import { buildState } from "../engine/fixtures/build-state";
@@ -159,4 +166,73 @@ it("passes with spare Energy rather than weakening a held Battlefield without a 
   const input = botInput(state, "p1", DECK_DEFS, { rng: botRng(1, "p1", state.seq) });
   expect(input.legal.some((intent) => intent.type === "standardMove")).toBe(true);
   expect(heuristicBot.choose(input)).toMatchObject({ type: "endTurn" });
+});
+
+// #605: o bot esconde cartas [Hidden] e as joga da Facedown Zone nos turnos seguintes.
+const HIDDEN_DEFS = {
+  ...DECK_DEFS,
+  "hid-unit": {
+    ...DECK_DEFS["a-unit-2"]!,
+    id: "hid-unit",
+    name: "hid-unit",
+    energyCost: 9,
+    powerCost: [],
+    keywords: [{ id: "hidden" as const }],
+  },
+  "hid-dud": {
+    ...DECK_DEFS["a-spell"]!,
+    id: "hid-dud",
+    name: "hid-dud",
+    energyCost: 9,
+    keywords: [{ id: "hidden" as const }],
+  },
+};
+
+function holdingState(hand: string[]) {
+  const initial = buildState({
+    p1: { base: ["a-unit-1"], hand, runes: Array<string>(4).fill("a-rune-fury") },
+  });
+  const unit = initial.players.p1.base[0]!;
+  return {
+    ...initial,
+    players: {
+      ...initial.players,
+      p1: { ...initial.players.p1, base: initial.players.p1.base.slice(1) },
+    },
+    battlefields: [
+      { ...initial.battlefields[0]!, units: [unit], controller: "p1" },
+      initial.battlefields[1]!,
+    ] as const,
+  };
+}
+
+it("hides a Hidden unit it cannot afford, then plays it from the Facedown Zone later", () => {
+  const state = holdingState(["hid-unit"]);
+  const card = state.players.p1.hand[0]!;
+  const choose = (s: GameState, seat: "p1" | "p2" = "p1") =>
+    heuristicBot.choose(botInput(s, seat, HIDDEN_DEFS, { rng: botRng(1, seat, s.seq) }));
+  const first = choose(state);
+  expect(first).toMatchObject({
+    type: "hide",
+    cardId: card,
+    battlefieldId: state.battlefields[0].card,
+  });
+  let next = applyIntent(state, first, HIDDEN_DEFS).state;
+  expect(next.battlefields[0]!.facedown).not.toBeNull();
+  next = applyIntent(next, { type: "endTurn", seat: "p1" }, HIDDEN_DEFS).state;
+  next = applyIntent(next, { type: "endTurn", seat: "p2" }, HIDDEN_DEFS).state;
+  const later = choose(next);
+  expect(later).toMatchObject({
+    type: "playCard",
+    seat: "p1",
+    cardId: next.battlefields[0]!.facedown,
+  });
+  expect(applyIntent(next, later, HIDDEN_DEFS).state.battlefields[0]!.facedown).toBeNull();
+});
+
+it("does not hide a card that would do nothing once played", () => {
+  const state = holdingState(["hid-dud"]);
+  const input = botInput(state, "p1", HIDDEN_DEFS, { rng: botRng(1, "p1", state.seq) });
+  expect(input.legal.some((intent) => intent.type === "hide")).toBe(true);
+  expect(heuristicBot.choose(input).type).not.toBe("hide");
 });

@@ -525,6 +525,11 @@
   background: var(--color-primary-pressed);
   transform: scale(0.94);
 }
+.cardAction .actionSecondary {
+  padding: 0 var(--space-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
 .actionIcon {
   width: var(--touch-min);
   color: var(--color-primary);

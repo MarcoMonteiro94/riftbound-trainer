@@ -143,6 +143,8 @@ export function PlayTable({
     id: string;
     view: GameState;
     payWith?: readonly RuneActivation[];
+    /** Choosing which battlefield to hide the card at (#605). */
+    hiding?: boolean;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The brief check where a play or a move was confirmed (#536); the last press says where.
@@ -229,6 +231,22 @@ export function PlayTable({
   const [detail, setDetail] = useState<{ id: string; view: GameState } | null>(null);
   const detailId = detail?.view === view ? detail.id : null;
   const playable = new Set<string>(playableCards(intents));
+  // #605: [Hidden] cards the player can hide now, and the battlefields each can go to.
+  const hideTargets = (id: string | null): string[] =>
+    id === null
+      ? []
+      : [
+          ...new Set(
+            intents.flatMap((intent) =>
+              intent.type === "hide" && intent.cardId === id
+                ? [intent.battlefieldId as string]
+                : [],
+            ),
+          ),
+        ];
+  const hideable = new Set<string>(
+    intents.flatMap((intent) => (intent.type === "hide" ? [intent.cardId as string] : [])),
+  );
   // Unidades selecionadas para mover; como a carta da mão, valem só para o
   // estado em que foram escolhidas.
   const [moving, setMoving] = useState<{ ids: readonly string[]; view: GameState } | null>(null);
@@ -300,8 +318,42 @@ export function PlayTable({
     }
     setError(null);
   }
+  const hiding = selection?.view === view && selection.hiding === true;
   const canPlayAt = (location: PlayLocation) =>
-    selected !== null && playIntentFor(intents, cardInstanceId(selected), location) !== undefined;
+    !hiding &&
+    selected !== null &&
+    playIntentFor(intents, cardInstanceId(selected), location) !== undefined;
+  const canHideAt = (battlefieldId: string) =>
+    hiding && selected !== null && hideTargets(selected).includes(battlefieldId);
+  // #605: hide the selected card at a battlefield, paying Hide's cost with the engine's own payment.
+  const hideAt = (battlefieldId: string) => {
+    if (!selected) return;
+    // Re-read at confirmation, as for a play: never send an intent from an older render.
+    const current = controller.getView(me);
+    const cardId = cardInstanceId(selected);
+    const intent = controller
+      .legalIntents(me)
+      .find(
+        (other) =>
+          other.type === "hide" && other.cardId === cardId && other.battlefieldId === battlefieldId,
+      );
+    const name = defs[current.cards[cardId]?.defId ?? ""]?.name ?? "the card";
+    if (!intent) {
+      setError(`${name} can no longer be hidden there.`);
+      cancel();
+      return;
+    }
+    const result = dispatch(intent);
+    setError(result.ok ? null : `Couldn't hide ${name}: ${result.error.message}`);
+    if (result.ok) confirmed();
+    cancel();
+  };
+  const startHiding = () => {
+    if (!selected) return;
+    const targets = hideTargets(selected);
+    if (targets.length === 1) hideAt(targets[0]!);
+    else setSelection({ id: selected, view, hiding: true });
+  };
   const payment = (state: GameState, id: string) => {
     const cardId = cardInstanceId(id);
     const card = state.cards[cardId];
@@ -449,7 +501,7 @@ export function PlayTable({
     setSelection(null);
   };
   const reason = (id: string): string | null => {
-    if (playable.has(id)) return null;
+    if (playable.has(id) || hideable.has(id)) return null;
     if (view.status.kind === "finished") return "Game over";
     if (view.chain.priority !== me) return "No Priority";
     // Same order as the engine's legal intents: timing first, then the cost.
@@ -460,6 +512,10 @@ export function PlayTable({
     const def = card && defs[card.defId];
     const cost = def && prospectiveCost(view, me, cardInstanceId(id), def, defs, rules);
     if (cost && !payment(view, id)) return "Insufficient runes";
+    // 811.1.b: a card hidden this turn waits for a later turn.
+    const hiddenHere = view.battlefields.find((bf) => bf.facedown === id);
+    if (hiddenHere?.hiddenOnTurn === view.turn.number)
+      return "Hidden this turn: play it on a later turn";
     return "Cannot play now";
   };
   const config = controller.config;
@@ -482,6 +538,7 @@ export function PlayTable({
         ...table.you.base,
         ...table.you.trash,
         ...table.you.banishment,
+        ...table.battlefields.flatMap((bf) => (bf.facedown ? [bf.facedown] : [])),
       ].find((card) => card.id === detailId) ?? null)
     : null;
   const detailReason = detailId ? reason(detailId) : null;
@@ -508,7 +565,10 @@ export function PlayTable({
   const onlyLocation = selected ? legalLocationsFor(intents, cardInstanceId(selected)) : [];
   // Play straight from the card when it has one place to go; otherwise tap a destination.
   const canConfirm = noLocation || onlyLocation.length === 1;
-  const runeChoice = selected !== null && chosen === null && hasRuneChoice(selected);
+  const canPlaySelected = selected !== null && playable.has(selected);
+  const hideTargetIds = hideTargets(selected);
+  const runeChoice =
+    canPlaySelected && selected !== null && chosen === null && !hiding && hasRuneChoice(selected);
   const acting = targetMode === null && (selected !== null || group.length > 0);
   const dismiss = useRef(() => {});
   dismiss.current = () => {
@@ -568,6 +628,9 @@ export function PlayTable({
         canPlayAt,
         play,
         autoPay: autoPayCard,
+        hideOnly: (id) => hideable.has(id) && !playable.has(id),
+        canHideAt,
+        hideAt,
       }}
     >
       <RuneContext.Provider value={runeInteraction}>
@@ -640,15 +703,17 @@ export function PlayTable({
                 testId="play-action"
               >
                 <p role="status" className={styles.srOnly}>
-                  {chosen
-                    ? covers
-                      ? canConfirm
-                        ? `Cost covered. Play ${cardName}?`
-                        : `Cost covered. Choose where to play ${cardName}`
-                      : `Choose runes to pay for ${cardName}`
-                    : canConfirm
-                      ? `Play ${cardName}?`
-                      : `Choose where to play ${cardName}`}
+                  {hiding
+                    ? `Choose where to hide ${cardName}`
+                    : chosen
+                      ? covers
+                        ? canConfirm
+                          ? `Cost covered. Play ${cardName}?`
+                          : `Cost covered. Choose where to play ${cardName}`
+                        : `Choose runes to pay for ${cardName}`
+                      : canConfirm
+                        ? `Play ${cardName}?`
+                        : `Choose where to play ${cardName}`}
                 </p>
                 <button
                   type="button"
@@ -671,7 +736,23 @@ export function PlayTable({
                     <ToastIcon kind="runes" />
                   </button>
                 ) : null}
-                {canConfirm ? (
+                {hiding ? (
+                  <span className={styles.actionHint} aria-hidden="true">
+                    Tap where to hide
+                  </span>
+                ) : null}
+                {!hiding && hideTargetIds.length > 0 ? (
+                  <button
+                    type="button"
+                    className={canConfirm ? styles.actionSecondary : styles.actionPrimary}
+                    aria-label="Hide card"
+                    title="Hide this card at a battlefield you control"
+                    onClick={startHiding}
+                  >
+                    Hide
+                  </button>
+                ) : null}
+                {hiding ? null : canConfirm ? (
                   <button
                     type="button"
                     className={styles.actionPrimary}
@@ -681,11 +762,11 @@ export function PlayTable({
                   >
                     Play
                   </button>
-                ) : (
+                ) : canPlaySelected ? (
                   <span className={styles.actionHint} aria-hidden="true">
                     {chosen !== null && !covers ? "Pick runes" : "Tap where to play"}
                   </span>
-                )}
+                ) : null}
                 <button
                   type="button"
                   className={styles.actionClose}

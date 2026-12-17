@@ -19,6 +19,11 @@ export interface PlayInteraction {
   play(location?: PlayLocation): void;
   /** Auto-pay a card straight away when its destination is unambiguous. */
   autoPay?(id: string): void;
+  /** The card can be hidden but not played now (#605): its badge says Hide, with no auto-pay. */
+  hideOnly?(id: string): boolean;
+  /** A battlefield the selected card can be hidden at, while the player is choosing where to hide. */
+  canHideAt?(battlefieldId: string): boolean;
+  hideAt?(battlefieldId: string): void;
 }
 export const PlayContext = createContext<PlayInteraction | null>(null);
 
@@ -38,6 +43,7 @@ export function HandCard({
   const play = useContext(PlayContext);
   if (!play || card.hidden) return children;
   const reason = play.reason(card.id);
+  const hideOnly = reason === null && play.hideOnly?.(card.id) === true;
   return (
     <div
       className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""}`}
@@ -71,9 +77,9 @@ export function HandCard({
       {reason === null ? (
         <>
           <span className={styles.playBadge} aria-hidden="true" data-testid="play-badge">
-            Play
+            {hideOnly ? "Hide" : "Play"}
           </span>
-          {play.autoPay ? (
+          {play.autoPay && !hideOnly ? (
             <button
               type="button"
               className={styles.autoPay}
@@ -133,6 +139,28 @@ export function PlayDestination({ location, label }: { location: PlayLocation; l
       }}
     >
       <span data-action-avoid>Play here</span>
+    </button>
+  );
+}
+
+/** Where to hide the selected [Hidden] card: a battlefield the player controls with room in its Facedown Zone. */
+export function HideDestination({
+  battlefieldId,
+  label,
+}: {
+  battlefieldId: string;
+  label: string;
+}) {
+  const play = useContext(PlayContext);
+  if (!play?.canHideAt?.(battlefieldId)) return null;
+  return (
+    <button
+      type="button"
+      className={styles.destination}
+      aria-label={`Hide here: ${label}`}
+      onClick={() => play.hideAt?.(battlefieldId)}
+    >
+      <span data-action-avoid>Hide here</span>
     </button>
   );
 }

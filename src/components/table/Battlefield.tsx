@@ -1,6 +1,6 @@
 "use client";
 
-import { PlayDestination } from "./play-interaction";
+import { HandCard, HideDestination, PlayDestination } from "./play-interaction";
 import { MoveDestination } from "./move-interaction";
 import { PickTarget } from "./pick-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
@@ -56,6 +56,7 @@ export function Battlefield({
         location={{ kind: "battlefield", id: cardInstanceId(battlefield.id) }}
         label={name}
       />
+      <HideDestination battlefieldId={battlefield.id} label={name} />
       <MoveDestination
         location={{ kind: "battlefield", id: cardInstanceId(battlefield.id) }}
         label={name}
@@ -122,7 +123,13 @@ export function Battlefield({
         {facedown !== null ? (
           <section aria-label={`Facedown Zone at ${name}`} className={styles.facedown}>
             <span className={styles.zoneLabel}>Facedown</span>
-            <Card card={facedown} />
+            {facedown.controller === viewer ? (
+              <HandCard card={facedown} size="board">
+                <Card card={facedown} />
+              </HandCard>
+            ) : (
+              <Card card={facedown} />
+            )}
           </section>
         ) : null}
       </div>
