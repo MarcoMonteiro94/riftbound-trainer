@@ -75,8 +75,9 @@ describe("Flurry of Feathers: [Reaction]. Choose one — Counter a spell. Or pla
   it("plays four 1 Might Bird tokens with Deflect when the second mode is chosen", () => {
     const game = makeGame({ p1: { hand: [flurry.id] } }, defs);
     game.play(flurry.id);
+    // #598: with no spell to counter, the Bird mode is the only viable one and is taken at once.
     const decisions = chooseMode(game, "1");
-    expect(decisions).toHaveLength(1);
+    expect(decisions).toHaveLength(0);
     const birds = namedIn(game, "p1", "base", "token:Bird");
     expect(birds).toHaveLength(4);
     for (const bird of birds) {
@@ -89,10 +90,10 @@ describe("Flurry of Feathers: [Reaction]. Choose one — Counter a spell. Or pla
     expect(namedIn(game, "p1", "trash", flurry.id)).toHaveLength(1);
   });
 
-  it("rejects countering when there is no spell on the chain", () => {
+  it("does not offer countering when there is no spell on the chain", () => {
     const game = makeGame({ p1: { hand: [flurry.id], base: [poro.id] } }, defs);
     game.play(flurry.id);
-    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode" });
+    expect(game.state.pendingDecision).toBeNull();
     expect(() => game.decide(["0"])).toThrow();
   });
 });

@@ -99,8 +99,10 @@ describe("Curtain Call: [Repeat] — [1] / [C] / [1][C]. Choose one you haven't 
   it("rejects a mode whose target is missing (no legal target)", () => {
     const game = makeGame({ p1: { hand: [curtain.id], base: [fieldUnitDef.id] } }, defs);
     game.play(curtain.id);
+    // #598: the mode whose target is missing is not offered.
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode" });
-    expect(rejectionOf(() => game.decide(["1"])).code).toBe("no_legal_targets");
+    expect(game.state.pendingDecision!.options).not.toContain("1");
+    expect(rejectionOf(() => game.decide(["1"])).code).toBe("invalid_intent");
   });
 
   it("paying one Repeat cost executes the effect again and cannot repeat the same mode", () => {

@@ -279,8 +279,8 @@ describe("Yasuo - Unforgiven: :rb_energy_2:, :rb_exhaust:: Move a friendly unit 
       sourceId: legend,
       abilityId: "moveToOrFromBase",
     });
-    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode", seat: "p1" });
-    game.decide(["0"]);
+    // #598: only the viable mode is offered, so it is taken at once.
+    expect(game.state.pendingDecision).toBeNull();
     resolveAll(game);
     expect(bf(game, 0).units).toEqual([]);
     expect(named(game, "p1", "base", sergeant.id)).toEqual([unit!]);
@@ -301,7 +301,7 @@ describe("Yasuo - Unforgiven: :rb_energy_2:, :rb_exhaust:: Move a friendly unit 
       sourceId: legend,
       abilityId: "moveToOrFromBase",
     });
-    game.decide(["1"]);
+    // #598: with the unit in the Base only the second mode is viable, taken at once.
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     expect([...optionsOf(game)].sort()).toEqual([bf(game, 0).card, bf(game, 1).card].sort());
     game.decide([bf(game, 1).card]);
@@ -324,7 +324,6 @@ describe("Yasuo - Unforgiven: :rb_energy_2:, :rb_exhaust:: Move a friendly unit 
           sourceId: legend,
           abilityId: "moveToOrFromBase",
         });
-        noUnit.decide(["0"]);
       }).code,
     ).toBe("no_legal_targets");
 
@@ -333,17 +332,15 @@ describe("Yasuo - Unforgiven: :rb_energy_2:, :rb_exhaust:: Move a friendly unit 
     inBase.edit((draft) => {
       draft.runePools.p1.energy = 2;
     });
-    expect(
-      rejectionOf(() => {
-        inBase.apply({
-          type: "activateAbility",
-          seat: "p1",
-          sourceId: inBaseLegend,
-          abilityId: "moveToOrFromBase",
-        });
-        inBase.decide(["0"]);
-      }).code,
-    ).toBe("no_legal_targets");
+    inBase.apply({
+      type: "activateAbility",
+      seat: "p1",
+      sourceId: inBaseLegend,
+      abilityId: "moveToOrFromBase",
+    });
+    // The battlefield-to-Base mode has no unit: only the other mode is offered.
+    expect(inBase.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
+    expect(rejectionOf(() => inBase.decide(["0"])).code).toBe("invalid_intent");
 
     const poor = scenario({ p1: { legend: yasuo.id, base: [sergeant.id] } }, defs, scripts);
     expect(

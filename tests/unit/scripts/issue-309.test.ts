@@ -455,9 +455,9 @@ describe("Angle Shot: Choose a unit and an Equipment with the same controller. A
       },
       defs,
     );
-    noEquipment.play(angleShot.id);
-    expect(noEquipment.state.pendingDecision).toMatchObject({ kind: "chooseMode", seat: "p1" });
-    expect(rejectionOf(() => noEquipment.decide(["0"])).code).toBe("no_legal_targets");
+    // #598: no mode is viable, so the play itself is illegal.
+    expect(rejectionOf(() => noEquipment.play(angleShot.id)).code).toBe("no_legal_targets");
+    expect(noEquipment.state.pendingDecision).toBeNull();
     expect(noEquipment.state.players.p1.hand).toHaveLength(1);
 
     const noUnit = makeGame(
@@ -467,9 +467,8 @@ describe("Angle Shot: Choose a unit and an Equipment with the same controller. A
       },
       defs,
     );
-    noUnit.play(angleShot.id);
-    expect(noUnit.state.pendingDecision).toMatchObject({ kind: "chooseMode", seat: "p1" });
-    expect(rejectionOf(() => noUnit.decide(["0"])).code).toBe("no_legal_targets");
+    expect(rejectionOf(() => noUnit.play(angleShot.id)).code).toBe("no_legal_targets");
+    expect(noUnit.state.pendingDecision).toBeNull();
     expect(noUnit.state.players.p1.hand).toHaveLength(1);
   });
 });

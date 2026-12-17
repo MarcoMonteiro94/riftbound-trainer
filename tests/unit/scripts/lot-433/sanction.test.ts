@@ -21,8 +21,8 @@ const defs = defsOf(spell, sergeant, gust);
 
 function castMode(game: Game, mode: "0" | "1", target?: string) {
   game.play(spell.id);
-  expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode", seat: "p1" });
-  game.decide([mode]);
+  // #598: a mode with no legal target is not offered; the only viable one is taken at once.
+  if (game.state.pendingDecision?.kind === "chooseMode") game.decide([mode]);
   if (target !== undefined && game.state.pendingDecision?.kind === "chooseObjects") {
     game.decide([target]);
   }
@@ -72,6 +72,7 @@ describe("Sanction: [Reaction]. Choose one — empower a unit and disempower it 
       draft.cards[otherEmpowered!]!.empowered = true;
     });
     game.play(spell.id);
+    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode", seat: "p1" });
     game.decide(["1"]);
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     const options = game.state.pendingDecision!.options as readonly string[];
@@ -86,17 +87,16 @@ describe("Sanction: [Reaction]. Choose one — empower a unit and disempower it 
     expect(game.state.cards[plain!]!.empowered).toBeUndefined();
   });
 
-  it("rejects mode 1 when no unit is Empowered and rejects a play with no unit", () => {
+  it("does not offer mode 1 when no unit is Empowered and rejects a play with no unit", () => {
     const noEmpowered = makeGame(
       { p1: { hand: [spell.id], mainDeck: Arr(gust.id) }, p2: { base: [sergeant.id] } },
       defs,
     );
     noEmpowered.play(spell.id);
-    expect(rejectionOf(() => noEmpowered.decide(["1"])).code).toBe("no_legal_targets");
+    expect(noEmpowered.state.pendingDecision).not.toMatchObject({ kind: "chooseMode" });
 
     const none = makeGame({ p1: { hand: [spell.id], mainDeck: Arr(gust.id) } }, defs);
-    none.play(spell.id);
-    expect(rejectionOf(() => none.decide(["0"])).code).toBe("no_legal_targets");
+    expect(rejectionOf(() => none.play(spell.id)).code).toBe("no_legal_targets");
   });
 
   it("is a Reaction castable on the opponent's turn", () => {
@@ -109,7 +109,6 @@ describe("Sanction: [Reaction]. Choose one — empower a unit and disempower it 
     );
     opponentsTurn(game);
     game.play(spell.id, { seat: "p1" });
-    game.decide(["0"]);
     expect(game.state.pendingDecision).toBeNull();
     resolveAll(game);
   });

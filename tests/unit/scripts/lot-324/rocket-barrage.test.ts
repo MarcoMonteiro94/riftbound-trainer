@@ -78,8 +78,7 @@ describe("Rocket Barrage: [Repeat] :rb_energy_4::rb_rune_mind:. Choose one — D
     const [inBase, atField] = namedIn(game, "p2", "base", unit.id);
     placeAt(game, 0, "p2", [atField!]);
     game.play(spell.id);
-    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode", seat: "p1" });
-    game.decide(["0"]);
+    // #598: there is no gear to kill, so the only viable mode is taken at once.
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     const options = game.state.pendingDecision!.options as readonly string[];
     expect([...options].sort()).toEqual([mine!, inBase!].sort());

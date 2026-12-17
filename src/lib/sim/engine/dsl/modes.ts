@@ -19,14 +19,21 @@
  */
 
 import type { Draft } from "immer";
-import { removeFromChain, type ChainContext } from "../chain";
+import { removeFromChain, type ChainContext, type EngineRules } from "../chain";
 import { askDecision, type DecisionContinuation, type DecisionRequest } from "../decision-kinds";
 import { InternalEngineError } from "../errors";
 import type { ChooseHook, FinalizationEnv } from "../finalize";
-import type { CardInstanceId, ChainItem, ChainItemId, DecisionValue, GameState } from "../types";
+import type {
+  CardDefinitionMap,
+  CardInstanceId,
+  ChainItem,
+  ChainItemId,
+  DecisionValue,
+  GameState,
+} from "../types";
 import type { ExecutorFrame } from "./interpreter";
 import type { ChooseModeStep, Step } from "./step";
-import { effectOfItem, frameOfItem, type FinalizeOutcome } from "./targets";
+import { effectOfItem, frameOfItem, modeViable, type FinalizeOutcome } from "./targets";
 
 /** The key of the mode choice among a play's choices (`FinalizationRequest.answers`). */
 export const MODES_CHOICE_KEY = "modes";
@@ -96,8 +103,24 @@ export function markModeChosen(
   draft.abilityUses[chosenModeKey(sourceId, abilityId, mode)] = 1;
 }
 
-/** The modes of `step` still available now (all of them unless `excludeChosenThisTurn`). */
-function availableModes(step: ChooseModeStep, item: ChainItem, state: GameState): string[] {
+/** What reads the board to tell whether a mode has legal targets (`modeViable`). */
+export interface ModeViability {
+  readonly defs: CardDefinitionMap;
+  readonly rules: EngineRules | undefined;
+}
+
+/**
+ * The modes of `step` still available now: not chosen this turn (with
+ * `excludeChosenThisTurn`) and viable, with legal targets for every choice
+ * they make (355.3, 355.8). Without `viability` the second test is skipped.
+ */
+function availableModes(
+  step: ChooseModeStep,
+  item: ChainItem,
+  state: GameState,
+  viability?: ModeViability,
+): string[] {
+  const program = viability && effectOfItem(state, item, viability.defs);
   return step.modes
     .map((_, i) => i)
     .filter(
@@ -105,6 +128,11 @@ function availableModes(step: ChooseModeStep, item: ChainItem, state: GameState)
         step.excludeChosenThisTurn !== true ||
         item.sourceId === undefined ||
         !modeChosenThisTurn(state, item.sourceId, item.abilityId, mode),
+    )
+    .filter(
+      (mode) =>
+        viability === undefined ||
+        modeViable(state, item, program, mode, viability.defs, viability.rules),
     )
     .map(String);
 }
@@ -114,8 +142,13 @@ export function modeRequest(
   step: ChooseModeStep,
   item: ChainItem,
   state: GameState,
+  viability?: ModeViability,
 ): Extract<DecisionRequest, { kind: "chooseMode" }> {
-  return { kind: "chooseMode", modes: availableModes(step, item, state), pick: step.count };
+  return {
+    kind: "chooseMode",
+    modes: availableModes(step, item, state, viability),
+    pick: step.count,
+  };
 }
 
 /** The chosen mode indices of an answer, as they are written (355.3). */
@@ -152,7 +185,10 @@ export const chooseModes: ChooseHook = (draft, item, env: FinalizationEnv) => {
   const step = modeStepOf(effectOfItem(draft as GameState, item as ChainItem, env.defs));
   if (!unchosen(item as ChainItem, step)) return;
   if (!env.choose) throw new InternalEngineError("chooseModes needs a chooser");
-  const request = modeRequest(step, item as ChainItem, draft as GameState);
+  const request = modeRequest(step, item as ChainItem, draft as GameState, {
+    defs: env.defs,
+    rules: env.rules,
+  });
   if (request.modes.length < step.count) {
     env.reject("no_legal_targets", "No legal mode to choose (355.3)");
   }
@@ -174,7 +210,10 @@ export function finalizeModes(
   const state = draft as GameState;
   const step = modeStepOf(effectOfItem(state, item as ChainItem, ctx.defs));
   if (!unchosen(item as ChainItem, step)) return;
-  const request = modeRequest(step, item as ChainItem, state);
+  const request = modeRequest(step, item as ChainItem, state, {
+    defs: ctx.defs,
+    rules: ctx.rules,
+  });
   if (request.modes.length < step.count) {
     // 403.4: no legal mode to choose, so the item leaves the chain (not a Counter).
     const seat = item.frame?.actor ?? item.controller;

@@ -65,8 +65,7 @@ describe("Royal Entourage: When you play me, ready or exhaust a legend.", () => 
   it("has no legal legend to choose when there is none", () => {
     const game = makeGame({ p1: { hand: [entourage.id] } }, defs);
     game.play(entourage.id);
-    expect(game.state.pendingDecision).toMatchObject({ kind: "chooseMode", seat: "p1" });
-    game.decide(["0"]);
+    // #598 (403.4): no legend to choose, so the trigger leaves the chain without asking.
     resolveAll(game);
     expect(game.state.pendingDecision).toBeNull();
     expect(namedIn(game, "p1", "base", entourage.id)).toHaveLength(1);

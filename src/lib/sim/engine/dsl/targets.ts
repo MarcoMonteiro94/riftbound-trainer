@@ -578,6 +578,55 @@ export const chooseTargets: ChooseHook = (draft, item, env: FinalizationEnv) => 
   }
 };
 
+/**
+ * 355.8, 355.3: whether mode `mode` of the effect can still be played, i.e.
+ * every target it chooses has enough legal options. A choice that reads an
+ * earlier one (an Equipment "with the same controller" as the chosen unit) is
+ * checked for each option of the earlier one: viable if some combination works.
+ * `rules` absent (nothing to read the board with): every mode counts as viable.
+ */
+export function modeViable(
+  state: GameState,
+  item: ChainItem,
+  program: Step | undefined,
+  mode: number,
+  defs: CardDefinitionMap,
+  rules: EngineRules | undefined,
+): boolean {
+  if (rules === undefined) return true;
+  const frame = frameOfItem(item);
+  const ctxOf = (known: Readonly<Record<string, readonly CardInstanceId[]>>) =>
+    evalCtxOf(frame, defs, rules, known);
+  const specs = targetSpecsOf(program, [mode], (spec) =>
+    specApplies(state, spec, ctxOf(frame.targets)),
+  );
+  const self = item.kind === "card" ? item.sourceId : undefined;
+  const possible = (from: number, known: Record<string, CardInstanceId[]>): boolean => {
+    const spec = specs[from];
+    if (spec === undefined) return true;
+    // One that reads a choice nobody makes (a binding made later) is checked when it is played.
+    if (readsOtherThan(spec, [...Object.keys(known), ...Object.keys(frame.bindings)])) {
+      return possible(from + 1, known);
+    }
+    const ctx = ctxOf(known);
+    const options = legalTargets(state, spec, ctx, self);
+    if (tooFew(spec, options, state, ctx)) return false;
+    const exact =
+      spec.kind === "choose" && typeof spec.count === "object" && "exact" in spec.count
+        ? spec.count.exact
+        : 0;
+    if (exact === 0 || exact >= options.length) {
+      return possible(from + 1, { ...known, [spec.bind]: exact === 0 ? [] : options });
+    }
+    // Each option stands for the choice: a later spec may depend on which one.
+    if (exact === 1) {
+      return options.some((id) => possible(from + 1, { ...known, [spec.bind]: [id] }));
+    }
+    return possible(from + 1, { ...known, [spec.bind]: options.slice(0, exact) });
+  };
+  return possible(0, { ...frame.targets } as Record<string, CardInstanceId[]>);
+}
+
 /** The names a spec's filter reads (`{ bound }`). */
 function boundNames(value: unknown, out: Set<string> = new Set()): Set<string> {
   if (Array.isArray(value)) value.forEach((item) => boundNames(item, out));
