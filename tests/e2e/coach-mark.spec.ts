@@ -48,9 +48,32 @@ async function audit(page: Page) {
         covered.push(control.getAttribute("aria-label") ?? control.textContent?.trim() ?? "?");
       }
     }
+    // #577: a shown tip card never lies over a board zone or a card.
+    const overlaps: string[] = [];
+    const shown = root?.querySelector<HTMLElement>('[data-testid="onboarding-tip"]');
+    if (shown && root?.getAttribute("data-state") === "placed") {
+      const a = shown.getBoundingClientRect();
+      if (a.width > 0 && a.height > 0) {
+        const zones = document.querySelectorAll<HTMLElement>(
+          '[data-area="you"] section[aria-label], [data-area="opponent"] section[aria-label], [data-area="battlefields"], :is([data-card-id], [data-hidden="true"]):not([data-area="battlefield"])',
+        );
+        for (const zone of zones) {
+          if (root.contains(zone)) continue;
+          const b = zone.getBoundingClientRect();
+          if (b.width < 1 || b.height < 1) continue;
+          const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (x > 1 && y > 1)
+            overlaps.push(
+              zone.getAttribute("aria-label") ?? zone.dataset.cardId ?? zone.dataset.area ?? "?",
+            );
+        }
+      }
+    }
     const scroller = document.scrollingElement!;
     return {
       covered,
+      overlaps,
       scrolls: scroller.scrollHeight !== innerHeight || scroller.scrollWidth !== innerWidth,
       state: root?.getAttribute("data-state") ?? null,
     };
@@ -70,10 +93,20 @@ test("a tip never covers a control and the board never scrolls, in every viewpor
       // Let the coach mark settle after the board's own layout passes.
       await expect(coach(page)).not.toHaveAttribute("data-state", "measuring");
       await page.waitForTimeout(150);
-      const result = await audit(page);
       const where = `${scenario} at ${viewport.width}x${viewport.height}`;
-      expect(result.covered, `controls under the tip, ${where}`).toEqual([]);
-      expect(result.scrolls, `the page scrolls, ${where}`).toBe(false);
+      // The tip re-places while the hand eases in, so check the settled board.
+      await expect
+        .poll(
+          async () => {
+            const result = await audit(page);
+            return { covered: result.covered, overlaps: result.overlaps, scrolls: result.scrolls };
+          },
+          {
+            message: `controls or zones under the tip, or the page scrolls, ${where}`,
+            timeout: 3_000,
+          },
+        )
+        .toEqual({ covered: [], overlaps: [], scrolls: false });
     }
   }
 });
@@ -111,16 +144,17 @@ test("a placed tip outlines its zone and draws a line to it", async ({ page }, t
   await expect(coach(page)).toHaveAttribute("data-state", "placed");
   await expect(tip(page)).toBeVisible();
   await expect(tip(page)).toContainText("Your first turn");
-  const line = coach(page).locator("svg line");
+  const line = coach(page).locator("svg polyline");
   await expect(line).toHaveCount(1);
   const runes = (await page
     .locator('[data-area="you"] section[aria-label$=": Runes"]')
     .first()
     .boundingBox())!;
-  const end = await line.evaluate((element) => ({
-    x: Number(element.getAttribute("x2")),
-    y: Number(element.getAttribute("y2")),
-  }));
+  const end = await line.evaluate((element) => {
+    const points = element.getAttribute("points")!.trim().split(/\s+/);
+    const [x, y] = points[points.length - 1]!.split(",").map(Number);
+    return { x: x!, y: y! };
+  });
   // The line ends on the runes zone it talks about.
   expect(end.x).toBeGreaterThanOrEqual(runes.x - 1);
   expect(end.x).toBeLessThanOrEqual(runes.x + runes.width + 1);

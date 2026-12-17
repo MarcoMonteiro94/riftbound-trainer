@@ -5,6 +5,14 @@
  * or null when no free spot exists and the tip has to wait.
  */
 
+/**
+ * Cards on the table, for coach marks to stay off and route their lines
+ * around. A battlefield is a card too, but its lane is mostly empty table:
+ * it is a zone, not a card to keep clear.
+ */
+export const CARD_SELECTOR =
+  ':is([data-card-id], [data-hidden="true"]):not([data-area="battlefield"])';
+
 export interface Box {
   readonly left: number;
   readonly top: number;
@@ -129,4 +137,107 @@ export function connector(tip: Box, anchor: Box): { from: Point; to: Point } {
   const [fx, tx] = axis(tip.left, tip.width, anchor.left, anchor.width);
   const [fy, ty] = axis(tip.top, tip.height, anchor.top, anchor.height);
   return { from: { x: fx, y: fy }, to: { x: tx, y: ty } };
+}
+
+/** True when the segment a-b passes through the box (sampled every few pixels). */
+function crosses(a: Point, b: Point, box: Box): boolean {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3));
+  for (let i = 0; i <= steps; i += 1) {
+    const x = a.x + ((b.x - a.x) * i) / steps;
+    const y = a.y + ((b.y - a.y) * i) / steps;
+    if (x > box.left && x < right(box) && y > box.top && y < bottom(box)) return true;
+  }
+  return false;
+}
+
+function length(path: readonly Point[]): number {
+  let total = 0;
+  for (let i = 1; i < path.length; i += 1) {
+    total += Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.y - path[i - 1]!.y);
+  }
+  return total;
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * The line from the tip to its anchor (#577), as a polyline that never runs
+ * across a card. The straight connector when it is clear; otherwise an elbow
+ * along the free gutter just outside one side of the anchor, the shortest
+ * clear one, kept inside bounds when given. With no clear route it falls back to the
+ * straight line.
+ */
+export function route(
+  tip: Box,
+  anchor: Box,
+  obstacles: readonly Box[],
+  offset = 8,
+  bounds?: { readonly width: number; readonly height: number },
+): readonly Point[] {
+  const straight = connector(tip, anchor);
+  const clear = (path: readonly Point[]) =>
+    path.every(
+      (point, i) => i === 0 || obstacles.every((box) => !crosses(path[i - 1]!, point, box)),
+    );
+  const direct = [straight.from, straight.to];
+  if (clear(direct)) return direct;
+
+  const candidates: Point[][] = [];
+  const ax = anchor.left + anchor.width / 2;
+  const ay = anchor.top + anchor.height / 2;
+  // Horizontal gutters above and below the anchor.
+  for (const [g, edge] of [
+    [anchor.top - offset, anchor.top],
+    [bottom(anchor) + offset, bottom(anchor)],
+  ] as const) {
+    const facing = tip.left + tip.width / 2 < ax ? right(tip) : tip.left;
+    if (g >= tip.top && g <= bottom(tip)) {
+      candidates.push([
+        { x: facing, y: g },
+        { x: ax, y: g },
+        { x: ax, y: edge },
+      ]);
+    } else {
+      const sx = clamp(ax, tip.left + 12, right(tip) - 12);
+      const sy = g < tip.top ? tip.top : bottom(tip);
+      candidates.push([
+        { x: sx, y: sy },
+        { x: sx, y: g },
+        { x: ax, y: g },
+        { x: ax, y: edge },
+      ]);
+    }
+  }
+  // Vertical gutters left and right of the anchor.
+  for (const [g, edge] of [
+    [anchor.left - offset, anchor.left],
+    [right(anchor) + offset, right(anchor)],
+  ] as const) {
+    const facing = tip.top + tip.height / 2 < ay ? bottom(tip) : tip.top;
+    if (g >= tip.left && g <= right(tip)) {
+      candidates.push([
+        { x: g, y: facing },
+        { x: g, y: ay },
+        { x: edge, y: ay },
+      ]);
+    } else {
+      const sy = clamp(ay, tip.top + 12, bottom(tip) - 12);
+      const sx = g < tip.left ? tip.left : right(tip);
+      candidates.push([
+        { x: sx, y: sy },
+        { x: g, y: sy },
+        { x: g, y: ay },
+        { x: edge, y: ay },
+      ]);
+    }
+  }
+  let best: readonly Point[] | null = null;
+  const inside = (path: readonly Point[]) =>
+    bounds === undefined ||
+    path.every((p) => p.x >= 0 && p.y >= 0 && p.x <= bounds.width && p.y <= bounds.height);
+  for (const path of candidates) {
+    if (!inside(path) || !clear(path)) continue;
+    if (best === null || length(path) < length(best)) best = path;
+  }
+  return best ?? direct;
 }

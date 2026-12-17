@@ -15,6 +15,7 @@ async function dismissTip(page: Page) {
 const helpButton = (page: Page) =>
   page.getByTestId("match-header").getByRole("button", { name: "Help" });
 const drawer = (page: Page) => page.getByTestId("help-drawer");
+const overlay = (page: Page) => page.getByTestId("help-overlay");
 const detail = (page: Page) => page.getByTestId("card-detail");
 
 const overflow = (page: Page) =>
@@ -81,6 +82,10 @@ test("help opens from the header, lists the glossary and turn flow, closes with 
   const help = helpButton(page);
   await help.focus();
   await page.keyboard.press("Enter");
+  // #577: Help opens the board overlay; its Glossary button opens the drawer.
+  await expect(overlay(page)).toBeVisible();
+  await overlay(page).getByRole("button", { name: "Glossary" }).click();
+  await expect(overlay(page)).toHaveCount(0);
   await expect(drawer(page)).toBeVisible();
   await expect(drawer(page)).toHaveAttribute("role", "dialog");
   await expect(drawer(page)).toHaveAttribute("aria-modal", "true");
@@ -117,9 +122,9 @@ test("Replay tips clears the seen state and brings the tip back in the current m
 
   await openMenu(page);
   await helpButton(page).click();
-  await expect(drawer(page)).toBeVisible();
-  await drawer(page).getByRole("button", { name: "Replay tips" }).click();
-  await expect(drawer(page)).toHaveCount(0);
+  await expect(overlay(page)).toBeVisible();
+  await overlay(page).getByRole("button", { name: "Replay tips" }).click();
+  await expect(overlay(page)).toHaveCount(0);
   await expect(shownTip(page)).toBeVisible();
   await expect(tip(page)).toContainText("Your first turn");
 
@@ -138,6 +143,12 @@ test("the header Help control is reachable and at least 44px on a phone", async 
   const box = await helpButton(page).boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
   await helpButton(page).click();
+  await expect(overlay(page)).toBeVisible();
+  for (const button of await page.getByTestId("help-panel").locator("button").all()) {
+    const target = await button.boundingBox();
+    expect(target!.height).toBeGreaterThanOrEqual(44);
+  }
+  await overlay(page).getByRole("button", { name: "Glossary" }).click();
   await expect(drawer(page)).toBeVisible();
   for (const button of await drawer(page).locator("button").all()) {
     const target = await button.boundingBox();

@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
 import { tipContent, type TipContext, type TipId } from "@/lib/sim/client/onboarding-tips";
-import { connector, placeCoachMark, type Box, type Point, type Size } from "./coach-placement";
+import {
+  CARD_SELECTOR,
+  placeCoachMark,
+  route,
+  type Box,
+  type Point,
+  type Size,
+} from "./coach-placement";
 import styles from "./help.module.css";
 
 export interface OnboardingTipProps {
@@ -53,6 +60,16 @@ const KEEP_CLEAR = [
   '[data-testid^="player-plate-"]',
 ].join(",");
 
+/**
+ * Board zones (#577): a tip never sits on a battlefield, the runes, a base,
+ * a legend, the piles or any card. It goes to the free space around them,
+ * with a line to its zone.
+ */
+const ZONES = [
+  '[data-testid="table"] section[aria-label]:not([data-area="you"], [data-area="opponent"], [data-area="battlefields"])',
+  '[data-area="battlefield"]',
+].join(",");
+
 const GAP = 12;
 /** Frames measured after each change, about 0.6 s at 60 Hz. */
 const SETTLE_FRAMES = 36;
@@ -65,6 +82,8 @@ type Layout =
       readonly at: Point;
       readonly anchor: Box | null;
       readonly size: Size;
+      /** Cards on the table: the line goes around them. */
+      readonly cards: readonly Box[];
     }
   /**
    * No free spot for the whole tip: a small chip waits at `at`; opened on
@@ -75,6 +94,8 @@ type Layout =
       readonly at: Point;
       readonly anchor: Box | null;
       readonly size: Size;
+      readonly cards: readonly Box[];
+      readonly chipSize: Size;
       readonly openAt: Point;
     }
   /** A modal holds the table, or not even the chip fits: nothing shows until the board frees up. */
@@ -106,9 +127,9 @@ function findAnchor(tip: TipId): Box | null {
   return null;
 }
 
-function obstacles(root: Element): Box[] {
+function obstacles(root: Element, selector: string): Box[] {
   const boxes: Box[] = [];
-  for (const element of document.querySelectorAll(KEEP_CLEAR)) {
+  for (const element of document.querySelectorAll(selector)) {
     if (root.contains(element) || !shown(element)) continue;
     boxes.push(toBox(element.getBoundingClientRect()));
   }
@@ -124,6 +145,8 @@ const sameBox = (a: Box | null, b: Box | null) =>
     a.top === b.top &&
     a.width === b.width &&
     a.height === b.height);
+const boxesKey = (boxes: readonly Box[]) =>
+  boxes.map((box) => `${box.left},${box.top},${box.width},${box.height}`).join(";");
 function sameLayout(a: Layout, b: Layout): boolean {
   if (a.mode !== b.mode) return false;
   if (a.mode === "placed" || a.mode === "waiting") {
@@ -133,7 +156,11 @@ function sameLayout(a: Layout, b: Layout): boolean {
       sameBox(a.anchor, other.anchor) &&
       a.size.width === other.size.width &&
       a.size.height === other.size.height &&
-      (a.mode !== "waiting" || samePoint(a.openAt, (other as typeof a).openAt))
+      boxesKey(a.cards) === boxesKey(other.cards) &&
+      (a.mode !== "waiting" ||
+        (samePoint(a.openAt, (other as typeof a).openAt) &&
+          a.chipSize.width === (other as typeof a).chipSize.width &&
+          a.chipSize.height === (other as typeof a).chipSize.height))
     );
   }
   return true;
@@ -178,7 +205,10 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
       width: 0,
       height: 0,
     };
-    const blocked = obstacles(root);
+    const controls = obstacles(root, KEEP_CLEAR);
+    const zones = obstacles(root, ZONES);
+    const cards = obstacles(root, CARD_SELECTOR);
+    const blocked = [...controls, ...zones, ...cards];
     const previous = layoutRef.current;
     const margin = viewport.width < 640 ? 4 : 8;
     const size = { width: card.offsetWidth, height: card.offsetHeight };
@@ -197,17 +227,31 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
           current: previous.mode === "placed" ? previous.at : null,
         });
     let next: Layout;
-    if (at !== null) next = { mode: "placed", at, anchor, size };
+    if (at !== null) next = { mode: "placed", at, anchor, size, cards };
     else {
-      const chipAt = placeCoachMark({
-        viewport,
-        anchor: target,
-        size: { width: chip.offsetWidth, height: chip.offsetHeight },
-        obstacles: blocked,
-        gap: 4,
-        margin,
-        current: previous.mode === "waiting" ? previous.at : null,
-      });
+      const chipSize = { width: chip.offsetWidth, height: chip.offsetHeight };
+      const current = previous.mode === "waiting" ? previous.at : null;
+      // The chip goes to free space; on a board with none it may sit on an
+      // empty stretch of a zone, never on a card or a control.
+      const chipAt =
+        placeCoachMark({
+          viewport,
+          anchor: target,
+          size: chipSize,
+          obstacles: blocked,
+          gap: 4,
+          margin,
+          current,
+        }) ??
+        placeCoachMark({
+          viewport,
+          anchor: target,
+          size: chipSize,
+          obstacles: [...controls, ...cards],
+          gap: 4,
+          margin,
+          current,
+        });
       // Opened on request the tip may cover the board: the scrim keeps the table out of reach.
       const openAt = placeCoachMark({
         viewport,
@@ -220,7 +264,7 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
       next =
         chipAt === null
           ? { mode: "hidden" }
-          : { mode: "waiting", at: chipAt, anchor, size, openAt };
+          : { mode: "waiting", at: chipAt, anchor, size, cards, chipSize, openAt };
     }
     if (!sameLayout(previous, next)) setLayout(next);
   }, [tip]);
@@ -294,10 +338,28 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
   const anchor = mode === "placed" || mode === "waiting" ? layout.anchor : null;
   const showCard = mode === "placed" || expanded;
   const cardAt = mode === "placed" ? layout.at : expanded ? layout.openAt : null;
+  // The card, or the chip while it waits, is tied to its zone by a line that
+  // runs around the cards on the table, never across one.
+  // Lines stay on screen; the layout is redone on resize, so this is current.
+  const bounds =
+    typeof window === "undefined"
+      ? undefined
+      : { width: window.innerWidth, height: window.innerHeight };
   const line =
-    showCard && cardAt !== null && anchor !== null && (mode === "placed" || mode === "waiting")
-      ? connector({ left: cardAt.x, top: cardAt.y, ...layout.size }, anchor)
-      : null;
+    anchor === null
+      ? null
+      : showCard && cardAt !== null && (mode === "placed" || mode === "waiting")
+        ? route({ left: cardAt.x, top: cardAt.y, ...layout.size }, anchor, layout.cards, 8, bounds)
+        : mode === "waiting"
+          ? route(
+              { left: layout.at.x, top: layout.at.y, ...layout.chipSize },
+              anchor,
+              layout.cards,
+              8,
+              bounds,
+            )
+          : null;
+  const end = line === null ? null : line[line.length - 1]!;
 
   return (
     <div
@@ -324,8 +386,8 @@ export function OnboardingTip({ tip, context, seat, onDismiss }: OnboardingTipPr
       ) : null}
       {line !== null ? (
         <svg className={styles.coachLine} aria-hidden="true" focusable="false">
-          <line x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />
-          <circle cx={line.to.x} cy={line.to.y} r={3} />
+          <polyline points={line.map((point) => `${point.x},${point.y}`).join(" ")} />
+          <circle cx={end!.x} cy={end!.y} r={3} />
         </svg>
       ) : null}
       <aside
