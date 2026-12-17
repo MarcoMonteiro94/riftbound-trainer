@@ -14,6 +14,7 @@ import Link from "next/link";
 import { CardImage, DomainGlyph } from "@/components/cards";
 import { getCardCatalog, STARTER_DECKS, type CatalogCard } from "@/lib/sim/cards";
 import { DOMAINS } from "@/lib/sim/engine";
+import { SpotlightText } from "./spotlight-text";
 import styles from "./page.module.css";
 import {
   archiveFeatured,
@@ -479,7 +480,7 @@ export default function HomePage() {
                 {spotlight.domains.map((d) => d.charAt(0).toUpperCase() + d.slice(1)).join(" / ")}
               </p>
             )}
-            <p className={styles.spotlightText}>{spotlight.rulesText[0]}</p>
+            <SpotlightText card={spotlight} />
             <Link href={`/cards?q=${encodeURIComponent(spotlight.name)}`} className={styles.link}>
               Open in the library
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
