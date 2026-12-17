@@ -110,6 +110,28 @@ const IRELIA_DISCOUNT: GameConfigInput = {
   },
 };
 
+/** Diana - Scorn of the Moon as p1's Legend (#617): [Reaction] [E]: Add 1 Energy, spendable only in showdowns. */
+const DIANA_LEGEND = toCardDefinition(findCatalogCard("Diana - Scorn of the Moon")!);
+const DIANA_LEGEND_CONFIG: GameConfigInput = {
+  ...duelConfig(SEED),
+  players: { p1: { ...DECK_A, legend: DIANA_LEGEND.id }, p2: DECK_B },
+};
+
+/** Akali as p1's Legend and a deck of Akali - Deadly Weapon (#617): Empower on the Legend and on the unit. */
+const AKALI_LEGEND = toCardDefinition(findCatalogCard("Akali - Rogue Assassin")!);
+const AKALI_UNIT = toCardDefinition(findCatalogCard("Akali - Deadly Weapon")!);
+const AKALI_EMPOWER: GameConfigInput = {
+  ...duelConfig(SEED),
+  players: {
+    p1: {
+      ...DECK_A,
+      legend: AKALI_LEGEND.id,
+      mainDeck: Array.from({ length: 40 }, () => AKALI_UNIT.id),
+    },
+    p2: DECK_B,
+  },
+};
+
 const NOXUS_HOPEFUL = toCardDefinition(findCatalogCard("Noxus Hopeful")!);
 const LEGION_DISCOUNT: GameConfigInput = {
   ...MAIN_THREE_RUNES,
@@ -450,6 +472,8 @@ export const SCENARIO_IDS = [
   "large-hand",
   "hidden-card",
   "gear-combat",
+  "diana-legend",
+  "akali-empower",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -1024,6 +1048,50 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: { ...SCENIC_DEFS, [LONG_SWORD.id]: LONG_SWORD },
     viewer: "p1",
     intents: GEAR_COMBAT_INTENTS,
+  },
+  "diana-legend": {
+    description:
+      "Turn 3: p1's Legend is Diana - Scorn of the Moon and p1's unit just moved to an empty battlefield, so a Showdown is open with p1 holding Focus; activate the Legend for 1 Energy that only pays during the Showdown.",
+    config: DIANA_LEGEND_CONFIG,
+    defs: { ...DECK_DEFS, [DIANA_LEGEND.id]: DIANA_LEGEND },
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "playCard", seat: "p1", cardId: "c70", location: BASE_P1, payWith: [...PAY_C78_C79] },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      {
+        type: "standardMove",
+        seat: "p1",
+        unitIds: ["c83"],
+        destination: { kind: "battlefield", id: "c5" },
+      },
+    ],
+  },
+  "akali-empower": {
+    description:
+      "Turn 5, p1's Main Phase: Akali - Rogue Assassin is p1's Legend and Akali - Deadly Weapon is on p1's Base, so both can pay their Empower.",
+    config: AKALI_EMPOWER,
+    defs: { ...DECK_DEFS, [AKALI_LEGEND.id]: AKALI_LEGEND, [AKALI_UNIT.id]: AKALI_UNIT },
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      {
+        type: "playCard",
+        seat: "p1",
+        cardId: "c90",
+        location: BASE_P1,
+        payWith: [
+          { runeId: "c98", ability: "exhaust" },
+          { runeId: "c99", ability: "exhaust" },
+          { runeId: "c105", ability: "exhaust" },
+        ],
+      },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+    ],
   },
   "irelia-discount": {
     description:

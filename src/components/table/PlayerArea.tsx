@@ -5,6 +5,7 @@ import { Pile, PileTop, RevealPile } from "./Pile";
 import { RuneArea } from "./RuneArea";
 import { PlayFromZones } from "./PlayFromZones";
 import { Zone } from "./Zone";
+import { AbilityCard } from "./ability-interaction";
 import { PickCard } from "./pick-interaction";
 import styles from "./table.module.css";
 
@@ -133,7 +134,14 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
               className={`${styles.areaLegend} ${styles.cornerZone}`}
             >
               {player.legend ? (
-                <PickCard card={player.legend} otherwise={<Card card={player.legend} />}>
+                <PickCard
+                  card={player.legend}
+                  otherwise={
+                    <AbilityCard card={player.legend}>
+                      <Card card={player.legend} />
+                    </AbilityCard>
+                  }
+                >
                   <Card card={player.legend} />
                 </PickCard>
               ) : null}

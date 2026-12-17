@@ -1,11 +1,12 @@
 "use client";
 
-import { useContext } from "react";
+import { useContext, type ContextType } from "react";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
 import { HandCard, PlayContext, UnplayableReasonContext } from "./play-interaction";
-import { UnitCard } from "./move-interaction";
+import { AbilityCard } from "./ability-interaction";
+import { MoveContext, UnitCard } from "./move-interaction";
 import { PickCard, PickTarget, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import type { CSSProperties, ReactNode } from "react";
@@ -244,6 +245,17 @@ function BoardCard({ card, children }: { card: CardView; children: ReactNode }) 
   );
 }
 
+/** A board card that is already a button of its own: Equip or Move. */
+function isBoardButton(
+  card: CardView,
+  play: ContextType<typeof PlayContext>,
+  move: ContextType<typeof MoveContext>,
+): boolean {
+  if (card.hidden) return false;
+  if (play && card.type === "gear" && play.canEquip(card.id)) return true;
+  return move?.canMove(card.id) ?? false;
+}
+
 /**
  * A list of cards; `strip` scrolls horizontally inside its own band.
  * `playable` makes each card a play button (the viewer's hand and Champion Zone).
@@ -264,6 +276,8 @@ export function CardList({
   readonly label?: string;
   readonly playable?: boolean;
 }) {
+  const play = useContext(PlayContext);
+  const move = useContext(MoveContext);
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
@@ -300,9 +314,11 @@ export function CardList({
                     <Card card={card} size={size} />
                   </HandCard>
                 ) : (
-                  <BoardCard card={card}>
-                    <Card card={card} size={size} />
-                  </BoardCard>
+                  <AbilityCard card={card} interactive={isBoardButton(card, play, move)}>
+                    <BoardCard card={card}>
+                      <Card card={card} size={size} />
+                    </BoardCard>
+                  </AbilityCard>
                 )
               }
             >

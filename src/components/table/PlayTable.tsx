@@ -7,6 +7,7 @@ import {
   prospectiveCost,
   timingOf,
   type GameState,
+  type IntentInput,
   type Location,
   spendContext,
   type PlayLocation,
@@ -36,6 +37,9 @@ import {
 import { useCardPreview, type PreviewCard } from "@/components/cards";
 import { previewOf } from "./Card";
 import { CardAction } from "./card-action";
+import { describeAbility } from "./ability-label";
+import { AbilityContext, AbilityCost, type AbilityInteraction } from "./ability-interaction";
+import abilityStyles from "./ability.module.css";
 import { PlayContext } from "./play-interaction";
 import { CardDetail } from "./help/CardDetail";
 import { unplayableNextStep } from "./help/unplayable-help";
@@ -264,6 +268,9 @@ export function PlayTable({
   const [moving, setMoving] = useState<{ ids: readonly string[]; view: GameState } | null>(null);
   const group = moving?.view === view ? moving.ids : [];
   const movable = new Set<string>(movableUnits(intents));
+  // #617: the card whose activated abilities are open in the action popover.
+  const [abilitySel, setAbilitySel] = useState<{ id: string; view: GameState } | null>(null);
+  const abilityOpen = abilitySel?.view === view ? abilitySel.id : null;
   const destinations = groupMoveDestinations(intents, group.map(cardInstanceId));
   const sameLocation = (a: Location, b: Location) =>
     a.kind === "base"
@@ -275,6 +282,7 @@ export function PlayTable({
     toggle: (id) => {
       setError(null);
       setSelection(null);
+      setAbilitySel(null);
       const ids = group.includes(id) ? group.filter((other) => other !== id) : [...group, id];
       setMoving(ids.length > 0 ? { ids, view } : null);
     },
@@ -301,6 +309,7 @@ export function PlayTable({
   const cancel = () => {
     setSelection(null);
     setDetail(null);
+    setAbilitySel(null);
   };
   const pendingDecision = view.pendingDecision;
   const targetMode =
@@ -438,6 +447,71 @@ export function PlayTable({
     },
     picked: chosen,
     toggle: toggleRune,
+  };
+  // #617: activated abilities (the Legend's, first of all). One option per legal intent.
+  const abilityKey = (intent: Extract<IntentInput, { type: "activateAbility" }>) =>
+    `${intent.abilityId}:${intent.costChoice ?? 0}`;
+  const abilityIntents = (list: readonly IntentInput[], id: string) =>
+    list.filter(
+      (intent): intent is Extract<IntentInput, { type: "activateAbility" }> =>
+        // Equip has its own button (Select → Equip).
+        intent.type === "activateAbility" &&
+        intent.sourceId === id &&
+        !intent.abilityId.startsWith("kw:equip:"),
+    );
+  const abilityInteraction: AbilityInteraction = {
+    optionsOf: (id) => {
+      const found = abilityIntents(intents, id);
+      if (found.length === 0) return [];
+      const view = controller.getView(me);
+      return found.map((intent) => {
+        const described = describeAbility(
+          view,
+          defs,
+          cardInstanceId(intent.sourceId),
+          intent.abilityId,
+          intent.costChoice ?? 0,
+          rules.effectProviders,
+        );
+        return { key: abilityKey(intent), ...described };
+      });
+    },
+    selected: abilityOpen,
+    toggle: (id) => {
+      setError(null);
+      setDetail(null);
+      setSelection(null);
+      cancelMove();
+      setAbilitySel(abilityOpen === id ? null : { id, view });
+    },
+    activate: (id, key) => {
+      // Re-read at confirmation, as for a play: never send an intent from an older render.
+      const current = controller.getView(me);
+      const intent = abilityIntents(controller.legalIntents(me), id).find(
+        (other) => abilityKey(other) === key,
+      );
+      const name = defs[current.cards[cardInstanceId(id)]?.defId ?? ""]?.name ?? "the card";
+      if (!intent) {
+        setError(`${name} can no longer be activated.`);
+        return;
+      }
+      setSelection(null);
+      setAbilitySel(null);
+      cancelMove();
+      const result = dispatch(intent);
+      setError(result.ok ? null : `Couldn't activate ${name}: ${result.error.message}`);
+      if (!result.ok) return;
+      confirmed();
+      const pending = controller.getView(me).pendingDecision;
+      if (
+        pending !== null &&
+        pending.seat === me &&
+        pending.kind === "chooseObjects" &&
+        pending.id !== pendingDecision?.id
+      ) {
+        setTargetSource({ decisionId: pending.id, cardId: id, name });
+      }
+    },
   };
   const play = (location?: PlayLocation) => {
     if (!selected) return;
@@ -588,7 +662,9 @@ export function PlayTable({
   const selectedCard = selected === null ? null : findCard(table, selected);
   // Touch and mouse see the card on the card itself (tap, hover); the keyboard keeps a
   // View card button in the action (#536).
-  const viewCard = useCardPreview(selectedCard === null ? null : previewOf(selectedCard), {
+  const abilityCard = abilityOpen === null ? null : findCard(table, abilityOpen);
+  const viewed = selectedCard ?? abilityCard;
+  const viewCard = useCardPreview(viewed === null ? null : previewOf(viewed), {
     clickToOpen: true,
     hover: false,
   });
@@ -614,12 +690,31 @@ export function PlayTable({
   const selectedEquip = equipIntent !== undefined && !canConfirm && onlyLocation.length === 0;
   const runeChoice =
     canPlaySelected && selected !== null && chosen === null && !hiding && hasRuneChoice(selected);
-  const acting = targetMode === null && (selected !== null || group.length > 0);
+  const acting =
+    targetMode === null && (selected !== null || group.length > 0 || abilityOpen !== null);
   const dismiss = useRef(() => {});
   dismiss.current = () => {
     setError(null);
     cancel();
     cancelMove();
+  };
+  // One button per legal ability of a card, in its action popover: "Empower" + the cost icons.
+  const abilityButtons = (id: string | null, primary: boolean) => {
+    if (id === null) return null;
+    const name = findCard(table, id)?.name ?? "the card";
+    return abilityInteraction.optionsOf(id).map((option) => (
+      <button
+        key={option.key}
+        type="button"
+        className={`${primary ? styles.actionPrimary : styles.actionSecondary} ${abilityStyles.abilityButton}`}
+        aria-label={`${option.label} · ${name}`}
+        title={option.label}
+        onClick={() => abilityInteraction.activate(id, option.key)}
+      >
+        {option.short}
+        <AbilityCost parts={option.parts} />
+      </button>
+    ));
   };
   useEffect(() => {
     const onDown = (event: PointerEvent) => {
@@ -657,6 +752,7 @@ export function PlayTable({
           setError(null);
           setDetail(null);
           cancelMove();
+          setAbilitySel(null);
           setSelection(selected === id ? null : { id, view });
         },
         explain: (id) => {
@@ -667,6 +763,7 @@ export function PlayTable({
           setError(null);
           setDetail(null);
           cancelMove();
+          setAbilitySel(null);
           setSelection({ id, view });
         },
         cancel,
@@ -680,210 +777,250 @@ export function PlayTable({
       }}
     >
       <RuneContext.Provider value={runeInteraction}>
-        <MoveContext.Provider value={moveInteraction}>
-          <div
-            ref={rootRef}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                if (targetMode !== null) {
-                  cancelTarget();
-                  return;
+        <AbilityContext.Provider value={abilityInteraction}>
+          <MoveContext.Provider value={moveInteraction}>
+            <div
+              ref={rootRef}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  if (targetMode !== null) {
+                    cancelTarget();
+                    return;
+                  }
+                  setError(null);
+                  cancel();
+                  cancelMove();
                 }
-                setError(null);
-                cancel();
-                cancelMove();
-              }
-            }}
-          >
-            <TargetProvider value={targetMode}>
-              <Table table={table} turnAction={turnAction} />
-            </TargetProvider>
-            {error ? (
-              <div
-                className={`${styles.topToast} ${styles.toastError}`}
-                data-testid="play-action"
-                data-top-toast
-                data-preview-avoid
-                role="region"
-                aria-label="Play action"
-              >
-                <ToastIcon kind="error" />
-                <p role="alert" title={error}>
-                  {error}
-                </p>
-                <button
-                  type="button"
-                  aria-label="Dismiss"
-                  title="Dismiss"
-                  onClick={() => setError(null)}
+              }}
+            >
+              <TargetProvider value={targetMode}>
+                <Table table={table} turnAction={turnAction} />
+              </TargetProvider>
+              {error ? (
+                <div
+                  className={`${styles.topToast} ${styles.toastError}`}
+                  data-testid="play-action"
+                  data-top-toast
+                  data-preview-avoid
+                  role="region"
+                  aria-label="Play action"
                 >
-                  <ToastIcon kind="close" />
-                </button>
-              </div>
-            ) : targetMode !== null ? (
-              <div
-                className={styles.topToast}
-                role="status"
-                data-testid="target-toast"
-                data-top-toast
-                data-preview-avoid
-              >
-                <ToastIcon kind="target" />
-                <p>Choose target from {targetMode.sourceName}</p>
-                <button
-                  type="button"
-                  aria-label="Cancel"
-                  title="Cancel"
-                  onClick={targetMode.cancel}
-                >
-                  <ToastIcon kind="close" />
-                </button>
-              </div>
-            ) : null}
-            {targetMode === null && selected !== null ? (
-              <CardAction
-                key={selected}
-                anchorId={selected}
-                scope={rootRef}
-                label="Play action"
-                testId="play-action"
-              >
-                <p role="status" className={styles.srOnly}>
-                  {hiding
-                    ? `Choose where to hide ${cardName}`
-                    : selectedEquip
-                      ? `Equip ${cardName}?`
-                      : chosen
-                        ? covers
-                          ? canConfirm
-                            ? `Cost covered. Play ${cardName}?`
-                            : `Cost covered. Choose where to play ${cardName}`
-                          : `Choose runes to pay for ${cardName}`
-                        : canConfirm
-                          ? `Play ${cardName}?`
-                          : `Choose where to play ${cardName}`}
-                </p>
-                <button
-                  type="button"
-                  className={`${styles.actionIcon} ${styles.actionView}`}
-                  aria-haspopup="dialog"
-                  aria-label="View card"
-                  title="View card"
-                  {...viewCard.bind}
-                >
-                  <ToastIcon kind="view" />
-                </button>
-                {runeChoice && !selectedEquip ? (
+                  <ToastIcon kind="error" />
+                  <p role="alert" title={error}>
+                    {error}
+                  </p>
                   <button
                     type="button"
-                    className={styles.actionIcon}
-                    aria-label="Choose runes"
-                    title="Choose runes"
-                    onClick={startChoosing}
+                    aria-label="Dismiss"
+                    title="Dismiss"
+                    onClick={() => setError(null)}
                   >
-                    <ToastIcon kind="runes" />
+                    <ToastIcon kind="close" />
                   </button>
-                ) : null}
-                {hiding ? (
+                </div>
+              ) : targetMode !== null ? (
+                <div
+                  className={styles.topToast}
+                  role="status"
+                  data-testid="target-toast"
+                  data-top-toast
+                  data-preview-avoid
+                >
+                  <ToastIcon kind="target" />
+                  <p>Choose target from {targetMode.sourceName}</p>
+                  <button
+                    type="button"
+                    aria-label="Cancel"
+                    title="Cancel"
+                    onClick={targetMode.cancel}
+                  >
+                    <ToastIcon kind="close" />
+                  </button>
+                </div>
+              ) : null}
+              {targetMode === null && selected !== null ? (
+                <CardAction
+                  key={selected}
+                  anchorId={selected}
+                  scope={rootRef}
+                  label="Play action"
+                  testId="play-action"
+                >
+                  <p role="status" className={styles.srOnly}>
+                    {hiding
+                      ? `Choose where to hide ${cardName}`
+                      : selectedEquip
+                        ? `Equip ${cardName}?`
+                        : chosen
+                          ? covers
+                            ? canConfirm
+                              ? `Cost covered. Play ${cardName}?`
+                              : `Cost covered. Choose where to play ${cardName}`
+                            : `Choose runes to pay for ${cardName}`
+                          : canConfirm
+                            ? `Play ${cardName}?`
+                            : `Choose where to play ${cardName}`}
+                  </p>
+                  <button
+                    type="button"
+                    className={`${styles.actionIcon} ${styles.actionView}`}
+                    aria-haspopup="dialog"
+                    aria-label="View card"
+                    title="View card"
+                    {...viewCard.bind}
+                  >
+                    <ToastIcon kind="view" />
+                  </button>
+                  {runeChoice && !selectedEquip ? (
+                    <button
+                      type="button"
+                      className={styles.actionIcon}
+                      aria-label="Choose runes"
+                      title="Choose runes"
+                      onClick={startChoosing}
+                    >
+                      <ToastIcon kind="runes" />
+                    </button>
+                  ) : null}
+                  {hiding ? (
+                    <span className={styles.actionHint} aria-hidden="true">
+                      Tap where to hide
+                    </span>
+                  ) : null}
+                  {!hiding && hideTargetIds.length > 0 ? (
+                    <button
+                      type="button"
+                      className={canConfirm ? styles.actionSecondary : styles.actionPrimary}
+                      aria-label="Hide card"
+                      title="Hide this card at a battlefield you control"
+                      onClick={startHiding}
+                    >
+                      Hide
+                    </button>
+                  ) : null}
+                  {hiding ? null : selectedEquip ? (
+                    <button
+                      type="button"
+                      className={styles.actionPrimary}
+                      aria-label="Equip"
+                      onClick={equip}
+                    >
+                      Equip
+                    </button>
+                  ) : canConfirm ? (
+                    <button
+                      type="button"
+                      className={styles.actionPrimary}
+                      aria-label="Confirm play"
+                      disabled={chosen !== null && !covers}
+                      onClick={() => play(noLocation ? undefined : onlyLocation[0])}
+                    >
+                      Play
+                    </button>
+                  ) : canPlaySelected ? (
+                    <span className={styles.actionHint} aria-hidden="true">
+                      {chosen !== null && !covers ? "Pick runes" : "Tap where to play"}
+                    </span>
+                  ) : null}
+                  {selectedEquip ? abilityButtons(selected, false) : null}
+                  <button
+                    type="button"
+                    className={styles.actionClose}
+                    aria-label="Cancel"
+                    title="Cancel"
+                    onClick={cancel}
+                  >
+                    <ToastIcon kind="close" />
+                  </button>
+                </CardAction>
+              ) : null}
+              {targetMode === null && selected === null && group.length > 0 ? (
+                <CardAction
+                  anchorId={group[group.length - 1]!}
+                  scope={rootRef}
+                  label="Move action"
+                  testId="play-action"
+                >
+                  <p role="status" className={styles.srOnly}>
+                    {destinations.length === 0
+                      ? "These units can't move together. Deselect one."
+                      : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a destination.`}
+                  </p>
                   <span className={styles.actionHint} aria-hidden="true">
-                    Tap where to hide
+                    {destinations.length === 0 ? "Can't move together" : "Tap where to move"}
                   </span>
-                ) : null}
-                {!hiding && hideTargetIds.length > 0 ? (
+                  {group.length === 1 ? abilityButtons(group[0]!, false) : null}
                   <button
                     type="button"
-                    className={canConfirm ? styles.actionSecondary : styles.actionPrimary}
-                    aria-label="Hide card"
-                    title="Hide this card at a battlefield you control"
-                    onClick={startHiding}
+                    className={styles.actionClose}
+                    aria-label="Cancel"
+                    title="Cancel"
+                    onClick={cancelMove}
                   >
-                    Hide
+                    <ToastIcon kind="close" />
                   </button>
-                ) : null}
-                {hiding ? null : selectedEquip ? (
-                  <button
-                    type="button"
-                    className={styles.actionPrimary}
-                    aria-label="Equip"
-                    onClick={equip}
-                  >
-                    Equip
-                  </button>
-                ) : canConfirm ? (
-                  <button
-                    type="button"
-                    className={styles.actionPrimary}
-                    aria-label="Confirm play"
-                    disabled={chosen !== null && !covers}
-                    onClick={() => play(noLocation ? undefined : onlyLocation[0])}
-                  >
-                    Play
-                  </button>
-                ) : canPlaySelected ? (
-                  <span className={styles.actionHint} aria-hidden="true">
-                    {chosen !== null && !covers ? "Pick runes" : "Tap where to play"}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  className={styles.actionClose}
-                  aria-label="Cancel"
-                  title="Cancel"
-                  onClick={cancel}
+                </CardAction>
+              ) : null}
+              {targetMode === null &&
+              selected === null &&
+              group.length === 0 &&
+              abilityOpen !== null ? (
+                <CardAction
+                  key={abilityOpen}
+                  anchorId={abilityOpen}
+                  scope={rootRef}
+                  label="Ability action"
+                  testId="play-action"
                 >
-                  <ToastIcon kind="close" />
-                </button>
-              </CardAction>
-            ) : null}
-            {targetMode === null && selected === null && group.length > 0 ? (
-              <CardAction
-                anchorId={group[group.length - 1]!}
-                scope={rootRef}
-                label="Move action"
-                testId="play-action"
-              >
-                <p role="status" className={styles.srOnly}>
-                  {destinations.length === 0
-                    ? "These units can't move together. Deselect one."
-                    : `${group.length === 1 ? "1 unit" : `${group.length} units`} selected. Tap a destination.`}
-                </p>
-                <span className={styles.actionHint} aria-hidden="true">
-                  {destinations.length === 0 ? "Can't move together" : "Tap where to move"}
+                  <p role="status" className={styles.srOnly}>
+                    {`Abilities of ${findCard(table, abilityOpen)?.name ?? "the card"}`}
+                  </p>
+                  <button
+                    type="button"
+                    className={`${styles.actionIcon} ${styles.actionView}`}
+                    aria-haspopup="dialog"
+                    aria-label="View card"
+                    title="View card"
+                    {...viewCard.bind}
+                  >
+                    <ToastIcon kind="view" />
+                  </button>
+                  {abilityButtons(abilityOpen, true)}
+                  <button
+                    type="button"
+                    className={styles.actionClose}
+                    aria-label="Cancel"
+                    title="Cancel"
+                    onClick={cancel}
+                  >
+                    <ToastIcon kind="close" />
+                  </button>
+                </CardAction>
+              ) : null}
+              {confirmFx !== null ? (
+                <span
+                  key={confirmFx.n}
+                  className={styles.confirmFx}
+                  aria-hidden="true"
+                  data-testid="confirm-fx"
+                  style={{ left: confirmFx.x, top: confirmFx.y }}
+                  onAnimationEnd={endFx}
+                >
+                  <ToastIcon kind="check" />
                 </span>
-                <button
-                  type="button"
-                  className={styles.actionClose}
-                  aria-label="Cancel"
-                  title="Cancel"
-                  onClick={cancelMove}
-                >
-                  <ToastIcon kind="close" />
-                </button>
-              </CardAction>
-            ) : null}
-            {confirmFx !== null ? (
-              <span
-                key={confirmFx.n}
-                className={styles.confirmFx}
-                aria-hidden="true"
-                data-testid="confirm-fx"
-                style={{ left: confirmFx.x, top: confirmFx.y }}
-                onAnimationEnd={endFx}
-              >
-                <ToastIcon kind="check" />
-              </span>
-            ) : null}
-            {viewCard.portal}
-            {detailCard && detailReason ? (
-              <CardDetail
-                card={detailCard}
-                reason={detailReason}
-                nextStep={unplayableNextStep(detailReason)}
-                onClose={() => setDetail(null)}
-              />
-            ) : null}
-          </div>
-        </MoveContext.Provider>
+              ) : null}
+              {viewCard.portal}
+              {detailCard && detailReason ? (
+                <CardDetail
+                  card={detailCard}
+                  reason={detailReason}
+                  nextStep={unplayableNextStep(detailReason)}
+                  onClose={() => setDetail(null)}
+                />
+              ) : null}
+            </div>
+          </MoveContext.Provider>
+        </AbilityContext.Provider>
       </RuneContext.Provider>
     </PlayContext.Provider>
   );
