@@ -277,6 +277,10 @@ test("1280x720: the battlefields never overlap either player's band", async ({
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/practice?scenario=incinerate");
   await expect(page.locator(TABLE)).toBeVisible();
+  // The desktop board is first laid out unscaled and only then fitted to the free space
+  // (use-board-canvas sets data-canvas): measure the settled layout, not the first frame.
+  await expect(page.locator("[data-canvas]")).toHaveAttribute("data-canvas", "true");
+  await page.evaluate(() => document.fonts.ready);
   await noPageScroll(page);
   const boxes = await page.evaluate(() => {
     const rect = (selector: string) => {

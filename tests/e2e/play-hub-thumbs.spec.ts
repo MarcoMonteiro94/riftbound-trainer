@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // #663: as miniaturas de deck do hub /play ficam dentro da linha ou do card do deck
 // e nenhum nome ou chip fica coberto por uma miniatura.
@@ -6,9 +6,20 @@ import { expect, test, type Locator } from "@playwright/test";
 type Box = { x: number; y: number; width: number; height: number };
 
 const box = async (locator: Locator): Promise<Box> => {
+  await expect(locator).toBeVisible();
   const found = await locator.boundingBox();
   expect(found).not.toBeNull();
   return found!;
+};
+
+// The hub fills in on the client (equipped deck, saved decks) and web fonts change line
+// heights: measure only after the content is there and the fonts and layout have settled.
+const openHub = async (page: Page) => {
+  await page.goto("/play");
+  const hub = page.getByTestId("play-hub");
+  await expect(hub).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return hub;
 };
 
 const inside = (inner: Box, outer: Box) => {
@@ -35,13 +46,11 @@ for (const viewport of viewports) {
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/play");
-    const hub = page.getByTestId("play-hub");
-    await expect(hub).toBeVisible();
+    const hub = await openHub(page);
 
     const covers = hub.locator("[data-deck-cover]");
     // Equipped + 2 starters + saved decks (starters are listed there too).
-    expect(await covers.count()).toBeGreaterThanOrEqual(5);
+    await expect.poll(() => covers.count()).toBeGreaterThanOrEqual(5);
 
     for (let i = 0; i < (await covers.count()); i += 1) {
       const cover = covers.nth(i);
@@ -76,9 +85,11 @@ test("rows with a long deck name keep it readable next to the thumbnail at 390",
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/play");
-  const name = page.getByTestId("play-hub").locator("[class*=eqName]");
-  const cover = page.getByTestId("play-hub").locator("[data-deck-cover]").first();
+  const hub = await openHub(page);
+  const name = hub.locator("[class*=eqName]");
+  const cover = hub.locator("[data-deck-cover]").first();
+  await expect(name).toBeVisible();
+  await expect(cover).toBeVisible();
   expect(overlaps(await box(cover), await box(name))).toBe(false);
   const clipped = await name.evaluate((el) => el.scrollWidth > el.clientWidth);
   const wraps = await name.evaluate((el) => getComputedStyle(el).whiteSpace !== "nowrap");
