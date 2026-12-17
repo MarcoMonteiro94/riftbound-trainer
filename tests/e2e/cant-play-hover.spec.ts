@@ -28,7 +28,11 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-test("hovering an unplayable hand card shows the reason in its preview", async ({ page }) => {
+test("hovering an unplayable hand card shows the reason in its preview", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "hover needs a pointer that can hover (#638)");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/practice?scenario=main-three-runes");
   await expect(page.getByTestId("match-table")).toBeVisible();

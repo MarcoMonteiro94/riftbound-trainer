@@ -119,6 +119,47 @@ describe("card preview: desktop hover", () => {
   });
 });
 
+describe("card preview: a screen without hover (#638)", () => {
+  const original = window.matchMedia;
+  /** A phone: no input can hover (Chrome's touch emulation still sends mouse pointers). */
+  const noHover = () =>
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+  afterEach(() => {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+  });
+
+  it("a mouse pointer resting on a card after a tap never opens the hover preview", () => {
+    noHover();
+    const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
+    // The tap acts (a target, a play), then the card re-renders under the resting pointer.
+    pointer(card, "pointerdown", "mouse");
+    pointer(card, "pointerup", "mouse");
+    pointer(card, "pointerover", "mouse");
+    advance(7000);
+    expect(preview()).toBeNull();
+  });
+
+  it("the long press still opens the large preview", () => {
+    noHover();
+    const card = render(<Card card={view()} />).querySelector('[role="img"]')!;
+    pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
+    advance(700);
+    expect(preview()?.getAttribute("data-mode")).toBe("touch");
+  });
+});
+
 describe("card preview: touch long-press", () => {
   it("opens a dialog on a long press and closes on tap or Escape", () => {
     const card = render(<Card card={view()} />).querySelector('[role="img"]')!;

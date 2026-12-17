@@ -35,6 +35,17 @@ const CLOSE_GUARD_MS = 350;
 /** Moving more than this (px) is a scroll or a drag, not a press. */
 const MOVE_TOLERANCE = 10;
 
+/**
+ * #638: hover is for screens where some input can hover. A phone (and Chrome's
+ * touch emulation, which still sends mouse pointers) has none: there a mouse
+ * pointer left resting on a card after a tap would open the hover preview and
+ * nothing would ever move it away. jsdom and old browsers without matchMedia keep hover.
+ */
+function canHover(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
+  return window.matchMedia("(any-hover: hover)").matches;
+}
+
 export type PreviewPlacement = "auto" | "center" | "hand" | "beside";
 
 interface Open {
@@ -161,6 +172,7 @@ export function useCardPreview(
   const bind: CardPreviewBind = {
     onPointerEnter: (e) => {
       if (card === null || e.pointerType === "touch" || options.hover === false) return;
+      if (!canHover()) return;
       arm("hover", e.currentTarget, HOVER_DELAY_MS);
     },
     onPointerLeave: (e) => {
