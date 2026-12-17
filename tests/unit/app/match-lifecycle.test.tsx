@@ -21,7 +21,7 @@ afterEach(() => {
   container.remove();
 });
 function mount(seed = 1) {
-  const controller = createPracticeController({ kind: "seed", seed });
+  const controller = createPracticeController({ kind: "seed", seed, setup: "auto" });
   act(() =>
     root.render(
       <MatchProvider controller={controller}>

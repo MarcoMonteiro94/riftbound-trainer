@@ -889,3 +889,58 @@
     flex: 1 1 0;
   }
 }
+
+/* #606: the three battlefields as art with the name under it, side by side. */
+.promptWide {
+  width: min(640px, 100%);
+}
+
+.battlefieldChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.battlefieldOption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.battlefieldOption:hover {
+  border-color: var(--color-border-hover);
+}
+
+.battlefieldOption:active {
+  background: var(--color-tint-pressed);
+}
+
+.battlefieldOption:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.battlefieldOption .battlefieldArt {
+  width: 100%;
+  aspect-ratio: 7 / 5;
+}
+
+.battlefieldName {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

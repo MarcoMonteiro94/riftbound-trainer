@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clickHeaderButton, openMenu, openSetup } from "./helpers";
+import { clickHeaderButton, openMenu, openSetup, passSetup } from "./helpers";
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 720;
 
@@ -107,6 +107,8 @@ test("the tutorial CTA opens an Easy bot match with tips cleared", async ({ page
   expect(url.searchParams.get("p1")).toBe("annie");
   expect(url.searchParams.get("p2")).toBe("garen");
   expect(await page.evaluate(() => localStorage.getItem("riftbound.seenTips"))).toBeNull();
+  // #606: against the bot the match opens with the battlefield pick.
+  await passSetup(page);
   // #535: the tip shows as a card or, with no room beside its zone, as a chip.
   await expect(page.locator('[data-testid="coach-mark"] [data-shown="true"]')).toBeVisible();
   await expect(page.getByTestId("onboarding-tip")).toContainText("Opening hand");
@@ -135,7 +137,7 @@ test("the tutorial block becomes Replay tutorial after a completed match", async
 });
 
 test("/practice has a way back to /play", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&setup=auto");
   // On a phone the header's Play link yields to Leave in the board rail (#504).
   const back = page
     .getByRole("link", { name: /^(Play|Leave)$/ })

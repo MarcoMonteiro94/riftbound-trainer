@@ -23,7 +23,7 @@ async function startMatch(page: Page) {
 test("choosing Hard shows the level on the table and in the URL, and a reload keeps it", async ({
   page,
 }) => {
-  await page.goto("/practice?seed=1&vs=bot");
+  await page.goto("/practice?seed=1&vs=bot&setup=auto");
   await openSetup(page);
   await difficulty(page).getByRole("button", { name: "Hard" }).click();
   await expect(page).toHaveURL(/[?&]level=dificil(&|$)/);
@@ -50,11 +50,11 @@ test("choosing Hard shows the level on the table and in the URL, and a reload ke
 });
 
 test("the chosen level is remembered in localStorage for the next match", async ({ page }) => {
-  await page.goto("/practice?seed=1&vs=bot");
+  await page.goto("/practice?seed=1&vs=bot&setup=auto");
   await openSetup(page);
   await difficulty(page).getByRole("button", { name: "Master" }).click();
   await expect(page).toHaveURL(/[?&]level=mestre(&|$)/);
-  await page.goto("/practice?seed=2&vs=bot");
+  await page.goto("/practice?seed=2&vs=bot&setup=auto");
   await openSetup(page);
   await expect(levelChip(page)).toContainText("Master");
   await expect(difficulty(page).getByRole("button", { name: "Master" })).toHaveAttribute(

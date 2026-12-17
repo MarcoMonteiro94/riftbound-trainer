@@ -58,7 +58,7 @@ describe("MatchTable", () => {
   });
 
   it("has every area of the table", () => {
-    renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    renderTable({ kind: "seed", seed: 1, setup: "auto" }, "Seed 1");
     for (const area of ["opponent", "battlefields", "you", "hand", "panel"]) {
       expect(container.querySelector(`[data-area="${area}"]`), area).not.toBeNull();
     }
@@ -71,21 +71,21 @@ describe("MatchTable", () => {
   });
 
   it("draws one battlefield slot per battlefield in play", () => {
-    const controller = renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    const controller = renderTable({ kind: "seed", seed: 1, setup: "auto" }, "Seed 1");
     expect(container.querySelectorAll('[data-area="battlefield"]')).toHaveLength(
       controller.getState().battlefields.length,
     );
   });
 
   it("shows where the match came from and its phase", () => {
-    renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    renderTable({ kind: "seed", seed: 1, setup: "auto" }, "Seed 1");
     const header = container.querySelector("header")?.textContent ?? "";
     expect(header).toContain("Seed 1");
     expect(header).toContain("Mulligan");
   });
 
   it("shows the score and win condition in the header", () => {
-    renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    renderTable({ kind: "seed", seed: 1, setup: "auto" }, "Seed 1");
     const header = container.querySelector("header")!;
     expect(header.querySelector('[aria-label="You: 0 of 8 points"]')).not.toBeNull();
     expect(header.querySelector('[aria-label="Opponent: 0 of 8 points"]')).not.toBeNull();
@@ -130,7 +130,7 @@ describe("always-in-view actions (#272)", () => {
     expect(table()?.dataset.playing).toBe("true");
     act(() => root.unmount());
     root = createRoot(container);
-    renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    renderTable({ kind: "seed", seed: 1, setup: "auto" }, "Seed 1");
     expect(table()?.dataset.playing).toBeUndefined();
   });
 
@@ -216,7 +216,7 @@ describe("hot-seat (#123)", () => {
   });
 
   it("the mulligan and Concede follow the active seat", () => {
-    const controller = renderTable({ kind: "seed", seed: 1 }, "Seed 1");
+    const controller = renderTable({ kind: "seed", seed: 1, setup: "auto" }, "Seed 1");
     const deciding = controller.getState().turn.mulliganSeat!;
     expect(table()?.dataset.seat).toBe(deciding);
     expect(container.textContent).toContain("Your mulligan");

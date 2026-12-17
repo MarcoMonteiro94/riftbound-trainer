@@ -47,10 +47,11 @@ export type PracticeSetup =
       /** Who is the First Player (`?first=p1|p2`); the seed's draw when absent. */
       readonly first?: Seat;
       /**
-       * `?setup=interactive` (#606): the match opens with the battlefield pick,
-       * the coin toss and the turn order. Absent: the automatic setup.
+       * `?setup=auto|interactive` (#606): interactive opens with the battlefield pick,
+       * the coin toss and the turn order. Absent: interactive vs the bot without a fixed
+       * First Player, automatic otherwise (`effectiveSetup`).
        */
-      readonly setup?: "interactive";
+      readonly setup?: "auto" | "interactive";
     }
   | {
       readonly kind: "scenario";
@@ -213,10 +214,10 @@ export function parsePracticeParams(
   }
   const first: Seat | null = rawFirst === "p1" || rawFirst === "p2" ? rawFirst : null;
   const rawSetup = params.get("setup");
-  if (rawSetup !== null && rawSetup !== "" && rawSetup !== "interactive") {
+  if (rawSetup !== null && rawSetup !== "" && rawSetup !== "interactive" && rawSetup !== "auto") {
     return {
       kind: "invalid",
-      reason: `Unknown setup "${rawSetup}". Known setups: interactive.`,
+      reason: `Unknown setup "${rawSetup}". Known setups: auto, interactive.`,
     };
   }
   const decks = { ...DEFAULT_PRACTICE_DECKS };
@@ -239,7 +240,7 @@ export function parsePracticeParams(
     ...(explicitVs ? { vs: explicitVs } : {}),
     ...(explicitLevel ?? {}),
     ...(first ? { first } : {}),
-    ...(rawSetup === "interactive" ? { setup: "interactive" as const } : {}),
+    ...(rawSetup === "interactive" || rawSetup === "auto" ? { setup: rawSetup } : {}),
   };
   if (picked) return { ...base, decks };
   return base;
@@ -256,7 +257,7 @@ export function practiceHref(
   vs: PracticeOpponent = "bot",
   level: BotLevel = DEFAULT_BOT_LEVEL,
   first?: Seat,
-  setup?: "interactive",
+  setup?: "auto" | "interactive",
 ): string {
   const query = new URLSearchParams({ seed: String(seed) });
   if (first) query.set("first", first);
@@ -312,6 +313,18 @@ export function practiceSetupHref(setup: PracticeSetup): string {
   return `/practice?${query.toString()}`;
 }
 
+/**
+ * #606: against the bot, the match opens with the interactive setup (battlefield
+ * pick, coin toss, first or second) unless the First Player is fixed (#601) or the
+ * link says `?setup=auto` (tests, replays of the old path). Hot-seat stays automatic.
+ */
+export function effectiveSetup(
+  setup: Extract<PracticeSetup, { kind: "seed" }>,
+): "auto" | "interactive" {
+  if (setup.setup) return setup.setup;
+  return opponentOf(setup) === "bot" && !setup.first ? "interactive" : "auto";
+}
+
 /** The controller for a setup; p1 is the seat at this screen. */
 export function createPracticeController(
   setup: PracticeSetup,
@@ -321,7 +334,7 @@ export function createPracticeController(
   const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
   const { config, defs, rules } = practiceMatchSetup(setup.seed, decks, savedDecks, setup.first);
   return createMatchController({
-    config: setup.setup ? { ...config, setup: setup.setup } : config,
+    config: { ...config, setup: effectiveSetup(setup) },
     defs,
     rules,
     viewer: "p1",

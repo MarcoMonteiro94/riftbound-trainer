@@ -57,8 +57,8 @@ export interface PracticeControlsProps {
   readonly seeded?: {
     readonly seed: number;
     readonly decks: PracticeDecks;
-    /** `"interactive"` when the match opened with `?setup=interactive` (#606). */
-    readonly setup?: "interactive";
+    /** The explicit `?setup=` of the link, kept in Copy link (#606). */
+    readonly setup?: "auto" | "interactive";
     readonly savedDecks?: readonly SavedPracticeDeck[];
     readonly savedDecksUnavailable?: boolean;
     /** The forced First Player from the pre-match panel, kept in the shared link. */

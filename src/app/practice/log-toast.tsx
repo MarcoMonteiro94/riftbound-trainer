@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import type { Seat } from "@/lib/sim/engine";
+import { useView } from "@/lib/sim/client/react";
 import { botActionText, lastBotAction, useLoggedActions } from "./turn-log";
 import styles from "./log-toast.module.css";
 
@@ -31,13 +32,16 @@ export function LogToast({
   // The history that exists on arrival is not news: only a later action toasts.
   const [seen, setSeen] = useState(index);
   // With the log open the line is already in front of the player: it counts as seen.
-  if (logOpen && index !== seen) setSeen(index);
-  const fresh = index !== seen && text !== undefined && !logOpen;
+  // The setup prompt (#606) already says what the bot did: no toast over it.
+  const phase = useView(viewer).turn.phase;
+  const inSetup = phase === "battlefield" || phase === "turnOrder";
+  if ((logOpen || inSetup) && index !== seen) setSeen(index);
+  const fresh = index !== seen && text !== undefined && !logOpen && !inSetup;
   useEffect(() => {
-    if (index === seen || logOpen) return;
+    if (index === seen || logOpen || inSetup) return;
     const timer = setTimeout(() => setSeen(index), TOAST_MS);
     return () => clearTimeout(timer);
-  }, [index, seen, logOpen]);
+  }, [index, seen, logOpen, inSetup]);
   if (!fresh) return null;
   return (
     <button

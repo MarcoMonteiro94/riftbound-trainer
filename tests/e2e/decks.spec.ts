@@ -178,9 +178,9 @@ test("an incomplete deck saves as a draft", async ({ page }) => {
   await expect(page.getByTestId("play-missing")).toContainText("Fix");
   await expect(page.getByTestId("issues")).toContainText("minimum is 40");
   const id = new URL(page.url()).pathname.split("/").at(-1);
-  await page.goto(`/practice?seed=4&p1=${id}`);
+  await page.goto(`/practice?seed=4&p1=${id}&setup=auto`);
   await expect(page.getByRole("alert").filter({ hasText: "Unknown deck" })).toBeVisible();
-  await page.goto("/practice?seed=4");
+  await page.goto("/practice?seed=4&setup=auto");
   await expect(page.getByRole("option", { name, exact: true })).toHaveCount(0);
   await page.goto("/decks");
   await expect(

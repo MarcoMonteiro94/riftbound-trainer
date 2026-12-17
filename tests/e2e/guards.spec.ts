@@ -38,7 +38,7 @@ test("changing the deck mid-match asks first and cancel keeps the table", async 
 });
 
 test("leaving practice with a live match asks before going home or back", async ({ page }) => {
-  await page.goto("/practice?seed=1");
+  await page.goto("/practice?seed=1&setup=auto");
   // On a phone the header's Play link yields to Leave in the board rail (#504).
   const play = page
     .getByRole("link", { name: /^(Play|Leave)$/ })
@@ -48,7 +48,7 @@ test("leaving practice with a live match asks before going home or back", async 
   const confirm = abandon(page);
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Keep playing" }).click();
-  await expect(page).toHaveURL(/\/practice\?seed=1$/);
+  await expect(page).toHaveURL(/\/practice\?seed=1(&setup=auto)?$/);
 
   await play.click();
   await abandon(page).getByRole("button", { name: "Leave match" }).click();

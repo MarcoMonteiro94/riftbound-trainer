@@ -13,6 +13,8 @@ import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
 import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import { Card } from "@/components/table";
+import { CardImage } from "@/components/cards";
+import { findCatalogCard } from "@/lib/sim/cards";
 import { markFirstMatchCompleted } from "@/app/play/tutorial";
 import styles from "./match-lifecycle.module.css";
 
@@ -132,7 +134,7 @@ function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) 
   }
   return (
     <section
-      className={`${styles.lifecycle} ${styles.prompt}`}
+      className={`${styles.lifecycle} ${styles.prompt} ${styles.promptWide}`}
       aria-labelledby="battlefield-title"
       data-testid="battlefield-pick"
       data-seat={viewer}
@@ -142,19 +144,28 @@ function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) 
         Choose your battlefield
       </h2>
       <p className={styles.muted}>Your opponent picks in secret too. Both are revealed together.</p>
-      <ul className={styles.promptChoices} aria-label="Battlefields">
-        {options.map((defId, index) => (
-          <li key={`${defId}:${index}`}>
-            <button
-              type="button"
-              className={styles.secondary}
-              data-battlefield-index={index}
-              onClick={() => pick(index)}
-            >
-              {defs[defId]?.name ?? defId}
-            </button>
-          </li>
-        ))}
+      <ul className={styles.battlefieldChoices} aria-label="Battlefields">
+        {options.map((defId, index) => {
+          const name = defs[defId]?.name ?? defId;
+          return (
+            <li key={`${defId}:${index}`}>
+              <button
+                type="button"
+                className={styles.battlefieldOption}
+                data-battlefield-index={index}
+                onClick={() => pick(index)}
+              >
+                <CardImage
+                  src={findCatalogCard(name)?.imageUrl}
+                  sizes="(min-width: 560px) 190px, 100px"
+                  landscape
+                  frameClassName={styles.battlefieldArt}
+                />
+                <span className={styles.battlefieldName}>{name}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {error && (
         <p role="alert" className={styles.error}>
