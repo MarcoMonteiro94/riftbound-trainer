@@ -1071,7 +1071,18 @@ describe("determinism", () => {
       const [a, b] = zoneIds(game, "p2", "base");
       const intents: IntentInput[] = [];
       intents.push(game.play(cardId("Icathian Rain")).intent);
-      for (const target of [a, a, a, b, b, b]) {
+      const playDecision = game.state.pendingDecision!;
+      intents.push(
+        game.apply({
+          type: "decide",
+          seat: playDecision.seat,
+          decisionId: playDecision.id,
+          answer: [a],
+        }).intent,
+      );
+      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
+      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
+      for (const target of [a, a, b, b, b]) {
         const decision = game.state.pendingDecision!;
         intents.push(
           game.apply({
@@ -1082,8 +1093,6 @@ describe("determinism", () => {
           }).intent,
         );
       }
-      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
-      intents.push(game.apply({ type: "passPriority", seat: game.state.chain.priority! }).intent);
       let replayed = start;
       for (const intent of intents) replayed = applyIntent(replayed, intent, game.defs).state;
       return {

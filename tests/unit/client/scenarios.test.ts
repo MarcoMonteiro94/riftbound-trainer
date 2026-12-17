@@ -115,6 +115,62 @@ describe("incinerate (starter scenario)", () => {
   });
 });
 
+describe("falling-star (issue #619)", () => {
+  it("asks the first target when played and the second after the first deal, dealing 3 to each", () => {
+    const controller = createScenarioController("falling-star");
+    const before = controller.getState();
+    const nameOf = (id: CardInstanceId) => controller.defs[before.cards[id]!.defId]?.name;
+    const star = before.players.p1.hand.find((id) => nameOf(id) === "Falling Star");
+    expect(star).toBeDefined();
+    const targets = before.battlefields.flatMap((field) =>
+      field.units.filter((id) => before.cards[id]!.controller === "p2"),
+    );
+    expect(targets.length).toBeGreaterThanOrEqual(2);
+    const [first, second] = targets;
+    const play = controller
+      .legalIntents("p1")
+      .find((intent) => intent.type === "playCard" && intent.cardId === star);
+    expect(play).toBeDefined();
+    expect(controller.dispatch(play!).ok).toBe(true);
+    let decision = controller.getState().pendingDecision!;
+    expect(decision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
+    expect(decision.options).toContain(first);
+    expect(
+      controller.dispatch({
+        type: "decide",
+        seat: "p1",
+        decisionId: decision.id,
+        answer: [first],
+      }).ok,
+    ).toBe(true);
+    expect(controller.getState().pendingDecision).toBeNull();
+    expect(controller.getState().cards[first!]!.damage).toBe(0);
+    // Both pass: the spell resolves the first deal, then asks the second target.
+    for (let pass = 0; pass < 2; pass++) {
+      const priority = controller.getState().chain.priority!;
+      expect(controller.dispatch({ type: "passPriority", seat: priority }).ok).toBe(true);
+    }
+    decision = controller.getState().pendingDecision!;
+    expect(decision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
+    expect(controller.getState().cards[first!]!.damage).toBe(3);
+    expect(decision.options).toContain(second);
+    expect(
+      controller.dispatch({
+        type: "decide",
+        seat: "p1",
+        decisionId: decision.id,
+        answer: [second],
+      }).ok,
+    ).toBe(true);
+    expect(controller.getState().cards[first!]).toBeUndefined();
+    expect(controller.getState().cards[second!]).toBeUndefined();
+    expect(
+      controller.getState().players.p2.trash.map((id) => controller.getState().cards[id]!.defId),
+    ).toEqual(expect.arrayContaining([before.cards[first!]!.defId, before.cards[second!]!.defId]));
+    expect(controller.getState().chain.items).toHaveLength(0);
+  });
+});
+
 describe("annie-ready-runes (starter scenario)", () => {
   it("Annie - Dark Child asks p1 to ready up to 2 of their exhausted runes", () => {
     const controller = createScenarioController("annie-ready-runes");
