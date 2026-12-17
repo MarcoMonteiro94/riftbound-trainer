@@ -21,13 +21,19 @@
  */
 
 import { current, produce, type Draft } from "immer";
-import { pushPending, type EngineRules, type NewChainItem } from "./chain";
-import { costModifierDependsOnTargets } from "./costs";
+import { pushPending, turnState, type EngineRules, type NewChainItem } from "./chain";
+import { costMayDependOnTargets, costModifierDependsOnTargets } from "./costs";
 import { askDecision, haveDistinctNames, type DecisionRequest } from "./decision-kinds";
-import { InternalEngineError, isIllegalIntentError, type Reject } from "./errors";
+import {
+  IllegalIntentError,
+  InternalEngineError,
+  isIllegalIntentError,
+  type IllegalIntentCode,
+  type Reject,
+} from "./errors";
 import { payCost, spendContext } from "./runes";
 import { recordSpent } from "./turn-counters";
-import { canonicalPayment } from "./payment";
+import { canonicalPayment, decisionPayment } from "./payment";
 import { activatePayWith } from "./rune-abilities";
 import type {
   CardDefinitionMap,
@@ -427,6 +433,232 @@ function answers(
   );
 }
 
+/** Every combination of `size` items of `items`, in index order. */
+function* combinationsOf<T>(items: readonly T[], size: number): Generator<T[]> {
+  const pick: T[] = [];
+  function* walk(start: number): Generator<T[]> {
+    if (pick.length === size) {
+      yield [...pick];
+      return;
+    }
+    for (let i = start; i <= items.length - (size - pick.length); i += 1) {
+      pick.push(items[i]!);
+      yield* walk(i + 1);
+      pick.pop();
+    }
+  }
+  yield* walk(0);
+}
+
+/** Every multiset of `size` items of `items`, in index order. */
+function* multisetsOf<T>(items: readonly T[], size: number): Generator<T[]> {
+  const pick: T[] = [];
+  function* walk(start: number): Generator<T[]> {
+    if (pick.length === size) {
+      yield [...pick];
+      return;
+    }
+    for (let i = start; i < items.length; i += 1) {
+      pick.push(items[i]!);
+      yield* walk(i);
+      pick.pop();
+    }
+  }
+  yield* walk(0);
+}
+
+/** The legal answers of a step-2 choice, in a cheap-first order for the feasibility search. */
+function* answerValues(
+  request: DecisionRequest,
+  state: GameState,
+  defs: CardDefinitionMap,
+): Generator<DecisionValue> {
+  switch (request.kind) {
+    case "yesNo":
+      yield false;
+      if (request.yesViable) yield true;
+      return;
+    case "chooseCostComponent":
+      yield "Energy";
+      yield "Power";
+      return;
+    case "chooseNumber":
+      for (let value = request.min; value <= request.max; value += 1) yield value;
+      return;
+    case "chooseName": {
+      const options = request.options ?? [];
+      if (options.length > 0) {
+        for (const option of options) yield option;
+      } else {
+        yield "x";
+      }
+      return;
+    }
+    case "chooseObjects": {
+      const options = request.options;
+      const max = Math.min(request.max, options.length);
+      const limit = request.totalMight;
+      const distinctNames = request.distinctNames === true;
+      for (let size = Math.max(0, request.min); size <= max; size += 1) {
+        if (size === 0) {
+          yield [];
+          continue;
+        }
+        function* walk(start: number, pick: string[], sum: number): Generator<DecisionValue> {
+          if (pick.length === size) {
+            if (distinctNames && !haveDistinctNames(state, defs, pick)) return;
+            yield [...pick];
+            return;
+          }
+          for (let i = start; i <= options.length - (size - pick.length); i += 1) {
+            const might = limit?.mights[i] ?? 0;
+            if (limit !== undefined && might >= 0 && sum + might > limit.max) continue;
+            pick.push(options[i]!);
+            yield* walk(i + 1, pick, sum + might);
+            pick.pop();
+          }
+        }
+        yield* walk(0, [], 0);
+      }
+      return;
+    }
+    case "chooseMode": {
+      const modes = request.modes;
+      const min = request.min ?? request.pick;
+      const max = request.repeat === true ? request.pick : Math.min(request.pick, modes.length);
+      for (let size = min; size <= max; size += 1) {
+        if (size === 0) {
+          yield [];
+          continue;
+        }
+        const picks =
+          request.repeat === true ? multisetsOf(modes, size) : combinationsOf(modes, size);
+        for (const pick of picks) yield [...pick];
+      }
+      return;
+    }
+    case "orderItems":
+      yield [...request.items];
+      return;
+    case "distribute":
+      yield [];
+      return;
+    case "chooseLocation":
+    case "chooseOption":
+      for (const option of request.options) yield option;
+      return;
+    case "choosePlayer":
+      for (const seat of request.options) yield seat;
+      return;
+    case "chooseTopOrBottom":
+      yield "Top";
+      yield "Bottom";
+      return;
+  }
+}
+
+interface CompletionFailure {
+  readonly code: IllegalIntentCode;
+  readonly message: string;
+}
+
+type CompletionOutcome =
+  { readonly ok: true } | { readonly ok: false; readonly failure?: CompletionFailure };
+
+/**
+ * Whether there is at least one answer to every awaited choice of `request`
+ * that lets `runFinalization` finish and pay (355–358). A play whose targets
+ * all make its cost unpayable (Deflect, "choose me" modifiers) has none.
+ */
+function findCompletion(
+  state: GameState,
+  request: FinalizationRequest,
+  hooks: FinalizationHooks,
+  env: FinalizationEnv & { readonly rules: EngineRules },
+): CompletionOutcome {
+  const failure: { current?: CompletionFailure } = {};
+  const reject: Reject = (code, message) => {
+    failure.current = { code, message };
+    throw new IllegalIntentError(code, message, null);
+  };
+  let result: FinalizationResult | undefined;
+  const run = () =>
+    produce(state, (copy) => {
+      result = runFinalization(copy, request, hooks, {
+        ...env,
+        events: undefined,
+        choose: undefined,
+        reject,
+      });
+    });
+  try {
+    const previewReplacements = env.rules.replacementRuntime?.preview;
+    if (previewReplacements) previewReplacements(run);
+    else run();
+  } catch (error) {
+    if (isIllegalIntentError(error)) {
+      return { ok: false, ...(failure.current === undefined ? {} : { failure: failure.current }) };
+    }
+    throw error;
+  }
+  const awaiting = result!.awaiting;
+  if (awaiting === undefined) return { ok: true };
+  let branchFailure: CompletionFailure | undefined;
+  for (const answer of answerValues(awaiting.request, state, env.defs)) {
+    let branchState = state;
+    if (
+      answer === true &&
+      awaiting.request.kind === "yesNo" &&
+      awaiting.request.pays !== undefined
+    ) {
+      // A "yes" that pays activates its Add abilities before resuming
+      // (`decide`, 430.3): the trial must start with those resources in the
+      // pool, as the real answer does.
+      const pays = awaiting.request.pays;
+      const payWith = decisionPayment(
+        state,
+        awaiting.seat,
+        pays.cost,
+        env.defs,
+        pays.domains,
+        env.rules,
+        spendContext(state, pays.use ?? { kind: "other" }),
+      );
+      if (payWith === null) continue;
+      try {
+        branchState = produce(state, (copy) => {
+          const { showdown, open } = turnState(copy as GameState);
+          activatePayWith(
+            copy,
+            awaiting.seat,
+            payWith,
+            {
+              showdown,
+              open,
+              ownTurn: copy.turn.turnPlayer === awaiting.seat,
+              main: copy.turn.phase === "main",
+            },
+            { defs: env.defs, rules: env.rules, reject },
+          );
+        });
+      } catch (error) {
+        if (!isIllegalIntentError(error)) throw error;
+        branchFailure ??= failure.current;
+        continue;
+      }
+    }
+    const outcome = findCompletion(
+      branchState,
+      { ...request, answers: { ...request.answers, [awaiting.key]: answer } },
+      hooks,
+      env,
+    );
+    if (outcome.ok) return outcome;
+    branchFailure ??= outcome.failure;
+  }
+  return { ok: false, ...(branchFailure === undefined ? {} : { failure: branchFailure }) };
+}
+
 /** A plain copy of the item, safe to keep after the draft changes. */
 function structuredItem(item: Draft<ChainItem>): ChainItem {
   return JSON.parse(JSON.stringify(item)) as ChainItem;
@@ -452,16 +684,38 @@ export function finalizeOrAsk(
   ask: { readonly continuation: string; readonly saved: (key: string) => DecisionValue },
 ): FinalizeOrAsk {
   if (mayAsk) {
+    const baseState = current(draft) as GameState;
     let trial: FinalizationResult | undefined;
+    let trialState: GameState | undefined;
     const preview = () =>
-      produce(current(draft) as GameState, (copy) => {
+      produce(baseState, (copy) => {
         trial = runFinalization(copy, request, hooks, env);
+        trialState = current(copy) as GameState;
       });
     const previewReplacements = env.rules.replacementRuntime?.preview;
     if (previewReplacements) previewReplacements(preview);
     else preview();
     const awaiting = trial!.awaiting;
     if (awaiting !== undefined) {
+      // #650: an awaited choice whose answers can change the cost (Deflect,
+      // "choose me" modifiers) is only asked when at least one full sequence
+      // of answers is legal and payable; otherwise the play is rejected now.
+      if (
+        costMayDependOnTargets(
+          trialState ?? baseState,
+          trial!.item,
+          env.defs,
+          env.rules.effectProviders,
+        )
+      ) {
+        const completion = findCompletion(baseState, request, hooks, env);
+        if (!completion.ok) {
+          env.reject(
+            completion.failure?.code ?? "cannot_pay_cost",
+            completion.failure?.message ?? "No legal way to pay for this play",
+          );
+        }
+      }
       const asked: GameEvent[] = [];
       askDecision(
         draft,

@@ -995,6 +995,36 @@ export function costModifierDependsOnTargets(
   );
 }
 
+/**
+ * Whether the cost of playing `item` can change with its step-2 choices (the
+ * chosen targets of a spell or ability): a "choose me"/"choose a matching
+ * target" modifier (356) or the Deflect of a target (809.1.c). Used before
+ * asking a choice so an unpayable play is rejected instead of asking a
+ * question that every answer would reject.
+ */
+export function costMayDependOnTargets(
+  state: GameState,
+  item: ChainItem,
+  defs: CardDefinitionMap,
+  providers: readonly EffectProvider[] = EFFECT_PROVIDERS,
+): boolean {
+  if (costModifierDependsOnTargets(state, item, defs, providers)) return true;
+  const effects = activeEffects(state, defs, providers);
+  const grantsDeflect = effects.some(
+    (effect) => effect.op.kind === "grantKeyword" && effect.op.keyword.id === "deflect",
+  );
+  for (const id of Object.keys(state.cards) as CardInstanceId[]) {
+    const card = state.cards[id];
+    if (!card || card.controller === item.controller) continue;
+    const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
+    if (!def) continue;
+    const printed = def.keywords?.some((keyword) => keyword.id === "deflect") ?? false;
+    if (!printed && !grantsDeflect) continue;
+    if (keywordValue(state, defs, id, "deflect", providers, effects) > 0) return true;
+  }
+  return false;
+}
+
 /** Whether `item` has an "either" discount that will ask its component in step 2. */
 export function hasCostComponentChoice(
   state: GameState,
