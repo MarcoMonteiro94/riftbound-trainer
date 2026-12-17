@@ -4,10 +4,17 @@
  * client component only renders it.
  */
 
-import { findCatalogCard, STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
+import {
+  DeckLegalityError,
+  deckListToConfig,
+  findCatalogCard,
+  getCardCatalog,
+  STARTER_DECKS,
+  type DeckList,
+} from "@/lib/sim/cards";
 import type { Domain } from "@/lib/sim/engine";
 
-export type PlayDeckKind = "starter" | "saved";
+export type PlayDeckKind = "starter" | "saved" | "local";
 
 export interface PlayDeckView {
   readonly id: string;
@@ -76,4 +83,40 @@ export function savedPlayDeck(input: SavedPlayDeckInput): PlayDeckView {
     unscriptedCount: input.unscriptedCount,
     editHref: `/decks/${input.id}`,
   };
+}
+
+/** The minimal shape of a local draft (`LocalDeckRecord`), so this module stays free of client storage. */
+export interface LocalPlayDeckInput {
+  readonly id: string;
+  readonly name: string;
+  readonly list: DeckList;
+}
+
+/**
+ * The legal local drafts as playable decks. Illegal drafts are left out: the
+ * hub only lists what a match can start with.
+ */
+export function localPlayDecks(records: readonly LocalPlayDeckInput[]): readonly PlayDeckView[] {
+  const catalog = getCardCatalog();
+  const views: PlayDeckView[] = [];
+  for (const { id, name, list } of records) {
+    try {
+      const { unscriptedCount } = deckListToConfig(list, catalog);
+      views.push({
+        ...savedPlayDeck({
+          id,
+          name,
+          legend: list.legend,
+          champion: list.champion,
+          list,
+          unscriptedCount,
+        }),
+        kind: "local",
+        editHref: `/decks/local/${id}`,
+      });
+    } catch (error) {
+      if (!(error instanceof DeckLegalityError)) throw error;
+    }
+  }
+  return views;
 }

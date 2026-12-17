@@ -44,6 +44,8 @@ export type PracticeSetup =
       readonly level?: BotLevel;
       /** Each side's deck; `DEFAULT_PRACTICE_DECKS` when absent. */
       readonly decks?: PracticeDecks;
+      /** Who is the First Player (`?first=p1|p2`); the seed's draw when absent. */
+      readonly first?: Seat;
     }
   | {
       readonly kind: "scenario";
@@ -197,6 +199,14 @@ export function parsePracticeParams(
       reason: `Seed "${seed}" is not a whole number from 0 to ${MAX_SEED}.`,
     };
   }
+  const rawFirst = params.get("first");
+  if (rawFirst !== null && rawFirst !== "" && rawFirst !== "p1" && rawFirst !== "p2") {
+    return {
+      kind: "invalid",
+      reason: `Unknown first player "${rawFirst}". Known values: p1, p2.`,
+    };
+  }
+  const first: Seat | null = rawFirst === "p1" || rawFirst === "p2" ? rawFirst : null;
   const decks = { ...DEFAULT_PRACTICE_DECKS };
   let picked = false;
   for (const seat of ["p1", "p2"] as const satisfies readonly Seat[]) {
@@ -216,6 +226,7 @@ export function parsePracticeParams(
     seed: value,
     ...(explicitVs ? { vs: explicitVs } : {}),
     ...(explicitLevel ?? {}),
+    ...(first ? { first } : {}),
   };
   if (picked) return { ...base, decks };
   return base;
@@ -231,8 +242,10 @@ export function practiceHref(
   decks: PracticeDecks = DEFAULT_PRACTICE_DECKS,
   vs: PracticeOpponent = "bot",
   level: BotLevel = DEFAULT_BOT_LEVEL,
+  first?: Seat,
 ): string {
   const query = new URLSearchParams({ seed: String(seed) });
+  if (first) query.set("first", first);
   if (vs !== "bot") query.set("vs", vs);
   if (vs === "bot" && level !== DEFAULT_BOT_LEVEL) query.set("level", level);
   for (const seat of ["p1", "p2"] as const) {
@@ -267,7 +280,7 @@ export function practiceSourceLabel(
 export function practiceSetupHref(setup: PracticeSetup): string {
   const vs = opponentOf(setup);
   if (setup.kind === "seed") {
-    return practiceHref(setup.seed, setup.decks, vs, setup.level ?? DEFAULT_BOT_LEVEL);
+    return practiceHref(setup.seed, setup.decks, vs, setup.level ?? DEFAULT_BOT_LEVEL, setup.first);
   }
   const query = new URLSearchParams({ scenario: setup.id });
   if (vs !== "hotseat") query.set("vs", vs);
@@ -284,7 +297,7 @@ export function createPracticeController(
 ): MatchController {
   if (setup.kind === "scenario") return createScenarioController(setup.id);
   const decks = setup.decks ?? DEFAULT_PRACTICE_DECKS;
-  const { config, defs, rules } = practiceMatchSetup(setup.seed, decks, savedDecks);
+  const { config, defs, rules } = practiceMatchSetup(setup.seed, decks, savedDecks, setup.first);
   return createMatchController({ config, defs, rules, viewer: "p1" });
 }
 

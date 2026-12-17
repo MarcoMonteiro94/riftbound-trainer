@@ -111,7 +111,9 @@ export function createGame(
     };
   }
   // 115: a fair random method picks the First Player; nobody chooses.
-  const firstPlayer = SEATS[draw(SEATS.length)]!;
+  const drawnFirstPlayer = SEATS[draw(SEATS.length)]!;
+  // Practice may fix the First Player; the draw above still happens so the rng stays aligned.
+  const firstPlayer = config.firstPlayer ?? drawnFirstPlayer;
 
   // Every card of the match gets an instance id, but which number goes to which
   // card is a random permutation drawn last: an id says nothing about a card's

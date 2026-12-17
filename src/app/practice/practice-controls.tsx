@@ -59,6 +59,8 @@ export interface PracticeControlsProps {
     readonly decks: PracticeDecks;
     readonly savedDecks?: readonly SavedPracticeDeck[];
     readonly savedDecksUnavailable?: boolean;
+    /** The forced First Player from the pre-match panel, kept in the shared link. */
+    readonly first?: Seat;
   };
   readonly onDecksChange?: (decks: PracticeDecks) => void;
   /** Start this match over: same seed, same opening hands. */
@@ -101,7 +103,7 @@ export function PracticeControls({
 
   const copyLink = async () => {
     if (!seeded) return;
-    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks, vs, level)}`;
+    const link = `${window.location.origin}${practiceHref(seeded.seed, seeded.decks, vs, level, seeded.first)}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopy({ kind: "copied" });

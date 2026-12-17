@@ -5,7 +5,7 @@
  */
 
 import { DEFAULT_RULES } from "@/lib/sim/engine";
-import type { CardDefinitionMap, EngineRules, GameConfigInput } from "@/lib/sim/engine";
+import type { CardDefinitionMap, EngineRules, GameConfigInput, Seat } from "@/lib/sim/engine";
 import {
   STARTER_DECKS,
   starterDeckConfig,
@@ -66,6 +66,7 @@ export function practiceConfig(
   seed: number,
   decks: PracticeDecks,
   savedDecks: readonly SavedPracticeDeck[] = [],
+  firstPlayer?: Seat,
 ): GameConfigInput {
   return {
     seed,
@@ -74,6 +75,7 @@ export function practiceConfig(
       p1: practiceDeck(decks.p1, savedDecks).list,
       p2: practiceDeck(decks.p2, savedDecks).list,
     },
+    ...(firstPlayer ? { firstPlayer } : {}),
   };
 }
 
@@ -92,8 +94,10 @@ export function practiceMatchSetup(
   seed: number,
   decks: PracticeDecks,
   savedDecks: readonly SavedPracticeDeck[] = [],
+  firstPlayer?: Seat,
 ): PracticeMatchSetup {
   if (
+    firstPlayer === undefined &&
     decks.p1 === DEFAULT_PRACTICE_DECKS.p1 &&
     decks.p2 === DEFAULT_PRACTICE_DECKS.p2 &&
     !savedDecks.some(({ id }) => id === decks.p1 || id === decks.p2)
@@ -106,7 +110,7 @@ export function practiceMatchSetup(
     if (saved) Object.assign(defs, saved.defs);
   }
   return {
-    config: practiceConfig(seed, decks, savedDecks),
+    config: practiceConfig(seed, decks, savedDecks, firstPlayer),
     defs,
     rules: DEFAULT_RULES,
   };

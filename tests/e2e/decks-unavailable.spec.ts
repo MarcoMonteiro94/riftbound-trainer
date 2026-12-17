@@ -81,6 +81,40 @@ test("/decks/import can save a legal local draft and play it in practice", async
   await noGenericRetry(page);
 });
 
+test("pasted list → local draft → equipped on /play → bot match on Hard", async ({ page }) => {
+  await page.goto("/decks/import");
+  await page.getByTestId("import-text").fill(formatDeckText(annie));
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+  await page.getByLabel("Deck name").fill("Local Annie");
+  await page.getByRole("button", { name: "Save deck" }).click();
+  await page.getByRole("button", { name: "Save draft locally" }).click();
+  await expect(page).toHaveURL(/\/decks\/local\/local-/);
+  const localId = new URL(page.url()).pathname.split("/").at(-1)!;
+
+  await page.goto("/play");
+  await expect(page.getByText("3 decks ready to play")).toBeVisible();
+  await page.getByRole("button", { name: "Equip Local Annie" }).click();
+  const setup = page.getByTestId("prematch");
+  await expect(setup.getByTestId("setup-your-deck")).toHaveText("Local Annie");
+  await setup.getByRole("button", { name: "Hard", exact: true }).click();
+  await setup.getByRole("button", { name: "Me", exact: true }).click();
+  await page.getByRole("link", { name: "Play vs Bot" }).click();
+
+  await expect(page).toHaveURL(/\/practice\?/);
+  const url = new URL(page.url());
+  expect(url.searchParams.get("p1")).toBe(localId);
+  expect(url.searchParams.get("vs")).toBe("bot");
+  expect(url.searchParams.get("level")).toBe("dificil");
+  expect(url.searchParams.get("first")).toBe("p1");
+  await openSetup(page);
+  await expect(page.getByLabel("Player 1 deck", { exact: true })).toHaveValue(localId);
+  await expect(page.getByRole("button", { name: "Hard", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("list", { name: "Opening hand" }).getByRole("button")).toHaveCount(4);
+});
+
 test("/practice stays quiet with starters and explains a missing saved deck", async ({ page }) => {
   await page.goto("/practice?seed=1");
   await expect(page.getByRole("list", { name: "Opening hand" }).getByRole("button")).toHaveCount(4);

@@ -55,7 +55,7 @@ test("starter shortcuts use the real deck names and start a valid practice match
 }) => {
   await page.goto("/play");
   for (const name of ["Annie – Dark Child", "Garen – Might of Demacia"]) {
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: `Play ${name}` })).toBeVisible();
   }
   await page.getByRole("link", { name: "Play Annie – Dark Child" }).click();
   await expect(page).toHaveURL(/\/practice\?.*seed=\d+/);
@@ -169,4 +169,26 @@ test("no overflow and every CTA/deck control is at least 44px on a phone", async
       (await target.getAttribute("aria-label")) ?? (await target.textContent()) ?? "",
     ).toBeGreaterThanOrEqual(44);
   }
+});
+
+test("the match setup panel carries opponent deck, level and First Player into the match", async ({
+  page,
+}) => {
+  await page.goto("/play");
+  const setup = page.getByTestId("prematch");
+  await expect(setup).toBeVisible();
+  await setup.getByLabel("Opponent deck").selectOption("surprise");
+  await setup.getByRole("button", { name: "Master", exact: true }).click();
+  await setup.getByRole("button", { name: "Bot", exact: true }).click();
+  await page.getByRole("link", { name: "Play vs Bot" }).click();
+  await expect(page).toHaveURL(/\/practice\?.*seed=\d+/);
+  const url = new URL(page.url());
+  expect(url.searchParams.get("p2")).toBeTruthy(); // any playable deck (starter or saved)
+  expect(url.searchParams.get("level")).toBe("mestre");
+  expect(url.searchParams.get("first")).toBe("p2");
+  await expect(page.getByTestId("match-table")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

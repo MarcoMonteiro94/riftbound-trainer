@@ -42,6 +42,12 @@ export const gameConfigSchema = z.object({
   /** Phase 1 supports only the 1v1 Duel (487). */
   mode: z.literal("duel"),
   players: z.object({ p1: deckConfigSchema, p2: deckConfigSchema }),
+  /**
+   * Treino: força quem é o First Player (115). Sem o campo, o sorteio da seed
+   * decide. O sorteio roda mesmo assim, então o resto da partida (mãos,
+   * ids) é igual ao da mesma seed sem override.
+   */
+  firstPlayer: z.enum(["p1", "p2"]).optional(),
 });
 
 export type DeckConfig = z.infer<typeof deckConfigSchema>;
