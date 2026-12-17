@@ -77,6 +77,7 @@ function attach(
   if (to?.zone !== "base" && to?.zone !== "battlefield") return false;
   detachCard(draft, id);
   card.attachedTo = top;
+  card.attachedTurn = draft.turn.number;
   (unit.attachments ??= []).push(id);
   if (to.zone === "base" && (from.zone !== "base" || from.seat !== to.seat)) {
     moveCard(draft, id, { zone: "base", seat: to.seat });

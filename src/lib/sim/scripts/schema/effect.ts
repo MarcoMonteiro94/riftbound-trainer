@@ -158,6 +158,7 @@ export const effectOpSchema: z.ZodType<EffectOp> = z.lazy(() =>
       at: z.literal("here").optional(),
     }),
     z.strictObject({ kind: z.literal("assignedLast") }),
+    z.strictObject({ kind: z.literal("equateScoreMethods") }),
     z.strictObject({ kind: z.literal("anyDamageKills") }),
     // 714.1: Bonus Damage is a positive value.
     z.strictObject({ kind: z.literal("seeFacedown") }),

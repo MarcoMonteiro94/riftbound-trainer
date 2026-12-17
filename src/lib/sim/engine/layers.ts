@@ -89,6 +89,7 @@ export function layerOf(op: ContinuousEffectOp | EffectOp): EffectLayer | null {
     case "suppressTrigger":
     case "ignoreTank":
     case "assignedLast":
+    case "equateScoreMethods":
     case "anyDamageKills":
     case "bonusDamage":
     case "buffBonus":

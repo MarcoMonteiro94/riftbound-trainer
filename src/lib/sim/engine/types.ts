@@ -148,6 +148,8 @@ export interface CardInstance {
   readonly controller: Seat;
   readonly exhausted: boolean;
   readonly attachedTo?: CardInstanceId;
+  /** `turn.number` em que foi anexado (436): lido por `condition.attachedThisTurn` (Brutalizer). */
+  readonly attachedTurn?: number;
   readonly attachments?: readonly CardInstanceId[];
   /** Tokens can be played but do not count as cards (185, 812.1.c). */
   readonly token?: true;

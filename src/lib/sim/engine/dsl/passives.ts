@@ -471,7 +471,7 @@ function derivePassives(
           : instance.controller;
       // The stored effects only, and the Buffs: see the module header (481.2).
       // `buffProvider` reads counters only, never a passive, so it cannot loop.
-      const ctx: EvalContext = {
+      const baseCtx: EvalContext = {
         defs,
         rules: {
           effectProviders: onlyOp === undefined ? [buffProvider, victoryOnce] : [buffProvider],
@@ -481,6 +481,10 @@ function derivePassives(
         bindings: {},
       };
       for (const { ability, key } of passives) {
+        const ctx: EvalContext =
+          ability.linkSource === undefined
+            ? baseCtx
+            : { ...baseCtx, linkSource: ability.linkSource };
         if (!worksHere(state, id, where, ability)) continue;
         if (!withinLimit(state, instance, ability)) continue;
         if (ability.condition && !evaluateCondition(state, ability.condition, ctx)) continue;
