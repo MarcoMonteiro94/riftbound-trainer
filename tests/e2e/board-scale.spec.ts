@@ -110,10 +110,10 @@ test("#597: desktop board sizes match the reference and scale with the screen", 
     expect(m.endTurn, `${label}: End Turn`).not.toBeNull();
     expect(m.endTurn!.width / m.endTurn!.height).toBeGreaterThan(2);
 
-    // The hand bleeds about 20% past the bottom edge.
+    // The hand bleeds about 10% past the bottom edge (#669: the name stays on screen).
     const bleed = m.handCard!.y + m.handCard!.height - m.viewport.h;
-    expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeGreaterThanOrEqual(0.12);
-    expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeLessThanOrEqual(0.24);
+    expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeGreaterThanOrEqual(0.04);
+    expect(bleed / m.handCard!.height, `${label}: hand bleed`).toBeLessThanOrEqual(0.16);
 
     // Both bands touch the battlefields: no dead strip between them (in board px).
     const top = m.battlefields[0]!;

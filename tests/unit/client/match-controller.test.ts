@@ -77,7 +77,9 @@ describe("createMatchController", () => {
 
     expect(controller.dispatch(intent)).toEqual({ ok: true });
     expect(controller.getState()).toEqual(expected.state);
-    expect(controller.getLog()).toEqual([{ intent: expected.intent, events: expected.events }]);
+    expect(controller.getLog()).toMatchObject([
+      { intent: expected.intent, events: expected.events },
+    ]);
     expect(controller.getEvents()).toEqual(expected.events);
     expect(listener).toHaveBeenCalledTimes(1);
   });

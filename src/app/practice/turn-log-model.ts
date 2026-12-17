@@ -3,7 +3,7 @@
  * e parte uma linha em texto e referências às cartas que ela nomeia.
  */
 
-import { formatEvents, type LogEntry } from "@/lib/sim/client/log";
+import { formatEvents, mergeSeen, type LogEntry } from "@/lib/sim/client/log";
 import type { MatchHistory } from "@/lib/sim/client/match-controller";
 import type { CardDefinitionMap, CardInstanceId, GameState, Seat } from "@/lib/sim/engine";
 
@@ -183,7 +183,12 @@ export function historyTimeline(history: MatchHistory, context: TimelineContext)
       ...context.view,
       turn: { ...context.view.turn, number: step.turn + started },
     };
-    const lines = formatEvents(events, { view, defs: context.defs, viewer: context.viewer });
+    const lines = formatEvents(events, {
+      view,
+      defs: context.defs,
+      viewer: context.viewer,
+      seen: mergeSeen(step.entries, context.viewer),
+    });
     const keyLines = lines.filter((line) => !line.minor && line.kind !== "turnStarted");
     const primary =
       intent.type === "endTurn"

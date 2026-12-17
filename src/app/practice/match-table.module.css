@@ -2590,11 +2590,14 @@ a.boardRailButton {
   }
 }
 
-/* #597: the hand shows ~20% past the bottom edge (24% before); the desktop board
-   is laid out at its 1440x900 size (#642), so this holds on every desktop. */
+/* #597: the hand bleeds past the bottom edge; #669: only ~10% (the edge cards of
+   a full fan ~16%), so the cost and the name of every card stay on screen. The
+   desktop board is laid out at its 1440x900 size (#642), so this holds on every
+   desktop. */
 @media (min-width: 900px) and (min-height: 501px) {
   .table [data-area="you"] [data-area="hand"] {
-    margin-bottom: calc(var(--hand-card-height) * -0.26);
+    --fan-drop-scale: 0.5;
+    margin-bottom: calc(var(--hand-card-height) * -0.2);
   }
 }
 
