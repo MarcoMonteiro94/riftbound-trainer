@@ -510,6 +510,7 @@ export const SCENARIO_IDS = [
   "tideturner-gust",
   "hidden-astral-heron",
   "hall-discipline-defy",
+  "guardian-angel",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -558,6 +559,44 @@ const GEAR_COMBAT_INTENTS: readonly IntentInput[] = [
     unitIds: ["c83"],
     destination: { kind: "battlefield", id: "c5" },
   },
+];
+
+/**
+ * Guardian Angel (#632): turn 5 of `OPPONENT_HOLDS_A_BATTLEFIELD`; p1 plays
+ * Guardian Angel, equips it to the ready unit c83, moves it to the contested
+ * battlefield and both pass Focus, reaching the Combat Damage Step with c83
+ * equipped and p2's two units defending.
+ */
+const GUARDIAN_ANGEL_INTENTS: readonly IntentInput[] = [
+  ...OPPONENT_HOLDS_A_BATTLEFIELD,
+  {
+    type: "playCard",
+    seat: "p1",
+    cardId: "c103",
+    location: BASE_P1,
+    payWith: [
+      { runeId: "c94", ability: "exhaust" },
+      { runeId: "c95", ability: "exhaust" },
+    ],
+  },
+  {
+    type: "activateAbility",
+    seat: "p1",
+    sourceId: "c109",
+    abilityId: "kw:equip:0",
+    payWith: [{ runeId: "c101", ability: "recycle" }],
+  },
+  { type: "decide", seat: "p1", decisionId: "dc110", answer: ["c83"] },
+  { type: "passPriority", seat: "p1" },
+  { type: "passPriority", seat: "p2" },
+  {
+    type: "standardMove",
+    seat: "p1",
+    unitIds: ["c83"],
+    destination: { kind: "battlefield", id: "c5" },
+  },
+  { type: "passFocus", seat: "p1" },
+  { type: "passFocus", seat: "p2" },
 ];
 
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
@@ -1137,6 +1176,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       ...HOLD_BATTLEFIELD_T3,
       { type: "playCard", seat: "p1", cardId: "c72", payWith: [...PAY_C78_C79] },
     ],
+  },
+  "guardian-angel": {
+    description:
+      "Combat at Navori Fighting Pit: p1's unit is equipped with Guardian Angel; assign lethal damage to see Guardian Angel die instead and the unit recalled exhausted (#632).",
+    config: duelConfig(SEED),
+    defs: EQUIPMENT_DEFS,
+    viewer: "p1",
+    intents: GUARDIAN_ANGEL_INTENTS,
   },
   "gear-combat": {
     description:

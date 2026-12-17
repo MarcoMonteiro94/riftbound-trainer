@@ -377,7 +377,11 @@ export function validateScript(script: CardScript): ScriptIssue[] {
       ability.trigger.filter?.self === true;
     checker.ability(ability, `abilities.${i}`, playEffect ? playBindings : EMPTY);
   });
-  script.effectText?.forEach((ability, i) => checker.ability(ability, `effectText.${i}`));
+  // Attached Effect Text is linked to its Equipment (`linkSource`, 136, 395).
+  const effectTextScope = new Set(["linkSource"]);
+  script.effectText?.forEach((ability, i) =>
+    checker.ability(ability, `effectText.${i}`, effectTextScope),
+  );
   if (script.effect) checker.step(playBindings, script.effect, "effect", { inEffect: true });
   if (script.asPlayed) checker.step(EMPTY, script.asPlayed, "asPlayed", { inEffect: true });
   script.keywords?.forEach((keyword, i) => {

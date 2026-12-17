@@ -20,6 +20,7 @@ import { locateCard } from "../zones";
 import { keywordsOf } from "../keywords";
 import type { EffectProvider } from "../layers";
 import { dependentKeywordAbilities } from "./dependent-keywords";
+import { attachedAbilities } from "./equipment";
 import { evaluateCondition, matchesFilter, type EvalContext } from "./evaluate";
 import { runSteps } from "./interpreter";
 import { abilityUses, isInactive, worksInZone } from "./passives";
@@ -135,11 +136,11 @@ export function printedReplacements(
   event?: ReplaceableEvent,
   providers: readonly EffectProvider[] = [],
 ): ReplacementEffect[] {
+  const isReplacement = (ability: { kind: string; event?: string }) =>
+    ability.kind === "replacement" && (event === undefined || ability.event === event.kind);
   const mayReplace = (def: NonNullable<PerformContext["defs"]>[string]) =>
-    (def.abilities ?? []).some(
-      (ability) =>
-        ability.kind === "replacement" && (event === undefined || ability.event === event.kind),
-    ) ||
+    (def.abilities ?? []).some(isReplacement) ||
+    (def.effectText ?? []).some(isReplacement) ||
     (def.keywords ?? []).some(
       (keyword) =>
         keyword.ability?.kind === "replacement" &&
@@ -149,20 +150,22 @@ export function printedReplacements(
   const effects: ReplacementEffect[] = [];
   for (const card of Object.values(state.cards)) {
     const def = Object.hasOwn(defs, card.defId) ? defs[card.defId] : undefined;
-    if (!def || !mayReplace(def)) continue;
+    if (!def) continue;
+    const hasAttachments = (card.attachments?.length ?? 0) > 0;
+    if (!mayReplace(def) && !hasAttachments) continue;
+    const where = locateCard(state, card.id);
+    if (where === null || isInactive(state, card.id)) continue;
+    // 136, 435.1.c: the attached Effect Text is appended to the Top-Most Card's
+    // Rules Text, so the unit is the source and the Equipment is `linkSource`.
+    const attached = hasAttachments
+      ? attachedAbilities(state, defs, card.id).filter(isReplacement)
+      : [];
+    if (!mayReplace(def) && attached.length === 0) continue;
     const keywordAbilities = dependentKeywordAbilities(
       keywordsOf(state, defs, card.id, providers),
     ).filter((ability) => ability.kind === "replacement");
-    const abilities = [...(def.abilities ?? []), ...keywordAbilities];
-    if (
-      !abilities.some(
-        (ability) =>
-          ability.kind === "replacement" && (event === undefined || ability.event === event.kind),
-      )
-    )
-      continue;
-    const where = locateCard(state, card.id);
-    if (where === null || isInactive(state, card.id)) continue;
+    const abilities = [...(def.abilities ?? []), ...attached, ...keywordAbilities];
+    if (!abilities.some(isReplacement)) continue;
     abilities.forEach((ability, index) => {
       if (ability.kind !== "replacement" || (event !== undefined && ability.event !== event.kind))
         return;
@@ -178,11 +181,15 @@ export function printedReplacements(
         where.zone === "battlefieldCard"
           ? (state.battlefields[where.battlefield]?.controller ?? card.controller)
           : card.controller;
+      const linked = ability.linkSource;
       effects.push({
         id: `printed:${card.id}:${String(index).padStart(4, "0")}`,
         kind: "script",
         sourceId: card.id,
-        timestamp: card.timestamp ?? -1,
+        timestamp:
+          (linked === undefined ? undefined : state.cards[linked]?.timestamp) ??
+          card.timestamp ??
+          -1,
         controller: entering ? (event.controller ?? card.controller) : printedController,
         script: { ability, bindings: {}, printed: true },
         ...(ability.limit
@@ -217,10 +224,12 @@ export function syncPrintedReplacements(
 
 function bindingsOf(event: ReplaceableEvent, effect: ReplacementEffect) {
   const id = subject(event);
+  const link = effect.script?.ability.linkSource;
   return {
     ...effect.script?.bindings,
     event: id === undefined ? [] : [id],
     self: effect.sourceId === null ? [] : [effect.sourceId],
+    ...(link === undefined ? {} : { linkSource: [link] }),
   };
 }
 
@@ -479,6 +488,7 @@ export function runReplacementSteps(
       : effect.sourceId;
   const bindings = bindingsOf(event, effect);
   const eventPlayer = eventPlayerOf(draft as GameState, event);
+  const linkSource = effect.script?.ability.linkSource;
   const result = runSteps(
     draft,
     {
@@ -491,6 +501,7 @@ export function runReplacementSteps(
           : { ...bindings, event: [entered], self: source === null ? [] : [source] },
       modes: [],
       targets: {},
+      ...(linkSource === undefined ? {} : { linkSource }),
       ...(eventPlayer === undefined ? {} : { eventPlayer }),
       ...(event.kind === "combatTie" || event.kind === "wouldScore"
         ? { eventBattlefield: event.battlefield }
