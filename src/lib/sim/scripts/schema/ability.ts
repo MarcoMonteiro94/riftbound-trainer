@@ -297,14 +297,14 @@ export const delayedAbilitySchema: z.ZodType<DelayedAbility> = z.lazy(() =>
         ctx.addIssue({
           code: "custom",
           path: ["ability", "kind"],
-          message: "A Delayed Ability must be a Triggered, Passive, or Replacement Ability",
+          message: `A Delayed ${ability.kind} ability is not modelled: only Triggered, Passive and Replacement are supported (391.1)`,
         });
       }
       if (ability.kind === "triggered" && ability.cost !== undefined) {
         ctx.addIssue({
           code: "custom",
           path: ["ability"],
-          message: "a delayed trigger has no cost",
+          message: "A Delayed Trigger with a cost is not modelled (391.2)",
         });
       }
       if (window.filter !== undefined && !window.once) {

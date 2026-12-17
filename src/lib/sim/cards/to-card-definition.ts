@@ -9,7 +9,12 @@
  * can still give a card other symbols.
  */
 
-import type { CardDefinition, KeywordInstance, PowerSymbol } from "@/lib/sim/engine";
+import {
+  findUnmodelledUses,
+  type CardDefinition,
+  type KeywordInstance,
+  type PowerSymbol,
+} from "@/lib/sim/engine";
 import { CARD_SCRIPTS } from "@/lib/sim/scripts/cards";
 import type { ScriptMap } from "@/lib/sim/scripts";
 import { cardOverridesSchema, type CardOverrides, type CatalogCard } from "./catalog-schema";
@@ -101,7 +106,7 @@ export function toCardDefinition(
 ): CardDefinition {
   const script = Object.hasOwn(scripts, card.name) ? scripts[card.name] : undefined;
   const keywords = [...timingKeywordsOf(card), ...(script?.keywords ?? [])];
-  return {
+  const definition: CardDefinition = {
     id: cardIdOf(card.name),
     name: card.name,
     type: card.type,
@@ -121,4 +126,9 @@ export function toCardDefinition(
     ...(script?.anyNumberOfBuffs ? { anyNumberOfBuffs: true as const } : {}),
     ...(script?.empowerLimit !== undefined ? { empowerLimit: script.empowerLimit } : {}),
   };
+  const [unmodelled] = findUnmodelledUses(definition);
+  if (unmodelled !== undefined) {
+    throw new CardCatalogError(`"${card.name}": ${unmodelled.message}`);
+  }
+  return definition;
 }

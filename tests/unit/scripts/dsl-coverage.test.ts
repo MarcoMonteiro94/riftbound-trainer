@@ -32,6 +32,15 @@ it("writes card, keyword, type and step coverage to Markdown", async () => {
     expect(report).toMatch(/\| Shield \| shield \| Yes \| [1-9]\d* \|/);
     expect(report).toMatch(/\| unit \| [1-9]\d* \| [1-9]\d* \| [1-9]\d* \|/);
     expect(report).toContain("- `add`");
+    expect(report).toContain("## Unmodelled engine paths");
+    expect(report).toContain("| add-c-multi-domain | Add [C] from a multi-domain source");
+    expect(report).toContain("| Refused explicitly");
+    expect(report).toContain(
+      "| any-player-378.2 | Abilities other players may activate (378.2) | Modelled",
+    );
+    expect(report).toContain("| Black Market |");
+    expect(report).toContain("| delayed-activated | Delayed Activated ability");
+    expect(report).toContain("| delayed-trigger-cost | Delayed Trigger with a cost");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
