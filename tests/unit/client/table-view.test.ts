@@ -304,3 +304,49 @@ describe("board-1440 preview", () => {
     }
   });
 });
+
+// #754: tokens without a print (Sand Soldier, Tentacle, Shadow Clone, Ionian) are marked as
+// tokens so the table draws the placeholder with their name, type and Might.
+describe("token-board preview (#754)", () => {
+  const cards = () => {
+    const { state, defs, viewer } = projectedPreview("token-board");
+    const view = buildTableView(state, defs, viewer);
+    return { state, view, all: [...view.you.base, ...view.opponent.base] };
+  };
+
+  it("keeps every card accounted for", () => {
+    expect(() => assertConservation(tablePreview("token-board").state)).not.toThrow();
+  });
+
+  it("marks printless tokens with name, Might and tags, and no art", () => {
+    const { all } = cards();
+    for (const [name, might, tag] of [
+      ["Sand Soldier", 2, "Shurima"],
+      ["Tentacle", 1, "Bilgewater"],
+      ["Shadow Clone", 0, undefined],
+      ["Ionian", 1, "Ionian"],
+    ] as const) {
+      const card = byName(all, name);
+      expect(card.token, name).toBe(true);
+      expect(card.imageUrl, name).toBeNull();
+      expect(card.might?.effective, name).toBe(might);
+      if (tag) expect(card.tags, name).toContain(tag);
+    }
+  });
+
+  it("keeps the print for a token that has one, and flags it as a token", () => {
+    const recruit = byName(cards().all, "Recruit");
+    expect(recruit.token).toBe(true);
+    expect(recruit.imageUrl).toBe(findCatalogCard("Recruit // Buff")!.imageUrl);
+  });
+
+  it("does not flag a deck card as a token", () => {
+    const { state, defs, viewer } = projectedPreview("full-board");
+    const view = buildTableView(state, defs, viewer);
+    expect(view.you.hand.every((card) => !card.token)).toBe(true);
+  });
+
+  it("gives Shadow Clone its rules text for the preview", () => {
+    expect(byName(cards().all, "Shadow Clone").rulesText.join(" ")).toContain("[Assault 4]");
+  });
+});

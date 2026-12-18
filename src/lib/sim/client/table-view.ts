@@ -27,7 +27,7 @@ import {
   type Seat,
   type TurnPhase,
 } from "@/lib/sim/engine";
-import { findCatalogCard, findTokenPrint } from "@/lib/sim/cards";
+import { findCatalogCard, findTokenPrint, tokenFallbackRules } from "@/lib/sim/cards";
 import { showdownSummary } from "./combat";
 
 export interface MightView {
@@ -67,6 +67,10 @@ export interface CardView {
    * would reveal it) and a card without art: the UI then draws the text tile.
    */
   readonly imageUrl: string | null;
+  /** A token (Recruit, Sand Soldier…): without art the table draws a placeholder (#754). */
+  readonly token?: boolean;
+  /** Tags of the card ("Shurima"), shown by the token placeholder. */
+  readonly tags?: readonly string[];
   /** Printed rules text of the card (catalog), for the large preview; empty when hidden. */
   readonly rulesText: readonly string[];
   /** Accessible name: "Annie - Fiery, unit, cost 5, 4 Might, ready". */
@@ -312,7 +316,8 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     attachedTo: base.attachedTo,
     attachments: base.attachments,
     imageUrl: printed?.imageUrl ?? null,
-    rulesText: printed?.rulesText ?? [],
+    rulesText: printed?.rulesText ?? (instance.token ? tokenFallbackRules(def.name) : []),
+    ...(instance.token ? { token: true, tags: def.tags } : {}),
     label: cardLabel(base),
   };
 }

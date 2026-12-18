@@ -53,12 +53,34 @@ const TYPE_NAMES: Readonly<Record<string, string>> = {
   legend: "Legend",
 };
 
+/** "Unit", or "Unit token" for a token (#754). */
+function typeLineOf(card: CardView): string | null {
+  const name = card.type === null ? null : (TYPE_NAMES[card.type] ?? null);
+  return name !== null && card.token === true ? `${name} token` : name;
+}
+
+/**
+ * A token with no print (Sand Soldier, Tentacle, Shadow Clone, Ionian; #754): its name, what it
+ * is and its tags in the frame the art would fill; the Might badge comes from the card itself.
+ */
+function TokenPlaceholder({ card }: { card: CardView }) {
+  return (
+    <span className={styles.tokenPlaceholder} data-testid="token-placeholder" aria-hidden="true">
+      <span className={styles.tokenName}>{card.name}</span>
+      <span className={styles.tokenType}>{typeLineOf(card)}</span>
+      {card.tags && card.tags.length > 0 ? (
+        <span className={styles.tokenTags}>{card.tags.join(" · ")}</span>
+      ) : null}
+    </span>
+  );
+}
+
 /** A hidden or Facedown card has no preview: it would give away what the viewer must not see. */
 export function previewOf(card: CardView): PreviewCard | null {
   if (card.hidden || card.facedown) return null;
   return {
     name: card.name,
-    typeLine: card.type === null ? null : (TYPE_NAMES[card.type] ?? null),
+    typeLine: typeLineOf(card),
     imageUrl: card.imageUrl,
     rulesText: card.rulesText,
     landscape: card.type === "battlefield",
@@ -148,9 +170,13 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
           frameClassName={styles.cardArt}
           // The printed art already carries the name: the text name is only the no-art fallback.
           fallback={
-            <span className={styles.cardName} aria-hidden="true">
-              {card.name}
-            </span>
+            card.token === true ? (
+              <TokenPlaceholder card={card} />
+            ) : (
+              <span className={styles.cardName} aria-hidden="true">
+                {card.name}
+              </span>
+            )
           }
         />
         <span className={styles.cardTop} aria-hidden="true">

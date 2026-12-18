@@ -177,3 +177,26 @@ export const TOKEN_DEFINITIONS: CardDefinitionMap = Object.freeze(
 export function withTokenDefinitions(defs: CardDefinitionMap): CardDefinitionMap {
   return { ...TOKEN_DEFINITIONS, ...defs };
 }
+
+/**
+ * Tokens the catalog has no print for (#754): the table draws a text placeholder for them.
+ * `tests/unit/cards/token-art.test.ts` keeps this list equal to the definitions without a
+ * print, so a token added to `characteristics` either gets art or is listed here.
+ */
+export const TOKENS_WITHOUT_PRINT: readonly string[] = [
+  "Sand Soldier",
+  "Tentacle",
+  "Shadow Clone",
+  "Ionian",
+];
+
+const FALLBACK_RULES: Readonly<Record<string, readonly string[]>> = {
+  "Shadow Clone": [
+    "When I attack, you may banish a unit from your trash. If you do, give me [Assault 4] this turn.",
+  ],
+};
+
+/** Rules text shown in the preview of a token with no print (empty when it has none). */
+export function tokenFallbackRules(name: string): readonly string[] {
+  return FALLBACK_RULES[name] ?? [];
+}
