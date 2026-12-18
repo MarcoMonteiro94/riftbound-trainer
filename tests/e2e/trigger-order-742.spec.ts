@@ -29,6 +29,7 @@ test.describe("Trigger order prompt (#742)", () => {
       await page.setViewportSize(viewport);
       await page.goto("/practice?scenario=trigger-order-742");
       const sheet = page.getByTestId("decision");
+      await expect(sheet).toBeVisible();
       await expect(sheet).toContainText("goes on the Chain first, so it resolves last");
       const effects = sheet.getByTestId("order-effect");
       await expect(effects).toHaveCount(2);
