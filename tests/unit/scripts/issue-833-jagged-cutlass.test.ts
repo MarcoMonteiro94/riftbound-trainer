@@ -92,13 +92,13 @@ describe("#833: Jagged Cutlass — I can't be moved by enemy spells and abilitie
       hasRestriction(game.state, game.defs, unit, "move", provider, {
         sourceType: "spell",
         sourceSeat: "p1",
-      }),
+      } as never),
     ).toBe(true);
     expect(
       hasRestriction(game.state, game.defs, unit, "move", provider, {
         sourceType: "ability",
         sourceSeat: "p1",
-      }),
+      } as never),
     ).toBe(true);
   });
 
@@ -164,7 +164,7 @@ describe("#833: Jagged Cutlass — I can't be moved by enemy spells and abilitie
       hasRestriction(game.state, game.defs, unit, "move", provider, {
         sourceType: "spell",
         sourceSeat: "p1",
-      }),
+      } as never),
     ).toBe(true);
     game.edit((draft) => {
       delete draft.cards[gear]!.attachedTo;
@@ -174,7 +174,7 @@ describe("#833: Jagged Cutlass — I can't be moved by enemy spells and abilitie
       hasRestriction(game.state, game.defs, unit, "move", provider, {
         sourceType: "spell",
         sourceSeat: "p1",
-      }),
+      } as never),
     ).toBe(false);
   });
 });
