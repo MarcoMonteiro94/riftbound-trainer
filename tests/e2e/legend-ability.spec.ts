@@ -50,7 +50,7 @@ test("Diana's Legend activates from its popover in a showdown and adds Showdowns
 }) => {
   await page.goto("/practice?scenario=diana-legend");
   const button = page.getByRole("button", {
-    name: "Activate: Add energy for showdowns (Exhaust) · Diana - Scorn of the Moon",
+    name: "Activate: Add 1 Energy. Spend this Energy only during showdowns. (Exhaust) · Diana - Scorn of the Moon",
   });
   await expect(button).toHaveCount(0);
   await openCard(page, "Diana").click();

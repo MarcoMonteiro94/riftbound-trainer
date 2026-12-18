@@ -380,7 +380,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   battlefieldsRevealed: "Battlefields revealed",
   coinToss: "Opponent won the coin toss",
   turnOrderChosen: "Opponent chose to go second",
-  decisionRequested: "You must make a decision",
+  decisionRequested: "You may use an optional effect",
   decided: "You decided",
   targeted: "You targeted a card and a card",
   countered: "Opponent's spell was countered",
@@ -402,7 +402,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   showdownStaged: "Showdown staged at a Battlefield",
   showdownStarted: "Showdown at a Battlefield: you have Focus",
   focusPassed: "You passed Focus to Opponent",
-  showdownEnded: "Opponent passed Focus: Showdown at a Battlefield ended",
+  showdownEnded: "Opponent passed Focus; Showdown at a Battlefield ended",
   combatStaged: "Combat staged at a Battlefield",
   combatStarted: "You attacked Opponent at a Battlefield",
   combatDamageAssigned: "You assigned damage: 2 to a unit and 1 to a unit",
@@ -415,7 +415,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   unitMoved: "A unit moved from your Base to a Battlefield",
   controllerChanged: "Opponent took control of a card from you",
   exhausted: "A card was exhausted",
-  readied: "A card was readied",
+  readied: "You readied a card",
   stunned: "A unit was stunned",
   becameEmpowered: "A card became Empowered",
   becameMighty: "A unit became Mighty",
@@ -780,10 +780,10 @@ describe("showdownEnded names who passed Focus last (#733)", () => {
     })[0]!.text;
 
   it("shows the opponent's closing pass before the end of the Showdown", () => {
-    expect(line(ended("p2"), "p1")).toBe("Opponent passed Focus: Showdown at a Battlefield ended");
+    expect(line(ended("p2"), "p1")).toBe("Opponent passed Focus; Showdown at a Battlefield ended");
   });
   it("shows the viewer's own closing pass", () => {
-    expect(line(ended("p1"), "p1")).toBe("You passed Focus: Showdown at a Battlefield ended");
+    expect(line(ended("p1"), "p1")).toBe("You passed Focus; Showdown at a Battlefield ended");
   });
   it("names the bot 'Bot' when the match is against it (#749)", () => {
     const entries = formatEvents([ended("p2")], {
@@ -792,7 +792,7 @@ describe("showdownEnded names who passed Focus last (#733)", () => {
       viewer: "p1",
       opponentName: "Bot",
     });
-    expect(entries[0]!.text).toBe("Bot passed Focus: Showdown at a Battlefield ended");
+    expect(entries[0]!.text).toBe("Bot passed Focus; Showdown at a Battlefield ended");
   });
   it("keeps the plain line when no one is named", () => {
     expect(line(ended(), "p1")).toBe("Showdown at a Battlefield ended");

@@ -54,7 +54,7 @@ it("keeps the board free of ability buttons: a pip on the card, the button in it
   openCard("Diana");
   const button = activateButton("Diana - Scorn of the Moon");
   expect(button?.getAttribute("aria-label")).toBe(
-    "Activate: Add energy for showdowns (Exhaust) · Diana - Scorn of the Moon",
+    "Activate: Add 1 Energy. Spend this Energy only during showdowns. (Exhaust) · Diana - Scorn of the Moon",
   );
   expect(button?.closest('[data-testid="play-action"]')).not.toBeNull();
   expect(button?.textContent).toBe("Activate");

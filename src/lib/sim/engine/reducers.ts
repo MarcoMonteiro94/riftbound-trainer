@@ -329,7 +329,15 @@ export const decide: Reducer<"decide"> = (draft, intent, { defs, rules, reject }
   const answered = current(draft.pendingDecision!) as PendingDecision;
   draft.pendingDecision = null;
   const events: GameEvent[] = [
-    { kind: "decided", id: answered.id, seat: answered.seat, decision: answered.kind },
+    {
+      kind: "decided",
+      id: answered.id,
+      seat: answered.seat,
+      decision: answered.kind,
+      ...(answered.kind === "yesNo" && typeof parsed.data === "boolean"
+        ? { answer: parsed.data }
+        : {}),
+    },
   ];
   // Without Priority (430.3: Add Reactions while a cost is paid), before it is paid.
   events.push(...activatePayWith(draft, intent.seat, payWith, timing, { defs, rules, reject }));
