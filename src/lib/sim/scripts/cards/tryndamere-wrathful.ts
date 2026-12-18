@@ -32,4 +32,5 @@ export const TRYNDAMERE_WRATHFUL: CardScript = {
       },
     },
   ],
+  keywords: [{ id: "ganking" }],
 };
