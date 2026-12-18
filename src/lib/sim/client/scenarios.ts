@@ -4,7 +4,12 @@
  * The prefix is the controller's baseline: undo stops there.
  */
 
-import { findCatalogCard, starterMatchSetup, toCardDefinition } from "@/lib/sim/cards";
+import {
+  findCatalogCard,
+  starterMatchSetup,
+  toCardDefinition,
+  withTokenDefinitions,
+} from "@/lib/sim/cards";
 import type {
   CardDefinition,
   CardDefinitionMap,
@@ -204,6 +209,12 @@ const EQUIPMENT_DEFS: CardDefinitionMap = {
   "a-gear": GUARDIAN_ANGEL_DEF,
   "a-spell": PROTECTORS_SHIELD_DEF,
   "a-rune-fury": ORDER_RUNE_DEF,
+};
+
+/** Azir - Emperor of the Sands as p1's legend (#753): his Sand Soldiers have [Weaponmaster]. */
+const AZIR_LEGEND_DEF = {
+  ...toCardDefinition(findCatalogCard("Azir - Emperor of the Sands")!),
+  id: "a-legend",
 };
 
 /** p1's turn 5 with two ready units, Guardian Angel and Protector's Shield in hand and ready runes. */
@@ -538,6 +549,7 @@ export const SCENARIO_IDS = [
   "two-units",
   "quick-draw",
   "equipment",
+  "azir-weaponmaster",
   "occupied-battlefield",
   "assign-damage",
   "assign-damage-crowd",
@@ -804,6 +816,18 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: EQUIPMENT_DEFS,
     viewer: "p1",
     intents: EQUIPMENT_INTENTS,
+  },
+  "azir-weaponmaster": {
+    description:
+      "p1's legend is Azir - Emperor of the Sands; Guardian Angel is in hand: play it, then Azir's Sand Soldier may take it with Weaponmaster (turn 5, #753).",
+    config: duelConfig(SEED),
+    defs: withTokenDefinitions({ ...EQUIPMENT_DEFS, "a-legend": AZIR_LEGEND_DEF }),
+    viewer: "p1",
+    // One Calm Power already in the pool: it pays Guardian Angel's Equip through Weaponmaster.
+    intents: [
+      ...EQUIPMENT_INTENTS,
+      { type: "activateRune", seat: "p1", runeId: "c78", ability: "recycle" },
+    ],
   },
   "two-units": {
     description: "p1 has two ready units in the Base and both battlefields are empty (turn 5).",
