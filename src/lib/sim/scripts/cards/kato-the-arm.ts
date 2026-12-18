@@ -37,5 +37,5 @@ export const KATO_THE_ARM: CardScript = {
       },
     },
   ],
-  keywords: [{ id: "deflect" }, { id: "weaponmaster" }],
+  keywords: [{ id: "deflect" }],
 };

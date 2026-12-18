@@ -35,3 +35,4 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Start a match](./start-match.md) covers opening a seeded practice match with a deck and keeping the hand.
 - [Gear adds Might](./gear-might.md) covers playing Gear from the hand, equipping it and reading the unit's Might.
 - [Hidden](./hidden.md) covers hiding a Hidden card at a controlled battlefield and playing it from Facedown on a later turn.
+- [Kato the Arm](./kato-the-arm.md) covers Kato playing without a Weaponmaster prompt and granting only Deflect and +Might on a move.
