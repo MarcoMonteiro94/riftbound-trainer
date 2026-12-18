@@ -42,9 +42,8 @@ describe("scripts/play CLI", () => {
   });
 });
 
-describe("scripts/play/decks/azir.json", () => {
-  it("is a legal deck", () => {
-    const deck = loadDeck("azir");
-    expect(validateDeck(deck as DeckList)).toEqual([]);
+describe("scripts/play/decks", () => {
+  it.each(["azir", "akali", "annie"])("%s is a legal deck", (name) => {
+    expect(validateDeck(loadDeck(name) as DeckList)).toEqual([]);
   });
 });

@@ -1,0 +1,77 @@
+{
+  "legend": "Akali - Rogue Assassin",
+  "champion": "Akali - Deadly Weapon",
+  "mainDeck": [
+    {
+      "name": "Falling Star",
+      "count": 3
+    },
+    {
+      "name": "Guardian Angel",
+      "count": 3
+    },
+    {
+      "name": "Gem Jammer",
+      "count": 3
+    },
+    {
+      "name": "Legion Rearguard",
+      "count": 3
+    },
+    {
+      "name": "Chemtech Enforcer",
+      "count": 3
+    },
+    {
+      "name": "Clockwork Keeper",
+      "count": 3
+    },
+    {
+      "name": "Entrenched Boar",
+      "count": 3
+    },
+    {
+      "name": "Lonely Poro",
+      "count": 3
+    },
+    {
+      "name": "Forsaken Baccai",
+      "count": 3
+    },
+    {
+      "name": "Block",
+      "count": 3
+    },
+    {
+      "name": "Incinerate",
+      "count": 3
+    },
+    {
+      "name": "Hextech Ray",
+      "count": 3
+    },
+    {
+      "name": "Doran's Shield",
+      "count": 3
+    },
+    {
+      "name": "Blast Corps Cadet",
+      "count": 3
+    }
+  ],
+  "runes": [
+    {
+      "name": "Fury Rune",
+      "count": 6
+    },
+    {
+      "name": "Calm Rune",
+      "count": 6
+    }
+  ],
+  "battlefields": [
+    "Abandoned Hall",
+    "Altar to Unity",
+    "Aspirant's Climb"
+  ]
+}
