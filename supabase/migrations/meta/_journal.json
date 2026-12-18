@@ -15,6 +15,13 @@
       "when": 1797177699474,
       "tag": "0001_woozy_longshot",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797630155442,
+      "tag": "0002_normal_rocket_racer",
+      "breakpoints": true
     }
   ]
 }

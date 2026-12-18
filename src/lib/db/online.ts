@@ -1,0 +1,279 @@
+/**
+ * Repositório online (F7 I3, seção 5.3): salas (`online_rooms`) e partidas
+ * (`online_matches`) em Drizzle, recebendo o `db` como argumento (não importa
+ * `./index` nem `server-only`, então roda em `pnpm test:db`).
+ *
+ * `appendIntent` é um único UPDATE atômico com `WHERE seq = expectedSeq` e
+ * `intents || jsonb_build_array(...)`: duas chamadas concorrentes no mesmo seq
+ * nunca duplicam o log. Timestamps são milissegundos no domínio e
+ * `timestamptz` no banco. `findRoomByCode`/`deleteExpiredRooms` aplicam o TTL
+ * da sala (partidas vão em cascade).
+ */
+import { randomUUID } from "node:crypto";
+import { and, eq, lte, sql } from "drizzle-orm";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { Intent } from "@/lib/sim/engine";
+import {
+  DEFAULT_ROOM_TTL_MS,
+  type MatchProgress,
+  type MatchRecord,
+  type NewMatchRecord,
+  type NewRoomRecord,
+  type RoomRecord,
+} from "@/lib/sim/online/store";
+import { onlineMatches, onlineRooms } from "./schema";
+
+/** `PostgresJsDatabase` com ou sem o schema tipado (o teste usa sem). */
+export type OnlineDb = PostgresJsDatabase<Record<string, unknown>>;
+
+export interface CreateRoomOptions {
+  readonly id?: string;
+  readonly now?: number;
+  readonly roomTtlMs?: number;
+}
+
+export interface CreateMatchOptions {
+  readonly now?: number;
+}
+
+type RoomRow = typeof onlineRooms.$inferSelect;
+type MatchRow = typeof onlineMatches.$inferSelect;
+
+function roomFromRow(row: RoomRow): RoomRecord {
+  return {
+    id: row.id,
+    code: row.code,
+    hostSeat: row.hostSeat === "p2" ? "p2" : "p1",
+    seats: row.seats,
+    currentMatchId: row.currentMatchId,
+    rematchVotes: row.rematchVotes,
+    createdAt: row.createdAt.getTime(),
+    updatedAt: row.updatedAt.getTime(),
+    expiresAt: row.expiresAt.getTime(),
+  };
+}
+
+function matchFromRow(row: MatchRow): MatchRecord {
+  return {
+    id: row.id,
+    roomId: row.roomId,
+    rematchOf: row.rematchOf,
+    config: row.config,
+    deckLists: row.deckLists,
+    defsHash: row.defsHash,
+    intents: row.intents,
+    seq: row.seq,
+    status: row.status === "finished" ? "finished" : "playing",
+    result: row.result,
+    finalHash: row.finalHash,
+    createdAt: row.createdAt.getTime(),
+    updatedAt: row.updatedAt.getTime(),
+  };
+}
+
+function uniqueViolation(error: unknown, depth = 0): { readonly constraint: string } | null {
+  if (depth > 4 || typeof error !== "object" || error === null) return null;
+  const record = error as {
+    readonly code?: unknown;
+    readonly constraint_name?: unknown;
+    readonly constraint?: unknown;
+    readonly cause?: unknown;
+  };
+  if (record.code === "23505") {
+    const constraint =
+      typeof record.constraint_name === "string"
+        ? record.constraint_name
+        : typeof record.constraint === "string"
+          ? record.constraint
+          : "";
+    return { constraint };
+  }
+  return uniqueViolation(record.cause, depth + 1);
+}
+
+/** Inserts a new room with a unique code and TTL; a code clash throws "... already exists". */
+export async function createRoom(
+  db: OnlineDb,
+  room: NewRoomRecord,
+  options: CreateRoomOptions = {},
+): Promise<RoomRecord> {
+  const now = options.now ?? Date.now();
+  const id = options.id ?? randomUUID();
+  const expiresAt = now + (options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS);
+  try {
+    const [row] = await db
+      .insert(onlineRooms)
+      .values({
+        id,
+        code: room.code,
+        hostSeat: room.hostSeat,
+        seats: room.seats,
+        currentMatchId: null,
+        rematchVotes: [],
+        createdAt: new Date(now),
+        updatedAt: new Date(now),
+        expiresAt: new Date(expiresAt),
+      })
+      .returning();
+    return roomFromRow(row!);
+  } catch (error) {
+    const conflict = uniqueViolation(error);
+    if (conflict !== null) {
+      if (conflict.constraint === "" || conflict.constraint.includes("code")) {
+        throw new Error(`Room code ${room.code} already exists`);
+      }
+      throw new Error(`Room ${id} already exists`);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Finds a room by its public code. A room past `expiresAt` is deleted (its
+ * matches go in cascade) and reported as `null`.
+ */
+export async function findRoomByCode(
+  db: OnlineDb,
+  code: string,
+  now = Date.now(),
+): Promise<RoomRecord | null> {
+  const [row] = await db.select().from(onlineRooms).where(eq(onlineRooms.code, code));
+  if (row === undefined) return null;
+  if (row.expiresAt.getTime() <= now) {
+    await db.delete(onlineRooms).where(eq(onlineRooms.id, row.id));
+    return null;
+  }
+  return roomFromRow(row);
+}
+
+/** Updates a room by id; `null` when the id does not exist. */
+export async function updateRoom(db: OnlineDb, room: RoomRecord): Promise<RoomRecord | null> {
+  try {
+    const [row] = await db
+      .update(onlineRooms)
+      .set({
+        code: room.code,
+        hostSeat: room.hostSeat,
+        seats: room.seats,
+        currentMatchId: room.currentMatchId,
+        rematchVotes: [...room.rematchVotes],
+        updatedAt: new Date(room.updatedAt),
+        expiresAt: new Date(room.expiresAt),
+      })
+      .where(eq(onlineRooms.id, room.id))
+      .returning();
+    return row === undefined ? null : roomFromRow(row);
+  } catch (error) {
+    const conflict = uniqueViolation(error);
+    if (conflict !== null) throw new Error(`Room code ${room.code} already exists`);
+    throw error;
+  }
+}
+
+/** Inserts a match playing at seq 0 with an empty canonical log. */
+export async function createMatch(
+  db: OnlineDb,
+  match: NewMatchRecord,
+  options: CreateMatchOptions = {},
+): Promise<MatchRecord> {
+  const now = options.now ?? Date.now();
+  try {
+    const [row] = await db
+      .insert(onlineMatches)
+      .values({
+        id: match.id,
+        roomId: match.roomId,
+        rematchOf: match.rematchOf,
+        config: match.config,
+        deckLists: match.deckLists,
+        defsHash: match.defsHash,
+        intents: [],
+        seq: 0,
+        status: "playing",
+        result: null,
+        finalHash: null,
+        createdAt: new Date(match.createdAt),
+        updatedAt: new Date(now),
+      })
+      .returning();
+    return matchFromRow(row!);
+  } catch (error) {
+    const conflict = uniqueViolation(error);
+    if (conflict !== null) throw new Error(`Match ${match.id} already exists`);
+    throw error;
+  }
+}
+
+/** Reads a match and its canonical log, or `null` when the id does not exist. */
+export async function getMatch(db: OnlineDb, id: string): Promise<MatchRecord | null> {
+  const [row] = await db.select().from(onlineMatches).where(eq(onlineMatches.id, id));
+  return row === undefined ? null : matchFromRow(row);
+}
+
+/**
+ * Appends one intent and advances seq/status/result/finalHash atomically.
+ * The single UPDATE checks `seq = expectedSeq`, so a stale or concurrent
+ * writer affects 0 rows and returns `false` without touching the log.
+ */
+export async function appendIntent(
+  db: OnlineDb,
+  matchId: string,
+  expectedSeq: number,
+  intent: Intent,
+  progress: MatchProgress & { readonly seq: number },
+  now = Date.now(),
+): Promise<boolean> {
+  const updated = await db
+    .update(onlineMatches)
+    .set({
+      intents: sql`${onlineMatches.intents} || jsonb_build_array(${JSON.stringify(intent)}::jsonb)`,
+      seq: progress.seq,
+      status: progress.status,
+      result: progress.result,
+      finalHash: progress.finalHash,
+      updatedAt: new Date(now),
+    })
+    .where(and(eq(onlineMatches.id, matchId), eq(onlineMatches.seq, expectedSeq)))
+    .returning({ id: onlineMatches.id });
+  return updated.length > 0;
+}
+
+/** Sets only the final state hash (and updated_at); `false` when the match is missing. */
+export async function setFinalHash(
+  db: OnlineDb,
+  matchId: string,
+  finalHash: string,
+  now = Date.now(),
+): Promise<boolean> {
+  const updated = await db
+    .update(onlineMatches)
+    .set({ finalHash, updatedAt: new Date(now) })
+    .where(eq(onlineMatches.id, matchId))
+    .returning({ id: onlineMatches.id });
+  return updated.length > 0;
+}
+
+/** Updates only status (and result) of a match; `false` when the match is missing. */
+export async function updateMatchStatus(
+  db: OnlineDb,
+  matchId: string,
+  status: MatchRecord["status"],
+  result: MatchRecord["result"],
+  now = Date.now(),
+): Promise<boolean> {
+  const updated = await db
+    .update(onlineMatches)
+    .set({ status, result, updatedAt: new Date(now) })
+    .where(eq(onlineMatches.id, matchId))
+    .returning({ id: onlineMatches.id });
+  return updated.length > 0;
+}
+
+/** Deletes rooms past `expiresAt` (matches in cascade) and returns how many went. */
+export async function deleteExpiredRooms(db: OnlineDb, now = Date.now()): Promise<number> {
+  const deleted = await db
+    .delete(onlineRooms)
+    .where(lte(onlineRooms.expiresAt, new Date(now)))
+    .returning({ id: onlineRooms.id });
+  return deleted.length;
+}

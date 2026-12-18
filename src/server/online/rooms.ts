@@ -13,6 +13,7 @@
  */
 
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { deckListToConfig, getCardCatalog, type DeckList } from "@/lib/sim/cards";
 import {
   hashValue,
   type CardDefinitionMap,
@@ -23,8 +24,10 @@ import {
   DeckChoiceError,
   MatchSession,
   PROTOCOL_VERSION,
+  ReplayDriftError,
   defaultClocks,
   idleRematch,
+  publicDeckSummary,
   resolveDeckChoice,
   type ClientMessage,
   type DeckChoice,
@@ -63,6 +66,8 @@ export interface RoomManagerOptions {
   readonly newCode?: () => string;
   readonly newMatchId?: () => string;
   readonly onError?: (error: unknown) => void;
+  /** Periodic expired-room sweep in ms (default 60 s; 0 disables the timer). */
+  readonly sweepIntervalMs?: number;
 }
 
 interface SeatRuntime {
@@ -106,6 +111,33 @@ function defaultNewCode(): string {
   return code;
 }
 
+/** Rebuilds match definitions from persisted deck lists (rehydration after a restart). */
+export function reconstructDefs(lists: Readonly<Record<Seat, DeckList>>): CardDefinitionMap {
+  const catalog = getCardCatalog();
+  const p1 = deckListToConfig(lists.p1, catalog);
+  const p2 = deckListToConfig(lists.p2, catalog);
+  return { ...p1.defs, ...p2.defs };
+}
+
+function resolvedFromMatch(
+  seat: Seat,
+  list: DeckList,
+  config: ResolvedDeck["config"],
+  catalog: ReturnType<typeof getCardCatalog>,
+): ResolvedDeck {
+  const converted = deckListToConfig(list, catalog);
+  const name = seat === "p1" ? "Player 1 deck" : "Player 2 deck";
+  return {
+    choice: { kind: "list", list },
+    name,
+    list,
+    config,
+    defs: converted.defs,
+    unscriptedCount: converted.unscriptedCount,
+    summary: publicDeckSummary(list, name),
+  };
+}
+
 function sameTokenHash(token: string, storedHash: string): boolean {
   const left = Buffer.from(hashToken(token), "hex");
   const right = Buffer.from(storedHash, "hex");
@@ -127,6 +159,7 @@ export class RoomManager {
   private readonly roomsByCode = new Map<string, ActiveRoom>();
   private readonly clients = new Map<RoomConnection, ClientBinding>();
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly sweepIntervalMs: number;
 
   constructor(options: RoomManagerOptions = {}) {
     this.store = options.store ?? new MemoryOnlineStore();
@@ -135,6 +168,34 @@ export class RoomManager {
     this.newCode = options.newCode ?? defaultNewCode;
     this.newMatchId = options.newMatchId ?? (() => randomUUID());
     this.onError = options.onError ?? ((error) => console.error("Online room error:", error));
+    this.sweepIntervalMs = options.sweepIntervalMs ?? 60_000;
+    if (this.store.sweep !== undefined && this.sweepIntervalMs > 0) {
+      const timer = setInterval(() => {
+        void this.sweepExpired();
+      }, this.sweepIntervalMs);
+      timer.unref?.();
+    }
+  }
+
+  /** Deletes expired rooms/matches from the store and drops them from memory. */
+  async sweepExpired(): Promise<void> {
+    if (this.store.sweep === undefined) return;
+    try {
+      const now = this.now();
+      await this.store.sweep(now);
+      for (const [code, room] of [...this.roomsByCode.entries()]) {
+        if (room.record.expiresAt > now) continue;
+        this.roomsByCode.delete(code);
+        for (const seat of SEATS) {
+          const connection = room.conns[seat];
+          if (connection === undefined) continue;
+          this.clients.delete(connection);
+          delete room.conns[seat];
+        }
+      }
+    } catch (error) {
+      this.onError(error);
+    }
   }
 
   /** Serializes every room operation so validate+apply is atomic per process. */
@@ -441,10 +502,15 @@ export class RoomManager {
         });
       } catch (error) {
         if (messageOf(error).includes("already exists")) continue;
-        throw error;
+        this.onError(error);
+        this.sendError(connection, "storage_error", "The room could not be saved");
+        return;
       }
     }
-    if (record === null) throw new Error("Could not allocate a unique room code");
+    if (record === null) {
+      this.sendError(connection, "storage_error", "Could not allocate a unique room code");
+      return;
+    }
 
     const room: ActiveRoom = {
       record,
@@ -486,7 +552,18 @@ export class RoomManager {
       this.sendError(connection, "invalid_message", "A room code is required");
       return;
     }
-    const room = await this.findRoom(code);
+    let room: ActiveRoom | null;
+    try {
+      room = await this.findRoom(code);
+    } catch (error) {
+      if (error instanceof ReplayDriftError) {
+        this.sendError(connection, "replay_drift", error.message);
+        return;
+      }
+      this.onError(error);
+      this.sendError(connection, "storage_error", "The room could not be loaded");
+      return;
+    }
     if (room === null) {
       this.sendError(connection, "room_not_found", `Room ${code} was not found`);
       return;
@@ -519,19 +596,22 @@ export class RoomManager {
     const token = this.newToken();
     const tokenHash = hashToken(token);
     const name = message.name ?? "Player 2";
-    const seats = {
-      ...room.seats,
-      p2: { name, tokenHash },
-    };
-    room.seats = seats;
-    room.record = {
+    const nextRecord: RoomRecord = {
       ...room.record,
       seats: {
         ...room.record.seats,
         p2: { name, tokenHash },
       },
     };
-    await this.store.updateRoom(room.record);
+    try {
+      await this.store.updateRoom(nextRecord);
+    } catch (error) {
+      this.onError(error);
+      this.sendError(connection, "storage_error", "The room could not be updated");
+      return;
+    }
+    room.seats = { ...room.seats, p2: { name, tokenHash } };
+    room.record = nextRecord;
 
     const previousRoom = this.detachClient(connection);
     if (previousRoom !== null) {
@@ -599,9 +679,41 @@ export class RoomManager {
 
   private async findRoom(code: string): Promise<ActiveRoom | null> {
     const active = this.roomsByCode.get(code);
-    if (active !== undefined) return active;
+    if (active !== undefined) {
+      if (active.record.expiresAt > this.now()) return active;
+      this.roomsByCode.delete(code);
+      for (const seat of SEATS) {
+        const connection = active.conns[seat];
+        if (connection === undefined) continue;
+        this.clients.delete(connection);
+        delete active.conns[seat];
+      }
+    }
     const record = await this.store.findRoomByCode(code);
     if (record === null) return null;
+
+    let session: MatchSession | null = null;
+    let status: RoomStatus = record.currentMatchId === null ? "lobby" : "playing";
+    let seed: number | undefined;
+    const resolvedDecks: Partial<Record<Seat, ResolvedDeck>> = {};
+    if (record.currentMatchId !== null) {
+      const match = await this.store.getMatch(record.currentMatchId);
+      if (match === null) {
+        throw new Error(`Stored match ${record.currentMatchId} was not found`);
+      }
+      const defs = reconstructDefs(match.deckLists);
+      session = MatchSession.fromPersisted(match, defs);
+      seed = match.config.seed;
+      status = match.status === "finished" ? "finished" : "playing";
+      const catalog = getCardCatalog();
+      for (const seat of SEATS) {
+        const list = match.deckLists[seat];
+        const config = match.config.players[seat];
+        if (list === undefined || config === undefined) continue;
+        resolvedDecks[seat] = resolvedFromMatch(seat, list, config, catalog);
+      }
+    }
+
     const room: ActiveRoom = {
       record,
       seats: {
@@ -610,10 +722,10 @@ export class RoomManager {
       },
       conns: {},
       ready: {},
-      resolvedDecks: {},
-      seed: undefined,
-      status: record.currentMatchId === null ? "lobby" : "playing",
-      session: null,
+      resolvedDecks,
+      seed,
+      status,
+      session,
       sentDefs: {},
       rematch: idleRematch(),
     };
@@ -663,7 +775,14 @@ export class RoomManager {
         room.ready.p1 &&
         room.ready.p2
       ) {
-        await this.startMatch(room);
+        try {
+          await this.startMatch(room);
+        } catch (error) {
+          room.ready[seat] = false;
+          this.onError(error);
+          this.sendError(connection, "storage_error", "The match could not be started");
+          return;
+        }
         return;
       }
     } else {
@@ -685,6 +804,12 @@ export class RoomManager {
     };
     const defs: CardDefinitionMap = { ...p1.defs, ...p2.defs };
     const matchId = this.newMatchId();
+    const session = MatchSession.fromConfig(
+      config,
+      defs,
+      { p1: p1.list, p2: p2.list },
+      { matchId },
+    );
     await this.store.createMatch({
       id: matchId,
       roomId: room.record.id,
@@ -694,19 +819,14 @@ export class RoomManager {
       defsHash: hashValue(defs),
       createdAt: this.now(),
     });
-    const session = MatchSession.fromConfig(
-      config,
-      defs,
-      { p1: p1.list, p2: p2.list },
-      { matchId },
-    );
+    const nextRecord: RoomRecord = { ...room.record, currentMatchId: matchId };
+    await this.store.updateRoom(nextRecord);
     room.session = session;
     room.seed = seed;
     room.status = "playing";
     room.sentDefs = {};
     room.rematch = idleRematch();
-    room.record = { ...room.record, currentMatchId: matchId };
-    await this.store.updateRoom(room.record);
+    room.record = nextRecord;
 
     this.broadcastRoom(room);
     for (const seat of SEATS) {
@@ -738,6 +858,7 @@ export class RoomManager {
       return;
     }
 
+    const beforeSeq = session.state.seq;
     const result = session.apply(seat, {
       intentId: message.intentId,
       expectedSeq: message.expectedSeq,
@@ -760,18 +881,31 @@ export class RoomManager {
     const intents = session.reconstructIntents();
     const applied = intents[intents.length - 1];
     if (applied === undefined) throw new Error("Applied intent was not recorded");
-    const stored = await this.store.appendIntent(
-      session.matchId,
-      message.expectedSeq,
-      applied,
-      progress,
-    );
+    let stored: boolean;
+    try {
+      stored = await this.store.appendIntent(
+        session.matchId,
+        message.expectedSeq,
+        applied,
+        progress,
+      );
+    } catch (error) {
+      this.onError(error);
+      stored = false;
+    }
     if (!stored) {
+      // Write-through: roll the in-memory session back to the state before this intent.
+      if (room.session === session) {
+        room.session = MatchSession.fromConfig(session.config, session.defs, undefined, {
+          initialIntents: intents.slice(0, -1),
+          matchId: session.matchId,
+        });
+      }
       this.sendRejected(
         connection,
         "storage_error",
         "The match could not be saved",
-        state.seq,
+        beforeSeq,
         message.intentId,
       );
       return;

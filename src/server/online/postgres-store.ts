@@ -1,0 +1,224 @@
+/**
+ * `OnlineStore` persistido em Postgres (F7 I3, seção 5.3) e seleção do store
+ * por ambiente (`DATABASE_URL` / `ONLINE_STORE`). O repositório em
+ * `src/lib/db/online.ts` faz o SQL; aqui ficam relógio/id/TTL injetáveis,
+ * mapeamento de erros e `close` idempotente.
+ */
+
+import { randomUUID } from "node:crypto";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import {
+  appendIntent,
+  createMatch,
+  createRoom,
+  deleteExpiredRooms,
+  findRoomByCode,
+  getMatch,
+  setFinalHash,
+  updateMatchStatus,
+  updateRoom,
+  type OnlineDb,
+} from "@/lib/db/online";
+import type { Intent } from "@/lib/sim/engine";
+import {
+  DEFAULT_ROOM_TTL_MS,
+  MemoryOnlineStore,
+  type MatchProgress,
+  type MatchRecord,
+  type NewMatchRecord,
+  type NewRoomRecord,
+  type OnlineStore,
+  type RoomRecord,
+} from "@/lib/sim/online";
+
+/** Storage failure with a stable operation name and no driver detail in the message. */
+export class OnlineStoreError extends Error {
+  readonly operation: string;
+
+  constructor(operation: string, message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = "OnlineStoreError";
+    this.operation = operation;
+  }
+}
+
+export interface PostgresOnlineStoreOptions {
+  readonly db: OnlineDb;
+  /** Closes the underlying client on `close()` (idempotent). */
+  readonly close?: () => Promise<void>;
+  readonly now?: () => number;
+  readonly newId?: () => string;
+  readonly roomTtlMs?: number;
+}
+
+export class PostgresOnlineStore implements OnlineStore {
+  private readonly db: OnlineDb;
+  private readonly closeClient: (() => Promise<void>) | undefined;
+  private readonly now: () => number;
+  private readonly newId: () => string;
+  private readonly roomTtlMs: number;
+  private closed = false;
+
+  constructor(options: PostgresOnlineStoreOptions) {
+    this.db = options.db;
+    this.closeClient = options.close;
+    this.now = options.now ?? (() => Date.now());
+    this.newId = options.newId ?? (() => randomUUID());
+    this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
+  }
+
+  private async run<T>(operation: string, task: () => Promise<T>): Promise<T> {
+    try {
+      return await task();
+    } catch (error) {
+      if (error instanceof OnlineStoreError) throw error;
+      // Repository-level contract errors are already safe and meaningful.
+      if (error instanceof Error && /already exists|not found/.test(error.message)) {
+        throw error;
+      }
+      throw new OnlineStoreError(operation, `Online store ${operation} failed`, error);
+    }
+  }
+
+  createRoom(room: NewRoomRecord): Promise<RoomRecord> {
+    return this.run("createRoom", () =>
+      createRoom(this.db, room, {
+        id: this.newId(),
+        now: this.now(),
+        roomTtlMs: this.roomTtlMs,
+      }),
+    );
+  }
+
+  findRoomByCode(code: string): Promise<RoomRecord | null> {
+    return this.run("findRoomByCode", () => findRoomByCode(this.db, code, this.now()));
+  }
+
+  async updateRoom(room: RoomRecord): Promise<void> {
+    await this.run("updateRoom", async () => {
+      const updated = await updateRoom(this.db, { ...room, updatedAt: this.now() });
+      if (updated === null) throw new Error(`Room ${room.id} not found`);
+      return updated;
+    });
+  }
+
+  createMatch(match: NewMatchRecord): Promise<MatchRecord> {
+    return this.run("createMatch", () => createMatch(this.db, match, { now: this.now() }));
+  }
+
+  getMatch(id: string): Promise<MatchRecord | null> {
+    return this.run("getMatch", () => getMatch(this.db, id));
+  }
+
+  appendIntent(
+    matchId: string,
+    expectedSeq: number,
+    intent: Intent,
+    progress: MatchProgress & { readonly seq: number },
+  ): Promise<boolean> {
+    return this.run("appendIntent", () =>
+      appendIntent(this.db, matchId, expectedSeq, intent, progress, this.now()),
+    );
+  }
+
+  setFinalHash(matchId: string, finalHash: string): Promise<boolean> {
+    return this.run("setFinalHash", () => setFinalHash(this.db, matchId, finalHash, this.now()));
+  }
+
+  updateMatchStatus(
+    matchId: string,
+    status: MatchRecord["status"],
+    result: MatchRecord["result"],
+  ): Promise<boolean> {
+    return this.run("updateMatchStatus", () =>
+      updateMatchStatus(this.db, matchId, status, result, this.now()),
+    );
+  }
+
+  sweep(now = this.now()): Promise<number> {
+    return this.run("sweep", () => deleteExpiredRooms(this.db, now));
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.closeClient === undefined) return;
+    try {
+      await this.closeClient();
+    } catch (error) {
+      throw new OnlineStoreError("close", "Online store close failed", error);
+    }
+  }
+}
+
+/** Creates a Postgres-backed store and Drizzle client from a connection URL. */
+export function createPostgresOnlineStore(
+  url: string,
+  options: Omit<PostgresOnlineStoreOptions, "db" | "close"> = {},
+): PostgresOnlineStore {
+  const sql = postgres(url, { prepare: false });
+  const db: PostgresJsDatabase<Record<string, unknown>> = drizzle(sql);
+  return new PostgresOnlineStore({
+    ...options,
+    db,
+    close: async () => {
+      await sql.end();
+    },
+  });
+}
+
+export type OnlineStoreKind = "postgres" | "memory";
+
+export interface OnlineStoreSelection {
+  readonly kind: OnlineStoreKind;
+  readonly store: OnlineStore;
+  readonly reason: string;
+}
+
+export interface SelectOnlineStoreOptions {
+  readonly createPostgres?: (url: string) => OnlineStore;
+  readonly createMemory?: () => OnlineStore;
+}
+
+/**
+ * Picks the store from the environment: Postgres when `DATABASE_URL` exists
+ * and `ONLINE_STORE !== "memory"`; otherwise the in-memory fallback with an
+ * explicit reason that `main.ts` logs.
+ */
+export function selectOnlineStore(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  options: SelectOnlineStoreOptions = {},
+): OnlineStoreSelection {
+  const createMemory = options.createMemory ?? (() => new MemoryOnlineStore());
+  const createPostgres =
+    options.createPostgres ?? ((url: string) => createPostgresOnlineStore(url));
+  const raw = env.ONLINE_STORE?.trim().toLowerCase();
+  const url = env.DATABASE_URL?.trim();
+
+  if (raw === "memory") {
+    return { kind: "memory", store: createMemory(), reason: "ONLINE_STORE=memory" };
+  }
+  if (raw !== undefined && raw !== "" && raw !== "postgres") {
+    return {
+      kind: "memory",
+      store: createMemory(),
+      reason: `ONLINE_STORE=${raw} is not supported; using the in-memory store`,
+    };
+  }
+  if (url === undefined || url === "") {
+    return {
+      kind: "memory",
+      store: createMemory(),
+      reason:
+        raw === "postgres"
+          ? "ONLINE_STORE=postgres but DATABASE_URL is not set; using the in-memory store"
+          : "DATABASE_URL is not set; using the in-memory store",
+    };
+  }
+  return {
+    kind: "postgres",
+    store: createPostgres(url),
+    reason: raw === "postgres" ? "ONLINE_STORE=postgres" : "DATABASE_URL is set",
+  };
+}

@@ -460,16 +460,19 @@ test("transport: handshake, seats, wire redaction, race/duplicate and reconnect"
         intent: pickB,
       }),
     ]);
-    await pageA.waitForFunction(
-      () =>
-        window.__onlineTransport?.messages.some(
-          (message) =>
-            message.type === "rejected" &&
-            (message.intentId === "race-p1" || message.intentId === "race-p2"),
-        ) ?? false,
-      null,
-      { timeout: 8_000 },
-    );
+    await expect
+      .poll(
+        async () => {
+          const [fromA, fromB] = await Promise.all([getMessages(pageA), getMessages(pageB)]);
+          return [...fromA, ...fromB].filter(
+            (message) =>
+              message.type === "rejected" &&
+              (message.intentId === "race-p1" || message.intentId === "race-p2"),
+          ).length;
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(1);
     await Promise.all([waitForSeq(pageA, 1), waitForSeq(pageB, 1)]);
 
     const raceRejections = [...(await getMessages(pageA)), ...(await getMessages(pageB))].filter(

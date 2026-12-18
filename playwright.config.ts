@@ -32,7 +32,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // Real play is deterministic (seed + fixed deck): a retry would only hide a flaky proof.
   retries: process.env.CI && !realPlay && !property ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI || online ? 1 : undefined,
   reporter: process.env.CI
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
