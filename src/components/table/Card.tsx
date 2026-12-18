@@ -10,7 +10,7 @@ import { MoveContext, UnitCard } from "./move-interaction";
 import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import { useTargeting } from "./targeting";
-import { unitStackKey, unitStacks } from "./unit-stack";
+import { UNIT_STACK_MIN_ROW, groupByKey, unitStackKey, unitStacks } from "./unit-stack";
 import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -277,7 +277,7 @@ function isBoardButton(
  * `playable` makes each card a play button (the viewer's hand and Champion Zone).
  */
 export function CardList({
-  cards,
+  cards: given,
   size,
   strip = false,
   fan = false,
@@ -295,21 +295,24 @@ export function CardList({
   /**
    * #683: identical units pile under a "×N" counter in a crowded row (a battlefield). Off
    * while any card of the row is something to tap: each one keeps its own target.
+   * "group" (#755, the Base) also brings identical cards that sit apart next to each other.
    */
-  readonly stack?: boolean;
+  readonly stack?: boolean | "group";
 }) {
   const play = useContext(PlayContext);
   const move = useContext(MoveContext);
   const ability = useContext(AbilityContext);
   const pick = usePick();
   const targeting = useTargeting();
-  const tappable = cards.some(
+  const tappable = given.some(
     (card) =>
       isBoardButton(card, play, move) ||
       (pick?.eligible.has(card.id) ?? false) ||
       (targeting?.eligible.has(card.id) ?? false) ||
       (!card.hidden && (ability?.optionsOf(card.id).length ?? 0) > 0),
   );
+  const grouped = stack === "group" && !tappable && given.length >= UNIT_STACK_MIN_ROW;
+  const cards = grouped ? groupByKey(given, unitStackKey) : given;
   const stacks = stack && !tappable ? unitStacks(cards.map(unitStackKey)) : null;
   const piled = stacks?.piled.filter(Boolean).length ?? 0;
   const edges = stacks?.piled.filter((on, i) => on && !stacks.deep[i]).length ?? 0;
