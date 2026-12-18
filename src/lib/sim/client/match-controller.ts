@@ -437,6 +437,16 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     item.origin === undefined &&
     item.abilityId?.startsWith("kw:equip:") === true;
 
+  /**
+   * #768: an activated ability (Azir, a Sand Soldier's) with nothing chosen: its
+   * only remaining decisions come on resolution, so the pass needs no click.
+   */
+  const isTargetlessActivation = (item: GameState["chain"]["items"][number]): boolean =>
+    item.kind === "ability" &&
+    item.origin === undefined &&
+    item.abilityId !== undefined &&
+    Object.values(item.frame?.targets ?? {}).every((chosen) => chosen.length === 0);
+
   /** Gatilho obrigatório do viewer sozinho na chain, com a Priority dele: o passe sai sem clique (#641). */
   const autoResolvable = (): boolean => {
     if (!autoResolve || state.status.kind !== "playing" || state.pendingDecision) return false;
@@ -445,7 +455,7 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     return (
       chain.items.length === 1 &&
       // #764: your Equip activation too (its targets were already chosen; nothing is left to decide).
-      (item!.origin === "triggered" || isEquipActivation(item!)) &&
+      (item!.origin === "triggered" || isEquipActivation(item!) || isTargetlessActivation(item!)) &&
       item!.controller === viewer &&
       chain.priority === viewer &&
       legalIntents(state, viewer, defs, rules).some((legal) => legal.type === "passPriority")

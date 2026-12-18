@@ -1374,6 +1374,8 @@ export type GameEvent =
       readonly seat: Seat;
       readonly decision: string;
     }
+  /** #768: an optional effect with nothing valid to choose was skipped, without asking `seat`. */
+  | { readonly kind: "optionalSkipped"; readonly seat: Seat; readonly source?: CardInstanceId }
   /** `seat` answered decision `id`; its Task goes on. */
   | {
       readonly kind: "decided";

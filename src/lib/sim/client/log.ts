@@ -244,7 +244,7 @@ function knownNames(
       });
     }
   }
-  // A killed or banished unit and its new card are the same card (124):
+  // A killed, banished or returned unit and its new card are the same card (124):
   // either name tells the other. Both were public.
   for (const event of events) {
     const pair =
@@ -252,7 +252,9 @@ function knownNames(
         ? [event.unit, event.trashId]
         : event.kind === "banished"
           ? [event.card, event.banishedId]
-          : null;
+          : event.kind === "returnedToHand"
+            ? [event.card, event.handId]
+            : null;
     if (pair === null) continue;
     const name = names.get(pair[1]!) ?? names.get(pair[0]!);
     if (name === undefined) continue;
@@ -434,6 +436,12 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         seat = event.seat;
         text = `${who(event.seat)} chose to go ${event.order}`;
         break;
+      case "optionalSkipped": {
+        seat = event.seat;
+        const source = event.source === undefined ? undefined : names.get(event.source);
+        text = `${source === undefined ? "An optional effect" : `${source}'s optional effect`} was skipped: nothing valid to choose`;
+        break;
+      }
       case "decisionRequested":
         seat = event.seat;
         minor = true;

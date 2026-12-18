@@ -38,7 +38,9 @@ import type {
 import type { CostExpr } from "./cost";
 import {
   evaluateAmount,
+  chooserSeats,
   evaluateCondition,
+  objectsMatching,
   orderedSeats,
   snapshotAmounts,
   type BoundValue,
@@ -665,6 +667,51 @@ function answer(
   }
 }
 
+/**
+ * #768: an optional effect ("you may …", "you may pay … to …") that starts by
+ * choosing objects and has none to choose is not offered: it is skipped, nothing
+ * is done (`run.did` false) and `optionalSkipped` goes to the log.
+ */
+function noValidChoice(
+  draft: Draft<GameState>,
+  run: ExecutorRun,
+  inner: Step,
+  ctx: ExecutorContext,
+): boolean {
+  const first = inner.kind === "sequence" ? inner.steps[0] : inner;
+  if (first?.kind !== "choose") return false;
+  const count = first.count;
+  if (count === "anyNumber" || (typeof count === "object" && "upTo" in count)) return false;
+  const env = envOf(run, ctx);
+  let none: boolean;
+  if (first.when === "resolution") {
+    const seats = chooserSeats(draft as GameState, env.evalCtx, first.chooser, first.order);
+    none = seats.every(
+      (seat) =>
+        objectsMatching(
+          draft as GameState,
+          first.filter,
+          { ...env.evalCtx, controller: seat },
+          {
+            targeting: true,
+          },
+        ).length === 0,
+    );
+  } else {
+    none = (run.frame.targets[first.bind] ?? []).length === 0;
+  }
+  if (!none) return false;
+  run.did = false;
+  ctx.events.push({
+    kind: "optionalSkipped",
+    seat: actingSeat(run.frame),
+    ...(run.frame.source === undefined || run.frame.source === null
+      ? {}
+      : { source: run.frame.source }),
+  });
+  return true;
+}
+
 /** 355.3: the chosen modes, checked, in the order they are written. */
 function chosenModes(run: ExecutorRun, step: ChooseModeStep): number[] {
   const modes = run.frame.modes;
@@ -706,11 +753,13 @@ function execute(
       return true;
     }
     case "may":
+      if (noValidChoice(draft, run, (step as { step: Step }).step, ctx)) return true;
       // 383.3.a.3: decided now, by the controller (or the ability's actor).
       return ask(draft, run, actingSeat(run.frame), YES_NO, { path, on: "may", memo: null }, ctx);
     case "payToDo": {
       // 204.3: paying is the condition for doing; with no way to pay, nothing is done.
       const { cost } = step as PayToDoStep;
+      if (noValidChoice(draft, run, (step as PayToDoStep).step, ctx)) return true;
       const env = envOf(run, ctx);
       const payer = ctx.rules.costPayer;
       const actor = actingSeat(run.frame);

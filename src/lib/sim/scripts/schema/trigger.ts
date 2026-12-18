@@ -32,6 +32,7 @@ const GAME_EVENT_KINDS = [
   "coinToss",
   "turnOrderChosen",
   "decisionRequested",
+  "optionalSkipped",
   "decided",
   "cleanup",
   "playedCardEntered",

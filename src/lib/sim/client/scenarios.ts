@@ -37,6 +37,8 @@ export interface Scenario {
   readonly defs: CardDefinitionMap;
   readonly viewer: Seat;
   readonly intents: readonly IntentInput[];
+  /** #768: starts with "Resolve triggers automatically" on (the toggle's default in a match). */
+  readonly autoResolveTriggers?: true;
 }
 
 /** Seed 7: p1 is the First Player. */
@@ -551,6 +553,7 @@ export const SCENARIO_IDS = [
   "quick-draw",
   "equipment",
   "azir-weaponmaster",
+  "azir-auto-768",
   "occupied-battlefield",
   "assign-damage",
   "assign-damage-crowd",
@@ -830,6 +833,18 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       ...EQUIPMENT_INTENTS,
       { type: "activateRune", seat: "p1", runeId: "c78", ability: "recycle" },
     ],
+  },
+  "azir-auto-768": {
+    description:
+      "The azir-weaponmaster board with Resolve triggers automatically on: Azir's ability passes by itself (#768).",
+    config: duelConfig(SEED),
+    defs: withTokenDefinitions({ ...EQUIPMENT_DEFS, "a-legend": AZIR_LEGEND_DEF }),
+    viewer: "p1",
+    intents: [
+      ...EQUIPMENT_INTENTS,
+      { type: "activateRune", seat: "p1", runeId: "c78", ability: "recycle" },
+    ],
+    autoResolveTriggers: true,
   },
   "two-units": {
     description: "p1 has two ready units in the Base and both battlefields are empty (turn 5).",
@@ -1553,6 +1568,12 @@ export function isScenarioId(value: unknown): value is ScenarioId {
 }
 
 export function createScenarioController(id: ScenarioId): MatchController {
-  const { config, defs, viewer, intents } = SCENARIOS[id];
-  return createMatchController({ config, defs, viewer, initialIntents: intents });
+  const { config, defs, viewer, intents, autoResolveTriggers } = SCENARIOS[id];
+  return createMatchController({
+    config,
+    defs,
+    viewer,
+    initialIntents: intents,
+    ...(autoResolveTriggers ? { autoResolveTriggers } : {}),
+  });
 }
