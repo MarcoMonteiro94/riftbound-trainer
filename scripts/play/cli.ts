@@ -6,14 +6,17 @@
  *     [--out out/play] [--viewport 1440x900|390x844] [--headed] [--url http://localhost:3100]
  *
  * Passos: play:<carta> · yes · no · equip · end · pass · focus · move:<unidade>><campo> ·
- *         hide:<carta> · facedown:<carta> · target:<nome> · pay:<carta> · snapshot[:<arquivo>]
+ *         hide:<carta> · facedown:<carta> · target:<nome> · pay:<carta> · ability:<fonte>><texto> ·
+ *         click:<botão> · confirm · see:<texto> · snapshot[:<arquivo>]
  * Sai com código 1 se um passo falhar (o snapshot do estado final é gravado mesmo assim).
  */
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, type Page } from "@playwright/test";
+import { chromium, expect, type Page } from "@playwright/test";
 import {
+  activateAbility,
   answer,
+  clickButton,
   chooseTarget,
   endTurn,
   equipPopover,
@@ -62,6 +65,16 @@ export async function runStep(page: Page, step: Step): Promise<void> {
         .getByRole("region", { name: /^Facedown Zone at/ })
         .getByRole("button", { name: new RegExp(`^Select ${arg}`) })
         .click());
+    case "ability": {
+      const [source, text] = arg.split(">");
+      return activateAbility(page, source!, text!);
+    }
+    case "click":
+      return clickButton(page, arg);
+    case "confirm":
+      return clickButton(page, "Confirm");
+    case "see":
+      return expect(page.getByText(arg).first()).toBeVisible();
     case "target":
       return chooseTarget(page, arg);
     case "pay":

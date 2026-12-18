@@ -197,6 +197,26 @@ export async function chooseTarget(page: Page, name: string): Promise<void> {
   if (await confirm.isVisible().catch(() => false)) await confirm.click();
 }
 
+/** Abre as habilidades de uma carta/legend na mesa ("Abilities of Azir") e ativa a que começa com `text`. */
+export async function activateAbility(page: Page, source: string, text: string): Promise<void> {
+  await page
+    .getByRole("button", { name: new RegExp(`^Abilities of ${escapeRe(source)}`) })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: new RegExp(`^Activate: ${escapeRe(text)}`) })
+    .first()
+    .click();
+}
+
+/** Clica o botão visível cujo nome começa com `name` (passo genérico da CLI). */
+export async function clickButton(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole("button", { name: new RegExp(`^${escapeRe(name)}`) })
+    .first()
+    .click();
+}
+
 /** Responde Yes/No a uma decisão sim/não aberta. */
 export async function answer(page: Page, yes: boolean): Promise<void> {
   await page
@@ -254,4 +274,24 @@ export async function observe(page: Page): Promise<{
     hand: await handLabels(page),
     base: await regionCards(page, "Your Base"),
   };
+}
+
+/**
+ * Seed 1 + deck azir, turnos 1-2: Clockwork Keeper conquista o Altar to Unity (vazio) e o Block é
+ * escondido lá (Hide card). Devolve na vez seguinte do jogador (turno 3), com o Block no Facedown.
+ */
+export async function conquerAndHideBlock(page: Page): Promise<void> {
+  await playFromHand(page, "Clockwork Keeper");
+  await answer(page, false);
+  await endTurn(page);
+  await page
+    .getByRole("button", { name: /^Move Clockwork Keeper/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Move here: Altar to Unity" }).click();
+  await page.getByRole("button", { name: "Pass Focus" }).click();
+  await expect(page.getByText("Controlled by you")).toBeVisible();
+  await handCard(page, "Block").click();
+  await page.getByRole("button", { name: "Hide card" }).click();
+  await endTurn(page);
 }
