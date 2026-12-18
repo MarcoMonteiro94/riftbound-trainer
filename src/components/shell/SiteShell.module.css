@@ -236,6 +236,15 @@
   line-height: 1.45;
 }
 
+/* Music sits in the sidebar on desktop; phones get a topbar popover. */
+.sideMusic {
+  min-width: 0;
+}
+
+.musicSlot {
+  display: none;
+}
+
 /* Single theme toggle, positioned in the sidebar foot on desktop and in
    the topbar on mobile so it never renders twice. */
 .themeSlot {
@@ -473,9 +482,17 @@
     left: auto;
   }
 
+  .musicSlot {
+    position: fixed;
+    top: 5px;
+    right: 64px;
+    z-index: 30;
+    display: block;
+  }
+
   .topbar {
     gap: var(--space-2);
-    padding: 0 64px 0 var(--space-3);
+    padding: 0 116px 0 var(--space-3);
   }
 
   .topBrand {

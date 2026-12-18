@@ -17,6 +17,7 @@ import {
   type PracticeDecks,
 } from "@/lib/sim/client";
 import { isLocalDeckId } from "@/app/decks/local-deck";
+import { MusicControl } from "@/components/audio/MusicControl";
 import { PersistenceNotice } from "@/app/decks/persistence-notice";
 import { BOT_LEVEL_LABELS, practiceHref, type PracticeOpponent } from "./practice-params";
 import styles from "./practice-controls.module.css";
@@ -119,6 +120,7 @@ export function PracticeControls({
       <h2 id="practice-controls-title" className={styles.title}>
         Practice
       </h2>
+      <MusicControl variant="drawer" />
 
       {onVsChange ? (
         <div role="group" aria-label="Opponent" className={styles.field}>

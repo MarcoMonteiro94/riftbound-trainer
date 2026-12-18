@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Barlow, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+import { MusicProvider } from "@/components/audio/MusicProvider";
 import { SiteShell } from "@/components/shell/SiteShell";
 import { THEME_INIT_SCRIPT } from "@/components/shell/theme";
 import "./globals.css";
@@ -54,7 +55,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
-        <SiteShell>{children}</SiteShell>
+        <MusicProvider>
+          <SiteShell>{children}</SiteShell>
+        </MusicProvider>
       </body>
     </html>
   );
