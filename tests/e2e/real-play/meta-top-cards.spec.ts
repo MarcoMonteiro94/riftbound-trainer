@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import {
   chainAction,
@@ -5,16 +7,20 @@ import {
   escapeRe,
   handCard,
   handLabels,
-  loadDeck,
   regionCards,
   startMatch,
   turnNumber,
+  type DeckFile,
 } from "../../../scripts/play/driver";
 import { withMetaCards } from "../../../scripts/play/meta";
 import { META_TOP_CASES, type MetaCardCase } from "./meta-cases";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
+
+const META_DECKS_DIR = path.join(process.cwd(), "tests", "e2e", "real-play", "meta-decks");
+const loadMetaTemplate = (name: string): DeckFile =>
+  JSON.parse(fs.readFileSync(path.join(META_DECKS_DIR, `${name}.json`), "utf8")) as DeckFile;
 
 const logText = async (page: Page): Promise<string> =>
   (await page
@@ -314,13 +320,13 @@ async function castAndHold(page: Page, name: string): Promise<void> {
 async function playCustomFlow(page: Page, testCase: MetaCardCase): Promise<void> {
   const flow = CUSTOM_FLOWS[testCase.name];
   if (flow === undefined) throw new Error(`No custom flow for ${testCase.name}.`);
-  const template = loadDeck(testCase.template);
+  const template = loadMetaTemplate(testCase.template);
   const deck = withMetaCards(template, testCase.name, testCase.helper, { extra: flow.extra });
   await startMatch(page, {
     deck,
     seed: flow.seed,
     skipAnimation: true,
-    ...(flow.opponent === undefined ? {} : { opponent: loadDeck(flow.opponent) }),
+    ...(flow.opponent === undefined ? {} : { opponent: loadMetaTemplate(flow.opponent) }),
     ...(flow.level === undefined ? {} : { level: flow.level }),
   });
   if (testCase.helper !== undefined) {
@@ -374,7 +380,7 @@ async function runCase(
     return;
   }
 
-  const template = loadDeck(testCase.template);
+  const template = loadMetaTemplate(testCase.template);
   const deck = withMetaCards(template, testCase.name, testCase.helper, {
     battlefield: testCase.battlefield,
   });

@@ -78,7 +78,7 @@ Cartas de Battlefield no top 60 (Seat of Power, Rockfall Path, Abandoned Hall, B
 
 ## Decks do meta importados
 
-Todos os seis importam completos pelo Import (`/decks/import`) a partir de listas reais com `Rune Pool:`: `Legal deck`, Main Deck 40/40, Runes 12/12, Battlefields 3/3, sem linhas ignoradas, avisos ou cartas sem script. Confirmação: `tests/unit/cards/meta-decks-781.test.ts` e o E2E `tests/e2e/real-play/import-rune-pool.spec.ts` ("All six meta decks import complete and legal"). As mesmas listas estão em `scripts/play/decks/meta-*.json` para o driver `pnpm play`.
+Todos os seis importam completos pelo Import (`/decks/import`) a partir de listas reais com `Rune Pool:`: `Legal deck`, Main Deck 40/40, Runes 12/12, Battlefields 3/3, sem linhas ignoradas, avisos ou cartas sem script. Confirmação: `tests/unit/cards/meta-decks-781.test.ts` e o E2E `tests/e2e/real-play/import-rune-pool.spec.ts` ("All six meta decks import complete and legal"). As mesmas listas em JSON estão em `tests/e2e/real-play/meta-decks/` para o spec E2E.
 
 | Arquivo (`tests/unit/cards/fixtures/meta-decks/`)  | Evento / colocação                           | Lista (Riftwatch)                                            | Legend                        |
 | -------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ | ----------------------------- |
