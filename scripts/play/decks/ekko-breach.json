@@ -1,0 +1,24 @@
+{
+  "legend": "Ekko - Boy Who Shattered Time",
+  "champion": "Ekko - Revolutionary",
+  "mainDeck": [
+    { "name": "Iterative Design", "count": 3 },
+    { "name": "Industrious Mechsmith", "count": 3 },
+    { "name": "Temporal Breach", "count": 3 },
+    { "name": "Chronobreak", "count": 3 },
+    { "name": "Keeper of Masks", "count": 3 },
+    { "name": "Dredge Up", "count": 3 },
+    { "name": "Watchful Sentry", "count": 3 },
+    { "name": "Forecaster", "count": 3 },
+    { "name": "Icevale Archer", "count": 3 },
+    { "name": "Ravenbloom Student", "count": 3 },
+    { "name": "Forsaken Baccai", "count": 3 },
+    { "name": "Retreat", "count": 3 },
+    { "name": "Lingering Animus", "count": 3 }
+  ],
+  "runes": [
+    { "name": "Mind Rune", "count": 6 },
+    { "name": "Fury Rune", "count": 6 }
+  ],
+  "battlefields": ["Altar to Unity", "Aspirant's Climb", "Abandoned Hall"]
+}
