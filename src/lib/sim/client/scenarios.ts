@@ -23,6 +23,7 @@ import {
 import { createMatchController, type MatchController } from "./match-controller";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
 import { DISINTEGRATE } from "@/lib/sim/scripts/cards/disintegrate";
+import { ROCKET_BARRAGE } from "@/lib/sim/scripts/cards/rocket-barrage";
 
 export interface Scenario {
   readonly description: string;
@@ -413,6 +414,37 @@ const DISINTEGRATE_FRIENDLIES_INTENTS: readonly IntentInput[] = [
 ];
 
 /**
+ * Rocket Barrage (#741) with the real name, text and script, free to play, and
+ * a free Recurve Bow: the only legal mode is "Kill a gear" on p1's own gear
+ * (no unit in a base), which the engine picks on its own. The printed [Repeat]
+ * (4 Energy and [Mind]) is not payable, as in the report.
+ */
+const ROCKET_BARRAGE_DEF: CardDefinition = {
+  ...toCardDefinition(findCatalogCard("Rocket Barrage")!),
+  id: "a-rocket-barrage",
+  energyCost: 0,
+  powerCost: [],
+  effect: ROCKET_BARRAGE.effect,
+};
+const RECURVE_BOW_DEF: CardDefinition = {
+  ...toCardDefinition(findCatalogCard("Recurve Bow")!),
+  id: "a-gear",
+  energyCost: 0,
+  powerCost: [],
+};
+const ROCKET_BARRAGE_DEFS: CardDefinitionMap = {
+  ...EQUIPMENT_DEFS,
+  [ROCKET_BARRAGE_DEF.id]: ROCKET_BARRAGE_DEF,
+  "a-gear": RECURVE_BOW_DEF,
+};
+
+/** Turn 5 with both p1 units on a battlefield (no unit in a base) and the free Recurve Bow in p1's base. */
+const ROCKET_BARRAGE_INTENTS: readonly IntentInput[] = [
+  ...DISINTEGRATE_FRIENDLIES_INTENTS,
+  { type: "playCard", seat: "p1", cardId: "c99", location: BASE_P1, payWith: [] },
+];
+
+/**
  * Real printed names for the synthetic fixture deck, for the scenarios used in
  * visual review: the board shows the catalogue art and rules text instead of
  * text-only fixture tiles. The effects and ids stay the fixtures'.
@@ -535,6 +567,7 @@ export const SCENARIO_IDS = [
   "restricted-pool",
   "incinerate",
   "disintegrate-friendlies",
+  "rocket-barrage-own-gear",
   "falling-star",
   "annie-ready-runes",
   "annie-ready-runes-late",
@@ -1108,6 +1141,14 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     defs: DISINTEGRATE_DEFS,
     viewer: "p1",
     intents: DISINTEGRATE_FRIENDLIES_INTENTS,
+  },
+  "rocket-barrage-own-gear": {
+    description:
+      "Turn 5: p1 holds Rocket Barrage with only its own Recurve Bow as a legal target and no unit in a base (#741).",
+    config: spellsConfig("p1", ROCKET_BARRAGE_DEF.id),
+    defs: ROCKET_BARRAGE_DEFS,
+    viewer: "p1",
+    intents: ROCKET_BARRAGE_INTENTS,
   },
   "falling-star": {
     description:

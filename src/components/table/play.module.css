@@ -319,12 +319,12 @@
   background: color-mix(in srgb, var(--color-danger-bg) 92%, var(--color-surface));
 }
 /* #735: the friendly-only warning needs a third line and the Confirm button. */
-.topToast[data-only-friendly] {
+.topToast:is([data-only-friendly], [data-auto-play]) {
   height: auto;
   min-height: var(--touch-min);
   padding-block: 4px;
 }
-.topToast[data-only-friendly] p {
+.topToast:is([data-only-friendly], [data-auto-play]) p {
   -webkit-line-clamp: 3;
   line-clamp: 3;
 }

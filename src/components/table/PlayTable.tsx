@@ -20,6 +20,8 @@ import {
   equipIntentFor,
   equipableCards,
   ONLY_FRIENDLY_TARGETS_WARNING,
+  autoPlayPreview,
+  autoPlaySummary,
   targetSides,
   targetSidesLabel,
   type CardView,
@@ -579,6 +581,19 @@ export function PlayTable({
       return;
     }
     const payWith = payment(current, id) ?? intent.payWith ?? [];
+    // #741: the quick play never kills the player's own card unseen: the confirmation
+    // panel shows what the engine picks (and warns when it is all friendly) first.
+    const auto = autoPlayPreview(
+      controller.getState(),
+      defs,
+      rules,
+      { ...intent, payWith },
+      findCard(table, id)?.rulesText ?? [],
+    );
+    if (auto?.onlyFriendly === true) {
+      setSelection({ id, view });
+      return;
+    }
     const result = dispatch({ ...intent, payWith });
     setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
     if (result.ok) {
@@ -693,6 +708,28 @@ export function PlayTable({
   // Play straight from the card when it has one place to go; otherwise tap a destination.
   const canConfirm = noLocation || onlyLocation.length === 1;
   const canPlaySelected = selected !== null && playable.has(selected);
+  // #741: what the engine picks on its own for the play about to be confirmed (the only
+  // viable mode, the only legal target), shown before Play so a bad auto-pick can be cancelled.
+  const autoPlay = (() => {
+    if (selected === null || !canConfirm || !canPlaySelected || hiding || targetMode !== null) {
+      return null;
+    }
+    if (chosen !== null && !covers) return null;
+    const intent = playIntentFor(
+      intents,
+      cardInstanceId(selected),
+      noLocation ? undefined : onlyLocation[0],
+    );
+    const payWith = intent ? (chosen ? exhaustsFirst(chosen) : payment(view, selected)) : null;
+    if (!intent || !payWith) return null;
+    return autoPlayPreview(
+      controller.getState(),
+      defs,
+      rules,
+      { ...intent, payWith },
+      findCard(table, selected)?.rulesText ?? [],
+    );
+  })();
   const hideTargetIds = hideTargets(selected);
   const equipIntent =
     selected !== null ? equipIntentFor(intents, cardInstanceId(selected)) : undefined;
@@ -826,6 +863,29 @@ export function PlayTable({
                   >
                     <ToastIcon kind="close" />
                   </button>
+                </div>
+              ) : autoPlay !== null ? (
+                <div
+                  className={styles.topToast}
+                  role="status"
+                  data-testid="auto-play-toast"
+                  data-top-toast
+                  data-preview-avoid
+                  data-auto-play
+                  data-only-friendly={autoPlay.onlyFriendly ? "true" : undefined}
+                >
+                  <ToastIcon kind="target" />
+                  <p>
+                    <span data-testid="auto-play-summary">{autoPlaySummary(autoPlay)}</span>
+                    {autoPlay.onlyFriendly ? (
+                      <>
+                        {" "}
+                        <strong data-testid="auto-play-warning">
+                          {ONLY_FRIENDLY_TARGETS_WARNING}
+                        </strong>
+                      </>
+                    ) : null}
+                  </p>
                 </div>
               ) : targetMode !== null ? (
                 <div
