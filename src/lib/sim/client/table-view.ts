@@ -21,6 +21,7 @@ import {
   type Domain,
   type EffectProvider,
   type GameState,
+  isBaronPit,
   type KeywordInstance,
   type PowerSymbol,
   type RunePool,
@@ -138,6 +139,8 @@ export interface BattlefieldView {
   readonly status: BattlefieldStatus;
   /** Short status text: "Controlled by you", "Contested", "Uncontrolled". */
   readonly statusText: string;
+  /** The battlefield's own rule when it has one (the Baron Pit token), else null. */
+  readonly note: string | null;
   /** The Showdown or Combat ongoing here, if any. */
   readonly showdown: "Showdown" | "Combat" | null;
   /** Who is in it, when there is one: "Attacker: You · Defender: Opponent · Focus: You". */
@@ -505,6 +508,7 @@ export function buildTableView(
       contestedBy: bf.contestedBy,
       status,
       statusText,
+      note: isBaronPit(state, bf.card) ? "Units can move here from anywhere." : null,
       showdown:
         state.showdown === null || state.showdown.battlefield !== bf.card
           ? null

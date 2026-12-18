@@ -592,6 +592,10 @@
 /* #643: on a portrait phone a battlefield's "Play here"/"Hide here" sits over its art,
    in the middle, never over the units fanned at its top or bottom edge. */
 @media (max-width: 899.98px) and (min-height: 501px) {
+  /* #780: the units' row (z 5) fills a small tile, so a move destination sits above it. */
+  [data-area="battlefield"] > .destination[data-move] {
+    z-index: 7;
+  }
   [data-area="battlefield"] > .destination span {
     inset: 0;
     width: fit-content;

@@ -29,7 +29,12 @@ export function Table({
           active={table.turnPlayer === table.opponent.seat}
           className={`${styles.plateSlot} ${styles.plateOpponent}`}
         />
-        <section data-area="battlefields" aria-label="Battlefields" className={styles.battlefields}>
+        <section
+          data-area="battlefields"
+          data-bf-count={table.battlefields.length}
+          aria-label="Battlefields"
+          className={styles.battlefields}
+        >
           {table.battlefields.map((battlefield) => (
             <Battlefield key={battlefield.id} battlefield={battlefield} viewer={table.viewer} />
           ))}

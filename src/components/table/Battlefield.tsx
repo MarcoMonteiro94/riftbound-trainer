@@ -81,7 +81,14 @@ export function Battlefield({
       </PickTarget>
       <header className={styles.bfHead}>
         <div className={styles.bfTitle}>
-          <h3 className={styles.bfName}>{name}</h3>
+          <h3 className={styles.bfName} title={battlefield.note ?? undefined}>
+            {name}
+          </h3>
+          {battlefield.note !== null ? (
+            <span className={styles.srOnly} data-testid="battlefield-note">
+              {battlefield.note}
+            </span>
+          ) : null}
           <span className={styles.srOnly} data-testid="battlefield-status">
             {statusText}
           </span>

@@ -49,6 +49,7 @@ export function MoveDestination({ location, label }: { location: Location; label
     <button
       type="button"
       className={styles.destination}
+      data-move
       aria-label={`Move here: ${label}`}
       onClick={() => move.moveTo(location)}
     >
