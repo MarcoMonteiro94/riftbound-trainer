@@ -125,6 +125,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
     seat: "p1",
     decision: "yesNo",
   },
+  optionalSkipped: { kind: "optionalSkipped", seat: "p1" },
   decided: { kind: "decided", id: decisionId("d1"), seat: "p1", decision: "yesNo" },
   targeted: {
     kind: "targeted",
@@ -381,6 +382,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   coinToss: "Opponent won the coin toss",
   turnOrderChosen: "Opponent chose to go second",
   decisionRequested: "You may use an optional effect",
+  optionalSkipped: "An optional effect was skipped: nothing valid to choose",
   decided: "You decided",
   targeted: "You targeted a card and a card",
   countered: "Opponent's spell was countered",
