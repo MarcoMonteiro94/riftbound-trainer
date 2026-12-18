@@ -10,6 +10,7 @@ export const BLITZCRANK_IMPASSIVE: CardScript = {
     {
       id: "onPlayToBattlefieldMoveEnemyHere",
       kind: "triggered",
+      printedLine: 1,
       trigger: {
         event: "cardPlayed",
         filter: { self: true },
@@ -38,6 +39,7 @@ export const BLITZCRANK_IMPASSIVE: CardScript = {
     {
       id: "onHoldReturnToHand",
       kind: "triggered",
+      printedLine: 2,
       trigger: { event: "scored", method: "hold", filter: { self: true } },
       effect: { kind: "returnToHand", target: "self" },
     },

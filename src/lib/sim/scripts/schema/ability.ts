@@ -269,6 +269,7 @@ export const abilitySchema: z.ZodType<Ability> = z.lazy(() =>
       optional: z.literal(true).optional(),
       actor: z.literal("eventPlayer").optional(),
       cost: costSchema.optional(),
+      printedLine: z.number().int().nonnegative().optional(),
       effect: stepSchema,
     }),
   ]),

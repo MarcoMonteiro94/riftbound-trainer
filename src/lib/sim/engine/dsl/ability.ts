@@ -146,6 +146,12 @@ export interface TriggeredAbility extends AbilityBase {
    * cost, paid when it is finalized. Declining removes it (405.2: not a Counter).
    */
   readonly cost?: CostExpr;
+  /**
+   * #748: the printed rules line (0-based in the catalogue `rulesText`) this
+   * ability comes from, when the card prints more than one triggered line and
+   * the prompt must say which one triggered.
+   */
+  readonly printedLine?: number;
   readonly effect: Step;
 }
 

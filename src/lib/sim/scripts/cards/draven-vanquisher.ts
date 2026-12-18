@@ -10,12 +10,14 @@ export const DRAVEN_VANQUISHER: CardScript = {
     {
       id: "onWinCombatGold",
       kind: "triggered",
+      printedLine: 0,
       trigger: { event: "combatEnded", filter: { self: true } },
       effect: { kind: "playToken", token: "Gold", count: 1, location: "base", exhausted: true },
     },
     {
       id: "onAttackMayPayFury",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "combatStarted", role: "attacker", filter: { self: true } },
       optional: true,
       cost: { power: ["fury"] },
@@ -24,6 +26,7 @@ export const DRAVEN_VANQUISHER: CardScript = {
     {
       id: "onDefendMayPayFury",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "combatStarted", role: "defender", filter: { self: true } },
       optional: true,
       cost: { power: ["fury"] },

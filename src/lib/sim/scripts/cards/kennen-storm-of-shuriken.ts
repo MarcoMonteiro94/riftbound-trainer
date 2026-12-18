@@ -11,12 +11,14 @@ export const KENNEN_STORM_OF_SHURIKEN: CardScript = {
     {
       id: "onPlayBurnTwo",
       kind: "triggered",
+      printedLine: 0,
       trigger: { event: "cardPlayed", filter: { self: true } },
       effect: { kind: "burn", amount: 2 },
     },
     {
       id: "onConquerGiveFlowInTrash",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "scored", method: "conquer", filter: { self: true } },
       effect: {
         kind: "sequence",

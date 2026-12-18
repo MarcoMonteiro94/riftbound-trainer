@@ -1200,6 +1200,11 @@ export interface PendingTrigger {
   readonly defId: string;
   readonly abilityId: string;
   /**
+   * #748: the printed rules line (0-based in the catalogue `rulesText`) the
+   * triggered ability comes from, when it is known.
+   */
+  readonly printedLine?: number;
+  /**
    * The ability itself, when the definition does not hold it: one derived
    * from a keyword (Deathknell, Vision, Temporary; `derivedAbilities`), which
    * may have been granted and gone with the source. It travels to the chain

@@ -10,6 +10,7 @@ export const FAE_DRAGON: CardScript = {
     {
       id: "onPlayBuffUpToFour",
       kind: "triggered",
+      printedLine: 0,
       trigger: { event: "cardPlayed", filter: { self: true } },
       effect: {
         kind: "sequence",
@@ -27,6 +28,7 @@ export const FAE_DRAGON: CardScript = {
     {
       id: "onSpendBuffPlayGold",
       kind: "triggered",
+      printedLine: 1,
       trigger: {
         event: "countersChanged",
         counter: "buff",

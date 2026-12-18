@@ -11,12 +11,14 @@ export const ZERO_POINT_INFLECTION: CardScript = {
     {
       id: "onPlayCardDrawTwo",
       kind: "triggered",
+      printedLine: 0,
       trigger: { event: "cardPlayed", player: "you" },
       effect: { kind: "draw", amount: 2 },
     },
     {
       id: "onDrawWithNineOtherDiscardAndScore",
       kind: "triggered",
+      printedLine: 1,
       trigger: {
         event: "drew",
         player: "you",

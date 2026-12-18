@@ -10,6 +10,7 @@ export const BLAST_CONE: CardScript = {
     {
       id: "onPlayMayMoveEnemy",
       kind: "triggered",
+      printedLine: 0,
       trigger: { event: "cardPlayed", filter: { self: true } },
       effect: {
         kind: "may",
@@ -30,6 +31,7 @@ export const BLAST_CONE: CardScript = {
     {
       id: "onMoveEnemyMayStun",
       kind: "triggered",
+      printedLine: 1,
       optional: true,
       cost: { exhaustSelf: true },
       trigger: {

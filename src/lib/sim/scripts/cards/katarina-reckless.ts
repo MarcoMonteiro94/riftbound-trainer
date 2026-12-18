@@ -10,12 +10,14 @@ export const KATARINA_RECKLESS: CardScript = {
     {
       id: "onHideReady",
       kind: "triggered",
+      printedLine: 0,
       trigger: { event: "cardHidden", player: "you" },
       effect: { kind: "ready", target: "self" },
     },
     {
       id: "onPlayFromFacedownDeal",
       kind: "triggered",
+      printedLine: 1,
       trigger: {
         event: "cardPlayed",
         player: "you",

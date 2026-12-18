@@ -11,6 +11,7 @@ export const NAMI_HEADSTRONG: CardScript = {
     {
       id: "onPlayPaidStunEnemy",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "cardPlayed", filter: { self: true } },
       effect: {
         kind: "ifYouDid",
@@ -33,6 +34,7 @@ export const NAMI_HEADSTRONG: CardScript = {
     {
       id: "onHoldNextUnitReadyAndBuff",
       kind: "triggered",
+      printedLine: 2,
       trigger: { event: "scored", method: "hold", filter: { self: true } },
       effect: {
         kind: "createDelayed",

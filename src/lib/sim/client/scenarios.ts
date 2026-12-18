@@ -559,6 +559,8 @@ export const SCENARIO_IDS = [
   "decision-choose-objects",
   "decision-order-items",
   "trigger-order-742",
+  "trigger-order-748",
+  "two-trigger-lines-748",
   "decision-distribute",
   "decision-choose-location",
   "decision-top-or-bottom",
@@ -1261,6 +1263,51 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { type: "passPriority", seat: "p2" },
       { type: "endTurn", seat: "p1" },
       { type: "endTurn", seat: "p2" },
+    ],
+  },
+  "trigger-order-748": {
+    description:
+      "Turn 5 (#748): Scorchclaw (Hunt 2) holds Demacian Standard, which prints two triggered lines; the order prompt shows only its hold line.",
+    config: duelConfig(SEED),
+    defs: {
+      ...DECK_DEFS,
+      "a-unit-2": realCard("Scorchclaw", "a-unit-2", { energyCost: 2, powerCost: [] }),
+      "b-bf-3": {
+        ...toCardDefinition(findCatalogCard("Demacian Standard")!),
+        id: "b-bf-3",
+        type: "battlefield",
+      },
+    },
+    viewer: "p1",
+    intents: [
+      ...HOLD_BATTLEFIELD_T3,
+      // The conquer gave Hunt's XP on the Chain; resolve it before the turn can end.
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+    ],
+  },
+  "two-trigger-lines-748": {
+    description:
+      'Turn 5 (#748): Blast Cone prints two triggered lines; its optional play trigger names only the line that triggered ("move an enemy unit").',
+    config: spellsConfig("p1", "a-spell"),
+    defs: {
+      ...DECK_DEFS,
+      "a-spell": realCard("Blast Cone", "a-spell", {
+        type: "unit",
+        might: 2,
+        energyCost: 0,
+        powerCost: [],
+      }),
+    },
+    viewer: "p1",
+    intents: [
+      ...OPPONENT_HOLDS_A_BATTLEFIELD,
+      { type: "playCard", seat: "p1", cardId: "c73", location: BASE_P1, payWith: [] },
+      { type: "decide", seat: "p1", decisionId: "dc112", answer: ["c90"] },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
     ],
   },
   "abandoned-hall": {
