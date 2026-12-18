@@ -87,12 +87,14 @@ export const gankingBattlefieldToBattlefield: StandardMoveRule = ({
  * adds a Destination (`to`) allowed from any board Location, for either
  * player's units.
  */
-export const baronPitFromAnywhere: StandardMoveRule = ({ state, to }) => {
-  if (to.kind !== "battlefield") return false;
-  const field = state.battlefields.find((bf) => bf.card === to.id);
+export function isBaronPit(state: GameState, battlefieldCard: CardInstanceId): boolean {
+  const field = state.battlefields.find((bf) => bf.card === battlefieldCard);
   const card = field === undefined ? undefined : state.cards[field.card];
   return card !== undefined && card.defId === tokenDefinitionId("Baron Pit");
-};
+}
+
+export const baronPitFromAnywhere: StandardMoveRule = ({ state, to }) =>
+  to.kind === "battlefield" && isBaronPit(state, to.id);
 
 /**
  * The Origin → Destination pairs a Standard Move allows; a unit may Move when

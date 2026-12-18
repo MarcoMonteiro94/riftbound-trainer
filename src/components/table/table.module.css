@@ -1662,6 +1662,24 @@
   min-height: 0;
 }
 
+/* #780: a third battlefield (the Baron Pit token, the Brush) joins the row: three columns where
+   the board is wide (desktop canvas and landscape phone), a centred third row on a portrait
+   phone, so nothing scrolls or overlaps. */
+@media (min-width: 900px) and (min-height: 501px), (max-height: 500px) and (min-width: 640px) {
+  .battlefields[data-bf-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, calc(var(--bf-w) * 3 + 16px));
+  }
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .battlefields[data-bf-count="3"] > .battlefield:nth-child(3) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 4px);
+  }
+}
+
 .battlefield {
   container-type: size;
   position: relative;
