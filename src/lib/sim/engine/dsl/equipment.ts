@@ -88,6 +88,7 @@ export function equipmentPlayEffects(keywords: readonly KeywordInstance[]): Trig
                   filter: { zone: "board", tags: ["Equipment"], controller: "friendly" },
                   count: { upTo: 1 },
                   bind: "equipment",
+                  payableEquip: true,
                 },
                 { kind: "weaponmaster", card: { bound: "equipment" } },
               ],

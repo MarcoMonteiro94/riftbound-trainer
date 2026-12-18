@@ -42,9 +42,9 @@ describe("Azir Weaponmaster pays the Equip cost from ready runes (#777)", () => 
     expect(game.state.cards[soldier!]!.attachments).toContain(gear);
   });
 
-  it("leaves the Equipment alone when no pool and no rune can pay", () => {
+  it("does not offer the prompt and leaves the Equipment alone when nothing can pay", () => {
     const { game, gear } = azirTurn(0);
-    if (game.state.pendingDecision !== undefined) game.decide([gear]);
+    expect(game.state.pendingDecision).toBeNull();
     resolveAll(game);
     expect(game.state.cards[gear]!.attachedTo).toBeUndefined();
   });
