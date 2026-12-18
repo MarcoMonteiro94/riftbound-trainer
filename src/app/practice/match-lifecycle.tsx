@@ -150,7 +150,11 @@ function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) 
       <h2 id="battlefield-title" className={styles.title} ref={heading} tabIndex={-1}>
         Choose your battlefield
       </h2>
-      <p className={styles.muted}>Your opponent picks in secret too. Both are revealed together.</p>
+      <p className={styles.muted}>
+        {opponentName === "Bot"
+          ? "Bot picks in secret too. Both are revealed together."
+          : "Your opponent picks in secret too. Both are revealed together."}
+      </p>
       <ul className={styles.battlefieldChoices} aria-label="Battlefields">
         {options.map((defId, index) => (
           <BattlefieldChoice
@@ -421,8 +425,9 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
 
 /** The other seat's opening hand: backs only, it never shows. */
 function CardBacks({ count }: { count: number }) {
+  const opponentName = useOpponentName();
   return (
-    <ul className={styles.backs} aria-label={`Opponent's hand: ${count} cards`}>
+    <ul className={styles.backs} aria-label={`${possessive(opponentName)} hand: ${count} cards`}>
       {Array.from({ length: count }, (_, index) => (
         <li key={index} className={styles.back} aria-hidden="true" />
       ))}
@@ -769,6 +774,7 @@ function ResultChip({
  */
 export function ConcedeControl({ seat }: { readonly seat?: Seat } = {}) {
   const viewer = useActiveSeat(seat);
+  const opponentName = useOpponentName();
   const view = useView(viewer);
   const dispatch = useDispatch();
   const [confirming, setConfirming] = useState(false);
@@ -812,7 +818,11 @@ export function ConcedeControl({ seat }: { readonly seat?: Seat } = {}) {
   };
   return (
     <div role="group" aria-label="Confirm concede" className={styles.confirm}>
-      <p>Concede this game? Your opponent wins.</p>
+      <p>
+        {opponentName === "Bot"
+          ? "Concede this game? Bot wins."
+          : "Concede this game? Your opponent wins."}
+      </p>
       <div className={styles.actions}>
         <button
           type="button"

@@ -186,6 +186,38 @@ describe("buildMatchFeedback", () => {
     expect(burn.conquest).toBeNull();
   });
 
+  it("#785: names the other seat Bot in turn, score and result notices", () => {
+    const c = createScenarioController("incinerate");
+    const view = c.getView("p1");
+    const turn = buildMatchFeedback(
+      [{ kind: "turnStarted", turnPlayer: "p2", number: 2 }],
+      view,
+      c.defs,
+      "p1",
+      1,
+      "Bot",
+    );
+    expect(turn.notices.map((n) => n.text)).toEqual(["Bot's turn"]);
+    const score = buildMatchFeedback(
+      [{ kind: "pointsGained", seat: "p2", amount: 1 }],
+      view,
+      c.defs,
+      "p1",
+      2,
+      "Bot",
+    );
+    expect(score.notices.map((n) => n.text)).toEqual(["Bot scored"]);
+    const result = buildMatchFeedback(
+      [{ kind: "gameEnded", winner: "p2", reason: "victory" }],
+      view,
+      c.defs,
+      "p1",
+      3,
+      "Bot",
+    );
+    expect(result.notices.map((n) => n.text)).toEqual(["Bot wins"]);
+  });
+
   it("announces the result from the viewer's side", () => {
     const c = createScenarioController("incinerate");
     const view = c.getView("p1");

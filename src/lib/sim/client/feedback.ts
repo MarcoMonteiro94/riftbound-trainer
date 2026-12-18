@@ -110,6 +110,7 @@ export function buildMatchFeedback(
   defs: CardDefinitionMap,
   viewer: Seat,
   nonceBase: number,
+  opponentName: "Opponent" | "Bot" = "Opponent",
 ): MatchFeedback {
   const cards = new Map<string, CardFeedback>();
   const battlefields = new Map<string, BattlefieldFeedback>();
@@ -222,7 +223,7 @@ export function buildMatchFeedback(
         addNotice(
           `score:${event.seat}`,
           "score",
-          event.seat === viewer ? "You scored" : "Opponent scored",
+          event.seat === viewer ? "You scored" : `${opponentName} scored`,
         );
         break;
       }
@@ -232,7 +233,7 @@ export function buildMatchFeedback(
         addNotice(
           `score:${event.seat}`,
           "score",
-          event.seat === viewer ? "You scored" : "Opponent scored",
+          event.seat === viewer ? "You scored" : `${opponentName} scored`,
         );
         break;
       }
@@ -241,14 +242,14 @@ export function buildMatchFeedback(
         addNotice(
           `turn:${index}`,
           "turn",
-          event.turnPlayer === viewer ? "Your turn" : "Opponent's turn",
+          event.turnPlayer === viewer ? "Your turn" : `${opponentName}'s turn`,
         );
         break;
       case "gameEnded":
         addNotice(
           `result:${event.winner}`,
           "result",
-          event.winner === viewer ? "You win" : "Opponent wins",
+          event.winner === viewer ? "You win" : `${opponentName} wins`,
         );
         break;
       default:

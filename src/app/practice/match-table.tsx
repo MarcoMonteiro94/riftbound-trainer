@@ -247,7 +247,7 @@ export function MatchTable({
   // Against the bot the screen is always the human's seat.
   const seat = bot ? viewer : handSeat;
   const view = useView(seat);
-  const feedback = useMatchFeedback(seat);
+  const feedback = useMatchFeedback(seat, opponentLabel);
   const pendingDecision = usePendingDecision(seat);
   const pending = pendingDecision !== null;
   const mobileSheet = useMobileSheet();
