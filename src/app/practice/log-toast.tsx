@@ -26,7 +26,7 @@ export function LogToast({
   readonly logOpen: boolean;
   readonly onOpen: () => void;
 }) {
-  const last = lastBotAction(useLoggedActions(viewer), bot);
+  const last = lastBotAction(useLoggedActions(viewer, bot), bot);
   const text = botActionText(last, bot);
   const index = last?.index ?? null;
   // The history that exists on arrival is not news: only a later action toasts.

@@ -112,6 +112,7 @@ describe("showdownSummary", () => {
       attacker: "You",
       defender: "Opponent",
       focus: "You",
+      passed: null,
       text: "Combat at b-bf-3 · Attacker: You · Defender: Opponent · Focus: You",
     });
     expect(showdownSummary(controller.getView("p2"), DECK_DEFS, "p2")?.text).toBe(
@@ -215,5 +216,31 @@ describe("table view of a Showdown", () => {
       showdownDetail: "Attacker: You · Defender: Opponent · Focus: None",
     });
     expect(table.battlefields.filter((bf) => bf.showdownDetail !== null)).toHaveLength(1);
+  });
+});
+
+describe("the Showdown line shows who already passed Focus (#749)", () => {
+  const passedBy = (seat: "p1" | "p2") => {
+    const view = createScenarioController("showdown").getView("p1");
+    return { ...view, showdown: { ...view.showdown!, focusPasses: [seat] } };
+  };
+
+  it("says 'Opponent passed' when the other seat passed", () => {
+    const summary = showdownSummary(passedBy("p2"), DECK_DEFS, "p1");
+    expect(summary).toMatchObject({ focus: "You", passed: "Opponent" });
+    expect(summary!.text).toMatch(/ · Focus: You · Opponent passed$/);
+  });
+
+  it("says 'Bot passed' against the bot, in the summary and on the battlefield chip", () => {
+    const view = passedBy("p2");
+    expect(showdownSummary(view, DECK_DEFS, "p1", "Bot")!.text).toMatch(/ · Bot passed$/);
+    const table = buildTableView(view, DECK_DEFS, "p1", undefined, { opponentName: "Bot" });
+    expect(table.battlefields.find((bf) => bf.showdownDetail !== null)!.showdownDetail).toBe(
+      "Focus: You · Bot passed",
+    );
+  });
+
+  it("does not repeat the viewer's own pass", () => {
+    expect(showdownSummary(passedBy("p1"), DECK_DEFS, "p1")!.passed).toBeNull();
   });
 });

@@ -58,7 +58,7 @@ test("the turn log lists the setup: picks, battlefields, coin toss and turn orde
   const log = page.getByTestId("turn-log");
   await expect(log).toBeVisible();
   await expect(log.getByText("You chose a battlefield")).toBeVisible();
-  await expect(log.getByText("Opponent chose a battlefield")).toBeVisible();
+  await expect(log.getByText("Bot chose a battlefield")).toBeVisible();
   await expect(log.getByText(/^Battlefields revealed: /)).toBeVisible();
   await expect(log.getByText("You won the coin toss")).toBeVisible();
   await expect(log.getByText("You chose to go second")).toBeVisible();

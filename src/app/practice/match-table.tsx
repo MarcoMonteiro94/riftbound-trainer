@@ -475,6 +475,7 @@ export function MatchTable({
                 <PlayTable
                   seat={seat}
                   reveal={prefs.reveal}
+                  opponentName={bot ? "Bot" : "Opponent"}
                   onSelectedPreview={setSelectedPreview}
                   turnAction={
                     <TurnColumn

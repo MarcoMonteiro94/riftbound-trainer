@@ -86,7 +86,7 @@ export function BotStatus({
   }, [thinking, deadline]);
   const remainingSeconds =
     thinking && deadline !== null && countdown?.deadline === deadline ? countdown.seconds : null;
-  const last = lastBotAction(useLoggedActions(viewer), bot);
+  const last = lastBotAction(useLoggedActions(viewer, bot), bot);
   const text = botActionText(last, bot);
   return (
     <div className={styles.status} data-testid="bot-status" data-thinking={thinking}>

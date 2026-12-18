@@ -191,6 +191,7 @@ export function historyTimeline(history: MatchHistory, context: TimelineContext)
       defs: context.defs,
       viewer: context.viewer,
       seen: mergeSeen(step.entries, context.viewer),
+      opponentName: context.bot === null ? "Opponent" : "Bot",
     });
     const keyLines = lines.filter((line) => !line.minor && line.kind !== "turnStarted");
     const primary =

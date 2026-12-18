@@ -83,6 +83,8 @@ export interface LogContext {
    * shows under that id: a Rune recycled to the Rune Deck, a unit that died.
    */
   readonly seen?: SeenCards;
+  /** How the other seat is named: "Bot" against the bot (#749); "Opponent" by default. */
+  readonly opponentName?: "Opponent" | "Bot";
 }
 
 /** Card id → the `defId` a seat saw for it (never a hidden card). */
@@ -193,17 +195,17 @@ function list(items: readonly string[]): string {
 }
 
 /** How the log names the seats: from the viewer's side, never "p1"/"p2". */
-function seatWords(viewer: Seat) {
+function seatWords(viewer: Seat, other: "Opponent" | "Bot" = "Opponent") {
   const you = (seat: Seat) => seat === viewer;
   return {
     /** Subject: "You" or "Opponent". */
-    who: (seat: Seat) => (you(seat) ? "You" : "Opponent"),
+    who: (seat: Seat) => (you(seat) ? "You" : other),
     /** Object: "you" or "Opponent". */
-    whom: (seat: Seat) => (you(seat) ? "you" : "Opponent"),
+    whom: (seat: Seat) => (you(seat) ? "you" : other),
     /** Possessive: "your" or "Opponent's". */
-    whose: (seat: Seat) => (you(seat) ? "your" : "Opponent's"),
+    whose: (seat: Seat) => (you(seat) ? "your" : `${other}'s`),
     /** "you have" or "Opponent has". */
-    has: (seat: Seat) => (you(seat) ? "you have" : "Opponent has"),
+    has: (seat: Seat) => (you(seat) ? "you have" : `${other} has`),
     /** "your" or "their", after the seat was named. */
     own: (seat: Seat) => (you(seat) ? "your" : "their"),
   };
@@ -282,7 +284,7 @@ function unknownKind(event: never): never {
  */
 export function formatEvents(events: readonly GameEvent[], context: LogContext): LogEntry[] {
   const { viewer } = context;
-  const { who, whom, whose, has, own } = seatWords(viewer);
+  const { who, whom, whose, has, own } = seatWords(viewer, context.opponentName);
   const names = knownNames(events, context);
   const boardRefs = new Map<CardInstanceId, CardInstanceId>();
   for (const event of events) {

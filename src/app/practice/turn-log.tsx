@@ -28,14 +28,20 @@ import styles from "./turn-log.module.css";
 export type { LoggedAction } from "./turn-log-model";
 
 /** Agrupa as linhas formatadas pelo intent que gerou os eventos (uma linha por evento). */
-export function useLoggedActions(viewer: Seat): readonly LoggedAction[] {
+export function useLoggedActions(viewer: Seat, bot: Seat | null = null): readonly LoggedAction[] {
   const { defs } = useMatchController();
   const log = useLog();
   const view = useView(viewer);
   return useMemo(() => {
     const lines = formatEvents(
       log.flatMap((entry) => entry.events),
-      { view, defs, viewer, seen: mergeSeen(log, viewer) },
+      {
+        view,
+        defs,
+        viewer,
+        seen: mergeSeen(log, viewer),
+        opponentName: bot === null ? "Opponent" : "Bot",
+      },
     );
     const actions: LoggedAction[] = [];
     let cursor = 0;
@@ -45,7 +51,7 @@ export function useLoggedActions(viewer: Seat): readonly LoggedAction[] {
       actions.push({ seat: entry.intent.seat, lines: slice, index });
     });
     return actions;
-  }, [defs, log, view, viewer]);
+  }, [bot, defs, log, view, viewer]);
 }
 
 /** The last action by `bot` that shows in the log, or null. */
@@ -89,7 +95,7 @@ export function TurnLog({
   /** The card to highlight on the table, or null. */
   readonly onHighlight?: (card: LogCardRef | null) => void;
 }) {
-  const actions = useLoggedActions(viewer);
+  const actions = useLoggedActions(viewer, bot);
   const lastBot = lastBotAction(actions, bot);
   const [keyEvents, setKeyEvents] = useState(true);
   const sections = useMemo(

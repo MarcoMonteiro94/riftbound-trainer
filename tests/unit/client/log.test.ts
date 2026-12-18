@@ -785,6 +785,15 @@ describe("showdownEnded names who passed Focus last (#733)", () => {
   it("shows the viewer's own closing pass", () => {
     expect(line(ended("p1"), "p1")).toBe("You passed Focus: Showdown at a Battlefield ended");
   });
+  it("names the bot 'Bot' when the match is against it (#749)", () => {
+    const entries = formatEvents([ended("p2")], {
+      view: projectState(createGame(duelConfig(3), DEFS), "p1"),
+      defs: DEFS,
+      viewer: "p1",
+      opponentName: "Bot",
+    });
+    expect(entries[0]!.text).toBe("Bot passed Focus: Showdown at a Battlefield ended");
+  });
   it("keeps the plain line when no one is named", () => {
     expect(line(ended(), "p1")).toBe("Showdown at a Battlefield ended");
   });
