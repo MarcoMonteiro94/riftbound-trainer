@@ -18,7 +18,7 @@ import {
   type Seat,
 } from "@/lib/sim/engine";
 
-type Who = "You" | "Opponent";
+type Who = "You" | "Opponent" | "Bot";
 
 export interface ShowdownSummary {
   readonly battlefield: CardInstanceId;
@@ -29,6 +29,8 @@ export interface ShowdownSummary {
   readonly defender: Who | null;
   /** Who holds Focus (345); null when nobody does. */
   readonly focus: Who | null;
+  /** The other seat when it already passed Focus in this Showdown ("Bot passed", #749). */
+  readonly passed: Who | null;
   /** One line: "Combat at X · Attacker: You · Defender: Opponent · Focus: You". */
   readonly text: string;
 }
@@ -38,11 +40,12 @@ export function showdownSummary(
   view: GameState,
   defs: CardDefinitionMap,
   viewer: Seat,
+  opponentName: "Opponent" | "Bot" = "Opponent",
 ): ShowdownSummary | null {
   const showdown = view.showdown;
   if (showdown === null) return null;
   const who = (seat: Seat | null): Who | null =>
-    seat === null ? null : seat === viewer ? "You" : "Opponent";
+    seat === null ? null : seat === viewer ? "You" : opponentName;
   const battlefieldName =
     defs[view.cards[showdown.battlefield]?.defId ?? ""]?.name ?? "Battlefield";
   const kind = showdown.kind === "combat" ? "Combat" : "Showdown";
@@ -53,6 +56,9 @@ export function showdownSummary(
   if (attacker !== null) parts.push(`Attacker: ${attacker}`);
   if (defender !== null) parts.push(`Defender: ${defender}`);
   parts.push(`Focus: ${focus ?? "None"}`);
+  const passed =
+    focus !== null && showdown.focusPasses.some((seat) => seat !== viewer) ? opponentName : null;
+  if (passed !== null) parts.push(`${passed} passed`);
   return {
     battlefield: showdown.battlefield,
     battlefieldName,
@@ -60,6 +66,7 @@ export function showdownSummary(
     attacker,
     defender,
     focus,
+    passed,
     text: parts.join(" · "),
   };
 }

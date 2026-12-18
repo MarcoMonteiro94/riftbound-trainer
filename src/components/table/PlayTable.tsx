@@ -67,6 +67,8 @@ export interface PlayTableProps {
   readonly onSelectedPreview?: (card: PreviewCard | null) => void;
   /** The primary turn action, rendered on the board (rule 22). */
   readonly turnAction?: ReactNode;
+  /** How the other seat is named on the board: "Bot" in a match against the bot (#749). */
+  readonly opponentName?: "Opponent" | "Bot";
 }
 
 type ToastIconKind = "target" | "error" | "runes" | "view" | "close" | "check";
@@ -150,6 +152,7 @@ export function PlayTable({
   reveal = false,
   onSelectedPreview,
   turnAction,
+  opponentName,
 }: PlayTableProps = {}) {
   const controller = useMatchController();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -667,8 +670,9 @@ export function PlayTable({
     ? buildTableView(controller.getState(), defs, me, rules.effectProviders, {
         revealOpponentDeck: true,
         runeDeckNames,
+        opponentName,
       })
-    : buildTableView(view, defs, me, rules.effectProviders, { runeDeckNames });
+    : buildTableView(view, defs, me, rules.effectProviders, { runeDeckNames, opponentName });
   const detailCard = detailId
     ? ([
         ...table.you.hand,

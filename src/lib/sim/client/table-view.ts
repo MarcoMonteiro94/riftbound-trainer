@@ -456,6 +456,8 @@ export interface TableViewOptions {
   readonly revealOpponentDeck?: boolean;
   /** Prompted rune deck names per seat (from the match config), for the Rune Deck art. */
   readonly runeDeckNames?: Partial<Record<Seat, string>>;
+  /** How the other seat is named in the Showdown line: "Bot" against the bot (#749). */
+  readonly opponentName?: "Opponent" | "Bot";
 }
 
 /**
@@ -471,7 +473,7 @@ export function buildTableView(
   options: TableViewOptions = {},
 ): TableView {
   const ctx: Ctx = { state, defs, providers };
-  const summary = showdownSummary(state, defs, viewer);
+  const summary = showdownSummary(state, defs, viewer, options.opponentName);
   const view = (id: CardInstanceId) => cardView(ctx, id);
   const battlefields = state.battlefields.map((bf): BattlefieldView => {
     const status: BattlefieldStatus =
@@ -510,6 +512,7 @@ export function buildTableView(
               summary.attacker && `Attacker: ${summary.attacker}`,
               summary.defender && `Defender: ${summary.defender}`,
               `Focus: ${summary.focus ?? "None"}`,
+              summary.passed && `${summary.passed} passed`,
             ]
               .filter(Boolean)
               .join(" · "),
