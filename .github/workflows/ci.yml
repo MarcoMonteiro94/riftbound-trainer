@@ -46,7 +46,8 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The suite is at ~20 minutes on main; leave room for new specs and variance (#785).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
