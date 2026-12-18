@@ -1,0 +1,73 @@
+{
+  "legend": "Vi - Piltover Enforcer",
+  "champion": "Vi - Destructive",
+  "mainDeck": [
+    {
+      "name": "Vi - Destructive",
+      "count": 2
+    },
+    {
+      "name": "Hextech Gauntlets",
+      "count": 3
+    },
+    {
+      "name": "Daring Poro",
+      "count": 3
+    },
+    {
+      "name": "Pouty Poro",
+      "count": 3
+    },
+    {
+      "name": "Falling Star",
+      "count": 3
+    },
+    {
+      "name": "Incinerate",
+      "count": 3
+    },
+    {
+      "name": "Hextech Ray",
+      "count": 3
+    },
+    {
+      "name": "Blast Corps Cadet",
+      "count": 3
+    },
+    {
+      "name": "Gem Jammer",
+      "count": 3
+    },
+    {
+      "name": "Legion Rearguard",
+      "count": 3
+    },
+    {
+      "name": "Chemtech Enforcer",
+      "count": 3
+    },
+    {
+      "name": "Sacred Shears",
+      "count": 3
+    },
+    {
+      "name": "Vanguard Sergeant",
+      "count": 3
+    },
+    {
+      "name": "Forsaken Baccai",
+      "count": 1
+    }
+  ],
+  "runes": [
+    {
+      "name": "Fury Rune",
+      "count": 6
+    },
+    {
+      "name": "Order Rune",
+      "count": 6
+    }
+  ],
+  "battlefields": ["Aspirant's Climb", "Vilemaw's Lair", "Kinkou Temple"]
+}
