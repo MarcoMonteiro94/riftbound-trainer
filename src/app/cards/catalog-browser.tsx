@@ -1,15 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { DomainGlyph, LibraryCard } from "@/components/cards";
 import { useLocalDecks } from "@/app/decks/local-deck";
@@ -226,10 +218,19 @@ export function CatalogBrowser({
     }
   }, [pathname, key]);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<{ key: string; message: string } | null>(null);
+  const [error, setError] = useState<{
+    key: string;
+    message: string;
+    source: "replace" | "more";
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const requestId = useRef(0);
+  const activeRef = useRef(active);
   const pendingScroll = useRef<number | null>(null);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   useLayoutEffect(() => {
     if (pendingScroll.current === null) return;
@@ -244,7 +245,7 @@ export function CatalogBrowser({
     if (key === page.key) return;
     const controller = new AbortController();
     const id = ++requestId.current;
-    fetchCardPage(active, 0, CARD_PAGE_SIZE, controller.signal)
+    fetchCardPage(activeRef.current, 0, CARD_PAGE_SIZE, controller.signal)
       .then((result) => {
         if (id !== requestId.current) return;
         setError(null);
@@ -252,10 +253,14 @@ export function CatalogBrowser({
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted || id !== requestId.current) return;
-        setError({ key, message: cause instanceof Error ? cause.message : "Couldn't load cards." });
+        setError({
+          key,
+          message: cause instanceof Error ? cause.message : "Couldn't load cards.",
+          source: "replace",
+        });
       });
     return () => controller.abort();
-  }, [active, key, page.key, attempt]);
+  }, [key, page.key, attempt]);
 
   async function showMore() {
     if (loadingMore) return;
@@ -280,19 +285,31 @@ export function CatalogBrowser({
       );
     } catch (cause: unknown) {
       if (id === requestId.current) {
-        setError({ key, message: cause instanceof Error ? cause.message : "Couldn't load cards." });
+        setError({
+          key,
+          message: cause instanceof Error ? cause.message : "Couldn't load cards.",
+          source: "more",
+        });
       }
     } finally {
       setLoadingMore(false);
     }
   }
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  function retry() {
+    if (error?.key === key && error.source === "more") {
+      void showMore();
+      return;
+    }
+    setError(null);
+    setAttempt((n) => n + 1);
+  }
   // Phones: everything but the search hides behind a "Filters" button (desktop always shows it).
   const [panelOpen, setPanelOpen] = useState(false);
   const filterCount = activeFilterCount(filters);
-  const resultsTotal = page.total;
-  const visible = page.entries;
+  const replaceFailed = error?.key === key && error.source === "replace";
+  const resultsTotal = replaceFailed ? 0 : page.total;
+  const visible = replaceFailed ? [] : page.entries;
   const filtering = hasActiveFilters(active);
 
   function clearAll() {
@@ -536,7 +553,11 @@ export function CatalogBrowser({
         </div>
       ) : (
         <>
-          <ul className={styles.grid} data-testid="card-grid" aria-busy={page.key !== key}>
+          <ul
+            className={styles.grid}
+            data-testid="card-grid"
+            aria-busy={page.key !== key && !replaceFailed}
+          >
             {visible.map(({ card, variants }, index) => (
               <li key={card.name} className={styles.cell}>
                 <LibraryCard
