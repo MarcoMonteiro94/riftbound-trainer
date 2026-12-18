@@ -67,8 +67,9 @@
  * Public reveal events and deck-search rules are separate from private observations.
  */
 
+import type { ApplyResult } from "./apply-intent";
 import { IllegalIntentError } from "./errors";
-import type { IntentInput } from "./intents";
+import type { IntentInput, IntentType } from "./intents";
 import { facedownCardsOf } from "./zones";
 import {
   SEATS,
@@ -76,13 +77,19 @@ import {
   opponentOf,
   type CardInstance,
   type CardInstanceId,
+  type GameEvent,
   type GameState,
+  type Location,
   type PlayerZones,
   type Seat,
+  type TargetedSnapshot,
 } from "./types";
 
 /** `defId` of a card the viewer cannot see. Never a real print id. */
 export const HIDDEN_DEF_ID = "__hidden__";
+
+/** Placeholder card id in a projected event for a card the viewer cannot see. */
+export const HIDDEN_CARD_ID = "?";
 
 /** Whether `id` is a placeholder (`?owner:zone:index`) rather than a real card id. */
 export function isHandle(id: string): boolean {
@@ -503,4 +510,330 @@ export function resolveHandles(state: GameState, seat: Seat, intent: IntentInput
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)]));
   };
   return resolve(intent) as IntentInput;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Online log projection (Phase 7)                                 */
+/* ---------------------------------------------------------------- */
+
+/** One log entry redacted for a viewer: minimal intent, scrubbed events, and what it saw. */
+export interface ProjectedLogEntry {
+  /** Only what groups and labels the log line; never cardIds, payWith or answer. */
+  readonly intent: { readonly type: IntentType; readonly seat: Seat };
+  /** Events with hidden ids replaced by the placeholder and hidden source defIds scrubbed. */
+  readonly events: readonly GameEvent[];
+  /** The definition of each card id the viewer saw in the events (never a hidden card). */
+  readonly seen: Readonly<Record<string, string>>;
+}
+
+const HIDDEN_CARD = HIDDEN_CARD_ID as CardInstanceId;
+
+function unknownEventKind(event: never): never {
+  throw new Error(`projectEvents: no projection for event kind ${(event as GameEvent).kind}`);
+}
+
+/**
+ * `events` as `viewer` may know them, from the states right before and right
+ * after (a card visible in either one keeps its id). Hidden card ids become
+ * `HIDDEN_CARD_ID`, keeping list lengths; defIds of hidden sources become
+ * `HIDDEN_DEF_ID`. Public payloads (`cardPlayed.defId`, `revealed.defIds`) stay.
+ */
+export function projectEvents(
+  before: GameState,
+  after: GameState,
+  events: readonly GameEvent[],
+  viewer: Seat,
+): readonly GameEvent[] {
+  const visible = new Set<CardInstanceId>();
+  for (const cid of visibleCards(before, viewer)) visible.add(cid);
+  for (const cid of visibleCards(after, viewer)) visible.add(cid);
+
+  // DefIds that only hidden cards carry in either state: a source with no
+  // card id (or a looked-back payload) still must not name one of these.
+  const visibleDefs = new Set<string>();
+  const hiddenOnlyDefs = new Set<string>();
+  for (const state of [before, after]) {
+    for (const [rawId, card] of Object.entries(state.cards)) {
+      if (visible.has(rawId as CardInstanceId)) visibleDefs.add(card.defId);
+      else hiddenOnlyDefs.add(card.defId);
+    }
+  }
+  for (const defId of visibleDefs) hiddenOnlyDefs.delete(defId);
+
+  const mapId = (cid: CardInstanceId): CardInstanceId => (visible.has(cid) ? cid : HIDDEN_CARD);
+  const mapNullableId = (cid: CardInstanceId | null): CardInstanceId | null =>
+    cid === null ? null : mapId(cid);
+  const mapIds = (cids: readonly CardInstanceId[]): readonly CardInstanceId[] => cids.map(mapId);
+  const mapLocation = (location: Location): Location =>
+    location.kind === "battlefield" ? { ...location, id: mapId(location.id) } : location;
+  const scrubSourceDef = (source: CardInstanceId | null, defId: string): string => {
+    if (source === null) return hiddenOnlyDefs.has(defId) ? HIDDEN_DEF_ID : defId;
+    return visible.has(source) ? defId : HIDDEN_DEF_ID;
+  };
+  const scrubCard = (card: CardInstance): CardInstance => {
+    const { seenBy: _seenBy, ...rest } = card;
+    void _seenBy;
+    const { lastDamage } = rest;
+    return {
+      ...rest,
+      id: mapId(rest.id),
+      ...(visible.has(rest.id) ? {} : { defId: HIDDEN_DEF_ID }),
+      ...(rest.attachedTo === undefined ? {} : { attachedTo: mapId(rest.attachedTo) }),
+      ...(rest.attachments === undefined ? {} : { attachments: mapIds(rest.attachments) }),
+      lastDamage:
+        lastDamage === null
+          ? null
+          : {
+              ...lastDamage,
+              source: mapNullableId(lastDamage.source),
+              ...(lastDamage.sources === undefined ? {} : { sources: mapIds(lastDamage.sources) }),
+            },
+    };
+  };
+  const mapSnapshot = (snapshot: TargetedSnapshot): TargetedSnapshot => ({
+    ...snapshot,
+    target: mapId(snapshot.target),
+    ...(snapshot.defId === undefined
+      ? {}
+      : { defId: visible.has(snapshot.target) ? snapshot.defId : HIDDEN_DEF_ID }),
+  });
+
+  const project = (event: GameEvent): GameEvent => {
+    switch (event.kind) {
+      case "turnStarted":
+      case "phaseStarted":
+      case "stepStarted":
+      case "burnOut":
+      case "gameEnded":
+      case "battlefieldChosen":
+      case "coinToss":
+      case "turnOrderChosen":
+      case "mulligan":
+      case "decisionRequested":
+      case "decided":
+      case "chainItemRemoved":
+      case "cleanup":
+      case "pointsGained":
+      case "pointsLost":
+      case "recycled":
+      case "predicted":
+      case "xpChanged":
+        return event;
+      case "runeActivated":
+        return { ...event, rune: mapId(event.rune) };
+      case "cardPlayed":
+        return { ...event, card: mapId(event.card) };
+      case "playedCardEntered":
+        return { ...event, source: mapId(event.source), card: mapId(event.card) };
+      case "abilityActivated":
+        return {
+          ...event,
+          source: mapNullableId(event.source),
+          defId: scrubSourceDef(event.source, event.defId),
+        };
+      case "attached":
+        return { ...event, card: mapId(event.card), unit: mapId(event.unit) };
+      case "cardsDrawn":
+        return { ...event, cards: mapIds(event.cards) };
+      case "battlefieldsRevealed":
+        return {
+          ...event,
+          battlefields: event.battlefields.map((entry) => ({
+            ...entry,
+            card: mapId(entry.card),
+          })),
+        };
+      case "optionalSkipped":
+        return event.source === undefined ? event : { ...event, source: mapId(event.source) };
+      case "targeted":
+        return {
+          ...event,
+          source: mapNullableId(event.source),
+          targets: mapIds(event.targets),
+          ...(event.snapshot === undefined ? {} : { snapshot: event.snapshot.map(mapSnapshot) }),
+          ...(event.sourceDefId === undefined
+            ? {}
+            : { sourceDefId: scrubSourceDef(event.source, event.sourceDefId) }),
+        };
+      case "countered":
+        return { ...event, source: mapNullableId(event.source) };
+      case "tokenCeasedToExist":
+        return { ...event, card: mapId(event.card) };
+      case "unitKilled":
+        return {
+          ...event,
+          unit: mapId(event.unit),
+          trashId: mapId(event.trashId),
+          attributedTo: mapNullableId(event.attributedTo),
+          ...(event.attributedToAll === undefined
+            ? {}
+            : { attributedToAll: mapIds(event.attributedToAll) }),
+          ...(event.lookBack === undefined
+            ? {}
+            : {
+                lookBack: {
+                  card: scrubCard(event.lookBack.card),
+                  where: event.lookBack.where,
+                },
+              }),
+        };
+      case "battlefieldControlLost":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "recalled":
+        return { ...event, card: mapId(event.card) };
+      case "cardHidden":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "hiddenRemoved":
+        return {
+          ...event,
+          battlefield: mapId(event.battlefield),
+          trashId: mapId(event.trashId),
+        };
+      case "scored":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "finalPointDenied":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "controlEstablished":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "showdownStaged":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "showdownStarted":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "focusPassed":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "showdownEnded":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "combatStaged":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "combatStarted":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "unitDesignated":
+        return {
+          ...event,
+          battlefield: mapId(event.battlefield),
+          unit: mapId(event.unit),
+        };
+      case "combatDamageAssigned":
+        return {
+          ...event,
+          battlefield: mapId(event.battlefield),
+          assignments: event.assignments.map((assignment) => ({
+            ...assignment,
+            unit: mapId(assignment.unit),
+          })),
+        };
+      case "damagePrevented":
+        return { ...event, target: mapId(event.target), source: mapNullableId(event.source) };
+      case "damageDealt":
+        return {
+          ...event,
+          target: mapId(event.target),
+          source: mapNullableId(event.source),
+          ...(event.sources === undefined ? {} : { sources: mapIds(event.sources) }),
+        };
+      case "unitsHealed":
+        return { ...event, units: mapIds(event.units) };
+      case "combatEnded":
+        return { ...event, battlefield: mapId(event.battlefield) };
+      case "unitMoved":
+        return {
+          ...event,
+          unit: mapId(event.unit),
+          from: mapLocation(event.from),
+          to: mapLocation(event.to),
+        };
+      case "controllerChanged":
+        return { ...event, card: mapId(event.card) };
+      case "exhausted":
+        return { ...event, card: mapId(event.card) };
+      case "readied":
+        return { ...event, card: mapId(event.card) };
+      case "becameEmpowered":
+        return { ...event, card: mapId(event.card) };
+      case "stunned":
+        return { ...event, unit: mapId(event.unit) };
+      case "mightChanged":
+        return { ...event, unit: mapId(event.unit) };
+      case "mightGiven":
+        return { ...event, source: mapId(event.source), unit: mapId(event.unit) };
+      case "becameMighty":
+        return { ...event, unit: mapId(event.unit) };
+      case "countersChanged":
+        return { ...event, card: mapId(event.card) };
+      case "runesChanneled":
+        return { ...event, runes: mapIds(event.runes) };
+      case "drew":
+        return { ...event, cards: mapIds(event.cards) };
+      case "discarded":
+        return { ...event, cards: mapIds(event.cards) };
+      case "banished":
+        return { ...event, card: mapId(event.card), banishedId: mapId(event.banishedId) };
+      case "returnedToHand":
+        return { ...event, card: mapId(event.card), handId: mapId(event.handId) };
+      case "revealed":
+        return { ...event, cards: mapIds(event.cards) };
+      case "looked":
+        return { ...event, cards: mapIds(event.cards) };
+      case "burned":
+        return { ...event, cards: mapIds(event.cards) };
+      case "leftBoard":
+        return { ...event, card: mapId(event.card) };
+      default:
+        return unknownEventKind(event);
+    }
+  };
+  return events.map(project);
+}
+
+/**
+ * What `viewer` saw of every card id the events name, in the full states
+ * right before and right after (the state after wins). Hidden cards never
+ * enter it. Same contract as the client log's `seenCards` (#669).
+ */
+export function seenCardsFor(
+  before: GameState,
+  after: GameState,
+  events: readonly GameEvent[],
+  viewer: Seat,
+): Readonly<Record<string, string>> {
+  const ids = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") {
+      if (value in before.cards || value in after.cards) ids.add(value);
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (value !== null && typeof value === "object") {
+      for (const item of Object.values(value)) walk(item);
+    }
+  };
+  walk(events);
+  const seen: Record<string, string> = {};
+  if (ids.size === 0) return seen;
+  for (const state of [before, after]) {
+    const visible = visibleCards(state, viewer);
+    for (const id of ids) {
+      const cid = id as CardInstanceId;
+      if (!visible.has(cid)) continue;
+      const defId = state.cards[cid]?.defId;
+      if (defId !== undefined && defId !== HIDDEN_DEF_ID) seen[id] = defId;
+    }
+  }
+  return seen;
+}
+
+/** The redacted log entry of one applied intent, from `before` and the result. */
+export function projectLogEntry(
+  before: GameState,
+  result: ApplyResult,
+  viewer: Seat,
+): ProjectedLogEntry {
+  return {
+    intent: { type: result.intent.type, seat: result.intent.seat },
+    events: projectEvents(before, result.state, result.events, viewer),
+    seen: seenCardsFor(before, result.state, result.events, viewer),
+  };
 }

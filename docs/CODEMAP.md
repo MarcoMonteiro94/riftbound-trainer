@@ -8,18 +8,18 @@ ao mover ou apagar um arquivo, atualize o mapa.
 
 As dependências só descem: `client`/`online` → `ai` → `scripts`/`cards` → `engine`.
 
-| Camada                | Pasta                     | Papel                                                                           |
-| --------------------- | ------------------------- | ------------------------------------------------------------------------------- |
-| engine                | `src/lib/sim/engine/`     | Regras do jogo, TypeScript puro, `(state, intent) => state`                     |
-| dsl (parte do engine) | `src/lib/sim/engine/dsl/` | AST e interpretador dos card scripts                                            |
-| scripts               | `src/lib/sim/scripts/`    | Schemas Zod da DSL, validação semântica e um script por carta                   |
-| cards                 | `src/lib/sim/cards/`      | Catálogo impresso (RiftHunt, fonte única), decks, adapter para `CardDefinition` |
-| ai                    | `src/lib/sim/ai/`         | Bots e runner bot × bot                                                         |
-| client                | `src/lib/sim/client/`     | Controller da partida, modelos de leitura e hooks React                         |
-| online                | `src/lib/sim/online/`     | Transporte/persistência Supabase (ainda vazio)                                  |
-| app                   | `src/app/`                | Rotas Next.js (App Router) e telas                                              |
-| components            | `src/components/`         | Componentes React de UI (mesa)                                                  |
-| db                    | `src/lib/db/`             | Drizzle: schema (`schema.ts`), só servidor                                      |
+| Camada                | Pasta                     | Papel                                                                                                                                        |
+| --------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| engine                | `src/lib/sim/engine/`     | Regras do jogo, TypeScript puro, `(state, intent) => state`                                                                                  |
+| dsl (parte do engine) | `src/lib/sim/engine/dsl/` | AST e interpretador dos card scripts                                                                                                         |
+| scripts               | `src/lib/sim/scripts/`    | Schemas Zod da DSL, validação semântica e um script por carta                                                                                |
+| cards                 | `src/lib/sim/cards/`      | Catálogo impresso (RiftHunt, fonte única), decks, adapter para `CardDefinition`                                                              |
+| ai                    | `src/lib/sim/ai/`         | Bots e runner bot × bot                                                                                                                      |
+| client                | `src/lib/sim/client/`     | Controller da partida, modelos de leitura e hooks React                                                                                      |
+| online                | `src/lib/sim/online/`     | Núcleo F7 (I1): `protocol.ts` v1, `redact.ts`, `session.ts`, `timeouts.ts`, `store.ts`, `decks.ts`; desenho em `docs/online-architecture.md` |
+| app                   | `src/app/`                | Rotas Next.js (App Router) e telas                                                                                                           |
+| components            | `src/components/`         | Componentes React de UI (mesa)                                                                                                               |
+| db                    | `src/lib/db/`             | Drizzle: schema (`schema.ts`), só servidor                                                                                                   |
 
 ## Engine (`src/lib/sim/engine/`)
 
@@ -34,7 +34,7 @@ Núcleo
 - `errors.ts`: falhas esperadas (intent ilegal) com mensagem em inglês para a UI.
 - `rules.ts`: `EngineRules`, as partes plugáveis das regras, passadas a cada chamada.
 - `legal-intents.ts`: intents que um assento pode enviar agora (UI e bots): decide, mulligan, jogar, hide, activateAbility (uma por habilidade e custo-base), runas e movimento. Aceita `{ trusted: true }` para os rollouts do bot: a mesma lista na mesma ordem, bem mais barata. Setup interativo (#606, `GameConfig.setup: "interactive"`; o padrão `"auto"` não muda nada): fases `battlefield` → `turnOrder` → `mulligan`; intents `chooseBattlefield` (escolha secreta, `GameState.setup.picks`, ocultada na projeção) e `chooseTurnOrder` (só o vencedor do sorteio, `coinWinner`, sorteado com o rng da seed ao revelar os battlefields); eventos `battlefieldChosen`, `battlefieldsRevealed`, `coinToss`, `turnOrderChosen`; testes em `tests/unit/engine/setup-606.test.ts`.
-- `projection.ts`: visão por assento (`projectState`); esconde informação oculta.
+- `projection.ts`: visão por assento (`projectState`); esconde informação oculta. Também redige o log online (`projectEvents`, `seenCardsFor`, `projectLogEntry`; `tests/unit/engine/projection-log.test.ts`).
 - `replay.ts`, `hash.ts`: replay determinista (config + log de intents) e hash canônico.
 - `rng.ts`: PRNG seedado como funções puras sobre `GameState.rng`.
 - `config.ts`, `create-game.ts`, `deck.ts`: config da partida, Setup Process, compra/recycle.
