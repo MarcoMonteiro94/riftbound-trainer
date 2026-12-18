@@ -35,12 +35,16 @@ describe("Temporal Breach: [Hidden]. Banish a unit, then its owner plays it to t
         { kind: "choose", filter: { type: "unit" }, bind: "unit" },
         { kind: "banish", bind: "banished", bindLocation: "unitLocation" },
         {
-          kind: "playCardFrom",
-          from: "banishment",
-          who: { ownerOf: { bound: "banished" } },
-          actor: { ownerOf: { bound: "banished" } },
-          cost: { ignore: { all: true } },
-          location: { boundLocation: "unitLocation", force: true },
+          kind: "if",
+          condition: { kind: "bound", bound: "banished" },
+          then: {
+            kind: "playCardFrom",
+            from: "banishment",
+            who: { ownerOf: { bound: "banished" } },
+            actor: { ownerOf: { bound: "banished" } },
+            cost: { ignore: { all: true } },
+            location: { boundLocation: "unitLocation", force: true },
+          },
         },
       ],
     });
@@ -74,6 +78,19 @@ describe("Temporal Breach: [Hidden]. Banish a unit, then its owner plays it to t
     );
     expect(namedIn(game, "p2", "banishment", expensive.id)).toHaveLength(0);
     expect(game.state.cards[battlefield]!.defId).toBeDefined();
+  });
+
+  it("banishing a token ends the effect without error (the token ceases to exist, 186.1)", () => {
+    const game = makeGame({ p1: { hand: [breach.id] }, p2: { base: [expensive.id] } }, defs);
+    const [token] = namedIn(game, "p2", "base", expensive.id);
+    game.edit((draft) => {
+      draft.cards[token!]!.token = true;
+    });
+    expect(() => cast(game)).not.toThrow();
+    expect(namedIn(game, "p2", "base", expensive.id)).toHaveLength(0);
+    expect(namedIn(game, "p2", "banishment", expensive.id)).toHaveLength(0);
+    expect(game.state.cards[token!]).toBeUndefined();
+    expect(game.state.chain.items).toHaveLength(0);
   });
 
   it("rejects when there is no unit to banish", () => {

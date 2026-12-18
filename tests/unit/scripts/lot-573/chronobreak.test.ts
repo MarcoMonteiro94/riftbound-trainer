@@ -41,6 +41,18 @@ describe("Chronobreak: pay any Power; banish that many of your units, each is re
     expect(game.state.battlefields[0]!.units).toHaveLength(0);
   });
 
+  it("banishing a token ends the effect without error (the token ceases to exist, 186.1)", () => {
+    const { game, unit } = stage();
+    game.edit((draft) => {
+      draft.cards[unit]!.token = true;
+    });
+    expect(() => play(game, 1, "Base")).not.toThrow();
+    expect(game.state.cards[unit]).toBeUndefined();
+    expect(game.state.players.p1.banishment).toHaveLength(0);
+    expect(game.state.battlefields[0]!.units).toHaveLength(0);
+    expect(game.state.chain.items).toHaveLength(0);
+  });
+
   it("replays the banished unit to the same battlefield when asked", () => {
     const { game } = stage();
     play(game, 1, "Same location");
