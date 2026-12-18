@@ -42,15 +42,6 @@ async function solveDecision(page: Page, yes: boolean): Promise<boolean> {
       await confirm.first().click();
       return true;
     }
-    // No celular uma escolha de vários alvos começa dobrada: abre para o Confirm.
-    const show = decision.getByRole("button", { name: "Show decision" });
-    if (
-      (await show.isVisible().catch(() => false)) &&
-      (await show.isEnabled().catch(() => false))
-    ) {
-      await show.click();
-      return true;
-    }
     // Opções do painel (descarte, modos, alvos no desktop), antes da mesa.
     const ignored =
       /^(Confirm|Cancel|No|Yes|Pass|Resolve|Clear|Back|Minimize|More:|Less:|Choose runes|Setup|Show decision)$/i;
@@ -79,6 +70,17 @@ async function solveDecision(page: Page, yes: boolean): Promise<boolean> {
     if (!(await button.isEnabled().catch(() => false))) continue;
     await button.click();
     return true;
+  }
+  if (decisionVisible) {
+    // No celular uma escolha de vários alvos termina dobrada: abre para o Confirm.
+    const show = decision.getByRole("button", { name: "Show decision" });
+    if (
+      (await show.isVisible().catch(() => false)) &&
+      (await show.isEnabled().catch(() => false))
+    ) {
+      await show.evaluate((el) => (el as HTMLButtonElement).click());
+      return true;
+    }
   }
   return false;
 }
