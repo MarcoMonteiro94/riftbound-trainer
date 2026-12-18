@@ -1,3 +1,5 @@
+"use client";
+
 import type { CSSProperties } from "react";
 import type { PlayerView } from "@/lib/sim/client";
 import { ViewCardButton } from "@/components/cards";

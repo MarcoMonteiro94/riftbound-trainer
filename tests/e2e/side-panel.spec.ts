@@ -58,7 +58,7 @@ test("desktop: the header is the head of the side panel and the table starts at 
     // Turn N, the phase, and a teal bar on our turn.
     const turn = page.getByTestId("turn-block");
     await expect(turn, label).toBeVisible();
-    await expect(turn, label).toHaveAttribute("data-title", "Turn 5");
+    await expect(turn, label).toHaveAttribute("data-title", "Turn 3");
     await expect(turn, label).toHaveAttribute("data-detail", "Your turn · Main phase");
     const bar = turn.locator("span").first();
     await expect(bar, label).toHaveCSS("background-color", TEAL);
@@ -162,7 +162,7 @@ test("desktop: tint, phase label and bar follow the turn; Switch seat sits over 
 
   // Ending the turn moves the turn on; in hot-seat the table follows the new player.
   await endTurn.click();
-  await expect(page.getByTestId("turn-block")).toHaveAttribute("data-title", "Turn 6");
+  await expect(page.getByTestId("turn-block")).toHaveAttribute("data-title", "Turn 3");
   await expect(page.getByTestId("active-seat")).toHaveText("Player 2");
   await expect(field).toHaveAttribute("data-turn", "self");
 

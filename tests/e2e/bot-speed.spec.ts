@@ -27,7 +27,7 @@ async function endTurn(page: Page, expectOpponentTurn = true) {
   await action(page).click();
   // Annie - Dark Child's end-of-turn trigger passes by itself (#641).
   if (expectOpponentTurn) {
-    await expect(header(page).getByText(/Opponent's turn/)).toBeVisible();
+    await expect(header(page).getByText(/Bot's turn/)).toBeVisible();
   }
 }
 

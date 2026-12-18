@@ -1,3 +1,5 @@
+"use client";
+
 import type { TableView } from "@/lib/sim/client";
 import styles from "./table.module.css";
 import { useOpponentName } from "./opponent-name";

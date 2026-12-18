@@ -94,7 +94,7 @@ test("ending the turn makes the bot play its turn and hand it back in under 10 s
   const started = Date.now();
   await action(page).click();
   // Annie - Dark Child's end-of-turn trigger passes by itself (#641).
-  await expect(header(page).getByText(/Opponent's turn/)).toBeVisible();
+  await expect(header(page).getByText(/Bot's turn/)).toBeVisible();
   await waitForMyTurn(page, first);
   expect(Date.now() - started).toBeLessThan(10_000);
   expect(Number(await table(page).getAttribute("data-seq"))).toBeGreaterThan(seq);

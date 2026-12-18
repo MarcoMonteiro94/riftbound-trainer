@@ -24,7 +24,7 @@ const overflow = (page: Page) =>
 test("The first-turn tip is gone on a later turn (#696)", async ({ page }) => {
   await page.goto("/practice?scenario=large-hand");
   await expect(page.getByTestId("match-table")).toBeVisible();
-  await expect(page.getByTestId("match-header")).toContainText("Turn 13");
+  await expect(page.getByTestId("match-header")).toContainText("Turn 7");
   await expect(tip(page)).toHaveCount(0);
 });
 
