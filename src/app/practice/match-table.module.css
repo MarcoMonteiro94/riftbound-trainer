@@ -546,9 +546,17 @@
   .sheet[data-modal="true"] .panelTitle:focus {
     outline: none;
   }
+  /* #791: minimized, the decision is a strip at the top, clear of the menu column,
+     the bottom bar (Skip animation, Undo, Leave), the hand and the battlefields. */
   .sheetCollapsed {
-    padding-top: 4px;
-    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+    top: calc(4px + env(safe-area-inset-top));
+    right: auto;
+    bottom: auto;
+    left: calc((100vw - 52px) / 2);
+    width: fit-content;
+    max-width: calc(100vw - 68px);
+    padding: 4px var(--space-2);
+    translate: -50% 0;
   }
   .panel > .panelSection:not(.sheet) {
     display: none;
@@ -565,8 +573,14 @@
     padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
   }
   .sheetCollapsed {
-    padding-top: 4px;
-    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+    padding: 4px var(--space-2);
+  }
+}
+
+/* #791: minimized, the decision strip takes the top edge; the bot toast steps aside. */
+@media (max-width: 899.98px) {
+  .table:has(.sheetCollapsed) [data-testid="log-toast"] {
+    display: none;
   }
 }
 
