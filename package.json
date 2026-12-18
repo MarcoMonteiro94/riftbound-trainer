@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "test:db": "vitest run --config vitest.db.config.ts",
     "test:e2e": "playwright test",
+    "test:e2e:property": "E2E_PROPERTY=1 playwright test tests/e2e/property --project=desktop",
     "test:e2e:real": "E2E_REAL_PLAY=1 playwright test tests/e2e/real-play",
     "play:hands": "tsx scripts/play/hands.ts",
     "check:real-play": "tsx scripts/play/check-no-injected-state.ts",

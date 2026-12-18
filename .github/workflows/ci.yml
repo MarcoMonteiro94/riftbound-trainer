@@ -142,6 +142,39 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  e2e-property:
+    name: e2e (property, short)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_E2E: "1"
+      E2E_PROPERTY: "1"
+      # Fixed seed: the PR job is reproducible. The nightly workflow (property-nightly.yml) uses random seeds.
+      PROP_SEED: "7"
+      PROP_STEPS: "40"
+      PROP_SHRINK_BUDGET: "6"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:e2e:property
+      # On failure: seed + minimal actions + screenshot + trace per case.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: property-failures
+          path: |
+            test-results/property/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
   e2e-real-play:
     name: e2e (real play, 1440 + 390)
     runs-on: ubuntu-latest

@@ -14,14 +14,21 @@ const noDbSpec = /decks-unavailable\.spec\.ts/;
 // Cenários de jogo real (#778) rodam em job próprio (E2E_REAL_PLAY=1, `pnpm test:e2e:real`).
 const realPlaySpec = /real-play[\\/].*\.spec\.ts/;
 const realPlay = process.env.E2E_REAL_PLAY === "1";
-const skip = realPlay ? [noDbSpec] : [noDbSpec, realPlaySpec];
+// Testes de propriedade da UI (#782): job próprio (E2E_PROPERTY=1, `pnpm test:e2e:property`).
+const propertySpec = /e2e[\\/]property[\\/].*\.spec\.ts/;
+const property = process.env.E2E_PROPERTY === "1";
+const skip = property
+  ? [noDbSpec, realPlaySpec]
+  : realPlay
+    ? [noDbSpec, propertySpec]
+    : [noDbSpec, realPlaySpec, propertySpec];
 
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   // Real play is deterministic (seed + fixed deck): a retry would only hide a flaky proof.
-  retries: process.env.CI && !realPlay ? 2 : 0,
+  retries: process.env.CI && !realPlay && !property ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI
     ? [["github"], ["html", { open: "never" }]]

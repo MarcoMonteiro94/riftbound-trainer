@@ -1,0 +1,257 @@
+/**
+ * Invariantes da mesa (#782), lidas no navegador a cada passo. `collectViolations` roda dentro de
+ * `page.evaluate`: precisa ser autocontida (nada de imports nem closures); o texto cru vem como
+ * `RegExp` serializado em `rawText`. Cada violação é `{ kind, detail }`.
+ */
+import type { Page } from "@playwright/test";
+import { RAW_TEXT, type Violation } from "./property";
+
+export async function checkInvariants(page: Page): Promise<Violation[]> {
+  let found = await page.evaluate(collectViolations, { rawText: RAW_TEXT.source });
+  // Transições de entrada (painel de decisão, overlays) deixam a tela num estado intermediário por
+  // um instante: só vale a violação que persiste depois de ela assentar.
+  const transient = new Set(["decision", "covered", "offscreen"]);
+  for (
+    let retry = 0;
+    retry < 3 && found.length > 0 && found.every((v) => transient.has(v.kind));
+    retry++
+  ) {
+    await page.waitForTimeout(300);
+    found = await page.evaluate(collectViolations, { rawText: RAW_TEXT.source });
+  }
+  return found;
+}
+
+export function collectViolations(arg: { rawText: string }): { kind: string; detail: string }[] {
+  const out: { kind: string; detail: string }[] = [];
+  const add = (kind: string, detail: string) => {
+    if (out.length < 12) out.push({ kind, detail });
+  };
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const EPS = 1.5;
+  const table = document.querySelector<HTMLElement>('[data-testid="match-table"]');
+  if (!table) {
+    add("table-missing", "match-table is not on the page");
+    return out;
+  }
+  const seat = table.dataset.seat ?? "p1";
+
+  const nameOf = (el: Element): string => {
+    const label = el.getAttribute("aria-label")?.trim();
+    const text = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+    return `${el.tagName.toLowerCase()}[${label || text || "?"}]`;
+  };
+  const shown = (el: Element): boolean =>
+    (el as HTMLElement).checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+
+  /** O retângulo do elemento recortado pelos ancestrais que cortam (overflow) e pela janela. */
+  const clipped = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    let left = r.left;
+    let top = r.top;
+    let right = r.right;
+    let bottom = r.bottom;
+    let fixedAbove = getComputedStyle(el).position === "fixed";
+    for (let p = el.parentElement; p && p !== document.body && !fixedAbove; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.position === "fixed") fixedAbove = true;
+      if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+      const pr = p.getBoundingClientRect();
+      if (cs.overflowX !== "visible") {
+        left = Math.max(left, pr.left);
+        right = Math.min(right, pr.right);
+      }
+      if (cs.overflowY !== "visible") {
+        top = Math.max(top, pr.top);
+        bottom = Math.min(bottom, pr.bottom);
+      }
+    }
+    return { left, top, right, bottom, own: r };
+  };
+
+  const setupOpen = [...document.querySelectorAll<HTMLElement>("button")].some(
+    (b) => /^Close setup/i.test((b.textContent ?? "").trim()) && shown(b),
+  );
+
+  // 1. A tela não rola.
+  const doc = document.documentElement;
+  if (doc.scrollWidth > vw + EPS || doc.scrollHeight > vh + EPS) {
+    add("scroll", `page ${doc.scrollWidth}x${doc.scrollHeight} > viewport ${vw}x${vh}`);
+  }
+  if (document.body.scrollWidth > vw + EPS || document.body.scrollHeight > vh + EPS) {
+    add("scroll", `body ${document.body.scrollWidth}x${document.body.scrollHeight} > ${vw}x${vh}`);
+  }
+
+  // 2 + 3. Nada interativo fora da janela nem coberto por outro elemento.
+  const interactive = document.querySelectorAll(
+    'button, a[href], input, select, textarea, [role="button"], [role="checkbox"], [role="menuitem"]',
+  );
+  for (const el of interactive) {
+    if (!shown(el)) continue;
+    if (el.closest("[inert]") || el.closest('[aria-hidden="true"]')) continue;
+    const c = clipped(el);
+    const visibleW = c.right - c.left;
+    const visibleH = c.bottom - c.top;
+    if (c.own.width < 2 || c.own.height < 2 || visibleW < 2 || visibleH < 2) continue;
+    if (c.left < -EPS || c.top < -EPS || c.right > vw + EPS || c.bottom > vh + EPS) {
+      add(
+        "offscreen",
+        `${nameOf(el)} at ${Math.round(c.left)},${Math.round(c.top)}-${Math.round(c.right)},${Math.round(c.bottom)} outside ${vw}x${vh}`,
+      );
+      continue;
+    }
+    // Runas e leque da mão se sobrepõem de propósito (a ponta de cada uma fica à mostra): o
+    // elemento só está coberto se quase nenhum ponto de uma grade 7x7 chega nele (< 15%).
+    const N = 7;
+    let hits = 0;
+    let centerHit: Element | null = null;
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const x = c.left + ((i + 0.5) / N) * visibleW;
+        const y = c.top + ((j + 0.5) / N) * visibleH;
+        const hit = document.elementFromPoint(x, y);
+        if (i === 3 && j === 3) centerHit = hit;
+        if (hit !== null && (el.contains(hit) || el.closest("label")?.contains(hit))) hits++;
+      }
+    }
+    const label = el.getAttribute("aria-label") ?? "";
+    // Runas se empilham de propósito (#539/#683): basta uma faixa à mostra.
+    // A mão em leque também se sobrepõe por desenho (#747): basta uma faixa à mostra.
+    const isRune = /^(Exhaust|Recycle) .*Rune/.test(label) || /^Select .*playable/.test(label);
+    if (isRune ? hits > 0 : hits / (N * N) >= 0.15) continue;
+    // Com um destino aberto ("Play here", "Move here") ou uma decisão no ar, a mesa está em modo
+    // modal: o overlay do destino/decisão cobre o que não é alvo dele (mover outra unidade,
+    // prévia da battlefield, outra carta da mão) e isso é o desenho, não um bug.
+    const coverer = centerHit as HTMLElement | null;
+    const modal =
+      coverer !== null &&
+      (coverer.closest('[data-testid="decision"], [role="dialog"]') !== null ||
+        /^(Play here|Move here|Choose )/.test(
+          (
+            coverer.closest("button")?.getAttribute("aria-label") ??
+            coverer.textContent ??
+            ""
+          ).trim(),
+        ));
+    // Título "Turn N · Você" fixo do log cobre entradas roladas por baixo dele; checkbox cru fica
+    // sob o próprio rótulo (ele é quem recebe o clique).
+    if (
+      coverer?.closest("h3, h4") &&
+      el.closest('[aria-label*="log" i], [data-testid*="log"], aside')
+    )
+      continue;
+    if (
+      el instanceof HTMLInputElement &&
+      coverer &&
+      (coverer.contains(el) || el.closest("label")?.contains(coverer))
+    )
+      continue;
+    // Gaveta de Setup aberta é modal e cobre o resto da tela por desenho.
+    if (setupOpen) continue;
+    // Runas e a faixa de unidades se sobrepõem a prévia da battlefield e a mão por desenho
+    // (#539/#683/#747): quem fica por cima é a runa/unidade, que é clicável.
+    // A prévia grande de uma carta é modal e cobre o resto da tela.
+    if (coverer?.closest('[aria-label*="large preview" i]')) continue;
+    const cl = (coverer?.closest("button")?.getAttribute("aria-label") ?? "").trim();
+    if (/^(Exhaust|Recycle) .*Rune/.test(cl)) continue;
+    if (/^Preview /.test(label) && coverer?.closest("ul[aria-label*='units' i]")) continue;
+    if (modal && /^(Move |Preview |Select |Exhaust |Recycle )/.test(label)) continue;
+    add(
+      "covered",
+      `${nameOf(el)} is covered by ${centerHit ? nameOf(centerHit) : "nothing"} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
+    );
+  }
+
+  // Cartas da mesa: nada fora da janela.
+  for (const el of document.querySelectorAll("[data-card-id]")) {
+    if (!shown(el)) continue;
+    const c = clipped(el);
+    if (c.right - c.left < 2 || c.bottom - c.top < 2) continue;
+    if (c.left < -EPS || c.top < -EPS || c.right > vw + EPS || c.bottom > vh + EPS) {
+      add("offscreen", `card ${nameOf(el)} outside ${vw}x${vh}`);
+    }
+  }
+
+  // 4. O Might exibido é o do engine.
+  const probe = (window as unknown as { __rbProbe?: { might(id: string): number | null } })
+    .__rbProbe;
+  if (probe) {
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '[data-card-type="unit"][data-card-id]',
+    )) {
+      const id = el.dataset.cardId!;
+      const engine = probe.might(id);
+      if (engine === null) continue;
+      const label = /(-?\d+) Might/.exec(el.getAttribute("aria-label") ?? "");
+      if (label && Number(label[1]) !== engine) {
+        add("might", `${nameOf(el)} label says ${label[1]} Might, engine says ${engine}`);
+      }
+      for (const badge of el.querySelectorAll<HTMLElement>(
+        '[class*="might"], [data-caption-might]',
+      )) {
+        const text = (badge.textContent ?? "").trim();
+        if (!/^-?\d+$/.test(text) || !shown(badge)) continue;
+        if (Number(text) !== engine) {
+          add("might", `${nameOf(el)} badge shows ${text}, engine says ${engine}`);
+        }
+      }
+    }
+  }
+
+  // 5. As cartas do oponente nunca ficam de ponta-cabeça (virada de lado, a de exaurida, vale).
+  for (const el of document.querySelectorAll<HTMLElement>("[data-owner]")) {
+    if (el.dataset.owner === seat || !shown(el)) continue;
+    let m = new DOMMatrix();
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      const t = getComputedStyle(n).transform;
+      if (t !== "none") m = new DOMMatrix(t).multiply(m);
+    }
+    const angle = (Math.atan2(m.b, m.a) * 180) / Math.PI;
+    if (Math.abs(angle) > 135)
+      add("upside-down", `${nameOf(el)} is rotated ${Math.round(angle)}deg`);
+  }
+
+  // 6. A decisão aberta está à vista e tem algo clicável dentro da janela.
+  if (table.dataset.decision === "pending") {
+    const decision = document.querySelector<HTMLElement>('[data-testid="decision"]');
+    const banner = [...document.querySelectorAll<HTMLElement>("body *")].some((e) => {
+      const own = [...e.childNodes]
+        .filter((n) => n.nodeType === 3)
+        .map((n) => n.textContent ?? "")
+        .join("")
+        .trim();
+      const label = e.tagName === "BUTTON" ? (e.textContent ?? "").trim() : own;
+      if (!/^(Choose |Show decision)/.test(label) || !shown(e)) return false;
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.bottom > 0 && r.top < vh;
+    });
+    // No celular a decisão minimiza em "Show decision" ou vira um banner "Choose ..." com os alvos no tabuleiro.
+    if ((!decision || !shown(decision)) && banner) {
+      // ok
+    } else if (!decision || !shown(decision)) {
+      add("decision", "a decision is pending but the decision panel is not visible");
+    } else {
+      const c = clipped(decision);
+      if (c.right - c.left < 2 || c.bottom - c.top < 2) {
+        add("decision", "the decision panel is clipped away");
+      } else if (c.left < -EPS || c.top < -EPS || c.right > vw + EPS || c.bottom > vh + EPS) {
+        add("decision", `the decision panel is outside the viewport (${vw}x${vh})`);
+      }
+    }
+  }
+
+  // 7. Nenhum texto cru (undefined, NaN, [object Object], :rb_x:) na tela nem nos rótulos.
+  const raw = new RegExp(arg.rawText);
+  const text = (document.body.innerText ?? "").split("\n");
+  for (const line of text) {
+    const hit = raw.exec(line);
+    if (hit) add("raw-text", `"${line.trim().slice(0, 100)}" contains "${hit[0]}"`);
+  }
+  for (const el of document.querySelectorAll("[aria-label]")) {
+    const label = el.getAttribute("aria-label") ?? "";
+    const hit = raw.exec(label);
+    if (hit) add("raw-text", `aria-label "${label.slice(0, 100)}" contains "${hit[0]}"`);
+  }
+  return out;
+}
