@@ -27,16 +27,23 @@ export default async function TablePreviewPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (process.env.NEXT_PUBLIC_E2E !== "1") notFound();
-  const { scenario, you, opponent, clock, youRunes, opponentRunes } = await searchParams;
+  const { scenario, you, opponent, clock, youRunes, opponentRunes, youHand } = await searchParams;
   const id = isTablePreviewId(scenario) ? scenario : "full-board";
   // `?youRunes=RRE&opponentRunes=EEEE` sets each rune row: R ready, E exhausted (#539).
   const row = (value: string | string[] | undefined) =>
     typeof value === "string" ? value.toUpperCase() : undefined;
   const viewerSeat = tablePreviewViewer(id);
-  const { state, defs, viewer } = projectedPreview(id, {
-    [viewerSeat]: row(youRunes),
-    [viewerSeat === "p1" ? "p2" : "p1"]: row(opponentRunes),
-  });
+  // `?youHand=14` leva a mão de quem vê a 14 cartas (#747).
+  const handSize =
+    typeof youHand === "string" && /^\d{1,2}$/.test(youHand) ? Number(youHand) : undefined;
+  const { state, defs, viewer } = projectedPreview(
+    id,
+    {
+      [viewerSeat]: row(youRunes),
+      [viewerSeat === "p1" ? "p2" : "p1"]: row(opponentRunes),
+    },
+    { [viewerSeat]: handSize },
+  );
   const table = buildTableView(state, defs, viewer);
   // `?you=` / `?opponent=` name the plates and `?clock=` gives both a clock (E2E of #509).
   const text = (value: string | string[] | undefined) =>

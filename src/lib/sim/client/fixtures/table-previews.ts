@@ -331,8 +331,30 @@ export function withRuneRows(preview: TablePreview, rows: RuneRows): TablePrevie
   return { ...preview, state };
 }
 
+/**
+ * Mão com `count` cartas por assento (#747): completa com o topo do Main Deck ou devolve o
+ * excesso ao topo dele. Só move cartas entre a mão e o deck, então a conservação vale.
+ */
+export type HandSizes = Partial<Record<Seat, number>>;
+
+export function withHandSizes(preview: TablePreview, sizes: HandSizes): TablePreview {
+  const state = produce(preview.state, (draft) => {
+    for (const [seat, count] of Object.entries(sizes) as [Seat, number | undefined][]) {
+      if (count === undefined || !Number.isInteger(count) || count < 0) continue;
+      const zones = draft.players[seat];
+      if (zones.hand.length > count) zones.mainDeck.unshift(...zones.hand.splice(count));
+      else zones.hand.push(...takeTop(draft, seat, "mainDeck", count - zones.hand.length));
+    }
+  });
+  return { ...preview, state };
+}
+
 /** The viewer's projection of a preview: what the table renders. */
-export function projectedPreview(id: TablePreviewId, rows: RuneRows = {}): TablePreview {
-  const preview = withRuneRows(tablePreview(id), rows);
+export function projectedPreview(
+  id: TablePreviewId,
+  rows: RuneRows = {},
+  hands: HandSizes = {},
+): TablePreview {
+  const preview = withHandSizes(withRuneRows(tablePreview(id), rows), hands);
   return { ...preview, state: projectState(preview.state, preview.viewer) };
 }
