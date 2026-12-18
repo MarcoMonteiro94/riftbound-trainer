@@ -28,6 +28,13 @@ describe("target pick (#579)", () => {
     expect(targetPickSheet({ ...base, bounds: one, selected: 1 })).toBe("open");
   });
 
+  it("keeps Confirm for a single friendly-only target and keeps the phone sheet hidden (#735)", () => {
+    const base = { targeting: true, onTable: true, bounds: one, onlyFriendly: true };
+    expect(confirmsOnTap(base)).toBe(false);
+    expect(targetPickSheet({ ...base, selected: 0 })).toBe("hidden");
+    expect(targetPickSheet({ ...base, selected: 1 })).toBe("hidden");
+  });
+
   it("leaves every other choice of objects as it was", () => {
     expect(targetPickSheet({ targeting: false, onTable: true, bounds: one, selected: 0 })).toBe(
       "open",

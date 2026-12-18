@@ -77,28 +77,36 @@ interface TargetPick {
   /** The objects are on the table, not cards looked at from a deck. */
   readonly onTable: boolean;
   readonly bounds: { readonly min: number; readonly max: number };
+  /** Every legal target belongs to the deciding seat (#735). */
+  readonly onlyFriendly?: boolean;
 }
 
 /**
  * #579 (§8): the single target of a play is chosen with one tap on the table,
- * which confirms it and puts the play on the chain. "Up to 1" and several
- * targets keep Confirm.
+ * which confirms it and puts the play on the chain. "Up to 1", several targets,
+ * and a target choice where every legal target is friendly (#735: the player
+ * must confirm in a second click) keep Confirm.
  */
-export function confirmsOnTap({ targeting, onTable, bounds }: TargetPick): boolean {
-  return targeting && onTable && bounds.min === 1 && bounds.max === 1;
+export function confirmsOnTap({ targeting, onTable, bounds, onlyFriendly }: TargetPick): boolean {
+  return targeting && onTable && bounds.min === 1 && bounds.max === 1 && onlyFriendly !== true;
 }
 
 /**
  * #579 (§12): the phone sheet of a play's targets. A single target needs none
  * (the toast asks and cancels); several, or a tap the engine refused, keep the
- * sheet, folded by default for several so the hand stays in sight. Every
- * other choice of objects keeps its open sheet.
+ * sheet, folded by default for several so the hand stays in sight. #735: a
+ * single target that is friendly-only also stays hidden, because the toast
+ * carries the warning and the Confirm button. Every other choice of objects
+ * keeps its open sheet.
  */
 export function targetPickSheet(
   pick: TargetPick & { readonly selected: number },
 ): "hidden" | "collapsed" | "open" {
   if (!pick.targeting || !pick.onTable) return "open";
-  if (confirmsOnTap(pick)) return pick.selected === 0 ? "hidden" : "open";
+  if (pick.bounds.min === 1 && pick.bounds.max === 1) {
+    if (confirmsOnTap(pick)) return pick.selected === 0 ? "hidden" : "open";
+    if (pick.onlyFriendly === true) return "hidden";
+  }
   return "collapsed";
 }
 

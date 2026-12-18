@@ -511,6 +511,59 @@ export function objectsSource(
   return top !== undefined && top.status === "pending" ? nameOf(top.sourceId) : null;
 }
 
+/** #735: the legal targets of a target choice, counted by side relative to the deciding seat. */
+export interface TargetSides {
+  readonly friendly: number;
+  readonly enemy: number;
+  /** Every legal target belongs to the deciding seat (and there is at least one). */
+  readonly onlyFriendly: boolean;
+}
+
+/**
+ * #735: a target `chooseObjects` (`params.target`) among units counts how many
+ * are controlled by the deciding seat (friendly) and how many by the opponent
+ * (enemy). Null for any other choice (a discard, readying runes, the cards of
+ * a deck), when the options are not all units, and when the choice has no
+ * action (Equip and Quick-Draw only ever target friendly units, so they keep
+ * their one-tap flow).
+ */
+export function targetSides(
+  view: Pick<GameState, "cards">,
+  defs: CardDefinitionMap,
+  decision: PendingDecision,
+): TargetSides | null {
+  if (
+    decision.kind !== "chooseObjects" ||
+    decision.params.target !== true ||
+    typeof decision.params.action !== "string"
+  ) {
+    return null;
+  }
+  const options = decision.options.filter((option): option is string => typeof option === "string");
+  if (options.length === 0 || options.length !== decision.options.length) return null;
+  let friendly = 0;
+  let enemy = 0;
+  for (const id of options) {
+    const card = view.cards[id as CardInstanceId];
+    const def = card ? defs[card.defId] : undefined;
+    if (!card || def?.type !== "unit") return null;
+    if (card.controller === decision.seat) friendly += 1;
+    else enemy += 1;
+  }
+  return {
+    friendly,
+    enemy,
+    onlyFriendly: friendly === options.length,
+  };
+}
+
+/** "1 friendly · 0 enemy" for a target choice's sides (#735). */
+export const targetSidesLabel = ({ friendly, enemy }: TargetSides): string =>
+  `${friendly} friendly · ${enemy} enemy`;
+
+/** The warning when every legal target belongs to the deciding seat (#735). */
+export const ONLY_FRIENDLY_TARGETS_WARNING = "No enemy targets: only friendly targets are legal.";
+
 /** The ids with the one at `from` moved to `to` (clamped to the list). */
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
   const next = [...items];

@@ -37,6 +37,7 @@ import {
   objectsProblem,
   objectsPrompt,
   objectsSource,
+  ONLY_FRIENDLY_TARGETS_WARNING,
   peekInstruction,
   peekPrompt,
   locationLabel,
@@ -48,6 +49,8 @@ import {
   playerChoiceLabel,
   replacementOrderOptions,
   runeGroups,
+  targetSides,
+  targetSidesLabel,
   topOrBottomQuestion,
   withGroupCount,
   yesNoQuestion,
@@ -389,6 +392,9 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
   // #474: cards the table doesn't show (the top of a deck) are laid out large,
   // in a row, in the sheet that drops from the top.
   const offBoard = offBoardOptions(view, decision);
+  // #735: a target choice counts friendly and enemy legal targets, and warns
+  // when every legal target belongs to the deciding seat.
+  const sides = offBoard ? null : targetSides(view, defs, decision);
   // #639: the heading names the card and what it does to the objects.
   const lead = offBoard
     ? peekLead(view, defs, decision, bounds, seat)
@@ -408,13 +414,32 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
       aria-label="Choose objects"
       data-off-board={offBoard ? "true" : undefined}
       data-on-table={offBoard ? undefined : "true"}
+      data-only-friendly={sides?.onlyFriendly ? "true" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) send([...selected]);
       }}
     >
       <div className={offBoard ? styles.peekBar : styles.panel}>
-        <p className={styles.lead}>{lead}</p>
+        <p className={styles.lead}>
+          {lead}
+          {sides !== null ? (
+            <>
+              {" "}
+              <span className={styles.sides} data-testid="target-sides">
+                {targetSidesLabel(sides)}
+              </span>
+              {sides.onlyFriendly ? (
+                <>
+                  {" "}
+                  <strong className={styles.targetWarning} data-testid="friendly-target-warning">
+                    {ONLY_FRIENDLY_TARGETS_WARNING}
+                  </strong>
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </p>
         {offBoard ? null : (
           <p className={`${styles.muted} ${styles.tableHint}`} data-objects-hint="">
             Tap them on the table or in the list.

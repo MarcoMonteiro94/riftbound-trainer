@@ -11,7 +11,13 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Seat } from "@/lib/sim/engine";
-import { decideIntentFor, objectBounds, type CardView } from "@/lib/sim/client";
+import {
+  decideIntentFor,
+  objectBounds,
+  objectsProblem,
+  targetSides,
+  type CardView,
+} from "@/lib/sim/client";
 import {
   useDispatch,
   useLegalIntents,
@@ -42,9 +48,13 @@ export interface PickInteraction {
   readonly targeting: boolean;
   /** One tap on a target answers the choice (a play's single target, #579). */
   readonly confirmsOnTap: boolean;
+  /** The chosen answer is legal and can be confirmed now (#735). */
+  readonly canConfirm: boolean;
   toggle(id: string): void;
   /** A tap on the table: answers at once when `confirmsOnTap`, else toggles. */
   tap(id: string): void;
+  /** Confirms the current selection with the engine's own legal intent (#735). */
+  confirm(): boolean;
   clear(): void;
 }
 
@@ -80,7 +90,14 @@ export function PickProvider({ seat, children }: { seat: Seat; children: ReactNo
   const bounds = active ? objectBounds(active) : null;
   const onTable = active ? !offBoardOptions(view, active) : false;
   const targeting = active !== null && targetingId === active.id;
-  const oneTap = bounds !== null && confirmsOnTap({ targeting, onTable, bounds });
+  const onlyFriendly =
+    active !== null && targetSides(view, controller.defs, active)?.onlyFriendly === true;
+  const oneTap = bounds !== null && confirmsOnTap({ targeting, onTable, bounds, onlyFriendly });
+  const canConfirm =
+    active !== null &&
+    bounds !== null &&
+    objectsProblem(selected.length, bounds) === null &&
+    controller.check(decideIntentFor(intents, seat, active.id, [...selected])).ok;
   const toggle = (id: string) => {
     if (!active || !bounds) return;
     const { max } = bounds;
@@ -101,6 +118,7 @@ export function PickProvider({ seat, children }: { seat: Seat; children: ReactNo
           onTable,
           targeting,
           confirmsOnTap: oneTap,
+          canConfirm,
           toggle,
           tap: (id) => {
             if (oneTap) {
@@ -110,6 +128,15 @@ export function PickProvider({ seat, children }: { seat: Seat; children: ReactNo
               if (controller.check(intent).ok && dispatch(intent).ok) return;
             }
             toggle(id);
+          },
+          confirm: () => {
+            if (!active || !bounds) return false;
+            if (objectsProblem(selected.length, bounds) !== null) return false;
+            const intent = decideIntentFor(controller.legalIntents(seat), seat, active.id, [
+              ...selected,
+            ]);
+            if (!controller.check(intent).ok) return false;
+            return dispatch(intent).ok;
           },
           clear: () => setDraft({ id: active.id, ids: [] }),
         }

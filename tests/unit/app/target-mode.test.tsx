@@ -120,6 +120,47 @@ describe("one tap on a single target (#579)", () => {
   }
 });
 
+describe("friendly-only targets (#735)", () => {
+  it("warns, counts the sides and asks for a second Confirm tap on the table", () => {
+    const controller: MatchController = createScenarioController("disintegrate-friendlies");
+    act(() =>
+      root.render(
+        <MatchProvider controller={controller}>
+          <MatchTable sourceLabel="Scenario disintegrate-friendlies" />
+        </MatchProvider>,
+      ),
+    );
+    act(() => button(/^Select Disintegrate/)!.click());
+    act(() => button("Confirm play")!.click());
+    const toast = container.querySelector('[data-testid="target-toast"]')!;
+    expect(toast.textContent).toContain("Choose target from Disintegrate");
+    expect(container.querySelector('[data-testid="target-toast-sides"]')?.textContent).toBe(
+      "2 friendly · 0 enemy",
+    );
+    expect(container.querySelector('[data-testid="target-toast-warning"]')?.textContent).toBe(
+      "No enemy targets: only friendly targets are legal.",
+    );
+    expect(container.querySelectorAll('[data-pick="eligible"]')).toHaveLength(2);
+    expect(container.querySelector('[data-testid="friendly-target-warning"]')).not.toBeNull();
+
+    const target = container.querySelector<HTMLButtonElement>('[data-pick="eligible"]')!;
+    const targetId = target.getAttribute("data-pick-id");
+    act(() => target.click());
+    // One tap only selects: the play waits for Confirm.
+    expect(controller.getState().pendingDecision).not.toBeNull();
+    expect(container.querySelector('[data-pick="chosen"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="target-toast"]')).not.toBeNull();
+    const confirm = container.querySelector<HTMLButtonElement>('[data-testid="target-confirm"]')!;
+    expect(confirm.disabled).toBe(false);
+    act(() => confirm.click());
+    const state = controller.getState();
+    expect(state.pendingDecision).toBeNull();
+    expect(container.querySelector('[data-testid="target-toast"]')).toBeNull();
+    const item = state.chain.items.at(-1)!;
+    expect(JSON.stringify(item.frame)).toContain(String(targetId));
+  });
+});
+
 describe("auto pay contextual chip (§5)", () => {
   it("pays and plays a card with a single legal location from its hand chip", () => {
     const controller = createScenarioController("main-three-runes");

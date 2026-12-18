@@ -32,6 +32,21 @@
   line-height: var(--leading-small);
 }
 
+/* #735: the legal targets by side and, when all are friendly, the warning. */
+.sides {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+  line-height: var(--leading-small);
+}
+
+.targetWarning {
+  color: var(--color-warn-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+}
+
 .options {
   display: flex;
   flex-direction: column;
@@ -564,6 +579,10 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+  .panel[data-on-table][data-only-friendly] .lead {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
   .panel[data-on-table] .tableHint {
     display: none;

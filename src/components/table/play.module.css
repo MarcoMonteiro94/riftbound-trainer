@@ -318,6 +318,16 @@
   --toast-ring: var(--color-danger);
   background: color-mix(in srgb, var(--color-danger-bg) 92%, var(--color-surface));
 }
+/* #735: the friendly-only warning needs a third line and the Confirm button. */
+.topToast[data-only-friendly] {
+  height: auto;
+  min-height: var(--touch-min);
+  padding-block: 4px;
+}
+.topToast[data-only-friendly] p {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
 .topToast > svg {
   flex: none;
   margin-right: var(--space-1);

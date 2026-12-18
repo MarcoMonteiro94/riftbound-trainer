@@ -19,6 +19,9 @@ import {
   buildTableView,
   equipIntentFor,
   equipableCards,
+  ONLY_FRIENDLY_TARGETS_WARNING,
+  targetSides,
+  targetSidesLabel,
   type CardView,
   type TableView,
 } from "@/lib/sim/client";
@@ -45,7 +48,7 @@ import { CardDetail } from "./help/CardDetail";
 import { unplayableNextStep } from "./help/unplayable-help";
 import { MoveContext, type MoveInteraction } from "./move-interaction";
 import { TargetProvider } from "./targeting";
-import { useMarkTargeting } from "./pick-interaction";
+import { useMarkTargeting, usePick } from "./pick-interaction";
 import { RuneContext, type RuneAbility, type RuneInteraction } from "./rune-interaction";
 import { Table } from "./Table";
 import styles from "./play.module.css";
@@ -188,6 +191,7 @@ export function PlayTable({
   // #579: the pick learns, in the same update, that the choice is a play's
   // target, so one tap answers it and the phone opens no sheet over the hand.
   const markTargeting = useMarkTargeting();
+  const pick = usePick();
   const setTargetSource = (source: typeof targetSource) => {
     setTargetSourceState(source);
     markTargeting(source?.decisionId ?? null);
@@ -329,6 +333,11 @@ export function PlayTable({
           cancel: () => cancelTarget(),
         }
       : null;
+  const targetTally =
+    targetMode !== null && pendingDecision !== null
+      ? targetSides(view, defs, pendingDecision)
+      : null;
+  const targetSidesText = targetTally !== null ? targetSidesLabel(targetTally) : null;
   function cancelTarget() {
     const undone = controller.undo();
     setTargetSource(null);
@@ -825,9 +834,41 @@ export function PlayTable({
                   data-testid="target-toast"
                   data-top-toast
                   data-preview-avoid
+                  data-only-friendly={targetTally?.onlyFriendly ? "true" : undefined}
                 >
                   <ToastIcon kind="target" />
-                  <p>Choose target from {targetMode.sourceName}</p>
+                  <p>
+                    Choose target from {targetMode.sourceName}
+                    {targetTally !== null ? (
+                      <>
+                        {" · "}
+                        <span data-testid="target-toast-sides">{targetSidesText}</span>
+                      </>
+                    ) : null}
+                    {targetTally?.onlyFriendly ? (
+                      <>
+                        {" "}
+                        <strong data-testid="target-toast-warning">
+                          {ONLY_FRIENDLY_TARGETS_WARNING}
+                        </strong>
+                      </>
+                    ) : null}
+                  </p>
+                  {targetTally?.onlyFriendly === true &&
+                  pick !== null &&
+                  pick.decisionId === targetMode.decisionId ? (
+                    <button
+                      type="button"
+                      className={styles.toastConfirm}
+                      data-testid="target-confirm"
+                      disabled={!pick.canConfirm}
+                      onClick={() => {
+                        if (pick.confirm()) setTargetSource(null);
+                      }}
+                    >
+                      Confirm target
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     aria-label="Cancel"
