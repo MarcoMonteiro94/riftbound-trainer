@@ -13,7 +13,7 @@ describe("Combat Chef: [Weaponmaster].", () => {
     expect(CARD_SCRIPTS["Combat Chef"]!.keywords).toEqual([{ id: "weaponmaster" }]);
   });
 
-  it("moves an attached Equipment to it and pays its Equip cost", () => {
+  it("moves an attached Equipment to it and reduces its Equip cost by one Power", () => {
     const game = makeGame({ p1: { hand: [sword.id, chef.id], base: [sergeant.id] } }, defs);
     const [target] = namedIn(game, "p1", "base", sergeant.id);
     game.play(sword.id);
@@ -31,7 +31,8 @@ describe("Combat Chef: [Weaponmaster].", () => {
     const [unit] = namedIn(game, "p1", "base", chef.id);
     expect(game.state.cards[gear!]!.attachedTo).toBe(unit);
     expect(game.state.cards[target!]!.attachments).toBeUndefined();
-    expect(game.state.runePools.p1.power.fury ?? 0).toBe(0);
+    // Long Sword is Equip [fury]: Weaponmaster reduces the single Power to 0 (821.1.c).
+    expect(game.state.runePools.p1.power.fury ?? 0).toBe(1);
   });
 
   it("Weaponmaster may decline, leaving the Equipment where it is and paying nothing", () => {

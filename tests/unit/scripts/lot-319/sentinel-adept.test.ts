@@ -13,7 +13,7 @@ describe("Sentinel Adept: [Weaponmaster].", () => {
     expect(CARD_SCRIPTS["Sentinel Adept"]!.keywords).toEqual([{ id: "weaponmaster" }]);
   });
 
-  it("moves an attached Equipment to it and pays its Equip cost", () => {
+  it("moves an attached Equipment to it and reduces its Equip cost by one Power", () => {
     const game = makeGame(
       {
         p1: {
@@ -39,7 +39,8 @@ describe("Sentinel Adept: [Weaponmaster].", () => {
     const [unit] = namedIn(game, "p1", "base", adept.id);
     expect(game.state.cards[gear!]!.attachedTo).toBe(unit);
     expect(game.state.cards[target!]!.attachments).toBeUndefined();
-    expect(game.state.runePools.p1.power.fury ?? 0).toBe(0);
+    // Long Sword is Equip [fury]: Weaponmaster reduces the single Power to 0 (821.1.c).
+    expect(game.state.runePools.p1.power.fury ?? 0).toBe(1);
   });
 
   it("Weaponmaster may decline, leaving the Equipment where it is and paying nothing", () => {

@@ -1,0 +1,26 @@
+{
+  "legend": "Garen - Might of Demacia",
+  "champion": "Garen - Commander",
+  "mainDeck": [
+    { "name": "Garen - Rugged", "count": 2 },
+    { "name": "Garen - Commander", "count": 1 },
+    { "name": "B.F. Sword", "count": 3 },
+    { "name": "Veteran Poro", "count": 3 },
+    { "name": "Daring Poro", "count": 3 },
+    { "name": "Nazuman Ntofo", "count": 3 },
+    { "name": "Vanguard Sergeant", "count": 3 },
+    { "name": "First Mate", "count": 3 },
+    { "name": "Noxian Drummer", "count": 3 },
+    { "name": "Petty Officer", "count": 3 },
+    { "name": "Confront", "count": 3 },
+    { "name": "Back to Back", "count": 3 },
+    { "name": "Decisive Strike", "count": 3 },
+    { "name": "Recruit the Vanguard", "count": 3 },
+    { "name": "Dune Drake", "count": 1 }
+  ],
+  "runes": [
+    { "name": "Body Rune", "count": 6 },
+    { "name": "Order Rune", "count": 6 }
+  ],
+  "battlefields": ["Trifarian War Camp", "Altar to Unity", "Navori Fighting Pit"]
+}

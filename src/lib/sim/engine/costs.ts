@@ -183,7 +183,7 @@ function symbolRank(symbol: PowerSymbol): number {
  * hardest to pay first (a domain's, then [C], then [A]), the later one
  * first among equals: the reduction the player would choose.
  */
-function removePower(power: readonly PowerSymbol[], count: number): PowerSymbol[] {
+export function removePower(power: readonly PowerSymbol[], count: number): PowerSymbol[] {
   const order = power
     .map((symbol, index) => ({ symbol, index }))
     .sort((a, b) => symbolRank(a.symbol) - symbolRank(b.symbol) || b.index - a.index)
