@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   DEFAULT_MUSIC_VOLUME,
+  MUSIC_ENABLED,
   MUSIC_TRACK_URL,
   readMusicEnabled,
   readMusicVolume,
@@ -18,6 +19,11 @@ import {
 const ACTIVATION_EVENTS = ["pointerdown", "mousedown", "touchstart", "keydown"] as const;
 
 export function MusicProvider({ children }: { readonly children: ReactNode }) {
+  if (!MUSIC_ENABLED) return <>{children}</>;
+  return <MusicProviderActive>{children}</MusicProviderActive>;
+}
+
+function MusicProviderActive({ children }: { readonly children: ReactNode }) {
   const enabled = useSyncExternalStore(subscribeMusic, readMusicEnabled, () => true);
   const volume = useSyncExternalStore(subscribeMusic, readMusicVolume, () => DEFAULT_MUSIC_VOLUME);
   const audioRef = useRef<HTMLAudioElement>(null);

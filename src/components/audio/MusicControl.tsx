@@ -4,6 +4,7 @@ import { Music2, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import {
   DEFAULT_MUSIC_VOLUME,
+  MUSIC_ENABLED,
   readMusicEnabled,
   readMusicVolume,
   subscribeMusic,
@@ -15,6 +16,11 @@ import styles from "./music.module.css";
 export type MusicControlVariant = "menu" | "panel" | "drawer";
 
 export function MusicControl({ variant = "panel" }: { readonly variant?: MusicControlVariant }) {
+  if (!MUSIC_ENABLED) return null;
+  return <MusicControlActive variant={variant} />;
+}
+
+function MusicControlActive({ variant = "panel" }: { readonly variant?: MusicControlVariant }) {
   const labelId = useId();
   const enabled = useSyncExternalStore(subscribeMusic, readMusicEnabled, () => true);
   const volume = useSyncExternalStore(subscribeMusic, readMusicVolume, () => DEFAULT_MUSIC_VOLUME);
@@ -65,6 +71,11 @@ export function MusicControl({ variant = "panel" }: { readonly variant?: MusicCo
 }
 
 export function MusicPopover() {
+  if (!MUSIC_ENABLED) return null;
+  return <MusicPopoverActive />;
+}
+
+function MusicPopoverActive() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_MUSIC_VOLUME,
   MUSIC_CHANGE_EVENT,
+  MUSIC_ENABLED,
   MUSIC_STORAGE_ENABLED,
   MUSIC_STORAGE_VOLUME,
   normalizeMusicVolume,
@@ -18,6 +19,10 @@ beforeEach(() => {
 });
 
 describe("music preferences", () => {
+  it("keeps the feature flag off until a new track is chosen (#848)", () => {
+    expect(MUSIC_ENABLED).toBe(false);
+  });
+
   it("defaults to music on at a low volume", () => {
     expect(DEFAULT_MUSIC_VOLUME).toBeLessThanOrEqual(0.3);
     expect(readMusicEnabled()).toBe(true);
