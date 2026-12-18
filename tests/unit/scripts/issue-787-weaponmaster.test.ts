@@ -12,12 +12,13 @@ import {
 
 const azir = free("Azir - Emperor of the Sands");
 const longSword = free("Long Sword");
-const doransShield = free("Doran's Shield");
-const defs = defsOf(azir, longSword, doransShield, rune);
+const hextech = free("Hextech Gauntlets");
+const defs = defsOf(azir, longSword, hextech, rune);
 
 /**
  * #787: Azir plays a Sand Soldier with Weaponmaster. After Azir's ability paid its
- * 1 Energy there is no pool and no ready rune left to pay an Equip cost.
+ * 1 Energy there is no pool left; the Weaponmaster choice is filtered by the
+ * Equip cost after its one-Power reduction (821.1.c, #837).
  */
 function azirTurn(runeCount: number, gears = [longSword]) {
   const game = makeGame(
@@ -49,15 +50,18 @@ function azirTurn(runeCount: number, gears = [longSword]) {
 
 describe("Weaponmaster with nothing payable (#787)", () => {
   it("does not offer the prompt when no Equip cost can be paid", () => {
-    const { game, gearIds } = azirTurn(0);
+    // Hextech Gauntlets is [3][A]: minus the Sand Soldier's 2 Might and one Power
+    // it still costs 1 Energy, and there is neither pool nor ready rune left.
+    const { game, gearIds } = azirTurn(0, [hextech]);
     expect(game.state.pendingDecision).toBeNull();
     resolveAll(game);
     expect(game.state.pendingDecision).toBeNull();
     expect(game.state.cards[gearIds[0]!]!.attachedTo).toBeUndefined();
   });
 
-  it("offers only Equipment whose Equip cost can be paid", () => {
-    const { game, gearIds } = azirTurn(1, [longSword, doransShield]);
+  it("offers only Equipment whose reduced Equip cost can be paid", () => {
+    // Long Sword ([fury]) is free through Weaponmaster; Hextech Gauntlets still costs 1 Energy.
+    const { game, gearIds } = azirTurn(0, [longSword, hextech]);
     const decision = game.state.pendingDecision;
     expect(decision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     const options = decision?.kind === "chooseObjects" ? decision.options : [];

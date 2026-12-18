@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { defsOf, free, makeGame, namedIn, resolveAll, rune, setPool, settle } from "./helpers";
 
 const azir = free("Azir - Emperor of the Sands");
-const equipment = free("Long Sword");
+const equipment = free("Skyfall of Areion");
 const defs = defsOf(azir, equipment, rune);
 
-/** #777: no Power floating in the pool, only a ready rune: Weaponmaster must still attach. */
+/** #777: no pool and only a ready rune: Weaponmaster must still pay the reduced Equip cost. */
 function azirTurn(runes: number) {
   const game = makeGame(
     {
@@ -31,8 +31,8 @@ function azirTurn(runes: number) {
 }
 
 describe("Azir Weaponmaster pays the Equip cost from ready runes (#777)", () => {
-  it("attaches the Equipment to the Sand Soldier with an empty Power pool and a ready rune", () => {
-    const { game, gear } = azirTurn(2);
+  it("attaches the Equipment to the Sand Soldier with an empty pool and a ready rune", () => {
+    const { game, gear } = azirTurn(1);
     expect(game.state.runePools.p1.power.fury ?? 0).toBe(0);
     expect(game.state.pendingDecision).toMatchObject({ kind: "chooseObjects", seat: "p1" });
     game.decide([gear]);

@@ -32,7 +32,7 @@ describe("Armed Assailant: [Accelerate]. [Weaponmaster].", () => {
     expect(run(true)).toBe(false);
   });
 
-  it("Weaponmaster moves an attached Equipment to it and pays its Equip cost", () => {
+  it("Weaponmaster moves an attached Equipment to it and reduces its Equip cost by one Power", () => {
     const game = makeGame(
       {
         p1: {
@@ -58,6 +58,7 @@ describe("Armed Assailant: [Accelerate]. [Weaponmaster].", () => {
     const [unit] = namedIn(game, "p1", "base", assailant.id);
     expect(game.state.cards[gear!]!.attachedTo).toBe(unit);
     expect(game.state.cards[target!]!.attachments).toBeUndefined();
-    expect(game.state.runePools.p1.power.fury ?? 0).toBe(0);
+    // Long Sword is Equip [fury]: Weaponmaster reduces the single Power to 0 (821.1.c).
+    expect(game.state.runePools.p1.power.fury ?? 0).toBe(1);
   });
 });

@@ -1,5 +1,5 @@
 import { produce, type Draft } from "immer";
-import { totalCost } from "../../costs";
+import { removePower, totalCost } from "../../costs";
 import { isIllegalIntentError, rejecter } from "../../errors";
 import { decisionPayment } from "../../payment";
 import { playTiming } from "../../play";
@@ -213,9 +213,9 @@ function weaponmasterCosts(
       effects,
       { defs, providers: rules.effectProviders, equipTarget: top },
     );
-    const power = [...total.power];
-    const discount = power.indexOf("A");
-    if (discount >= 0) power.splice(discount, 1);
+    // 821.1.c, 821.1.c.3: Weaponmaster reduces the Equip cost by one Power of
+    // any domain ([A]); an Equip cost with no Power is paid in full.
+    const power = removePower(total.power, 1);
     if (
       ability.cost.payAny ||
       ability.cost.discard ||
