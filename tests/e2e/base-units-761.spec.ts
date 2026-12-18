@@ -69,6 +69,17 @@ test("a Base with 6+ different objects leaves every unit clickable", async ({ pa
       for (let j = i + 1; j < boxes.length; j++)
         expect(overlap(boxes[i]!, boxes[j]!), `${at}: slots ${i} and ${j} apart`).toBe(false);
     await expectNoScroll(page, at);
+
+    // The exhausted Sand Soldier is turned 90° like any exhausted card, but its placeholder
+    // text reads upright: the name's line is wider than tall.
+    const name = base.locator('[data-testid="token-placeholder"] > span > span').first();
+    const line = await name.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rect = range.getClientRects()[0]!;
+      return { width: rect.width, height: rect.height };
+    });
+    expect(line.width, `${at}: token name reads upright`).toBeGreaterThan(line.height);
   }
 });
 

@@ -66,11 +66,13 @@ function typeLineOf(card: CardView): string | null {
 function TokenPlaceholder({ card }: { card: CardView }) {
   return (
     <span className={styles.tokenPlaceholder} data-testid="token-placeholder" aria-hidden="true">
-      <span className={styles.tokenName}>{card.name}</span>
-      <span className={styles.tokenType}>{typeLineOf(card)}</span>
-      {card.tags && card.tags.length > 0 ? (
-        <span className={styles.tokenTags}>{card.tags.join(" · ")}</span>
-      ) : null}
+      <span className={styles.tokenBody}>
+        <span className={styles.tokenName}>{card.name}</span>
+        <span className={styles.tokenType}>{typeLineOf(card)}</span>
+        {card.tags && card.tags.length > 0 ? (
+          <span className={styles.tokenTags}>{card.tags.join(" · ")}</span>
+        ) : null}
+      </span>
     </span>
   );
 }
