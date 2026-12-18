@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { findCatalogCard, findTokenPrint, TOKEN_DEFINITIONS } from "@/lib/sim/cards";
 import { TOKENS_WITHOUT_PRINT, tokenFallbackRules } from "@/lib/sim/cards/tokens";
@@ -32,5 +34,28 @@ describe("token art coverage (#754)", () => {
   it("gives the placeholder the rules text of a printless token that has one", () => {
     expect(tokenFallbackRules("Shadow Clone").join(" ")).toContain("[Assault 4]");
     expect(tokenFallbackRules("Sand Soldier")).toEqual([]);
+  });
+});
+
+// #813: RiftHunt, the single catalog source, has no official token print for these
+// tokens; the repo documents that so the text placeholder stays intentional.
+describe("token art source documentation (#813)", () => {
+  const readmePath = path.resolve(process.cwd(), "src/lib/sim/cards/data/README.md");
+
+  it("records in the card data README that the catalog source has no art for printless tokens", () => {
+    expect(existsSync(readmePath)).toBe(true);
+    const readme = readFileSync(readmePath, "utf8");
+    expect(readme).toContain("RiftHunt");
+    expect(readme).toMatch(/no official token (art|print)/i);
+    expect(readme).toMatch(/placeholder/i);
+    for (const name of TOKENS_WITHOUT_PRINT) expect(readme, name).toContain(name);
+  });
+
+  it("explains how to check the source for token prints", () => {
+    const readme = readFileSync(readmePath, "utf8");
+    expect(readme).toContain("pnpm cards:import");
+    expect(readme).toContain("/bulk/cards");
+    expect(readme).toMatch(/supertype/i);
+    expect(readme).toMatch(/Token/);
   });
 });

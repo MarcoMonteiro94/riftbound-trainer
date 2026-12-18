@@ -180,8 +180,10 @@ export function withTokenDefinitions(defs: CardDefinitionMap): CardDefinitionMap
 
 /**
  * Tokens the catalog has no print for (#754): the table draws a text placeholder for them.
- * `tests/unit/cards/token-art.test.ts` keeps this list equal to the definitions without a
- * print, so a token added to `characteristics` either gets art or is listed here.
+ * RiftHunt, the single catalog source, has no official token print for these (#813;
+ * `src/lib/sim/cards/data/README.md`). `tests/unit/cards/token-art.test.ts` keeps this list
+ * equal to the definitions without a print, so a token added to `characteristics` either gets
+ * art or is listed here.
  */
 export const TOKENS_WITHOUT_PRINT: readonly string[] = [
   "Sand Soldier",
