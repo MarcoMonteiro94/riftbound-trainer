@@ -8,7 +8,13 @@ import { spendContext } from "../../runes";
 import { keywordsOf } from "../../keywords";
 import { markCleanup } from "../../cleanup";
 import { addEffect } from "../../layers";
-import { isUnitGear, type CardInstanceId, type ChainItem, type GameState } from "../../types";
+import {
+  chainItemId,
+  isUnitGear,
+  type CardInstanceId,
+  type ChainItem,
+  type GameState,
+} from "../../types";
 import { detachCard, locateCard, moveCard } from "../../zones";
 import { ATTACHED_DURATION, type CopyDuration } from "../duration";
 import { equipAbilities } from "../equipment";
@@ -123,11 +129,35 @@ const detachHandler: StepHandler<DetachStep> = {
   },
 };
 
+/**
+ * #787: whether `equipmentId` has an Equip cost that can be paid through
+ * Weaponmaster for the source Unit of `env` (821.1.c): the legality of each
+ * option of a Weaponmaster choice, asked when the trigger is finalized.
+ */
+export function weaponmasterEquipPayable(
+  state: GameState,
+  equipmentId: CardInstanceId,
+  env: StepEnv,
+  baseItem: ChainItem,
+): boolean {
+  return (weaponmasterCosts(state, equipmentId, env, baseItem)?.costs.length ?? 0) > 0;
+}
+
 /** 821.1.c: calculate Equip's cost without activating it or targeting the Unit. */
 function weaponmasterPayment(state: GameState, step: WeaponmasterStep, env: StepEnv) {
   const [id] = idsOf(step.card, env);
+  if (!id) return null;
+  return weaponmasterCosts(state, id, env);
+}
+
+function weaponmasterCosts(
+  state: GameState,
+  id: CardInstanceId,
+  env: StepEnv,
+  baseItem?: ChainItem,
+) {
   const top = env.frame.source;
-  if (!id || !top || id === top) return null;
+  if (!top || id === top) return null;
   const card = state.cards[id];
   const unit = state.cards[top];
   const { defs, rules } = env.ctx;
@@ -154,9 +184,17 @@ function weaponmasterPayment(state: GameState, step: WeaponmasterStep, env: Step
     frame: { ...env.frame, source: id },
     evalCtx: { ...env.evalCtx, source: id },
   };
+  const base =
+    baseItem ?? state.chain.items.find((candidate) => candidate.id === state.chain.resolvingItem);
   const costs = abilities.flatMap((ability) => {
     const item: ChainItem = {
-      ...state.chain.items.find((candidate) => candidate.id === state.chain.resolvingItem)!,
+      ...(base ?? {
+        id: chainItemId("weaponmaster"),
+        kind: "ability" as const,
+        controller: payer,
+        status: "pending" as const,
+        payload: { type: "ability" },
+      }),
       kind: "ability",
       abilityId: ability.id,
       controller: payer,

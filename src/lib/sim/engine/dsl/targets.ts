@@ -99,6 +99,12 @@ export interface ChooseStep {
   readonly chooser?: ChooserExpr;
   /** Explicit seat order when `chooser` is `"each"` (default: Turn Player first). */
   readonly order?: SeatOrder;
+  /**
+   * Only offers Equipment whose Equip cost can be paid through Weaponmaster
+   * (821.1.c) for the source unit: with nothing payable the choice is skipped
+   * instead of offered (#787).
+   */
+  readonly payableEquip?: true;
 }
 
 /**
@@ -720,7 +726,25 @@ export function finalizeTriggerTargets(
     if (item.frame !== undefined && Object.hasOwn(item.frame.targets, spec.bind)) continue;
     const frame = frameOfItem(item as ChainItem);
     const optionsCtx = evalCtxOf(frame, ctx.defs, ctx.rules);
-    const options = legalTargets(state, spec, optionsCtx);
+    const allOptions = legalTargets(state, spec, optionsCtx);
+    // #787: a Weaponmaster choice only offers Equipment whose Equip cost can be paid;
+    // with nothing payable the choice is skipped instead of offered.
+    const payable = ctx.rules.weaponmasterEquipPayable;
+    const options =
+      spec.kind === "choose" && spec.payableEquip === true && payable !== undefined
+        ? allOptions.filter((id) =>
+            payable(
+              state,
+              id,
+              {
+                frame,
+                evalCtx: optionsCtx,
+                ctx: { defs: ctx.defs, rules: ctx.rules, events: ctx.events },
+              },
+              item as ChainItem,
+            ),
+          )
+        : allOptions;
     if (tooFew(spec, options, state, optionsCtx)) {
       removePending(draft, item.id, ctx);
       return "removed";

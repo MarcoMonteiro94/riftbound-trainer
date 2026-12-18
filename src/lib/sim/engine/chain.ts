@@ -29,7 +29,7 @@ import { markCleanup, runTasks } from "./cleanup";
 import type { CombatRules } from "./combat";
 import type { DecisionContinuation } from "./decision-kinds";
 import type { DeathHook } from "./damage";
-import type { CostPayer, ExecutorFrame, StepHandler } from "./dsl/interpreter";
+import type { CostPayer, ExecutorFrame, StepEnv, StepHandler } from "./dsl/interpreter";
 import { consumeOncePassives, delayedTriggers } from "./dsl/delayed";
 import type { FinalizationHooks } from "./finalize";
 import {
@@ -109,6 +109,17 @@ export interface EngineRules {
   readonly stepHandlers: Readonly<Record<string, StepHandler>>;
   /** Pays the cost inside an instruction (`payToDo`, 204.3). */
   readonly costPayer: CostPayer;
+  /**
+   * #787: whether `equipment` can pay an Equip cost through Weaponmaster for
+   * the source Unit of `env` (821.1.c). Used when finalizing a `payableEquip`
+   * choice; absent keeps every matching Equipment offerable.
+   */
+  readonly weaponmasterEquipPayable?: (
+    state: GameState,
+    equipment: CardInstanceId,
+    env: StepEnv,
+    item: ChainItem,
+  ) => boolean;
   /** What a `chooseBattlefield` decision continues with, by `resume.purpose`. */
   readonly battlefieldChoices: Readonly<Record<string, BattlefieldChoiceHandler>>;
   /** The kinds of replacement effect (367), by name (`ReplacementEffect.kind`). */

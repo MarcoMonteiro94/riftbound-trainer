@@ -36,6 +36,8 @@ export const chooseStepSchema = z.strictObject({
   chooser: chooserExprSchema.optional(),
   /** Explicit seat order for `chooser: "each"` (default: Turn Player first). */
   order: seatOrderSchema.optional(),
+  /** Only offers Equipment whose Equip cost can be paid through Weaponmaster (#787). */
+  payableEquip: z.literal(true).optional(),
 }) satisfies z.ZodType<StepKinds["choose"]>;
 
 export const chooseEachLocationStepSchema = z.strictObject({

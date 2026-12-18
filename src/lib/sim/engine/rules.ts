@@ -23,6 +23,7 @@ import { ACTIVATE_CHOICES_CONTINUATION, resumeActivateAbility } from "./dsl/acti
 import { DEATHKNELL_HOOK } from "./dsl/keyword-triggers";
 import { EFFECT_PROVIDERS } from "./dsl/passives";
 import { chooseTargets, resumeTriggerTargets, TRIGGER_TARGETS_CONTINUATION } from "./dsl/targets";
+import { weaponmasterEquipPayable } from "./dsl/steps/attachments";
 import { chooseModes, resumeTriggerModes, TRIGGER_MODES_CONTINUATION } from "./dsl/modes";
 import { REFLEXIVE_CONTINUATIONS } from "./dsl/reflexive";
 import { withPoolCosts } from "./dsl/steps/resources";
@@ -144,6 +145,7 @@ export const DEFAULT_RULES: EngineRules = Object.freeze({
   decisionContinuations: BUILT_IN_CONTINUATIONS,
   stepHandlers: STEP_HANDLERS,
   costPayer: DEFAULT_COST_PAYER,
+  weaponmasterEquipPayable,
   battlefieldChoices: BATTLEFIELD_CHOICES,
   replacementKinds: REPLACEMENT_KINDS,
   showdown: DEFAULT_SHOWDOWN_RULES,
@@ -242,6 +244,7 @@ export function engineRules(input: EngineRulesInput = {}): EngineRules {
     ),
     stepHandlers: extend("Step handler", STEP_HANDLERS, input.stepHandlers),
     costPayer: input.costPayer ?? DEFAULT_COST_PAYER,
+    weaponmasterEquipPayable,
     battlefieldChoices: extend("Battlefield choice", BATTLEFIELD_CHOICES, input.battlefieldChoices),
     replacementKinds: extend("Replacement kind", REPLACEMENT_KINDS, input.replacementKinds),
     showdown: Object.freeze({
