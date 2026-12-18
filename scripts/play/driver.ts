@@ -64,6 +64,8 @@ export function loadDeck(name: string): DeckFile {
 export interface StartOptions {
   /** Nome de um arquivo de `scripts/play/decks/` (sem `.json`). */
   readonly deck: string;
+  /** Lista pronta (ex.: um starter deck); sobrepõe o arquivo `deck`. */
+  readonly list?: DeckFile;
   readonly seed: number;
   /** Quem começa; `p1` (padrão) é o jogador da tela. */
   readonly first?: "p1" | "p2";
@@ -77,7 +79,7 @@ const LOCAL_DECK_ID = "local-verify";
 
 /** Abre a partida, aceita o mulligan e começa. Devolve com a tela no Main do primeiro turno do jogador. */
 export async function startMatch(page: Page, options: StartOptions): Promise<void> {
-  const deck = loadDeck(options.deck);
+  const deck = options.list ?? loadDeck(options.deck);
   await serveCardArt(page);
   await page.addInitScript(
     ({ id, list }) => {
