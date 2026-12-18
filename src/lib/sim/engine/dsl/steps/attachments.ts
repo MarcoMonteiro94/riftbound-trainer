@@ -1,5 +1,10 @@
-import type { Draft } from "immer";
+import { produce, type Draft } from "immer";
 import { totalCost } from "../../costs";
+import { isIllegalIntentError, rejecter } from "../../errors";
+import { decisionPayment } from "../../payment";
+import { playTiming } from "../../play";
+import { activatePayWith } from "../../rune-abilities";
+import { spendContext } from "../../runes";
 import { keywordsOf } from "../../keywords";
 import { markCleanup } from "../../cleanup";
 import { addEffect } from "../../layers";
@@ -54,7 +59,10 @@ declare module "../step" {
 function idsOf(ref: AttachmentRef, { frame }: StepEnv): readonly CardInstanceId[] {
   if (ref === "self") return frame.source ? [frame.source] : [];
   const value = frame.bindings[ref.bound] ?? frame.targets[ref.bound];
-  return typeof value === "object" ? value : [];
+  if (typeof value === "object") return value;
+  // Effect Text linked to an Equipment (136, 395): `linkSource` is the gear that supplied it (#777).
+  if (ref.bound === "linkSource" && frame.linkSource !== undefined) return [frame.linkSource];
+  return [];
 }
 
 function attach(
@@ -178,7 +186,28 @@ function weaponmasterPayment(state: GameState, step: WeaponmasterStep, env: Step
     )
       return [];
     const cost = { ...ability.cost, energy: total.energy, power };
-    return rules.costPayer.canPay(state, cost, payer, paymentEnv) ? [cost] : [];
+    if (rules.costPayer.canPay(state, cost, payer, paymentEnv)) return [{ cost, payWith: [] }];
+    // The pool lacks it: the ready runes pay what is missing, as on a `playCard` (357.1.a, 430.3).
+    const payWith = decisionPayment(
+      state,
+      payer,
+      { energy: total.energy, power },
+      defs,
+      defs[card.defId]?.domains ?? [],
+      rules,
+      spendContext(state, { kind: "other" }),
+    );
+    if (payWith === null || payWith.length === 0) return [];
+    const timing = playTiming(state, payer);
+    try {
+      const preview = produce(state, (copy) => {
+        activatePayWith(copy, payer, payWith, timing, { defs, rules, reject: rejecter(null) });
+      });
+      return rules.costPayer.canPay(preview, cost, payer, paymentEnv) ? [{ cost, payWith }] : [];
+    } catch (error) {
+      if (isIllegalIntentError(error)) return [];
+      throw error;
+    }
   });
   return { id, top, payer, paymentEnv, costs };
 }
@@ -194,9 +223,18 @@ function payAndAttach(
   if (index === undefined && payment.costs.length > 1) {
     return { ask: { kind: "chooseNumber", min: 1, max: payment.costs.length } } as const;
   }
-  const cost = payment.costs[(index ?? 1) - 1];
-  if (!cost) return { did: false } as const;
-  env.ctx.rules.costPayer.pay(draft, cost, payment.payer, payment.paymentEnv);
+  const option = payment.costs[(index ?? 1) - 1];
+  if (!option) return { did: false } as const;
+  const { cost, payWith } = option;
+  const { defs, rules } = env.ctx;
+  if (payWith.length > 0) {
+    activatePayWith(draft, payment.payer, payWith, playTiming(draft as GameState, payment.payer), {
+      defs,
+      rules,
+      reject: rejecter(null),
+    });
+  }
+  rules.costPayer.pay(draft, cost, payment.payer, payment.paymentEnv);
   return { did: attach(draft, payment.id, payment.top, env) };
 }
 

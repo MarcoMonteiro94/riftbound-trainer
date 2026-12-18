@@ -156,7 +156,8 @@ describe("Aphelios - Exalted: When you attach an Equipment to me, choose one tha
     });
     expect(third.objects.some((options) => options.includes(enemy!))).toBe(false);
     expect(mightOf(game, ally!)).toBe(5);
-    expect(mightOf(game, me!)).toBe(4);
+    // Sterak's Gage has a printed +3 Might (#777): three attached = +9.
+    expect(mightOf(game, me!)).toBe(4 + 3 * 3);
     expect(mightOf(game, enemy!)).toBe(4);
 
     // Fourth attach: every mode was chosen this turn, so the trigger does nothing.
@@ -182,7 +183,7 @@ describe("Aphelios - Exalted: When you attach an Equipment to me, choose one tha
     const result = equip(other, gear!, ally!);
     expect(result.modes).toHaveLength(0);
     expect(other.state.cards[ally!]!.attachments).toEqual([gear]);
-    expect(mightOf(other, ally!)).toBe(4);
+    expect(mightOf(other, ally!)).toBe(4 + 3);
   });
 
   it("remembers the chosen modes only for the turn", () => {
@@ -252,6 +253,6 @@ describe("Aphelios - Exalted: When you attach an Equipment to me, choose one tha
     const result = drive(game);
     expect(result.modes).toHaveLength(0);
     expect(game.state.cards[gear!]!.attachedTo).toBe(unit);
-    expect(mightOf(game, unit!)).toBe(4);
+    expect(mightOf(game, unit!)).toBe(4 + 3);
   });
 });

@@ -75,7 +75,8 @@ describe("Strike Down: Choose an equipped friendly unit. It deals damage equal t
     expect(game.state.cards[gear]!.attachedTo).toBe(unit);
     game.play(strike.id);
     resolveAll(game);
-    expect(game.state.cards[enemy]!.damage).toBe(4);
+    // Hunter's Machete has a printed +2 Might (#777).
+    expect(game.state.cards[enemy]!.damage).toBe(4 + 2);
     expect(game.state.cards[gear]!.attachedTo).toBeUndefined();
     expect(game.state.cards[unit]!.attachments).toBeUndefined();
     expect(namedIn(game, "p1", "base", machete.id)).toHaveLength(1);

@@ -29,12 +29,16 @@ describe("guardian-angel scenario (#632)", () => {
     const gear = start.cards[attacker]!.attachments![0]!;
 
     const first = start.pendingDecision!;
+    // Guardian Angel's printed +1 Might (#777) makes the attacker 3 Might: 2 lethal to the defender, 1 to the other enemy.
+    const other = battlefield.units.find(
+      (id) => start.cards[id]!.controller === "p2" && id !== defender,
+    )!;
     expect(
       controller.dispatch({
         type: "decide",
         seat: "p1",
         decisionId: first.id,
-        answer: { [defender]: 2 },
+        answer: { [defender]: 2, [other]: 1 },
       }).ok,
     ).toBe(true);
     let state = controller.getState();

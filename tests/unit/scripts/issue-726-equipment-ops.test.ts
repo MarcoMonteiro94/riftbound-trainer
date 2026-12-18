@@ -61,6 +61,9 @@ function holdTurn(game: Game, unit: CardInstanceId) {
   resolveAll(game);
 }
 
+// Brutalizer's printed Might Bonus is +1 (#777); the +2 of its text comes on top of it.
+const PRINTED_BONUS = 1;
+
 describe("#726 Brutalizer: if this was attached to me this turn, +2 Might", () => {
   const pay = (game: Game) => () => {
     game.edit((draft) => {
@@ -73,7 +76,7 @@ describe("#726 Brutalizer: if this was attached to me this turn, +2 Might", () =
     const before = mightOf(game, unit);
     equip(game, gearOf(game, "Brutalizer"), unit, pay(game));
     expect(game.state.cards[unit]!.attachments).toHaveLength(1);
-    expect(mightOf(game, unit)).toBe(before + 2);
+    expect(mightOf(game, unit)).toBe(before + PRINTED_BONUS + 2);
   });
 
   it("does not boost a unit it was not attached to", () => {
@@ -93,7 +96,7 @@ describe("#726 Brutalizer: if this was attached to me this turn, +2 Might", () =
     settle(game);
     resolveAll(game);
     expect(game.state.cards[unit]!.attachments).toHaveLength(1);
-    expect(mightOf(game, unit)).toBe(before);
+    expect(mightOf(game, unit)).toBe(before + PRINTED_BONUS);
   });
 
   it("tracks the turn per attachment: moving it to another unit restarts the bonus", () => {
@@ -114,7 +117,7 @@ describe("#726 Brutalizer: if this was attached to me this turn, +2 Might", () =
     const before = mightOf(game, other);
     equip(game, gear, other, pay(game));
     expect(game.state.cards[gear]!.attachedTo).toBe(other);
-    expect(mightOf(game, other)).toBe(before + 2);
+    expect(mightOf(game, other)).toBe(before + PRINTED_BONUS + 2);
   });
 
   it("drops the bonus when detached", () => {
