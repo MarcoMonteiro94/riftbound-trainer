@@ -58,13 +58,13 @@ test("plays Guardian Angel, equips it, and applies Protector's Shield's bonus wi
     await passChain(page);
 
     const equipped = base.getByRole("img", {
-      name: /^a-unit-2, unit, cost 2, 2 Might, ready, with Guardian Angel attached$/,
+      name: /^a-unit-2, unit, cost 2, 3 Might, ready, with Guardian Angel attached$/,
     });
     await expect(equipped).toBeVisible();
     await expect(base.getByRole("img", { name: /^Guardian Angel, gear.*attached$/ })).toBeVisible();
     await expect(base.locator('[data-attached-gear="1"]')).toBeVisible();
 
-    // Play Protector's Shield: its Quick-Draw attaches it to the same unit and adds +1 Might.
+    // Play Protector's Shield: its Quick-Draw attaches it to the same unit and adds +1 Might (Guardian Angel +1 too, #777).
     await page
       .getByRole("button", { name: /^Select Protector's Shield/ })
       .first()
@@ -80,7 +80,7 @@ test("plays Guardian Angel, equips it, and applies Protector's Shield's bonus wi
 
     await expect(
       base.getByRole("img", {
-        name: /^a-unit-2, unit, cost 2, 3 Might, ready.*with Guardian Angel, Protector's Shield attached$/,
+        name: /^a-unit-2, unit, cost 2, 4 Might, ready.*with Guardian Angel, Protector's Shield attached$/,
       }),
     ).toBeVisible();
     await expect(base.locator('[data-attached-gear="2"]')).toBeVisible();
