@@ -410,6 +410,15 @@ export function moveCard(
     if (items.length === 0) markCleanup(draft, "openClosedTransition");
   } else if (from.zone === "battlefield") {
     removeFrom(draft.battlefields[from.battlefield]![from.slot], id);
+    // 323.2.c, 466.2.c.3.a: a Combat designation names only units there. A unit
+    // leaving the units slot (or moving away) loses it right away, even while an
+    // effect resolves and the Cleanup is still deferred; Cleanup step 2 gives a
+    // unit still there its controller's designation again.
+    if (from.slot === "units") {
+      const designations = draft.showdown?.combat?.designations as
+        Record<CardInstanceId, unknown> | undefined;
+      if (designations !== undefined) delete designations[id];
+    }
   } else if (from.zone === "facedown") {
     const bf = draft.battlefields[from.battlefield]!;
     if (bf.facedown === id) {
