@@ -7,15 +7,11 @@ import {
   regionCards,
   startMatch,
 } from "../../../scripts/play/driver";
-import { expectFailure, realPlayUse, test } from "./support";
+import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
 const SEED = 1;
-const ISSUE = "https://github.com/MarcoMonteiro94/riftbound-trainer/issues/777";
-
-// Falha esperada até a #777 entrar (item 2: Weaponmaster não anexa o Gear ao Sand Soldier).
-expectFailure(`Expected failure until #777 (Weaponmaster does not attach) is merged: ${ISSUE}`);
 
 // Weaponmaster (Azir): after playing an Equipment this turn, Azir's ability makes a Sand Soldier
 // with [Weaponmaster]; its prompt takes the Equipment and the Gear ends attached to the token.
@@ -24,7 +20,6 @@ test("Azir's Sand Soldier with Weaponmaster takes the Gear in the Base", async (
   page,
   proof,
 }) => {
-  test.info().annotations.push({ type: "issue", description: ISSUE });
   proof.seed = SEED;
   await startMatch(page, { deck: "azir", seed: SEED });
   const base = page.getByRole("region", { name: "Your Base" });
@@ -42,7 +37,7 @@ test("Azir's Sand Soldier with Weaponmaster takes the Gear in the Base", async (
   );
   await chooseTarget(page, "Doran's Shield");
   await passChain(page);
-  await expect.poll(soldier).not.toBe("");
+  await expect.poll(soldier).toContain("with Doran's Shield attached");
   await proof.shot("2-after-weaponmaster");
 
   await proof.check("Sand Soldier in the Base", base.getByRole("img", { name: /^Sand Soldier/ }), {

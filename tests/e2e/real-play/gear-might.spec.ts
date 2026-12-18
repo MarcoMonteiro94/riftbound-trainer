@@ -8,17 +8,11 @@ import {
   regionCards,
   startMatch,
 } from "../../../scripts/play/driver";
-import { expectFailure, realPlayUse, test } from "./support";
+import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
 const SEED = 1;
-
-// Falha esperada até a #777 entrar: a mesa não soma o Might impresso do Gear (Keeper fica em 2).
-// Quando a #777 mergear este teste passa, a falha esperada vira erro e a linha abaixo deve ser removida.
-expectFailure(
-  "Expected failure until #777 (Gear Might) is merged: https://github.com/MarcoMonteiro94/riftbound-trainer/issues/777",
-);
 
 // Gear equipped adds Might: Doran's Shield prints +1 Might. Played from the hand on
 // the Azir deck (seed 1: Clockwork Keeper + Doran's Shield in the opening hand).
