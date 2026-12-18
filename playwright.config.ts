@@ -17,11 +17,14 @@ const realPlay = process.env.E2E_REAL_PLAY === "1";
 // Testes de propriedade da UI (#782): job próprio (E2E_PROPERTY=1, `pnpm test:e2e:property`).
 const propertySpec = /e2e[\\/]property[\\/].*\.spec\.ts/;
 const property = process.env.E2E_PROPERTY === "1";
-const skip = property
-  ? [noDbSpec, realPlaySpec]
-  : realPlay
-    ? [noDbSpec, propertySpec]
-    : [noDbSpec, realPlaySpec, propertySpec];
+// E2E online (F7 I2): projeto próprio com E2E_ONLINE=1 (`pnpm test:e2e:online`).
+const onlineSpec = /e2e[\\/]online[\\/].*\.spec\.ts/;
+const online = process.env.E2E_ONLINE === "1";
+const skip = [
+  noDbSpec,
+  onlineSpec,
+  ...(property ? [realPlaySpec] : realPlay ? [propertySpec] : [realPlaySpec, propertySpec]),
+];
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -53,6 +56,18 @@ export default defineConfig({
         viewport: { width: 390, height: 844 },
       },
     },
+    ...(online
+      ? [
+          {
+            name: "online",
+            testMatch: onlineSpec,
+            use: {
+              ...devices["Desktop Chrome"],
+              viewport: { width: 1440, height: 900 },
+            },
+          },
+        ]
+      : []),
     ...(customBaseURL
       ? []
       : [
