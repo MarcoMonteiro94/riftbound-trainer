@@ -46,8 +46,8 @@ test("plays Guardian Angel, equips it, and applies Protector's Shield's bonus wi
     await page.getByRole("button", { name: "Confirm play" }).click();
     await expect(base.getByRole("img", { name: /^Guardian Angel, gear/ })).toBeVisible();
 
-    // Select it on the board and attach it to a unit, paying one Calm power.
-    await page.getByRole("button", { name: /^Select Guardian Angel/ }).click();
+    // #764: the Equip prompt opens by itself after playing it: no second Select.
+    await expect(page.getByTestId("play-action")).toContainText("Equip Guardian Angel?");
     await page
       .getByTestId("play-action")
       .getByRole("button", { name: "Equip", exact: true })

@@ -11,7 +11,12 @@
 
 import { useId, useState } from "react";
 import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
-import { assignmentProblem, combatAssignmentOf, showdownSummary } from "@/lib/sim/client";
+import {
+  assignmentProblem,
+  combatAssignmentOf,
+  showdownSummary,
+  suggestedAssignment,
+} from "@/lib/sim/client";
 import { useDispatch, usePendingDecision, useView } from "@/lib/sim/client/react";
 import styles from "./combat-damage-panel.module.css";
 
@@ -157,14 +162,30 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
             {problem ?? "Ready to confirm."}
           </p>
         </div>
-        <button
-          type="submit"
-          className={styles.confirm}
-          disabled={problem !== null}
-          aria-describedby={problemId}
-        >
-          Confirm damage
-        </button>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.auto}
+            data-testid="auto-assign"
+            onClick={() => {
+              setError(null);
+              setDraft({
+                id: pending.decisionId,
+                amounts: suggestedAssignment(pending.total, pending.targets),
+              });
+            }}
+          >
+            Auto-assign
+          </button>
+          <button
+            type="submit"
+            className={styles.confirm}
+            disabled={problem !== null}
+            aria-describedby={problemId}
+          >
+            Confirm damage
+          </button>
+        </div>
       </div>
       {error ? (
         <p role="alert" className={styles.problem}>

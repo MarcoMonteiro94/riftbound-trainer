@@ -7,6 +7,7 @@
 
 import {
   ASSIGN_COMBAT_DAMAGE,
+  canonicalAssignment,
   isLegalAssignment,
   type Assignment,
   type AssignmentTarget,
@@ -135,4 +136,16 @@ export function assignmentProblem(
     return `Assign all ${total} damage: ${sumOf(assignment)} assigned.`;
   }
   return MESSAGES[check.reason];
+}
+
+/**
+ * The suggestion the "Auto-assign" button fills in (#764): lethal to each unit in
+ * the order the rules give, leftover on the last unit that can take it. Always
+ * legal (the engine's `canonicalAssignment`), so Confirm damage is one click away.
+ */
+export function suggestedAssignment(
+  total: number,
+  targets: readonly AssignmentTarget[],
+): Record<string, number> {
+  return canonicalAssignment(total, targets);
 }

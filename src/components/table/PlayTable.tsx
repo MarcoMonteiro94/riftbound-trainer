@@ -249,7 +249,9 @@ export function PlayTable({
       cleanup();
     };
   }, []);
-  const selected = selection?.view === view ? selection.id : null;
+  // #764: after playing an Equipment (its definition), its Equip prompt opens by itself once legal.
+  const [equipOffer, setEquipOffer] = useState<{ defId: string; turn: number } | null>(null);
+  const picked = selection?.view === view ? selection.id : null;
   // A card that cannot be played now: its detail surface shows the card, the
   // engine reason and the next step (#268). State-change bounded like selection.
   const [detail, setDetail] = useState<{ id: string; view: GameState } | null>(null);
@@ -272,6 +274,12 @@ export function PlayTable({
     intents.flatMap((intent) => (intent.type === "hide" ? [intent.cardId as string] : [])),
   );
   const equipable = new Set<string>(equipableCards(intents));
+  const offered =
+    equipOffer === null || equipOffer.turn !== view.turn.number
+      ? null
+      : ([...equipable].find((id) => view.cards[cardInstanceId(id)]?.defId === equipOffer.defId) ??
+        null);
+  const selected = picked ?? offered;
   // Unidades selecionadas para mover; como a carta da mão, valem só para o
   // estado em que foram escolhidas.
   const [moving, setMoving] = useState<{ ids: readonly string[]; view: GameState } | null>(null);
@@ -315,7 +323,9 @@ export function PlayTable({
     },
   };
   const cancelMove = () => setMoving(null);
+  const isGear = (defId: string | undefined) => defs[defId ?? ""]?.type === "gear";
   const cancel = () => {
+    setEquipOffer(null);
     setSelection(null);
     setDetail(null);
     setAbilitySel(null);
@@ -564,6 +574,9 @@ export function PlayTable({
       }
     }
     cancel();
+    if (result.ok && isGear(current.cards[cardId]?.defId)) {
+      setEquipOffer({ defId: current.cards[cardId]!.defId, turn: view.turn.number });
+    }
   };
   const autoPayCard = (id: string) => {
     setError(null);
@@ -601,6 +614,8 @@ export function PlayTable({
     setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
     if (result.ok) {
       confirmed();
+      if (isGear(current.cards[cardId]?.defId))
+        setEquipOffer({ defId: current.cards[cardId]!.defId, turn: view.turn.number });
       const pending = controller.getView(me).pendingDecision;
       if (
         pending !== null &&
@@ -803,6 +818,7 @@ export function PlayTable({
           setDetail(null);
           cancelMove();
           setAbilitySel(null);
+          setEquipOffer(null);
           setSelection(selected === id ? null : { id, view });
         },
         explain: (id) => {
@@ -814,6 +830,7 @@ export function PlayTable({
           setDetail(null);
           cancelMove();
           setAbilitySel(null);
+          setEquipOffer(null);
           setSelection({ id, view });
         },
         cancel,

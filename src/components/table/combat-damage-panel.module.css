@@ -185,6 +185,39 @@
   transition: background-color var(--dur-quick) var(--ease);
 }
 
+/* #764: Auto-assign and Confirm damage share one row. */
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.actions .confirm {
+  flex: 1 1 auto;
+}
+
+/* #764: fills the suggested split (lethal in order, leftover on the last unit). */
+.auto {
+  min-height: var(--touch-min);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  padding: 0 var(--space-3);
+}
+
+.auto:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .auto:hover {
+    border-color: var(--color-border-hover);
+  }
+}
+
 .confirm:disabled {
   border-color: transparent;
   background: var(--color-fill-2);
@@ -273,6 +306,9 @@
   .panel[data-compact] .status {
     flex: 1 1 auto;
     gap: 0;
+    /* #764: with Auto-assign beside Confirm the message takes three lines: never taller than the buttons. */
+    max-height: var(--touch-min);
+    overflow: hidden;
   }
 
   .panel[data-compact] .total,
@@ -282,7 +318,20 @@
     line-height: var(--leading-caption);
   }
 
-  .panel[data-compact] .confirm {
+  .panel[data-compact] .actions {
+    flex: none;
+  }
+
+  .panel[data-compact] .actions {
+    gap: var(--space-1);
+  }
+
+  .panel[data-compact] .auto {
+    padding: 0 var(--space-2);
+    font-size: var(--text-small);
+  }
+
+  .panel[data-compact] .actions .confirm {
     flex: none;
     padding: 0 var(--space-3);
   }

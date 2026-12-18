@@ -432,6 +432,11 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     commit(next);
   };
 
+  const isEquipActivation = (item: GameState["chain"]["items"][number]): boolean =>
+    item.kind === "ability" &&
+    item.origin === undefined &&
+    item.abilityId?.startsWith("kw:equip:") === true;
+
   /** Gatilho obrigatório do viewer sozinho na chain, com a Priority dele: o passe sai sem clique (#641). */
   const autoResolvable = (): boolean => {
     if (!autoResolve || state.status.kind !== "playing" || state.pendingDecision) return false;
@@ -439,7 +444,8 @@ export function createMatchController(options: MatchControllerOptions): MatchCon
     const [item] = chain.items;
     return (
       chain.items.length === 1 &&
-      item!.origin === "triggered" &&
+      // #764: your Equip activation too (its targets were already chosen; nothing is left to decide).
+      (item!.origin === "triggered" || isEquipActivation(item!)) &&
       item!.controller === viewer &&
       chain.priority === viewer &&
       legalIntents(state, viewer, defs, rules).some((legal) => legal.type === "passPriority")
