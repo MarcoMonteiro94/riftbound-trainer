@@ -8,12 +8,14 @@ test("Guardian Angel dies instead of its unit in combat and recalls the unit exh
   await page.goto("/practice?scenario=guardian-angel");
   const panel = page.getByRole("form", { name: "Assign combat damage" });
   const confirm = panel.getByRole("button", { name: "Confirm damage" });
-  await expect(panel).toContainText("Assign 2 damage");
+  await expect(panel).toContainText("Assign 3 damage");
 
   const more = panel.getByRole("button", { name: "More damage to b-unit-1" });
+  // Guardian Angel's printed +1 Might (#777): 2 lethal to the first, 1 to the second.
   await more.nth(0).click();
   await more.nth(0).click();
-  await expect(panel.getByTestId("damage-assigned")).toHaveText("Assigned 2 of 2");
+  await more.nth(1).click();
+  await expect(panel.getByTestId("damage-assigned")).toHaveText("Assigned 3 of 3");
   await expect(confirm).toBeEnabled();
   await confirm.click();
 

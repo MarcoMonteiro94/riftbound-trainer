@@ -106,6 +106,11 @@ export function toCardDefinition(
 ): CardDefinition {
   const script = Object.hasOwn(scripts, card.name) ? scripts[card.name] : undefined;
   const keywords = [...timingKeywordsOf(card), ...(script?.keywords ?? [])];
+  const mightBonus =
+    script?.mightBonus ??
+    (Object.hasOwn(overrides.mightBonus ?? {}, card.name)
+      ? overrides.mightBonus?.[card.name]
+      : undefined);
   const definition: CardDefinition = {
     id: cardIdOf(card.name),
     name: card.name,
@@ -119,7 +124,7 @@ export function toCardDefinition(
     tags: card.tags,
     ...(script && script.abilities.length > 0 ? { abilities: script.abilities } : {}),
     ...(script?.effectText !== undefined ? { effectText: script.effectText } : {}),
-    ...(script?.mightBonus !== undefined ? { mightBonus: script.mightBonus } : {}),
+    ...(mightBonus !== undefined ? { mightBonus } : {}),
     ...(script?.effect !== undefined ? { effect: script.effect } : {}),
     ...(script?.asPlayed !== undefined ? { asPlayed: script.asPlayed } : {}),
     ...(script?.additionalCosts !== undefined ? { additionalCosts: script.additionalCosts } : {}),

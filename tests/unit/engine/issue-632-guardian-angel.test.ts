@@ -23,6 +23,8 @@ const angel = free("Guardian Angel");
 const poro = free("Daring Poro");
 const other = free("Pouty Poro");
 const sergeant = free("Vanguard Sergeant");
+// 8 Might: survives the Guardian Angel unit's combat damage even with the printed +1 Might (#777).
+const brute = free("Angler Wyrm");
 const deathFromBelow = free("Death from Below");
 
 const killProbe: CardDefinition = {
@@ -94,19 +96,29 @@ function cast(game: Game, defId: string, targets: readonly CardInstanceId[] = []
 }
 
 describe("Guardian Angel: if I would die, kill Guardian Angel instead, heal me, exhaust me, and recall me (#632)", () => {
-  const defs = defsOf(angel, poro, other, sergeant, deathFromBelow, killProbe, twoKills, calmRune);
+  const defs = defsOf(
+    angel,
+    poro,
+    other,
+    sergeant,
+    brute,
+    deathFromBelow,
+    killProbe,
+    twoKills,
+    calmRune,
+  );
 
   it("replaces lethal combat damage: Guardian Angel dies, the unit is healed, exhausted and recalled", () => {
     const game = makeGame(
       {
         p1: { base: [angel.id, poro.id], runes: [calmRune.id] },
-        p2: { base: [sergeant.id] },
+        p2: { base: [brute.id] },
       },
       defs,
     );
     const [gear] = namedIn(game, "p1", "base", angel.id);
     const [equipped] = namedIn(game, "p1", "base", poro.id);
-    const [defender] = namedIn(game, "p2", "base", sergeant.id);
+    const [defender] = namedIn(game, "p2", "base", brute.id);
     placeAt(game, 0, "p2", [defender!]);
     equip(game, gear!, equipped!);
 

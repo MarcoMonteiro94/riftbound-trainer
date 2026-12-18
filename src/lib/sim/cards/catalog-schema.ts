@@ -128,10 +128,14 @@ export const catalogSchema = z.array(catalogCardSchema);
  *   riftbound_id of the printing the catalog follows.
  * - `rulesText`: the printed rules lines of a card whose Riftcodex text is
  *   incomplete (the source data omits some printed lines).
+ * - `mightBonus`: the printed "+N Might" of an Equipment (137, 479.4.d), which
+ *   the source data does not carry; read from the card image. A card script's
+ *   own `mightBonus` wins over it.
  */
 export const cardOverridesSchema = z.strictObject({
   powerCost: z.record(z.string(), z.array(z.enum(POWER_SYMBOLS)).min(1)),
   textSource: z.record(z.string(), z.string().min(1)),
   rulesText: z.record(z.string(), z.array(z.string().min(1)).min(1)).optional(),
+  mightBonus: z.record(z.string(), z.number().int().positive()).optional(),
 });
 export type CardOverrides = z.infer<typeof cardOverridesSchema>;
