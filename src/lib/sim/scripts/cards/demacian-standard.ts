@@ -10,6 +10,7 @@ export const DEMACIAN_STANDARD: CardScript = {
     {
       id: "onAttackHereGiveMight",
       kind: "triggered",
+      printedLine: 1,
       trigger: {
         event: "combatStarted",
         role: "attacker",
@@ -32,6 +33,7 @@ export const DEMACIAN_STANDARD: CardScript = {
     {
       id: "onHoldMayReturn",
       kind: "triggered",
+      printedLine: 2,
       trigger: { event: "scored", method: "hold", player: "you", here: true },
       effect: { kind: "may", step: { kind: "returnToHand", target: "self" } },
     },

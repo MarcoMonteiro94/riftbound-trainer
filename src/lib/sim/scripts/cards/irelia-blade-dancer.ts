@@ -10,6 +10,7 @@ export const IRELIA_BLADE_DANCER: CardScript = {
     {
       id: "onChooseFriendlyUnitReadyIt",
       kind: "triggered",
+      printedLine: 0,
       trigger: {
         event: "targeted",
         player: "you",
@@ -22,6 +23,7 @@ export const IRELIA_BLADE_DANCER: CardScript = {
     {
       id: "onConquerMayReady",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "scored", method: "conquer", player: "you" },
       optional: true,
       cost: { energy: 1 },

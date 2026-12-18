@@ -191,14 +191,22 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
   const view = useView(seat);
   const canYes = accepts(true);
-  const sourceId = decisionFromChain(view, decision)
-    ? askingChainItem(view, decision)?.sourceId
-    : null;
+  const asking = decisionFromChain(view, decision) ? askingChainItem(view, decision) : undefined;
+  const sourceId = asking?.sourceId ?? null;
   const sourceDef = sourceId == null ? undefined : defs[view.cards[sourceId]?.defId ?? ""];
+  // #748: a card with two printed triggers names only the line that asks.
+  const askingAbility = sourceDef?.abilities?.find(
+    (ability) => ability.kind === "triggered" && ability.id === asking?.abilityId,
+  );
+  const printedLine = askingAbility?.kind === "triggered" ? askingAbility.printedLine : undefined;
   const questionSource =
     sourceDef === undefined
       ? undefined
-      : { name: sourceDef.name, rulesText: findCatalogCard(sourceDef.name)?.rulesText ?? [] };
+      : {
+          name: sourceDef.name,
+          rulesText: findCatalogCard(sourceDef.name)?.rulesText ?? [],
+          ...(printedLine === undefined ? {} : { printedLine }),
+        };
   return (
     <div className={styles.panel} role="group" aria-label="Yes or no">
       {/* #578: the card of the resolving chain item that asks. */}
@@ -666,7 +674,14 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
       if (trigger === undefined) return [id, null];
       const source = view.cards[trigger.sourceId];
       const name = defs[source?.defId ?? trigger.defId]?.name ?? "";
-      return [id, triggerEffect(trigger.abilityId, findCatalogCard(name)?.rulesText ?? [])];
+      return [
+        id,
+        triggerEffect(
+          trigger.abilityId,
+          findCatalogCard(name)?.rulesText ?? [],
+          trigger.printedLine,
+        ),
+      ];
     }),
   );
   const ofTriggers = items.some((id) => pendingTriggerOf(view, id) !== undefined);

@@ -10,6 +10,7 @@ export const THE_GOOD_STUFF: CardScript = {
     {
       id: "onPlayDiscardDraw",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "cardPlayed", filter: { self: true } },
       effect: {
         kind: "sequence",
@@ -22,6 +23,7 @@ export const THE_GOOD_STUFF: CardScript = {
     {
       id: "onHoldReturnSelf",
       kind: "triggered",
+      printedLine: 2,
       trigger: { event: "scored", method: "hold", player: "you", here: true },
       effect: { kind: "returnToHand", target: "self" },
     },

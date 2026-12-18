@@ -7,6 +7,7 @@ export const CORRUPT_ENFORCER: CardScript = {
     {
       id: "onMoveToBattlefieldDiscard",
       kind: "triggered",
+      printedLine: 0,
       trigger: {
         event: "unitMoved",
         filter: { self: true },
@@ -17,6 +18,7 @@ export const CORRUPT_ENFORCER: CardScript = {
     {
       id: "onWinCombatDraw",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "combatEnded", filter: { self: true } },
       effect: { kind: "draw", amount: 1 },
     },

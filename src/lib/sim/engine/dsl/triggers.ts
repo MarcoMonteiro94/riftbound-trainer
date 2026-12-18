@@ -1288,6 +1288,7 @@ export function collectTriggers(
             sourceId,
             defId: instance.defId,
             abilityId: ability.id,
+            ...(ability.printedLine === undefined ? {} : { printedLine: ability.printedLine }),
             ...(printed.includes(ability) ? {} : { ability }),
             ...(source.playedAs === undefined ? {} : { afterItem: source.playedAs }),
             ...(bindings === undefined ? {} : { bindings }),

@@ -30,6 +30,7 @@ export const SETT_THE_BOSS: CardScript = {
     {
       id: "onConquerReadyMe",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "scored", method: "conquer", player: "you" },
       effect: { kind: "ready", target: "self" },
     },

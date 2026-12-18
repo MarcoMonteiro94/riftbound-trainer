@@ -10,6 +10,7 @@ export const SIVIR_BATTLE_MISTRESS: CardScript = {
     {
       id: "onRuneRecyclePlayGold",
       kind: "triggered",
+      printedLine: 0,
       trigger: { event: "runeActivated", ability: "recycle", player: "you" },
       optional: true,
       cost: { exhaustSelf: true },
@@ -18,6 +19,7 @@ export const SIVIR_BATTLE_MISTRESS: CardScript = {
     {
       id: "onEnemyUnitsDieReady",
       kind: "triggered",
+      printedLine: 1,
       trigger: {
         event: "unitKilled",
         filter: { type: "unit", controller: "enemy" },

@@ -71,8 +71,14 @@ function printedTokens(text: string): string {
  * here +1 Might this turn" → "give a unit they control here +1 Might this
  * turn"), or null when the text has no "may". The sentence ends at its period.
  */
-export function optionalClause(rulesText: readonly string[]): string | null {
-  const clauses = rulesText.flatMap((line) => {
+export function optionalClause(rulesText: readonly string[], printedLine?: number): string | null {
+  const source =
+    printedLine !== undefined &&
+    Number.isInteger(printedLine) &&
+    rulesText[printedLine] !== undefined
+      ? [rulesText[printedLine]!]
+      : rulesText;
+  const clauses = source.flatMap((line) => {
     const match = /\bmay (.+?)\.?$/.exec(printedTokens(line));
     return match === null ? [] : [match[1]!];
   });
@@ -101,6 +107,8 @@ export function askingChainItem(
 export interface QuestionSource {
   readonly name: string;
   readonly rulesText: readonly string[];
+  /** #748: the printed line of the ability that asks, when it is known. */
+  readonly printedLine?: number;
 }
 
 /**
@@ -112,7 +120,7 @@ export function yesNoQuestion(decision: PendingDecision, source?: QuestionSource
   if (source !== undefined && decision.params.replacement !== true) {
     const clause = KEYWORD_NAMES[String(decision.params.keyword)]
       ? null
-      : optionalClause(source.rulesText);
+      : optionalClause(source.rulesText, source.printedLine);
     if (clause !== null) return `${source.name}: ${clause}?`;
   }
   return plainYesNoQuestion(decision);
@@ -721,16 +729,30 @@ const TRIGGER_LINE = /^(?:when|whenever|at the|at)\b/i;
  * reads the one printed line that starts with "When"/"Whenever"/"At". With two such lines the
  * printed text cannot say which one triggered, so there is no text (null).
  */
-export function triggerEffect(abilityId: string, rulesText: readonly string[]): TriggerEffect {
+export function triggerEffect(
+  abilityId: string,
+  rulesText: readonly string[],
+  printedLine?: number,
+): TriggerEffect {
   const lines = rulesText.map(printedTokens);
   const keyword = /^kw:(\w+):/.exec(abilityId)?.[1];
   let text: string | null = null;
   if (keyword !== undefined) {
-    const line = lines.find((candidate) =>
-      candidate.toLowerCase().replace(/^\[/, "").startsWith(keyword.toLowerCase()),
-    );
+    const line =
+      (printedLine !== undefined && Number.isInteger(printedLine)
+        ? lines[printedLine]
+        : undefined) ??
+      lines.find((candidate) =>
+        candidate.toLowerCase().replace(/^\[/, "").startsWith(keyword.toLowerCase()),
+      );
     const reminder = line === undefined ? null : /\((.+)\)\s*$/.exec(line)?.[1];
     text = reminder ?? null;
+  } else if (
+    printedLine !== undefined &&
+    Number.isInteger(printedLine) &&
+    lines[printedLine] !== undefined
+  ) {
+    text = lines[printedLine]!;
   } else {
     const triggered = lines.filter((line) => TRIGGER_LINE.test(line));
     text = triggered.length === 1 ? triggered[0]! : null;

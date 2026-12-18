@@ -10,6 +10,7 @@ export const DOCKSIDE_LOCK_UP: CardScript = {
     {
       id: "onPlayBanishUnitHere",
       kind: "triggered",
+      printedLine: 1,
       trigger: { event: "cardPlayed", filter: { self: true } },
       effect: {
         kind: "sequence",
@@ -28,6 +29,7 @@ export const DOCKSIDE_LOCK_UP: CardScript = {
     {
       id: "onHoldKillPlayBanished",
       kind: "triggered",
+      printedLine: 2,
       trigger: { event: "scored", method: "hold", player: "you", here: true },
       effect: {
         kind: "sequence",
