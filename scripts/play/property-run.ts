@@ -1,0 +1,236 @@
+/**
+ * Uma partida de propriedade (#782): joga pela UI de /practice (deck e seed fixos, sem estado
+ * injetado), confere as invariantes da mesa a cada passo e devolve a primeira violação junto
+ * com as ações jogadas. `replay` repete uma sequência de ações (para encolher e para reproduzir).
+ */
+import type { Browser, BrowserContext, Page } from "@playwright/test";
+import { startMatch } from "./driver";
+import { checkInvariants } from "./invariants";
+import {
+  classifyButton,
+  createRng,
+  pickAction,
+  type Candidate,
+  type PlayMode,
+  type Violation,
+} from "./property";
+
+export interface ViewportSpec {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+  readonly mobile: boolean;
+}
+
+export const VIEWPORTS: readonly ViewportSpec[] = [
+  { name: "1440x900", width: 1440, height: 900, mobile: false },
+  { name: "2560x1300", width: 2560, height: 1300, mobile: false },
+  { name: "390x844", width: 390, height: 844, mobile: true },
+  { name: "844x390", width: 844, height: 390, mobile: true },
+];
+
+export interface RunConfig {
+  readonly deck: string;
+  readonly seed: number;
+  readonly viewport: ViewportSpec;
+  readonly mode: PlayMode;
+  readonly steps: number;
+  /** Seed do jogador aleatório (as escolhas); a da partida é `seed`. */
+  readonly playSeed: number;
+  readonly level?: "facil" | "normal";
+}
+
+export interface RunResult {
+  readonly violation: Violation | null;
+  /** Os nomes dos botões clicados, em ordem, até a violação (inclusive). */
+  readonly actions: readonly string[];
+  readonly finished: boolean;
+  /** Em qual passo a violação apareceu (0 = antes de qualquer clique). */
+  readonly step: number;
+}
+
+export async function newPlayContext(browser: Browser, v: ViewportSpec): Promise<BrowserContext> {
+  return browser.newContext({
+    viewport: { width: v.width, height: v.height },
+    isMobile: v.mobile,
+    hasTouch: v.mobile,
+    deviceScaleFactor: v.mobile ? 2 : 1,
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100",
+  });
+}
+
+/** Erros de console e de página desde o início (a invariante "nenhum erro de console"). */
+export function watchConsole(page: Page): { errors: string[] } {
+  const watch = { errors: [] as string[] };
+  page.on("console", (msg) => {
+    if (msg.type() === "error") watch.errors.push(`console: ${msg.text().slice(0, 300)}`);
+  });
+  page.on("pageerror", (err) => watch.errors.push(`pageerror: ${err.message.slice(0, 300)}`));
+  return watch;
+}
+
+async function candidates(page: Page): Promise<Candidate[]> {
+  const raw = await page.evaluate(() => {
+    const found: { name: string; inDecision: boolean }[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('button, [role="button"]')) {
+      if ((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") {
+        continue;
+      }
+      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      const name = (el.getAttribute("aria-label") ?? el.textContent ?? "")
+        .trim()
+        .replace(/\s+/g, " ");
+      if (name === "") continue;
+      found.push({ name, inDecision: el.closest('[data-testid="decision"]') !== null });
+    }
+    return found;
+  });
+  const seen = new Set<string>();
+  const out: Candidate[] = [];
+  for (const { name, inDecision } of raw) {
+    const kind = classifyButton(name, inDecision);
+    if (kind === null || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, kind });
+  }
+  return out;
+}
+
+const seqOf = (page: Page) => page.getByTestId("match-table").getAttribute("data-seq");
+
+async function isFinished(page: Page): Promise<boolean> {
+  return (await page.getByTestId("match-table").getAttribute("data-status")) === "finished";
+}
+
+/** Espera a vez do bot passar até haver algo a clicar; `null` se a partida acabou, `[]` se travou. */
+async function waitForActions(page: Page, timeoutMs: number): Promise<Candidate[] | null> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (await isFinished(page)) return null;
+    const found = await candidates(page);
+    if (found.length > 0) return found;
+    if (Date.now() > deadline) return [];
+    await page.waitForTimeout(80);
+  }
+}
+
+async function click(page: Page, name: string): Promise<string | null> {
+  const button = page.getByRole("button", { name, exact: true }).first();
+  // A prévia grande é só um visualizador (fecha com Esc): não deixa ela bloquear a próxima ação.
+  const preview = page.locator('[aria-label*="large preview" i]').first();
+  if (await preview.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  try {
+    await button.click({ timeout: 2_500 });
+    return null;
+  } catch (error) {
+    // Some entre um instante e outro (a vez do bot rolou): só é falha se o botão continua à vista.
+    const stillThere = await button.isVisible().catch(() => false);
+    // Com um destino aberto ("Play here"/"Move here") ou uma decisão, a mesa está em modo modal e o
+    // overlay cobre o que não é alvo dele: clicar em outra coisa não é um defeito.
+    const modal = await page
+      .locator(
+        '[data-testid="decision"], [role="dialog"], [aria-label*="large preview" i], button:is([aria-label^="Play here"], [aria-label^="Move here"])',
+      )
+      .first()
+      .isVisible()
+      .catch(() => false);
+    const setupOpen = await page
+      .getByRole("button", { name: /^Close setup/i })
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (setupOpen && !/^Close setup/i.test(name)) return null;
+    if (modal && !/^(Confirm|Yes|No|Resolve|Pass|End Turn|Auto pay|Hide|Equip)/.test(name))
+      return null;
+    return stillThere ? ((error as Error).message.split("\n")[0] ?? "click failed") : null;
+  }
+}
+
+async function afterClick(page: Page, before: string | null): Promise<void> {
+  const deadline = Date.now() + 500;
+  while (Date.now() < deadline && (await seqOf(page)) === before) await page.waitForTimeout(40);
+}
+
+/**
+ * Joga até `steps` ações (ou a partida acabar). Com `script`, repete exatamente essas ações (as que
+ * não estão mais na tela são puladas, o que o encolhimento usa); sem ele, escolhe pelo `mode`.
+ */
+export async function playRun(
+  page: Page,
+  config: RunConfig,
+  script?: readonly string[],
+): Promise<RunResult> {
+  const watch = watchConsole(page);
+  await startMatch(page, {
+    deck: config.deck,
+    seed: config.seed,
+    skipAnimation: true,
+    level: config.level ?? "facil",
+  });
+  const rng = createRng(config.playSeed);
+  const actions: string[] = [];
+  const total = script?.length ?? config.steps;
+  const check = async (): Promise<Violation | null> => {
+    const found = await checkInvariants(page);
+    if (watch.errors.length > 0) found.push({ kind: "console-error", detail: watch.errors[0]! });
+    return found[0] ?? null;
+  };
+  const first = await check();
+  if (first) return { violation: first, actions, finished: false, step: 0 };
+  for (let step = 1; step <= total; step++) {
+    const found = await waitForActions(page, script ? 4_000 : 15_000);
+    if (found === null) return { violation: null, actions, finished: true, step };
+    if (found.length === 0) {
+      if (script) continue;
+      const stuck = await check();
+      return {
+        violation: stuck ?? {
+          kind: "no-action",
+          detail: "no button to click for 15s on a match that has not finished",
+        },
+        actions,
+        finished: false,
+        step,
+      };
+    }
+    let name: string | undefined;
+    if (script) {
+      name = script[step - 1];
+      if (!found.some((c) => c.name === name)) continue;
+    } else {
+      name = pickAction(found, config.mode, rng, actions)?.name;
+    }
+    if (name === undefined) continue;
+    const before = await seqOf(page);
+    actions.push(name);
+    const blocked = await click(page, name);
+    if (blocked !== null) {
+      return {
+        violation: { kind: "click-blocked", detail: `"${name}": ${blocked}` },
+        actions,
+        finished: false,
+        step,
+      };
+    }
+    await afterClick(page, before);
+    const violation = await check();
+    if (violation) return { violation, actions, finished: false, step };
+  }
+  return { violation: null, actions, finished: await isFinished(page), step: total };
+}
+
+/** Joga `config` numa janela nova e devolve o resultado; fecha o contexto no fim. */
+export async function runOnce(
+  browser: Browser,
+  config: RunConfig,
+  script?: readonly string[],
+): Promise<RunResult> {
+  const context = await newPlayContext(browser, config.viewport);
+  try {
+    return await playRun(await context.newPage(), config, script);
+  } finally {
+    await context.close();
+  }
+}

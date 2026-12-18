@@ -10,12 +10,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import type { GameState, IntentInput, PendingDecision, Seat } from "@/lib/sim/engine";
+import { installE2eProbe } from "./e2e-probe";
 import type { DispatchResult, LogEntry, MatchController, MatchHistory } from "../match-controller";
 
 /** The controller plus the caches its hooks share. */
@@ -62,6 +64,7 @@ export interface MatchProviderProps {
  */
 export function MatchProvider({ controller, children }: MatchProviderProps) {
   const store = useMemo(() => createStore(controller), [controller]);
+  useEffect(() => installE2eProbe(controller), [controller]);
   return <MatchContext.Provider value={store}>{children}</MatchContext.Provider>;
 }
 

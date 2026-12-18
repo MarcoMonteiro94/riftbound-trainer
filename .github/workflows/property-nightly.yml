@@ -1,0 +1,40 @@
+name: property-nightly
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+jobs:
+  property:
+    name: e2e (property, nightly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NEXT_PUBLIC_E2E: "1"
+      E2E_PROPERTY: "1"
+      PROP_STEPS: "150"
+      PROP_RUNS: "3"
+      PROP_SHRINK_BUDGET: "25"
+      PROP_DECKS: azir,baron,annie
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      # Random seed (printed in the log). Each violation found becomes an issue with seed + steps.
+      - run: pnpm test:e2e:property
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: property-failures-nightly
+          path: |
+            test-results/property/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 30
