@@ -89,8 +89,11 @@ export const EASY_NOISE = 20;
 
 /** Concentra o orçamento curto em quatro candidatos, sempre com o favorito do heurístico base primeiro. */
 function searchCandidates(input: BotInput, bot: Bot): readonly IntentInput[] {
-  const remaining = input.legal.filter((intent) => intent.type !== "concede");
-  if (remaining.length === 0) return input.legal;
+  const legal = input.legal.filter((intent) => intent.type !== "concede");
+  if (legal.length === 0) return input.legal;
+  // #743: standalone Rune Adds are never a plan (payments carry their own payWith).
+  const actionable = legal.filter((intent) => intent.type !== "activateRune");
+  const remaining = actionable.length > 0 ? actionable : legal;
   const first = bot.choose(input);
   if (remaining.length === 1) return [first];
   const candidates: IntentInput[] = [first];

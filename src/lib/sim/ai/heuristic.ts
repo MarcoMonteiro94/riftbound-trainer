@@ -346,7 +346,12 @@ export function createHeuristicBot(
     choose(input) {
       const choices = input.legal.filter((intent) => intent.type !== "concede");
       if (!choices.length) throw new Error("No legal action for the heuristic bot.");
-      if (choices.length === 1) return choices[0]!;
+      // #743: paying a cost already activates the Runes it needs (`payWith`), so a
+      // standalone Rune Add between plays only burns the Rune for nothing. Never
+      // pick one while another action exists; the noise must not pull the bot into it.
+      const actionable = choices.filter((intent) => intent.type !== "activateRune");
+      const candidates = actionable.length > 0 ? actionable : choices;
+      if (candidates.length === 1) return candidates[0]!;
       const { view, seat } = input;
       const knownUnits = new Map<string, Unit>();
       const unitAt = (id: string): Unit => {
@@ -364,7 +369,7 @@ export function createHeuristicBot(
       const passing = -Math.min(0.9, spareEnergy * scoring.unusedEnergy);
       // #709: a spell it can Hide is played later from the Facedown Zone at no cost, so it waits.
       const hideable = new Set(
-        choices.flatMap((intent) => (intent.type === "hide" ? [intent.cardId] : [])),
+        candidates.flatMap((intent) => (intent.type === "hide" ? [intent.cardId] : [])),
       );
       const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
       function score(intent: IntentInput): number {
@@ -463,7 +468,8 @@ export function createHeuristicBot(
             return abilityValue(ability.effect, intent.sourceId, input) - price - 0.1;
           }
           case "activateRune":
-            // Canonical payments already include the required Add abilities.
+            // Canonical payments already include the required Add abilities; only
+            // reached when it is the sole legal action (#743).
             return -2;
           case "endTurn":
           case "passFocus":
@@ -502,7 +508,7 @@ export function createHeuristicBot(
       let best = Number.NEGATIVE_INFINITY;
       const tied: IntentInput[] = [];
       let rng = input.rng;
-      for (const choice of choices) {
+      for (const choice of candidates) {
         let rating = score(choice);
         if (noise > 0) {
           const draw = nextInt(rng, 1_000_000);
