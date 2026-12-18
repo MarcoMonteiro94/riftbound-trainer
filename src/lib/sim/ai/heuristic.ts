@@ -239,7 +239,11 @@ function topEffect(input: BotInput): Step | undefined {
 }
 
 /** Small intent-level estimates for effects that cannot be simulated from the view. */
-function effectValue(step: Step | undefined, input: BotInput): number {
+function effectValue(
+  step: Step | undefined,
+  input: BotInput,
+  weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS,
+): number {
   switch (step?.kind) {
     case "draw": {
       const amount = typeof step.amount === "number" ? step.amount : 1;
@@ -256,9 +260,9 @@ function effectValue(step: Step | undefined, input: BotInput): number {
     case "counter":
       return input.view.chain.items.at(-1)?.controller === opponentOf(input.seat) ? 4 : -1;
     case "may":
-      return Math.max(0, effectValue(step.step, input));
+      return Math.max(0, effectValue(step.step, input, weights));
     case "sequence":
-      return step.steps.reduce((total, part) => total + effectValue(part, input), 0);
+      return step.steps.reduce((total, part) => total + effectValue(part, input, weights), 0);
     case "discard":
       return step.who === "opponent" ? 2 : -2;
     default:
@@ -274,12 +278,17 @@ const DISCARD_COST = 1.5;
  * (Ekko - Revolutionary) vale o que a unidade ganha ao reentrar pronta e sem dano; os outros
  * efeitos valem `stepValue`.
  */
-function abilityValue(step: Step | undefined, sourceId: string, input: BotInput): number {
+function abilityValue(
+  step: Step | undefined,
+  sourceId: string,
+  input: BotInput,
+  weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS,
+): number {
   const replays =
     step?.kind === "sequence" &&
     step.steps.some((part) => part.kind === "banish" && part.target === "self") &&
     step.steps.some((part) => part.kind === "playCardFrom");
-  if (!replays) return stepValue(step, input);
+  if (!replays) return stepValue(step, input, weights);
   const card = input.view.cards[cardInstanceId(sourceId)];
   if (!card) return 0;
   return (card.exhausted ? 2 : 0) + Math.min(card.damage, 4) * 0.5;
@@ -292,25 +301,61 @@ const ACCELERATE_VALUE = 2;
  * Valor de um efeito que o bot executa (gatilho opcional "you may", magia jogada ou escondida):
  * `effectValue` mais os passos que ele não estima (jogar carta/token, XP, keyword, mover, dano).
  */
-function stepValue(step: Step | undefined, input: BotInput): number {
+function stepValue(
+  step: Step | undefined,
+  input: BotInput,
+  weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS,
+): number {
   switch (step?.kind) {
     case "playCardFrom":
       return 3;
     case "playToken":
+    case "createToken":
       return 2;
     case "gainXp":
     case "grantKeyword":
+    case "ready":
       return 1;
     case "move":
       return 1;
     case "deal":
       return 2;
+    case "gainPoint":
+      return weights.point;
+    case "returnToHand":
+      return 1;
+    case "add": {
+      const energy = typeof step.energy === "number" ? step.energy : 0;
+      const universal = typeof step.universal === "number" ? step.universal : 0;
+      return energy * weights.energy + ((step.power?.length ?? 0) + universal) * weights.power;
+    }
+    case "if":
+    case "ifYouDid":
+      return Math.max(stepValue(step.then, input, weights), stepValue(step.else, input, weights));
+    case "chooseMode":
+      return Math.max(0, ...step.modes.map((mode) => stepValue(mode, input, weights)));
+    case "doModes":
+      return Math.max(
+        0,
+        ...step.modes.map((mode) =>
+          mode.reduce((total, part) => total + stepValue(part, input, weights), 0),
+        ),
+      );
+    case "eachPlayer":
+    case "doThis":
+      return stepValue(step.step, input, weights);
+    case "repeat": {
+      const times = typeof step.times === "number" ? Math.max(1, step.times) : 1;
+      return times * stepValue(step.step, input, weights);
+    }
+    case "payToDo":
+      return Math.max(0, stepValue(step.step, input, weights));
     case "may":
-      return Math.max(0, stepValue(step.step, input));
+      return Math.max(0, stepValue(step.step, input, weights));
     case "sequence":
-      return step.steps.reduce((total, part) => total + stepValue(part, input), 0);
+      return step.steps.reduce((total, part) => total + stepValue(part, input, weights), 0);
     default:
-      return effectValue(step, input);
+      return effectValue(step, input, weights);
   }
 }
 
@@ -339,7 +384,9 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
       const energy = "energy" in payment && typeof payment.energy === "number" ? payment.energy : 0;
       const power = "power" in payment && Array.isArray(payment.power) ? payment.power.length : 0;
       const value =
-        decision.params.keyword === "accelerate" ? ACCELERATE_VALUE : stepValue(step, input);
+        decision.params.keyword === "accelerate"
+          ? ACCELERATE_VALUE
+          : stepValue(step, input, weights);
       return answer === true ? value - energy * weights.energy - power * weights.power - 0.01 : 0;
     }
     case "chooseObjects": {
@@ -390,7 +437,7 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
       const step = modeStepOf(topEffect(input));
       if (!step || !Array.isArray(answer)) return 0;
       return answer.reduce<number>(
-        (total, index) => total + effectValue(step.modes[Number(index)], input),
+        (total, index) => total + effectValue(step.modes[Number(index)], input, weights),
         0,
       );
     }
@@ -469,7 +516,7 @@ export function createHeuristicBot(
             const def = definition(input, intent.cardId);
             if (!def) return -1;
             const spent = def.energyCost * scoring.energy - def.powerCost.length * scoring.power;
-            const value = stepValue(def.effect, input);
+            const value = stepValue(def.effect, input, scoring);
             if (def.type === "unit") {
               const might = def.might ?? 0;
               const unit = {
@@ -530,7 +577,9 @@ export function createHeuristicBot(
             if (!cost) return -1;
             const selfCost = cost.exhaustSelf || cost.killSelf || cost.recycleSelf;
             if (selfCost) {
-              return effectValue(ability.effect, input) - (cost.energy ?? 0) * scoring.energy - 0.1;
+              const price =
+                (cost.energy ?? 0) * scoring.energy + (cost.power?.length ?? 0) * scoring.power;
+              return abilityValue(ability.effect, intent.sourceId, input, scoring) - price - 0.1;
             }
             // #710: a cost paid only with Energy, Power and cards in hand (Ekko - Revolutionary) is
             // worth it when the effect beats what it takes; any other cost stays out of reach.
@@ -545,7 +594,7 @@ export function createHeuristicBot(
             if (!paysWith || price === 0 || discards > view.players[input.seat].hand.length - 1) {
               return -1;
             }
-            return abilityValue(ability.effect, intent.sourceId, input) - price - 0.1;
+            return abilityValue(ability.effect, intent.sourceId, input, scoring) - price - 0.1;
           }
           case "activateRune":
             // Canonical payments already include the required Add abilities; only
@@ -573,7 +622,8 @@ export function createHeuristicBot(
             const def = definition(input, intent.cardId);
             if (!def) return -1;
             const worthPlaying =
-              def.type === "unit" || (def.type === "spell" && stepValue(def.effect, input) > 0);
+              def.type === "unit" ||
+              (def.type === "spell" && stepValue(def.effect, input, scoring) > 0);
             if (!worthPlaying) return -1;
             const field = view.battlefields.find((other) => other.card === intent.battlefieldId);
             const defended = (field?.units ?? []).some((id) => unitAt(id).friendly);
