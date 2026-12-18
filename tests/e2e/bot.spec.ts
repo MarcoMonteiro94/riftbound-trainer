@@ -120,6 +120,19 @@ test("the bot's actions are in the log under its seat label, the last one highli
   expect(await botLineCount(page)).toBeGreaterThan(0);
   await expect(lines.first()).toContainText("Bot");
   await expect(page.locator('[data-last-bot-action="true"]')).toHaveCount(1);
+  // #743: the bot pays Runes inside a play, never as a loose action of its own.
+  const looseRuneActions = await lines.evaluateAll((items) =>
+    items
+      .filter((item) => {
+        const entries = [...item.querySelectorAll("[data-kind]")];
+        return (
+          entries.length > 0 &&
+          entries.every((entry) => entry.getAttribute("data-kind") === "runeActivated")
+        );
+      })
+      .map((item) => item.textContent),
+  );
+  expect(looseRuneActions).toEqual([]);
   await expect(page.getByTestId("bot-status")).toContainText("Bot's last action");
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
