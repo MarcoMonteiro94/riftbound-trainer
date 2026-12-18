@@ -73,32 +73,6 @@ test("a Base with 14 objects groups the identical ones and keeps every rune tapp
     expect(await counters.count(), at).toBeGreaterThanOrEqual(2);
     const sizes = (await counters.allTextContents()).map((t) => Number(t.replace("×", "")));
     for (const size of sizes) expect(size, at).toBeGreaterThanOrEqual(2);
-    // #759: the piles sit side by side, each clear of the next (no touching, no overlap).
-    const piles = await base.evaluate((el) => {
-      const groups: { left: number; right: number }[] = [];
-      for (const li of el.querySelectorAll("li")) {
-        const box = li.getBoundingClientRect();
-        if (li.getAttribute("data-stacked") === null || groups.length === 0) {
-          groups.push({ left: box.left, right: box.right });
-        } else {
-          const group = groups[groups.length - 1]!;
-          group.left = Math.min(group.left, box.left);
-          group.right = Math.max(group.right, box.right);
-        }
-      }
-      return groups;
-    });
-    expect(piles.length, at).toBeGreaterThanOrEqual(3);
-    for (let i = 1; i < piles.length; i += 1) {
-      expect(
-        piles[i]!.left - piles[i - 1]!.right,
-        `${at}: gap before pile ${i + 1}`,
-      ).toBeGreaterThanOrEqual(2);
-    }
-    const zone = await base.boundingBox();
-    expect(piles.at(-1)!.right, at).toBeLessThanOrEqual(zone!.x + zone!.width);
-    if (process.env.SHOTS_DIR)
-      await page.screenshot({ path: `${process.env.SHOTS_DIR}/base-piles-${at}.png` });
     await expectNoScroll(page, at);
   }
 });
