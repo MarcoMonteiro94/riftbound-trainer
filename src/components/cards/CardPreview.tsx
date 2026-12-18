@@ -380,6 +380,22 @@ function peekBox(trigger: DOMRect, ratio: number): PeekBox {
   }
 }
 
+/** #763: what a hover preview must never cover: the pending decision and the error toast. */
+const DECISION_SELECTOR = '[data-testid="decision"][data-preview-avoid], [data-top-toast]';
+
+/** Whether `box` overlaps a pending decision (or a toast) on screen. */
+export function coversDecision(box: DOMRect): boolean {
+  return [...document.querySelectorAll<HTMLElement>(DECISION_SELECTOR)].some((el) => {
+    const r = el.getBoundingClientRect();
+    return (
+      r.width > 0 &&
+      r.height > 0 &&
+      Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 &&
+      Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1
+    );
+  });
+}
+
 const ZONE_SELECTOR = '[data-area="battlefield"]';
 
 /**
@@ -443,7 +459,8 @@ function PreviewLayer({
   // The small card's art is already loaded: it shows under the large one while that loads.
   const [placeholder] = useState(() => {
     const image = open.trigger?.querySelector<HTMLImageElement>('img[data-testid="card-art"]');
-    return image?.currentSrc || null;
+    // #763: a turned print has no upright small copy to borrow.
+    return image?.closest("[data-turned]") ? null : image?.currentSrc || null;
   });
   const frame = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -496,16 +513,31 @@ function PreviewLayer({
         Math.min(desiredTop, window.innerHeight - box.height - MARGIN),
       )}px`;
     };
+    // #763: a hover preview that would sit over a pending decision gets out of its way,
+    // also when the decision opens under a pointer that stays on the card.
+    const guard = () => {
+      if (open.mode === "hover" && coversDecision(element.getBoundingClientRect())) onClose();
+    };
     fit();
+    guard();
+    const watcher =
+      typeof MutationObserver === "undefined" ? null : new MutationObserver(() => (fit(), guard()));
+    watcher?.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-preview-avoid"],
+    });
     // Art fallback and text wrapping can change the panel's height after it opens.
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
     observer?.observe(element);
     window.addEventListener("resize", fit);
     return () => {
       observer?.disconnect();
+      watcher?.disconnect();
       window.removeEventListener("resize", fit);
     };
-  }, [open, modal, touch, peek, card.landscape]);
+  }, [open, modal, touch, peek, card.landscape, onClose]);
   // The layer is a portal, but React bubbles its events to the card (and the
   // button around it): a tap on the backdrop must never play or select it.
   const contain = (e: { stopPropagation: () => void }) => e.stopPropagation();
