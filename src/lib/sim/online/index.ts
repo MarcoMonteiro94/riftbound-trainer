@@ -5,6 +5,7 @@
  * issues seguintes. Resumo do desenho em docs/online-architecture.md.
  */
 export * from "./protocol";
+export * from "./connection";
 export * from "./redact";
 export * from "./session";
 export * from "./timeouts";

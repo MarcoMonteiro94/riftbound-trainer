@@ -31,7 +31,9 @@
     "cards:coverage": "tsx tools/dsl-coverage.ts",
     "ai:arena": "tsx tools/ai-arena.ts",
     "bench:legal": "vitest bench --run tests/bench/legal-intents.bench.ts",
-    "bench:combat": "vitest bench --run tests/bench/combat-large.bench.ts"
+    "bench:combat": "vitest bench --run tests/bench/combat-large.bench.ts",
+    "online:server": "tsx src/server/online/main.ts",
+    "test:e2e:online": "E2E_ONLINE=1 playwright test tests/e2e/online --project=online"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -42,6 +44,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -49,6 +52,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",

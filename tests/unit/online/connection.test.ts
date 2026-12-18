@@ -1,0 +1,339 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  connectOnline,
+  type OnlineConnectionHandlers,
+  type WebSocketLike,
+} from "@/lib/sim/online/connection";
+import type { ClientMessage, MatchSnapshot, ServerMessage } from "@/lib/sim/online/protocol";
+
+class FakeSocket implements WebSocketLike {
+  static instances: FakeSocket[] = [];
+  readonly url: string;
+  readyState = 0;
+  onopen: ((event: unknown) => void) | null = null;
+  onclose: ((event: { code?: number; reason?: string }) => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onerror: ((event: unknown) => void) | null = null;
+  readonly sent: string[] = [];
+  clientClosed: { code?: number; reason?: string } | null = null;
+
+  constructor(url: string) {
+    this.url = url;
+    FakeSocket.instances.push(this);
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.({});
+  }
+
+  receive(message: unknown): void {
+    this.onmessage?.({
+      data: typeof message === "string" ? message : JSON.stringify(message),
+    });
+  }
+
+  serverClose(code = 1006, reason = ""): void {
+    this.readyState = 3;
+    this.onclose?.({ code, reason });
+  }
+
+  close(code?: number, reason?: string): void {
+    this.clientClosed = { code, reason };
+    this.readyState = 3;
+  }
+
+  send(data: string): void {
+    if (this.readyState !== 1) throw new Error("socket is not open");
+    this.sent.push(data);
+  }
+}
+
+function snapshot(seq: number, matchId = "m1"): MatchSnapshot {
+  return {
+    matchId,
+    seq,
+    view: { seq } as MatchSnapshot["view"],
+    defs: {},
+    legal: [],
+    log: [],
+    clocks: { actionDeadlineAt: {}, disconnectDeadlineAt: {} },
+    presence: {
+      seats: {
+        p1: { connected: true, name: "Alice" },
+        p2: { connected: true, name: "Bob" },
+      },
+      spectators: 0,
+    },
+    rematch: { status: "idle", votes: [] },
+  };
+}
+
+function roomView(code = "ABCD2345") {
+  return {
+    code,
+    hostSeat: "p1" as const,
+    status: "lobby" as const,
+    seats: {},
+    matchId: null,
+    rematch: { status: "idle" as const, votes: [] },
+    spectatorCount: 0,
+    canSpectate: false,
+  };
+}
+
+function welcome(
+  options: { seq?: number; matchId?: string; token?: string; code?: string } = {},
+): ServerMessage {
+  const code = options.code ?? "ABCD2345";
+  return {
+    type: "welcome",
+    v: 1,
+    role: "player",
+    seat: "p1",
+    roomCode: code,
+    ...(options.token === undefined ? {} : { token: options.token }),
+    room: roomView(code),
+    ...(options.seq === undefined
+      ? {}
+      : { snapshot: snapshot(options.seq, options.matchId ?? "m1") }),
+  };
+}
+
+function matchStart(seq: number, matchId = "m1"): ServerMessage {
+  return { type: "matchStart", v: 1, snapshot: snapshot(seq, matchId) };
+}
+
+function stateMessage(seq: number, matchId = "m1"): ServerMessage {
+  return {
+    type: "state",
+    v: 1,
+    matchId,
+    seq,
+    view: { seq } as MatchSnapshot["view"],
+    legal: [],
+    defsAdded: {},
+    entry: { intent: { type: "endTurn", seat: "p1" }, events: [], seen: {} },
+    clocks: { actionDeadlineAt: {}, disconnectDeadlineAt: {} },
+    presence: snapshot(seq, matchId).presence,
+    rematch: { status: "idle", votes: [] },
+  };
+}
+
+function collectHandlers() {
+  const messages: ServerMessage[] = [];
+  const statuses: { status: string; code?: number; reason?: string }[] = [];
+  const handlers: OnlineConnectionHandlers = {
+    onMessage: (message) => messages.push(message),
+    onStatus: (status, info) =>
+      statuses.push({
+        status,
+        ...(info?.code === undefined ? {} : { code: info.code }),
+        ...(info?.reason === undefined ? {} : { reason: info.reason }),
+      }),
+  };
+  return { messages, statuses, handlers };
+}
+
+const HELLO: Extract<ClientMessage, { type: "hello" }> = {
+  type: "hello",
+  v: 1,
+  action: "create",
+  name: "Alice",
+};
+
+describe("OnlineConnection", () => {
+  beforeEach(() => {
+    FakeSocket.instances = [];
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sends hello on open and forwards parsed server messages", () => {
+    const { messages, statuses, handlers } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      hello: () => HELLO,
+    });
+    expect(FakeSocket.instances).toHaveLength(1);
+    expect(connection.status).toBe("connecting");
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    expect(connection.status).toBe("connected");
+    expect(statuses.map((entry) => entry.status)).toEqual(["connected"]);
+    expect(socket.sent.map((raw) => JSON.parse(raw))).toEqual([HELLO]);
+
+    socket.receive(welcome({ token: "tok" }));
+    socket.receive("not json");
+    socket.receive({ type: "error", v: 99, code: "invalid_message", message: "bad version" });
+    expect(messages.map((message) => message.type)).toEqual(["welcome"]);
+    connection.dispose();
+  });
+
+  it("reconnects with backoff after an unexpected close and re-runs hello", () => {
+    const { handlers, statuses } = collectHandlers();
+    let token = "first";
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      backoff: [100, 200],
+      random: () => 1,
+      pingIntervalMs: 0,
+      hello: () => ({ ...HELLO, action: "resume", roomCode: "ABCD2345", token }),
+    });
+    const first = FakeSocket.instances[0]!;
+    first.open();
+    token = "second";
+    first.serverClose(1006, "network");
+
+    expect(connection.status).toBe("reconnecting");
+    vi.advanceTimersByTime(99);
+    expect(FakeSocket.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.instances).toHaveLength(2);
+    const second = FakeSocket.instances[1]!;
+    second.open();
+    expect(connection.status).toBe("connected");
+    expect(JSON.parse(second.sent[0]!)).toMatchObject({
+      action: "resume",
+      token: "second",
+    });
+    expect(statuses.map((entry) => entry.status)).toEqual([
+      "connected",
+      "reconnecting",
+      "connected",
+    ]);
+    connection.dispose();
+  });
+
+  it("does not reconnect on close 4001 (replaced) and reports closed", () => {
+    const { handlers, messages, statuses } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      pingIntervalMs: 0,
+      hello: () => HELLO,
+    });
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    socket.serverClose(4001, "replaced");
+    expect(connection.status).toBe("closed");
+    expect(statuses.at(-1)).toMatchObject({ status: "closed", code: 4001, reason: "replaced" });
+    vi.advanceTimersByTime(10_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+    expect(messages).toEqual([]);
+  });
+
+  it("ignores snapshot/state messages with seq <= currentSeq for the same match", () => {
+    const { handlers, messages } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      pingIntervalMs: 0,
+      hello: () => HELLO,
+    });
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    socket.receive(welcome({ seq: 1, matchId: "m1", token: "tok" }));
+    socket.receive(matchStart(1, "m1"));
+    socket.receive(stateMessage(1, "m1"));
+    socket.receive(stateMessage(2, "m1"));
+    socket.receive(stateMessage(2, "m1"));
+    socket.receive(matchStart(0, "m2"));
+    socket.receive(stateMessage(1, "m2"));
+    expect(
+      messages.map((message) => ({
+        type: message.type,
+        seq:
+          message.type === "welcome"
+            ? message.snapshot?.seq
+            : message.type === "matchStart"
+              ? message.snapshot.seq
+              : message.type === "state"
+                ? message.seq
+                : undefined,
+      })),
+    ).toEqual([
+      { type: "welcome", seq: 1 },
+      { type: "state", seq: 2 },
+      { type: "matchStart", seq: 0 },
+      { type: "state", seq: 1 },
+    ]);
+    connection.dispose();
+  });
+
+  it("returns false while offline and never queues messages for the next connection", () => {
+    const { handlers } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      backoff: [100],
+      random: () => 1,
+      pingIntervalMs: 0,
+      hello: () => HELLO,
+    });
+    const first = FakeSocket.instances[0]!;
+    expect(connection.send({ type: "ready", v: 1, ready: true })).toBe(false);
+    first.open();
+    first.serverClose(1000, "dropped");
+    expect(connection.status).toBe("reconnecting");
+    expect(connection.send({ type: "ready", v: 1, ready: true })).toBe(false);
+    vi.advanceTimersByTime(100);
+    const second = FakeSocket.instances[1]!;
+    second.open();
+    expect(second.sent.map((raw) => JSON.parse(raw).type)).toEqual(["hello"]);
+    expect(connection.send({ type: "ready", v: 1, ready: true })).toBe(true);
+    expect(second.sent.map((raw) => JSON.parse(raw).type)).toEqual(["hello", "ready"]);
+    connection.dispose();
+  });
+
+  it("sends periodic protocol pings and forwards pongs", () => {
+    const { handlers, messages } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      pingIntervalMs: 1000,
+      hello: () => HELLO,
+    });
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    vi.advanceTimersByTime(1000);
+    const pings = socket.sent.slice(1).map((raw) => JSON.parse(raw));
+    expect(pings).toEqual([{ type: "ping", v: 1, nonce: 1 }]);
+    socket.receive({ type: "pong", v: 1, nonce: 1, now: 5000 });
+    expect(messages.map((message) => message.type)).toEqual(["pong"]);
+    vi.advanceTimersByTime(1000);
+    expect(JSON.parse(socket.sent.at(-1)!)).toEqual({ type: "ping", v: 1, nonce: 2 });
+    connection.dispose();
+  });
+
+  it("close stops reconnection and further status changes", () => {
+    const { handlers, statuses } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      pingIntervalMs: 0,
+      hello: () => HELLO,
+    });
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    connection.close(1000, "bye");
+    expect(socket.clientClosed).toEqual({ code: 1000, reason: "bye" });
+    expect(connection.status).toBe("closed");
+    expect(connection.send(HELLO)).toBe(false);
+    vi.advanceTimersByTime(5_000);
+    expect(FakeSocket.instances).toHaveLength(1);
+    expect(statuses.map((entry) => entry.status)).toEqual(["connected", "closed"]);
+  });
+});
