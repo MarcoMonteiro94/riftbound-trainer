@@ -437,21 +437,30 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       case "decisionRequested":
         seat = event.seat;
         minor = true;
-        text = `${who(event.seat)} must make a decision`;
+        text =
+          event.decision === "yesNo"
+            ? `${who(event.seat)} may use an optional effect`
+            : `${who(event.seat)} must make a decision`;
         break;
       case "decided":
         seat = event.seat;
         minor = true;
-        text = `${who(event.seat)} decided`;
+        text =
+          event.decision === "yesNo" && event.answer !== undefined
+            ? `${who(event.seat)} ${event.answer ? "used" : "skipped"} the optional effect`
+            : `${who(event.seat)} decided`;
         break;
       case "targeted": {
         seat = event.seat;
         const targets = list(event.targets.map((target) => card(target, "a card")));
         const source = event.source === null ? "" : card(event.source, "");
+        // An ability's source is the card acting (#762): it is the subject, not the player.
         text =
           source === ""
             ? `${who(event.seat)} targeted ${targets}`
-            : `${who(event.seat)} targeted ${targets} with ${source}`;
+            : event.sourceType === "ability"
+              ? `${source}'s ability targeted ${targets}`
+              : `${who(event.seat)} targeted ${targets} with ${source}`;
         break;
       }
       case "mightGiven": {
@@ -562,7 +571,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         text =
           event.passedBy === undefined
             ? `Showdown at ${bf(event.battlefield)} ended`
-            : `${who(event.passedBy)} passed Focus: Showdown at ${bf(event.battlefield)} ended`;
+            : `${who(event.passedBy)} passed Focus; Showdown at ${bf(event.battlefield)} ended`;
         break;
       case "combatStaged":
         text = `Combat staged at ${bf(event.battlefield)}`;
@@ -630,7 +639,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         break;
       case "readied":
         seat = event.by;
-        text = `${card(event.card, "a card")} was readied`;
+        text = `${who(event.by)} readied ${card(event.card, "a card")}`;
         break;
       case "becameEmpowered":
         seat = event.by;
@@ -671,7 +680,13 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         break;
       case "runesChanneled":
         seat = event.seat;
-        text = `${who(event.seat)} channeled ${plural(event.runes.length, "Rune", "Runes")}`;
+        {
+          const named = event.runes.map((rune) => card(rune, ""));
+          text =
+            named.length > 0 && named.every((name) => name !== "")
+              ? `${who(event.seat)} channeled ${list(named)}`
+              : `${who(event.seat)} channeled ${plural(event.runes.length, "Rune", "Runes")}`;
+        }
         break;
       case "drew": {
         seat = event.seat;

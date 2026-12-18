@@ -39,6 +39,8 @@ import {
   objectsCounter,
   objectsProblem,
   objectsPrompt,
+  isWeaponmasterChoice,
+  describeEquipmentOptions,
   objectsSource,
   ONLY_FRIENDLY_TARGETS_WARNING,
   peekInstruction,
@@ -399,7 +401,10 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
     );
   };
   const options = decision.options.filter((option): option is string => typeof option === "string");
-  const names = describeItems(view, defs, options);
+  // #762: a Weaponmaster choice says where each Equipment is and whether it is equipped.
+  const names = isWeaponmasterChoice(view, decision)
+    ? describeEquipmentOptions(view, defs, options, seat)
+    : describeItems(view, defs, options);
   // #640: runes list one row per type with its count; any rune of a type answers the same.
   const groups = runeGroups(view, defs, options);
   const select = (next: readonly string[]) => {
@@ -429,6 +434,7 @@ export function ChooseObjectsPanel({ seat, decision, defs }: DecisionPanelProps)
         bounds,
         objectsSource(view, defs, decision),
         objectNoun(view, defs, options),
+        { view },
       );
   // #533: on a phone the table is where the objects are chosen; the list folds
   // behind a toggle so the sheet stays a bar under the table.

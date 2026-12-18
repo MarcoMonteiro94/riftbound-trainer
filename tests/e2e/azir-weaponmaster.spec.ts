@@ -21,14 +21,18 @@ test("a Sand Soldier played by Azir offers Weaponmaster and takes the Equipment"
   await expect(base.getByRole("img", { name: /^Guardian Angel, gear/ })).toBeVisible();
 
   await page.getByRole("button", { name: /^Abilities of Azir/ }).click();
-  await page.getByRole("button", { name: /^Activate: Play sand soldier after equipment/ }).click();
+  await page
+    .getByRole("button", { name: /^Activate: Play a 2 Might Sand Soldier unit token to your base/ })
+    .click();
   await passChain();
 
-  await expect(decision).toContainText("Sand Soldier: choose up to 1 target");
+  await expect(decision).toContainText(
+    "Sand Soldier (Weaponmaster): attach up to 1 Equipment to it",
+  );
   // Desktop lists the choice in the decision panel; the phone picks it on the table.
   const pick =
     testInfo.project.name === "desktop"
-      ? decision.getByRole("button", { name: /Guardian Angel/ })
+      ? decision.getByRole("button", { name: /Guardian Angel \(in your Base, unequipped\)/ })
       : page.getByRole("button", { name: /^Choose Guardian Angel/ });
   await pick.click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();

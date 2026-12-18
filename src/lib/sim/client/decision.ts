@@ -6,6 +6,7 @@
  */
 
 import {
+  locateCard,
   paidCostOf,
   type CardDefinitionMap,
   type CardInstanceId,
@@ -72,14 +73,15 @@ function printedTokens(text: string): string {
  * turn"), or null when the text has no "may". The sentence ends at its period.
  */
 export function optionalClause(rulesText: readonly string[], printedLine?: number): string | null {
-  const source =
+  const known =
     printedLine !== undefined &&
     Number.isInteger(printedLine) &&
-    rulesText[printedLine] !== undefined
-      ? [rulesText[printedLine]!]
-      : rulesText;
+    rulesText[printedLine] !== undefined;
+  const source = known ? [rulesText[printedLine]!] : rulesText;
   const clauses = source.flatMap((line) => {
-    const match = /\bmay (.+?)\.?$/.exec(printedTokens(line));
+    // Without the line, a "may" inside reminder text ("[Accelerate] (You may pay…)") asks nothing (#762).
+    const text = known ? printedTokens(line) : printedTokens(line).replace(/\s*\([^)]*\)/g, "");
+    const match = /\bmay (.+?)\.?$/.exec(text);
     return match === null ? [] : [match[1]!];
   });
   // With two "may" abilities the printed text cannot say which one asks.
@@ -109,6 +111,35 @@ export interface QuestionSource {
   readonly rulesText: readonly string[];
   /** #748: the printed line of the ability that asks, when it is known. */
   readonly printedLine?: number;
+}
+
+/**
+ * #762: the printed effect of an activated ability, for its menu entry
+ * ("Play a 2 Might Sand Soldier unit token to your base. …"): the text after
+ * the cost of the one printed line that has a cost before a ":". Null for a
+ * keyword ability or when the printed text cannot say which line it is.
+ */
+export function printedAbilityText(
+  abilityId: string,
+  rulesText: readonly string[],
+  printedLine?: number,
+): string | null {
+  if (abilityId.startsWith("kw:")) return null;
+  const effectOf = (line: string) =>
+    /^(?:(?::rb_\w+:|\[[^\]]*\]|[\d,\s])+):\s*(.+)$/.exec(line)?.[1] ?? null;
+  // The menu entry is the effect itself: no reminder text, no keyword brackets.
+  const plain = (effect: string) =>
+    printedTokens(effect)
+      .replace(/\s*\([^)]*\)/g, "")
+      .replace(/\[([^\]]*)\]/g, "$1")
+      .trim();
+  const own = printedLine === undefined ? undefined : rulesText[printedLine];
+  if (own !== undefined) {
+    const effect = effectOf(own);
+    return effect === null ? null : plain(effect);
+  }
+  const effects = rulesText.flatMap((line) => effectOf(line) ?? []);
+  return effects.length === 1 ? plain(effects[0]!) : null;
 }
 
 /**
@@ -473,7 +504,13 @@ export function objectsPrompt(
   bounds: ObjectBounds,
   source: string | null,
   noun: ObjectNoun,
+  /** The view, to know which ability of the Chain asks (#762). */
+  context?: { readonly view: Pick<GameState, "chain"> },
 ): string {
+  if (source !== null && context !== undefined && isWeaponmasterChoice(context.view, decision)) {
+    const count = bounds.min === bounds.max ? `${bounds.max}` : `up to ${bounds.max}`;
+    return `${source} (Weaponmaster): attach ${count} Equipment to it`;
+  }
   const action = typeof decision.params.action === "string" ? decision.params.action : undefined;
   const verb = action === undefined ? undefined : OBJECT_VERBS[action];
   if (verb !== undefined) return withSource(verb(countPhrase(bounds, noun)), source);
@@ -534,6 +571,67 @@ export function objectsSource(
   if (resolving !== undefined) return nameOf(resolving.sourceId);
   const top = view.chain.items.at(-1);
   return top !== undefined && top.status === "pending" ? nameOf(top.sourceId) : null;
+}
+
+/** #762: the ability of the Chain item that asks `decision` (the resolving item, else the pending top). */
+function askingAbilityId(
+  view: Pick<GameState, "chain">,
+  decision: PendingDecision,
+): string | undefined {
+  const item = view.chain.items.find((candidate) => candidate.id === view.chain.resolvingItem);
+  const top = view.chain.items.at(-1);
+  const asking = item ?? (top !== undefined && top.status === "pending" ? top : undefined);
+  return decision.params.source === undefined ? asking?.abilityId : undefined;
+}
+
+/** #762: the choice is the Equipment a Weaponmaster trigger attaches. */
+export function isWeaponmasterChoice(
+  view: Pick<GameState, "chain">,
+  decision: PendingDecision,
+): boolean {
+  return (
+    decision.kind === "chooseObjects" &&
+    decision.params.action === undefined &&
+    askingAbilityId(view, decision)?.startsWith("kw:weaponmaster:") === true
+  );
+}
+
+/**
+ * #762: the options of a Weaponmaster choice, each with where it is and whether
+ * it is equipped: "Hand Hammer (in your Base, unequipped)", "Hand Hammer #2 (at
+ * Windswept Hillock, attached to Sand Soldier)". Cards of one name get "#n".
+ */
+export function describeEquipmentOptions(
+  view: Pick<GameState, "cards" | "pendingTriggers" | "battlefields" | "players">,
+  defs: CardDefinitionMap,
+  ids: readonly string[],
+  viewer: Seat,
+): Readonly<Record<string, string>> {
+  const names = describeItems(view, defs, ids);
+  const nameOf = (id: CardInstanceId) => {
+    const card = view.cards[id];
+    return card ? (defs[card.defId]?.name ?? "a card") : "a card";
+  };
+  return Object.fromEntries(
+    ids.map((id) => {
+      const cardId = id as CardInstanceId;
+      const card = view.cards[cardId];
+      const where = locateCard(view as GameState, cardId);
+      const place =
+        where === null
+          ? null
+          : where.zone === "base"
+            ? `${where.seat === viewer ? "your" : "the opponent's"} Base`
+            : where.zone === "battlefield"
+              ? `at ${nameOf(view.battlefields[where.battlefield]!.card as CardInstanceId)}`
+              : null;
+      const state =
+        card?.attachedTo === undefined ? "unequipped" : `attached to ${nameOf(card.attachedTo)}`;
+      const detail =
+        place === null ? state : `${place.startsWith("at") ? "" : "in "}${place}, ${state}`;
+      return [id, `${names[id] ?? id} (${detail})`];
+    }),
+  );
 }
 
 /** #735: the legal targets of a target choice, counted by side relative to the deciding seat. */

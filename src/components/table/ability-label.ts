@@ -7,6 +7,8 @@ import {
   type EngineRules,
   type GameState,
 } from "@/lib/sim/engine";
+import { findCatalogCard } from "@/lib/sim/cards/catalog";
+import { printedAbilityText } from "@/lib/sim/client";
 
 /** "addEnergyForShowdowns" → "Add energy for showdowns". */
 function humanize(id: string): string {
@@ -65,6 +67,18 @@ export function costParts(cost: CostExpr): CostPart[] {
   return parts;
 }
 
+function printedText(
+  state: GameState,
+  defs: CardDefinitionMap,
+  sourceId: CardInstanceId,
+  abilityId: string,
+): string | null {
+  const card = state.cards[sourceId];
+  const name = card === undefined ? undefined : defs[card.defId]?.name;
+  const printed = name === undefined ? undefined : findCatalogCard(name);
+  return printed === undefined ? null : printedAbilityText(abilityId, printed.rulesText);
+}
+
 export interface AbilityDescription {
   /** "Activate: Empower (2 Energy, Fury)": the full name, for the accessible label. */
   readonly label: string;
@@ -85,7 +99,9 @@ export function describeAbility(
   const ability = activatedAbilitiesOf(state, defs, sourceId, providers).find(
     (a) => a.id === abilityId,
   );
-  const name = abilityName(abilityId);
+  // #762: the printed effect of the line, not the script's id ("Play sand soldier after equipment").
+  const printed = printedText(state, defs, sourceId, abilityId);
+  const name = printed ?? abilityName(abilityId);
   const cost = ability ? (baseCostOptions(ability)[costChoice] ?? ability.cost) : undefined;
   const text = cost ? costText(cost) : "";
   return {

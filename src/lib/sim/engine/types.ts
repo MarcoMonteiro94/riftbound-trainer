@@ -1380,6 +1380,8 @@ export type GameEvent =
       readonly id: DecisionId;
       readonly seat: Seat;
       readonly decision: string;
+      /** A `yesNo` (public): whether the optional effect was used (#762). */
+      readonly answer?: boolean;
     }
   /**
    * 355.7, 383.4.b: `seat` chose `targets` for chain item `item` (a spell or
