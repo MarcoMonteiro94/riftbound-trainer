@@ -152,7 +152,11 @@ export function Battlefield({
           {empty ? <p className={styles.empty}>No units</p> : null}
         </div>
         {facedown !== null ? (
-          <section aria-label={`Facedown Zone at ${name}`} className={styles.facedown}>
+          <section
+            aria-label={`Facedown Zone at ${name}`}
+            className={styles.facedown}
+            data-own={facedown.controller === viewer ? "true" : undefined}
+          >
             {/* #643: a visible tag, so a small facedown card never reads as a plain unit. */}
             <span className={styles.facedownLabel} aria-hidden="true" data-testid="facedown-label">
               Facedown

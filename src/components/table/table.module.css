@@ -1984,6 +1984,12 @@
   width: var(--facedown-col);
 }
 
+.facedown[data-own="true"] {
+  /* #771: above the "Play here"/"Move here" overlay (z-index 5) and the unit rows, so your own
+     card keeps taking the tap that selects, deselects or plays it. */
+  z-index: 6;
+}
+
 .facedownLabel {
   order: 1;
   max-width: 100%;
