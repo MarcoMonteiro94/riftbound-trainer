@@ -121,7 +121,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
             empty={player.base.length === 0}
             className={styles.baseBand}
           >
-            <CardList cards={player.base} fan />
+            <CardList cards={player.base} fan stack="group" />
           </Zone>
           <PlayFromZones player={player} />
         </div>

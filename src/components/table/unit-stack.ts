@@ -59,3 +59,28 @@ export function unitStacks(keys: readonly (string | null)[], enabled = true): Un
   }
   return { piled, deep, count };
 }
+
+/**
+ * #755: a Base holds objects of every kind in the order they came; identical ones may sit
+ * apart. Brings each group together, in the order its first card appeared, so they pile.
+ * A card that never piles (key null) keeps its place.
+ */
+export function groupByKey<T>(items: readonly T[], keyOf: (item: T) => string | null): T[] {
+  const groups = new Map<string, T[]>();
+  const order: (T[] | T)[] = [];
+  for (const item of items) {
+    const key = keyOf(item);
+    if (key === null) {
+      order.push(item);
+      continue;
+    }
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else {
+      const fresh = [item];
+      groups.set(key, fresh);
+      order.push(fresh);
+    }
+  }
+  return order.flatMap((entry) => (Array.isArray(entry) ? entry : [entry]));
+}

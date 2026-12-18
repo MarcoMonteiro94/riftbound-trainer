@@ -25,6 +25,7 @@ import {
   duelConfig,
   withSpells,
 } from "./fixtures/decks";
+import { BASE_CROWD_CONFIG, BASE_CROWD_DEFS } from "./fixtures/base-crowd";
 import { createMatchController, type MatchController } from "./match-controller";
 import { FALLING_STAR } from "@/lib/sim/scripts/cards/falling-star";
 import { DISINTEGRATE } from "@/lib/sim/scripts/cards/disintegrate";
@@ -586,6 +587,7 @@ export const SCENARIO_IDS = [
   "falling-star",
   "annie-ready-runes",
   "annie-ready-runes-late",
+  "base-crowd-755",
   "irelia-discount",
   "large-hand",
   "hidden-card",
@@ -1208,6 +1210,53 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
         ability: "exhaust" as const,
       })),
       { type: "endTurn", seat: "p1" },
+    ],
+  },
+  "base-crowd-755": {
+    description:
+      "Turn 5 (#755): p1's Base holds 14 objects (Gears, a Unit and Recruit tokens) and Ready Two asks which of 6 exhausted runes to ready (up to 2).",
+    config: BASE_CROWD_CONFIG,
+    defs: BASE_CROWD_DEFS,
+    viewer: "p1",
+    intents: [
+      ...KEEP_BOTH_AND_START,
+      {
+        type: "playCard",
+        seat: "p1",
+        cardId: "c70",
+        location: { kind: "base", seat: "p1" },
+        payWith: [],
+      },
+      {
+        type: "playCard",
+        seat: "p1",
+        cardId: "c72",
+        location: { kind: "base", seat: "p1" },
+        payWith: [],
+      },
+      { type: "playCard", seat: "p1", cardId: "c73", payWith: [] },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+      { type: "playCard", seat: "p1", cardId: "c80", payWith: [] },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      { type: "playCard", seat: "p1", cardId: "c117", payWith: [] },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
+      { type: "playCard", seat: "p1", cardId: "c135", payWith: [] },
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+      { type: "activateRune", seat: "p1", runeId: "c78", ability: "exhaust" },
+      { type: "activateRune", seat: "p1", runeId: "c79", ability: "exhaust" },
+      { type: "activateRune", seat: "p1", runeId: "c115", ability: "exhaust" },
+      { type: "activateRune", seat: "p1", runeId: "c116", ability: "exhaust" },
+      { type: "activateRune", seat: "p1", runeId: "c133", ability: "exhaust" },
+      { type: "activateRune", seat: "p1", runeId: "c134", ability: "exhaust" },
+      { type: "playCard", seat: "p1", cardId: "c71", payWith: [] },
     ],
   },
   "screenshot-combat": {

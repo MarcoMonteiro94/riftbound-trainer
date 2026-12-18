@@ -1032,6 +1032,21 @@
   );
 }
 
+/* #755: piled cards take no room of their own; the others share what the piles leave. */
+.baseBand .fan > .cardSlot + .cardSlot {
+  margin-left: min(
+    0px,
+    calc(
+      (
+          100% - var(--piled-count, 0) * var(--unit-stack-step, 0px) - var(--fan-count) *
+            var(--placed-card-width) - var(--fan-exhausted, 0) *
+            (var(--placed-card-height) - var(--placed-card-width))
+        ) /
+        (var(--fan-count) - 1)
+    )
+  );
+}
+
 .baseBand .fan > .cardSlot:has(.exhausted),
 .areaChampion .fan > .cardSlot:has(.exhausted) {
   display: flex;
@@ -1049,6 +1064,40 @@
 .fan > .cardSlot:hover,
 .fan > .cardSlot:focus-within {
   z-index: 2;
+}
+
+/* #755: identical Base objects (Gears, tokens) pile under a "×N" counter on every viewport.
+   A pile shows a 4px edge per card behind the top one (the first two), the rest sit right
+   under it; the row fans in what the piles leave. A gear slot is as wide as its smaller card. */
+.baseBand .fan {
+  --unit-stack-step: 4px;
+  --base-slot-w: var(--placed-card-width);
+  --base-slot-x: var(--placed-card-height);
+}
+
+.baseBand .fan > .cardSlot:has([data-card-type="gear"]) {
+  --base-slot-w: calc(var(--placed-card-width) * 0.72);
+  --base-slot-x: calc(var(--placed-card-height) * 0.72);
+}
+
+.baseBand .fan > .cardSlot[data-stacked] {
+  margin-left: calc(var(--unit-stack-step) - var(--base-slot-w));
+}
+
+.baseBand .fan > .cardSlot[data-stacked]:has(.exhausted) {
+  margin-left: calc(var(--unit-stack-step) - var(--base-slot-x));
+}
+
+.baseBand .fan > .cardSlot[data-stacked="deep"] {
+  margin-left: calc(0px - var(--base-slot-w));
+}
+
+.baseBand .fan > .cardSlot[data-stacked="deep"]:has(.exhausted) {
+  margin-left: calc(0px - var(--base-slot-x));
+}
+
+.baseBand .fan > .cardSlot > .unitStack {
+  display: block;
 }
 
 /* The selected hand card rises out of the fan on every pointer: on a phone
