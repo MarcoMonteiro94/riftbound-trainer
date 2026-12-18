@@ -169,7 +169,7 @@ export function Battlefield({
               Facedown
             </span>
             {facedown.controller === viewer ? (
-              <HandCard card={facedown} size="board">
+              <HandCard card={facedown} size="board" className={styles.facedownSlot}>
                 <Card card={facedown} />
               </HandCard>
             ) : (

@@ -36,10 +36,12 @@ export const UnplayableReasonContext = createContext<string | null>(null);
 export function HandCard({
   card,
   size = "hand",
+  className,
   children,
 }: {
   card: CardView;
   size?: "board" | "hand";
+  className?: string;
   children: ReactNode;
 }) {
   const play = useContext(PlayContext);
@@ -48,7 +50,7 @@ export function HandCard({
   const hideOnly = reason === null && play.hideOnly?.(card.id) === true;
   return (
     <div
-      className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""}`}
+      className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""} ${className ?? ""}`}
       data-selected={play.selected === card.id ? "true" : undefined}
     >
       <button
