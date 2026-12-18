@@ -558,6 +558,7 @@ export const SCENARIO_IDS = [
   "decision-opponent",
   "decision-choose-objects",
   "decision-order-items",
+  "trigger-order-742",
   "decision-distribute",
   "decision-choose-location",
   "decision-top-or-bottom",
@@ -1241,6 +1242,25 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
       { type: "passFocus", seat: "p1" },
       { type: "passFocus", seat: "p2" },
+    ],
+  },
+  "trigger-order-742": {
+    description:
+      'Turn 5 (#742): Scorchclaw (Hunt 2) holds Amateur Recital; both trigger on the hold, so p1 orders them (each item says what it does) and then answers the Recital\'s "you may".',
+    config: duelConfig(SEED),
+    defs: {
+      ...DECK_DEFS,
+      "a-unit-2": realCard("Scorchclaw", "a-unit-2", { energyCost: 2, powerCost: [] }),
+      "b-bf-3": { ...toCardDefinition(findCatalogCard("Amateur Recital")!), id: "b-bf-3" },
+    },
+    viewer: "p1",
+    intents: [
+      ...HOLD_BATTLEFIELD_T3,
+      // The conquer gave Hunt's XP on the Chain; resolve it before the turn can end.
+      { type: "passPriority", seat: "p1" },
+      { type: "passPriority", seat: "p2" },
+      { type: "endTurn", seat: "p1" },
+      { type: "endTurn", seat: "p2" },
     ],
   },
   "abandoned-hall": {

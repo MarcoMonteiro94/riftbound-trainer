@@ -26,7 +26,10 @@ import {
   chooseNameQuestion,
   chooseOptionQuestion,
   describeAnswer,
+  askingChainItem,
   describeItems,
+  pendingTriggerOf,
+  triggerEffect,
   distributeBounds,
   distributionLeft,
   distributionProblem,
@@ -140,9 +143,18 @@ function ErrorLine({ error }: { error: string | null }) {
  * The card asking the decision: the resolving Chain item's source, with its
  * catalogue art, name and rules text, so the options are read in context.
  */
-export function DecisionSource({ seat, defs }: { seat: Seat; defs: CardDefinitionMap }) {
+export function DecisionSource({
+  seat,
+  defs,
+  decision,
+}: {
+  seat: Seat;
+  defs: CardDefinitionMap;
+  /** The `yesNo` it explains: a trigger names its own Chain item (#742). */
+  decision?: PendingDecision;
+}) {
   const view = useView(seat);
-  const item = view.chain.items.at(-1);
+  const item = askingChainItem(view, decision ?? null);
   const sourceId = item?.sourceId ?? null;
   const card = sourceId !== null ? view.cards[sourceId] : undefined;
   const def = card === undefined ? undefined : defs[card.defId];
@@ -179,7 +191,9 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
   const view = useView(seat);
   const canYes = accepts(true);
-  const sourceId = decisionFromChain(view, decision) ? view.chain.items.at(-1)?.sourceId : null;
+  const sourceId = decisionFromChain(view, decision)
+    ? askingChainItem(view, decision)?.sourceId
+    : null;
   const sourceDef = sourceId == null ? undefined : defs[view.cards[sourceId]?.defId ?? ""];
   const questionSource =
     sourceDef === undefined
@@ -188,7 +202,9 @@ export function YesNoPanel({ seat, decision, defs }: DecisionPanelProps) {
   return (
     <div className={styles.panel} role="group" aria-label="Yes or no">
       {/* #578: the card of the resolving chain item that asks. */}
-      {decisionFromChain(view, decision) ? <DecisionSource seat={seat} defs={defs} /> : null}
+      {decisionFromChain(view, decision) ? (
+        <DecisionSource seat={seat} defs={defs} decision={decision} />
+      ) : null}
       <p className={styles.lead}>{yesNoQuestion(decision, questionSource)}</p>
       {canYes ? null : <p className={styles.muted}>You can&apos;t do it now.</p>}
       <div className={styles.actions}>
@@ -643,6 +659,17 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
   const names = describeItems(view, defs, items);
   const ready = accepts([...order]);
   const move = (from: number, to: number) => setOrder(moveItem(order, from, to));
+  // #742: a pending trigger says what it does; the Chain resolves the last one placed first.
+  const effects = Object.fromEntries(
+    items.map((id) => {
+      const trigger = pendingTriggerOf(view, id);
+      if (trigger === undefined) return [id, null];
+      const source = view.cards[trigger.sourceId];
+      const name = defs[source?.defId ?? trigger.defId]?.name ?? "";
+      return [id, triggerEffect(trigger.abilityId, findCatalogCard(name)?.rulesText ?? [])];
+    }),
+  );
+  const ofTriggers = items.some((id) => pendingTriggerOf(view, id) !== undefined);
   return (
     <form
       className={styles.panel}
@@ -653,7 +680,11 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
       }}
     >
       <p className={styles.lead}>Put the items in order.</p>
-      <p className={styles.muted}>The first in the list is placed first.</p>
+      <p className={styles.muted}>
+        {ofTriggers
+          ? "The first in the list goes on the Chain first, so it resolves last."
+          : "The first in the list is placed first."}
+      </p>
       <ol className={styles.options} aria-label="Items in order">
         {order.map((id, index) => (
           <li
@@ -678,6 +709,12 @@ export function OrderItemsPanel({ seat, decision, defs }: DecisionPanelProps) {
           >
             <span className={styles.name}>
               <span className={styles.position}>{index + 1}</span> {names[id]}
+              {effects[id]?.text ? (
+                <span className={styles.effect} data-testid="order-effect">
+                  {effects[id]!.optional ? "You may: " : null}
+                  {effects[id]!.text}
+                </span>
+              ) : null}
             </span>
             <span className={styles.reorder}>
               <button

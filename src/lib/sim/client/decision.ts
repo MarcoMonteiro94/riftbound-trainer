@@ -80,6 +80,23 @@ export function optionalClause(rulesText: readonly string[]): string | null {
   return clauses.length === 1 ? clauses[0]! : null;
 }
 
+/**
+ * #742: the Chain item a `yesNo` asks about. A trigger asks as it is finalized, with the triggers
+ * placed after it already on the Chain, so it names its item (`chainItem`); any other "you may"
+ * belongs to the resolving item, the top of the Chain.
+ */
+export function askingChainItem(
+  view: Pick<GameState, "chain">,
+  decision: PendingDecision | null,
+): GameState["chain"]["items"][number] | undefined {
+  const named = decision?.params.chainItem;
+  const items = view.chain.items;
+  return (
+    (typeof named === "string" ? items.find((item) => item.id === named) : undefined) ??
+    items.at(-1)
+  );
+}
+
 /** The card that asks a "you may" and its printed text, for the question to name it (#616). */
 export interface QuestionSource {
   readonly name: string;
@@ -666,6 +683,11 @@ export function withGroupCount(
   return [...selected, ...added];
 }
 
+/** The pending trigger `id` names, or undefined when the id is a card. */
+export function pendingTriggerOf(view: Pick<GameState, "pendingTriggers">, id: string) {
+  return view.pendingTriggers.find((candidate) => candidate.id === id);
+}
+
 /** A thing a decision lists: a card by its name, a pending trigger by its source's. */
 export function describeItem(
   view: Pick<GameState, "cards" | "pendingTriggers">,
@@ -681,6 +703,39 @@ export function describeItem(
     return `${name} · Triggered ability`;
   }
   return "Unknown item";
+}
+
+/** What a pending trigger does, in the words of its source's printed text (#742). */
+export interface TriggerEffect {
+  /** The printed effect ("When I conquer or hold, gain 2 XP."), or null when the text cannot say. */
+  readonly text: string | null;
+  /** The ability says "you may": the player decides whether it happens when it resolves. */
+  readonly optional: boolean;
+}
+
+const TRIGGER_LINE = /^(?:when|whenever|at the|at)\b/i;
+
+/**
+ * The printed effect of a pending trigger. A keyword's trigger ("kw:hunt:0") reads the reminder
+ * text of its keyword line ("[Hunt 2] (When I conquer or hold, gain 2 XP.)"); another ability
+ * reads the one printed line that starts with "When"/"Whenever"/"At". With two such lines the
+ * printed text cannot say which one triggered, so there is no text (null).
+ */
+export function triggerEffect(abilityId: string, rulesText: readonly string[]): TriggerEffect {
+  const lines = rulesText.map(printedTokens);
+  const keyword = /^kw:(\w+):/.exec(abilityId)?.[1];
+  let text: string | null = null;
+  if (keyword !== undefined) {
+    const line = lines.find((candidate) =>
+      candidate.toLowerCase().replace(/^\[/, "").startsWith(keyword.toLowerCase()),
+    );
+    const reminder = line === undefined ? null : /\((.+)\)\s*$/.exec(line)?.[1];
+    text = reminder ?? null;
+  } else {
+    const triggered = lines.filter((line) => TRIGGER_LINE.test(line));
+    text = triggered.length === 1 ? triggered[0]! : null;
+  }
+  return { text, optional: text !== null && /\bmay\b/i.test(text) };
 }
 
 /** Names for a list of ids; the ones that repeat get "#1", "#2" in list order. */
