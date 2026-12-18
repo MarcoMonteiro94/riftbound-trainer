@@ -30,6 +30,7 @@ export const TABLE_PREVIEW_IDS = [
   "crowded-battlefield",
   "board-1440",
   "recruit-swarm",
+  "token-board",
   ...SCENARIO_IDS,
 ] as const;
 export type TablePreviewId = (typeof TABLE_PREVIEW_IDS)[number];
@@ -285,12 +286,46 @@ export function recruitSwarmPreview(): TablePreview {
   return { state, defs, viewer: "p1" };
 }
 
+/**
+ * #754: the full board with the tokens that have no print (Sand Soldier, Shadow Clone for p1;
+ * Tentacle, Ionian for p2) next to a Recruit, which has one, on each Base.
+ */
+export function tokenBoardPreview(): TablePreview {
+  const { defs, state: full } = fullBoardPreview();
+  const state = produce(full, (draft) => {
+    const token = (seat: Seat, name: string, exhausted = false) => {
+      const id = mintInstanceId(draft);
+      draft.cards[id] = {
+        id,
+        defId: tokenDefinitionId(name),
+        owner: seat,
+        controller: seat,
+        token: true,
+        exhausted,
+        damage: 0,
+        damageBy: {},
+        lastDamage: null,
+        timestamp: draft.nextTimestamp++,
+      };
+      draft.players[seat].base.push(id);
+    };
+    token("p1", "Sand Soldier");
+    token("p1", "Shadow Clone");
+    token("p1", "Recruit");
+    token("p2", "Tentacle");
+    token("p2", "Ionian", true);
+    token("p2", "Recruit");
+  });
+  return { state, defs, viewer: "p1" };
+}
+
 /** The seat a preview is seen from, without building it. */
 export function tablePreviewViewer(id: TablePreviewId): Seat {
   return id === "full-board" ||
     id === "crowded-battlefield" ||
     id === "board-1440" ||
-    id === "recruit-swarm"
+    id === "recruit-swarm" ||
+    id === "token-board"
     ? "p1"
     : SCENARIOS[id].viewer;
 }
@@ -300,6 +335,7 @@ export function tablePreview(id: TablePreviewId): TablePreview {
   if (id === "crowded-battlefield") return crowdedBattlefieldPreview();
   if (id === "board-1440") return crowdedBoardPreview();
   if (id === "recruit-swarm") return recruitSwarmPreview();
+  if (id === "token-board") return tokenBoardPreview();
   const { defs, viewer } = SCENARIOS[id];
   return { state: createScenarioController(id).getState(), defs, viewer };
 }

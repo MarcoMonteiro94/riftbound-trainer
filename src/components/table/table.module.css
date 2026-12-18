@@ -1271,6 +1271,72 @@
   hyphens: auto;
 }
 
+/* #754: a token with no print draws its name, type and tags where the art would be. */
+.tokenPlaceholder {
+  order: 1;
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 0 3px;
+  padding: 2px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px dashed color-mix(in srgb, var(--color-border-hover) 80%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-bg-deep) 70%, transparent);
+  text-align: center;
+}
+
+.tokenName {
+  font-family: var(--font-display);
+  font-size: 10px;
+  line-height: 1.1;
+  font-weight: 600;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tokenType,
+.tokenTags {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 7px;
+  line-height: 1.1;
+  color: var(--color-text-muted);
+}
+
+.tokenType {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.bfUnits .tokenName,
+.bfUnitsYou .tokenName {
+  font-size: 8px;
+}
+
+.bfUnits .tokenTags,
+.bfUnitsYou .tokenTags {
+  display: none;
+}
+
+/* Phone-size cards (about 50px wide) keep name and type; the tags would be unreadable. */
+@media (max-width: 600px) {
+  .tokenTags {
+    display: none;
+  }
+}
+
 .cardKeywords {
   display: none;
 }

@@ -10,7 +10,12 @@ export * from "./decks/starters";
 export * from "./decks/starter-defs";
 export * from "./decks/catalog-decks";
 
-export { TOKEN_DEFINITIONS, withTokenDefinitions } from "./tokens";
+export {
+  TOKEN_DEFINITIONS,
+  TOKENS_WITHOUT_PRINT,
+  tokenFallbackRules,
+  withTokenDefinitions,
+} from "./tokens";
 export * from "./catalog-filter";
 export * from "./rules-text";
 export * from "./deck-editor";

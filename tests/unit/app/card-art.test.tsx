@@ -79,3 +79,54 @@ describe("table Card art", () => {
     expect(facedown.querySelector("img")).toBeNull();
   });
 });
+
+// #754: a token with no print draws a placeholder with its name, type and Might.
+describe("table Card token placeholder (#754)", () => {
+  const sand = (over: Partial<CardView> = {}) =>
+    view({
+      name: "Sand Soldier",
+      type: "unit",
+      domains: [],
+      energyCost: 0,
+      might: { printed: 2, effective: 2 },
+      imageUrl: null,
+      token: true,
+      tags: ["Shurima"],
+      label: "Sand Soldier, unit, 2 Might, ready",
+      ...over,
+    });
+
+  it("shows name, 'Unit token', tags and Might instead of a bare name", () => {
+    const el = render(sand());
+    const placeholder = el.querySelector('[data-testid="token-placeholder"]')!;
+    expect(placeholder.textContent).toContain("Sand Soldier");
+    expect(placeholder.textContent).toContain("Unit token");
+    expect(placeholder.textContent).toContain("Shurima");
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.textContent).toContain("2");
+  });
+
+  it("names a gear token as Gear token", () => {
+    const el = render(sand({ name: "Scrap", type: "gear", might: null, tags: ["Scrap"] }));
+    expect(el.querySelector('[data-testid="token-placeholder"]')!.textContent).toContain(
+      "Gear token",
+    );
+  });
+
+  it("draws no placeholder when the token has art, and none for a deck card without art", () => {
+    expect(
+      render(sand({ imageUrl: ART })).querySelector('[data-testid="token-placeholder"]'),
+    ).toBeNull();
+    expect(
+      render(sand({ token: false })).querySelector('[data-testid="token-placeholder"]'),
+    ).toBeNull();
+  });
+
+  it("falls back to the placeholder when the token's art fails to load", () => {
+    const el = render(sand({ imageUrl: ART }));
+    act(() => {
+      el.querySelector('[data-testid="card-art"]')!.dispatchEvent(new Event("error"));
+    });
+    expect(el.querySelector('[data-testid="token-placeholder"]')).not.toBeNull();
+  });
+});
