@@ -140,6 +140,11 @@ export type EffectOp =
       readonly action: RestrictionAction;
       readonly at?: "here";
       /**
+       * "…by enemy spells and abilities": only restricts actions performed by
+       * an opponent of the card's controller (`RestrictionContext.sourceSeat`).
+       */
+      readonly by?: "enemy";
+      /**
        * "…with the named name": only the card the source named (`namedCard`,
        * Fallen Feline). Applies to `playSpell` / `playCard` reads that carry
        * the card's name (`RestrictionContext.cardName`).

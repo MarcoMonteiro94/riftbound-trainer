@@ -29,6 +29,8 @@ export interface RestrictionContext {
   readonly cardName?: string;
   /** What is performing the restricted action, when the restriction names a source kind. */
   readonly sourceType?: "spell" | "ability";
+  /** The seat performing the restricted action, for "enemy spells and abilities". */
+  readonly sourceSeat?: Seat;
 }
 
 function isAtBattlefield(
@@ -52,6 +54,14 @@ function effectsFor(
   return allEffects(state, defs, providers);
 }
 
+/** The controller a restriction's "enemy" compares against: a card's controller, or the seat itself. */
+function restrictionController(state: GameState, subject: RestrictionSubject): Seat | null {
+  if (typeof subject === "string" && Object.hasOwn(state.cards, subject)) {
+    return state.cards[subject as CardInstanceId]!.controller;
+  }
+  return subject === "p1" ? "p1" : subject === "p2" ? "p2" : null;
+}
+
 /** Whether the active effects prohibit `action` on `subject`. */
 export function hasRestriction(
   state: GameState,
@@ -70,6 +80,10 @@ export function hasRestriction(
       (effect.op.at !== "here" ||
         (context.battlefield !== undefined &&
           isAtBattlefield(state, effect.sourceId, context.battlefield))) &&
+      (effect.op.by !== "enemy" ||
+        (context.sourceSeat !== undefined &&
+          restrictionController(state, subject) !== null &&
+          restrictionController(state, subject) !== context.sourceSeat)) &&
       (effect.op.namedCard !== true ||
         (context.cardName !== undefined &&
           state.cards[effect.sourceId]?.namedCard === context.cardName)) &&
