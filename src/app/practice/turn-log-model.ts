@@ -178,7 +178,18 @@ export interface TimelineStep {
 
 /** Labels for the timeline: each undo step as a turn, a seat and a short action. */
 export function historyTimeline(history: MatchHistory, context: TimelineContext): TimelineStep[] {
+  // #773: "Turn N" is the Turn Player's own count, as in the panel and the log headers.
+  const startedBy: Record<Seat, number> = { p1: 0, p2: 0 };
+  let turnPlayer: Seat | null = null;
   return history.steps.map((step) => {
+    const turnNumber = turnPlayer === null ? step.turn : startedBy[turnPlayer];
+    for (const entry of step.entries) {
+      for (const event of entry.events) {
+        if (event.kind !== "turnStarted") continue;
+        startedBy[event.turnPlayer] += 1;
+        turnPlayer = event.turnPlayer;
+      }
+    }
     const intent = step.entries[0]!.intent;
     const events = step.entries.flatMap((entry) => entry.events);
     const started = events.filter((event) => event.kind === "turnStarted").length;
@@ -209,7 +220,7 @@ export function historyTimeline(history: MatchHistory, context: TimelineContext)
       index: step.index,
       turn: step.turn,
       seat: step.seat,
-      title: step.turn === 0 ? `Setup · ${seat}` : `Turn ${step.turn} · ${seat}`,
+      title: step.turn === 0 ? `Setup · ${seat}` : `Turn ${turnNumber} · ${seat}`,
       summary,
       detail,
       applied: step.applied,

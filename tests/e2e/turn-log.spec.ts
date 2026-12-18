@@ -41,7 +41,7 @@ test("after playing a unit its line is in the panel with the card's name", async
   await expect(line.getByRole("button", { name: "a-unit-2" })).toBeVisible();
 });
 
-test("ending turn 1 adds the Turn 2 header", async ({ page }) => {
+test("ending turn 1 starts the other seat's own Turn 1, not Turn 2 (#773)", async ({ page }) => {
   await page.goto("/practice?scenario=main-phase");
   await expect(page.getByTestId("match-table")).toBeVisible();
   await openLog(page);
@@ -50,7 +50,9 @@ test("ending turn 1 adds the Turn 2 header", async ({ page }) => {
   await closeLog(page);
   await page.getByTestId("chain-action").click();
   await openLog(page);
-  await expect(log(page).getByRole("heading", { name: /^Turn 2\b/ })).toBeVisible();
+  // Hot-seat follows the seat, so the new turn reads "Turn 1 · You" for the other player.
+  await expect(log(page).getByRole("heading", { name: /^Turn 1 · You/ })).toBeVisible();
+  await expect(log(page).getByRole("heading", { name: /^Turn 2\b/ })).toHaveCount(0);
 });
 
 test("tapping the card's name in the log highlights it on the table", async ({ page }) => {

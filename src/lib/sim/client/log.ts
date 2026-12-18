@@ -23,6 +23,7 @@
  * `events` belong to the turn before the first one started there.
  */
 
+import { playerTurnNumbers } from "./turn-number";
 import {
   HIDDEN_DEF_ID,
   visibleCards,
@@ -293,6 +294,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
     if (event.kind === "playedCardEntered") boardRefs.set(event.source, event.card);
   }
   const started = events.filter((event) => event.kind === "turnStarted").length;
+  const playerTurns = playerTurnNumbers(events, context.view.turn);
   let turn = Math.max(0, context.view.turn.number - started);
 
   /** Name a card and remember it was referred to, or fall back to `noun`. */
@@ -335,7 +337,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
     switch (event.kind) {
       case "turnStarted":
         seat = event.turnPlayer;
-        text = `Turn ${event.number} · ${who(event.turnPlayer)}${event.extra ? " · Additional Turn" : ""}`;
+        text = `Turn ${playerTurns.get(event) ?? event.number} · ${who(event.turnPlayer)}${event.extra ? " · Additional Turn" : ""}`;
         break;
       case "phaseStarted":
         minor = true;

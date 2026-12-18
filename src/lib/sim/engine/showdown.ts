@@ -211,6 +211,13 @@ export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext, passe
   }
   const bf = battlefieldOf(draft, battlefield);
   const present = SEATS.filter((seat) => hasUnitsAt(draft as GameState, bf, seat));
+  const ended: GameEvent =
+    passedBy === undefined
+      ? { kind: "showdownEnded", battlefield }
+      : { kind: "showdownEnded", battlefield, passedBy };
+  // #776: o último pass e o fim do Showdown vêm antes da conquista que ele causa (348.2.a),
+  // então `showdownEnded` entra no log antes dos eventos de `establishControl`.
+  const endedAt = ctx.events.length;
   if (present.length === 1) {
     establishControl(draft, battlefield, present[0]!, ctx);
     // 196: the Conquer's draw can end the game through Burn Out (432.3.c.1).
@@ -218,9 +225,5 @@ export function endShowdown(draft: Draft<GameState>, ctx: ShowdownContext, passe
     bf.contestedBy = null;
   }
   draft.showdown = null;
-  ctx.events.push(
-    passedBy === undefined
-      ? { kind: "showdownEnded", battlefield }
-      : { kind: "showdownEnded", battlefield, passedBy },
-  );
+  ctx.events.splice(endedAt, 0, ended);
 }

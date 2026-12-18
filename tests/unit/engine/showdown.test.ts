@@ -236,7 +236,8 @@ describe("passFocus and the end of a Non-Combat Showdown (347–348.2)", () => {
     expect(ks).toContain("controlEstablished");
     expect(ks).toContain("scored");
     expect(ks).toContain("showdownEnded");
-    expect(ks.indexOf("controlEstablished")).toBeLessThan(ks.indexOf("showdownEnded"));
+    // #776: the Showdown ends first, then the Conquer it caused is read.
+    expect(ks.indexOf("showdownEnded")).toBeLessThan(ks.indexOf("controlEstablished"));
   });
 
   it("a Conquer whose denied Final Point burns out to p2's win ends the game with no showdownEnded (196)", () => {

@@ -110,8 +110,9 @@ test("the bot's actions are in the log under its seat label, the last one highli
   await action(page).click();
   await waitForMyTurn(page, first);
   if (isMobile) {
-    // Portrait phones show the bot's last line in the bottom rail (#501), not a toast.
-    await expect(page.getByTestId("bot-status")).toContainText("Bot's last action");
+    // Portrait phones show the slot in the bottom rail (#501), not a toast: on the player's
+    // turn it says so instead of repeating what the bot did (#774).
+    await expect(page.getByTestId("bot-status")).toContainText("Your turn");
     await expect(page.getByTestId("log-toast")).toBeHidden();
     await page.getByRole("button", { name: "Board log" }).tap();
     await expect(page.getByTestId("turn-log")).toBeVisible();
@@ -133,7 +134,7 @@ test("the bot's actions are in the log under its seat label, the last one highli
       .map((item) => item.textContent),
   );
   expect(looseRuneActions).toEqual([]);
-  await expect(page.getByTestId("bot-status")).toContainText("Bot's last action");
+  await expect(page.getByTestId("bot-status")).not.toContainText("Bot's last action");
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -185,5 +186,5 @@ test("a whole game against a human who only ends the turn ends with the bot winn
     else await page.waitForTimeout(100);
   }
   await expect(result).toBeVisible();
-  await expect(result).toContainText("Opponent wins");
+  await expect(result).toContainText("Bot wins");
 });

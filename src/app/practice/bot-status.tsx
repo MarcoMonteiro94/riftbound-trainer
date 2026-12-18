@@ -7,14 +7,15 @@
  */
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Seat } from "@/lib/sim/engine";
+import type { GameState, Seat } from "@/lib/sim/engine";
 import {
   useBotDeadline,
   useBotError,
   useBotThinking,
   useMatchController,
+  useView,
 } from "@/lib/sim/client/react";
-import { botActionText, lastBotAction, useLoggedActions } from "./turn-log";
+import { botActionText, useLoggedActions } from "./turn-log";
 import { AUTO_RESOLVE_CHANGE_EVENT, storeAutoResolve, storedAutoResolve } from "./practice-params";
 import styles from "./bot-status.module.css";
 
@@ -37,6 +38,21 @@ function useAutoResolve(): readonly [boolean, (enabled: boolean) => void] {
     controller.setAutoResolveTriggers(enabled);
   }, [controller, enabled]);
   return [enabled, storeAutoResolve];
+}
+
+/** The slot when the bot has nothing of its own to show: whose turn it is, or the setup. */
+export function botIdleText(view: GameState, viewer: Seat): string {
+  const { phase, turnPlayer } = view.turn;
+  if (view.status.kind === "finished") return "Game over.";
+  if (
+    phase === "battlefield" ||
+    phase === "turnOrder" ||
+    phase === "mulligan" ||
+    phase === "ready"
+  ) {
+    return "Setting up the game.";
+  }
+  return turnPlayer === viewer ? "Your turn." : "Bot's turn.";
 }
 
 /** How long the bot thinks before "Bot is thinking…" shows (#669). */
@@ -86,8 +102,16 @@ export function BotStatus({
   }, [thinking, deadline]);
   const remainingSeconds =
     thinking && deadline !== null && countdown?.deadline === deadline ? countdown.seconds : null;
-  const last = lastBotAction(useLoggedActions(viewer, bot), bot);
-  const text = botActionText(last, bot);
+  // #774: the slot shows what the bot did in the current turn, nothing of the player's
+  // turn or decisions, and nothing left over from the setup once the game has begun.
+  const view = useView(viewer);
+  const actions = useLoggedActions(viewer, bot);
+  const text = botActionText(
+    actions.findLast((a) => botActionText(a, bot, view.turn.number) !== undefined) ?? null,
+    bot,
+    view.turn.number,
+  );
+  const idleText = botIdleText(view, viewer);
   return (
     <div className={styles.status} data-testid="bot-status" data-thinking={thinking}>
       <div className={styles.info}>
@@ -122,7 +146,7 @@ export function BotStatus({
                 <span className={styles.label}>Bot&apos;s last action</span> {text}
               </>
             ) : (
-              "Bot is waiting."
+              idleText
             )}
           </p>
         )}
