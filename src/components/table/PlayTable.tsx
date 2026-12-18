@@ -506,6 +506,7 @@ export function PlayTable({
       setDetail(null);
       setSelection(null);
       cancelMove();
+      setEquipOffer(null);
       setAbilitySel(abilityOpen === id ? null : { id, view });
     },
     activate: (id, key) => {
