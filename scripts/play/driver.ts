@@ -62,10 +62,12 @@ export function loadDeck(name: string): DeckFile {
 }
 
 export interface StartOptions {
-  /** Nome de um arquivo de `scripts/play/decks/` (sem `.json`). */
-  readonly deck: string;
+  /** Nome de um arquivo de `scripts/play/decks/` (sem `.json`), ou uma lista fixa do teste. */
+  readonly deck: string | DeckFile;
   /** Lista pronta (ex.: um starter deck); sobrepõe o arquivo `deck`. */
   readonly list?: DeckFile;
+  /** Deck do bot (padrão: o deck inicial da prática); nome em `scripts/play/decks/` ou lista fixa. */
+  readonly opponent?: string | DeckFile;
   readonly seed: number;
   /** Quem começa; `p1` (padrão) é o jogador da tela. */
   readonly first?: "p1" | "p2";
@@ -76,20 +78,33 @@ export interface StartOptions {
 }
 
 const LOCAL_DECK_ID = "local-verify";
+const LOCAL_BOT_DECK_ID = "local-verify-bot";
 
 /** Abre a partida, aceita o mulligan e começa. Devolve com a tela no Main do primeiro turno do jogador. */
 export async function startMatch(page: Page, options: StartOptions): Promise<void> {
-  const deck = options.list ?? loadDeck(options.deck);
+  const deck =
+    options.list ?? (typeof options.deck === "string" ? loadDeck(options.deck) : options.deck);
+  const opponent =
+    options.opponent === undefined
+      ? undefined
+      : typeof options.opponent === "string"
+        ? loadDeck(options.opponent)
+        : options.opponent;
   await serveCardArt(page);
   await page.addInitScript(
-    ({ id, list }) => {
+    ({ id, list, botId, botList }) => {
       if (window.localStorage.getItem("riftbound.localDecks") !== null) return;
-      window.localStorage.setItem(
-        "riftbound.localDecks",
-        JSON.stringify([{ id, name: "Verify deck", list, updatedAt: 1 }]),
-      );
+      const records = [{ id, name: "Verify deck", list, updatedAt: 1 }];
+      if (botId !== "")
+        records.push({ id: botId, name: "Verify bot deck", list: botList, updatedAt: 1 });
+      window.localStorage.setItem("riftbound.localDecks", JSON.stringify(records));
     },
-    { id: LOCAL_DECK_ID, list: deck },
+    {
+      id: LOCAL_DECK_ID,
+      list: deck,
+      botId: opponent === undefined ? "" : LOCAL_BOT_DECK_ID,
+      botList: opponent ?? deck,
+    },
   );
   const query = new URLSearchParams({
     seed: String(options.seed),
@@ -99,6 +114,7 @@ export async function startMatch(page: Page, options: StartOptions): Promise<voi
     level: options.level ?? "facil",
     p1: LOCAL_DECK_ID,
   });
+  if (opponent !== undefined) query.set("p2", LOCAL_BOT_DECK_ID);
   await page.goto(`/practice?${query.toString()}`);
   await page.getByRole("button", { name: "Keep hand" }).click();
   const start = page.getByRole("button", { name: "Start game" });

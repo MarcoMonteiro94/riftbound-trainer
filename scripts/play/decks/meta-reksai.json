@@ -1,0 +1,89 @@
+{
+  "legend": "Rek'sai - Void Burrower",
+  "champion": "Rek'Sai - Breacher",
+  "mainDeck": [
+    {
+      "name": "Lingering Animus",
+      "count": 1
+    },
+    {
+      "name": "Inferna",
+      "count": 3
+    },
+    {
+      "name": "Mischievous Marai",
+      "count": 1
+    },
+    {
+      "name": "Carrion Dredger",
+      "count": 3
+    },
+    {
+      "name": "Faithful Manufactor",
+      "count": 1
+    },
+    {
+      "name": "Bilgewater Tracker",
+      "count": 3
+    },
+    {
+      "name": "Hunting Dog",
+      "count": 3
+    },
+    {
+      "name": "Noxus Hopeful",
+      "count": 3
+    },
+    {
+      "name": "Ferrous Forerunner",
+      "count": 1
+    },
+    {
+      "name": "Undertitan",
+      "count": 3
+    },
+    {
+      "name": "Cleave",
+      "count": 3
+    },
+    {
+      "name": "Blood Rush",
+      "count": 1
+    },
+    {
+      "name": "Falling Star",
+      "count": 3
+    },
+    {
+      "name": "Cull the Weak",
+      "count": 3
+    },
+    {
+      "name": "Hidden Blade",
+      "count": 1
+    },
+    {
+      "name": "Salvage",
+      "count": 1
+    },
+    {
+      "name": "Imperial Decree",
+      "count": 2
+    },
+    {
+      "name": "Concert Poster",
+      "count": 3
+    }
+  ],
+  "runes": [
+    {
+      "name": "Fury Rune",
+      "count": 7
+    },
+    {
+      "name": "Order Rune",
+      "count": 5
+    }
+  ],
+  "battlefields": ["The Candlelit Sanctum", "Hunters' Circle", "Forbidding Waste"]
+}
