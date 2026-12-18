@@ -246,6 +246,17 @@ describe("DecisionHost", () => {
     expect(c.getState().pendingDecision).toBeNull();
   });
 
+  it("orderItems lists what each trigger does and how the Chain reads the order (#742)", () => {
+    render(createScenarioController("trigger-order-742"));
+    const effects = [...container.querySelectorAll('[data-testid="order-effect"]')].map(
+      (node) => node.textContent,
+    );
+    expect(effects).toHaveLength(2);
+    expect(effects.join("|")).toContain("When I conquer or hold, gain 2 XP.");
+    expect(effects.join("|")).toContain("You may: When you hold here, you may move a unit");
+    expect(container.textContent).toContain("goes on the Chain first, so it resolves last");
+  });
+
   it("orderItems moves items up and down and sends the order", () => {
     const c = render(createScenarioController("decision-order-items"));
     const [first, second] = c.getState().pendingDecision!.options as string[];

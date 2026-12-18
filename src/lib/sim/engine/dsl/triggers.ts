@@ -1818,7 +1818,12 @@ export function prepareTrigger(
   askDecision(
     draft,
     actor,
-    { kind: "yesNo", yesViable, ...(pays.cost === undefined ? {} : { pays }) },
+    {
+      kind: "yesNo",
+      yesViable,
+      chainItem: item.id,
+      ...(pays.cost === undefined ? {} : { pays }),
+    },
     TRIGGER_COST_CONTINUATION,
     { item: item.id },
     ctx,

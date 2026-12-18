@@ -715,6 +715,11 @@ export type DecisionRequest =
       readonly replacement?: { readonly source: string | null };
       /** The keyword whose optional choice this is ([Accelerate], [Repeat], [Show Off]). */
       readonly keyword?: KeywordId;
+      /**
+       * #742: the Chain item whose "you may" or cost this is, when it is not the top of the Chain
+       * (a trigger asks as it is finalized, with the triggers placed after it already on the Chain).
+       */
+      readonly chainItem?: string;
     }
   | {
       readonly kind: "chooseObjects";
@@ -796,6 +801,7 @@ function optionsAndParams(request: DecisionRequest): {
             ...(request.pays.use === undefined ? {} : { use: request.pays.use }),
           }),
           ...(request.keyword && { keyword: request.keyword }),
+          ...(request.chainItem !== undefined && { chainItem: request.chainItem }),
         },
       };
     case "chooseObjects":

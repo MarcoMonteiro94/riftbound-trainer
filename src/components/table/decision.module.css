@@ -247,6 +247,16 @@
   cursor: default;
 }
 
+/* #742: what a trigger in the order list does, under its name. */
+.effect {
+  display: block;
+  margin-left: 1.5em;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+  line-height: var(--leading-small);
+}
+
 .position {
   display: inline-block;
   min-width: 1.5em;
