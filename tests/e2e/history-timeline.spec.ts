@@ -80,7 +80,11 @@ test("old turns collapse by default and expand with Show earlier turns", async (
   const show = page.getByRole("button", { name: "Show earlier turns", exact: true });
   await expect(show).toBeVisible();
   await show.click();
-  await expect(log(page).getByRole("heading", { name: /^Turn 1\b/ })).toBeVisible();
+  await expect(
+    log(page)
+      .getByRole("heading", { name: /^Turn 1\b/ })
+      .first(),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide earlier turns", exact: true })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

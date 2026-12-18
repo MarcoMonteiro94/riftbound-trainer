@@ -2,7 +2,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BotStatus } from "@/app/practice/bot-status";
+import { BotStatus, botIdleText } from "@/app/practice/bot-status";
+import { botActionText, type LoggedAction } from "@/app/practice/turn-log";
+import type { LogEntry } from "@/lib/sim/client/log";
 import { createScenarioController } from "@/lib/sim/client";
 import { MatchProvider } from "@/lib/sim/client/react";
 import type { IntentInput } from "@/lib/sim/engine";
@@ -107,5 +109,47 @@ describe("BotStatus error retry (#276)", () => {
     expect(controller.getBotError()).toBeNull();
     expect(controller.getState().turn.turnPlayer).toBe("p1");
     detach();
+  });
+});
+
+const line = (turn: number, seat: LogEntry["seat"], text: string, extra: Partial<LogEntry> = {}) =>
+  ({
+    turn,
+    seat,
+    text,
+    kind: "cardPlayed",
+    minor: false,
+    cardRefs: [],
+    cardNames: [],
+    ...extra,
+  }) as LogEntry;
+const action = (seat: "p1" | "p2", lines: LogEntry[]): LoggedAction => ({ seat, lines, index: 0 });
+
+describe("the bot's last action slot (#774)", () => {
+  it("ignores lines of the player's that the bot's Pass resolved", () => {
+    const pass = action("p2", [line(4, "p1", "Recruit moved from your Base to Abandoned Hall")]);
+    expect(botActionText(pass, "p2")).toBeUndefined();
+    expect(botActionText(pass, "p2", 4)).toBeUndefined();
+  });
+
+  it("shows the bot's own line and only from the turn asked for", () => {
+    const play = action("p2", [line(3, "p2", "Bot played X")]);
+    expect(botActionText(play, "p2")).toBe("Bot played X");
+    expect(botActionText(play, "p2", 3)).toBe("Bot played X");
+    expect(botActionText(play, "p2", 4)).toBeUndefined();
+  });
+
+  it("does not carry a setup line into turn 1", () => {
+    const mulligan = action("p2", [line(0, "p2", "Bot mulliganed 2 cards")]);
+    expect(botActionText(mulligan, "p2", 0)).toBe("Bot mulliganed 2 cards");
+    expect(botActionText(mulligan, "p2", 1)).toBeUndefined();
+  });
+
+  it("says whose turn it is instead of 'Bot is waiting.'", () => {
+    const view = (turnPlayer: "p1" | "p2", phase: string, kind = "playing") =>
+      ({ turn: { turnPlayer, phase }, status: { kind } }) as never;
+    expect(botIdleText(view("p1", "main"), "p1")).toBe("Your turn.");
+    expect(botIdleText(view("p2", "main"), "p1")).toBe("Bot's turn.");
+    expect(botIdleText(view("p1", "ready", "setup"), "p1")).toBe("Setting up the game.");
   });
 });

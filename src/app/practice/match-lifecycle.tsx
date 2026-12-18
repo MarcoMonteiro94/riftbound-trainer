@@ -17,6 +17,8 @@ import { CardImage, useCardPreview, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
 import { markFirstMatchCompleted } from "@/app/play/tutorial";
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
+import { playerTurnNumber } from "@/lib/sim/client/turn-number";
+import { possessive, useOpponentName } from "@/components/table/opponent-name";
 import styles from "./match-lifecycle.module.css";
 
 /**
@@ -112,6 +114,7 @@ function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) 
   const view = useView(viewer);
   const dispatch = useDispatch();
   const { defs } = useMatchController();
+  const opponentName = useOpponentName();
   const [error, setError] = useState<string | null>(null);
   const options = view.setup?.options[viewer] ?? [];
   const picked = view.setup?.picked[viewer] ?? false;
@@ -131,7 +134,7 @@ function BattlefieldStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) 
           Battlefield chosen
         </h2>
         <p className={styles.muted} role="status">
-          {botSeat ? "Waiting for the Opponent to choose a battlefield…" : "Waiting…"}
+          {botSeat ? `Waiting for ${opponentName} to choose a battlefield…` : "Waiting…"}
         </p>
       </section>
     );
@@ -213,10 +216,11 @@ function BattlefieldChoice({
 function Identities({ viewer }: { viewer: Seat }) {
   const view = useView(viewer);
   const { defs } = useMatchController();
+  const opponentName = useOpponentName();
   const table = buildTableView(view, defs, viewer);
   const sides = [
     { who: "You", player: table.you },
-    { who: "Opponent", player: table.opponent },
+    { who: opponentName, player: table.opponent },
   ];
   return (
     <div className={styles.identities} aria-label="Legends and Champions" role="group">
@@ -251,6 +255,7 @@ function TurnOrderStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const dispatch = useDispatch();
+  const opponentName = useOpponentName();
   const [error, setError] = useState<string | null>(null);
   const winner = view.setup?.coinWinner ?? null;
   const choose = (order: "first" | "second") => {
@@ -266,10 +271,10 @@ function TurnOrderStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
       >
         <p className={styles.promptKicker}>Setup · 2 of 3</p>
         <h2 id="toss-title" className={styles.title} ref={heading} tabIndex={-1}>
-          Opponent won the coin toss
+          {opponentName} won the coin toss
         </h2>
         <p className={styles.muted} role="status">
-          {botSeat ? "The Opponent is choosing who goes first…" : "Waiting…"}
+          {botSeat ? `${opponentName} is choosing who goes first…` : "Waiting…"}
         </p>
       </section>
     );
@@ -304,10 +309,11 @@ function TurnOrderStep({ viewer, botSeat }: { viewer: Seat; botSeat?: Seat }) {
 
 /** The bot decides its own mulligan; its hand stays hidden. */
 function BotMulligan() {
+  const opponentName = useOpponentName();
   return (
     <section className={styles.lifecycle} aria-labelledby="bot-mulligan-title">
       <h2 id="bot-mulligan-title" className={styles.title}>
-        Opponent&apos;s mulligan
+        {possessive(opponentName)} mulligan
       </h2>
       <p className={styles.muted} role="status">
         The bot is choosing its mulligan…
@@ -317,14 +323,16 @@ function BotMulligan() {
 }
 
 function FirstPlayer({ view, viewer }: { view: GameState; viewer: Seat }) {
+  const opponentName = useOpponentName();
   return (
     <p className={styles.firstPlayer}>
-      First Player: <strong>{view.turn.firstPlayer === viewer ? "You" : "Opponent"}</strong>
+      First Player: <strong>{view.turn.firstPlayer === viewer ? "You" : opponentName}</strong>
     </p>
   );
 }
 
 function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
+  const opponentName = useOpponentName();
   const view = useView(seat);
   const dispatch = useDispatch();
   const [selected, setSelected] = useState<string[]>([]);
@@ -362,7 +370,7 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
       <div className={styles.setupCenter}>
         <div className={styles.titleBox}>
           <h2 id="mulligan-title" className={styles.title}>
-            {seat === viewer ? "Your mulligan" : "Opponent's mulligan"}
+            {seat === viewer ? "Your mulligan" : `${possessive(opponentName)} mulligan`}
           </h2>
           <FirstPlayer view={view} viewer={viewer} />
         </div>
@@ -437,6 +445,7 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
   const dispatch = useDispatch();
   const [error, setError] = useState<string | null>(null);
   const { defs } = useMatchController();
+  const opponentName = useOpponentName();
   const start = () => {
     const result = dispatch({ type: "startGame", seat: view.turn.firstPlayer });
     if (!result.ok) setError(`Couldn't start the game: ${result.error.message}`);
@@ -454,7 +463,7 @@ function ReadyToStart({ viewer, botStarts }: { viewer: Seat; botStarts: boolean 
         data-starts={opponentStarts ? "true" : undefined}
       >
         <span className={styles.starterLabel} data-testid="starter-label">
-          {opponentStarts ? "Opponent starts" : "Opponent goes second"}
+          {opponentStarts ? `${opponentName} starts` : `${opponentName} goes second`}
         </span>
       </div>
       <div className={styles.setupCenter}>
@@ -535,6 +544,7 @@ function GameResult({
 }: MatchLifecycleProps & { readonly seat: Seat }) {
   const view = useView(viewer);
   const log = useLog();
+  const opponentName = useOpponentName();
   useEffect(() => {
     markFirstMatchCompleted();
   }, []);
@@ -556,7 +566,9 @@ function GameResult({
   const reason =
     view.status.reason === "concede"
       ? view.status.winner === viewer
-        ? "Your opponent conceded."
+        ? opponentName === "Bot"
+          ? "Bot conceded."
+          : "Your opponent conceded."
         : "You conceded."
       : `${endReason(view, log)}.`;
   return (
@@ -565,8 +577,9 @@ function GameResult({
       reason={reason}
       you={you}
       opponent={them}
+      opponentName={opponentName}
       victoryScore={view.victoryScore}
-      turns={view.turn.number}
+      turns={playerTurnNumber(view.turn)}
       onRematch={onRematch}
       onNewGame={onNewGame}
       onMinimize={onResultMinimizedChange ? () => onResultMinimizedChange(true) : undefined}
@@ -579,6 +592,7 @@ interface ResultCardProps {
   readonly reason: string;
   readonly you: number;
   readonly opponent: number;
+  readonly opponentName: string;
   readonly victoryScore: number;
   readonly turns: number;
   readonly onRematch?: () => void;
@@ -597,6 +611,7 @@ function ResultCard({
   reason,
   you,
   opponent,
+  opponentName,
   victoryScore,
   turns,
   onRematch,
@@ -624,7 +639,7 @@ function ResultCard({
             {won ? "Match complete · Victory" : "Match complete · Defeat"}
           </p>
           <h2 id="result-title" className={styles.title} ref={heading} tabIndex={-1}>
-            {won ? "You win" : "Opponent wins"}
+            {won ? "You win" : `${opponentName} wins`}
           </h2>
         </div>
         {onMinimize && (
@@ -647,7 +662,7 @@ function ResultCard({
             <dd>{you}</dd>
           </div>
           <div>
-            <dt>Opponent</dt>
+            <dt>{opponentName}</dt>
             <dd>{opponent}</dd>
           </div>
         </dl>

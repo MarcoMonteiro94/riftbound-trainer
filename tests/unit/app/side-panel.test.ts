@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { playerTurnNumber, turnHeading, turnSide, matchStatus } from "@/app/practice/match-table";
+import { turnHeading, turnSide, matchStatus } from "@/app/practice/match-table";
+import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import { lineIcon } from "@/app/practice/turn-log";
 import type { GameState, TurnPhase } from "@/lib/sim/engine";
 

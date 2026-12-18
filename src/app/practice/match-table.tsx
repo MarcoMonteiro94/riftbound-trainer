@@ -77,6 +77,7 @@ import {
   useOpponentName,
   type OpponentName,
 } from "@/components/table/opponent-name";
+import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import styles from "./match-table.module.css";
 
 const FOCUSABLE =
@@ -90,15 +91,6 @@ const PHASES: Readonly<Record<GamePhase, string>> = {
   main: "Main",
   ending: "Ending",
 };
-
-/**
- * O número do turno que o jogador lê (#759): quantos turnos o Turn Player já começou, não o
- * contador global (que conta os dois assentos: "T18" seria o 9º turno de cada um). Sem
- * `turnsStarted` (estado parcial) cai no número global.
- */
-export function playerTurnNumber(turn: GameState["turn"]): number {
-  return turn.turnsStarted?.[turn.turnPlayer] ?? turn.number;
-}
 
 /** One line for the header: where the match is. `compact` drops the phase on phones. */
 export function matchStatus(

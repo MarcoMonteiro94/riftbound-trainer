@@ -6,6 +6,7 @@ import { MatchProvider } from "@/lib/sim/client/react";
 import { createPracticeController } from "@/app/practice/practice-params";
 import { PracticeSession } from "@/app/practice/practice-session";
 import { ConcedeControl, endReason, MatchLifecycle } from "@/app/practice/match-lifecycle";
+import { OpponentNameProvider } from "@/components/table/opponent-name";
 import { KEEP_CLEAR } from "@/components/table/help/OnboardingTip";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -257,4 +258,24 @@ it("#666: the finished board shows no turn indicator nor priority controls; the 
   expect(primary.textContent).toBe("New game");
   act(() => primary.click());
   expect(newGames).toBe(1);
+});
+
+it("names the other seat Bot on the result and the setup when it is the bot (#775)", () => {
+  const controller = createPracticeController({ kind: "seed", seed: 1, setup: "auto" });
+  act(() =>
+    root.render(
+      <MatchProvider controller={controller}>
+        <OpponentNameProvider value="Bot">
+          <ConcedeControl />
+          <MatchLifecycle />
+        </OpponentNameProvider>
+      </MatchProvider>,
+    ),
+  );
+  expect(container.textContent).not.toContain("Opponent");
+  click("Concede");
+  click("Concede game");
+  expect(container.textContent).toContain("Bot wins");
+  expect(container.querySelector('[aria-label="Final score"]')!.textContent).toBe("You0Bot0");
+  expect(container.textContent).not.toContain("Opponent");
 });

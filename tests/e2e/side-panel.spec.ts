@@ -87,7 +87,7 @@ test("desktop: the header is the head of the side panel and the table starts at 
     const logBox = (await log.boundingBox())!;
     expect(logBox.y, label).toBeGreaterThan(top);
     expect(logBox.y + logBox.height, label).toBeLessThanOrEqual(panel.y + panel.height + 1);
-    await expect(log.getByRole("heading", { name: /^Turn 5 · / }), label).toBeVisible();
+    await expect(log.getByRole("heading", { name: /^Turn 3 · / }), label).toBeVisible();
     const line = log.locator("[data-kind]").first();
     await expect(line.locator("svg[data-icon]"), label).toHaveCount(1);
   }

@@ -46,13 +46,13 @@ it("groups the lines under a turn heading and names the played card as a button"
   );
   playUnit(c);
   const headings = [...container.querySelectorAll("h3")].map((h) => h.textContent);
-  expect(headings.some((h) => /^Turn 2/.test(h!))).toBe(true);
+  expect(headings.some((h) => /^Turn 1 · You/.test(h!))).toBe(true);
   const name = [...container.querySelectorAll("button")].find((b) => b.textContent === "a-unit-2");
   expect(name).toBeDefined();
   expect(name!.closest("li")!.textContent).toContain("You played");
 });
 
-it("opens Turn 2 after the player ends Turn 1", () => {
+it("opens the opponent's Turn 1 after the player ends Turn 1 (one count per seat, #773)", () => {
   const c = createScenarioController("main-phase");
   act(() =>
     root.render(
@@ -66,7 +66,7 @@ it("opens Turn 2 after the player ends Turn 1", () => {
   act(() => {
     c.dispatch({ type: "endTurn", seat: "p1" });
   });
-  expect([...container.querySelectorAll("h3")].at(-1)?.textContent).toBe("Turn 2 · Opponent");
+  expect([...container.querySelectorAll("h3")].at(-1)?.textContent).toBe("Turn 1 · Opponent");
 });
 
 it("collapses old turns by default and expands them with Show earlier turns", () => {
@@ -96,7 +96,7 @@ it("collapses old turns by default and expands them with Show earlier turns", ()
   // A new turn auto-collapses the earlier ones again.
   act(() => void c.dispatch({ type: "endTurn", seat: "p1" }));
   expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
-    "Turn 2 · Opponent",
+    "Turn 1 · Opponent",
   ]);
 });
 
@@ -160,7 +160,7 @@ it("copies the log as English text with turn headers and seat labels", async () 
   });
   expect(writeText).toHaveBeenCalledTimes(1);
   const text = writeText.mock.calls[0]![0] as string;
-  expect(text).toContain("Turn 2 · You");
+  expect(text).toContain("Turn 1 · You");
   expect(text).toContain("Player 2: You played");
 });
 

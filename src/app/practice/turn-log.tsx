@@ -54,25 +54,37 @@ export function useLoggedActions(viewer: Seat, bot: Seat | null = null): readonl
   }, [bot, defs, log, view, viewer]);
 }
 
-/** The last action by `bot` that shows in the log, or null. */
+/** The last action by `bot` that shows something of the bot's own, or null. */
 export function lastBotAction(
   actions: readonly LoggedAction[],
   bot: Seat | null,
 ): LoggedAction | null {
   if (bot === null) return null;
-  return actions.findLast((a) => a.seat === bot && a.lines.some((l) => !l.minor)) ?? null;
+  return actions.findLast((a) => a.seat === bot && botActionText(a, bot) !== undefined) ?? null;
 }
 
-/** What the bot itself did in `action`; the turn change it caused is not its action. */
-export function botActionText(action: LoggedAction | null, bot: Seat): string | undefined {
+/**
+ * What the bot itself did in `action`. The turn change it caused is not its action, and
+ * neither is what its Pass resolved for the player (#774): only lines whose actor is the bot.
+ * With `turn`, only what it did in that turn.
+ */
+export function botActionText(
+  action: LoggedAction | null,
+  bot: Seat,
+  turn?: number,
+): string | undefined {
   if (!action) return undefined;
+  const own = (line: LogEntry) =>
+    !line.minor &&
+    line.kind !== "turnStarted" &&
+    line.seat === bot &&
+    (turn === undefined || line.turn === turn);
+  const text = action.lines.findLast(own)?.text;
+  if (text !== undefined || turn !== undefined) return text;
   if (action.lines.some((line) => line.kind === "turnStarted" && line.seat !== bot)) {
     return "Ended the turn";
   }
-  return action.lines.findLast(
-    (line) =>
-      !line.minor && line.kind !== "turnStarted" && (line.seat === bot || line.seat === null),
-  )?.text;
+  return undefined;
 }
 
 /** A card the player is pointing at in the log. */

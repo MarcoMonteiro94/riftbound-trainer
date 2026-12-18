@@ -23,7 +23,7 @@ test("pick a battlefield, win the toss, go second: the opponent opens", async ({
 
   // The opponent opens the mulligan, then it is ours; the First Player is shown.
   await expect(page.getByRole("heading", { name: "Your mulligan" })).toBeVisible();
-  await expect(page.getByTestId("mulligan")).toContainText("First Player: Opponent");
+  await expect(page.getByTestId("mulligan")).toContainText("First Player: Bot");
   await page.getByRole("button", { name: "Keep hand" }).click();
 
   await expect(header(page).getByText(/^Turn \d/)).toBeVisible();

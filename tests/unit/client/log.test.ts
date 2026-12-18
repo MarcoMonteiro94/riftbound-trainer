@@ -748,9 +748,12 @@ describe("formatEvents on the 10-turn smoke game", () => {
       expect(headers.map((entry) => entry.turn)).toEqual(
         Array.from({ length: TURNS + 1 }, (_, i) => i + 1),
       );
+      // #773: the number is the Turn Player's own count, the one the panel shows.
+      const own: Record<string, number> = { p1: 0, p2: 0 };
       for (const header of headers) {
+        own[header.seat!]! += 1;
         expect(header.text).toBe(
-          `Turn ${header.turn} · ${header.seat === viewer ? "You" : "Opponent"}`,
+          `Turn ${own[header.seat!]} · ${header.seat === viewer ? "You" : "Opponent"}`,
         );
       }
 
