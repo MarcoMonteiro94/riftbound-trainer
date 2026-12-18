@@ -1,0 +1,24 @@
+{
+  "legend": "Jax - Grandmaster At Arms",
+  "champion": "Jax - Unrelenting",
+  "mainDeck": [
+    { "name": "Soul Sword", "count": 3 },
+    { "name": "Voracious Gromp", "count": 3 },
+    { "name": "Demacian Diplomat", "count": 3 },
+    { "name": "Playful Phantom", "count": 3 },
+    { "name": "Mountain Drake", "count": 3 },
+    { "name": "Sunlit Guardian", "count": 3 },
+    { "name": "Scuttle Crab", "count": 3 },
+    { "name": "Veteran Poro", "count": 3 },
+    { "name": "Royal Entourage", "count": 3 },
+    { "name": "Dune Drake", "count": 3 },
+    { "name": "Jax - Unmatched", "count": 3 },
+    { "name": "Clockwork Keeper", "count": 3 },
+    { "name": "Apprentice Smith", "count": 3 }
+  ],
+  "runes": [
+    { "name": "Calm Rune", "count": 6 },
+    { "name": "Body Rune", "count": 6 }
+  ],
+  "battlefields": ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"]
+}
