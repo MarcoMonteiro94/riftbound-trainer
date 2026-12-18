@@ -31,3 +31,4 @@ Preconditions:
 - Playing from Facedown on a phone uses the floating `Confirm play` button; on desktop it is `Auto pay for Block`.
 - The hand card and the Facedown card share the label `Select Block`; scope hand queries to the `Cards in your hand` list.
 - The bot's later turns depend on the exact click sequence; do not add extra clicks (e.g. extra passes) or the run diverges from the documented one.
+- Em 2560x1300 a carta da Facedown Zone e o chip `Auto pay` têm de ficar dentro da battlefield; `tests/e2e/real-play/facedown-autopay.spec.ts` cobre isso com a seed 1 (#790).

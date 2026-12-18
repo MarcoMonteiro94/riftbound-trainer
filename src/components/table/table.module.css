@@ -1998,8 +1998,15 @@
 /* #643: "Facedown" under the card, at least as wide as the word so it stays legible
    on a phone; the opponent's row starts right of this column. */
 .facedown {
-  --facedown-col: max(calc(var(--placed-card-width) * 0.55), 44px);
+  /* #790: the wrapper and the card share the 55% facedown width, so the card lines up
+     with this column instead of being pushed left under the battlefield's clip. */
+  --facedown-card-w: calc(var(--placed-card-width) * 0.55);
+  --facedown-col: max(var(--facedown-card-w), 44px);
   width: var(--facedown-col);
+}
+
+.facedown > .facedownSlot {
+  width: var(--facedown-card-w);
 }
 
 .facedown[data-own="true"] {
@@ -2023,7 +2030,7 @@
 }
 
 .facedown .card {
-  width: calc(var(--placed-card-width) * 0.55);
+  width: var(--facedown-card-w);
   height: calc(var(--placed-card-height) * 0.55);
 }
 
