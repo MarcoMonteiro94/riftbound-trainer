@@ -1163,7 +1163,10 @@ export function collectTriggers(
         (ability) => ability.kind === "triggered",
       );
       const equipment =
-        event.kind === "cardPlayed" && source.playedAs !== undefined
+        // 420.4.a: um token jogado já está no board quando `cardPlayed` sai, então
+        // não tem `playedAs`; ele também qualifica para os Play Effects (#753).
+        event.kind === "cardPlayed" &&
+        (source.playedAs !== undefined || (instance.token === true && event.card === source.id))
           ? equipmentPlayEffects(sourceKeywords)
           : [];
       const dependent = Object.hasOwn(defs, instance.defId)

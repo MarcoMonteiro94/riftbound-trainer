@@ -11,6 +11,7 @@ import {
   resolveAll,
   setExhausted,
   setPool,
+  settle,
   type Game,
 } from "./helpers";
 
@@ -50,6 +51,13 @@ function activate(game: Game, sourceId: string) {
     sourceId,
     abilityId: "playSandSoldierAfterEquipment",
   });
+}
+
+/** Resolves the activation; the token's Weaponmaster asks about the Equipment in play (#753): decline. */
+function resolveDecliningWeaponmaster(game: Game) {
+  settle(game);
+  if (game.state.pendingDecision !== null) game.decide([]);
+  resolveAll(game);
 }
 
 describe("Azir - Emperor of the Sands: Your Sand Soldiers have [Weaponmaster]. [E], [Exhaust]: Play a 2 Might Sand Soldier token. Use only if you've played an Equipment this turn.", () => {
@@ -106,7 +114,7 @@ describe("Azir - Emperor of the Sands: Your Sand Soldiers have [Weaponmaster]. [
     );
     expect(offers).toHaveLength(1);
     activate(game, azirId);
-    resolveAll(game);
+    resolveDecliningWeaponmaster(game);
     const soldiers = namedIn(game, "p1", "base", "token:Sand Soldier");
     expect(soldiers).toHaveLength(before.length + 1);
     const created = soldiers.filter((id) => !before.includes(id));
@@ -123,11 +131,11 @@ describe("Azir - Emperor of the Sands: Your Sand Soldiers have [Weaponmaster]. [
     const { game, azirId } = stage(true);
     setPool(game, 2);
     activate(game, azirId);
-    resolveAll(game);
+    resolveDecliningWeaponmaster(game);
     expect(rejectionOf(() => activate(game, azirId)).code).toBe("card_exhausted");
     setExhausted(game, azirId, false);
     activate(game, azirId);
-    resolveAll(game);
+    resolveDecliningWeaponmaster(game);
     expect(namedIn(game, "p1", "base", "token:Sand Soldier")).toHaveLength(3);
   });
 });
