@@ -81,7 +81,10 @@ describe.each([false, true])("rune choice grouped by type (pick provider: %s)", 
     click(byLabel("More: Fury Rune"));
     click(byLabel("More: Fury Rune"));
     click(confirm());
-    const intent = c.getLog().at(-1)!.intent as { type: string; answer: readonly string[] };
+    const intent = c.getLog().at(-1)!.intent as unknown as {
+      type: string;
+      answer: readonly string[];
+    };
     expect(intent.type).toBe("decide");
     expect(intent.answer).toHaveLength(2);
     for (const id of intent.answer) {

@@ -25,6 +25,7 @@ import {
   targetSides,
   targetSidesLabel,
   type CardView,
+  type DispatchResult,
   type TableView,
 } from "@/lib/sim/client";
 import {
@@ -35,6 +36,7 @@ import {
   playIntentFor,
   playableCards,
   useDispatch,
+  useIntentRejection,
   useLegalIntents,
   useMatchController,
   useView,
@@ -68,7 +70,7 @@ export interface PlayTableProps {
   /** The primary turn action, rendered on the board (rule 22). */
   readonly turnAction?: ReactNode;
   /** How the other seat is named on the board: "Bot" in a match against the bot (#749). */
-  readonly opponentName?: "Opponent" | "Bot";
+  readonly opponentName?: string;
 }
 
 type ToastIconKind = "target" | "error" | "runes" | "view" | "close" | "check";
@@ -170,6 +172,8 @@ export function PlayTable({
     hiding?: boolean;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const rejection = useIntentRejection();
+  const rejectionNonce = useRef(0);
   // The brief check where a play or a move was confirmed (#536); the last press says where.
   const [confirmFx, setConfirmFx] = useState<{ x: number; y: number; n: number } | null>(null);
   const lastPress = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -199,8 +203,49 @@ export function PlayTable({
   const pick = usePick();
   const setTargetSource = (source: typeof targetSource) => {
     setTargetSourceState(source);
-    markTargeting(source?.decisionId ?? null);
   };
+  // Online: a queued play only reveals its target decision in a later server `state`.
+  const [pendingTarget, setPendingTarget] = useState<{
+    readonly decisionIdBefore: string | null;
+    readonly cardId: string;
+    readonly name: string;
+    readonly seq: number;
+  } | null>(null);
+  const noteQueuedTarget = (result: DispatchResult, cardId: string, name: string) => {
+    if (!result.ok || result.queued !== true) return;
+    const current = controller.getView(me);
+    setPendingTarget({
+      decisionIdBefore: current.pendingDecision?.id ?? null,
+      cardId,
+      name,
+      seq: current.seq,
+    });
+  };
+  // State adjusted during render (same commit): the queued play's decision arrived.
+  if (pendingTarget !== null && view.seq > pendingTarget.seq) {
+    const pending = view.pendingDecision;
+    setPendingTarget(null);
+    if (
+      pending !== null &&
+      pending.seat === me &&
+      pending.kind === "chooseObjects" &&
+      pending.id !== pendingTarget.decisionIdBefore
+    ) {
+      setTargetSourceState({
+        decisionId: pending.id,
+        cardId: pendingTarget.cardId,
+        name: pendingTarget.name,
+      });
+    }
+  }
+  if (rejection !== null && rejection.nonce !== rejectionNonce.current) {
+    rejectionNonce.current = rejection.nonce;
+    setError(rejection.message);
+    setPendingTarget(null);
+  }
+  useEffect(() => {
+    markTargeting(targetSource?.decisionId ?? null);
+  }, [targetSource?.decisionId, markTargeting]);
   // Altura da mão fixa no celular: a barra de ação senta-se por cima dela (#272).
   useEffect(() => {
     const root = rootRef.current;
@@ -354,6 +399,7 @@ export function PlayTable({
       : null;
   const targetSidesText = targetTally !== null ? targetSidesLabel(targetTally) : null;
   function cancelTarget() {
+    if (controller.online) return;
     const undone = controller.undo();
     setTargetSource(null);
     setSelection(null);
@@ -526,6 +572,7 @@ export function PlayTable({
       const result = dispatch(intent);
       setError(result.ok ? null : `Couldn't activate ${name}: ${result.error.message}`);
       if (!result.ok) return;
+      noteQueuedTarget(result, cardInstanceId(id), name);
       confirmed();
       const pending = controller.getView(me).pendingDecision;
       if (
@@ -563,6 +610,7 @@ export function PlayTable({
     const name = defs[current.cards[cardId]?.defId ?? ""]?.name ?? "the card";
     setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
     if (result.ok) {
+      noteQueuedTarget(result, cardId, name);
       confirmed();
       const pending = controller.getView(me).pendingDecision;
       if (
@@ -614,6 +662,7 @@ export function PlayTable({
     const result = dispatch({ ...intent, payWith });
     setError(result.ok ? null : `Couldn't play ${name}: ${result.error.message}`);
     if (result.ok) {
+      noteQueuedTarget(result, cardId, name);
       confirmed();
       if (isGear(current.cards[cardId]?.defId))
         setEquipOffer({ defId: current.cards[cardId]!.defId, turn: view.turn.number });
@@ -644,6 +693,7 @@ export function PlayTable({
     const result = dispatch(intent);
     setError(result.ok ? null : `Couldn't equip ${name}: ${result.error.message}`);
     if (result.ok) {
+      noteQueuedTarget(result, cardId, name);
       confirmed();
       const pending = controller.getView(me).pendingDecision;
       if (
@@ -951,14 +1001,16 @@ export function PlayTable({
                       Confirm target
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    aria-label="Cancel"
-                    title="Cancel"
-                    onClick={targetMode.cancel}
-                  >
-                    <ToastIcon kind="close" />
-                  </button>
+                  {controller.online ? null : (
+                    <button
+                      type="button"
+                      aria-label="Cancel"
+                      title="Cancel"
+                      onClick={targetMode.cancel}
+                    >
+                      <ToastIcon kind="close" />
+                    </button>
+                  )}
                 </div>
               ) : null}
               {targetMode === null && selected !== null ? (

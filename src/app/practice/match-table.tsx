@@ -22,6 +22,8 @@ import { PlayTable } from "@/components/table/PlayTable";
 import { CardImage, RulesText, type PreviewCard } from "@/components/cards";
 import { visibleCards, type GamePhase, type GameState, type Seat } from "@/lib/sim/engine";
 import type { BotLevel } from "@/lib/sim/ai";
+import type { RematchView } from "@/lib/sim/online";
+import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import { BotStatus } from "./bot-status";
 import { TurnLog, type LogCardRef } from "./turn-log";
 import { LogToast } from "./log-toast";
@@ -79,6 +81,21 @@ import {
 } from "@/components/table/opponent-name";
 import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import styles from "./match-table.module.css";
+
+export interface OnlineTableChrome {
+  readonly title: string;
+  readonly roomCode: string;
+  readonly inviteUrl: string;
+  readonly spectatorUrl?: string;
+  readonly opponentName: string;
+  readonly opponentSeat: Seat;
+  readonly connection: ConnectionStatus;
+  readonly pendingIntent?: boolean;
+  readonly rematch: RematchView;
+  readonly onRematch: () => void;
+  readonly onLeaveRoom: () => void;
+  readonly lobbyPanel: React.ReactNode;
+}
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -190,6 +207,8 @@ export interface MatchTableProps {
   readonly onPrefsChange?: (prefs: HotSeatPrefs) => void;
   /** Undo/redo buttons and shortcuts; false outside practice mode (F7 online). Default true. */
   readonly undoEnabled?: boolean;
+  /** F7 online mode: no hot-seat/undo/bot, remote opponent names, connection banner and leave. */
+  readonly online?: OnlineTableChrome;
   /**
    * The guided tutorial (#688): its coach replaces the first-match tips and
    * stays on screen at every size. Leaving keeps the tutorial's progress, so it
@@ -234,18 +253,20 @@ export function MatchTable({
   prefs: controlledPrefs,
   onPrefsChange,
   undoEnabled = true,
+  online,
   coach,
 }: MatchTableProps) {
   const [localPrefs, setLocalPrefs] = useState(DEFAULT_HOT_SEAT_PREFS);
   const prefs = controlledPrefs ?? localPrefs;
   const setPrefs = onPrefsChange ?? setLocalPrefs;
   const { viewer, defs } = useMatchController();
-  const bot = vs === "bot";
-  const opponentLabel: OpponentName = bot ? "Bot" : "Opponent";
+  const onlineMode = online !== undefined;
+  const bot = !onlineMode && vs === "bot";
+  const opponentLabel: OpponentName = onlineMode ? online.opponentName : bot ? "Bot" : "Opponent";
   const botSeat: Seat = viewer === "p1" ? "p2" : "p1";
-  const [handSeat, setSeat] = useHotSeat(prefs.autoSwitch && !bot);
-  // Against the bot the screen is always the human's seat.
-  const seat = bot ? viewer : handSeat;
+  const [handSeat, setSeat] = useHotSeat(prefs.autoSwitch && !bot && !onlineMode);
+  // Against the bot and online the screen is always the human's seat.
+  const seat = onlineMode ? viewer : bot ? viewer : handSeat;
   const view = useView(seat);
   const feedback = useMatchFeedback(seat, opponentLabel);
   const pendingDecision = usePendingDecision(seat);
@@ -273,8 +294,8 @@ export function MatchTable({
   // ask inline before remounting or leaving (#273).
   const live = view.status.kind !== "finished";
   const playing = live && view.status.kind === "playing";
-  // The tutorial saves every step: leaving it loses nothing, so it is not guarded.
-  const guarded = live && coach === undefined;
+  // The tutorial saves every step and online resumes by token: neither is guarded.
+  const guarded = live && coach === undefined && !onlineMode;
   type PendingLeave =
     | { readonly kind: "action"; readonly confirmLabel: string; readonly run: () => void }
     | { readonly kind: "link"; readonly confirmLabel: string; readonly href: string }
@@ -457,7 +478,32 @@ export function MatchTable({
               onPlayLinkClick={protectPlayLink}
               onOpenHelp={openHelp}
               concede={coach === undefined}
+              online={online}
             />
+            {online !== undefined && online.connection !== "connected" ? (
+              <div
+                className={styles.onlineBanner}
+                role="status"
+                data-testid="online-connection-banner"
+                data-connection={online.connection}
+              >
+                {online.connection === "reconnecting"
+                  ? "Reconnecting…"
+                  : online.connection === "connecting"
+                    ? "Connecting…"
+                    : "Offline"}
+              </div>
+            ) : null}
+            {online !== undefined && online.pendingIntent ? (
+              <div
+                className={styles.onlineBanner}
+                role="status"
+                data-testid="online-pending"
+                data-connection="pending"
+              >
+                Sending…
+              </div>
+            ) : null}
             {leave && guarded && (
               <AbandonConfirmation
                 confirmLabel={leave.confirmLabel}
@@ -491,7 +537,7 @@ export function MatchTable({
                 >
                   <PlayTable
                     seat={seat}
-                    reveal={prefs.reveal}
+                    reveal={onlineMode ? false : prefs.reveal}
                     opponentName={opponentLabel}
                     onSelectedPreview={setSelectedPreview}
                     turnAction={
@@ -500,7 +546,9 @@ export function MatchTable({
                         side={side}
                         phase={playing ? PHASES[view.turn.phase as GamePhase] : null}
                         onSwitchSeat={
-                          !bot && live ? () => setSeat(seat === "p1" ? "p2" : "p1") : undefined
+                          !bot && !onlineMode && live
+                            ? () => setSeat(seat === "p1" ? "p2" : "p1")
+                            : undefined
                         }
                       />
                     }
@@ -578,6 +626,16 @@ export function MatchTable({
                   <MatchLifecycle
                     seat={seat}
                     botSeat={bot ? botSeat : undefined}
+                    remoteSeat={online?.opponentSeat}
+                    online={
+                      online === undefined
+                        ? undefined
+                        : {
+                            rematch: online.rematch,
+                            onRematch: online.onRematch,
+                            onLeaveRoom: online.onLeaveRoom,
+                          }
+                    }
                     onRematch={guardedRematch}
                     onNewGame={guardedNewGame}
                     resultMinimized={resultMinimized}
@@ -612,30 +670,34 @@ export function MatchTable({
                       </div>
                       <div
                         className={styles.setupBody}
-                        data-panel-section="practice"
+                        data-panel-section={onlineMode ? "online" : "practice"}
                         data-testid="setup-section"
                       >
-                        <PracticeControls
-                          seat={seat}
-                          vs={vs}
-                          onVsChange={guardedVsChange}
-                          level={botLevel}
-                          onLevelChange={
-                            onLevelChange
-                              ? (level) => {
-                                  setSetupOpen(false);
-                                  onLevelChange(level);
-                                }
-                              : undefined
-                          }
-                          onSeatChange={setSeat}
-                          prefs={prefs}
-                          onPrefsChange={setPrefs}
-                          seeded={seeded}
-                          onDecksChange={guardedDecksChange}
-                          onRestart={guardedRestart}
-                          onNewSeed={seeded ? guardedNewGame : undefined}
-                        />
+                        {onlineMode ? (
+                          online.lobbyPanel
+                        ) : (
+                          <PracticeControls
+                            seat={seat}
+                            vs={vs}
+                            onVsChange={guardedVsChange}
+                            level={botLevel}
+                            onLevelChange={
+                              onLevelChange
+                                ? (level) => {
+                                    setSetupOpen(false);
+                                    onLevelChange(level);
+                                  }
+                                : undefined
+                            }
+                            onSeatChange={setSeat}
+                            prefs={prefs}
+                            onPrefsChange={setPrefs}
+                            seeded={seeded}
+                            onDecksChange={guardedDecksChange}
+                            onRestart={guardedRestart}
+                            onNewSeed={seeded ? guardedNewGame : undefined}
+                          />
+                        )}
                       </div>
                     </aside>
                   </div>
@@ -646,16 +708,27 @@ export function MatchTable({
               actions and the tools; the icon column at the top right holds
               Log, Help and Setup under the Menu. Desktop shows neither. */}
             <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
-              <RailUndoRedo enabled={undoEnabled && !finished} />
+              <RailUndoRedo enabled={undoEnabled && !finished && !onlineMode} />
               <div className={styles.railGroup} role="group" aria-label="Tools">
-                <Link
-                  href="/play"
-                  className={styles.boardRailButton}
-                  data-testid="board-leave"
-                  onClick={protectPlayLink}
-                >
-                  Leave
-                </Link>
+                {online !== undefined ? (
+                  <button
+                    type="button"
+                    className={styles.boardRailButton}
+                    data-testid="board-leave"
+                    onClick={online.onLeaveRoom}
+                  >
+                    Leave
+                  </button>
+                ) : (
+                  <Link
+                    href="/play"
+                    className={styles.boardRailButton}
+                    data-testid="board-leave"
+                    onClick={protectPlayLink}
+                  >
+                    Leave
+                  </Link>
+                )}
               </div>
             </nav>
             <nav className={styles.icons} aria-label="Board tools" data-testid="board-icons">
@@ -879,6 +952,7 @@ function MatchHeader({
   onPlayLinkClick,
   onOpenHelp,
   concede,
+  online,
 }: {
   sourceLabel: string;
   sourceKind: "deck" | "scenario";
@@ -905,6 +979,7 @@ function MatchHeader({
   onOpenHelp: () => void;
   /** The Concede control; off in the tutorial (#688). */
   concede: boolean;
+  online?: OnlineTableChrome;
 }) {
   const opponentSeat: Seat = seat === "p1" ? "p2" : "p1";
   const opponentLabel = useOpponentName();
@@ -935,13 +1010,22 @@ function MatchHeader({
           <span className={styles.turnDetail} data-detail={heading.detail} />
         </span>
       </div>
-      <Link href="/play" className={styles.back} onClick={onPlayLinkClick}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
-          <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
-        Play
-      </Link>
-      <h1 className={styles.title}>Practice</h1>
+      {online !== undefined ? (
+        <button type="button" className={styles.back} onClick={online.onLeaveRoom}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+            <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+          Leave
+        </button>
+      ) : (
+        <Link href="/play" className={styles.back} onClick={onPlayLinkClick}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+            <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+          Play
+        </Link>
+      )}
+      <h1 className={styles.title}>{online?.title ?? "Practice"}</h1>
       <p className={styles.status} aria-live="polite">
         {status}
       </p>

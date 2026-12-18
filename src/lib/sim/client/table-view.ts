@@ -409,7 +409,7 @@ function playerView(
   viewer: Seat,
   revealDeck = false,
   runeDeckNames?: Partial<Record<Seat, string>>,
-  opponentName: "Opponent" | "Bot" = "Opponent",
+  opponentName: string = "Opponent",
 ): PlayerView {
   const zones = ctx.state.players[seat];
   const view = (id: CardInstanceId) => cardView(ctx, id);
@@ -466,7 +466,7 @@ export interface TableViewOptions {
   /** Prompted rune deck names per seat (from the match config), for the Rune Deck art. */
   readonly runeDeckNames?: Partial<Record<Seat, string>>;
   /** How the other seat is named in the Showdown line: "Bot" against the bot (#749). */
-  readonly opponentName?: "Opponent" | "Bot";
+  readonly opponentName?: string;
 }
 
 /**

@@ -4,6 +4,7 @@
  * layer that may use React; the controller itself is pure TypeScript.
  */
 export * from "./match-controller";
+export * from "./online-controller";
 export * from "./scenarios";
 export * from "./auto-pay";
 export * from "./derive";
