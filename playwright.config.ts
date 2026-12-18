@@ -11,14 +11,21 @@ const baseURL = customBaseURL ?? `http://localhost:${port}`;
 const noDbPort = 3101;
 const noDbBaseURL = process.env.E2E_NO_DB_BASE_URL ?? `http://localhost:${noDbPort}`;
 const noDbSpec = /decks-unavailable\.spec\.ts/;
+// Cenários de jogo real (#778) rodam em job próprio (E2E_REAL_PLAY=1, `pnpm test:e2e:real`).
+const realPlaySpec = /real-play[\\/].*\.spec\.ts/;
+const realPlay = process.env.E2E_REAL_PLAY === "1";
+const skip = realPlay ? [noDbSpec] : [noDbSpec, realPlaySpec];
 
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  // Real play is deterministic (seed + fixed deck): a retry would only hide a flaky proof.
+  retries: process.env.CI && !realPlay ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? "github" : "list",
+  reporter: process.env.CI
+    ? [["github"], ["html", { open: "never" }]]
+    : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL,
     trace: "on-first-retry",
@@ -28,12 +35,12 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: noDbSpec,
+      testIgnore: skip,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {
       name: "mobile",
-      testIgnore: noDbSpec,
+      testIgnore: skip,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },

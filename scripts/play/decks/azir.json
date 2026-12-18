@@ -1,0 +1,25 @@
+{
+  "legend": "Azir - Emperor of the Sands",
+  "champion": "Azir - Ascendant",
+  "mainDeck": [
+    { "name": "Daring Poro", "count": 3 },
+    { "name": "Apprentice Smith", "count": 3 },
+    { "name": "Clockwork Keeper", "count": 3 },
+    { "name": "Honest Broker", "count": 3 },
+    { "name": "Disciple of Shen", "count": 3 },
+    { "name": "Doran's Shield", "count": 3 },
+    { "name": "Hand Hammer", "count": 3 },
+    { "name": "Guardian Angel", "count": 3 },
+    { "name": "B.F. Sword", "count": 3 },
+    { "name": "Block", "count": 3 },
+    { "name": "Guards!", "count": 3 },
+    { "name": "Sacred Shears", "count": 3 },
+    { "name": "Soul Sword", "count": 3 },
+    { "name": "Brutalizer", "count": 3 }
+  ],
+  "runes": [
+    { "name": "Calm Rune", "count": 6 },
+    { "name": "Order Rune", "count": 6 }
+  ],
+  "battlefields": ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"]
+}

@@ -133,9 +133,8 @@ DSL (`src/lib/sim/engine/dsl/`)
 ## Testes, fixtures, cenários
 
 - `tests/unit/`: Vitest, espelha as camadas, uma pasta por camada em `tests/unit/` (`tests/unit/engine/`, `tests/unit/scripts/`, `tests/unit/cards/`, `tests/unit/client/`, `tests/unit/ai/`, `tests/unit/app/`, `tests/unit/design/`, `tests/unit/docs/`). DOM só com `// @vitest-environment jsdom`.
-- `tests/unit/engine/extra-turns.test.ts`: "take a turn after this" (fila, ordem, fases, 487.7) com intents reais.
+- `tests/unit/engine/shadow-clone.test.ts`, `tests/unit/engine/extra-turns.test.ts`: o Shadow Clone atacando; "take a turn after this" (fila, ordem, fases, 487.7) com intents reais.
 - `tests/unit/engine/replacement-order.test.ts`: ordem das replacements escolhida pelo jogador afetado (372), com intents reais, replay e projeção.
-- `tests/unit/engine/shadow-clone.test.ts`: o Shadow Clone atacando, com intents reais.
 - `tests/unit/engine/optional-keywords.test.ts`, `tests/unit/scripts/deserts-call.test.ts`: Accelerate, Repeat (Desert's Call) e Show Off com os intents reais (usam `tests/unit/scripts/harness.ts`).
 - `tests/unit/engine/additional-costs.test.ts`, `tests/unit/scripts/additional-costs-schema.test.ts`: custos adicionais impressos e `paidAdditional` (E1) com cartas reais (Atakhan, Brazen Buccaneer, Call to Glory, Conscription, Ruthless Strike, Sacrifice), incluindo pagamento/não pagamento, opção indisponível, carta obrigatória ilegal, bindings, conservação e replay determinista.
 - `tests/unit/engine/play-from.test.ts`: Flow e permissão de jogar do Trash/Banishment (#67) com intents reais, legal intents e projeção.
@@ -185,6 +184,7 @@ DSL (`src/lib/sim/engine/dsl/`)
 - `tests/unit/scripts/starter-tokens.test.ts`: lote #104 (Recruit the Vanguard, Faithful Manufactor, Noxian Drummer, Confront, Pouty Poro, Sneaky Deckhand, Sai Scout): tokens com escolha de Location, Confront (replacement com janela do turno), Deflect e jogar num battlefield aberto (permissão `openOnly`, `src/lib/sim/engine/locations.ts`), com intents reais.
 - `tests/unit/scripts/copy.test.ts`: cópias 446 de Reflection (#211): `copyFrom` na criação, `copyTraits` numa unidade já no board (inclusive via Reflexive Trigger com `playToken.bind`), identidade de token, status e keywords concedidas preservados, determinismo.
 - `.github/workflows/ci.yml`: format, lint, typecheck, test, build e E2E.
+- Jogo real (#778): `scripts/play/driver.ts` joga /practice pela UI (deck + seed, sem estado injetado; arte em `scripts/play/art/`), `scripts/play/cli.ts` (`pnpm play`) é a CLI do mesmo driver, `tests/e2e/real-play/` tem um cenário por bug, `scripts/play/check-no-injected-state.ts` proíbe fixtures neles, `.claude/skills/verify-riftbound/` é a skill de prova e `docs/feature-map.md` mapeia feature → seletor → cenário.
 
 ## Regras de arquitetura já decididas
 
