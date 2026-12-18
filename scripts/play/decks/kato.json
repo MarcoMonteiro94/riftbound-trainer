@@ -1,0 +1,81 @@
+{
+  "legend": "Garen - Might of Demacia",
+  "champion": "Garen - Commander",
+  "mainDeck": [
+    {
+      "name": "Garen - Rugged",
+      "count": 2
+    },
+    {
+      "name": "Garen - Commander",
+      "count": 1
+    },
+    {
+      "name": "Kato the Arm",
+      "count": 3
+    },
+    {
+      "name": "Nazuman Ntofo",
+      "count": 3
+    },
+    {
+      "name": "Daring Poro",
+      "count": 3
+    },
+    {
+      "name": "Veteran Poro",
+      "count": 3
+    },
+    {
+      "name": "First Mate",
+      "count": 3
+    },
+    {
+      "name": "Noxian Drummer",
+      "count": 3
+    },
+    {
+      "name": "Vanguard Sergeant",
+      "count": 2
+    },
+    {
+      "name": "Dune Drake",
+      "count": 2
+    },
+    {
+      "name": "Petty Officer",
+      "count": 2
+    },
+    {
+      "name": "Vanguard Attendant",
+      "count": 3
+    },
+    {
+      "name": "Confront",
+      "count": 3
+    },
+    {
+      "name": "Back to Back",
+      "count": 3
+    },
+    {
+      "name": "Decisive Strike",
+      "count": 2
+    },
+    {
+      "name": "Recruit the Vanguard",
+      "count": 2
+    }
+  ],
+  "runes": [
+    {
+      "name": "Body Rune",
+      "count": 6
+    },
+    {
+      "name": "Order Rune",
+      "count": 6
+    }
+  ],
+  "battlefields": ["Aspirant's Climb", "Forgotten Monument", "Abandoned Hall"]
+}

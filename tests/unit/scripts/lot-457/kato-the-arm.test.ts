@@ -51,12 +51,9 @@ function moveKatoToBattlefield() {
 }
 
 describe("Kato the Arm: [Deflect]. When I move to a battlefield, give another friendly unit my keywords and +Might equal to my Might this turn.", () => {
-  it("is registered with Deflect, Weaponmaster and the move trigger", () => {
+  it("is registered with Deflect and the move trigger (no Weaponmaster)", () => {
     expect(Object.hasOwn(CARD_SCRIPTS, "Kato the Arm")).toBe(true);
-    expect(CARD_SCRIPTS["Kato the Arm"]!.keywords).toEqual([
-      { id: "deflect" },
-      { id: "weaponmaster" },
-    ]);
+    expect(CARD_SCRIPTS["Kato the Arm"]!.keywords).toEqual([{ id: "deflect" }]);
     expect(CARD_SCRIPTS["Kato the Arm"]!.abilities[0]).toMatchObject({
       kind: "triggered",
       trigger: { event: "unitMoved", filter: { self: true, location: "battlefield" } },
@@ -74,12 +71,13 @@ describe("Kato the Arm: [Deflect]. When I move to a battlefield, give another fr
   it("gives another friendly unit Kato's keywords and +3 Might this turn, not himself", () => {
     const { game, katoId, friendId } = moveKatoToBattlefield();
     expect(mightOf(game, friendId)).toBe(5);
-    expect(keywordIdsOf(game, friendId).sort()).toEqual(["deflect", "weaponmaster"].sort());
+    expect(keywordIdsOf(game, friendId)).toEqual(["deflect"]);
+    expect(keywordIdsOf(game, katoId)).toEqual(["deflect"]);
     expect(mightOf(game, katoId)).toBe(3);
     const granted = game.state.effects.filter((effect) => effect.target === friendId);
-    expect(granted).toHaveLength(3);
+    expect(granted).toHaveLength(2);
     expect(granted.every((effect) => effect.duration === "thisTurn")).toBe(true);
-    expect(granted.filter((effect) => effect.op.kind === "grantKeyword")).toHaveLength(2);
+    expect(granted.filter((effect) => effect.op.kind === "grantKeyword")).toHaveLength(1);
   });
 
   it("does not boost Kato himself when there is no other friendly unit", () => {
