@@ -1,0 +1,621 @@
+/**
+ * Fase 7 Online — protocolo v1 (seção 5.2 de docs/online-architecture.md).
+ *
+ * Todo cliente→servidor é validado por Zod; todo servidor→cliente é tipado e
+ * construído no servidor. Envelopes têm limite de tamanho (64 KB) e versão
+ * fixa (`v: 1`). Este módulo é puro: sem rede, relógio ou storage.
+ */
+
+import { z } from "zod";
+import {
+  ILLEGAL_INTENT_CODES,
+  intentSchema,
+  seatSchema,
+  type CardDefinition,
+  type CardDefinitionMap,
+  type GameEvent,
+  type GameState,
+  type IllegalIntentCode,
+  type IntentInput,
+  type IntentType,
+  type Seat,
+} from "@/lib/sim/engine";
+import type { DeckList } from "@/lib/sim/cards/deck-list";
+
+export const PROTOCOL_VERSION = 1 as const;
+export const MAX_MESSAGE_BYTES = 64 * 1024;
+export const MAX_NAME_LENGTH = 24;
+
+export const TRANSPORT_ERROR_CODES = [
+  "invalid_message",
+  "unsupported_version",
+  "unauthorized",
+  "room_not_found",
+  "room_full",
+  "not_ready",
+  "invalid_deck",
+  "seat_mismatch",
+  "invalid_reference",
+  "stale_seq",
+  "rate_limited",
+  "message_too_large",
+  "offline",
+  "internal_error",
+  "storage_error",
+  "replaced",
+  "not_allowed",
+  "replay_drift",
+] as const;
+export type TransportErrorCode = (typeof TRANSPORT_ERROR_CODES)[number];
+
+export type RejectionCode = TransportErrorCode | IllegalIntentCode;
+
+const UNIQUE_REJECTION_CODES = [
+  ...new Set<string>([...TRANSPORT_ERROR_CODES, ...ILLEGAL_INTENT_CODES]),
+] as unknown as readonly [RejectionCode, ...RejectionCode[]];
+export const REJECTION_CODES = UNIQUE_REJECTION_CODES;
+
+export const transportErrorCodeSchema = z.enum(TRANSPORT_ERROR_CODES);
+export const rejectionCodeSchema = z.enum(REJECTION_CODES);
+
+export type Role = "player" | "spectator";
+
+export type DeckChoice =
+  | { readonly kind: "starter"; readonly id: "annie" | "garen" }
+  | { readonly kind: "saved"; readonly id: string }
+  | { readonly kind: "list"; readonly list: DeckList };
+
+export interface WireLogEntry {
+  readonly intent: { readonly type: IntentType; readonly seat: Seat };
+  readonly events: readonly GameEvent[];
+  readonly seen: Readonly<Record<string, string>>;
+}
+
+export interface MatchClocks {
+  readonly actionDeadlineAt: Partial<Record<Seat, number>>;
+  readonly disconnectDeadlineAt: Partial<Record<Seat, number>>;
+}
+
+export interface PresenceView {
+  readonly seats: Record<Seat, { readonly connected: boolean; readonly name: string }>;
+  readonly spectators: number;
+}
+
+export interface RematchView {
+  readonly status: "idle" | "waiting" | "starting";
+  readonly votes: readonly Seat[];
+}
+
+export interface MatchSnapshot {
+  readonly matchId: string;
+  readonly seq: number;
+  readonly view: GameState;
+  readonly defs: CardDefinitionMap;
+  readonly legal: readonly IntentInput[];
+  readonly log: readonly WireLogEntry[];
+  readonly clocks: MatchClocks;
+  readonly presence: PresenceView;
+  readonly rematch: RematchView;
+}
+
+export interface RoomView {
+  readonly code: string;
+  readonly hostSeat: Seat;
+  readonly status: "lobby" | "playing" | "finished" | "closed";
+  readonly seed?: number;
+  readonly seats: Partial<Record<Seat, SeatView>>;
+  readonly matchId: string | null;
+  readonly rematch: RematchView;
+  readonly spectatorCount: number;
+  readonly canSpectate: boolean;
+}
+
+export interface SeatView {
+  readonly seat: Seat;
+  readonly name: string;
+  readonly connected: boolean;
+  readonly ready: boolean;
+  readonly deck?: { readonly name: string; readonly legend: string; readonly champion: string };
+}
+
+export type ClientMessage =
+  | {
+      readonly type: "hello";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly action: "create" | "join" | "resume" | "spectate";
+      readonly roomCode?: string;
+      readonly token?: string;
+      readonly name?: string;
+      readonly deck?: DeckChoice;
+      readonly seed?: number;
+    }
+  | {
+      readonly type: "deck";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly deck: DeckChoice;
+    }
+  | { readonly type: "ready"; readonly v: typeof PROTOCOL_VERSION; readonly ready: boolean }
+  | {
+      readonly type: "intent";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly intentId: string;
+      readonly expectedSeq: number;
+      readonly intent: IntentInput;
+    }
+  | { readonly type: "rematch"; readonly v: typeof PROTOCOL_VERSION }
+  | { readonly type: "leave"; readonly v: typeof PROTOCOL_VERSION }
+  | {
+      readonly type: "queue";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly action: "join" | "cancel";
+      readonly deck?: DeckChoice;
+      readonly name?: string;
+    }
+  | { readonly type: "ping"; readonly v: typeof PROTOCOL_VERSION; readonly nonce: number };
+
+export type ServerMessage =
+  | {
+      readonly type: "welcome";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly role: Role;
+      readonly seat?: Seat;
+      readonly roomCode: string;
+      readonly token?: string;
+      readonly room: RoomView;
+      readonly snapshot?: MatchSnapshot;
+    }
+  | { readonly type: "room"; readonly v: typeof PROTOCOL_VERSION; readonly room: RoomView }
+  | {
+      readonly type: "matchStart";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly snapshot: MatchSnapshot;
+    }
+  | {
+      readonly type: "state";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly matchId: string;
+      readonly seq: number;
+      readonly view: GameState;
+      readonly legal: readonly IntentInput[];
+      readonly defsAdded: Readonly<Record<string, CardDefinition>>;
+      readonly entry: WireLogEntry;
+      readonly clocks: MatchClocks;
+      readonly presence: PresenceView;
+      readonly rematch: RematchView;
+    }
+  | {
+      readonly type: "rejected";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly intentId?: string;
+      readonly code: RejectionCode;
+      readonly message: string;
+      readonly seq: number;
+    }
+  | {
+      readonly type: "rematch";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly rematch: RematchView;
+    }
+  | {
+      readonly type: "presence";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly presence: PresenceView;
+    }
+  | {
+      readonly type: "queue";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly state: "waiting" | "matched" | "cancelled";
+      readonly roomCode?: string;
+      readonly seat?: Seat;
+      readonly token?: string;
+    }
+  | {
+      readonly type: "pong";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly nonce: number;
+      readonly now: number;
+    }
+  | {
+      readonly type: "error";
+      readonly v: typeof PROTOCOL_VERSION;
+      readonly code: RejectionCode;
+      readonly message: string;
+    };
+
+export type MessageParseErrorCode = "invalid_message" | "message_too_large" | "unsupported_version";
+
+export type MessageParseResult<T> =
+  | { readonly ok: true; readonly message: T }
+  | {
+      readonly ok: false;
+      readonly code: MessageParseErrorCode;
+      readonly message: string;
+    };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isEvent(value: unknown): value is GameEvent {
+  return isRecord(value) && typeof value.kind === "string";
+}
+
+function isCardDefinition(value: unknown): value is CardDefinition {
+  return isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
+}
+
+/** Bytes of the JSON representation of `value` (UTF-8), for the 64 KB frame limit. */
+export function messageByteLength(value: unknown): number {
+  let text: string;
+  if (typeof value === "string") {
+    text = value;
+  } else {
+    try {
+      text = JSON.stringify(value) ?? "";
+    } catch {
+      return Number.POSITIVE_INFINITY;
+    }
+  }
+  return new TextEncoder().encode(text).length;
+}
+
+const roomCodeSchema = z
+  .string()
+  .min(4)
+  .max(16)
+  .regex(/^[A-Z2-9]{4,16}$/, "Room code must be 4-16 uppercase letters or digits");
+const tokenSchema = z.string().min(1).max(256);
+const nameSchema = z.string().min(1).max(MAX_NAME_LENGTH);
+const seatNameSchema = z.string().min(1).max(64);
+const intentIdSchema = z.string().min(1).max(128);
+const matchIdSchema = z.string().min(1).max(128);
+const seedSchema = z.number().int().min(0).max(0xffffffff);
+const expectedSeqSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const seqSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const nonceSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const deadlineSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const messageTextSchema = z.string().min(1).max(4096);
+const deckCardNameSchema = z.string().min(1).max(120);
+
+const deckListEntrySchema = z.strictObject({
+  name: deckCardNameSchema,
+  count: z.number().int().min(1).max(99),
+});
+
+const boundedDeckListSchema = z.strictObject({
+  legend: deckCardNameSchema,
+  champion: deckCardNameSchema,
+  mainDeck: z.array(deckListEntrySchema).max(200),
+  runes: z.array(deckListEntrySchema).max(200),
+  battlefields: z.array(deckCardNameSchema).max(10),
+  sideboard: z.array(deckListEntrySchema).max(200).optional(),
+});
+
+export const deckChoiceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("starter"), id: z.enum(["annie", "garen"]) }),
+  z.strictObject({ kind: z.literal("saved"), id: z.string().min(1).max(128) }),
+  z.strictObject({ kind: z.literal("list"), list: boundedDeckListSchema }),
+]);
+
+const roleSchema = z.enum(["player", "spectator"]);
+
+const INTENT_TYPES = [
+  "concede",
+  "activateRune",
+  "chooseBattlefield",
+  "chooseTurnOrder",
+  "mulligan",
+  "startGame",
+  "endTurn",
+  "passPriority",
+  "passFocus",
+  "playCard",
+  "hide",
+  "activateAbility",
+  "decide",
+  "standardMove",
+] as const satisfies readonly IntentType[];
+const intentTypeSchema = z.enum(INTENT_TYPES);
+
+/** Validates an intent against the engine schema, keeping the input shape. */
+const intentInputSchema = z.custom<IntentInput>((value) => intentSchema.safeParse(value).success, {
+  message: "Invalid intent",
+});
+
+const viewSchema = z.custom<GameState>(isRecord, { message: "Invalid game state" });
+const defsSchema = z.record(
+  z.string(),
+  z.custom<CardDefinition>(isCardDefinition, { message: "Invalid card definition" }),
+);
+const legalSchema = z.array(intentInputSchema).max(2048);
+
+export const wireLogEntrySchema = z.strictObject({
+  intent: z.strictObject({ type: intentTypeSchema, seat: seatSchema }),
+  events: z.array(z.custom<GameEvent>(isEvent, { message: "Invalid game event" })).max(2000),
+  seen: z.record(z.string(), z.string()),
+});
+
+export const matchClocksSchema = z.strictObject({
+  actionDeadlineAt: z.strictObject({
+    p1: deadlineSchema.optional(),
+    p2: deadlineSchema.optional(),
+  }),
+  disconnectDeadlineAt: z.strictObject({
+    p1: deadlineSchema.optional(),
+    p2: deadlineSchema.optional(),
+  }),
+});
+
+export const presenceViewSchema = z.strictObject({
+  seats: z.strictObject({
+    p1: z.strictObject({ connected: z.boolean(), name: seatNameSchema }),
+    p2: z.strictObject({ connected: z.boolean(), name: seatNameSchema }),
+  }),
+  spectators: z.number().int().min(0),
+});
+
+export const rematchViewSchema = z.strictObject({
+  status: z.enum(["idle", "waiting", "starting"]),
+  votes: z
+    .array(seatSchema)
+    .max(2)
+    .refine((seats) => new Set(seats).size === seats.length, "votes must not repeat a seat"),
+});
+
+export const seatViewSchema = z.strictObject({
+  seat: seatSchema,
+  name: seatNameSchema,
+  connected: z.boolean(),
+  ready: z.boolean(),
+  deck: z
+    .strictObject({
+      name: deckCardNameSchema,
+      legend: deckCardNameSchema,
+      champion: deckCardNameSchema,
+    })
+    .optional(),
+});
+
+export const roomViewSchema = z.strictObject({
+  code: roomCodeSchema,
+  hostSeat: seatSchema,
+  status: z.enum(["lobby", "playing", "finished", "closed"]),
+  seed: seedSchema.optional(),
+  seats: z.strictObject({ p1: seatViewSchema.optional(), p2: seatViewSchema.optional() }),
+  matchId: matchIdSchema.nullable(),
+  rematch: rematchViewSchema,
+  spectatorCount: z.number().int().min(0),
+  canSpectate: z.boolean(),
+});
+
+export const matchSnapshotSchema = z.strictObject({
+  matchId: matchIdSchema,
+  seq: seqSchema,
+  view: viewSchema,
+  defs: defsSchema,
+  legal: legalSchema,
+  log: z.array(wireLogEntrySchema).max(5000),
+  clocks: matchClocksSchema,
+  presence: presenceViewSchema,
+  rematch: rematchViewSchema,
+});
+
+export const clientHelloMessageSchema = z.strictObject({
+  type: z.literal("hello"),
+  v: z.literal(PROTOCOL_VERSION),
+  action: z.enum(["create", "join", "resume", "spectate"]),
+  roomCode: roomCodeSchema.optional(),
+  token: tokenSchema.optional(),
+  name: nameSchema.optional(),
+  deck: deckChoiceSchema.optional(),
+  seed: seedSchema.optional(),
+});
+
+export const clientDeckMessageSchema = z.strictObject({
+  type: z.literal("deck"),
+  v: z.literal(PROTOCOL_VERSION),
+  deck: deckChoiceSchema,
+});
+
+export const clientReadyMessageSchema = z.strictObject({
+  type: z.literal("ready"),
+  v: z.literal(PROTOCOL_VERSION),
+  ready: z.boolean(),
+});
+
+export const clientIntentMessageSchema = z.strictObject({
+  type: z.literal("intent"),
+  v: z.literal(PROTOCOL_VERSION),
+  intentId: intentIdSchema,
+  expectedSeq: expectedSeqSchema,
+  intent: intentInputSchema,
+});
+
+export const clientRematchMessageSchema = z.strictObject({
+  type: z.literal("rematch"),
+  v: z.literal(PROTOCOL_VERSION),
+});
+
+export const clientLeaveMessageSchema = z.strictObject({
+  type: z.literal("leave"),
+  v: z.literal(PROTOCOL_VERSION),
+});
+
+export const clientQueueMessageSchema = z.strictObject({
+  type: z.literal("queue"),
+  v: z.literal(PROTOCOL_VERSION),
+  action: z.enum(["join", "cancel"]),
+  deck: deckChoiceSchema.optional(),
+  name: nameSchema.optional(),
+});
+
+export const clientPingMessageSchema = z.strictObject({
+  type: z.literal("ping"),
+  v: z.literal(PROTOCOL_VERSION),
+  nonce: nonceSchema,
+});
+
+function withMessageLimit<T extends z.ZodType>(schema: T): T {
+  return schema.refine((value) => messageByteLength(value) <= MAX_MESSAGE_BYTES, {
+    message: `Message exceeds ${MAX_MESSAGE_BYTES} bytes`,
+  }) as unknown as T;
+}
+
+export const clientMessageSchema = withMessageLimit(
+  z.discriminatedUnion("type", [
+    clientHelloMessageSchema,
+    clientDeckMessageSchema,
+    clientReadyMessageSchema,
+    clientIntentMessageSchema,
+    clientRematchMessageSchema,
+    clientLeaveMessageSchema,
+    clientQueueMessageSchema,
+    clientPingMessageSchema,
+  ]),
+);
+
+export const welcomeMessageSchema = z.strictObject({
+  type: z.literal("welcome"),
+  v: z.literal(PROTOCOL_VERSION),
+  role: roleSchema,
+  seat: seatSchema.optional(),
+  roomCode: roomCodeSchema,
+  token: tokenSchema.optional(),
+  room: roomViewSchema,
+  snapshot: matchSnapshotSchema.optional(),
+});
+
+export const roomMessageSchema = z.strictObject({
+  type: z.literal("room"),
+  v: z.literal(PROTOCOL_VERSION),
+  room: roomViewSchema,
+});
+
+export const matchStartMessageSchema = z.strictObject({
+  type: z.literal("matchStart"),
+  v: z.literal(PROTOCOL_VERSION),
+  snapshot: matchSnapshotSchema,
+});
+
+export const stateMessageSchema = z.strictObject({
+  type: z.literal("state"),
+  v: z.literal(PROTOCOL_VERSION),
+  matchId: matchIdSchema,
+  seq: seqSchema,
+  view: viewSchema,
+  legal: legalSchema,
+  defsAdded: defsSchema,
+  entry: wireLogEntrySchema,
+  clocks: matchClocksSchema,
+  presence: presenceViewSchema,
+  rematch: rematchViewSchema,
+});
+
+export const rejectedMessageSchema = z.strictObject({
+  type: z.literal("rejected"),
+  v: z.literal(PROTOCOL_VERSION),
+  intentId: intentIdSchema.optional(),
+  code: rejectionCodeSchema,
+  message: messageTextSchema,
+  seq: seqSchema,
+});
+
+export const serverRematchMessageSchema = z.strictObject({
+  type: z.literal("rematch"),
+  v: z.literal(PROTOCOL_VERSION),
+  rematch: rematchViewSchema,
+});
+
+export const presenceMessageSchema = z.strictObject({
+  type: z.literal("presence"),
+  v: z.literal(PROTOCOL_VERSION),
+  presence: presenceViewSchema,
+});
+
+export const serverQueueMessageSchema = z.strictObject({
+  type: z.literal("queue"),
+  v: z.literal(PROTOCOL_VERSION),
+  state: z.enum(["waiting", "matched", "cancelled"]),
+  roomCode: roomCodeSchema.optional(),
+  seat: seatSchema.optional(),
+  token: tokenSchema.optional(),
+});
+
+export const pongMessageSchema = z.strictObject({
+  type: z.literal("pong"),
+  v: z.literal(PROTOCOL_VERSION),
+  nonce: nonceSchema,
+  now: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
+
+export const errorMessageSchema = z.strictObject({
+  type: z.literal("error"),
+  v: z.literal(PROTOCOL_VERSION),
+  code: rejectionCodeSchema,
+  message: messageTextSchema,
+});
+
+export const serverMessageSchema = withMessageLimit(
+  z.discriminatedUnion("type", [
+    welcomeMessageSchema,
+    roomMessageSchema,
+    matchStartMessageSchema,
+    stateMessageSchema,
+    rejectedMessageSchema,
+    serverRematchMessageSchema,
+    presenceMessageSchema,
+    serverQueueMessageSchema,
+    pongMessageSchema,
+    errorMessageSchema,
+  ]),
+);
+
+function parseEnvelope<T>(raw: unknown, schema: z.ZodType<T>): MessageParseResult<T> {
+  let value: unknown = raw;
+  if (typeof raw === "string") {
+    if (messageByteLength(raw) > MAX_MESSAGE_BYTES) {
+      return {
+        ok: false,
+        code: "message_too_large",
+        message: `Message exceeds ${MAX_MESSAGE_BYTES} bytes`,
+      };
+    }
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return { ok: false, code: "invalid_message", message: "Invalid message: not valid JSON" };
+    }
+  }
+  if (messageByteLength(value) > MAX_MESSAGE_BYTES) {
+    return {
+      ok: false,
+      code: "message_too_large",
+      message: `Message exceeds ${MAX_MESSAGE_BYTES} bytes`,
+    };
+  }
+  if (isRecord(value) && "v" in value && value.v !== PROTOCOL_VERSION) {
+    return {
+      ok: false,
+      code: "unsupported_version",
+      message: `Unsupported protocol version ${String(value.v)}`,
+    };
+  }
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) {
+    const detail = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; ");
+    return { ok: false, code: "invalid_message", message: `Invalid message: ${detail}` };
+  }
+  return { ok: true, message: parsed.data };
+}
+
+/** Parse one client message (object or JSON text), enforcing version and size limits. */
+export function parseClientMessage(raw: unknown): MessageParseResult<ClientMessage> {
+  return parseEnvelope(raw, clientMessageSchema as unknown as z.ZodType<ClientMessage>);
+}
+
+/** Parse one server message (object or JSON text), enforcing version and size limits. */
+export function parseServerMessage(raw: unknown): MessageParseResult<ServerMessage> {
+  return parseEnvelope(raw, serverMessageSchema as unknown as z.ZodType<ServerMessage>);
+}

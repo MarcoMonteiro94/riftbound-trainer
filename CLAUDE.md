@@ -16,7 +16,7 @@ src/lib/sim/
   cards/    Catálogo de cartas impressas (data/catalog.json) e o adapter para CardDefinition
   ai/       Bots: jogam um assento com a visão projetada e os intents legais; runner bot × bot
   client/   3. Driver React: guarda o estado, despacha ações, expõe hooks para a UI
-  online/   Transporte e persistência do jogo online (Supabase), em volta do engine
+  online/   Núcleo do jogo online (F7): protocolo v1, redação, sessão, timeouts, store port e decks (docs/online-architecture.md)
 ```
 
 As dependências só descem: `client` e `online` importam `engine` e `scripts`; `client` importa
