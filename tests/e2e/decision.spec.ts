@@ -183,7 +183,21 @@ test("phone: the decision is a compact card over the battlefields with source co
     chipBox.x + chipBox.width <= collapsed.x + 1;
   expect(clear, "the tip chip and the minimized sheet do not overlap").toBe(true);
   const battlefield = (await page.locator('[data-area="battlefield"]').first().boundingBox())!;
-  expect(battlefield.y + battlefield.height).toBeLessThanOrEqual(collapsed.y + 1);
+  const overlaps =
+    Math.min(battlefield.x + battlefield.width, collapsed.x + collapsed.width) -
+      Math.max(battlefield.x, collapsed.x) >
+      0.5 &&
+    Math.min(battlefield.y + battlefield.height, collapsed.y + collapsed.height) -
+      Math.max(battlefield.y, collapsed.y) >
+      0.5;
+  expect(overlaps, "the collapsed sheet does not cover a battlefield").toBe(false);
+  // #791: the minimized strip never covers the phone's bottom bar.
+  const leave = await page.getByTestId("board-leave").evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return top !== null && (top === el || el.contains(top));
+  });
+  expect(leave, "Leave stays reachable with the decision minimized").toBe(true);
   await sheet.getByRole("button", { name: "Show decision" }).click();
   await expect(sheet).toHaveAttribute("role", "dialog");
   await expect(sheet.getByRole("button", { name: "Runes" })).toBeVisible();
