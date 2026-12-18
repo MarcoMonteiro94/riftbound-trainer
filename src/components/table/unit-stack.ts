@@ -61,6 +61,20 @@ export function unitStacks(keys: readonly (string | null)[], enabled = true): Un
 }
 
 /**
+ * #761: a Base with this many slots (a pile counts as one) no longer fits beside the runes and
+ * the corner: it takes a full-width row of its own, and without piles its cards wrap instead of
+ * overlapping, so every unit keeps a target of its own.
+ */
+export const BASE_WIDE_MIN_SLOTS = 4;
+
+/** With piles, 3 groups already touch in the narrow column (#759 item 6), so 3 slots suffice. */
+export const BASE_WIDE_MIN_PILED_SLOTS = 3;
+
+export function baseIsWide(slots: number, piles = false): boolean {
+  return slots >= (piles ? BASE_WIDE_MIN_PILED_SLOTS : BASE_WIDE_MIN_SLOTS);
+}
+
+/**
  * #755: a Base holds objects of every kind in the order they came; identical ones may sit
  * apart. Brings each group together, in the order its first card appeared, so they pile.
  * A card that never piles (key null) keeps its place.

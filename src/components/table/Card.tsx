@@ -10,7 +10,7 @@ import { MoveContext, UnitCard } from "./move-interaction";
 import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import { useTargeting } from "./targeting";
-import { UNIT_STACK_MIN_ROW, groupByKey, unitStackKey, unitStacks } from "./unit-stack";
+import { UNIT_STACK_MIN_ROW, baseIsWide, groupByKey, unitStackKey, unitStacks } from "./unit-stack";
 import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -66,11 +66,13 @@ function typeLineOf(card: CardView): string | null {
 function TokenPlaceholder({ card }: { card: CardView }) {
   return (
     <span className={styles.tokenPlaceholder} data-testid="token-placeholder" aria-hidden="true">
-      <span className={styles.tokenName}>{card.name}</span>
-      <span className={styles.tokenType}>{typeLineOf(card)}</span>
-      {card.tags && card.tags.length > 0 ? (
-        <span className={styles.tokenTags}>{card.tags.join(" · ")}</span>
-      ) : null}
+      <span className={styles.tokenBody}>
+        <span className={styles.tokenName}>{card.name}</span>
+        <span className={styles.tokenType}>{typeLineOf(card)}</span>
+        {card.tags && card.tags.length > 0 ? (
+          <span className={styles.tokenTags}>{card.tags.join(" · ")}</span>
+        ) : null}
+      </span>
     </span>
   );
 }
@@ -342,6 +344,8 @@ export function CardList({
   const stacks = stack && !tappable ? unitStacks(cards.map(unitStackKey)) : null;
   const piled = stacks?.piled.filter(Boolean).length ?? 0;
   const edges = stacks?.piled.filter((on, i) => on && !stacks.deep[i]).length ?? 0;
+  // #761: the Base row of 4+ slots gets a row of its own (CSS reads these two marks).
+  const wide = fan && stack === "group" && baseIsWide(cards.length - piled, piled > 0);
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
@@ -358,7 +362,13 @@ export function CardList({
     : undefined;
   const arc = fan && size === "hand" ? fanSlots(cards.length) : null;
   return (
-    <ul className={className} aria-label={label} style={style} tabIndex={strip ? 0 : undefined}>
+    <ul
+      className={className}
+      aria-label={label}
+      style={style}
+      tabIndex={strip ? 0 : undefined}
+      data-wide={wide ? (piled > 0 ? "piles" : "rows") : undefined}
+    >
       {cards.map((card, index) => {
         const slot = arc?.[index];
         return (
