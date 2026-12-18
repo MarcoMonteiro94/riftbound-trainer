@@ -1080,6 +1080,47 @@
   --base-slot-x: calc(var(--placed-card-height) * 0.72);
 }
 
+/* #759: with piles in the row, the cards shrink (never below 60%) until every pile's head
+   fits side by side with a gap, instead of the heads overlapping. A gear is as wide as a
+   unit here (it is narrower, so there is slack). Piled heads and exhausted turns weigh in. */
+.baseBand {
+  container-type: inline-size;
+  --base-w0: var(--placed-card-width);
+  --base-h0: var(--placed-card-height);
+  --group-gap: 4px;
+}
+
+.baseBand .fan[data-piles] {
+  --placed-card-width: max(
+    calc(var(--base-w0) * 0.6),
+    min(
+      var(--base-w0),
+      calc(
+        (
+            100cqw - var(--piled-count, 0) * var(--unit-stack-step) - (var(--fan-count) - 1) *
+              var(--group-gap)
+          ) /
+          (var(--fan-count) + 0.4 * var(--fan-exhausted, 0))
+      )
+    )
+  );
+  --placed-card-height: min(var(--base-h0), calc(var(--placed-card-width) * 1.4));
+}
+
+.baseBand .fan[data-piles] > .cardSlot + .cardSlot:not([data-stacked]) {
+  margin-left: min(
+    var(--group-gap),
+    calc(
+      (
+          100% - var(--piled-count, 0) * var(--unit-stack-step, 0px) - var(--fan-count) *
+            var(--placed-card-width) - var(--fan-exhausted, 0) *
+            (var(--placed-card-height) - var(--placed-card-width))
+        ) /
+        (var(--fan-count) - 1)
+    )
+  );
+}
+
 .baseBand .fan > .cardSlot[data-stacked] {
   margin-left: calc(var(--unit-stack-step) - var(--base-slot-w));
 }

@@ -358,7 +358,13 @@ export function CardList({
     : undefined;
   const arc = fan && size === "hand" ? fanSlots(cards.length) : null;
   return (
-    <ul className={className} aria-label={label} style={style} tabIndex={strip ? 0 : undefined}>
+    <ul
+      className={className}
+      aria-label={label}
+      style={style}
+      tabIndex={strip ? 0 : undefined}
+      data-piles={fan && piled > 0 ? "" : undefined}
+    >
       {cards.map((card, index) => {
         const slot = arc?.[index];
         return (

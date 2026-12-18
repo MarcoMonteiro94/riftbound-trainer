@@ -208,7 +208,8 @@ export function validateDeck(
   }
 
   // main-deck-size: at least 40 cards, the Chosen Champion included (103.3).
-  const mainDeckSize = sum(list.mainDeck) + 1;
+  // Mesma conta de `deckCounts().main` (#759): sem Champion escolhido, ele não conta.
+  const mainDeckSize = sum(list.mainDeck) + (list.champion === "" ? 0 : 1);
   if (mainDeckSize < MIN_MAIN_DECK_SIZE)
     report(
       "main-deck-size",

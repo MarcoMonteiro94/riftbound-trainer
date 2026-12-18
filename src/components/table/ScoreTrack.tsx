@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import styles from "./score-track.module.css";
+import { useOpponentName } from "./opponent-name";
 
 /** Geometry in node units: a node is 1×1. */
 const COLUMN_GAP = 0.34; // gap between the two zig-zag columns
@@ -79,6 +80,7 @@ export function ScoreTrack({
   readonly max: number;
   readonly className?: string;
 }) {
+  const opponentName = useOpponentName();
   const score = Math.max(0, Math.min(points, max));
   // The ring marks a change of score, not the first paint of the board.
   const [firstScore] = useState(score);
@@ -98,7 +100,7 @@ export function ScoreTrack({
       className={`${styles.track} ${side === "you" ? styles.you : styles.opponent} ${className ?? ""}`}
       style={geometry}
       role="img"
-      aria-label={`${side === "you" ? "Your" : "Opponent"} score track: ${points} of ${max}`}
+      aria-label={`${side === "you" ? "Your" : opponentName} score track: ${points} of ${max}`}
       data-testid={`score-track-${side}`}
       data-side={side}
       data-points={score}

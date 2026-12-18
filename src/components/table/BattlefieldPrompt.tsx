@@ -25,6 +25,7 @@ import { usePendingDecision, useView } from "@/lib/sim/client/react";
 import { ChainAction } from "./ChainPanel";
 import { anchorVars, useAnchorRect } from "./use-anchor-rect";
 import styles from "./battlefield-prompt.module.css";
+import { useOpponentName } from "./opponent-name";
 
 /** How long the conquest note stays, as the toasts do. */
 export const CONQUEST_NOTE_MS = 2600;
@@ -77,6 +78,7 @@ function FlagIcon() {
 
 export function BattlefieldPrompt({ seat, defs, conquest = null }: BattlefieldPromptProps) {
   const view = useView(seat);
+  const opponentName = useOpponentName();
   const decision = usePendingDecision(seat);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const showdown = view.showdown;
@@ -99,7 +101,7 @@ export function BattlefieldPrompt({ seat, defs, conquest = null }: BattlefieldPr
   );
   if (battlefield === null) return null;
 
-  const who = (player: Seat) => (player === seat ? "You" : "Opponent");
+  const who = (player: Seat) => (player === seat ? "You" : opponentName);
   const place = defs[view.cards[battlefield]?.defId ?? ""]?.name ?? "the battlefield";
   const shared = {
     "data-testid": "battlefield-prompt",
@@ -123,7 +125,7 @@ export function BattlefieldPrompt({ seat, defs, conquest = null }: BattlefieldPr
         <p className={styles.title}>
           <FlagIcon />
           <span className={styles.titleText}>
-            {note.seat === seat ? "You score" : "Opponent scores"}
+            {note.seat === seat ? "You score" : `${opponentName} scores`}
           </span>
         </p>
         <p className={styles.line} data-testid="conquest-note">

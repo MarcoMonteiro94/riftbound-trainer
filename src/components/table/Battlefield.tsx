@@ -11,6 +11,7 @@ import { Card, CardList } from "./Card";
 import { useLogHighlight } from "./highlight";
 import { useBattlefieldFeedback } from "./feedback";
 import styles from "./table.module.css";
+import { useOpponentName } from "./opponent-name";
 
 /** One battlefield: its name, control status, Facedown Zone and units by side. */
 export function Battlefield({
@@ -22,6 +23,7 @@ export function Battlefield({
 }) {
   const { name, status, statusText, showdown, yourUnits, opponentUnits, gear, facedown } =
     battlefield;
+  const opponentName = useOpponentName();
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
   const feedback = useBattlefieldFeedback(battlefield.id);
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
@@ -104,12 +106,17 @@ export function Battlefield({
         <div className={styles.bfSide} data-sides={sides}>
           {opponentRow ? (
             <div className={styles.bfUnits}>
-              {bothSides ? <span className={styles.unitOwner}>Opponent</span> : null}
+              {bothSides ? <span className={styles.unitOwner}>{opponentName}</span> : null}
               <div className={styles.bfRow}>
                 {opponentUnits.length > 0 ? (
-                  <CardList cards={opponentUnits} fan stack label={`Opponent's units at ${name}`} />
+                  <CardList
+                    cards={opponentUnits}
+                    fan
+                    stack
+                    label={`${opponentName}'s units at ${name}`}
+                  />
                 ) : null}
-                <LooseGear cards={opponentGear} label={`Opponent's gear at ${name}`} />
+                <LooseGear cards={opponentGear} label={`${opponentName}'s gear at ${name}`} />
               </div>
             </div>
           ) : null}
@@ -195,8 +202,9 @@ function MightBadge({
   readonly side: "you" | "opponent";
   readonly might: number | null;
 }) {
+  const opponentName = useOpponentName();
   if (might === null) return null;
-  const whose = side === "you" ? "Your" : "Opponent's";
+  const whose = side === "you" ? "Your" : `${opponentName}'s`;
   return (
     <span
       className={styles.bfMight}

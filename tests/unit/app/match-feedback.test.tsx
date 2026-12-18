@@ -63,7 +63,7 @@ describe("MatchTable feedback and notices (#269)", () => {
     expect(shown!.dataset.kind).toBe("turn");
     expect(region()!.textContent).toBe("Your turn");
     // The persistent header status stays in place beside the transient notice.
-    expect(container.querySelector("header")!.textContent).toContain("Turn 2");
+    expect(container.querySelector("header")!.textContent).toContain("Turn 1");
     act(() => {
       vi.advanceTimersByTime(NOTICE_MS + 10);
     });

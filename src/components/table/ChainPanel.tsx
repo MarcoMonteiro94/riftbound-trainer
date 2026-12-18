@@ -36,6 +36,7 @@ import { CardImage, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
 import { TargetArrow } from "./TargetArrow";
 import styles from "./chain-panel.module.css";
+import { useOpponentName } from "./opponent-name";
 
 export interface ChainPanelProps {
   /** The seat the screen plays now: "You" in the copy. */
@@ -210,8 +211,9 @@ export function ChainPanel({ seat, defs }: ChainPanelProps) {
   const [showArrow, setShowArrow] = useState(true);
   const decisionPending = pendingDecision !== null;
   const over = view.status.kind === "finished";
+  const opponentName = useOpponentName();
   const who = (player: Seat | null) =>
-    player === null ? "None" : player === seat ? "You" : "Opponent";
+    player === null ? "None" : player === seat ? "You" : opponentName;
   const name = (id: CardInstanceId | null | undefined) => {
     const card = id ? view.cards[id] : undefined;
     return card ? (defs[card.defId]?.name ?? "Unknown card") : "Unknown card";

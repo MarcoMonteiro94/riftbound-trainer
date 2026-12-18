@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { turnHeading, turnSide } from "@/app/practice/match-table";
+import { playerTurnNumber, turnHeading, turnSide, matchStatus } from "@/app/practice/match-table";
 import { lineIcon } from "@/app/practice/turn-log";
 import type { GameState, TurnPhase } from "@/lib/sim/engine";
 
@@ -20,6 +20,20 @@ describe("side panel turn block (#503)", () => {
       title: "Turn 5",
       detail: "Opponent's turn · Beginning phase",
     });
+  });
+
+  it("counts the turn of the player whose turn it is, not the global counter (#759)", () => {
+    const state = view("main", "p2");
+    (state.turn as { turnsStarted?: unknown }).turnsStarted = { p1: 9, p2: 9 };
+    (state.turn as { number: number }).number = 18;
+    expect(playerTurnNumber(state.turn)).toBe(9);
+    expect(turnHeading(state, "p1").title).toBe("Turn 9");
+    expect(matchStatus(state, "p1")).toContain("Turn 9");
+  });
+
+  it("names the other seat Bot in a bot match (#759)", () => {
+    expect(turnHeading(view("main", "p2"), "p1", "Bot").detail).toBe("Bot's turn · Main phase");
+    expect(matchStatus(view("main", "p2"), "p1", false, "Bot")).toContain("Bot's turn");
   });
 
   it("shows setup and game over instead of a turn", () => {

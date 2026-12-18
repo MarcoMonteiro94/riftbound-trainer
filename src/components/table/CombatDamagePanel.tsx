@@ -14,6 +14,7 @@ import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
 import { assignmentProblem, combatAssignmentOf, showdownSummary } from "@/lib/sim/client";
 import { useDispatch, usePendingDecision, useView } from "@/lib/sim/client/react";
 import styles from "./combat-damage-panel.module.css";
+import { useOpponentName } from "./opponent-name";
 
 export interface CombatDamagePanelProps {
   /** O assento que a tela joga agora. */
@@ -29,11 +30,12 @@ export function CombatDamagePanel({ seat, defs }: CombatDamagePanelProps) {
   const [draft, setDraft] = useState<{ id: string; amounts: Record<string, number> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const problemId = useId();
+  const opponentName = useOpponentName();
 
   if (decision === null || decision.kind !== "assignCombatDamage") return null;
   const pending = combatAssignmentOf(decision);
   if (pending === null || pending.seat !== seat) {
-    const who = decision.seat === seat ? "You" : "the Opponent";
+    const who = decision.seat === seat ? "You" : `the ${opponentName}`;
     return (
       <p className={styles.muted} role="status">
         Waiting for {who} to assign combat damage.

@@ -406,6 +406,7 @@ function playerView(
   viewer: Seat,
   revealDeck = false,
   runeDeckNames?: Partial<Record<Seat, string>>,
+  opponentName: "Opponent" | "Bot" = "Opponent",
 ): PlayerView {
   const zones = ctx.state.players[seat];
   const view = (id: CardInstanceId) => cardView(ctx, id);
@@ -419,7 +420,7 @@ function playerView(
   return {
     seat,
     isViewer: seat === viewer,
-    title: seat === viewer ? "You" : "Opponent",
+    title: seat === viewer ? "You" : opponentName,
     points: zones.points,
     legend,
     champion: zones.championZone.map(view),
@@ -530,7 +531,8 @@ export function buildTableView(
     };
   });
   const { turn } = state;
-  const turnWhose = turn.turnPlayer === viewer ? "Your turn" : "Opponent's turn";
+  const turnWhose =
+    turn.turnPlayer === viewer ? "Your turn" : `${options.opponentName ?? "Opponent"}'s turn`;
   return {
     viewer,
     turnNumber: turn.number,
@@ -539,15 +541,16 @@ export function buildTableView(
     turnText:
       turn.number === 0
         ? PHASE_NAMES[turn.phase]
-        : `Turn ${turn.number} · ${turnWhose} · ${PHASE_NAMES[turn.phase]}`,
+        : `Turn ${turn.turnsStarted?.[turn.turnPlayer] ?? turn.number} · ${turnWhose} · ${PHASE_NAMES[turn.phase]}`,
     victoryScore: victoryScoreOf(state, defs, providers),
-    you: playerView(ctx, viewer, viewer, false, options.runeDeckNames),
+    you: playerView(ctx, viewer, viewer, false, options.runeDeckNames, options.opponentName),
     opponent: playerView(
       ctx,
       opponentOf(viewer),
       viewer,
       options.revealOpponentDeck === true,
       options.runeDeckNames,
+      options.opponentName,
     ),
     battlefields,
   };
