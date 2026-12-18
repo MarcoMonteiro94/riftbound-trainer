@@ -186,7 +186,7 @@ const SAMPLES: { [K in GameEvent["kind"]]: Extract<GameEvent, { kind: K }> } = {
   showdownStaged: { kind: "showdownStaged", battlefield: id("c906") },
   showdownStarted: { kind: "showdownStarted", battlefield: id("c906"), focus: "p1" },
   focusPassed: { kind: "focusPassed", battlefield: id("c906"), from: "p1", to: "p2" },
-  showdownEnded: { kind: "showdownEnded", battlefield: id("c906") },
+  showdownEnded: { kind: "showdownEnded", battlefield: id("c906"), passedBy: "p2" },
   combatStaged: { kind: "combatStaged", battlefield: id("c906") },
   combatStarted: {
     kind: "combatStarted",
@@ -402,7 +402,7 @@ const ENGLISH: { [K in GameEvent["kind"]]: string } = {
   showdownStaged: "Showdown staged at a Battlefield",
   showdownStarted: "Showdown at a Battlefield: you have Focus",
   focusPassed: "You passed Focus to Opponent",
-  showdownEnded: "Showdown at a Battlefield ended",
+  showdownEnded: "Opponent passed Focus: Showdown at a Battlefield ended",
   combatStaged: "Combat staged at a Battlefield",
   combatStarted: "You attacked Opponent at a Battlefield",
   combatDamageAssigned: "You assigned damage: 2 to a unit and 1 to a unit",
@@ -764,5 +764,28 @@ describe("formatEvents on the 10-turn smoke game", () => {
         expect(group.entries.some((entry) => entry.kind === "turnStarted")).toBe(false);
       }
     }
+  });
+});
+
+describe("showdownEnded names who passed Focus last (#733)", () => {
+  const ended = (passedBy?: Seat): GameEvent =>
+    passedBy === undefined
+      ? { kind: "showdownEnded", battlefield: id("c906") }
+      : { kind: "showdownEnded", battlefield: id("c906"), passedBy };
+  const line = (event: GameEvent, viewer: Seat) =>
+    formatEvents([event], {
+      view: projectState(createGame(duelConfig(3), DEFS), viewer),
+      defs: DEFS,
+      viewer,
+    })[0]!.text;
+
+  it("shows the opponent's closing pass before the end of the Showdown", () => {
+    expect(line(ended("p2"), "p1")).toBe("Opponent passed Focus: Showdown at a Battlefield ended");
+  });
+  it("shows the viewer's own closing pass", () => {
+    expect(line(ended("p1"), "p1")).toBe("You passed Focus: Showdown at a Battlefield ended");
+  });
+  it("keeps the plain line when no one is named", () => {
+    expect(line(ended(), "p1")).toBe("Showdown at a Battlefield ended");
   });
 });

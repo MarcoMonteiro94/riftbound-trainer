@@ -1540,7 +1540,12 @@ export type GameEvent =
       readonly to: Seat;
     }
   /** 347.2.a, 348: the Showdown at `battlefield` ended. */
-  | { readonly kind: "showdownEnded"; readonly battlefield: CardInstanceId }
+  | {
+      readonly kind: "showdownEnded";
+      readonly battlefield: CardInstanceId;
+      /** Quem passou Focus por último e fechou o Showdown (esse pass não emite `focusPassed`). */
+      readonly passedBy?: Seat;
+    }
   /** 323.8: a Combat was Staged at `battlefield`. */
   | { readonly kind: "combatStaged"; readonly battlefield: CardInstanceId }
   /** 323.12–323.13, 462, 466.2: a Combat started at `battlefield`. */
