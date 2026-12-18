@@ -34,7 +34,7 @@ async function solveDecision(page: Page, yes: boolean): Promise<boolean> {
       await decision.getByRole("button", { name: yes ? "Yes" : "No", exact: true }).click();
       return true;
     }
-    const confirm = decision.getByRole("button", { name: /^Confirm$/ });
+    const confirm = decision.getByRole("button", { name: /^Confirm(\s|$)/ });
     if (
       (await confirm.isVisible().catch(() => false)) &&
       (await confirm.isEnabled().catch(() => false))
