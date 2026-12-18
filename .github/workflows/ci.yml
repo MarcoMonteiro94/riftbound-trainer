@@ -28,6 +28,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
+      # Real-play E2Es (#778) must play through the driver, never with injected state.
+      - run: pnpm check:real-play
 
   typecheck:
     runs-on: ubuntu-latest
@@ -139,3 +141,78 @@ jobs:
           name: playwright-traces
           path: test-results/
           retention-days: 7
+
+  e2e-real-play:
+    name: e2e (real play, 1440 + 390)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_E2E: "1"
+      E2E_REAL_PLAY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
+      # Trace, video and screenshots are recorded for every scenario, pass or fail.
+      - run: pnpm test:e2e:real
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-play-report
+          path: playwright-report/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-play-traces
+          path: test-results/
+          retention-days: 14
+
+  # Red-first: the real-play specs a PR adds or changes must FAIL on main's code (src/ without the
+  # fix). A PR that only adds a regression test for behavior main already has writes
+  # "Red-first: n/a" in its "Prova" section and this job is skipped.
+  red-first:
+    name: red-first (new real-play specs fail on main)
+    if: "${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, 'Red-first: n/a') }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_E2E: "1"
+      E2E_REAL_PLAY: "1"
+      E2E_RED_FIRST: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - id: specs
+        run: |
+          git fetch origin main
+          SPECS=$(git diff --name-only --diff-filter=AM origin/main...HEAD -- 'tests/e2e/real-play/*.spec.ts' | tr '\n' ' ')
+          echo "list=$SPECS" >> "$GITHUB_OUTPUT"
+          echo "specs: ${SPECS:-none}"
+      - if: steps.specs.outputs.list != ''
+        run: |
+          # main's app code, this PR's tests and driver.
+          git checkout origin/main -- src supabase
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm build
+      - if: steps.specs.outputs.list != ''
+        run: |
+          if pnpm exec playwright test ${{ steps.specs.outputs.list }}; then
+            echo "::error::These specs PASS on main without the fix, so they prove nothing. Make them fail first, or write 'Red-first: n/a (reason)' in the PR."
+            exit 1
+          fi
+          echo "red as required: the specs fail on main"
