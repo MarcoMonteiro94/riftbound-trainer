@@ -236,13 +236,27 @@ export async function answer(page: Page, yes: boolean): Promise<void> {
   await page.getByRole("button", { name: yes ? "Yes" : "No", exact: true }).click();
 }
 
+/**
+ * Clica Pass/Resolve só se o botão ainda não é "End Turn", na mesma tarefa do navegador: ler o
+ * texto e clicar em duas idas ao navegador deixava o botão virar "End Turn" no meio (sob carga) e o
+ * clique encerrava o turno do próprio jogador.
+ */
+async function answerChainWindow(page: Page): Promise<void> {
+  await chainAction(page)
+    .evaluate((el) => {
+      const button = el as HTMLButtonElement;
+      if (!button.disabled && button.textContent !== "End Turn") button.click();
+    })
+    .catch(() => {});
+}
+
 /** Passa a prioridade enquanto houver chain (a do jogador e a resposta do bot). */
 export async function passChain(page: Page): Promise<void> {
   const button = chainAction(page);
   for (let i = 0; i < 6; i++) {
     const text = (await button.textContent().catch(() => "")) ?? "";
     if (!(await button.isEnabled().catch(() => false)) || text === "End Turn") return;
-    await button.click({ timeout: 2_000 }).catch(() => {});
+    await answerChainWindow(page);
     await page.waitForTimeout(150);
   }
 }
@@ -263,7 +277,7 @@ export async function endTurn(page: Page): Promise<void> {
     // Só responde a uma janela do bot (Pass/Resolve); "End Turn" nunca é clicado fora da vez.
     const text = (await button.textContent().catch(() => "")) ?? "";
     if (!mine && text !== "End Turn" && (await button.isEnabled().catch(() => false))) {
-      await button.click({ timeout: 2_000 }).catch(() => {});
+      await answerChainWindow(page);
     } else await page.waitForTimeout(60);
   }
   throw new Error("The bot never handed the turn back.");
