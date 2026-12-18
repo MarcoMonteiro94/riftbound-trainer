@@ -129,7 +129,8 @@ export async function handLabels(page: Page): Promise<string[]> {
 export function handCard(page: Page, name: string): Locator {
   return page
     .getByRole("list", { name: "Cards in your hand" })
-    .getByRole("button", { name: new RegExp(`^Select ${escapeRe(name)},`) });
+    .getByRole("button", { name: new RegExp(`^Select ${escapeRe(name)},`) })
+    .first();
 }
 
 export function escapeRe(text: string): string {

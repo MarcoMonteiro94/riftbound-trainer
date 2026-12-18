@@ -69,9 +69,5 @@
       "count": 6
     }
   ],
-  "battlefields": [
-    "Abandoned Hall",
-    "Altar to Unity",
-    "Aspirant's Climb"
-  ]
+  "battlefields": ["Abandoned Hall", "Altar to Unity", "Aspirant's Climb"]
 }

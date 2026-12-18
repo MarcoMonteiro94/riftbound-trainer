@@ -73,9 +73,5 @@
       "count": 6
     }
   ],
-  "battlefields": [
-    "Void Gate",
-    "Windswept Hillock",
-    "Grove of the God-Willow"
-  ]
+  "battlefields": ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"]
 }
