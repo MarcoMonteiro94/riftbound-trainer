@@ -27,7 +27,6 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [unavailable, setUnavailable] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const preview = useMemo(() => previewDeckImport(text, catalog), [text, catalog]);
@@ -47,21 +46,20 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
           ? null
           : "It saves as a draft; fix it in the editor.";
 
+  // Sem banco (#759): o mesmo clique em "Save deck" já grava o rascunho local.
   function saveLocal() {
-    if (saveBlocked) return;
     const record = writeLocalDeck({ name: name.trim(), list, isLegal: legal });
     router.push(`/decks/local/${record.id}?saved=1`);
   }
 
   function onSave() {
     setError(null);
-    setUnavailable(null);
     startTransition(async () => {
       try {
         const result = await createDeckAction({ name, list });
         if (!result.ok) {
           if (result.code === "unavailable") {
-            setUnavailable(result.error);
+            saveLocal();
             return;
           }
           setError([result.error, ...(result.fieldErrors ?? [])].join(" "));
@@ -309,21 +307,6 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
               {pending ? "Saving…" : "Save deck"}
             </button>
             {saveHint && <p className={styles.muted}>{saveHint}</p>}
-            {unavailable ? (
-              <div className={styles.unavailable} data-testid="import-unavailable">
-                <p role="alert" className={styles.error}>
-                  {unavailable}
-                </p>
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  aria-disabled={saveBlocked}
-                  onClick={() => saveLocal()}
-                >
-                  Save draft locally
-                </button>
-              </div>
-            ) : null}
             <p
               role={error ? "alert" : "status"}
               className={`${error ? styles.error : styles.muted} ${styles.feedback}`}

@@ -3,6 +3,7 @@
 import type { PlayerView } from "@/lib/sim/client";
 import { useSeatPlate } from "./player-names";
 import styles from "./player-plate.module.css";
+import { useOpponentName } from "./opponent-name";
 
 /**
  * The plate of one seat: the player's or bot's name and, when the match has
@@ -19,6 +20,7 @@ export function PlayerPlate({
   readonly className?: string;
 }) {
   const plate = useSeatPlate(player.seat);
+  const opponentName = useOpponentName();
   const name = plate?.name ?? player.title;
   const side = player.isViewer ? "you" : "opponent";
   return (
@@ -27,7 +29,7 @@ export function PlayerPlate({
       data-testid={`player-plate-${side}`}
       data-active={active}
       role="group"
-      aria-label={`${player.isViewer ? "You" : "Opponent"}: ${name}${active ? ", taking the turn" : ""}`}
+      aria-label={`${player.isViewer ? "You" : opponentName}: ${name}${active ? ", taking the turn" : ""}`}
     >
       <span className={styles.name} title={name}>
         {name}

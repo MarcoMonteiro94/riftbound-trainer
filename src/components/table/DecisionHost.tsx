@@ -72,6 +72,7 @@ import { CombatDamagePanel } from "./CombatDamagePanel";
 import { usePick } from "./pick-interaction";
 import { decisionFromChain, offBoardOptions } from "./decision-layout";
 import styles from "./decision.module.css";
+import { useOpponentName } from "./opponent-name";
 
 export interface DecisionPanelProps {
   /** The seat that decides: the one the screen plays. */
@@ -98,13 +99,14 @@ const WAITING_FOR: Readonly<Record<string, string>> = {
 
 export function DecisionHost({ seat, defs, panels = decisionPanels }: DecisionHostProps) {
   const decision = usePendingDecision(seat);
+  const opponentName = useOpponentName();
   if (decision === null) {
     return <p className={styles.muted}>No decision pending.</p>;
   }
   if (decision.seat !== seat) {
     return (
       <p className={styles.muted} role="status" data-testid="decision-waiting">
-        Waiting for the Opponent to {WAITING_FOR[decision.kind] ?? "decide"}.
+        Waiting for the {opponentName} to {WAITING_FOR[decision.kind] ?? "decide"}.
       </p>
     );
   }

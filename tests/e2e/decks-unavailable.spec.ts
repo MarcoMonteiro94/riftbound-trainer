@@ -38,12 +38,8 @@ test("/decks/new saves a local draft that reopens after reload", async ({ page }
   await page.getByLabel("Deck name").fill("Offline draft");
   await page.getByTestId("legend-select").selectOption(annie.legend);
   await page.getByTestId("champion-select").selectOption(annie.champion);
+  // One click is enough without a database (#759): it saves the local draft right away.
   await page.getByRole("button", { name: "Save deck" }).click();
-  await expect(page.getByTestId("save-status")).toContainText(unavailableCopy);
-  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
-  await noGenericRetry(page);
-
-  await page.getByRole("button", { name: "Save draft locally" }).click();
   await expect(page).toHaveURL(/\/decks\/local\/local-/);
   await expect(page.getByTestId("save-status")).toHaveText("Saved as a local draft.");
   const localPath = new URL(page.url()).pathname;
@@ -66,10 +62,6 @@ test("/decks/import can save a legal local draft and play it in practice", async
   await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
   await page.getByLabel("Deck name").fill("Local Annie");
   await page.getByRole("button", { name: "Save deck" }).click();
-  await expect(page.getByTestId("import-unavailable")).toContainText(unavailableCopy);
-  await noGenericRetry(page);
-
-  await page.getByRole("button", { name: "Save draft locally" }).click();
   await expect(page).toHaveURL(/\/decks\/local\/local-/);
   await expect(page.getByTestId("save-status")).toHaveText("Saved as a legal local draft.");
   const localId = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -94,7 +86,6 @@ test("pasted list → local draft → equipped on /play → bot match on Hard", 
   await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
   await page.getByLabel("Deck name").fill("Local Annie");
   await page.getByRole("button", { name: "Save deck" }).click();
-  await page.getByRole("button", { name: "Save draft locally" }).click();
   await expect(page).toHaveURL(/\/decks\/local\/local-/);
   const localId = new URL(page.url()).pathname.split("/").at(-1)!;
 

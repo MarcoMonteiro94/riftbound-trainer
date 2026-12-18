@@ -179,7 +179,7 @@ describe("full-board preview", () => {
       "Petty Officer, unit, cost 5, 5 Might, ready, stunned, Assault 1",
     );
     expect(byName(view.opponent.base, "Dune Drake").might).toEqual({ printed: 5, effective: 3 });
-    expect(view.turnText).toBe("Turn 6 · Your turn · Main Phase");
+    expect(view.turnText).toBe("Turn 3 · Your turn · Main Phase");
   });
 });
 

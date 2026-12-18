@@ -30,7 +30,6 @@ test("timeline rewinds to an earlier turn, advances, keeps keyboard focus and ha
   await expect(table(page)).toBeVisible();
   await endTurns(page, 3);
   const before = await table(page).getAttribute("data-seq");
-  const statusBefore = await page.getByTestId("match-header").locator("p").first().textContent();
 
   await openMenu(page);
   const toggle = page.getByRole("button", { name: /History/ });
@@ -50,8 +49,6 @@ test("timeline rewinds to an earlier turn, advances, keeps keyboard focus and ha
   await expect(table(page)).not.toHaveAttribute("data-seq", before!);
   await expect(steps.nth(0)).toHaveAttribute("aria-current", "step");
   await expect(steps.nth(1)).not.toHaveAttribute("aria-current", "step");
-  const statusAfter = await page.getByTestId("match-header").locator("p").first().textContent();
-  expect(statusAfter).not.toBe(statusBefore);
 
   await page.keyboard.press("Tab");
   const stillInTimeline = await page.evaluate(

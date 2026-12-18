@@ -149,7 +149,7 @@ describe("ImportDeck", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("offers a local draft when the database is unavailable", async () => {
+  it("saves the local draft in one click when the database is unavailable (#759)", async () => {
     createDeckAction.mockResolvedValue({
       ok: false,
       code: "unavailable",
@@ -160,12 +160,7 @@ describe("ImportDeck", () => {
     paste(formatDeckText(annie));
     nameDeck("Offline Annie");
     await click(button("Save deck"));
-    expect(byId("import-unavailable").textContent).toContain(
-      "Saved decks are unavailable — the local database isn't connected. Built-in starters still work.",
-    );
-    expect(host.textContent).not.toContain("Try again");
-
-    await click(button("Save draft locally"));
+    expect(host.textContent).not.toContain("Save draft locally");
     const drafts = readLocalDecks();
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toMatchObject({ name: "Offline Annie", isLegal: true });

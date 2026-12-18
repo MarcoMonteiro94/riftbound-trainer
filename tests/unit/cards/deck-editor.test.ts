@@ -243,3 +243,27 @@ describe("workspace filters and breakdown", () => {
     expect(averageEnergyCost(list, catalog)).toBeCloseTo(8 / 3, 5);
   });
 });
+
+describe("Main Deck count and validation agree (#759)", () => {
+  it("both count the Chosen Champion only when one is picked", () => {
+    const sizeIssue = (list: DeckList) =>
+      validateDeck(list, catalog).find((issue) => issue.code === "main-deck-size");
+    for (const starter of STARTER_DECKS) {
+      const list: DeckList = {
+        legend: starter.legend,
+        champion: starter.champion,
+        mainDeck: starter.mainDeck,
+        runes: starter.runes,
+        battlefields: starter.battlefields,
+      };
+      const counts = deckCounts(list);
+      expect(sizeIssue(list) === undefined, starter.legend).toBe(counts.main >= 40);
+      // Without the Champion the same cards fall one short on both sides.
+      const noChampion = { ...list, champion: "" };
+      expect(deckCounts(noChampion).main, starter.legend).toBe(counts.main - 1);
+      expect(sizeIssue(noChampion) === undefined, starter.legend).toBe(
+        deckCounts(noChampion).main >= 40,
+      );
+    }
+  });
+});

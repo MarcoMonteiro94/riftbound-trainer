@@ -95,7 +95,7 @@ describe("MatchTable", () => {
   it("names the turn once the game started, from the seat that acts", () => {
     renderTable({ kind: "scenario", id: "opponent-turn" }, "Scenario opponent-turn");
     const header = container.querySelector("header")?.textContent ?? "";
-    expect(header).toContain("Turn 2");
+    expect(header).toContain("Turn 1");
     // Hot-seat: the screen switched to p2, whose turn it is.
     expect(header).toContain("Your turn");
     expect(header).toContain("Player 2");

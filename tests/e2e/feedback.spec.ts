@@ -51,7 +51,7 @@ test("End Turn shows the turn notice and updates the polite live region", async 
   await expect(notice(page)).toHaveAttribute("data-kind", "turn");
   await expect(notice(page)).toHaveText(/^(Your turn|Opponent's turn)$/);
   await expect(region(page)).toHaveText((await notice(page).textContent())!);
-  await expect(status).toContainText("Turn 2");
+  await expect(status).toContainText("Turn 1");
   await expect(header).toContainText("First to 8");
 
   // The transient notice stays out of the way of the hand and the battlefield.

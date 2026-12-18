@@ -163,7 +163,7 @@ test("mobile: play, move and finish the turn with no scroll and 44px targets", a
   }
   await expect(chainAction(page)).toHaveText("End Turn");
   await chainAction(page).click();
-  await expect(page.getByTestId("match-header")).toContainText("Turn 6");
+  await expect(page.getByTestId("match-header")).toContainText("Turn 3");
 
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
   expect(await overflow(page)).toBeLessThanOrEqual(0);

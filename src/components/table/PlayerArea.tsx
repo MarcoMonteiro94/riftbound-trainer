@@ -1,3 +1,5 @@
+"use client";
+
 import type { CSSProperties } from "react";
 import type { PlayerView } from "@/lib/sim/client";
 import { ViewCardButton } from "@/components/cards";
@@ -9,6 +11,7 @@ import { Zone } from "./Zone";
 import { AbilityCard } from "./ability-interaction";
 import { PickCard } from "./pick-interaction";
 import styles from "./table.module.css";
+import { useOpponentName } from "./opponent-name";
 
 /** Main Deck, Trash and (when it holds cards) Banishment: card piles with a count chip. */
 function Piles({ player }: { readonly player: PlayerView }) {
@@ -77,10 +80,11 @@ function Piles({ player }: { readonly player: PlayerView }) {
 
 /** One player's side: Base, Legend, Champion Zone, runes, piles and hand. */
 export function PlayerArea({ player }: { readonly player: PlayerView }) {
-  const whose = player.isViewer ? "Your" : "Opponent's";
+  const opponentName = useOpponentName();
+  const whose = player.isViewer ? "Your" : `${opponentName}'s`;
   const hand = (
     <Zone
-      label={player.isViewer ? "Your hand" : "Opponent's hand"}
+      label={player.isViewer ? "Your hand" : `${opponentName}'s hand`}
       area={player.isViewer ? "hand" : "opponent-hand"}
       count={player.hand.length}
       empty={player.hand.length === 0}
@@ -116,7 +120,7 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
         <div className={styles.baseColumn}>
           <Zone
             location={player.isViewer ? { kind: "base", seat: player.seat } : undefined}
-            label={player.isViewer ? "Your Base" : "Opponent's Base"}
+            label={player.isViewer ? "Your Base" : `${opponentName}'s Base`}
             count={player.base.length}
             empty={player.base.length === 0}
             className={styles.baseBand}

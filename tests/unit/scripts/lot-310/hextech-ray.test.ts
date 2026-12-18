@@ -47,6 +47,16 @@ describe("Hextech Ray: [Action]. Deal 3 to a unit at a battlefield.", () => {
     expect(optionsOf(game)).not.toContain(mineInBase);
   });
 
+  it("deals no damage while it sits on the chain, only when it resolves (#759)", () => {
+    const game = makeGame({ p1: { hand: [ray.id] }, p2: { base: [sergeant.id] } }, defs);
+    const target = baseOf(game, "p2")[0]!;
+    toBattlefield(game, target);
+    game.play(ray.id);
+    expect(game.state.cards[target]).toMatchObject({ damage: 0 });
+    game.passBoth();
+    expect(game.state.cards[target]).toMatchObject({ damage: 3 });
+  });
+
   it("deals 3 to a unit at a battlefield: survives at 4 Might, dies at 2", () => {
     const survive = makeGame({ p1: { hand: [ray.id] }, p2: { base: [sergeant.id] } }, defs);
     const target = baseOf(survive, "p2")[0]!;

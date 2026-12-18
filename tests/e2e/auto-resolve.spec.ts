@@ -38,7 +38,7 @@ test.describe("auto-resolve own triggers (#641)", () => {
     await expect(toggle(page)).toBeChecked();
     await waitForMyTurn(page);
     await action(page).click();
-    await expect(header(page).getByText(/Opponent's turn/)).toBeVisible();
+    await expect(header(page).getByText(/Bot's turn/)).toBeVisible();
     await waitForMyTurn(page);
   });
 

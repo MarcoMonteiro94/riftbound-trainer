@@ -85,7 +85,6 @@ type SaveState =
   | { kind: "idle" }
   | { kind: "saving" }
   | { kind: "saved"; local?: boolean }
-  | { kind: "unavailable"; message: string }
   | { kind: "error"; message: string };
 
 const snapshot = (name: string, list: DeckList) => JSON.stringify([name.trim(), list]);
@@ -566,8 +565,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
           : await createDeckAction(input);
         if (!result.ok) {
           if (result.code === "unavailable") {
-            setSave({ kind: "unavailable", message: result.error });
-            setPane("deck");
+            // Sem banco (#759): o mesmo clique já grava o rascunho local.
+            saveLocal(options.play ?? false);
             return;
           }
           setSave({
@@ -794,49 +793,31 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
           >
             {notice?.message}
           </p>
-          {save.kind === "unavailable" ? (
-            <>
-              <p role="alert" className={styles.error} data-testid="save-status">
-                {save.message}
-              </p>
-              <button
-                type="button"
-                className={styles.secondary}
-                aria-disabled={saveBlocked}
-                onClick={() => {
-                  if (!saveBlocked) saveLocal();
-                }}
-              >
-                Save draft locally
-              </button>
-            </>
-          ) : (
-            <p
-              role="status"
-              className={
-                save.kind === "error"
-                  ? styles.error
-                  : save.kind === "saved" && !dirty
-                    ? styles.saveConfirmed
-                    : styles.saveStatus
-              }
-              data-testid="save-status"
-            >
-              {save.kind === "saved" && !dirty
-                ? isLocalDeckId(id ?? "")
-                  ? legal
-                    ? "Saved as a legal local draft."
-                    : "Saved as a local draft."
-                  : legal
-                    ? "Saved as a legal deck."
-                    : "Saved as a draft."
-                : save.kind === "error"
-                  ? save.message
-                  : dirty
-                    ? "Unsaved changes."
-                    : ""}
-            </p>
-          )}
+          <p
+            role="status"
+            className={
+              save.kind === "error"
+                ? styles.error
+                : save.kind === "saved" && !dirty
+                  ? styles.saveConfirmed
+                  : styles.saveStatus
+            }
+            data-testid="save-status"
+          >
+            {save.kind === "saved" && !dirty
+              ? isLocalDeckId(id ?? "")
+                ? legal
+                  ? "Saved as a legal local draft."
+                  : "Saved as a local draft."
+                : legal
+                  ? "Saved as a legal deck."
+                  : "Saved as a draft."
+              : save.kind === "error"
+                ? save.message
+                : dirty
+                  ? "Unsaved changes."
+                  : ""}
+          </p>
           {saveHint && <p className={styles.hint}>{saveHint}</p>}
           {playMissing && !(legal && id && !dirty && !pending) && (
             <p id="play-missing" className={styles.hint} data-testid="play-missing">

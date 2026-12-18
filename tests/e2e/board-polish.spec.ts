@@ -77,7 +77,7 @@ test("the match header carries turn, score, win condition, seed, seat and contro
 }) => {
   await page.goto("/practice?scenario=incinerate");
   const header = page.getByTestId("match-header");
-  await expect(header).toContainText("Turn 5");
+  await expect(header).toContainText("Turn 3");
   await expect(header).toContainText("First to 8");
   await expect(header.getByLabel("You: 2 of 8 points")).toBeVisible();
   await expect(header.getByLabel("Opponent: 1 of 8 points")).toBeVisible();
