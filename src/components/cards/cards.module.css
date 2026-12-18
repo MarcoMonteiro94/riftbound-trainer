@@ -41,6 +41,18 @@
   background-color: var(--color-fill-1);
 }
 
+/* #763: a landscape frame holding a portrait file (the print is turned 90° inside it):
+   the image is laid out as the turned frame (H wide, W tall) and turned a quarter
+   clockwise around the center, so the print reads upright. The frame is 7:5. */
+.frame[data-turned="true"] .art {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% * 5 / 7);
+  height: 140%;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
 .art {
   display: block;
   width: 100%;

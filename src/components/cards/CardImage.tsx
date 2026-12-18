@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type HTMLAttributes, type ReactNode } from "react";
+import { useCallback, useState, type HTMLAttributes, type ReactNode } from "react";
 import styles from "./cards.module.css";
 
 /** Printed proportions: cards are 5:7 portrait; Battlefields are 7:5 landscape. */
@@ -60,6 +60,16 @@ export function CardImage({
 }: CardImageProps) {
   // The URL that failed, so a new `src` gets a fresh try.
   const [failed, setFailed] = useState<string | null>(null);
+  // #763: some Battlefield prints ship as a portrait file with the card turned 90°.
+  // The src whose file came out portrait in a landscape frame: it is drawn turned upright.
+  const [turnedSrc, setTurnedSrc] = useState<string | null>(null);
+  const check = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (landscape && src && img && img.naturalWidth > 0 && img.naturalHeight > img.naturalWidth)
+        setTurnedSrc(src);
+    },
+    [landscape, src],
+  );
   if (!src || failed === src) return <>{fallback}</>;
   const dimensions = landscape ? LANDSCAPE : PORTRAIT;
   return (
@@ -67,6 +77,7 @@ export function CardImage({
       {...frameProps}
       className={`${styles.frame} ${frameClassName ?? ""}`}
       data-testid="card-art-frame"
+      data-turned={turnedSrc === src ? "true" : undefined}
     >
       <Image
         src={src}
@@ -80,6 +91,8 @@ export function CardImage({
         preload={priority}
         className={styles.art}
         data-testid="card-art"
+        ref={check}
+        onLoad={(e) => check(e.currentTarget)}
         onError={() => setFailed(src)}
       />
     </span>
