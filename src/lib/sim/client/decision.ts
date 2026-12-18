@@ -301,10 +301,17 @@ export function chooseOptionQuestion(decision: PendingDecision): string {
 /** `chooseTopOrBottom`: the card goes on the top or the bottom of its owner's Main Deck. */
 export const topOrBottomQuestion = "Put the card on the top or bottom of the Main Deck.";
 
+/** How the other seat is named against a choosePlayer decision ("Opponent" hot-seat, "Bot" vs the bot). */
+export type PlayerChoiceOpponent = "Opponent" | "Bot";
+
 /** A seat in a `choosePlayer` decision, from the deciding player's point of view. */
-export function playerChoiceLabel(option: string, viewer: Seat): string {
+export function playerChoiceLabel(
+  option: string,
+  viewer: Seat,
+  opponent: PlayerChoiceOpponent = "Opponent",
+): string {
   if (option === viewer) return "You";
-  if (option === "p1" || option === "p2") return "Opponent";
+  if (option === "p1" || option === "p2") return opponent;
   return option;
 }
 

@@ -141,6 +141,13 @@ describe("decision helpers", () => {
     expect(playerChoiceLabel("p1", "p2")).toBe("Opponent");
   });
 
+  it("choosePlayer names the other seat Bot against the bot", () => {
+    expect(playerChoiceLabel("p1", "p1", "Bot")).toBe("You");
+    expect(playerChoiceLabel("p2", "p1", "Bot")).toBe("Bot");
+    expect(playerChoiceLabel("p1", "p2", "Bot")).toBe("Bot");
+    expect(playerChoiceLabel("p2", "p2", "Bot")).toBe("You");
+  });
+
   it("chooseNumber rejects a number outside the range or not a whole number", () => {
     const range = { min: 0, max: 2 };
     expect(numberProblem(0, range)).toBeNull();

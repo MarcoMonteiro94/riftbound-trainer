@@ -955,9 +955,10 @@ export function ChooseOptionPanel({ seat, decision, defs }: DecisionPanelProps) 
   );
 }
 
-/** `choosePlayer`: the seats relative to the deciding player ("You" / "Opponent"). */
+/** `choosePlayer`: the seats relative to the deciding player ("You" / "Opponent" or "Bot"). */
 export function ChoosePlayerPanel({ seat, decision, defs }: DecisionPanelProps) {
   const { accepts, send, error } = useDecide(seat, decision);
+  const opponentName = useOpponentName();
   const options = decision.options.filter((option): option is string => typeof option === "string");
   return (
     <div className={styles.panel} role="group" aria-label="Choose a player">
@@ -972,7 +973,7 @@ export function ChoosePlayerPanel({ seat, decision, defs }: DecisionPanelProps) 
               disabled={!accepts(option)}
               onClick={() => send(option)}
             >
-              {playerChoiceLabel(option, seat)}
+              {playerChoiceLabel(option, seat, opponentName)}
             </button>
           </li>
         ))}
