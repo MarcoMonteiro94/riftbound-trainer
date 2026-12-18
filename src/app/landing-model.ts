@@ -4,6 +4,7 @@
  * deterministic "Card of the day" rotation.
  */
 
+import { playPracticeHref } from "@/app/play/equipped-deck";
 import { DOMAINS, type Domain } from "@/lib/sim/engine";
 import {
   findCatalogCard,
@@ -103,6 +104,11 @@ export function starterShowcases(): StarterShowcase[] {
       covers: requireCards(covers),
     };
   });
+}
+
+/** Each starter card starts a bot match with that starter as Player 1 (#817). */
+export function starterPracticeHref(starterId: string): string {
+  return playPracticeHref({ opponent: "bot", equippedId: starterId });
 }
 
 export function archiveFeatured(): CatalogCard[] {

@@ -23,6 +23,7 @@ import {
   landingStats,
   libraryPreview,
   spotlightForToday,
+  starterPracticeHref,
   starterShowcases,
 } from "./landing-model";
 
@@ -187,7 +188,7 @@ export default function HomePage() {
               {starters.map((starter) => (
                 <li key={starter.id}>
                   <Link
-                    href="/play"
+                    href={starterPracticeHref(starter.id)}
                     className={styles.starter}
                     data-testid="landing-starter"
                     data-starter={starter.id}
