@@ -69,6 +69,8 @@ export interface StartOptions {
   readonly first?: "p1" | "p2";
   /** Nível do bot; `facil` (padrão) joga rápido e atrapalha pouco. */
   readonly level?: "facil" | "normal" | "dificil" | "mestre";
+  /** Liga "Skip animation": a vez do bot deixa de depender do relógio da página (cenários longos). */
+  readonly skipAnimation?: boolean;
 }
 
 const LOCAL_DECK_ID = "local-verify";
@@ -102,6 +104,11 @@ export async function startMatch(page: Page, options: StartOptions): Promise<voi
   await expect(start.or(turn)).toBeVisible();
   if (await start.isVisible()) await start.click();
   await expect(turn).toBeVisible();
+  // Sem pausa entre as ações do bot: a vez dele não depende mais do relógio da página.
+  if (options.skipAnimation) {
+    const skip = page.getByRole("checkbox", { name: "Skip animation" });
+    if ((await skip.count()) > 0 && !(await skip.isChecked())) await skip.check();
+  }
 }
 
 const table = (page: Page) => page.getByTestId("match-table");

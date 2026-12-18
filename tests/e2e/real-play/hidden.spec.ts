@@ -23,7 +23,7 @@ test("Block hidden at a conquered battlefield is played from Facedown next turn"
   proof,
 }) => {
   proof.seed = SEED;
-  await startMatch(page, { deck: "azir", seed: SEED });
+  await startMatch(page, { deck: "azir", seed: SEED, skipAnimation: true });
   const facedownZone = page.getByRole("region", { name: /^Facedown Zone at/ });
 
   await playFromHand(page, "Clockwork Keeper");
