@@ -326,3 +326,33 @@ test("landing text meets AA contrast in dark and light", async ({ page }) => {
   await page.waitForTimeout(300);
   await check();
 });
+
+test("landing starter cards open a match with that starter (#817)", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => window.localStorage.clear());
+  await page.goto("/");
+  const annie = page.locator('[data-testid="landing-starter"][data-starter="annie"]');
+  const garen = page.locator('[data-testid="landing-starter"][data-starter="garen"]');
+  const annieHref = await annie.getAttribute("href");
+  const garenHref = await garen.getAttribute("href");
+  expect(annieHref).not.toBe(garenHref);
+  expect(annieHref).not.toBe("/play");
+  expect(garenHref).not.toBe("/play");
+
+  for (const { id, other } of [
+    { id: "annie", other: "garen" },
+    { id: "garen", other: "annie" },
+  ] as const) {
+    await page.goto("/");
+    await page.evaluate(() => window.localStorage.clear());
+    await page.goto("/");
+    await page.locator(`[data-testid="landing-starter"][data-starter="${id}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`/practice\\?.*p1=${id}`));
+    await expect(page).toHaveURL(/seed=\d+/);
+    const url = new URL(page.url());
+    expect(url.searchParams.get("p1")).toBe(id);
+    expect(url.searchParams.get("p2")).toBe(other);
+    expect(url.searchParams.get("vs")).toBe("bot");
+    await expect(page.getByTestId("match-header")).toBeVisible();
+  }
+});

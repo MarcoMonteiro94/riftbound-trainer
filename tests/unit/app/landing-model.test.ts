@@ -8,6 +8,7 @@ import {
   SPOTLIGHT_ROTATION,
   spotlightCard,
   STARTER_COVERS,
+  starterPracticeHref,
   starterShowcases,
 } from "@/app/landing-model";
 import {
@@ -96,6 +97,21 @@ describe("landing model", () => {
       expect(row.card.name).toBe(row.name);
       expect(row.card.imageUrl).toBeTruthy();
     }
+  });
+
+  it("starts each landing starter card with that starter as Player 1 (#817)", () => {
+    const hrefs = STARTER_DECKS.map((deck) => starterPracticeHref(deck.id));
+    expect(new Set(hrefs).size).toBe(2);
+    for (const deck of STARTER_DECKS) {
+      const href = starterPracticeHref(deck.id);
+      const url = new URL(href, "http://x");
+      expect(url.pathname).toBe("/practice");
+      expect(url.searchParams.get("p1")).toBe(deck.id);
+      expect(url.searchParams.get("p2")).not.toBe(deck.id);
+      expect(url.searchParams.get("vs")).toBe("bot");
+    }
+    expect(new URL(starterPracticeHref("annie"), "http://x").searchParams.get("p2")).toBe("garen");
+    expect(new URL(starterPracticeHref("garen"), "http://x").searchParams.get("p2")).toBe("annie");
   });
 
   it("uses archive and library cards that all exist in the catalog", () => {
