@@ -46,7 +46,8 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The suite is at ~20 minutes on main; leave room for new specs and variance (#785).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -102,8 +103,8 @@ jobs:
   e2e:
     name: e2e (Playwright smoke)
     runs-on: ubuntu-latest
-    # The suite already took ~19.6 of 20 minutes on main; retries pushed it over.
-    timeout-minutes: 30
+    # The suite grew past 30 minutes on main (#785); leave room for retries and new specs.
+    timeout-minutes: 45
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"

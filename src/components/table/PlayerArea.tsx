@@ -94,7 +94,13 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
         cards={player.hand}
         size={player.isViewer ? "hand" : "board"}
         fan
-        label={player.isViewer ? "Cards in your hand" : "Cards in the opponent's hand"}
+        label={
+          player.isViewer
+            ? "Cards in your hand"
+            : opponentName === "Bot"
+              ? "Cards in Bot's hand"
+              : "Cards in the opponent's hand"
+        }
       />
       {player.isViewer ? null : (
         <b
