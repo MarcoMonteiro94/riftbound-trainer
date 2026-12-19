@@ -14,10 +14,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
-    name: format + lint
+  # Um job só para os checks rápidos: libera slots de runner e evita 4 installs (#882).
+  checks:
+    name: checks (format, lint, typecheck, build, test:db, online, property)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,98 +43,28 @@ jobs:
       - run: pnpm lint
       # Real-play E2Es (#778) must play through the driver, never with injected state.
       - run: pnpm check:real-play
-
-  typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-
-  test:
-    runs-on: ubuntu-latest
-    # The suite is at ~20 minutes on main; leave room for new specs and variance (#785).
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-
-  test-db:
-    name: test:db (Postgres)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       # O teste cria um banco novo, aplica as migrations do zero e o descarta.
+      # O DATABASE_URL fica só nestes steps para o build manter o mesmo comportamento de antes.
       - run: pnpm test:db
-
-  e2e-online:
-    name: e2e (online, two contexts + Postgres)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      NEXT_PUBLIC_E2E: "1"
-      E2E_ONLINE: "1"
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17
         env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
       - run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      # O build dos E2Es usa NEXT_PUBLIC_E2E=1 (páginas de dev e probe).
       - run: pnpm build
+        env:
+          NEXT_PUBLIC_E2E: "1"
+      - run: pnpm exec playwright install --with-deps chromium
       # Two browser contexts, fixed seed/decks, real hand plays and a WS frame scan
       # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
       # runs on 127.0.0.1:3001 with workers: 1 and no retries.
       - run: pnpm test:e2e:online
+        env:
+          NEXT_PUBLIC_E2E: "1"
+          E2E_ONLINE: "1"
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -131,10 +74,34 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
+      - run: pnpm test:e2e:property
+        env:
+          NEXT_PUBLIC_E2E: "1"
+          E2E_PROPERTY: "1"
+          # Fixed seed: the PR job is reproducible. The nightly workflow (property-nightly.yml) uses random seeds.
+          PROP_SEED: "7"
+          PROP_STEPS: "40"
+          PROP_SHRINK_BUDGET: "6"
+      # On failure: seed + minimal actions + screenshot + trace per case.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: property-failures
+          path: |
+            test-results/property/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
 
-  build:
+  test:
+    name: test (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Em 2 shards (~9 min cada em vez de 15–21 min no job único, #882).
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -143,13 +110,23 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
 
   e2e:
-    name: e2e (Playwright smoke)
+    name: e2e (Playwright smoke, ${{ matrix.name }})
     runs-on: ubuntu-latest
-    # The suite grew past 30 minutes on main (#785); leave room for retries and new specs.
-    timeout-minutes: 45
+    # Shards por projeto, cada um com seu runner de 4 vCPU (#882).
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: desktop + no-db
+            slug: desktop
+            projects: --project=desktop --project=no-db
+          - name: mobile
+            slug: mobile
+            projects: --project=mobile
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
@@ -179,56 +156,28 @@ jobs:
       - run: pnpm db:migrate
       # Playwright serves this production build on port 3100 (playwright.config.ts).
       - run: pnpm build
-      # Runs both Playwright projects: desktop (1440x900) and mobile (390x844, touch).
-      - run: pnpm test:e2e
+      # 3 workers deixa 1 vCPU para o Next server e evita flakes de hidratação (#882).
+      - run: pnpm exec playwright test ${{ matrix.projects }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.slug }}
           path: test-results/
           retention-days: 7
 
-  e2e-property:
-    name: e2e (property, short)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      NEXT_PUBLIC_E2E: "1"
-      E2E_PROPERTY: "1"
-      # Fixed seed: the PR job is reproducible. The nightly workflow (property-nightly.yml) uses random seeds.
-      PROP_SEED: "7"
-      PROP_STEPS: "40"
-      PROP_SHRINK_BUDGET: "6"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm build
-      - run: pnpm test:e2e:property
-      # On failure: seed + minimal actions + screenshot + trace per case.
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: property-failures
-          path: |
-            test-results/property/
-            playwright-report/
-          if-no-files-found: ignore
-          retention-days: 14
-
   e2e-real-play:
-    name: e2e (real play, 1440 + 390)
+    name: e2e (real play, ${{ matrix.project }})
     runs-on: ubuntu-latest
-    # The whole real-play suite runs in one browser worker; leave room for new specs.
-    timeout-minutes: 45
+    # Shards por viewport, retries 0 (determinístico) e mídia só em falha (#882).
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile]
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
+      E2E_WORKERS: "4"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -240,13 +189,13 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
-      # Trace, video and screenshots are recorded for every scenario, pass or fail, and are all
-      # inside the HTML report artifact.
-      - run: pnpm test:e2e:real
+      # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
+      # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
+      - run: pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: real-play-report
+          name: real-play-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 14
 

@@ -17,6 +17,7 @@ async function saveAs(page: Page, name: string) {
 
 /** The cards of the open editor by name → count (Main Deck includes the Chosen Champion row). */
 async function editorCards(page: Page): Promise<[string, number][]> {
+  await expect(page.getByTestId("deck-entry").first()).toBeVisible();
   const rows = await page
     .getByTestId("deck-entry")
     .evaluateAll((els) =>
@@ -33,7 +34,8 @@ async function editorCards(page: Page): Promise<[string, number][]> {
 
 test("pasting a starter list imports a legal deck with the same cards", async ({ page }) => {
   await page.goto("/decks");
-  await page.getByRole("link", { name: "Import list" }).click();
+  // With no saved decks yet the empty state repeats the same link (#882 parallel runs).
+  await page.getByRole("link", { name: "Import list" }).first().click();
   await expect(page).toHaveURL(/\/decks\/import$/);
   await expect(page.getByTestId("import-empty")).toBeVisible();
 

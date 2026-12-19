@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { waitForBoard } from "./helpers";
 
 // #509: each side has a player plate (name and, when there is one, the clock) at the
 // outer corner of the board instead of the vertical "YOU" / "OPPONENT" tags. The turn
@@ -10,6 +11,7 @@ async function open(page: Page, width: number, height: number, url: string) {
   await page.setViewportSize({ width, height });
   await page.goto(url);
   await expect(page.getByTestId("player-plate-you")).toBeVisible();
+  await waitForBoard(page);
 }
 
 function box(page: Page, testId: string) {
@@ -194,10 +196,13 @@ test("844x390: compact plates in the right column, overlapping nothing", async (
   // The decision sheet covers the bottom of the board, your plate included.
   await open(page, 844, 390, "/practice?scenario=screenshot-decision");
   await expect(page.getByRole("button", { name: "Yes" })).toBeVisible();
-  const covered = await page.getByTestId("player-plate-you").evaluate((plate) => {
-    const r = plate.getBoundingClientRect();
-    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return !plate.contains(top);
-  });
-  expect(covered).toBe(true);
+  await expect
+    .poll(() =>
+      page.getByTestId("player-plate-you").evaluate((plate) => {
+        const r = plate.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !plate.contains(top);
+      }),
+    )
+    .toBe(true);
 });

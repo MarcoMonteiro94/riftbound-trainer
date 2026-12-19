@@ -10,6 +10,14 @@ const MAX_HTML_BYTES = 250 * 1024;
 const MAX_GZIP_BYTES = 80 * 1024;
 const MAX_FLIGHT_BYTES = 150 * 1024;
 
+/**
+ * Mede no servidor sem banco (3101, subido pelo webServer do Playwright): a lista de decks salvos
+ * entra no payload RSC de /cards, e com specs paralelos o banco compartilhado acumula decks de
+ * outros testes (#882). Sem banco o payload é o mesmo em qualquer ordem e continua testando a rota real.
+ */
+const baseUrl = () =>
+  process.env.E2E_NO_DB_BASE_URL ?? process.env.E2E_BASE_URL ?? "http://localhost:3101";
+
 async function mockArt(page: Page) {
   await page.route("**/_next/image*", (route) =>
     route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
@@ -70,14 +78,15 @@ async function checkRoute(page: Page, testInfo: TestInfo, route: string) {
     if (message.text().includes("Largest Contentful Paint")) warnings.push(message.text());
   });
 
-  const response = await page.request.get(route);
+  const url = `${baseUrl()}${route}`;
+  const response = await page.request.get(url);
   expect(response.status()).toBe(200);
   const html = (await response.body()).toString("utf8");
   const htmlSize = Buffer.byteLength(html);
   const gzipSize = gzipSync(html).length;
   const flightSize = flightBytes(html);
 
-  await page.goto(route);
+  await page.goto(url);
   if (route === "/cards") await expect(page.getByTestId("card-tile").first()).toBeVisible();
   else await expect(page.getByRole("heading", { level: 1, name: "New deck" })).toBeVisible();
   const lcp = await measureLcp(page);

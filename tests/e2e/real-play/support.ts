@@ -3,8 +3,9 @@ import { observe } from "../../../scripts/play/driver";
 
 /**
  * Cenários de jogo real (#778): jogam pela UI de /practice a partir da mão, sem estado injetado.
- * Gravam vídeo, trace e screenshot sempre (não só em falha), anotam os valores lidos da tela e,
- * se falharem, anexam o que a mesa mostrava e a seed (o log da partida é o do `data-seq` + seed).
+ * Vídeo e trace só ficam em falha (#882): as provas anexam seus próprios screenshots por `Proof.shot`
+ * e `Proof.check`, então um run verde fica leve em vez de subir ~3.6 GB. Anotam os valores lidos da
+ * tela e, se falharem, anexam o que a mesa mostrava e a seed (o log é o do `data-seq` + seed).
  */
 export const test = base.extend<{ proof: Proof }>({
   proof: async ({ page }, provide, testInfo) => {
@@ -25,9 +26,9 @@ export const test = base.extend<{ proof: Proof }>({
 });
 
 export const realPlayUse = {
-  video: "on" as const,
-  trace: "on" as const,
-  screenshot: "on" as const,
+  video: "retain-on-failure" as const,
+  trace: "retain-on-failure" as const,
+  screenshot: "only-on-failure" as const,
   // 2x: o recorte do elemento verificado sai ampliado e legível (carta, Might, Facedown zone).
   deviceScaleFactor: 2,
 };

@@ -205,8 +205,15 @@ test("phone: the decision is a compact card over the battlefields with source co
 
 test("Repeat asks for a new mode after its optional cost is paid", async ({ page }) => {
   await page.goto("/practice?scenario=repeat-modes");
-  await decision(page).getByRole("button", { name: "Mode 1" }).click();
-  await decision(page).getByRole("button", { name: "Confirm", exact: true }).click();
+  const sheet = decision(page);
+  const mode1 = sheet.getByRole("button", { name: "Mode 1" });
+  const confirm = sheet.getByRole("button", { name: "Confirm", exact: true });
+  // A click before hydration is lost: retry Mode 1 until Confirm is offered (#882 parallel runs).
+  await expect(async () => {
+    if ((await mode1.count()) > 0) await mode1.click({ timeout: 1_000 }).catch(() => {});
+    await expect(confirm).toBeEnabled({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  await confirm.click();
   await expect(decision(page)).toContainText("Pay 1 Energy in total to use Repeat?");
   await decision(page).getByRole("button", { name: "Yes", exact: true }).click();
   await page.getByTestId("chain-action").click();

@@ -132,7 +132,10 @@ test("a long option list scrolls inside the rail at 1280x720", async ({ page }, 
     const first = list.querySelector("li")!;
     for (let i = 0; i < 6; i += 1) list.appendChild(first.cloneNode(true));
   });
-  const confirm = await placement(page, '[data-testid="decision"] button[type="submit"]');
+  const confirmSelector = '[data-testid="decision"] button[type="submit"]';
+  // Under parallel load the rail's layout can settle a frame late (#882).
+  await expect.poll(async () => (await placement(page, confirmSelector)).hit).toBe(true);
+  const confirm = await placement(page, confirmSelector);
   expect(confirm.scroll).toBeNull();
   expect(confirm.inView, `Confirm ${confirm.box}`).toBe(true);
   expect(confirm.hit).toBe(true);

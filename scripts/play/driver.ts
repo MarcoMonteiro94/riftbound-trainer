@@ -271,11 +271,59 @@ async function answerChainWindow(page: Page): Promise<void> {
 /** Passa a prioridade enquanto houver chain (a do jogador e a resposta do bot). */
 export async function passChain(page: Page): Promise<void> {
   const button = chainAction(page);
+  const decision = page.getByTestId("decision");
+  const table = page.getByTestId("match-table");
+  // Short timeouts: during transitions the chain action or the decision can be unmounted for a frame.
+  const decisionOpen = async (): Promise<boolean> => {
+    const count = await decision.count().catch(() => 0);
+    if (count === 0) return false;
+    const text = (await decision.textContent({ timeout: 500 }).catch(() => "")) ?? "";
+    return text.trim().length > 0 && !text.includes("No decision pending.");
+  };
+  const readAction = async (): Promise<{ enabled: boolean; text: string } | null> => {
+    if ((await button.count().catch(() => 0)) === 0) return null;
+    const enabled = await button.isEnabled({ timeout: 500 }).catch(() => null);
+    if (enabled === null) return null;
+    const text = await button.textContent({ timeout: 500 }).catch(() => null);
+    return text === null ? null : { enabled, text };
+  };
   for (let i = 0; i < 6; i++) {
-    const text = (await button.textContent().catch(() => "")) ?? "";
-    if (!(await button.isEnabled().catch(() => false)) || text === "End Turn") return;
+    if (await decisionOpen()) return;
+    const action = await readAction();
+    if (action === null) {
+      // A decision (or the next chain state) is rendering: wait until one is there.
+      await expect
+        .poll(async () => (await decisionOpen()) || (await readAction()) !== null, {
+          timeout: 2_000,
+        })
+        .toBe(true)
+        .catch(() => {});
+      if (await decisionOpen()) return;
+      await page.waitForTimeout(60);
+      continue;
+    }
+    if (!action.enabled || action.text === "End Turn") return;
+    const seq = await table.getAttribute("data-seq", { timeout: 500 }).catch(() => null);
     await answerChainWindow(page);
-    await page.waitForTimeout(150);
+    if (seq === null) await page.waitForTimeout(150);
+    else {
+      // Under load the old button can still be painted after the click; wait for the state to
+      // change (seq, decision or another action) so a second click never skips a decision (#882).
+      await expect
+        .poll(
+          async () => {
+            if (await decisionOpen()) return "decision";
+            const next = await readAction();
+            if (next === null) return "transition";
+            if (!next.enabled || next.text === "End Turn") return "idle";
+            return await table.getAttribute("data-seq", { timeout: 500 }).catch(() => seq);
+          },
+          { timeout: 2_000 },
+        )
+        .not.toBe(seq)
+        .catch(() => {});
+      await page.waitForTimeout(60);
+    }
   }
 }
 

@@ -25,7 +25,11 @@ test.describe("Rules scenarios (#629)", () => {
     await page.goto("/practice?scenario=hall-discipline-defy");
     const sheet = page.getByTestId("decision");
     await expect(sheet).toContainText("Abandoned Hall:");
-    await sheet.getByRole("button", { name: "Yes", exact: true }).click();
-    await expect(sheet).toContainText("No decision pending.");
+    const yes = sheet.getByRole("button", { name: "Yes", exact: true });
+    // A click before hydration is lost: retry until the decision answers (#882 parallel runs).
+    await expect(async () => {
+      if ((await yes.count()) > 0) await yes.click({ timeout: 1_000 }).catch(() => {});
+      await expect(sheet).toContainText("No decision pending.", { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
   });
 });
