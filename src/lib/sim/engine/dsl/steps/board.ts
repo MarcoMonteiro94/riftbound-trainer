@@ -598,10 +598,14 @@ function moveUnitsTo(
   const providers = env.ctx.rules.effectProviders;
   const movables = candidates.filter((id) => {
     const from = locationOf(state, id);
+    const restrictionContext = {
+      ...(env.frame.sourceType === undefined ? {} : { sourceType: env.frame.sourceType }),
+      sourceSeat: actor,
+    };
     if (
-      hasRestriction(state, env.ctx.defs, id, "move", providers) ||
+      hasRestriction(state, env.ctx.defs, id, "move", providers, restrictionContext) ||
       (destination.kind === "base" &&
-        hasRestriction(state, env.ctx.defs, id, "moveToBase", providers))
+        hasRestriction(state, env.ctx.defs, id, "moveToBase", providers, restrictionContext))
     ) {
       return false;
     }
