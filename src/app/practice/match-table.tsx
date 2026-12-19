@@ -1239,6 +1239,9 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const desktopPreviousFocus = useRef<HTMLElement | null>(null);
+  const desktopOpen = useRef(false);
+  const desktopFocusId = useRef<string | null>(null);
 
   // The modal sheet takes focus, keeps the rest of the table out of the tab
   // order (`inert`) and, when it resolves, gives focus back to where it was.
@@ -1315,6 +1318,69 @@ function DecisionSection({ seat, setupButton }: { seat: Seat; setupButton?: Reac
     if (!modal) return;
     headingRef.current?.focus({ preventScroll: true });
   }, [modal, decisionId]);
+
+  // #961: on desktop the decision takes focus when it opens (the heading, like
+  // the mobile sheet) and, once it resolves, returns focus to the primary
+  // action or the table instead of letting it fall back to the body.
+  const decidesHere = pending && decision !== null && decision.seat === seat;
+  useEffect(() => {
+    if (mobile) {
+      desktopOpen.current = false;
+      desktopFocusId.current = null;
+      desktopPreviousFocus.current = null;
+      return;
+    }
+    const section = sectionRef.current;
+    const main = section?.closest<HTMLElement>('[data-testid="match-table"]') ?? null;
+    if (!decidesHere) {
+      if (!desktopOpen.current) return;
+      desktopOpen.current = false;
+      desktopFocusId.current = null;
+      const active = document.activeElement;
+      const focusLost =
+        active === null ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (section !== null && section.contains(active));
+      const previous = desktopPreviousFocus.current;
+      desktopPreviousFocus.current = null;
+      if (!focusLost) return;
+      if (
+        previous !== null &&
+        previous.isConnected &&
+        !previous.hasAttribute("disabled") &&
+        previous.getAttribute("aria-disabled") !== "true"
+      ) {
+        previous.focus({ preventScroll: true });
+        return;
+      }
+      const primary = main?.querySelector<HTMLElement>(
+        '[data-testid="chain-action"]:not([disabled])',
+      );
+      if (primary !== null && primary !== undefined) {
+        primary.focus({ preventScroll: true });
+        return;
+      }
+      main?.focus({ preventScroll: true });
+      return;
+    }
+    if (!desktopOpen.current) {
+      desktopOpen.current = true;
+      const active = document.activeElement;
+      desktopPreviousFocus.current =
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        !(section?.contains(active) ?? false)
+          ? active
+          : null;
+    }
+    if (desktopFocusId.current !== decisionId) {
+      desktopFocusId.current = decisionId ?? null;
+      headingRef.current?.focus({ preventScroll: true });
+    }
+  }, [mobile, decidesHere, decisionId]);
 
   return (
     <section
