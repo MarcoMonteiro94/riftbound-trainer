@@ -9,7 +9,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { useMatchController, useView } from "@/lib/sim/client/react";
+import { useMatchController, usePresence, useView } from "@/lib/sim/client/react";
 import {
   deriveLifecycleResult,
   deriveLifecycleWaiting,
@@ -40,6 +40,10 @@ export function LifecycleResultNotice() {
   const controller = useMatchController();
   const viewer = controller.viewer;
   const view = useView(viewer);
+  const presence = usePresence();
+  const opponentSeat = viewer === "p1" ? "p2" : "p1";
+  const opponentName = useOpponentName();
+  const opponentLeft = presence.seats[opponentSeat].connected === false;
   const roomCode = useSyncExternalStore(
     () => () => undefined,
     () => {
@@ -52,13 +56,26 @@ export function LifecycleResultNotice() {
   if (result === null) return null;
   return (
     <>
+      {opponentLeft ? (
+        <p
+          className={styles.muted}
+          role="status"
+          data-testid="online-result-opponent-left"
+          data-state="opponent-left"
+        >
+          {opponentName} left the room. The rematch was cancelled.
+        </p>
+      ) : null}
       <p
         className={styles.muted}
         role="status"
         data-testid="online-lifecycle-result"
         data-outcome={result.outcome}
+        data-opponent-left={opponentLeft ? "true" : undefined}
       >
-        The result is final for both players. Rematch or leave the room when you&apos;re ready.
+        {opponentLeft
+          ? "The result is final. Leave the room when you're ready."
+          : "The result is final for both players. Rematch or leave the room when you're ready."}
       </p>
       {roomCode !== null ? (
         <Link

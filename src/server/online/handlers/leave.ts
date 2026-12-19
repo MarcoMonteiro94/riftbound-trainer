@@ -7,14 +7,17 @@
 
 import type { RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
+import { cancelRematchVotesOnDeparture } from "./rematch";
 
-export function handleLeave(rt: RoomRuntime, connection: RoomConnection): void {
+export async function handleLeave(rt: RoomRuntime, connection: RoomConnection): Promise<void> {
   const binding = rt.requireBinding(connection);
   if (binding === null) return;
   const room = rt.detachClient(connection);
   if (room !== null) {
+    const cancelled = await cancelRematchVotesOnDeparture(rt, room);
     rt.broadcastPresence(room);
     rt.broadcastRoom(room);
+    if (cancelled) rt.broadcastRematch(room);
     rt.notifySeatDisconnected(room, binding.seat);
   }
   rt.notifyConnectionClosed(connection);
