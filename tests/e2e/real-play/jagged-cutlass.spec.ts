@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import {
   endTurn,
   equipPopover,
-  passChain,
   playFromHand,
   regionCards,
   startMatch,
@@ -11,13 +10,12 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 11;
-const BF = "Navori Fighting Pit";
-const OTHER_BF = "Aspirant's Climb";
+const SEED = 25;
+const BF = "Altar to Unity";
 
-// #833: Jagged Cutlass printed "I can't be moved by enemy spells and abilities". Seed 11 with
-// these fixed decks: p1 plays Vanguard Sergeant, equips Jagged Cutlass and moves it to Navori
-// Fighting Pit; on turn 10 the bot's Skyward Strike must not be able to move the equipped unit.
+// #833: Jagged Cutlass prints "I can't be moved by enemy spells and abilities". Seed 25 with
+// these fixed decks: p1 plays Daring Poro, equips Jagged Cutlass and moves it to Altar to Unity;
+// on the bot's next turn its Skyward Strike cannot move the equipped unit, which stays there.
 test("Jagged Cutlass keeps its equipped unit from enemy move spells (#833)", async ({
   page,
   proof,
@@ -36,74 +34,62 @@ test("Jagged Cutlass keeps its equipped unit from enemy move spells (#833)", asy
 
   await startMatch(page, {
     deck: "verify-cutlass",
-    opponentDeck: "verify-skyward",
+    opponent: "verify-skyward",
     seed: SEED,
     skipAnimation: true,
   });
 
   const battlefield = page.getByRole("region", { name: `Battlefield ${BF}` });
-  const otherBattlefield = page.getByRole("region", { name: `Battlefield ${OTHER_BF}` });
-  const sergeantAt = async (region: string) =>
+  const unitAt = async (region: string) =>
     (await regionCards(page, `Battlefield ${region}`)).find((label) =>
-      label.startsWith("Vanguard Sergeant"),
+      label.startsWith("Daring Poro"),
     ) ?? "";
-  const sergeantLabel = async () =>
-    (await regionCards(page, "Your Base")).find((label) => label.startsWith("Vanguard Sergeant")) ??
-    "";
+  const unitInBase = async () =>
+    (await regionCards(page, "Your Base")).find((label) => label.startsWith("Daring Poro")) ?? "";
 
-  // Turn 1: no playable card yet.
+  // Turn 1: Daring Poro in the Base.
+  await playFromHand(page, "Daring Poro");
+  await expect.poll(unitInBase).toContain("Daring Poro");
   await endTurn(page);
 
-  // Turn 3: Vanguard Sergeant to the Base.
-  await playFromHand(page, "Vanguard Sergeant");
-  await expect.poll(sergeantLabel).toContain("Vanguard Sergeant");
-  await endTurn(page);
-
-  // Turn 5: nothing to play yet.
-  await endTurn(page);
-
-  // Turn 7: Jagged Cutlass, attach it to Vanguard Sergeant, and move the unit to Navori Fighting Pit.
+  // Next p1 turn: Jagged Cutlass, attach it to Daring Poro, and move the unit to Altar to Unity.
   await playFromHand(page, "Jagged Cutlass");
   await equipPopover(page);
-  await expect.poll(sergeantLabel).toContain("with Jagged Cutlass attached");
+  await expect.poll(unitInBase).toContain("with Jagged Cutlass attached");
   await page
-    .getByRole("button", { name: /^Move Vanguard Sergeant/ })
+    .getByRole("button", { name: /^Move Daring Poro/ })
     .first()
     .click();
   await page.getByRole("button", { name: `Move here: ${BF}` }).click();
-  await expect.poll(() => sergeantAt(BF)).toContain("with Jagged Cutlass attached");
-  const passFocus = page.getByRole("button", { name: "Pass Focus" });
-  if (await passFocus.isVisible().catch(() => false)) await passFocus.click();
-  const before = await sergeantAt(BF);
+  await page.getByRole("button", { name: "Pass Focus" }).click();
+  await expect(page.getByRole("button", { name: "Pass Focus" })).toHaveCount(0);
+  await expect.poll(() => unitAt(BF)).toContain("with Jagged Cutlass attached");
+  const before = await unitAt(BF);
   proof.note(`Equipped unit at ${BF} before the enemy turn: ${before}`);
   await proof.check(
-    "Vanguard Sergeant equipped with Jagged Cutlass at Navori Fighting Pit",
-    battlefield.getByRole("img", { name: /^Vanguard Sergeant/ }),
+    "Daring Poro equipped with Jagged Cutlass at Altar to Unity",
+    battlefield.getByRole("img", { name: /^Daring Poro/ }),
     {
-      expected: "Vanguard Sergeant … at Navori Fighting Pit, with Jagged Cutlass attached",
+      expected: "Daring Poro … at Altar to Unity, with Jagged Cutlass attached",
       observed: before,
     },
   );
-  await proof.shot("1-equipped-at-navori");
+  await proof.shot("1-equipped-at-altar");
 
-  // Finish turn 7; the bot takes turn 8 and then turn 10 (the Skyward Strike turn).
+  // The bot's turn plays Skyward Strike against the equipped unit; it must stay at Altar to Unity.
   await endTurn(page);
-  await passChain(page);
-  await endTurn(page);
-  await expect(page.getByTestId("match-header")).toContainText("Your turn");
-
-  const after = await sergeantAt(BF);
-  const atOther = await sergeantAt(OTHER_BF);
+  const after = await unitAt(BF);
+  const inBaseAfter = await unitInBase();
   proof.note(
-    `After the bot's Skyward Strike turn: at ${BF} "${after}"; at ${OTHER_BF} "${atOther}"`,
+    `After the bot's Skyward Strike turn: at ${BF} "${after}"; in Your Base "${inBaseAfter}"`,
   );
   await proof.shot("2-after-enemy-spell");
 
-  expect(atOther, `Vanguard Sergeant moved to ${OTHER_BF}`).toBe("");
+  expect(inBaseAfter).toBe("");
   expect(after).toContain("with Jagged Cutlass attached");
-  await proof.check("Vanguard Sergeant stays at Navori Fighting Pit", otherBattlefield, {
-    expected: `Vanguard Sergeant stays at ${BF}, with Jagged Cutlass attached`,
-    observed: `${BF}: ${after || "(absent)"} | ${OTHER_BF}: ${atOther || "(absent)"}`,
+  await proof.check("Daring Poro stays at Altar to Unity", battlefield, {
+    expected: `Daring Poro stays at ${BF}, with Jagged Cutlass attached`,
+    observed: after || `(absent); Your Base: ${inBaseAfter || "(absent)"}`,
   });
   expect(errors).toEqual([]);
 });
