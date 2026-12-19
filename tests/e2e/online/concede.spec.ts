@@ -133,11 +133,11 @@ test("one seat concedes, both see the redacted result, and Leave room returns to
   await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
 
   const storedA = await pageA.evaluate(
-    (roomCode) => window.sessionStorage.getItem(`riftbound.online.session.${roomCode}`),
+    (roomCode) => window.localStorage.getItem(`riftbound.online.session.${roomCode}`),
     code,
   );
   const storedB = await pageB.evaluate(
-    (roomCode) => window.sessionStorage.getItem(`riftbound.online.session.${roomCode}`),
+    (roomCode) => window.localStorage.getItem(`riftbound.online.session.${roomCode}`),
     code,
   );
   const tokenA = (JSON.parse(storedA!) as { token: string }).token;
@@ -192,7 +192,7 @@ test("one seat concedes, both see the redacted result, and Leave room returns to
   expect(pageA.url()).not.toContain(tokenA);
   expect(pageA.url()).not.toContain(code);
   const storedAfterLeave = await pageA.evaluate(
-    (roomCode) => window.sessionStorage.getItem(`riftbound.online.session.${roomCode}`),
+    (roomCode) => window.localStorage.getItem(`riftbound.online.session.${roomCode}`),
     code,
   );
   expect(storedAfterLeave).toBeNull();

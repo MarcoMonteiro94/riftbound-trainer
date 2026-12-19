@@ -103,6 +103,15 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
           return;
         }
         case "room": {
+          if (message.room.status === "closed") {
+            disposedRef.current = true;
+            clearOnlineSession(code);
+            connectionRef.current?.dispose();
+            connectionRef.current = null;
+            controllerRef.current = null;
+            router.replace("/online?notice=room-closed");
+            return;
+          }
           setRoom(message.room);
           setDeckError(null);
           return;
@@ -180,7 +189,7 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
       connectionRef.current = null;
       controllerRef.current = null;
     };
-  }, [code, validCode]);
+  }, [code, validCode, router]);
 
   const sendReady = (ready: boolean) => {
     if (ready && deckError !== null) return;

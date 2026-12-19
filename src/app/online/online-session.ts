@@ -1,6 +1,7 @@
 /**
- * Sessão do modo online no cliente: token do assento em sessionStorage por sala
- * (nunca em URL/log), nome escolhido no hub e a URL do WebSocket.
+ * Sessão do modo online no cliente: token do assento em localStorage por sala
+ * (persiste entre abas/fechar a aba; nunca em URL/log), nome escolhido no hub
+ * e a URL do WebSocket.
  */
 
 import type { Seat } from "@/lib/sim/engine";
@@ -19,7 +20,7 @@ export function onlineSessionKey(code: string): string {
 export function readOnlineSession(code: string): StoredOnlineSession | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.sessionStorage.getItem(onlineSessionKey(code));
+    const raw = window.localStorage.getItem(onlineSessionKey(code));
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
@@ -34,7 +35,7 @@ export function readOnlineSession(code: string): StoredOnlineSession | null {
 export function writeOnlineSession(code: string, token: string, seat: Seat): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(onlineSessionKey(code), JSON.stringify({ token, seat }));
+    window.localStorage.setItem(onlineSessionKey(code), JSON.stringify({ token, seat }));
   } catch {
     // Storage blocked: the connection still works for this tab.
   }
@@ -42,6 +43,11 @@ export function writeOnlineSession(code: string, token: string, seat: Seat): voi
 
 export function clearOnlineSession(code: string): void {
   if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(onlineSessionKey(code));
+  } catch {
+    // ignore
+  }
   try {
     window.sessionStorage.removeItem(onlineSessionKey(code));
   } catch {
