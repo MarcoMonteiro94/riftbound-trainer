@@ -351,3 +351,36 @@
   gap: var(--space-2);
   min-width: 0;
 }
+
+/* Practice room option in the hub (#980). */
+.checkField {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+.checkbox {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--color-primary);
+}
+
+.checkLabel {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: var(--leading-small);
+}
+
+.checkHint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}

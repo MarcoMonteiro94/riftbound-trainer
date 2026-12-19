@@ -42,5 +42,6 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Reconnect](./reconnect.md) covers a seat disappearing inside the disconnect grace, the presence banner, resuming by its token and continuing the match.
 - [Grace timeout](./grace-timeout.md) covers a disconnected seat whose grace expires and concedes to the present player.
 - [Concede, leave and rematch](./concede-leave-rematch.md) covers keyboard/header concede wording, both seats' result, one-vote wait vs two-vote rematch with a fresh seed, and Leave room clearing the token.
+- [Practice room Undo/Redo](./practice-undo.md) covers the hub Practice option, desktop/mobile Undo/Redo, spectator sync, reconnect with the redo stack, no hidden leak and normal rooms without Undo.
 - [Spectator watch](./spectator-watch.md) covers `/online/watch/<code>` from the hub entry and lobby status through live board/card/log updates, neutral names, no action controls and the phase-1 open-hands requirement (#957).
 - [Mobile 390x844](./mobile-390x844.md) covers the hub, lobby, setup, table, hand play and result on a phone viewport with overflow and touch-target measurements.

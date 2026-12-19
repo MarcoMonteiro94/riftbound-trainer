@@ -48,7 +48,7 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     const session = room.session;
     if (session === null || room.status !== "playing") return;
     if (session.state.status.kind === "finished") return;
-    const seq = session.state.seq;
+    const seq = session.seq;
     await applyIntentEnvelope(rt, room, seat, {
       intentId: `grace-${seat}-${seq}`,
       expectedSeq: seq,

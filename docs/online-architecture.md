@@ -20,20 +20,21 @@ na I4). O engine continua puro (sem React/DB/relógio/RNG global).
 
 ## Decisões registradas
 
-| ID  | Decisão                                                                                                                                                                                                        |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Transporte em servidor Node WebSocket pequeno (`ws`), protocolo versionado `v: 1`, reconexão com `expectedSeq`. SSE/Realtime descartados na medição.                                                           |
-| D2  | Redação na fronteira do servidor: snapshots só com `projectState`, `legal` redigido/verificado, `knownDefs` e log/eventos redigidos por assento. Nenhum `GameState`, evento cru ou intent completo no tráfego. |
-| D3  | `MatchSession` autoritária e síncrona por partida: `applyIntent` strict, `resolveHandles`, `expectedSeq`, dedupe por `intentId`, assento vindo do token; nunca `trusted`.                                      |
-| D4  | Retry automático só para `chooseBattlefield` em `stale_seq` enquanto o snapshot novo ainda mostra a escolha pendente; nenhum retry para prioridade, passe, decisão ou turno.                                   |
-| D5  | Persistência write-through (Postgres/Drizzle) de config + log canônico + resultado; `MemoryOnlineStore` é o fallback local e a referência da guarda de `seq`.                                                  |
-| D6  | Timeouts aplicam uma intenção legal normal (`chooseTimeoutIntent`), nunca `concede`; desconexão tem carência e, expirada, concede o ausente. Relógio/timers são do `RoomManager`.                              |
-| D7  | Rematch exige voto dos dois assentos, cria nova partida com seed nova (`setup: "interactive"`) na mesma sala, ligada por `rematchOf`.                                                                          |
-| D8  | Decks validados no servidor (`DeckChoice` → `DeckList` → `validateDeck` → `deckListToConfig`); ao oponente vai só o resumo público `{name, legend, champion}`.                                                 |
-| D9  | Reuso da UI via `RemoteMatchController` + modo online da mesa (sem fork).                                                                                                                                      |
-| D10 | Espectador por último (I9): `projectSpectatorState` no engine e papel somente-leitura; não conta para lotação/timeout/rematch.                                                                                 |
-| D11 | Supabase Realtime não é o transporte; só adaptador futuro com canal privado + RLS/JWT por assento.                                                                                                             |
-| D12 | E2E online em job próprio (`e2e-online`) com dois contextos Playwright, deck/seed fixos, scan de frames WS e reconnect/concede/rematch.                                                                        |
+| ID  | Decisão                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Transporte em servidor Node WebSocket pequeno (`ws`), protocolo versionado `v: 1`, reconexão com `expectedSeq`. SSE/Realtime descartados na medição.                                                                                                                                                                                                                          |
+| D2  | Redação na fronteira do servidor: snapshots só com `projectState`, `legal` redigido/verificado, `knownDefs` e log/eventos redigidos por assento. Nenhum `GameState`, evento cru ou intent completo no tráfego.                                                                                                                                                                |
+| D3  | `MatchSession` autoritária e síncrona por partida: `applyIntent` strict, `resolveHandles`, `expectedSeq`, dedupe por `intentId`, assento vindo do token; nunca `trusted`.                                                                                                                                                                                                     |
+| D4  | Retry automático só para `chooseBattlefield` em `stale_seq` enquanto o snapshot novo ainda mostra a escolha pendente; nenhum retry para prioridade, passe, decisão ou turno.                                                                                                                                                                                                  |
+| D5  | Persistência write-through (Postgres/Drizzle) de config + log canônico + resultado; `MemoryOnlineStore` é o fallback local e a referência da guarda de `seq`.                                                                                                                                                                                                                 |
+| D6  | Timeouts aplicam uma intenção legal normal (`chooseTimeoutIntent`), nunca `concede`; desconexão tem carência e, expirada, concede o ausente. Relógio/timers são do `RoomManager`.                                                                                                                                                                                             |
+| D7  | Rematch exige voto dos dois assentos, cria nova partida com seed nova (`setup: "interactive"`) na mesma sala, ligada por `rematchOf`.                                                                                                                                                                                                                                         |
+| D8  | Decks validados no servidor (`DeckChoice` → `DeckList` → `validateDeck` → `deckListToConfig`); ao oponente vai só o resumo público `{name, legend, champion}`.                                                                                                                                                                                                                |
+| D9  | Reuso da UI via `RemoteMatchController` + modo online da mesa (sem fork).                                                                                                                                                                                                                                                                                                     |
+| D10 | Espectador por último (I9): `projectSpectatorState` no engine e papel somente-leitura; não conta para lotação/timeout/rematch.                                                                                                                                                                                                                                                |
+| D11 | Supabase Realtime não é o transporte; só adaptador futuro com canal privado + RLS/JWT por assento.                                                                                                                                                                                                                                                                            |
+| D12 | E2E online em job próprio (`e2e-online`) com dois contextos Playwright, deck/seed fixos, scan de frames WS e reconnect/concede/rematch.                                                                                                                                                                                                                                       |
+| D13 | Sala `practice` (`#980`): `practice` persistido em `RoomRecord`/`RoomView` (default false), escolhido no hub ao criar; Undo/Redo do histórico compartilhado no servidor para os dois assentos, nunca em sala normal/lobby/finished; `stateSync` completo com `seq` monotônico (wire seq separado do `GameState.seq`), `undone_intents` persistido e timers/redação rearmados. |
 
 ## Módulos e contratos (I1)
 
@@ -256,3 +257,61 @@ arquivos exclusivos (produção + testes); o E2E online roda em
 Grupos que podem começar já em paralelo (depois de `#864` + `#805`): **I6a,
 I6b, I6c, I7a, I8a, I9a**. Em seguida: **I7b** (após I7a/I6a), **I8b** (após
 I8a), **I9b** (após I9a) e **I9c** (após I9b).
+
+## Practice room: Undo/Redo online (#980)
+
+Decisões conservadoras desta entrega:
+
+- **Flag e persistência**: `RoomRecord.practice` (coluna `online_rooms.practice`,
+  default `false`) e `RoomView.practice`; `hello create` aceita `practice?: boolean`
+  e o hub `/online` oferece o checkbox "Practice room (Undo)" (default desligado).
+  Quick match e salas existentes continuam normais. A flag acompanha a sala no
+  rematch e na reidratação; salas normais rejeitam `undo`/`redo` com
+  `not_allowed`.
+- **Protocolo**: novas mensagens cliente `undo`/`redo` (`intentId`, `expectedSeq`)
+  e mensagem servidor `stateSync` com o `MatchSnapshot` completo (view, defs,
+  legal, log, clocks, presence, rematch, `practice`, `history`). Toast `state`
+  incremental ganhou `history?`; `MatchSnapshot` carrega `practice` e `history`
+  (`canUndo`, `canRedo`, `position`, `total`). `stateSync` e `state` repetem o
+  guard de `seq` monotônico no `connection.ts`, no controller remoto e no
+  controller de espectador.
+- **Semântica**: o histórico é compartilhado (estilo prática local): cada intent
+  aplicado é um passo; qualquer assento da sala `practice` pode desfazer o
+  último passo ou refazer o próximo quando o servidor diz que há o que fazer.
+  Um intent novo depois de um undo descarta o ramo de redo. O baseline de
+  cenários e a revelação dos battlefields secretos (`battlefieldsRevealed`)
+  ficam travados, como na prática local, para não virar leak/re-pick do
+  oponente.
+- **Determinismo e `seq`**: `MatchSession` guarda o histórico de intents e
+  entradas redigidas; undo rebobina do início (`createGame` + prefixo) e redo
+  reaplica o próximo intent pelo caminho strict — o `hashState`/`replay` do
+  estado atual continua coerente. O `seq` do fio é um contador monotônico
+  próprio (`session.seq`): nunca é reutilizado no undo/redo, enquanto
+  `GameState.seq` volta ao índice do prefixo para manter decisões/replay
+  determinísticos. `expectedSeq` de clientes compara com o `seq` do fio; o
+  intent entregue ao engine usa o `state.seq` atual.
+- **Coerência**: decisões/chain/showdown são estados determinísticos do prefixo
+  reaplicado (não há decisão fantasma; legal é recalculado); a extensão de
+  action timers observa `onStateSynced` e rearma deadlines com o novo `seq`;
+  a graça de desconexão usa o `seq` do fio; `room-match` persiste o novo log
+  aplicado + `undone_intents` com guarda `seq` (rollback em `storage_error`).
+  Finish cancela/desabilita undo/redo (preserva o log aplicado e o hash final);
+  rematch cria partida nova com histórico vazio; restart/reidratação do
+  Postgres restaura o estado atual e o redo stack (`MatchSession.fromPersisted`).
+- **Redação**: snapshots e `stateSync` continuam por assento via `projectState`
+  e `projectLogEntry`; entries de redo são cacheadas com a mesma redação e o
+  log aplicado/seen é reconstruído do prefixo (sem defs/cartas ocultas novas).
+  Espectador recebe `stateSync` da própria projeção (`projectSpectatorState`,
+  `legal: []`, log sem `seen`); ele nunca envia undo/redo (`not_allowed`).
+- **UI**: `OnlineTable` passa `undoEnabled={room.practice === true}` para a
+  mesma `MatchTable`/`UndoRedoControls` da prática (pills/atalhos no desktop e
+  rail no celular) e o controller remoto expõe `canUndo/canRedo/undo/redo`
+  (o popover de timeline local fica oculto no online, que só oferece passos
+  sequenciais). Salas normais mantêm os controles ausentes. Lobby mostra o
+  modo (`online-lobby-mode`, `data-practice`).
+- **Testes**: `tests/unit/online/practice-undo.test.ts` cobre sessão, replay/hash,
+  `seq` monotônico, decisão/battlefield lock, persistência/rollback/reidratação
+  e timers; `tests/unit/app/online-practice-undo.test.tsx` cobre controles/
+  mensagens/stateSync; `tests/e2e/online/practice-undo.spec.ts` cobre dois
+  contextos desktop/mobile + espectador, reconnect, sala normal sem Undo,
+  frames sem leak e ausência de scroll/quebra.

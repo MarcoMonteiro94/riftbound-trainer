@@ -120,7 +120,8 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
           if (seatRef.current !== null) attachSnapshot(message.snapshot, seatRef.current);
           return;
         }
-        case "state": {
+        case "state":
+        case "stateSync": {
           controllerRef.current?.applyServerMessage(message);
           return;
         }

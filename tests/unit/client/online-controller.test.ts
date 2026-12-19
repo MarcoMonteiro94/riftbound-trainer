@@ -381,6 +381,7 @@ describe("RemoteMatchController", () => {
         rematch: { status: "idle", votes: [] },
         spectatorCount: 0,
         canSpectate: false,
+        practice: false,
       },
       snapshot: {
         ...snapshot,

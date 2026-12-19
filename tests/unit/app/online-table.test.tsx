@@ -76,6 +76,7 @@ const ROOM: RoomView = {
   rematch: { status: "idle", votes: [] },
   spectatorCount: 0,
   canSpectate: false,
+  practice: false,
 };
 
 describe("MatchTable online", () => {

@@ -54,6 +54,7 @@ export function OnlineRoomPanel({
       className={styles.panel}
       aria-labelledby="online-room-panel-title"
       data-testid="online-room-panel"
+      data-practice={room.practice ? "true" : "false"}
     >
       <h2 id="online-room-panel-title" className={styles.panelTitle}>
         Online room

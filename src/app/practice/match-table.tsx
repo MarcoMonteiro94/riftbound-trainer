@@ -720,7 +720,7 @@ export function MatchTable({
               actions and the tools; the icon column at the top right holds
               Log, Help and Setup under the Menu. Desktop shows neither. */}
             <nav className={styles.rail} aria-label="Board rail" data-testid="board-rail">
-              <RailUndoRedo enabled={undoEnabled && !finished && !onlineMode} />
+              <RailUndoRedo enabled={undoEnabled && !finished} />
               <div className={styles.railGroup} role="group" aria-label="Tools">
                 {online !== undefined ? (
                   <button

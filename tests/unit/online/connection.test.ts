@@ -66,6 +66,8 @@ function snapshot(seq: number, matchId = "m1"): MatchSnapshot {
       spectators: 0,
     },
     rematch: { status: "idle", votes: [] },
+    practice: false,
+    history: { canUndo: false, canRedo: false, position: 0, total: 0 },
   };
 }
 
@@ -79,6 +81,7 @@ function roomView(code = "ABCD2345") {
     rematch: { status: "idle" as const, votes: [] },
     spectatorCount: 0,
     canSpectate: false,
+    practice: false,
   };
 }
 
@@ -281,6 +284,9 @@ describe("OnlineConnection", () => {
     socket.receive(stateMessage(1, "m1"));
     socket.receive(stateMessage(2, "m1"));
     socket.receive(stateMessage(2, "m1"));
+    socket.receive({ type: "stateSync", v: 1, snapshot: snapshot(3, "m1") });
+    socket.receive({ type: "stateSync", v: 1, snapshot: snapshot(3, "m1") });
+    socket.receive({ type: "stateSync", v: 1, snapshot: snapshot(2, "m1") });
     socket.receive(matchStart(0, "m2"));
     socket.receive(stateMessage(1, "m2"));
     expect(
@@ -293,11 +299,14 @@ describe("OnlineConnection", () => {
               ? message.snapshot.seq
               : message.type === "state"
                 ? message.seq
-                : undefined,
+                : message.type === "stateSync"
+                  ? message.snapshot.seq
+                  : undefined,
       })),
     ).toEqual([
       { type: "welcome", seq: 1 },
       { type: "state", seq: 2 },
+      { type: "stateSync", seq: 3 },
       { type: "matchStart", seq: 0 },
       { type: "state", seq: 1 },
     ]);

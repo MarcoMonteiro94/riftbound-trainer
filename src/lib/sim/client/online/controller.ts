@@ -14,7 +14,7 @@ import {
   type MatchSnapshot,
   type ServerMessage,
 } from "@/lib/sim/online";
-import type { DispatchResult, LogEntry, MatchHistory } from "../match-controller";
+import type { DispatchResult, HistoryStep, LogEntry, MatchHistory } from "../match-controller";
 import { createRemoteExtensions } from "./extensions";
 import type {
   LocalRemoteIntent,
@@ -83,6 +83,11 @@ export function createRemoteMatchController(
   let rejectionNonce = 0;
   let pending: PendingRemoteIntent | null = null;
   let lastLocal: LocalRemoteIntent | null = null;
+  let pendingHistory: { readonly intentId: string; readonly expectedSeq: number } | null = null;
+  let cachedHistory: {
+    readonly source: MatchSnapshot;
+    readonly value: MatchHistory;
+  } | null = null;
 
   const notify = () => {
     version += 1;
@@ -93,6 +98,7 @@ export function createRemoteMatchController(
     snapshot = next;
     defs = { ...next.defs };
     if (settings.clearPending === true) pending = null;
+    if (pendingHistory !== null && next.seq > pendingHistory.expectedSeq) pendingHistory = null;
     notify();
     onSnapshot?.(next);
   };
@@ -171,10 +177,21 @@ export function createRemoteMatchController(
           clocks: message.clocks,
           presence: message.presence,
           rematch: message.rematch,
+          ...(message.history === undefined ? {} : { history: message.history }),
         };
         const advanced = pending !== null && message.seq > pending.expectedSeq;
         if (advanced) pending = null;
+        if (pendingHistory !== null && message.seq > pendingHistory.expectedSeq) {
+          pendingHistory = null;
+        }
         setSnapshot(next);
+        return;
+      }
+      case "stateSync": {
+        const incoming = message.snapshot;
+        if (incoming.matchId !== snapshot.matchId) return;
+        if (incoming.seq <= snapshot.seq) return;
+        setSnapshot(incoming, { clearPending: true });
         return;
       }
       case "rejected": {
@@ -186,6 +203,12 @@ export function createRemoteMatchController(
           (message.intentId === undefined || message.intentId === pending.intentId)
         ) {
           pending = null;
+        }
+        if (
+          pendingHistory !== null &&
+          (message.intentId === undefined || message.intentId === pendingHistory.intentId)
+        ) {
+          pendingHistory = null;
         }
         const context: RejectedHandlingContext = { message, stale };
         for (const extension of extensions) {
@@ -224,6 +247,63 @@ export function createRemoteMatchController(
         void unreachable;
       }
     }
+  };
+
+  const canUndo = (): boolean =>
+    snapshot.practice === true &&
+    snapshot.history.canUndo &&
+    snapshot.view.status.kind !== "finished";
+
+  const canRedo = (): boolean =>
+    snapshot.practice === true &&
+    snapshot.history.canRedo &&
+    snapshot.view.status.kind !== "finished";
+
+  const historyEntries = (): readonly LogEntry[] => logEntries();
+
+  const remoteHistory = (): MatchHistory => {
+    if (snapshot.practice !== true) return EMPTY_HISTORY;
+    if (cachedHistory !== null && cachedHistory.source === snapshot) return cachedHistory.value;
+    const entries = historyEntries();
+    let turn = 0;
+    const steps: HistoryStep[] = entries.map((entry, index) => {
+      const stepTurn = turn;
+      for (const event of entry.events) if (event.kind === "turnStarted") turn += 1;
+      return {
+        index,
+        seat: entry.intent.seat,
+        turn: stepTurn,
+        entries: [entry],
+        start: index,
+        end: index + 1,
+        applied: true,
+        current: index === entries.length - 1,
+      };
+    });
+    const value: MatchHistory = {
+      steps,
+      position: snapshot.history.position,
+      total: snapshot.history.total,
+    };
+    cachedHistory = { source: snapshot, value };
+    return value;
+  };
+
+  const sendHistory = (type: "undo" | "redo"): boolean => {
+    if (connection.status !== "connected") return false;
+    if (type === "undo" ? !canUndo() : !canRedo()) return false;
+    const expectedSeq = snapshot.seq;
+    if (pendingHistory !== null && pendingHistory.expectedSeq === expectedSeq) return false;
+    const intentId = newIntentId();
+    const sent = connection.send(
+      type === "undo"
+        ? { type: "undo", v: PROTOCOL_VERSION, intentId, expectedSeq }
+        : { type: "redo", v: PROTOCOL_VERSION, intentId, expectedSeq },
+    );
+    if (!sent) return false;
+    pendingHistory = { intentId, expectedSeq };
+    notify();
+    return true;
   };
 
   const controller: RemoteMatchController = {
@@ -315,11 +395,11 @@ export function createRemoteMatchController(
     },
     getLog: () => logEntries(),
     getEvents: eventsList,
-    undo: () => false,
-    redo: () => false,
-    canUndo: () => false,
-    canRedo: () => false,
-    getHistory: () => EMPTY_HISTORY,
+    undo: () => sendHistory("undo"),
+    redo: () => sendHistory("redo"),
+    canUndo,
+    canRedo,
+    getHistory: remoteHistory,
     exportHistory: () => EMPTY_EXPORT,
     goToStep: () => false,
     attachBot: () => () => undefined,

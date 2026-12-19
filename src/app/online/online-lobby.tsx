@@ -121,6 +121,13 @@ export function OnlineLobby({
           Room {room.code}
           {room.seed !== undefined ? ` · Seed ${room.seed}` : ""}
         </p>
+        <p
+          className={styles.seatMeta}
+          data-testid="online-lobby-mode"
+          data-practice={room.practice ? "true" : "false"}
+        >
+          {room.practice ? "Practice room · Undo and Redo available" : "Standard room"}
+        </p>
         <CopyInviteButton url={url} />
         {slots?.header}
       </header>

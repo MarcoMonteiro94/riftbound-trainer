@@ -462,6 +462,7 @@ export class RoomRuntime {
       code: room.record.code,
       hostSeat: room.record.hostSeat,
       status: room.status,
+      practice: room.record.practice === true,
       ...(room.seed !== undefined ? { seed: room.seed } : {}),
       seats,
       matchId: room.record.currentMatchId,
@@ -482,7 +483,29 @@ export class RoomRuntime {
       clocks: this.clocks(room),
       presence: this.presenceFor(room),
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
+      practice: room.record.practice === true,
     });
+  }
+
+  /**
+   * Sends a full `stateSync` snapshot after Undo/Redo to each connected seat
+   * and lets the extensions resync (spectator projection, timers). The wire
+   * seq is monotonic and greater than every frame previously sent.
+   */
+  async broadcastStateSync(room: ActiveRoom): Promise<void> {
+    const session = room.session;
+    if (session === null) return;
+    for (const seat of SEATS) {
+      const connection = room.conns[seat];
+      if (connection === undefined) continue;
+      const snapshot = this.snapshotFor(room, seat);
+      room.sentDefs[seat] = snapshot.defs;
+      this.send(connection, { type: "stateSync", v: PROTOCOL_VERSION, snapshot });
+    }
+    for (const extension of this.extensions) {
+      const result = extension.onStateSynced?.(room, session);
+      if (result !== undefined) await result;
+    }
   }
 
   broadcastRoom(room: ActiveRoom): void {

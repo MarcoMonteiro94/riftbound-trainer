@@ -42,6 +42,7 @@ export async function handleCreate(
         code,
         hostSeat: "p1",
         seats: { p1: { name, tokenHash } },
+        practice: message.practice === true,
       });
     } catch (error) {
       if (messageOf(error).includes("already exists")) continue;

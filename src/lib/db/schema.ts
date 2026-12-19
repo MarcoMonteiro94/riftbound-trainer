@@ -79,6 +79,7 @@ export const onlineRooms = pgTable(
     code: text("code").notNull().unique(),
     hostSeat: text("host_seat").notNull(),
     seats: jsonb("seats").$type<RoomRecord["seats"]>().notNull(),
+    practice: boolean("practice").notNull().default(false),
     currentMatchId: uuid("current_match_id"),
     rematchVotes: jsonb("rematch_votes")
       .$type<Seat[]>()
@@ -112,6 +113,10 @@ export const onlineMatches = pgTable(
     deckLists: jsonb("deck_lists").$type<Record<Seat, DeckList>>().notNull(),
     defsHash: text("defs_hash").notNull(),
     intents: jsonb("intents")
+      .$type<Intent[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    undoneIntents: jsonb("undone_intents")
       .$type<Intent[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),

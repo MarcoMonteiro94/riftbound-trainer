@@ -15,6 +15,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Intent } from "@/lib/sim/engine";
 import {
   DEFAULT_ROOM_TTL_MS,
+  type HistoryProgress,
   type MatchProgress,
   type MatchRecord,
   type NewMatchRecord,
@@ -45,6 +46,7 @@ function roomFromRow(row: RoomRow): RoomRecord {
     code: row.code,
     hostSeat: row.hostSeat === "p2" ? "p2" : "p1",
     seats: row.seats,
+    practice: row.practice === true,
     currentMatchId: row.currentMatchId,
     rematchVotes: row.rematchVotes,
     createdAt: row.createdAt.getTime(),
@@ -62,6 +64,7 @@ function matchFromRow(row: MatchRow): MatchRecord {
     deckLists: row.deckLists,
     defsHash: row.defsHash,
     intents: row.intents,
+    undoneIntents: row.undoneIntents ?? [],
     seq: row.seq,
     status: row.status === "finished" ? "finished" : "playing",
     result: row.result,
@@ -108,6 +111,7 @@ export async function createRoom(
         code: room.code,
         hostSeat: room.hostSeat,
         seats: room.seats,
+        practice: room.practice ?? false,
         currentMatchId: null,
         rematchVotes: [],
         createdAt: new Date(now),
@@ -155,6 +159,7 @@ export async function updateRoom(db: OnlineDb, room: RoomRecord): Promise<RoomRe
         code: room.code,
         hostSeat: room.hostSeat,
         seats: room.seats,
+        practice: room.practice,
         currentMatchId: room.currentMatchId,
         rematchVotes: [...room.rematchVotes],
         updatedAt: new Date(room.updatedAt),
@@ -188,6 +193,7 @@ export async function createMatch(
         deckLists: match.deckLists,
         defsHash: match.defsHash,
         intents: [],
+        undoneIntents: [],
         seq: 0,
         status: "playing",
         result: null,
@@ -227,6 +233,34 @@ export async function appendIntent(
     .update(onlineMatches)
     .set({
       intents: sql`${onlineMatches.intents} || jsonb_build_array(${JSON.stringify(intent)}::jsonb)`,
+      undoneIntents: sql`'[]'::jsonb`,
+      seq: progress.seq,
+      status: progress.status,
+      result: progress.result,
+      finalHash: progress.finalHash,
+      updatedAt: new Date(now),
+    })
+    .where(and(eq(onlineMatches.id, matchId), eq(onlineMatches.seq, expectedSeq)))
+    .returning({ id: onlineMatches.id });
+  return updated.length > 0;
+}
+
+/**
+ * Replaces the applied log and the undone future (Undo/Redo) atomically,
+ * guarded by `seq = expectedSeq`; a stale/concurrent writer affects 0 rows.
+ */
+export async function replaceHistory(
+  db: OnlineDb,
+  matchId: string,
+  expectedSeq: number,
+  progress: HistoryProgress,
+  now = Date.now(),
+): Promise<boolean> {
+  const updated = await db
+    .update(onlineMatches)
+    .set({
+      intents: [...progress.intents],
+      undoneIntents: [...progress.undoneIntents],
       seq: progress.seq,
       status: progress.status,
       result: progress.result,
