@@ -35,9 +35,10 @@ import type {
 } from "./protocol";
 
 /**
- * The definitions the viewer knows: every visible card in its projected view
- * plus the cards its redacted log saw (they may have since left the view).
- * Never the definition of a card only known from a hidden zone.
+ * The definitions the viewer knows: every visible card in its projected view,
+ * the setup battlefield options its projection keeps for the viewer (#973) and
+ * the cards its redacted log saw (they may have since left the view). Never
+ * the definition of a card only known from a hidden zone.
  */
 export function knownDefs(
   view: GameState,
@@ -49,6 +50,12 @@ export function knownDefs(
     if (card.defId === HIDDEN_DEF_ID) continue;
     const def = defs[card.defId];
     if (def !== undefined) known[card.defId] = def;
+  }
+  for (const options of Object.values(view.setup?.options ?? {})) {
+    for (const defId of options) {
+      const def = defs[defId];
+      if (def !== undefined) known[defId] = def;
+    }
   }
   for (const defId of Object.values(seen ?? {})) {
     const def = defs[defId];
