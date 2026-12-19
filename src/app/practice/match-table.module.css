@@ -2384,7 +2384,7 @@
 
 /* ---- #504: phone rails. Portrait: no app header; a column of four icons at
    the top right (the turn over Menu, Log, Help, Setup) and a bottom rail of
-   42px pills in groups (the turn's actions | tools). Landscape: one 44px
+   44px pills in groups (the turn's actions | tools). Landscape: one 44px
    vertical rail on the right with the turn and Menu, the icons, Leave and End
    Turn at the foot. Desktop keeps the side panel (#503). ---- */
 .icons {
@@ -2415,7 +2415,7 @@ a.boardRailButton {
   gap: 1px;
   box-sizing: border-box;
   width: 44px;
-  height: 40px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -2465,7 +2465,7 @@ a.boardRailButton {
     display: block;
     box-sizing: border-box;
     width: 44px;
-    height: 40px;
+    height: 44px;
     min-height: 0;
     padding: 0;
     border: 0;
@@ -2527,7 +2527,7 @@ a.boardRailButton {
     box-sizing: border-box;
     width: 44px;
     min-width: 0;
-    height: 40px;
+    height: 44px;
     min-height: 0;
     padding: 0 0 4px;
     border: 1px solid var(--color-border);
@@ -2579,7 +2579,7 @@ a.boardRailButton {
   }
   .icons {
     position: fixed;
-    top: calc(46px + env(safe-area-inset-top));
+    top: calc(50px + env(safe-area-inset-top));
     right: 3px;
     z-index: 4;
     display: flex;
@@ -2599,22 +2599,23 @@ a.boardRailButton {
   .rail {
     gap: 6px;
     height: calc(46px + env(safe-area-inset-bottom));
-    padding: 2px 6px env(safe-area-inset-bottom);
+    padding: 1px 6px env(safe-area-inset-bottom);
   }
   .table:has([data-testid="bot-status"]) .rail {
     justify-content: flex-end;
   }
   .railGroup {
     padding: 0 1px;
-    border: 1px solid var(--color-border);
+    border: 0;
     border-radius: var(--radius-full);
     background: color-mix(in srgb, var(--color-bg) 60%, transparent);
+    box-shadow: inset 0 0 0 1px var(--color-border);
   }
   .rail .boardRailButton {
     box-sizing: border-box;
     min-width: 46px;
-    height: 40px;
-    min-height: 40px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 10px;
     border-color: transparent;
     background: transparent;
@@ -2632,7 +2633,7 @@ a.boardRailButton {
   .rail {
     top: 0;
     justify-content: flex-start;
-    padding: calc(174px + env(safe-area-inset-top)) 0 0;
+    padding: calc(190px + env(safe-area-inset-top)) 0 0;
   }
   .rail .railGroup[aria-label="Turn actions"] {
     display: none;
@@ -2640,8 +2641,8 @@ a.boardRailButton {
   .rail .boardRailButton {
     box-sizing: border-box;
     width: 44px;
-    height: 40px;
-    min-height: 40px;
+    height: 44px;
+    min-height: 44px;
     border-radius: var(--radius-md);
   }
 }
