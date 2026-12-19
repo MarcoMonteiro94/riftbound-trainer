@@ -256,7 +256,11 @@ export class RoomRuntime {
     let clocks = defaultClocks();
     for (const extension of this.extensions) {
       const next = extension.clocks?.(room);
-      if (next !== undefined) clocks = next;
+      if (next === undefined) continue;
+      clocks = {
+        actionDeadlineAt: { ...clocks.actionDeadlineAt, ...next.actionDeadlineAt },
+        disconnectDeadlineAt: { ...clocks.disconnectDeadlineAt, ...next.disconnectDeadlineAt },
+      };
     }
     return clocks;
   }

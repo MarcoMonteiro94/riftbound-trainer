@@ -12,6 +12,7 @@ import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 
 const V = 1 as const;
 const TIMEOUT = 10_000;
+const GRACE = 90_000;
 
 class TestConnection implements RoomConnection {
   readonly id: string;
@@ -148,6 +149,7 @@ async function fixture(
     now: () => timers.now,
     schedule: timers.schedule,
     actionTimeoutMs: TIMEOUT,
+    disconnectGraceMs: GRACE,
     onError: () => {},
     sweepIntervalMs: 0,
     ...managerOptions,
@@ -280,20 +282,21 @@ describe("action timers extension (I6a)", () => {
     expect(f.timers.active()).toHaveLength(2);
 
     await f.manager.handleDisconnect(f.p2);
-    // p2's clock is paused; p1 keeps its original deadline.
-    expect(f.timers.active()).toHaveLength(1);
+    // p2's action clock is paused while its grace timer runs; p1 keeps its
+    // original action deadline.
+    expect(f.timers.active()).toHaveLength(2);
     expect(f.manager.runtime.clocks(activeRoom(f))).toEqual({
       actionDeadlineAt: { p1: f.timers.now + TIMEOUT },
-      disconnectDeadlineAt: {},
+      disconnectDeadlineAt: { p2: f.timers.now + GRACE },
     });
 
     // p1 times out and picks a battlefield; the absent p2 gets no timeout.
     await f.timers.advance(TIMEOUT, () => f.manager.drain());
     expect(latest(f.p1)!.seq).toBe(1);
-    expect(f.timers.active()).toHaveLength(0);
+    expect(f.timers.active()).toHaveLength(1);
     expect(f.manager.runtime.clocks(activeRoom(f))).toEqual({
       actionDeadlineAt: {},
-      disconnectDeadlineAt: {},
+      disconnectDeadlineAt: { p2: f.timers.now - TIMEOUT + GRACE },
     });
     await f.timers.advance(TIMEOUT * 3, () => f.manager.drain());
     expect(latest(f.p1)!.seq).toBe(1);
