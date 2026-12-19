@@ -94,14 +94,14 @@ jobs:
           retention-days: 14
 
   test:
-    name: test (${{ matrix.shard }}/2)
+    name: test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # Em 2 shards (~9 min cada em vez de 15–21 min no job único, #882).
+    # Em 3 shards (~6–7 min cada em vez de 10 min com 2 shards, #911).
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -110,23 +110,27 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
 
   e2e:
     name: e2e (Playwright smoke, ${{ matrix.name }})
     runs-on: ubuntu-latest
-    # Shards por projeto, cada um com seu runner de 4 vCPU (#882).
+    # Desktops em 2 shards (long pole ~7 min em vez de 14 min) e mobile + no-db junto,
+    # cada um com seu runner de 4 vCPU (#882/#911).
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: desktop + no-db
-            slug: desktop
-            projects: --project=desktop --project=no-db
-          - name: mobile
+          - name: desktop 1/2
+            slug: desktop-1
+            args: --project=desktop --shard=1/2
+          - name: desktop 2/2
+            slug: desktop-2
+            args: --project=desktop --shard=2/2
+          - name: mobile + no-db
             slug: mobile
-            projects: --project=mobile
+            args: --project=mobile --project=no-db
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
@@ -157,7 +161,7 @@ jobs:
       # Playwright serves this production build on port 3100 (playwright.config.ts).
       - run: pnpm build
       # 3 workers deixa 1 vCPU para o Next server e evita flakes de hidratação (#882).
-      - run: pnpm exec playwright test ${{ matrix.projects }}
+      - run: pnpm exec playwright test ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
