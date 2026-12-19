@@ -55,13 +55,11 @@ describe("PlayHub", () => {
     expect(container.textContent).toContain("First match with tips");
     expect(container.textContent).toContain("Channel runes");
     expect(container.textContent).toContain("Online 1v1");
-    // One "Coming soon" indicator only (the disabled button), not a chip too.
-    const occurrences = container.textContent?.split("Coming soon").length ?? 0;
-    expect(occurrences - 1).toBe(1);
-    const online = [...container.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Coming soon"),
-    );
-    expect(online?.disabled).toBe(true);
+    expect(container.textContent).not.toContain("Coming soon");
+    expect(container.textContent).not.toContain("Not available yet");
+    const online = link("Play online");
+    expect(online).toBeDefined();
+    expect(online!.getAttribute("href")).toBe("/online");
   });
 
   it("links the bot and hot-seat CTAs to the matching practice mode with the equipped deck", () => {

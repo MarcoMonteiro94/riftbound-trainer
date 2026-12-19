@@ -149,7 +149,6 @@
 .modeOnline {
   align-self: start;
   background-color: var(--color-surface);
-  border-left-style: dashed;
 }
 
 .modeIndex {
@@ -186,10 +185,6 @@
   font-size: var(--text-title);
   font-weight: 400;
   line-height: var(--leading-title);
-}
-
-.modeOnline .modeTitle h3 {
-  color: var(--color-text-muted);
 }
 
 .modeDesc {

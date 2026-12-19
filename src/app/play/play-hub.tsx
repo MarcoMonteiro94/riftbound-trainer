@@ -6,7 +6,6 @@ import {
   Check,
   GraduationCap,
   LibraryBig,
-  Lock,
   Play,
   Plus,
   Users,
@@ -457,18 +456,18 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
                 <h3>Online 1v1</h3>
               </div>
               <p className={styles.modeDesc}>
-                Challenge a friend over the internet. Not available yet — local bot and hot-seat are
-                ready to play now.
+                Challenge a friend over the internet. Create a private room or find an opponent with
+                Quick match.
               </p>
               <div className={styles.tags}>
                 <span className={styles.chipMuted}>No downloads</span>
               </div>
             </div>
             <div className={styles.modeCta}>
-              <button type="button" className={styles.disabled} disabled>
-                <Lock aria-hidden="true" size={16} />
-                Coming soon
-              </button>
+              <Link href="/online" className={styles.outline}>
+                <Play aria-hidden="true" size={16} />
+                Play online
+              </Link>
             </div>
           </article>
         </div>
