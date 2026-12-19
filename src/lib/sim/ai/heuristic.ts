@@ -145,31 +145,89 @@ function placement(
   return score;
 }
 
-/** Whether `step` attaches a card (Equip's target choice or an attach effect). */
-function containsAttach(step: Step | undefined): boolean {
+/** Whether an amount is a known negative number (`-N` or `{ negate }`). */
+function isNegativeAmount(amount: unknown): boolean {
+  if (typeof amount === "number") return amount < 0;
+  return typeof amount === "object" && amount !== null && "negate" in amount;
+}
+
+/** Whether `step` is a buff toward its target, chosen by its kind and the amount's sign. */
+function buffsTarget(step: Step | undefined): boolean {
   if (step === undefined) return false;
   switch (step.kind) {
+    case "buff":
     case "attach":
+    case "heal":
+    case "ready":
+    case "prevent":
+    case "grantKeyword":
+    case "grantKeywordsFrom":
+    case "raiseMightTo":
+    case "double":
       return true;
+    case "giveMight":
+    case "addCounter":
+      return !isNegativeAmount(step.amount);
     case "sequence":
-      return step.steps.some(containsAttach);
+      return step.steps.some(buffsTarget);
     case "may":
     case "eachPlayer":
     case "repeat":
     case "payToDo":
     case "doThis":
-      return containsAttach(step.step);
+      return buffsTarget(step.step);
     case "if":
     case "ifYouDid":
-      return containsAttach(step.then) || containsAttach(step.else);
+      return buffsTarget(step.then) || buffsTarget(step.else);
     case "chooseMode":
-      return step.modes.some(containsAttach);
+      return step.modes.some(buffsTarget);
     case "doModes":
-      return step.modes.some((mode) => mode.some(containsAttach));
+      return step.modes.some((mode) => mode.some(buffsTarget));
     default:
       return false;
   }
 }
+
+/** All the `kind` steps inside `step` have a non-negative amount (dynamic amounts included). */
+function amountsNonNegative(step: Step | undefined, kind: "giveMight" | "addCounter"): boolean {
+  if (step === undefined) return true;
+  switch (step.kind) {
+    case kind:
+      return !isNegativeAmount(step.amount);
+    case "sequence":
+      return step.steps.every((part) => amountsNonNegative(part, kind));
+    case "may":
+    case "eachPlayer":
+    case "repeat":
+    case "payToDo":
+    case "doThis":
+      return amountsNonNegative(step.step, kind);
+    case "if":
+    case "ifYouDid":
+      return amountsNonNegative(step.then, kind) && amountsNonNegative(step.else, kind);
+    case "chooseMode":
+      return step.modes.every((mode) => amountsNonNegative(mode, kind));
+    case "doModes":
+      return step.modes.every((mode) => mode.every((part) => amountsNonNegative(part, kind)));
+    default:
+      return true;
+  }
+}
+
+/** Action steps that benefit the target chosen for the pending decision (#825). */
+const SUPPORT_ACTIONS: ReadonlySet<string> = new Set([
+  "buff",
+  "giveMight",
+  "grantKeyword",
+  "grantKeywordsFrom",
+  "attach",
+  "heal",
+  "ready",
+  "prevent",
+  "double",
+  "raiseMightTo",
+  "addCounter",
+]);
 
 function topEffect(input: BotInput): Step | undefined {
   const { chain } = input.view;
@@ -272,8 +330,14 @@ function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeigh
     case "chooseObjects": {
       if (!Array.isArray(answer)) return 0;
       const effect = topEffect(input);
+      const action = decision.params.action;
       const support =
-        effect?.kind === "buff" || effect?.kind === "giveMight" || containsAttach(effect);
+        typeof action === "string"
+          ? SUPPORT_ACTIONS.has(action) &&
+            (action === "giveMight" || action === "addCounter"
+              ? amountsNonNegative(effect, action)
+              : true)
+          : buffsTarget(effect);
       return answer.reduce<number>((total, id) => {
         if (typeof id !== "string") return total;
         const card = input.view.cards[cardInstanceId(id)];
