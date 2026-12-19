@@ -15,7 +15,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { hidesSiteShell, isActivePath, MOBILE_TAB_ITEMS, NAV_ITEMS, type NavIcon } from "./nav";
+import {
+  hidesSiteShell,
+  isActivePath,
+  MOBILE_TAB_ITEMS,
+  NAV_ITEMS,
+  sectionLabel,
+  type NavIcon,
+} from "./nav";
 import { MusicControl, MusicPopover } from "@/components/audio/MusicControl";
 import { MUSIC_ENABLED } from "@/components/audio/music-store";
 import { ThemeToggle } from "./ThemeToggle";
@@ -78,13 +85,6 @@ function Brand({ compact = false }: { readonly compact?: boolean }) {
       </span>
     </Link>
   );
-}
-
-function sectionLabel(pathname: string): string {
-  for (const item of NAV_ITEMS) {
-    if (isActivePath(pathname, item.href)) return item.label;
-  }
-  return "Workspace";
 }
 
 function Sidebar({ pathname }: { readonly pathname: string }) {
@@ -150,8 +150,12 @@ function TopBar({ pathname }: { readonly pathname: string }) {
       <div className={styles.crumb}>
         <House aria-hidden="true" size={14} strokeWidth={1.8} />
         <span>Workspace</span>
-        <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
-        <b>{section}</b>
+        {section === "Workspace" ? null : (
+          <>
+            <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+            <b>{section}</b>
+          </>
+        )}
       </div>
       <Link href="/cards" className={styles.topSearch} aria-label="Search the library">
         <Search aria-hidden="true" size={15} strokeWidth={1.8} />
