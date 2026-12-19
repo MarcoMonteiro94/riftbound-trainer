@@ -1,0 +1,30 @@
+- main:
+  - button "Leave match": Leave
+  - text: Your decision Turn 3 · Decision You 0 0 Bia
+  - button "Sound cues on": Sound cues
+  - status: "Your decision. Annie - Dark Child: ready up to 2 runes. Answer the decision to continue."
+  - group "Bia": Bia Waiting 1:42
+  - text: Base
+  - heading "Void Gate" [level=2]
+  - text: Uncontrolled
+  - img "Void Gate"
+  - heading "Baron Pit" [level=2]
+  - text: Uncontrolled
+  - img "Baron Pit"
+  - group "You, taking the turn": You Your decision 1:58
+  - text: Base
+  - paragraph: Decision · Your answer
+  - list "Cards in your hand":
+    - listitem "Tibbers"
+    - listitem "Pouty Poro"
+    - listitem "Daring Poro"
+    - listitem "Mystic Poro"
+    - listitem "Traveling Merchant"
+  - region "Decision":
+    - heading "Decision" [level=2]
+    - text: Decision
+    - paragraph: "Annie - Dark Child: ready up to 2 runes"
+    - paragraph: Choose up to 2 runes to ready.
+    - 'button "Fury Rune #1" [pressed]'
+    - 'button "Fury Rune #2"'
+    - button "Confirm"

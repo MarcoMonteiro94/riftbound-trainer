@@ -1,0 +1,45 @@
+- main:
+  - button "Leave match": Leave
+  - heading "Online" [level=1]
+  - text: Turn 3 · Your Priority · Chain 1 You 0 0 Bia First to 8 Room 7K2M · Seed 7
+  - button "Sound cues on": Sound cues
+  - status:
+    - paragraph: You have Priority
+    - paragraph: You have Priority on the Chain. Respond, or Resolve the top item.
+    - text: Chain 1
+  - group "Bia": Bia Waiting 1:42
+  - text: Base Legion Rearguard Pouty Poro Runes Fury Rune Legend
+  - heading "Void Gate" [level=2]
+  - text: Uncontrolled
+  - img "Void Gate"
+  - paragraph: Units can move here from anywhere.
+  - heading "Baron Pit" [level=2]
+  - text: Uncontrolled
+  - img "Baron Pit"
+  - paragraph: 2 points on Hold.
+  - group "You, taking the turn": You Your Priority 1:58
+  - text: Base Traveling Merchant Runes Fury Rune Fury Rune Legend
+  - button "Resolve"
+  - paragraph: Chain 1 · Your Priority
+  - list "Cards in your hand":
+    - listitem "Flash"
+    - listitem "Tibbers"
+    - listitem "Pouty Poro"
+    - listitem "Daring Poro"
+    - listitem "Mystic Poro"
+  - complementary "Match panel":
+    - heading "Turn 3" [level=2]
+    - paragraph: "Chain · Priority: You"
+    - region "Chain":
+      - heading "Chain" [level=2]
+      - paragraph: Gust
+      - paragraph: "Controller: Bia"
+      - paragraph: "Priority: You"
+      - paragraph: Bia passed
+      - paragraph: Closed · Neutral
+    - region "Turn log":
+      - heading "Turn log" [level=2]
+      - list:
+        - listitem: Turn 3 · You You played Tibbers to Base.
+        - listitem: Turn 3 · Bia Bia played Gust.
+        - listitem: Turn 3 · Bia Bia passed Priority.
