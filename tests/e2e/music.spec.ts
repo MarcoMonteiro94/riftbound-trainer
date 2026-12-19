@@ -1,108 +1,80 @@
-import fs from "node:fs";
-import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { openSetup } from "./helpers";
 
-// #783: background music starts only after the first user gesture, the toggle
-// and volume persist in localStorage, and the board control fits without scroll
-// at 1440 and 390 (with screenshots of the control).
+// #848: background music is temporarily disabled. No audio request or playback
+// happens after clicks on the home or the board, and the menu/Setup controls
+// are gone without breaking the layout at 1440 and 390.
 
-async function visibleSwitch(page: Page) {
-  const switches = page.getByRole("switch", { name: "Background music" }).filter({ visible: true });
-  if ((await switches.count()) > 0) return switches.first();
-  const opener = page.getByTestId("music-menu-toggle");
-  if (await opener.isVisible().catch(() => false)) await opener.click();
-  return page.getByRole("switch", { name: "Background music" }).filter({ visible: true }).first();
-}
-
-test("no music loads or plays before the first user interaction", async ({ page }) => {
+function trackAudio(page: Page) {
   const requests: string[] = [];
-  const errors: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/audio/")) requests.push(request.url());
   });
+  return requests;
+}
+
+async function audioSnapshot(page: Page) {
+  return page.evaluate(() => {
+    const elements = Array.from(document.querySelectorAll("audio"));
+    return elements.map((element) => {
+      const audio = element as HTMLAudioElement;
+      return {
+        src: audio.getAttribute("src"),
+        paused: audio.paused,
+        currentTime: audio.currentTime,
+      };
+    });
+  });
+}
+
+test("no audio loads or plays after clicks on the home page", async ({ page }) => {
+  const requests = trackAudio(page);
+  const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
 
   await page.goto("/");
-  const audio = page.getByTestId("music-audio");
-  await expect(audio).toHaveCount(1);
-  await page.waitForTimeout(300);
-  expect(requests).toHaveLength(0);
-  expect(
-    await audio.evaluate((element) => ({
-      src: element.getAttribute("src"),
-      paused: (element as HTMLAudioElement).paused,
-    })),
-  ).toEqual({ src: null, paused: true });
+  await expect(page.getByTestId("landing-hero-copy")).toBeVisible();
+  await expect(page.getByTestId("music-audio")).toHaveCount(0);
+  await expect(page.getByTestId("music-menu-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("music-control")).toHaveCount(0);
 
   await page.getByTestId("landing-hero-copy").click({ position: { x: 4, y: 4 } });
-  await expect.poll(() => requests.length).toBeGreaterThan(0);
-  await expect
-    .poll(() => audio.evaluate((element) => !(element as HTMLAudioElement).paused))
-    .toBe(true);
-  expect(await audio.evaluate((element) => (element as HTMLAudioElement).src)).toContain(
-    "/audio/theme.ogg",
-  );
+  await page.keyboard.press("Tab");
+  await page.mouse.move(200, 200);
+  await page.waitForTimeout(500);
+
+  expect(requests).toEqual([]);
+  expect(await audioSnapshot(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test("the toggle changes state and survives reload; volume persists too", async ({ page }) => {
-  await page.goto("/");
-  let toggle = await visibleSwitch(page);
-  await expect(toggle).toHaveAttribute("aria-checked", "true");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
-  expect(await page.evaluate(() => localStorage.getItem("riftbound.music.enabled"))).toBe("false");
-
-  await page.reload();
-  toggle = await visibleSwitch(page);
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
-
-  let slider = page.getByTestId("music-volume").filter({ visible: true }).first();
-  await expect(slider).toHaveValue("25");
-  await slider.evaluate((element) => {
-    const input = element as HTMLInputElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-    setter.call(input, "60");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("riftbound.music.volume")))
-    .toBe("0.6");
-
-  await page.reload();
-  toggle = await visibleSwitch(page);
-  slider = page.getByTestId("music-volume").filter({ visible: true }).first();
-  await expect(slider).toHaveValue("60");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", "true");
-});
-
-test("the board music control fits without scroll and is captured at 1440 and 390", async ({
+test("no audio loads or plays after clicks on the board; setup has no music control", async ({
   page,
 }, testInfo) => {
-  const mobile = testInfo.project.name === "mobile";
-  await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  const requests = trackAudio(page);
+  await page.setViewportSize(
+    testInfo.project.name === "mobile" ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
   await page.goto("/practice?scenario=occupied-battlefield");
   await expect(page.getByTestId("match-table")).toBeVisible();
+  await expect(page.getByTestId("music-audio")).toHaveCount(0);
 
   await openSetup(page);
   await expect(page.getByTestId("setup-section")).toBeVisible();
-  const control = page.locator('[data-testid="setup-section"] [data-testid="music-control"]');
-  await expect(control).toBeVisible();
-  await expect(control.getByRole("switch", { name: "Background music" })).toBeVisible();
-  await expect(control.getByRole("slider", { name: "Music volume" })).toBeVisible();
+  await expect(page.getByTestId("setup-section").getByTestId("music-control")).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Background music" })).toHaveCount(0);
+  await expect(page.getByRole("slider", { name: "Music volume" })).toHaveCount(0);
 
-  const box = (await control.boundingBox())!;
-  const viewport = page.viewportSize()!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.y).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+  await page.getByTestId("match-table").click({ position: { x: 10, y: 10 } });
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(500);
+
+  expect(requests).toEqual([]);
+  expect(await audioSnapshot(page)).toEqual([]);
+
   const metrics = await page.evaluate(() => ({
     sh: document.scrollingElement!.scrollHeight,
     sw: document.scrollingElement!.scrollWidth,
@@ -111,22 +83,20 @@ test("the board music control fits without scroll and is captured at 1440 and 39
   }));
   expect(metrics.sh).toBeLessThanOrEqual(metrics.ih);
   expect(metrics.sw).toBeLessThanOrEqual(metrics.iw);
-
-  const dir = path.resolve("docs/screenshots/i783");
-  fs.mkdirSync(dir, { recursive: true });
-  await page.screenshot({ path: path.join(dir, mobile ? "board-390.png" : "board-1440.png") });
 });
 
-test("the menu music control is captured at 1440 and 390", async ({ page }, testInfo) => {
-  const mobile = testInfo.project.name === "mobile";
-  await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+test("the nav menu has no music toggle on desktop or mobile", async ({ page }, testInfo) => {
+  await page.setViewportSize(
+    testInfo.project.name === "mobile" ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
   await page.goto("/");
-  if (mobile) {
-    await page.getByTestId("music-menu-toggle").click();
-  }
-  const control = page.locator('[data-testid="music-control"]').filter({ visible: true }).first();
-  await expect(control).toBeVisible();
-  const dir = path.resolve("docs/screenshots/i783");
-  fs.mkdirSync(dir, { recursive: true });
-  await page.screenshot({ path: path.join(dir, mobile ? "menu-390.png" : "menu-1440.png") });
+  await expect(page.getByTestId("landing-hero-copy")).toBeVisible();
+  await expect(page.getByTestId("music-menu-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("music-control")).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Background music" })).toHaveCount(0);
+  const metrics = await page.evaluate(() => ({
+    sw: document.scrollingElement!.scrollWidth,
+    iw: window.innerWidth,
+  }));
+  expect(metrics.sw).toBeLessThanOrEqual(metrics.iw);
 });

@@ -1,6 +1,8 @@
 export const MUSIC_STORAGE_ENABLED = "riftbound.music.enabled";
 export const MUSIC_STORAGE_VOLUME = "riftbound.music.volume";
 export const MUSIC_CHANGE_EVENT = "riftbound-music-change";
+/** #848: a música de fundo fica desligada até escolhermos uma faixa CC0 nova. */
+export const MUSIC_ENABLED = false;
 export const MUSIC_TRACK_URL = "/audio/theme.ogg";
 export const DEFAULT_MUSIC_VOLUME = 0.25;
 

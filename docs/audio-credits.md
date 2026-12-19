@@ -8,3 +8,4 @@
 - License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) (public domain
   dedication).
 - No Riot Games or Riftbound audio was used.
+- Status (#848): temporarily disabled in the app; `MUSIC_ENABLED` in `src/components/audio/music-store.ts` is `false` and must be flipped back on once a new CC0 track is chosen.

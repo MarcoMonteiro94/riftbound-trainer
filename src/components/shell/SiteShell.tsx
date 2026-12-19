@@ -17,6 +17,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { hidesSiteShell, isActivePath, MOBILE_TAB_ITEMS, NAV_ITEMS, type NavIcon } from "./nav";
 import { MusicControl, MusicPopover } from "@/components/audio/MusicControl";
+import { MUSIC_ENABLED } from "@/components/audio/music-store";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./SiteShell.module.css";
 
@@ -113,9 +114,11 @@ function Sidebar({ pathname }: { readonly pathname: string }) {
         })}
       </nav>
       <div className={styles.sideFoot}>
-        <div className={styles.sideMusic}>
-          <MusicControl variant="menu" />
-        </div>
+        {MUSIC_ENABLED ? (
+          <div className={styles.sideMusic}>
+            <MusicControl variant="menu" />
+          </div>
+        ) : null}
         <div className={styles.sideUser}>
           <span className={styles.avatar} aria-hidden="true">
             <User size={16} strokeWidth={1.8} />
@@ -255,9 +258,11 @@ export function SiteShell({ children }: { readonly children: ReactNode }) {
         Skip to main content
       </a>
       <Sidebar pathname={pathname} />
-      <div className={styles.musicSlot}>
-        <MusicPopover />
-      </div>
+      {MUSIC_ENABLED ? (
+        <div className={styles.musicSlot}>
+          <MusicPopover />
+        </div>
+      ) : null}
       <div className={styles.themeSlot}>
         <ThemeToggle />
       </div>

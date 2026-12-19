@@ -2,14 +2,9 @@
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MusicControl } from "@/components/audio/MusicControl";
+import { MusicControl, MusicPopover } from "@/components/audio/MusicControl";
 import { MusicProvider } from "@/components/audio/MusicProvider";
-import {
-  MUSIC_STORAGE_ENABLED,
-  MUSIC_STORAGE_VOLUME,
-  MUSIC_TRACK_URL,
-  writeMusicEnabled,
-} from "@/components/audio/music-store";
+import { MUSIC_ENABLED, writeMusicEnabled } from "@/components/audio/music-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -41,31 +36,36 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root?.unmount());
-  host.remove();
+  host?.remove();
   root = null;
 });
 
-function audio(): HTMLAudioElement {
-  return host.querySelector('[data-testid="music-audio"]') as HTMLAudioElement;
-}
+describe("background music (#848 temporarily disabled)", () => {
+  it("ships with the music flag off", () => {
+    expect(MUSIC_ENABLED).toBe(false);
+  });
 
-function toggle(): HTMLButtonElement {
-  return host.querySelector('[data-testid="music-toggle"]') as HTMLButtonElement;
-}
-
-describe("background music", () => {
-  it("does not load or play before the first user interaction", () => {
+  it("never renders audio or plays after user interactions", () => {
     render(
       <MusicProvider>
         <MusicControl />
+        <p>content</p>
       </MusicProvider>,
     );
-    expect(audio().hasAttribute("src")).toBe(false);
+    expect(host.querySelector('[data-testid="music-audio"]')).toBeNull();
+    expect(host.textContent).toBe("content");
+    for (const event of ["pointerdown", "mousedown", "touchstart", "keydown"]) {
+      act(() => {
+        window.dispatchEvent(new Event(event));
+      });
+    }
+    expect(host.querySelector("audio")).toBeNull();
     expect(play).not.toHaveBeenCalled();
-    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    expect(pause).toHaveBeenCalledTimes(0);
   });
 
-  it("starts the loop on the first interaction at the low default volume", () => {
+  it("stays silent even when the stored preference is on", () => {
+    writeMusicEnabled(true);
     render(
       <MusicProvider>
         <MusicControl />
@@ -74,61 +74,25 @@ describe("background music", () => {
     act(() => {
       window.dispatchEvent(new Event("pointerdown"));
     });
-    expect(audio().getAttribute("src")).toBe(MUSIC_TRACK_URL);
-    expect(audio().volume).toBeCloseTo(0.25, 2);
-    expect(play).toHaveBeenCalledTimes(1);
-  });
-
-  it("toggles music off/on, persists and pauses the audio", () => {
-    render(
-      <MusicProvider>
-        <MusicControl />
-      </MusicProvider>,
-    );
-    act(() => {
-      window.dispatchEvent(new Event("pointerdown"));
-    });
-    act(() => toggle().click());
-    expect(toggle().getAttribute("aria-checked")).toBe("false");
-    expect(window.localStorage.getItem(MUSIC_STORAGE_ENABLED)).toBe("false");
-    expect(pause).toHaveBeenCalled();
-    act(() => toggle().click());
-    expect(toggle().getAttribute("aria-checked")).toBe("true");
-    expect(play).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not start after interaction when the saved preference is off", () => {
-    writeMusicEnabled(false);
-    render(
-      <MusicProvider>
-        <MusicControl />
-      </MusicProvider>,
-    );
-    act(() => {
-      window.dispatchEvent(new Event("pointerdown"));
-    });
-    expect(audio().hasAttribute("src")).toBe(false);
+    expect(host.querySelector("audio")).toBeNull();
     expect(play).not.toHaveBeenCalled();
   });
 
-  it("changes and persists the volume", () => {
-    render(
-      <MusicProvider>
-        <MusicControl />
-      </MusicProvider>,
-    );
-    act(() => {
-      window.dispatchEvent(new Event("pointerdown"));
-    });
-    const range = host.querySelector('[data-testid="music-volume"]') as HTMLInputElement;
-    expect(range.value).toBe("25");
-    act(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      setter.call(range, "60");
-      range.dispatchEvent(new Event("input", { bubbles: true }));
-      range.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(window.localStorage.getItem(MUSIC_STORAGE_VOLUME)).toBe("0.6");
-    expect(audio().volume).toBeCloseTo(0.6, 2);
+  it("hides the control in every variant", () => {
+    for (const variant of ["menu", "panel", "drawer"] as const) {
+      render(<MusicControl variant={variant} />);
+      expect(host.querySelector('[data-testid="music-control"]')).toBeNull();
+      expect(host.querySelector('[data-testid="music-toggle"]')).toBeNull();
+      expect(host.querySelector('[data-testid="music-volume"]')).toBeNull();
+      act(() => root?.unmount());
+      host.remove();
+      root = null;
+    }
+  });
+
+  it("hides the topbar music popover and its toggle", () => {
+    render(<MusicPopover />);
+    expect(host.querySelector('[data-testid="music-menu-toggle"]')).toBeNull();
+    expect(host.querySelector('[data-testid="music-menu"]')).toBeNull();
   });
 });
