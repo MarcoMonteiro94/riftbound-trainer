@@ -27,6 +27,7 @@ import {
 } from "@/lib/sim/online";
 import { MemoryOnlineStore, type OnlineStore } from "@/lib/sim/online";
 import { RoomManager, type RoomConnection } from "./rooms";
+import { ensureQueueService, type QueueService } from "./queue-service";
 
 export interface RateLimitOptions {
   /** Max messages accepted per connection inside `windowMs` (default 60). */
@@ -59,6 +60,7 @@ export interface RunningOnlineServer {
   readonly wsUrl: string;
   readonly manager: RoomManager;
   readonly store: OnlineStore;
+  readonly queue: QueueService;
   close(): Promise<void>;
 }
 
@@ -138,6 +140,7 @@ export async function startOnlineServer(
         ? {}
         : { disconnectGraceMs: options.disconnectGraceMs }),
     });
+  const queue = ensureQueueService(manager.runtime);
   const now = options.now ?? (() => Date.now());
   const maxPayload = options.maxPayload ?? MAX_MESSAGE_BYTES;
   const handshakeTimeoutMs = options.handshakeTimeoutMs ?? 10_000;
@@ -258,6 +261,11 @@ export async function startOnlineServer(
           clearTimeout(handshakeTimer);
           handshakeTimer = null;
         }
+      } else if (message.type === "queue") {
+        if (handshakeTimer !== null) {
+          clearTimeout(handshakeTimer);
+          handshakeTimer = null;
+        }
       } else if (!helloed) {
         sendError(ws, "unauthorized", "Expected a hello message first", maxBufferedBytes);
         return;
@@ -319,9 +327,11 @@ export async function startOnlineServer(
     wsUrl: `ws://${host === "0.0.0.0" ? "127.0.0.1" : host}:${actualPort}/ws`,
     manager,
     store,
+    queue,
     async close(): Promise<void> {
       if (closed) return;
       closed = true;
+      queue.close();
       if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
       for (const ws of wss.clients) {
         try {
