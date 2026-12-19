@@ -61,7 +61,7 @@ export function Battlefield({
       rulesText: printed?.rulesText ?? [],
       landscape: true,
     },
-    { clickToOpen: true, mouseClickHovers: true, placement: "beside" },
+    { clickToOpen: true, placement: "beside" },
   );
   return (
     <section
@@ -145,6 +145,7 @@ export function Battlefield({
               type="button"
               className={`${styles.bfArtWrap} ${styles.bfPreview}`}
               aria-label={`Preview ${name}`}
+              aria-haspopup="dialog"
               data-bf-art=""
               {...bind}
             >

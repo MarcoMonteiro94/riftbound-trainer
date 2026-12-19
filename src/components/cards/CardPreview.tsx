@@ -630,28 +630,32 @@ function PreviewLayer({
       data-testid="card-preview"
       data-mode={open.mode}
       data-art={card.imageUrl ? "true" : undefined}
+      data-landscape={card.landscape ? "true" : undefined}
       aria-hidden={modal ? undefined : true}
       style={modal ? undefined : placementStyle(open.rect, open.placement)}
+      onClick={modal ? contain : undefined}
     >
       {art}
       {modal ? (
-        text
+        <div className={styles.panel}>
+          {text}
+          {actions ? (
+            <div
+              className={styles.actions}
+              onClick={contain}
+              onPointerDown={contain}
+              onPointerUp={contain}
+            >
+              {actions}
+            </div>
+          ) : null}
+        </div>
       ) : card.imageUrl ? (
         <>
           {/* Kept in the DOM (off screen) so the card's text stays findable. */}
           {textBody(false, styles.offscreen)}
           {noticeLine}
         </>
-      ) : null}
-      {modal && actions ? (
-        <div
-          className={styles.actions}
-          onClick={contain}
-          onPointerDown={contain}
-          onPointerUp={contain}
-        >
-          {actions}
-        </div>
       ) : null}
     </div>
   );
@@ -707,7 +711,7 @@ function PreviewLayer({
         <span aria-hidden="true">×</span>
       </button>
       {body}
-      <p className={styles.hint}>Tap anywhere or press Esc to close</p>
+      <p className={styles.hint}>Tap outside or press Esc to close</p>
     </div>
   );
 }

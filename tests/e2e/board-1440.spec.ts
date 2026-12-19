@@ -1,10 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // #642: at 1440x900 the first-match tip stays off the side panel, exhausted units
-// read their name and Might, the Recruit token shows its art, a mouse click on a
-// battlefield's art opens a preview that closes when the pointer leaves, and a
-// battlefield with units on one side shows them at Base size. At 1280x720 the
-// rail's decision shows its whole list and its Confirm without scrolling.
+// read their name and Might, the Recruit token shows its art, hovering a
+// battlefield's art opens the floating preview while clicking it opens the large
+// dialog (#981), and a battlefield with units on one side shows them at Base size.
+// At 1280x720 the rail's decision shows its whole list and its Confirm without scrolling.
 
 type Box = { x: number; y: number; width: number; height: number };
 const overlap = (a: Box, b: Box) =>
@@ -75,18 +75,29 @@ test("#642: a one-sided battlefield shows its units at Base size", async ({ page
   }
 });
 
-test("#642: a mouse click on a battlefield's art previews it until the pointer leaves", async ({
+test("#642/#981: a mouse hover previews the battlefield art, and a click opens its large dialog", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "mouse");
   await board(page);
   const art = page.getByRole("button", { name: "Preview Navori Fighting Pit" });
-  await art.click();
+  await art.hover();
   const preview = page.getByTestId("card-preview");
   await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute("data-mode", "hover");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.mouse.move(4, 450);
   await expect(preview).toHaveCount(0);
+
+  await art.click();
+  const dialog = page.getByRole("dialog", { name: "Navori Fighting Pit, large preview" });
+  await expect(dialog).toBeVisible();
+  await expect(preview).toHaveAttribute("data-mode", "dialog");
+  await expect(preview.getByTestId("card-text")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close preview" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(art).toBeFocused();
 });
 
 test("#642: at 1280x720 the rail's decision shows its whole list and its Confirm", async ({
