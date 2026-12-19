@@ -561,7 +561,7 @@
 @media (min-width: 720px) {
   .toolbar {
     position: sticky;
-    top: 60px;
+    top: var(--topbar-height);
     z-index: 15;
     display: grid;
     grid-template-columns: minmax(200px, 1.2fr) minmax(0, 2fr);
