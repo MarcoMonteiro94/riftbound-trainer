@@ -218,8 +218,8 @@ describe("buildRiftHuntCatalog on the recorded sample", () => {
     ]);
     expect(card("Fury Rune").prints.map((p) => p.riftbound_id)).toEqual([
       "ogn-007b-298",
-      "opp-007b-298",
       "rad-r01",
+      "opp-007b-298",
       "rad-r01a",
     ]);
     expect(card("Aspirant's Climb").prints.map((p) => p.riftbound_id)).toEqual([
