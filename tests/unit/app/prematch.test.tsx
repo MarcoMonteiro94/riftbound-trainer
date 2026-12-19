@@ -138,6 +138,49 @@ describe("hub pre-match", () => {
     expect(botLink().searchParams.has("first")).toBe(false);
   });
 
+  it("starter and saved deck shortcuts carry opponent, level and First Player from Match setup", () => {
+    seedLocal({ id: "local-a", name: "Local Annie", list: legalList });
+    render();
+    const select = container.querySelector<HTMLSelectElement>("#setup-opponent")!;
+    act(() => {
+      select.value = "local-a";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    press("Master");
+    press("Me");
+    const links = [...container.querySelectorAll<HTMLAnchorElement>("a")];
+    const byLabel = (label: string) => {
+      const link = links.find((a) => a.getAttribute("aria-label") === label);
+      expect(link, label).toBeDefined();
+      return new URL(link!.href, "http://x");
+    };
+    for (const label of ["Play Annie – Dark Child", "Play Garen – Might of Demacia"]) {
+      const url = byLabel(label);
+      expect(url.searchParams.get("p2")).toBe("local-a");
+      expect(url.searchParams.get("level")).toBe("mestre");
+      expect(url.searchParams.get("first")).toBe("p1");
+    }
+    const saved = byLabel("Play Local Annie");
+    expect(saved.searchParams.get("p1")).toBe("local-a");
+    expect(saved.searchParams.get("p2")).toBe("local-a");
+    expect(saved.searchParams.get("level")).toBe("mestre");
+    expect(saved.searchParams.get("first")).toBe("p1");
+    const bot = botLink();
+    expect(bot.searchParams.get("p2")).toBe("local-a");
+    expect(bot.searchParams.get("level")).toBe("mestre");
+    expect(bot.searchParams.get("first")).toBe("p1");
+  });
+
+  it("starter shortcuts keep the other starter as the default opponent", () => {
+    render();
+    const garen = [...container.querySelectorAll<HTMLAnchorElement>("a")].find(
+      (a) => a.getAttribute("aria-label") === "Play Garen – Might of Demacia",
+    )!;
+    const url = new URL(garen.href, "http://x");
+    expect(url.searchParams.get("p1")).toBe("garen");
+    expect(url.searchParams.get("p2")).toBe("annie");
+  });
+
   it("starts from the remembered level and offers Surprise me over any playable deck", () => {
     window.localStorage.setItem(BOT_LEVEL_STORAGE_KEY, "mestre");
     render();
