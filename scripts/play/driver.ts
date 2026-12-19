@@ -271,11 +271,35 @@ async function answerChainWindow(page: Page): Promise<void> {
 /** Passa a prioridade enquanto houver chain (a do jogador e a resposta do bot). */
 export async function passChain(page: Page): Promise<void> {
   const button = chainAction(page);
+  const decision = page.getByTestId("decision");
+  const table = page.getByTestId("match-table");
+  // The Decision section always renders: "No decision pending." is the idle state.
+  const decisionOpen = async (): Promise<boolean> => {
+    const text = (await decision.textContent().catch(() => "")) ?? "";
+    return text.trim().length > 0 && !text.includes("No decision pending.");
+  };
   for (let i = 0; i < 6; i++) {
+    if (await decisionOpen()) return;
     const text = (await button.textContent().catch(() => "")) ?? "";
     if (!(await button.isEnabled().catch(() => false)) || text === "End Turn") return;
+    const seq = await table.getAttribute("data-seq").catch(() => null);
     await answerChainWindow(page);
-    await page.waitForTimeout(150);
+    if (seq === null) await page.waitForTimeout(150);
+    else {
+      // Under load the old button can still be painted after the click; wait for the state to
+      // change (seq or decision) so a second click never skips a pending decision (#882).
+      await expect
+        .poll(
+          async () => {
+            if (await decisionOpen()) return "decision";
+            return await table.getAttribute("data-seq").catch(() => seq);
+          },
+          { timeout: 2_000 },
+        )
+        .not.toBe(seq)
+        .catch(() => {});
+      await page.waitForTimeout(60);
+    }
   }
 }
 

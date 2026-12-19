@@ -158,11 +158,12 @@ jobs:
   e2e-real-play:
     name: e2e (real play, 1440 + 390)
     runs-on: ubuntu-latest
-    # 3 workers no CI, retries 0 (determinístico) e mídia só em falha (#882).
+    # 4 workers no CI, retries 0 (determinístico) e mídia só em falha (#882).
     timeout-minutes: 20
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
+      E2E_WORKERS: "4"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

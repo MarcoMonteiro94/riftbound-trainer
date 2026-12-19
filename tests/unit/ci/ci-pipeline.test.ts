@@ -90,6 +90,11 @@ describe("Playwright CI parallelism (#882)", () => {
     expect(config.workers).toBe(1);
   });
 
+  it("lets a job override the worker count (real play uses 4)", async () => {
+    const config = await loadConfig({ CI: "1", E2E_REAL_PLAY: "1", E2E_WORKERS: "4" });
+    expect(config.workers).toBe(4);
+  });
+
   it("records real-play video, trace and screenshots only on failure", async () => {
     const { realPlayUse } = await import("../../../tests/e2e/real-play/support");
     expect(realPlayUse.video).toBe("retain-on-failure");

@@ -44,8 +44,12 @@ test("table: a card shows the large art and the rules text on hover or long pres
     await page.getByRole("dialog").click({ position: { x: 5, y: 5 } });
     await expect(preview(page)).toHaveCount(0);
   } else {
-    await card.hover();
-    await expect(preview(page)).toBeVisible();
+    // A hover before hydration is lost: hover again until the preview opens (#882 parallel runs).
+    await expect(async () => {
+      await page.mouse.move(5, 5);
+      await card.hover();
+      await expect(preview(page)).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
     await expect(preview(page).locator("h3")).not.toBeEmpty();
     await page.screenshot({ path: "test-results/card-preview-desktop.png" });
     await page.mouse.move(5, 5);
