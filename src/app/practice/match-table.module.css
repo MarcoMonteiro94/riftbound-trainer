@@ -2329,32 +2329,26 @@
   }
 }
 
-/* #503: in the desktop panel the log's tools sit on one compact row. */
+/* #503/#894: the desktop panel keeps the log at reading size (--text-small)
+   and the same 44px tools as the phone; the toolbar wraps instead of shrinking
+   the type. The 248px panel stacks each action's actor above its lines. */
 @media (min-width: 900px) and (min-height: 501px) and (pointer: fine) {
-  .logDrawer [role="toolbar"] {
-    flex-wrap: nowrap;
-    gap: 2px;
-    margin-bottom: var(--space-1);
-  }
-  .logDrawer [role="toolbar"] > button {
-    min-height: 28px;
-    padding: 0 6px;
-    font-size: 10.5px;
-    white-space: nowrap;
-  }
   .logDrawer [role="toolbar"] > span:empty {
     display: none;
   }
 }
 
-/* #503: the panel is narrow; each action names its player above its lines. */
 @media (min-width: 900px) and (min-height: 501px) {
   .logDrawer [data-testid="turn-log"] li {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     padding: var(--space-1) var(--space-2);
-    font-size: var(--text-caption);
-    line-height: 16px;
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+  }
+  .logDrawer [data-testid="turn-log"] li > span:first-child {
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
   }
 }
 /* The top toast (#536) sits over the phone header's middle: the chips it would
