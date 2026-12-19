@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { connectOnline, type OnlineConnection } from "@/lib/sim/online/connection";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
+import type { OnlineDeckOption } from "./online-decks";
 import {
   ONLINE_ROOM_CODE,
   onlineWsUrl,
@@ -20,6 +21,8 @@ export interface OnlineHubProps {
   readonly seedParam?: string;
   /** `?notice=room-closed` shows why the hub brought the player back. */
   readonly noticeParam?: string;
+  /** Starters and legal saved decks offered to Quick match (default Annie). */
+  readonly decks?: readonly OnlineDeckOption[];
 }
 
 function parseSeed(raw: string | undefined): { readonly seed?: number; readonly error?: string } {
@@ -37,7 +40,7 @@ function parseSeed(raw: string | undefined): { readonly seed?: number; readonly 
 
 const ROOM_CLOSED_NOTICE = "The room was closed because the host left.";
 
-export function OnlineHub({ seedParam, noticeParam }: OnlineHubProps) {
+export function OnlineHub({ seedParam, noticeParam, decks }: OnlineHubProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [joinName, setJoinName] = useState("");
@@ -241,7 +244,7 @@ export function OnlineHub({ seedParam, noticeParam }: OnlineHubProps) {
       </div>
 
       <section className={styles.coming} aria-label="More ways to play">
-        <QuickMatchEntry />
+        <QuickMatchEntry decks={decks} />
         <WatchEntry />
       </section>
     </main>

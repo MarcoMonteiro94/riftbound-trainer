@@ -1,9 +1,10 @@
 # Quick match
 
-A player presses Quick match on the hub and waits in the queue, can cancel and return to the hub, is paired with the next player into one shared room with opposite seats and the interactive setup, while a third player stays in the queue and is not pulled into the already matched pair.
+A player chooses a deck on the hub (starters + legal saved decks, default Annie), presses Quick match and waits in the queue, can cancel and return to the hub, is paired with the next player into one shared room with opposite seats and the interactive setup, while a third player stays in the queue and is not pulled into the already matched pair. Each ticket carries its own deck choice to the match.
 
 ## Sub-features
 
+- `quick-deck` offers `quick-match-deck` (44px, default `starter:annie`) and sends the chosen `DeckChoice` in `queue join`; old clients that omit it fall back to Annie.
 - `quick-wait` shows `Searching for an opponent…` and a Cancel button after pressing Quick match.
 - `quick-cancel` cancels during the wait, restores Quick match and keeps the player on `/online`.
 - `quick-pair` pairs two contexts that pressed Quick match into the same `/online/room/<code>` with Player 1/Player 2 seats and the setup board.
@@ -24,7 +25,7 @@ Preconditions:
 - **Wait/cancel.** `report.json` records `cancel wait` with `url: .../online`; screenshot `01-searching.png`.
 - **Pair.** `paired` records the shared code and opposite seats `p1`/`p2`; both tables show the interactive setup and `match-source` contains `Room <code>`; screenshot `02-paired-setup.png`.
 - **Third.** `third player stays out` records the third URL still `/online` after the pair already reached setup.
-- **CI parity.** `tests/e2e/online/matchmaking.spec.ts` scans the pair's WS frames for hidden-card leaks and runs the same cancel/third-player paths.
+- **CI parity.** `tests/e2e/online/matchmaking.spec.ts` scans the pair's WS frames for hidden-card leaks and runs the same cancel/third-player paths; `tests/e2e/online/quick-match-deck.spec.ts` chooses Garen at 1440×900 and 390×844, checks the setup uses the chosen deck and checks the Annie fallback.
 
 ## Gotchas
 

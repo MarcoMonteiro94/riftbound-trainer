@@ -9,44 +9,28 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Seat } from "@/lib/sim/engine";
-import type { DeckChoice, RoomView, SeatView } from "@/lib/sim/online";
+import type { RoomView, SeatView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
 import { CopyInviteButton } from "./copy-invite-button";
 import { LobbySeat } from "./lobby-seat";
+import { deckOptionKey, defaultDeckOptionKey, type OnlineDeckOption } from "./online-decks";
 import styles from "./online.module.css";
+
+export {
+  deckChoiceOf,
+  deckOptionKey,
+  defaultDeckOptionKey,
+  type OnlineDeckOption,
+} from "./online-decks";
 
 const DEFAULT_STARTERS: Readonly<Record<Seat, string>> = {
   p1: "Annie – Dark Child",
   p2: "Garen – Might of Demacia",
 };
 
-/** One deck the lobby can submit as `DeckChoice` (starters and saved decks). */
-export interface OnlineDeckOption {
-  readonly kind: "starter" | "saved";
-  readonly id: string;
-  readonly name: string;
-  readonly legend: string;
-  readonly isLegal: boolean;
-}
-
 export interface OnlineDeckError {
   readonly message: string;
   readonly issues: readonly { readonly code: string; readonly message: string }[];
-}
-
-export function deckOptionKey(option: Pick<OnlineDeckOption, "kind" | "id">): string {
-  return `${option.kind}:${option.id}`;
-}
-
-export function deckChoiceOf(option: OnlineDeckOption): DeckChoice {
-  if (option.kind === "starter") {
-    return { kind: "starter", id: option.id === "garen" ? "garen" : "annie" };
-  }
-  return { kind: "saved", id: option.id };
-}
-
-export function defaultDeckOptionKey(seat: Seat): string {
-  return seat === "p1" ? "starter:annie" : "starter:garen";
 }
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");

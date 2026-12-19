@@ -63,7 +63,7 @@ Run one feature at a time; the stack is a single shared server on port 3001.
 
 Stable handles (accessible names/test ids, no coordinates): hub `online-create-name`, `online-seed`, `online-create`,
 `online-join-name`, `online-join-code`, `online-join`, `watch-room-code-input`, `watch-room`, `quick-match`,
-`quick-match-waiting`, `quick-match-cancel`; lobby `online-room-code`, `online-lobby-source`, `online-deck-select`,
+`quick-match-deck`, `quick-match-waiting`, `quick-match-cancel`; lobby `online-room-code`, `online-lobby-source`, `online-deck-select`,
 `online-ready`, `online-unready`, `online-lobby-status`, `online-copy-invite`, `watch-link-lobby`, `online-leave`;
 table `match-table` (`data-seat`, `data-seq`), `match-source`, `match-header` (`match-menu-toggle` on phones),
 `battlefield-pick`, `turn-order-pick` (`Go second`), `mulligan` (`Keep hand`), `ready-to-start` (`Start game`),

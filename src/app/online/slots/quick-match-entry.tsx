@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Entrada de Quick match no hub online (F7 I8b): abre a fila, mostra espera e
+ * Entrada de Quick match no hub online (F7 I8b): o jogador escolhe o deck
+ * (starters + salvos legais, default Annie), abre a fila, mostra espera e
  * cancelar, exibe erros do servidor e navega para a sala quando pareado.
  */
 
@@ -9,16 +10,29 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { connectQuickMatch, type QuickMatchClient } from "@/lib/sim/client/online/extensions/queue";
 import { PROTOCOL_VERSION } from "@/lib/sim/online";
+import { deckChoiceOf, deckOptionKey, type OnlineDeckOption } from "../online-decks";
 import { onlineWsUrl, readOnlineName, writeOnlineSession } from "../online-session";
 import styles from "../online.module.css";
 
 type Phase = "idle" | "waiting" | "cancelling" | "error";
 
-export function QuickMatchEntry() {
+const DEFAULT_DECK_KEY = "starter:annie";
+
+export interface QuickMatchEntryProps {
+  readonly decks?: readonly OnlineDeckOption[];
+}
+
+export function QuickMatchEntry({ decks = [] }: QuickMatchEntryProps) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [selectedDeck, setSelectedDeck] = useState(DEFAULT_DECK_KEY);
   const clientRef = useRef<QuickMatchClient | null>(null);
+
+  const selectedOption =
+    decks.find((option) => deckOptionKey(option) === selectedDeck) ??
+    decks.find((option) => option.kind === "starter" && option.id === "annie") ??
+    decks[0];
 
   const dispose = () => {
     clientRef.current?.dispose();
@@ -36,11 +50,13 @@ export function QuickMatchEntry() {
     setError(null);
     setPhase("waiting");
     const name = readOnlineName();
+    const deck = selectedOption === undefined ? undefined : deckChoiceOf(selectedOption);
     const joinMessage = {
       type: "queue" as const,
       v: PROTOCOL_VERSION,
       action: "join" as const,
       ...(name === undefined ? {} : { name }),
+      ...(deck === undefined ? {} : { deck }),
     };
     try {
       const client = connectQuickMatch({
@@ -107,37 +123,57 @@ export function QuickMatchEntry() {
   const waiting = phase === "waiting" || phase === "cancelling";
 
   return (
-    <>
-      {waiting ? (
-        <>
-          <p className={styles.status} role="status" data-testid="quick-match-waiting">
-            {phase === "cancelling" ? "Cancelling…" : "Searching for an opponent…"}
-          </p>
+    <div className={styles.quickMatch}>
+      {decks.length > 0 ? (
+        <label className={`${styles.field} ${styles.quickDeck}`}>
+          <span className={styles.label}>Your deck</span>
+          <select
+            className={`${styles.input} ${styles.select}`}
+            data-testid="quick-match-deck"
+            value={selectedOption === undefined ? "" : deckOptionKey(selectedOption)}
+            disabled={waiting}
+            onChange={(event) => setSelectedDeck(event.target.value)}
+          >
+            {decks.map((option) => (
+              <option key={deckOptionKey(option)} value={deckOptionKey(option)}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <div className={styles.quickActions}>
+        {waiting ? (
+          <>
+            <p className={styles.status} role="status" data-testid="quick-match-waiting">
+              {phase === "cancelling" ? "Cancelling…" : "Searching for an opponent…"}
+            </p>
+            <button
+              type="button"
+              className={styles.secondary}
+              data-testid="quick-match-cancel"
+              disabled={phase === "cancelling"}
+              onClick={cancel}
+            >
+              {phase === "cancelling" ? "Cancelling…" : "Cancel"}
+            </button>
+          </>
+        ) : (
           <button
             type="button"
             className={styles.secondary}
-            data-testid="quick-match-cancel"
-            disabled={phase === "cancelling"}
-            onClick={cancel}
+            data-testid="quick-match"
+            onClick={start}
           >
-            {phase === "cancelling" ? "Cancelling…" : "Cancel"}
+            Quick match
           </button>
-        </>
-      ) : (
-        <button
-          type="button"
-          className={styles.secondary}
-          data-testid="quick-match"
-          onClick={start}
-        >
-          Quick match
-        </button>
-      )}
+        )}
+      </div>
       {phase === "error" && error !== null ? (
         <p className={styles.error} role="alert" data-testid="quick-match-error">
           {error}
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
