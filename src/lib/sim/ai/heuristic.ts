@@ -468,7 +468,7 @@ export function createHeuristicBot(
         candidates.flatMap((intent) => (intent.type === "hide" ? [intent.cardId] : [])),
       );
       const facingOpponent = view.chain.items.at(-1)?.controller === opponentOf(seat);
-      function score(intent: IntentInput): number {
+      function score(intent: IntentInput): number | null {
         switch (intent.type) {
           case "standardMove": {
             const gain =
@@ -480,7 +480,9 @@ export function createHeuristicBot(
                 scoring,
               ) -
               0.05 * intent.unitIds.length;
-            return gain > 0 ? gain : -1;
+            // #824: a move with no gain (a negative trade, or leaving a hold for nothing)
+            // is not a candidate; the pass is better even with the level's noise.
+            return gain > 0 ? gain : null;
           }
           case "playCard": {
             const def = definition(input, intent.cardId);
@@ -609,7 +611,9 @@ export function createHeuristicBot(
       const tied: IntentInput[] = [];
       let rng = input.rng;
       for (const choice of candidates) {
-        let rating = score(choice);
+        const base = score(choice);
+        if (base === null) continue;
+        let rating = base;
         if (noise > 0) {
           const draw = nextInt(rng, 1_000_000);
           rng = draw.rng;
@@ -621,6 +625,7 @@ export function createHeuristicBot(
         }
         if (rating === best) tied.push(choice);
       }
+      if (tied.length === 0) return candidates[0]!;
       return tied[nextInt(rng, tied.length).value]!;
     },
   };

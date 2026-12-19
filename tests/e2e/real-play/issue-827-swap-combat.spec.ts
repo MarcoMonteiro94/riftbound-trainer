@@ -4,7 +4,6 @@ import {
   chooseTarget,
   endTurn,
   equipPopover,
-  passChain,
   playFromHand,
   regionCards,
   startMatch,
@@ -169,8 +168,37 @@ test("Azir - Ascendant swaps out of a Combat Showdown without an orphan designat
   );
   await proof.shot("4-after-swap-and-attach");
 
-  // Passing Priority closes the Combat Showdown and the match continues in the Main Phase.
-  await passChain(page);
+  // The bot now has several units at Altar to Unity; assign the attacker's Combat damage,
+  // pass Priority and the Combat Showdown closes as the match continues in the Main Phase.
+  const action = page.getByTestId("chain-action");
+  const autoAssign = page.getByRole("button", { name: "Auto-assign", exact: true });
+  for (let step = 0; step < 60; step++) {
+    if (
+      (await decision.innerText().catch(() => "")).includes("No decision pending.") &&
+      (await action.textContent().catch(() => "")) === "End Turn"
+    ) {
+      break;
+    }
+    if (await autoAssign.isVisible().catch(() => false)) {
+      await autoAssign.click();
+      await page.getByRole("button", { name: "Confirm damage", exact: true }).click();
+      await page.waitForTimeout(80);
+      continue;
+    }
+    const passFocus = page.getByRole("button", { name: "Pass Focus", exact: true });
+    if (await passFocus.isVisible().catch(() => false)) {
+      await passFocus.click();
+      await page.waitForTimeout(80);
+      continue;
+    }
+    const text = (await action.textContent().catch(() => "")) ?? "";
+    if (text !== "" && text !== "End Turn" && (await action.isEnabled().catch(() => false))) {
+      await action.click();
+      await page.waitForTimeout(80);
+      continue;
+    }
+    await page.waitForTimeout(100);
+  }
   await expect(decision).toContainText("No decision pending.");
   await expect(page.getByTestId("chain-action")).toHaveText("End Turn");
   proof.note(

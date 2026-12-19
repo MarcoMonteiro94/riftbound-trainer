@@ -231,8 +231,24 @@ test("Baron Nashor enters the Baron Pit, buffs the others and the 3 battlefields
   expect(buffed.length).toBeGreaterThan(0);
   for (const [key, might] of buffed) expect(after[key], key).toBe(might + 2);
 
-  // 4. A unit moves to the Baron Pit from anywhere.
+  // 4. A unit moves to the Baron Pit from anywhere (resolve any trigger/Showdown first).
+  const resolve = page.getByRole("button", { name: /^(Resolve|Pass Focus)$/ });
   const move = page.getByRole("button", { name: /^Move (?!Baron)/ }).first();
+  for (let i = 0; i < 100 && (await move.count()) === 0; i++) {
+    if (
+      (await resolve
+        .first()
+        .isEnabled()
+        .catch(() => false)) &&
+      (await resolve.first().isVisible())
+    ) {
+      await resolve
+        .first()
+        .click()
+        .catch(() => {});
+    }
+    await page.waitForTimeout(100);
+  }
   await move.click();
   await page.getByRole("button", { name: /^Move here: .*Baron Pit/ }).click();
   await expect(battlefields.getByRole("img", { name: /unit/ })).not.toHaveCount(1);
