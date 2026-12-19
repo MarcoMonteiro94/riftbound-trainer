@@ -17,6 +17,8 @@ export interface OnlineFixture {
   readonly port: number;
   readonly httpUrl: string;
   readonly wsUrl: string;
+  /** Combined stdout/stderr of the online server process so far (for failure reports). */
+  logs(): string;
   stop(): Promise<void>;
 }
 
@@ -93,5 +95,5 @@ export async function startOnlineFixture(
     throw error;
   }
 
-  return { port, httpUrl, wsUrl, stop };
+  return { port, httpUrl, wsUrl, logs: () => output, stop };
 }
