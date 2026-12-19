@@ -95,6 +95,70 @@ test("cancelling during the wait returns to the hub", async ({ browser }) => {
   await page.getByTestId("quick-match-cancel").click();
   await expect(page.getByTestId("quick-match")).toBeVisible();
   await expect(page.getByTestId("quick-match-waiting")).toHaveCount(0);
+  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/online$/);
+
+  await context.close();
+});
+
+test("cancelling before the WebSocket opens returns to the hub without an error", async ({
+  browser,
+}) => {
+  // Atraso a abertura do socket para garantir o clique de Cancel enquanto o
+  // WebSocket ainda está em CONNECTING (o handshake real em 127.0.0.1 é rápido).
+  const context: BrowserContext = await browser.newContext();
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    class SlowWebSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+      readonly CONNECTING = 0;
+      readonly OPEN = 1;
+      readonly CLOSING = 2;
+      readonly CLOSED = 3;
+      readonly url: string;
+      readyState = 0;
+      onopen: ((event: Event) => void) | null = null;
+      onclose: ((event: CloseEvent) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      private readonly timer: ReturnType<typeof setTimeout>;
+
+      constructor(url: string) {
+        this.url = url;
+        this.timer = setTimeout(() => {
+          this.readyState = 1;
+          this.onopen?.(new Event("open"));
+        }, 1500);
+      }
+
+      send(): void {
+        throw new DOMException("Socket is not open", "InvalidStateError");
+      }
+
+      close(): void {
+        clearTimeout(this.timer);
+        this.readyState = 3;
+        this.onclose?.(new CloseEvent("close", { code: 1000, reason: "disposed" }));
+      }
+    }
+    (window as unknown as { WebSocket: unknown }).WebSocket = SlowWebSocket;
+  });
+  await page.goto("/online");
+
+  await page.getByTestId("quick-match").click();
+  await page.getByTestId("quick-match-cancel").click();
+
+  await expect(page.getByTestId("quick-match")).toBeVisible();
+  await expect(page.getByTestId("quick-match-waiting")).toHaveCount(0);
+  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
+  // Depois do atraso, o socket antigo não pode reabrir nem virar alerta.
+  await page.waitForTimeout(1700);
+  await expect(page.getByTestId("quick-match")).toBeVisible();
+  await expect(page.getByTestId("quick-match-waiting")).toHaveCount(0);
+  await expect(page.getByTestId("quick-match-error")).toHaveCount(0);
   await expect(page).toHaveURL(/\/online$/);
 
   await context.close();
