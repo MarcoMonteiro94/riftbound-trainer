@@ -205,8 +205,15 @@
        about 2px below the field, and the strip must stay clear of them. */
     height: 40px;
     min-height: 0;
-    flex-wrap: nowrap;
-    gap: var(--space-1);
+    /* Info on the left; the two settings stack in a 108px column (the old two
+       side-by-side 52px labels plus the gap) so their text can breathe (#889). */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px;
+    grid-template-rows: auto auto;
+    align-content: center;
+    align-items: center;
+    column-gap: var(--space-1);
+    row-gap: 0;
     padding: 0 var(--space-1) 0 var(--space-2);
     border: 0;
     border-radius: 0;
@@ -218,7 +225,9 @@
     box-shadow: inset 2px 0 0 var(--color-primary);
   }
   .info {
-    flex: 1 1 auto;
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    min-width: 0;
   }
   .label {
     display: block;
@@ -227,15 +236,20 @@
     line-height: 12px;
   }
   .speed {
-    flex: none;
-    align-self: stretch;
-    width: 52px;
+    grid-column: 2;
+    align-self: center;
+    width: 100%;
+    min-width: 0;
     min-height: 0;
     gap: 4px;
     padding: 0;
-    font-size: 9px;
+    font-size: var(--text-caption);
     line-height: 11px;
     white-space: normal;
+  }
+  .speed span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .speed input {
     flex: none;
