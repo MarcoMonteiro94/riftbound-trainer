@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { hidesSiteShell, isActivePath, MOBILE_TAB_ITEMS, NAV_ITEMS } from "@/components/shell/nav";
+import {
+  hidesSiteShell,
+  isActivePath,
+  MOBILE_TAB_ITEMS,
+  NAV_ITEMS,
+  sectionLabel,
+} from "@/components/shell/nav";
 import { normalizeTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/components/shell/theme";
 
 describe("shell navigation", () => {
@@ -45,6 +51,22 @@ describe("shell navigation", () => {
     expect(hidesSiteShell("/play")).toBe(false);
     expect(hidesSiteShell("/cards")).toBe(false);
     expect(hidesSiteShell("/decks/abc")).toBe(false);
+  });
+
+  it("keeps the global shell off online rooms and spectator watches but on the hub", () => {
+    expect(hidesSiteShell("/online/room/ABCD2345")).toBe(true);
+    expect(hidesSiteShell("/online/watch/ABCD2345")).toBe(true);
+    expect(hidesSiteShell("/online")).toBe(false);
+    expect(hidesSiteShell("/online/anything")).toBe(false);
+  });
+
+  it("labels shell routes without falling back to Workspace", () => {
+    expect(sectionLabel("/")).toBe("Home");
+    expect(sectionLabel("/play")).toBe("Play");
+    expect(sectionLabel("/cards/abc")).toBe("Cards");
+    expect(sectionLabel("/decks/abc")).toBe("Decks");
+    expect(sectionLabel("/online")).toBe("Online");
+    expect(sectionLabel("/unknown")).toBe("Workspace");
   });
 });
 

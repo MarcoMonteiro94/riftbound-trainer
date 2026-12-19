@@ -35,13 +35,25 @@ export function isActivePath(pathname: string, href: string): boolean {
 
 /**
  * Routes that own the viewport: the match table (focus mode, also the guided
- * tutorial) and the full-bleed login screen do not render the workspace shell.
+ * tutorial), the online room/spectator board and the full-bleed login screen
+ * do not render the workspace shell.
  */
 export function hidesSiteShell(pathname: string): boolean {
   return (
     isActivePath(pathname, "/practice") ||
     isActivePath(pathname, "/tutorial") ||
     isActivePath(pathname, "/login") ||
-    isActivePath(pathname, "/dev")
+    isActivePath(pathname, "/dev") ||
+    isActivePath(pathname, "/online/room") ||
+    isActivePath(pathname, "/online/watch")
   );
+}
+
+/** Topbar breadcrumb label for a shell route; the hub has its own section. */
+export function sectionLabel(pathname: string): string {
+  for (const item of NAV_ITEMS) {
+    if (isActivePath(pathname, item.href)) return item.label;
+  }
+  if (isActivePath(pathname, "/online")) return "Online";
+  return "Workspace";
 }
