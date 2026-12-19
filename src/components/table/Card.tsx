@@ -12,7 +12,7 @@ import { MoveContext, UnitCard } from "./move-interaction";
 import { PickCard, PickTarget, usePick, useTargetMark } from "./pick-interaction";
 import { fanSlots } from "./hand-fan";
 import { useTargeting } from "./targeting";
-import { UNIT_STACK_MIN_ROW, baseIsWide, groupByKey, unitStackKey, unitStacks } from "./unit-stack";
+import { baseIsWide, unitStackKey, unitStacks } from "./unit-stack";
 import type { CSSProperties, ReactNode } from "react";
 import type { CardView, MightView } from "@/lib/sim/client";
 import type { Domain, PowerSymbol } from "@/lib/sim/engine";
@@ -370,7 +370,8 @@ export function CardList({
   /**
    * #683: identical units pile under a "×N" counter in a crowded row (a battlefield). Off
    * while any card of the row is something to tap: each one keeps its own target.
-   * "group" (#755, the Base) also brings identical cards that sit apart next to each other.
+   * "group" (#755/#977, the Base) marks the Base row, which never piles: its copies stay
+   * separate and wrap in the wide row so every one keeps its own art and target.
    */
   readonly stack?: boolean | "group";
 }) {
@@ -386,13 +387,12 @@ export function CardList({
       (targeting?.eligible.has(card.id) ?? false) ||
       (!card.hidden && (ability?.optionsOf(card.id).length ?? 0) > 0),
   );
-  const grouped = stack === "group" && !tappable && given.length >= UNIT_STACK_MIN_ROW;
-  const cards = grouped ? groupByKey(given, unitStackKey) : given;
-  const stacks = stack && !tappable ? unitStacks(cards.map(unitStackKey)) : null;
+  const cards = given;
+  const stacks = stack === true && !tappable ? unitStacks(cards.map(unitStackKey)) : null;
   const piled = stacks?.piled.filter(Boolean).length ?? 0;
   const edges = stacks?.piled.filter((on, i) => on && !stacks.deep[i]).length ?? 0;
-  // #761: the Base row of 4+ slots gets a row of its own (CSS reads these two marks).
-  const wide = fan && stack === "group" && baseIsWide(cards.length - piled, piled > 0);
+  // #761/#977: the Base row of 4+ cards gets a row of its own, wrapping instead of piling.
+  const wide = fan && stack === "group" && baseIsWide(cards.length);
   const className = fan ? styles.fan : strip ? styles.strip : styles.cards;
   const style = fan
     ? ({
@@ -414,7 +414,7 @@ export function CardList({
       aria-label={label}
       style={style}
       tabIndex={strip ? 0 : undefined}
-      data-wide={wide ? (piled > 0 ? "piles" : "rows") : undefined}
+      data-wide={wide ? "rows" : undefined}
     >
       {cards.map((card, index) => {
         const slot = arc?.[index];

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// #761: a Base with 8 different units, Hand Hammers, a Pennant and a Sand Soldier token. Nothing
-// overlaps, so every unit's "Move" button takes a click; #759 item 6: piles don't touch.
+// #761/#977: a Base with 8 different units, 2 Hand Hammers, a Pennant and a Sand Soldier token.
+// Nothing overlaps or piles, every copy keeps its own slot and the page never scrolls.
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMwcEj4DwADRAHQPOLpDgAAAABJRU5ErkJggg==",
   "base64",
@@ -83,25 +83,32 @@ test("a Base with 6+ different objects leaves every unit clickable", async ({ pa
   }
 });
 
-test("piles of a wide Base do not touch each other on desktop (#759 item 6)", async ({
+test("duplicate units in the Base stay side by side on desktop and mobile (#977)", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "viewports are set per case");
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/practice?scenario=base-crowd-755");
-  const picks = page.locator(TABLE).getByRole("button", { name: /^Choose a-rune/ });
-  await picks.first().click();
-  await picks.last().click();
-  await page.getByTestId("decision").getByRole("button", { name: "Confirm" }).click();
-  const base = page.locator(`${TABLE} [aria-label="Your Base"]`);
-  const piles = base.locator("li:has([data-unit-stack])");
-  expect(await piles.count()).toBeGreaterThanOrEqual(2);
-  const boxes: Box[] = [];
-  for (const pile of await piles.all()) {
-    const box = await pile.boundingBox();
-    if (box) boxes.push(box);
+  test.setTimeout(120_000);
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    const at = `${viewport.width}x${viewport.height}`;
+    await page.setViewportSize(viewport);
+    await page.goto("/practice?scenario=base-units-761");
+    await expect(page.locator(TABLE)).toBeVisible();
+    const base = page.locator(`${TABLE} [aria-label="Your Base"]`);
+    await expect(base.locator("ul"), `${at}: wide rows`).toHaveAttribute("data-wide", "rows");
+    await expect(base.locator("[data-unit-stack]"), `${at}: no ×N piles`).toHaveCount(0);
+    await expect(base.locator("li[data-stacked]"), `${at}: no stacked slot`).toHaveCount(0);
+    const hammers = base.locator('li:has([aria-label^="View Hand Hammer"])');
+    await expect(hammers, `${at}: both Hand Hammers shown`).toHaveCount(2);
+    const boxes = (await hammers.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      }),
+    )) as Box[];
+    expect(overlap(boxes[0]!, boxes[1]!), `${at}: the two Hand Hammers apart`).toBe(false);
+    await expectNoScroll(page, at);
   }
-  for (let i = 0; i < boxes.length; i++)
-    for (let j = i + 1; j < boxes.length; j++)
-      expect(overlap(boxes[i]!, boxes[j]!), `piles ${i} and ${j} apart`).toBe(false);
 });

@@ -30,9 +30,11 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean,
     const row = ref.current;
     if (!row) return;
     // #640: while a choice offers these runes, the row grows over the Base beside it.
-    const base = spread
-      ? row.closest("[data-area]")?.querySelector<HTMLElement>(`.${styles.baseColumn}`)
-      : null;
+    // #977: a wide Base sits in its own row above (or below) the runes, so the spread then
+    // uses the free width of the player row beside the runes instead of the Base's span.
+    const area = spread ? row.closest("[data-area]") : null;
+    const base = area?.querySelector<HTMLElement>(`.${styles.baseColumn}`) ?? null;
+    const playerRow = area?.querySelector<HTMLElement>(`.${styles.playerRow}`) ?? null;
     const read = () => {
       const card = row.querySelector<HTMLElement>("[data-rune-card]");
       if (!card) return;
@@ -41,13 +43,20 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean,
       const own = Math.floor(parseFloat(getComputedStyle(row).width));
       const rowBox = row.getBoundingClientRect();
       const baseBox = base?.getBoundingClientRect();
+      const lineBox = playerRow?.getBoundingClientRect();
       // The rects are on screen and the board may be scaled (#642): back to layout px.
       const scale = row.offsetWidth > 0 ? rowBox.width / row.offsetWidth : 1;
-      const reach =
-        runeReach(
-          { start: rowBox.left, end: rowBox.right },
-          baseBox ? { start: baseBox.left, end: baseBox.right } : null,
-        ) / (scale > 0 ? scale : 1);
+      const fromBase = runeReach(
+        { start: rowBox.left, end: rowBox.right },
+        baseBox ? { start: baseBox.left, end: baseBox.right } : null,
+      );
+      const fromRow =
+        fromBase > 0 || !lineBox
+          ? 0
+          : rowBox.left + rowBox.width / 2 < lineBox.left + lineBox.width / 2
+            ? lineBox.right - rowBox.right
+            : rowBox.left - lineBox.left;
+      const reach = (fromBase > 0 ? fromBase : Math.max(0, fromRow)) / (scale > 0 ? scale : 1);
       const w = card.offsetWidth;
       const h = card.offsetHeight;
       // #642: only as far over the Base as a pointer-sized step needs, so the Base stays readable.
@@ -73,6 +82,7 @@ function useRuneRow(ids: string, exhausted: readonly boolean[], spread: boolean,
     const card = row.querySelector("[data-rune-card]");
     if (card) observer.observe(card);
     if (base) observer.observe(base);
+    if (playerRow) observer.observe(playerRow);
     return () => observer.disconnect();
   }, [ids, spread, turned]);
   const layout: RuneRowLayout | null =

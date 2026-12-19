@@ -23,11 +23,10 @@ afterEach(() => {
 });
 
 describe("baseIsWide", () => {
-  it("is false below 4 slots and true from 4", () => {
+  it("is false below 4 cards and true from 4", () => {
     expect(baseIsWide(3)).toBe(false);
     expect(baseIsWide(4)).toBe(true);
     expect(baseIsWide(12)).toBe(true);
-    expect(baseIsWide(3, true)).toBe(true);
   });
 });
 
@@ -56,10 +55,13 @@ describe("the base-units-761 scenario", () => {
     expect(ul?.getAttribute("data-wide")).toBe("rows");
   });
 
-  it("marks a wide Base with piles (#759 item 6) and not a short one", () => {
+  it("keeps duplicate units side by side in the wide Base row (#977), never piled", () => {
     const { view } = setup();
     act(() => root.render(<CardList cards={view.you.base} size="board" fan stack="group" />));
-    expect(container.querySelector("ul")?.getAttribute("data-wide")).toBe("piles");
+    expect(container.querySelector("ul")?.getAttribute("data-wide")).toBe("rows");
+    expect(container.querySelectorAll("[data-unit-stack]")).toHaveLength(0);
+    expect(container.querySelectorAll("li[data-stacked]")).toHaveLength(0);
+    expect(container.querySelectorAll("li")).toHaveLength(view.you.base.length);
     act(() =>
       root.render(<CardList cards={view.you.base.slice(0, 3)} size="board" fan stack="group" />),
     );

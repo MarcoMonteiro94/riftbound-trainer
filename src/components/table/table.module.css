@@ -1068,21 +1068,6 @@
   );
 }
 
-/* #755: piled cards take no room of their own; the others share what the piles leave. */
-.baseBand .fan > .cardSlot + .cardSlot {
-  margin-left: min(
-    0px,
-    calc(
-      (
-          100% - var(--piled-count, 0) * var(--unit-stack-step, 0px) - var(--fan-count) *
-            var(--placed-card-width) - var(--fan-exhausted, 0) *
-            (var(--placed-card-height) - var(--placed-card-width))
-        ) /
-        (var(--fan-count) - 1)
-    )
-  );
-}
-
 .baseBand .fan > .cardSlot:has(.exhausted),
 .areaChampion .fan > .cardSlot:has(.exhausted) {
   display: flex;
@@ -1102,40 +1087,7 @@
   z-index: 2;
 }
 
-/* #755: identical Base objects (Gears, tokens) pile under a "×N" counter on every viewport.
-   A pile shows a 4px edge per card behind the top one (the first two), the rest sit right
-   under it; the row fans in what the piles leave. A gear slot is as wide as its smaller card. */
-.baseBand .fan {
-  --unit-stack-step: 4px;
-  --base-slot-w: var(--placed-card-width);
-  --base-slot-x: var(--placed-card-height);
-}
-
-.baseBand .fan > .cardSlot:has([data-card-type="gear"]) {
-  --base-slot-w: calc(var(--placed-card-width) * 0.72);
-  --base-slot-x: calc(var(--placed-card-height) * 0.72);
-}
-
-.baseBand .fan > .cardSlot[data-stacked] {
-  margin-left: calc(var(--unit-stack-step) - var(--base-slot-w));
-}
-
-.baseBand .fan > .cardSlot[data-stacked]:has(.exhausted) {
-  margin-left: calc(var(--unit-stack-step) - var(--base-slot-x));
-}
-
-.baseBand .fan > .cardSlot[data-stacked="deep"] {
-  margin-left: calc(0px - var(--base-slot-w));
-}
-
-.baseBand .fan > .cardSlot[data-stacked="deep"]:has(.exhausted) {
-  margin-left: calc(0px - var(--base-slot-x));
-}
-
-.baseBand .fan > .cardSlot > .unitStack {
-  display: block;
-}
-
+/* #977: the Base never piles copies behind a "×N" counter; Gears still sit smaller than units. */
 /* The selected hand card rises out of the fan on every pointer: on a phone
    its neighbours would otherwise cover the ring that marks it. */
 .handZone .fan > .cardSlot:has([aria-pressed="true"]) {
@@ -3823,12 +3775,11 @@
   }
 }
 
-/* ---------- #761: a crowded Base takes a full-width row ----------
-   Beside the runes and the corner the Base has room for about 3 cards; with 4+ slots
-   (Card.tsx marks the row `data-wide`) it moves to a row of its own over them. Without piles
-   its cards shrink, then wrap, and never overlap, so every unit stays a target of its own;
-   with piles (nothing tappable then) the desktop row keeps the #755 fan, with a gap between
-   piles (#759 item 6). */
+/* ---------- #761/#977: a crowded Base takes a full-width row ----------
+   Beside the runes and the corner the Base has room for about 3 cards; with 4+ cards
+   (Card.tsx marks the row `data-wide="rows"`) it moves to a row of its own over them. Its cards
+   shrink, then wrap, and never overlap or pile, so every copy stays legible and keeps a target
+   of its own. */
 .baseBand {
   --base-ref-w: var(--placed-card-width);
 }
@@ -3903,22 +3854,6 @@
     grid-template-areas:
       "corner runes runes"
       "base base base";
-  }
-
-  /* #759 item 6: a gap between piles. */
-  .baseBand .fan[data-wide="piles"] > .cardSlot:not([data-stacked]) + .cardSlot:not([data-stacked]),
-  .baseBand .fan[data-wide="piles"] > .cardSlot[data-stacked] + .cardSlot:not([data-stacked]) {
-    margin-left: min(
-      var(--base-gap),
-      calc(
-        (
-            100% - var(--piled-count, 0) * var(--unit-stack-step, 0px) - var(--fan-count) *
-              var(--placed-card-width) - var(--fan-exhausted, 0) *
-              (var(--placed-card-height) - var(--placed-card-width))
-          ) /
-          (var(--fan-count) - 1)
-      )
-    );
   }
 }
 

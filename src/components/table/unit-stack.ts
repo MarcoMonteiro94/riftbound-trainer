@@ -9,6 +9,9 @@ import type { CardView } from "@/lib/sim/client";
 /** Rows with fewer cards fan as before. */
 export const UNIT_STACK_MIN_ROW = 4;
 
+// #977: the Base never piles. Its duplicate units stay separate, side by side or wrapped,
+// so every copy keeps its own name/art and target while the wide row has room.
+
 /**
  * What a unit shows on the table; two units with the same key look the same, so one can
  * stand for the other. Null for a card that never piles (hidden, facedown, with gear).
@@ -61,40 +64,12 @@ export function unitStacks(keys: readonly (string | null)[], enabled = true): Un
 }
 
 /**
- * #761: a Base with this many slots (a pile counts as one) no longer fits beside the runes and
- * the corner: it takes a full-width row of its own, and without piles its cards wrap instead of
- * overlapping, so every unit keeps a target of its own.
+ * #761/#977: a Base with this many cards no longer fits beside the runes and the corner: it
+ * takes a full-width row of its own, where its cards shrink and wrap instead of overlapping,
+ * so every copy stays visible and keeps a target of its own.
  */
 export const BASE_WIDE_MIN_SLOTS = 4;
 
-/** With piles, 3 groups already touch in the narrow column (#759 item 6), so 3 slots suffice. */
-export const BASE_WIDE_MIN_PILED_SLOTS = 3;
-
-export function baseIsWide(slots: number, piles = false): boolean {
-  return slots >= (piles ? BASE_WIDE_MIN_PILED_SLOTS : BASE_WIDE_MIN_SLOTS);
-}
-
-/**
- * #755: a Base holds objects of every kind in the order they came; identical ones may sit
- * apart. Brings each group together, in the order its first card appeared, so they pile.
- * A card that never piles (key null) keeps its place.
- */
-export function groupByKey<T>(items: readonly T[], keyOf: (item: T) => string | null): T[] {
-  const groups = new Map<string, T[]>();
-  const order: (T[] | T)[] = [];
-  for (const item of items) {
-    const key = keyOf(item);
-    if (key === null) {
-      order.push(item);
-      continue;
-    }
-    const group = groups.get(key);
-    if (group) group.push(item);
-    else {
-      const fresh = [item];
-      groups.set(key, fresh);
-      order.push(fresh);
-    }
-  }
-  return order.flatMap((entry) => (Array.isArray(entry) ? entry : [entry]));
+export function baseIsWide(slots: number): boolean {
+  return slots >= BASE_WIDE_MIN_SLOTS;
 }
