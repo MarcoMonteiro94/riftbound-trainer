@@ -6,6 +6,7 @@
  */
 
 import {
+  PROTOCOL_VERSION,
   parseServerMessage,
   type ClientMessage,
   type ServerMessage,
@@ -36,6 +37,13 @@ export interface QuickMatchClientOptions {
 export interface QuickMatchClient {
   readonly status: QuickMatchConnectionStatus;
   send(message: ClientMessage): boolean;
+  /**
+   * Cancels the queue request: sends `queue cancel` when the socket is open
+   * and reports true so the hub waits for the server reply. Before the socket
+   * opens (or if the send fails) it only closes locally and returns false, so
+   * cancelling during the handshake is silent instead of an error.
+   */
+  cancel(): boolean;
   close(): void;
   dispose(): void;
 }
@@ -103,6 +111,22 @@ export function connectQuickMatch(options: QuickMatchClientOptions): QuickMatchC
     status = "closed";
   };
 
+  const sendCancel = (): boolean => {
+    if (disposed || status !== "connected" || socket.readyState !== OPEN) return false;
+    try {
+      socket.send(
+        JSON.stringify({
+          type: "queue",
+          v: PROTOCOL_VERSION,
+          action: "cancel",
+        } satisfies ClientMessage),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   return {
     get status() {
       return status;
@@ -115,6 +139,11 @@ export function connectQuickMatch(options: QuickMatchClientOptions): QuickMatchC
       } catch {
         return false;
       }
+    },
+    cancel(): boolean {
+      if (sendCancel()) return true;
+      close();
+      return false;
     },
     close,
     dispose: close,

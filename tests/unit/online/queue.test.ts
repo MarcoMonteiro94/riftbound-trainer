@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WebSocket as WsClient } from "ws";
 import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
 import {
@@ -8,7 +8,9 @@ import {
   type DeckChoice,
   type MatchSnapshot,
   type ServerMessage,
+  type WebSocketLike,
 } from "@/lib/sim/online";
+import { connectQuickMatch } from "@/lib/sim/client/online/extensions/queue";
 import { QueueService } from "@/server/online/queue-service";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
 import { startOnlineServer, type RunningOnlineServer } from "@/server/online/server";
@@ -453,5 +455,107 @@ describe("Quick match over the WebSocket server", () => {
     expect(server.queue.pendingCount).toBe(1);
     await server.close();
     expect(server.queue.pendingCount).toBe(0);
+  });
+});
+
+class FakeSocket implements WebSocketLike {
+  readyState = 0;
+  onopen: ((event: unknown) => void) | null = null;
+  onclose: ((event: { readonly code?: number; readonly reason?: string }) => void) | null = null;
+  onmessage: ((event: { readonly data: unknown }) => void) | null = null;
+  onerror: ((event: unknown) => void) | null = null;
+  readonly sent: string[] = [];
+  closed = false;
+
+  send(data: string): void {
+    if (this.readyState !== 1) throw new Error("socket not open");
+    this.sent.push(data);
+  }
+
+  close(): void {
+    this.closed = true;
+    this.readyState = 3;
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.({});
+  }
+}
+
+function socketFactory() {
+  const created: FakeSocket[] = [];
+  class TestSocket extends FakeSocket {
+    constructor() {
+      super();
+      created.push(this);
+    }
+  }
+  return { created, TestSocket };
+}
+
+describe("Quick match client", () => {
+  it("cancelling before the socket opens disposes locally without an error", () => {
+    const { created, TestSocket } = socketFactory();
+    const statuses: string[] = [];
+    const errors: ServerMessage[] = [];
+    const client = connectQuickMatch({
+      url: "ws://example.test/ws",
+      WebSocketImpl: TestSocket,
+      onQueue: () => {},
+      onError: (message) => errors.push(message),
+      onStatus: (status) => statuses.push(status),
+    });
+    const socket = created[0]!;
+
+    expect(client.status).toBe("connecting");
+    expect(client.cancel()).toBe(false);
+    expect(socket.closed).toBe(true);
+    expect(socket.sent).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(statuses).toEqual([]);
+    expect(client.status).toBe("closed");
+  });
+
+  it("cancelling once connected sends queue cancel and waits for the server", () => {
+    const { created, TestSocket } = socketFactory();
+    const statuses: string[] = [];
+    const client = connectQuickMatch({
+      url: "ws://example.test/ws",
+      WebSocketImpl: TestSocket,
+      onQueue: () => {},
+      onError: () => {},
+      onStatus: (status) => statuses.push(status),
+    });
+    const socket = created[0]!;
+
+    socket.open();
+    expect(client.status).toBe("connected");
+    expect(client.cancel()).toBe(true);
+    expect(socket.closed).toBe(false);
+    expect(JSON.parse(socket.sent.at(-1)!)).toMatchObject({
+      type: "queue",
+      action: "cancel",
+    });
+    expect(statuses).toEqual(["connected"]);
+  });
+
+  it("cancelling after the send fails also falls back to a local dispose", () => {
+    const { created, TestSocket } = socketFactory();
+    const client = connectQuickMatch({
+      url: "ws://example.test/ws",
+      WebSocketImpl: TestSocket,
+      onQueue: () => {},
+      onError: () => {},
+    });
+    const socket = created[0]!;
+
+    socket.open();
+    vi.spyOn(socket, "send").mockImplementation(() => {
+      throw new Error("socket went away");
+    });
+    expect(client.cancel()).toBe(false);
+    expect(socket.closed).toBe(true);
+    expect(client.status).toBe("closed");
   });
 });

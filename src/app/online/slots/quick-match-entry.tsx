@@ -96,18 +96,12 @@ export function QuickMatchEntry() {
   const cancel = () => {
     const client = clientRef.current;
     if (client === null) return;
-    setPhase("cancelling");
-    if (
-      !client.send({
-        type: "queue",
-        v: PROTOCOL_VERSION,
-        action: "cancel",
-      })
-    ) {
+    if (!client.cancel()) {
       dispose();
-      setPhase("error");
-      setError("Not connected to the game server.");
+      setPhase("idle");
+      return;
     }
+    setPhase("cancelling");
   };
 
   const waiting = phase === "waiting" || phase === "cancelling";
