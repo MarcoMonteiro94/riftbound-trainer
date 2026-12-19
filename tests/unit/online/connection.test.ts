@@ -175,6 +175,40 @@ describe("OnlineConnection", () => {
     connection.dispose();
   });
 
+  it("forwards a large spectator welcome snapshot above 64 KiB to the handler", () => {
+    const { handlers, messages } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      pingIntervalMs: 0,
+      hello: () => HELLO,
+    });
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    const large: ServerMessage = {
+      type: "welcome",
+      v: 1,
+      role: "spectator",
+      roomCode: "ABCD2345",
+      room: roomView(),
+      snapshot: {
+        ...snapshot(1),
+        view: { pad: "x".repeat(100 * 1024) } as unknown as MatchSnapshot["view"],
+      },
+    };
+    const raw = JSON.stringify(large);
+    expect(Buffer.byteLength(raw, "utf8")).toBeGreaterThan(64 * 1024);
+    socket.receive(raw);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({
+      type: "welcome",
+      role: "spectator",
+      snapshot: { seq: 1 },
+    });
+    connection.dispose();
+  });
+
   it("reconnects with backoff after an unexpected close and re-runs hello", () => {
     const { handlers, statuses } = collectHandlers();
     let token = "first";

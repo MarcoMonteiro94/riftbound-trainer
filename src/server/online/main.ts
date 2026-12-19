@@ -6,7 +6,7 @@
  */
 
 import { DEFAULT_TIMEOUT_POLICY } from "@/lib/sim/online";
-import { startOnlineServer } from "./server";
+import { DEFAULT_MAX_BUFFERED_BYTES, startOnlineServer } from "./server";
 import { createPostgresSavedDeckLookup, selectOnlineStore } from "./postgres-store";
 
 function envInt(name: string, fallback: number): number {
@@ -31,7 +31,7 @@ async function main(): Promise<void> {
     store,
     handshakeTimeoutMs: envInt("ONLINE_HANDSHAKE_TIMEOUT_MS", 10_000),
     heartbeatIntervalMs: envInt("ONLINE_HEARTBEAT_INTERVAL_MS", 30_000),
-    maxBufferedBytes: envInt("ONLINE_MAX_BUFFERED_BYTES", 1_000_000),
+    maxBufferedBytes: envInt("ONLINE_MAX_BUFFERED_BYTES", DEFAULT_MAX_BUFFERED_BYTES),
     rateLimit: {
       maxMessages: envInt("ONLINE_RATE_LIMIT_MAX", 60),
       windowMs: envInt("ONLINE_RATE_LIMIT_WINDOW_MS", 1000),

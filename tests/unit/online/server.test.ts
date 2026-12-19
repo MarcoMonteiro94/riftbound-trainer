@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket as WsClient } from "ws";
 import type { GameState, IntentInput } from "@/lib/sim/engine";
 import {
+  MAX_SERVER_MESSAGE_BYTES,
   parseServerMessage,
   type ClientMessage,
   type MatchSnapshot,
   type ServerMessage,
 } from "@/lib/sim/online";
 import {
+  DEFAULT_MAX_BUFFERED_BYTES,
   sendServerMessage,
   startOnlineServer,
   type RunningOnlineServer,
@@ -500,6 +502,10 @@ describe("online WebSocket server", () => {
 });
 
 describe("sendServerMessage backpressure", () => {
+  it("keeps the default backpressure budget above the server message limit", () => {
+    expect(DEFAULT_MAX_BUFFERED_BYTES).toBeGreaterThan(MAX_SERVER_MESSAGE_BYTES);
+  });
+
   it("terminates a slow socket instead of buffering past the limit", () => {
     const sent: string[] = [];
     let terminated = false;

@@ -4,9 +4,11 @@ import type { CardDefinitionMap, GameEvent, GameState } from "@/lib/sim/engine";
 import {
   MAX_MESSAGE_BYTES,
   MAX_NAME_LENGTH,
+  MAX_SERVER_MESSAGE_BYTES,
   PROTOCOL_VERSION,
   clientMessageSchema,
   deckChoiceSchema,
+  messageByteLength,
   parseClientMessage,
   parseServerMessage,
   rejectionCodeSchema,
@@ -155,9 +157,10 @@ const SERVER_MESSAGES: readonly ServerMessage[] = [
 ];
 
 describe("protocol v1", () => {
-  it("exports the version and the message size limit", () => {
+  it("exports the version and the message size limits", () => {
     expect(PROTOCOL_VERSION).toBe(1);
     expect(MAX_MESSAGE_BYTES).toBe(64 * 1024);
+    expect(MAX_SERVER_MESSAGE_BYTES).toBe(1024 * 1024);
     expect(MAX_NAME_LENGTH).toBe(24);
   });
 
@@ -301,12 +304,77 @@ describe("protocol v1", () => {
       type: "error",
       v: 1,
       code: "internal_error",
-      message: "x".repeat(MAX_MESSAGE_BYTES),
+      message: "x".repeat(MAX_SERVER_MESSAGE_BYTES),
     };
     expect(serverMessageSchema.safeParse(oversizedServer).success).toBe(false);
     expect(parseServerMessage(oversizedServer)).toMatchObject({
       ok: false,
       code: "message_too_large",
+    });
+  });
+
+  it("accepts a spectator welcome snapshot above 64 KiB up to the server limit", () => {
+    const snapshot: MatchSnapshot = {
+      ...SNAPSHOT,
+      view: { pad: "x".repeat(100 * 1024) } as unknown as GameState,
+    };
+    const message: ServerMessage = {
+      type: "welcome",
+      v: 1,
+      role: "spectator",
+      roomCode: ROOM.code,
+      room: ROOM,
+      snapshot,
+    };
+    const raw = JSON.stringify(message);
+    expect(messageByteLength(raw)).toBeGreaterThan(MAX_MESSAGE_BYTES);
+    expect(messageByteLength(raw)).toBeLessThan(MAX_SERVER_MESSAGE_BYTES);
+    expect(serverMessageSchema.safeParse(message).success).toBe(true);
+    expect(parseServerMessage(raw)).toEqual({ ok: true, message });
+    expect(parseServerMessage(message)).toEqual({ ok: true, message });
+  });
+
+  it("rejects server messages above the server limit while keeping the client limit at 64 KiB", () => {
+    const absurd: ServerMessage = {
+      type: "welcome",
+      v: 1,
+      role: "spectator",
+      roomCode: ROOM.code,
+      room: ROOM,
+      snapshot: {
+        ...SNAPSHOT,
+        view: { pad: "x".repeat(MAX_SERVER_MESSAGE_BYTES) } as unknown as GameState,
+      },
+    };
+    expect(serverMessageSchema.safeParse(absurd).success).toBe(false);
+    expect(parseServerMessage(JSON.stringify(absurd))).toMatchObject({
+      ok: false,
+      code: "message_too_large",
+      message: `Message exceeds ${MAX_SERVER_MESSAGE_BYTES} bytes`,
+    });
+    expect(parseServerMessage(absurd)).toMatchObject({
+      ok: false,
+      code: "message_too_large",
+    });
+
+    const mediumClient = {
+      type: "intent",
+      v: 1,
+      intentId: "i1",
+      expectedSeq: 0,
+      intent: {
+        type: "decide",
+        seat: "p1",
+        decisionId: "d1",
+        answer: "x".repeat(100 * 1024),
+      },
+    };
+    expect(messageByteLength(mediumClient)).toBeGreaterThan(MAX_MESSAGE_BYTES);
+    expect(messageByteLength(mediumClient)).toBeLessThan(MAX_SERVER_MESSAGE_BYTES);
+    expect(parseClientMessage(mediumClient)).toMatchObject({
+      ok: false,
+      code: "message_too_large",
+      message: `Message exceeds ${MAX_MESSAGE_BYTES} bytes`,
     });
   });
 

@@ -3,7 +3,7 @@ import { starterMatchSetup } from "@/lib/sim/cards";
 import type { CardDefinitionMap, IntentInput, Seat } from "@/lib/sim/engine";
 import {
   MatchSession,
-  MAX_MESSAGE_BYTES,
+  MAX_SERVER_MESSAGE_BYTES,
   MemoryOnlineStore,
   PROTOCOL_VERSION,
   type ClientMessage,
@@ -223,6 +223,6 @@ describe("online incremental state frames (#944)", () => {
     const lastSize = avg(sizes.slice(3 * quarter, n));
     expect(lastCpu).toBeLessThan(firstCpu * 2);
     expect(lastSize).toBeLessThan(firstSize * 1.5);
-    expect(Math.max(...sizes)).toBeLessThanOrEqual(MAX_MESSAGE_BYTES);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(MAX_SERVER_MESSAGE_BYTES);
   }, 30_000);
 });
