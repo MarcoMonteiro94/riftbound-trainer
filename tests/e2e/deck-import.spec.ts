@@ -221,6 +221,18 @@ test("a list with Rune Pool and Sideboard imports its runes with no skipped line
   await expect(page.getByTestId("import-counter-battlefields")).toHaveText("3/3");
   await expect(page.getByTestId("import-warnings")).toHaveCount(0);
   await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+
+  const sideboard = page.getByTestId("import-cards").locator('[data-section="sideboard"]');
+  await expect(sideboard).toBeVisible();
+  await expect(sideboard).toContainText("Sideboard");
+  await expect(sideboard.locator('[data-card-name="Decree of Focus"]')).toContainText("×2");
+  await expect(sideboard.locator('[data-card-name="An Offer You Can\'t Refuse"]')).toContainText(
+    "×2",
+  );
+  for (const name of ["Rebuke", "Abandon", "Baron Nashor", "Vilemaw", "Akali - Silent", "Hush"]) {
+    await expect(sideboard.locator(`[data-card-name="${name}"]`)).toContainText("×1");
+  }
+  await expect(sideboard.locator("li")).toHaveCount(8);
 });
 
 test("the preview lists each recognized card with count and art, and flags unknown lines (#734)", async ({

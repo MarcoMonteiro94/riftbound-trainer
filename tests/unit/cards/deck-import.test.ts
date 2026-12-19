@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   deckFileName,
@@ -38,6 +39,44 @@ describe("previewDeckImport cards (#734)", () => {
     expect(first.imageUrl === null || first.imageUrl.startsWith("https://")).toBe(true);
     expect(byId.battlefields!.rows.every((r) => r.landscape)).toBe(true);
     expect(byId.mainDeck!.rows.every((r) => !r.landscape)).toBe(true);
+  });
+
+  it("includes a sideboard section in list order without changing counters (#885)", () => {
+    const text = readFileSync(
+      "tests/unit/cards/fixtures/deck-text/vex-gloomist-rune-pool.txt",
+      "utf8",
+    );
+    const { cards, counts, issues, warnings, list } = previewDeckImport(text);
+    expect(cards.map((s) => s.id)).toEqual([
+      "legend",
+      "champion",
+      "mainDeck",
+      "runes",
+      "battlefields",
+      "sideboard",
+    ]);
+    const sideboard = cards.find((s) => s.id === "sideboard")!;
+    expect(sideboard.label).toBe("Sideboard");
+    expect(sideboard.rows.map((r) => [r.name, r.count])).toEqual([
+      ["Decree of Focus", 2],
+      ["An Offer You Can't Refuse", 2],
+      ["Rebuke", 1],
+      ["Abandon", 1],
+      ["Baron Nashor", 1],
+      ["Vilemaw", 1],
+      ["Akali - Silent", 1],
+      ["Hush", 1],
+    ]);
+    expect(sideboard.rows.every((r) => r.state === "recognized" && !r.landscape)).toBe(true);
+    expect(counts).toEqual({ main: 40, runes: 12, battlefields: 3 });
+    expect(issues).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(list.sideboard).toHaveLength(8);
+  });
+
+  it("omits the sideboard section when the list has none (#885)", () => {
+    const { cards } = previewDeckImport(formatDeckText(annie));
+    expect(cards.some((s) => s.id === "sideboard")).toBe(false);
   });
 
   it("shows the matched canonical name for a loose line", () => {
