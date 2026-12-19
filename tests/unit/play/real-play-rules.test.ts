@@ -43,7 +43,7 @@ describe("scripts/play CLI", () => {
 });
 
 describe("scripts/play/decks", () => {
-  it.each(["azir", "akali", "annie"])("%s is a legal deck", (name) => {
+  it.each(["azir", "akali", "annie", "hextech"])("%s is a legal deck", (name) => {
     expect(validateDeck(loadDeck(name) as DeckList)).toEqual([]);
   });
 });
