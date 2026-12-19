@@ -3,11 +3,15 @@ import {
   getMight,
   ASSIGN_COMBAT_DAMAGE,
   nextInt,
+  objectsMatching,
   opponentOf,
   type BattlefieldState,
   type CardDefinition,
   type CardInstanceId,
+  type EvalContext,
   type IntentInput,
+  type ObjectFilter,
+  type ObjectRef,
   type Step,
 } from "@/lib/sim/engine";
 import { modeStepOf } from "@/lib/sim/engine/dsl/modes";
@@ -238,12 +242,94 @@ function topEffect(input: BotInput): Step | undefined {
   return item?.controller === input.seat ? effectOfItem(input.view, item, input.defs) : undefined;
 }
 
+type StepFilters = Readonly<Record<string, ObjectFilter>>;
+
+function chooseFilters(step: Step | undefined): Record<string, ObjectFilter> {
+  if (step === undefined) return {};
+  switch (step.kind) {
+    case "choose":
+      return { [step.bind]: step.filter };
+    case "split":
+      return { [step.bind]: step.filter };
+    case "sequence":
+      return step.steps.reduce<Record<string, ObjectFilter>>(
+        (total, part) => ({ ...total, ...chooseFilters(part) }),
+        {},
+      );
+    case "may":
+    case "eachPlayer":
+    case "repeat":
+    case "payToDo":
+    case "doThis":
+      return chooseFilters(step.step);
+    case "if":
+    case "ifYouDid":
+      return {
+        ...chooseFilters(step.then),
+        ...(step.else ? chooseFilters(step.else) : {}),
+      };
+    case "chooseMode":
+      return step.modes.reduce<Record<string, ObjectFilter>>(
+        (total, mode) => ({ ...total, ...chooseFilters(mode) }),
+        {},
+      );
+    case "doModes":
+      return step.modes.reduce<Record<string, ObjectFilter>>(
+        (total, mode) =>
+          mode.reduce<Record<string, ObjectFilter>>(
+            (inner, part) => ({ ...inner, ...chooseFilters(part) }),
+            total,
+          ),
+        {},
+      );
+    default:
+      return {};
+  }
+}
+
+function targetFilter(target: ObjectRef, filters: StepFilters): ObjectFilter | undefined {
+  if (target === "self") return undefined;
+  if (typeof target === "object" && "bound" in target) return filters[target.bound];
+  return target;
+}
+
+function targetPresence(
+  filter: ObjectFilter | undefined,
+  input: BotInput,
+): { readonly friendly: boolean; readonly enemy: boolean } | undefined {
+  if (filter === undefined) return undefined;
+  try {
+    const ctx: EvalContext = {
+      defs: input.defs,
+      rules: input.rules,
+      source: null,
+      sourceType: "spell",
+      controller: input.seat,
+      bindings: {},
+    };
+    const ids = objectsMatching(input.view, filter, ctx);
+    let friendly = false;
+    let enemy = false;
+    for (const id of ids) {
+      const card = input.view.cards[id];
+      if (!card) continue;
+      if (card.controller === input.seat) friendly = true;
+      else enemy = true;
+    }
+    return { friendly, enemy };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Small intent-level estimates for effects that cannot be simulated from the view. */
 function effectValue(
   step: Step | undefined,
   input: BotInput,
   weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS,
+  filters: StepFilters = {},
 ): number {
+  const known = { ...chooseFilters(step), ...filters };
   switch (step?.kind) {
     case "draw": {
       const amount = typeof step.amount === "number" ? step.amount : 1;
@@ -260,11 +346,145 @@ function effectValue(
     case "counter":
       return input.view.chain.items.at(-1)?.controller === opponentOf(input.seat) ? 4 : -1;
     case "may":
-      return Math.max(0, effectValue(step.step, input, weights));
+      return Math.max(0, effectValue(step.step, input, weights, known));
     case "sequence":
-      return step.steps.reduce((total, part) => total + effectValue(part, input, weights), 0);
+      return step.steps.reduce(
+        (total, part) => total + effectValue(part, input, weights, known),
+        0,
+      );
+    case "chooseMode": {
+      const values = step.modes
+        .map((mode) => effectValue(mode, input, weights, known))
+        .sort((a, b) => b - a);
+      const count = Math.max(1, Math.min(step.count, values.length));
+      return values.slice(0, count).reduce((total, value) => total + value, 0);
+    }
+    case "eachPlayer":
+      return effectValue(step.step, input, weights, known);
+    case "repeat": {
+      const times = typeof step.times === "number" ? step.times : 1;
+      return effectValue(step.step, input, weights, known) * Math.max(1, Math.min(times, 5));
+    }
+    case "payToDo":
+      return effectValue(step.step, input, weights, known) - 0.5;
+    case "ifYouDid":
+      return Math.max(
+        0,
+        effectValue(step.then, input, weights, known),
+        step.else ? effectValue(step.else, input, weights, known) : 0,
+      );
+    case "doThis":
+      return effectValue(step.step, input, weights, known);
+    case "doModes": {
+      const pick = typeof step.pick === "number" ? step.pick : step.pick.upTo;
+      const values = step.modes
+        .map((mode) =>
+          mode.reduce((total, part) => total + effectValue(part, input, weights, known), 0),
+        )
+        .sort((a, b) => b - a);
+      return values
+        .slice(0, Math.max(1, Math.min(pick, values.length)))
+        .reduce((total, value) => total + value, 0);
+    }
+    case "if":
+      return Math.max(
+        0,
+        effectValue(step.then, input, weights, known),
+        step.else ? effectValue(step.else, input, weights, known) : 0,
+      );
+    case "createDelayed": {
+      const ability = step.delayed.ability;
+      if (ability.kind === "activated" || ability.kind === "triggered") {
+        return Math.max(1, effectValue(ability.effect, input, weights, known));
+      }
+      return 1;
+    }
     case "discard":
       return step.who === "opponent" ? 2 : -2;
+    case "returnToHand": {
+      const filter = targetFilter(step.target, known);
+      const presence = targetPresence(filter, input);
+      if (presence === undefined) return 2.5;
+      if (filter?.zone === "trash") return presence.friendly ? 2.5 : 0;
+      if (filter?.zone !== undefined && filter.zone !== "board")
+        return presence.friendly || presence.enemy ? 1 : 0;
+      return presence.enemy ? 2.5 : 0;
+    }
+    case "kill": {
+      const presence = targetPresence(targetFilter(step.target, known), input);
+      return presence === undefined ? 3 : presence.enemy ? 3 : 0;
+    }
+    case "banish": {
+      const presence = targetPresence(targetFilter(step.target, known), input);
+      return presence === undefined ? 2.5 : presence.enemy ? 2.5 : 0;
+    }
+    case "ready":
+      return 1.5;
+    case "add": {
+      const energy =
+        typeof step.energy === "number" ? step.energy : step.energy === undefined ? 0 : 1;
+      const universal =
+        typeof step.universal === "number" ? step.universal : step.universal === undefined ? 0 : 1;
+      const value = Math.min(4, energy * 0.5 + (step.power?.length ?? 0) + universal);
+      return step.player === "opponent" ? -value : value;
+    }
+    case "prevent":
+      return 1.5;
+    case "heal":
+    case "recall":
+    case "empower":
+    case "addCounter":
+    case "removeCounter":
+    case "channel":
+    case "buffBonus":
+    case "grantKeywordsFrom":
+    case "restrictPlayer":
+      return 1;
+    case "raiseMightTo":
+      return 1.5;
+    case "double":
+      return 2;
+    case "swapMight":
+      return 1;
+    case "createToken":
+      return 2;
+    case "copyTraits":
+      return 1;
+    case "attach":
+    case "copyRulesText":
+    case "grantPlayFrom":
+    case "playAgain":
+      return 1;
+    case "gainControl":
+      return 3;
+    case "gainPoint": {
+      const amount = typeof step.amount === "number" ? step.amount : 1;
+      const value = amount * 3;
+      return step.player === "opponent" ? -value : value;
+    }
+    case "activateConquer":
+    case "becomeUnitGear":
+    case "addBattlefieldToken":
+      return 1;
+    case "returnToChampionZone":
+      return 2;
+    case "takeExtraTurn": {
+      const value = 4;
+      return step.who === "opponent" ? -value : value;
+    }
+    case "winTheGame":
+      return step.player === "opponent" ? -100 : 100;
+    case "moveLooked":
+      return step.to === "hand" ? 1.5 : step.to === "trash" ? 1 : 0.5;
+    case "putInTrash":
+      return 1.5;
+    case "burn":
+      return step.who === "opponent" ? 1 : -1;
+    case "look":
+    case "predict":
+    case "revealTopRune":
+    case "revealUntil":
+      return 0.5;
     default:
       return 0;
   }
@@ -305,7 +525,9 @@ function stepValue(
   step: Step | undefined,
   input: BotInput,
   weights: HeuristicWeights = DEFAULT_HEURISTIC_WEIGHTS,
+  filters: StepFilters = {},
 ): number {
+  const known = { ...chooseFilters(step), ...filters };
   switch (step?.kind) {
     case "playCardFrom":
       return 3;
@@ -319,13 +541,16 @@ function stepValue(
     case "deal":
       return 2;
     case "if":
-      return Math.max(stepValue(step.then, input, weights), stepValue(step.else, input, weights));
+      return Math.max(
+        stepValue(step.then, input, weights, known),
+        stepValue(step.else, input, weights, known),
+      );
     case "may":
-      return Math.max(0, stepValue(step.step, input, weights));
+      return Math.max(0, stepValue(step.step, input, weights, known));
     case "sequence":
-      return step.steps.reduce((total, part) => total + stepValue(part, input, weights), 0);
+      return step.steps.reduce((total, part) => total + stepValue(part, input, weights, known), 0);
     default:
-      return effectValue(step, input, weights);
+      return effectValue(step, input, weights, known);
   }
 }
 

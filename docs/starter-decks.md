@@ -237,13 +237,14 @@ Amostra registrada: 3232 passos aleatórios e 1984 passos heurísticos.
 | Recruit (token)          |             13 |              38 | —                                                                                        |
 
 As lacunas aleatórias estão enumeradas em `RANDOM_GAPS` no suporte do teste; uma
-nova carta nunca jogada falha até ter evidência ou justificativa revisada. A
-rodada heurística cobre as unidades caras, Back to Back e Decisive Strike, mas
-seu avaliador não valoriza Deal, Move, Return nem Play de tokens como efeitos de
-spells: por isso ignora Gust, Incinerate, Flash, Morbid Return, Disintegrate,
-Firestorm e Recruit the Vanguard. Firestorm e Recruit the Vanguard permanecem
-sem Play em ambas as rodadas; sua resolução é coberta pelos cenários com intents
-reais em `tests/unit/scripts/starter-spells.test.ts` e
+nova carta nunca jogada falha até ter evidência ou justificativa revisada. A rodada heurística cobre as unidades caras, Back to Back e Decisive Strike.
+Desde #826 o avaliador de efeitos pontua também Return, Kill, Banish, Ready, Add,
+ChooseMode, CreateDelayed e EachPlayer (além de Deal, Move e Play de tokens),
+então Gust, Incinerate, Flash, Morbid Return, Disintegrate e Firestorm deixam de
+ser pulados por valor 0; a tabela acima mantém a amostra histórica anterior à
+mudança. Firestorm e Recruit the Vanguard permanecem sem Play nessa amostra; sua
+resolução é coberta pelos cenários com intents reais em
+`tests/unit/scripts/starter-spells.test.ts` e
 `tests/unit/scripts/starter-tokens.test.ts`, respectivamente. Isso é uma limitação
 de cobertura da amostra, não uma declaração de cobertura completa das regras.
 
