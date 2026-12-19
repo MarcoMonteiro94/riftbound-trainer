@@ -341,9 +341,10 @@ describe("card preview: unplayable hand card on touch (#275)", () => {
 describe("card preview: modal focus (#275)", () => {
   it("focuses the close button, traps Tab, closes with X and returns focus to the card", () => {
     const el = render(<Card card={view()} />);
-    const card = el.querySelector('[role="img"]')!;
-    expect(card.getAttribute("tabindex")).toBe("-1");
-    act(() => (card as HTMLElement).focus());
+    const card = el.querySelector<HTMLButtonElement>('button[aria-label^="View "]')!;
+    expect(card).not.toBeNull();
+    expect(el.querySelector('[role="img"]')!.getAttribute("tabindex")).toBeNull();
+    act(() => card.focus());
     pointer(card, "pointerdown", "touch", { clientX: 10, clientY: 10 });
     advance(700);
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;

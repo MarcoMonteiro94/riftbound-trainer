@@ -899,6 +899,22 @@
   pointer-events: none;
 }
 
+/* #893: a passive gear tag is a real View button (keyboard focus, Enter/Space). */
+.attachedHitButton {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.attachedHitButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .attachedHitArea {
   display: none;
   position: absolute;
@@ -1156,6 +1172,24 @@
 .cardHand {
   width: var(--thand-w);
   height: var(--thand-h);
+}
+
+/* #893: a card with no action of its own is a View button; the ring follows keyboard focus. */
+.cardViewButton {
+  display: block;
+  width: fit-content;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.cardViewButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .cardBack {

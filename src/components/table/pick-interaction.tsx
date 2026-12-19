@@ -26,6 +26,7 @@ import {
   useView,
 } from "@/lib/sim/client/react";
 import { confirmsOnTap, offBoardOptions } from "./decision-layout";
+import { CardControlContext } from "./card-control";
 import { useTargeting } from "./targeting";
 import styles from "./play.module.css";
 
@@ -173,19 +174,21 @@ export function PickTarget({ id, label, className, children, otherwise }: PickTa
   const chosen = pick.selected.includes(id);
   const full = !chosen && pick.selected.length >= pick.max;
   return (
-    <button
-      type="button"
-      aria-label={`Choose ${label}`}
-      aria-pressed={chosen}
-      disabled={full}
-      className={className ?? styles.cardButton}
-      data-pick={chosen ? "chosen" : "eligible"}
-      data-target={mark}
-      data-pick-id={id}
-      onClick={() => pick.tap(id)}
-    >
-      {children}
-    </button>
+    <CardControlContext.Provider value={true}>
+      <button
+        type="button"
+        aria-label={`Choose ${label}`}
+        aria-pressed={chosen}
+        disabled={full}
+        className={className ?? styles.cardButton}
+        data-pick={chosen ? "chosen" : "eligible"}
+        data-target={mark}
+        data-pick-id={id}
+        onClick={() => pick.tap(id)}
+      >
+        {children}
+      </button>
+    </CardControlContext.Provider>
   );
 }
 

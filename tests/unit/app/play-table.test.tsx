@@ -295,10 +295,11 @@ describe("Chosen Champion in the Champion Zone", () => {
     expect(championButton().title).toBe("No Priority");
   });
 
-  it("never makes the opponent's Champion Zone interactive", () => {
+  it("never makes the opponent's Champion Zone playable", () => {
     render(createScenarioController("champion-ready"));
     const theirs = container.querySelector('[aria-label="Opponent\'s Champion Zone"]')!;
-    expect(theirs.querySelector("button")).toBeNull();
+    expect(theirs.querySelector('button[aria-label^="Select "]')).toBeNull();
+    expect(theirs.querySelector("button[data-playable]")).toBeNull();
   });
 });
 

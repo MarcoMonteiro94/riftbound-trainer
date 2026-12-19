@@ -10,6 +10,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { CardView } from "@/lib/sim/client";
 import type { CostPart } from "./ability-label";
+import { CardControlContext } from "./card-control";
 import styles from "./ability.module.css";
 
 export interface AbilityOption {
@@ -58,16 +59,18 @@ export function AbilityCard({
       {interactive ? (
         children
       ) : (
-        <button
-          type="button"
-          className={styles.abilityToggle}
-          aria-label={`Abilities of ${card.label}`}
-          aria-pressed={open}
-          data-ability-card={card.id}
-          onClick={() => ability.toggle(card.id)}
-        >
-          {children}
-        </button>
+        <CardControlContext.Provider value={true}>
+          <button
+            type="button"
+            className={styles.abilityToggle}
+            aria-label={`Abilities of ${card.label}`}
+            aria-pressed={open}
+            data-ability-card={card.id}
+            onClick={() => ability.toggle(card.id)}
+          >
+            {children}
+          </button>
+        </CardControlContext.Provider>
       )}
       <span className={styles.abilityPip} aria-hidden="true" data-testid="ability-pip" />
     </div>
