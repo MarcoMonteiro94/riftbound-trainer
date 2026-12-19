@@ -183,18 +183,53 @@ function printOf(printing: JoinedPrinting): CardPrint {
   };
 }
 
+/** Core/base sets: their plain printing is the card's main print over promos/showcase. */
+const BASE_SETS = new Set(["OGN", "OGS", "SFD", "UNL", "VEN", "RAD"]);
+
 function plainWithoutVariant(name: string): boolean {
-  return !/\s*\((?:Signature|Alternate Art|Overnumbered|Metal|Ultimate|Launch Exclusive|GG EZ|Starter|\d+)\)/.test(
+  return !/\s*\((?:Signature|Alternate Art|Overnumbered|Metal|Ultimate|Launch Exclusive|GG EZ|\d+)\)/.test(
     name,
   );
 }
 
+function finishCount(flags: {
+  readonly alternateArt: boolean;
+  readonly overnumbered: boolean;
+  readonly signature: boolean;
+}): number {
+  return Number(flags.alternateArt) + Number(flags.overnumbered) + Number(flags.signature);
+}
+
+function baseSetRank(set: string): number {
+  return BASE_SETS.has(set.toUpperCase()) ? 0 : 1;
+}
+
+function comparePrintings(a: JoinedPrinting, b: JoinedPrinting): number {
+  return (
+    finishCount({ alternateArt: a.bulk.alt, overnumbered: a.bulk.over, signature: a.bulk.sig }) -
+      finishCount({ alternateArt: b.bulk.alt, overnumbered: b.bulk.over, signature: b.bulk.sig }) ||
+    baseSetRank(a.bulk.set) - baseSetRank(b.bulk.set) ||
+    Number(plainWithoutVariant(b.bulk.name)) - Number(plainWithoutVariant(a.bulk.name)) ||
+    a.bulk.printing_id.localeCompare(b.bulk.printing_id)
+  );
+}
+
 function representative(printings: readonly JoinedPrinting[]): JoinedPrinting {
-  return [...printings].sort(
-    (a, b) =>
-      Number(plainWithoutVariant(b.bulk.name)) - Number(plainWithoutVariant(a.bulk.name)) ||
-      a.bulk.printing_id.localeCompare(b.bulk.printing_id),
-  )[0]!;
+  return [...printings].sort(comparePrintings)[0]!;
+}
+
+interface RankedPrint {
+  readonly print: CardPrint;
+  readonly plain: boolean;
+}
+
+function compareRankedPrints(a: RankedPrint, b: RankedPrint): number {
+  return (
+    finishCount(a.print) - finishCount(b.print) ||
+    baseSetRank(a.print.set) - baseSetRank(b.print.set) ||
+    Number(b.plain) - Number(a.plain) ||
+    a.print.riftbound_id.localeCompare(b.print.riftbound_id)
+  );
 }
 
 function nameOfGroup(printings: readonly JoinedPrinting[], rep: JoinedPrinting): string {
@@ -293,14 +328,14 @@ export function buildRiftHuntCatalog(
       overrides.rulesText !== undefined && Object.hasOwn(overrides.rulesText, name)
         ? [...overrides.rulesText[name]!]
         : parseRulesText(bulk.text ?? rep.search.rules_text);
-    const prints = new Map<string, CardPrint>();
+    const prints = new Map<string, RankedPrint>();
     for (const printing of entry.printings) {
       const print = printOf(printing);
-      prints.set(print.riftbound_id, print);
+      prints.set(print.riftbound_id, { print, plain: plainWithoutVariant(printing.bulk.name) });
     }
     for (const alias of LEGACY_PRINT_ALIASES) {
       if (sourcePrintIdToCard.get(alias.sourcePrintId) === name) {
-        prints.set(alias.print.riftbound_id, alias.print);
+        prints.set(alias.print.riftbound_id, { print: alias.print, plain: true });
       }
     }
     cards.push(
@@ -323,7 +358,7 @@ export function buildRiftHuntCatalog(
         tags: [...new Set(bulk.tags)],
         rulesText,
         printedKeywords: parsePrintedKeywords(rulesText),
-        prints: [...prints.values()].sort((a, b) => a.riftbound_id.localeCompare(b.riftbound_id)),
+        prints: [...prints.values()].sort(compareRankedPrints).map(({ print }) => print),
       }),
     );
   }
