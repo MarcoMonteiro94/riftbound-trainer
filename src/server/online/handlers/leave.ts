@@ -117,4 +117,5 @@ export async function handleLeave(rt: RoomRuntime, connection: RoomConnection): 
   }
   rt.notifyConnectionClosed(connection);
   closeSocket(connection, "left");
+  if (detached !== null) await rt.abandonRoomIfEmpty(detached);
 }
