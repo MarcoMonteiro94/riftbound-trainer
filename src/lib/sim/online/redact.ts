@@ -59,6 +59,30 @@ export function knownDefs(
   return known;
 }
 
+/**
+ * Advances the viewer's known definitions with the last redacted log entry:
+ * the defs visible in `view` plus those in `seen`, over what was already
+ * known. Returns the cumulative map and only the newly known defs.
+ */
+export function advanceKnownDefs(
+  previous: CardDefinitionMap,
+  view: GameState,
+  defs: CardDefinitionMap,
+  seen?: Readonly<Record<string, string>>,
+): {
+  readonly defs: CardDefinitionMap;
+  readonly defsAdded: Readonly<Record<string, CardDefinition>>;
+} {
+  const current = knownDefs(view, defs, seen);
+  const next: Record<string, CardDefinition> = { ...previous };
+  const defsAdded: Record<string, CardDefinition> = {};
+  for (const [defId, def] of Object.entries(current)) {
+    if (next[defId] === undefined) defsAdded[defId] = def;
+    next[defId] = def;
+  }
+  return { defs: next, defsAdded };
+}
+
 /** DefIds carried only by cards hidden from the viewer in `state`. */
 function hiddenOnlyDefIds(state: GameState, visible: ReadonlySet<CardInstanceId>): Set<string> {
   const visibleDefs = new Set<string>();

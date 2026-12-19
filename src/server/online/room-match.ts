@@ -57,27 +57,24 @@ export function stateMessageFor(
   viewer: Seat,
   session: MatchSession,
 ): ServerMessage {
-  const snapshot = rt.snapshotFor(room, viewer);
-  const previous = room.sentDefs[viewer] ?? {};
-  const defsAdded: Record<string, (typeof snapshot.defs)[string]> = {};
-  for (const [defId, def] of Object.entries(snapshot.defs)) {
-    if (previous[defId] === undefined) defsAdded[defId] = def;
-  }
-  room.sentDefs[viewer] = snapshot.defs;
-  const entry =
-    snapshot.log[snapshot.log.length - 1] ?? session.entryFor(viewer, snapshot.log.length - 1);
+  const delta = session.incrementalStateFor(viewer, room.sentDefs[viewer] ?? {}, {
+    clocks: rt.clocks(room),
+    presence: rt.presenceFor(room),
+    rematch: { ...room.rematch, votes: [...room.rematch.votes] },
+  });
+  room.sentDefs[viewer] = delta.defs;
   return {
     type: "state",
     v: PROTOCOL_VERSION,
-    matchId: session.matchId,
-    seq: snapshot.seq,
-    view: snapshot.view,
-    legal: snapshot.legal,
-    defsAdded,
-    entry,
-    clocks: snapshot.clocks,
-    presence: snapshot.presence,
-    rematch: snapshot.rematch,
+    matchId: delta.matchId,
+    seq: delta.seq,
+    view: delta.view,
+    legal: delta.legal,
+    defsAdded: delta.defsAdded,
+    entry: delta.entry,
+    clocks: delta.clocks,
+    presence: delta.presence,
+    rematch: delta.rematch,
   };
 }
 
@@ -173,8 +170,7 @@ export async function applyIntentEnvelope(
     result: finished ? { winner: state.status.winner, reason: state.status.reason } : null,
     finalHash: finished ? session.stateHash() : null,
   };
-  const intents = session.reconstructIntents();
-  const applied = intents[intents.length - 1];
+  const applied = session.lastIntent();
   if (applied === undefined) throw new Error("Applied intent was not recorded");
   let stored: boolean;
   try {
@@ -186,6 +182,7 @@ export async function applyIntentEnvelope(
   if (!stored) {
     // Write-through: roll the in-memory session back to the state before this intent.
     if (room.session === session) {
+      const intents = session.reconstructIntents();
       room.session = MatchSession.fromConfig(session.config, session.defs, undefined, {
         initialIntents: intents.slice(0, -1),
         matchId: session.matchId,

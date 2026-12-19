@@ -45,6 +45,7 @@ export const FILE_WEIGHTS: Readonly<Record<string, number>> = {
   "tests/unit/app/match-table.test.tsx": 4.1,
   "tests/unit/scripts/issue-306.test.ts": 4.1,
   "tests/unit/scripts/issue-298.test.ts": 4,
+  "tests/unit/online/state-delta-944.test.ts": 12,
 };
 
 export function fileWeight(file: string): number {

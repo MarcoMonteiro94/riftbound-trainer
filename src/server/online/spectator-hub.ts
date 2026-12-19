@@ -10,9 +10,14 @@
  * encontrarem sem alterar o núcleo congelado do refactor `#864`.
  */
 
-import type { CardDefinition, CardDefinitionMap } from "@/lib/sim/engine";
+import {
+  projectSpectatorState,
+  type CardDefinition,
+  type CardDefinitionMap,
+} from "@/lib/sim/engine";
 import {
   PROTOCOL_VERSION,
+  knownDefs,
   type MatchSession,
   type MatchSnapshot,
   type ServerMessage,
@@ -191,24 +196,27 @@ export class SpectatorHub {
   broadcastState(rt: RoomRuntime, room: ActiveRoom, session: MatchSession): void {
     const map = this.rooms.get(room);
     if (map === undefined || map.size === 0) return;
-    const snapshot = this.snapshotFor(rt, room, session);
-    const entry =
-      snapshot.log[snapshot.log.length - 1] ?? session.entryForSpectator(snapshot.log.length - 1);
+    const view = projectSpectatorState(session.state);
+    const defs = knownDefs(view, session.defs, {});
+    const entry = session.lastEntryForSpectator();
+    const clocks = rt.clocks(room);
+    const presence = rt.presenceFor(room);
+    const rematch = { ...room.rematch, votes: [...room.rematch.votes] };
     for (const connection of [...map.keys()]) {
       const previous = map.get(connection) ?? {};
-      map.set(connection, snapshot.defs);
+      map.set(connection, defs);
       rt.send(connection, {
         type: "state",
         v: PROTOCOL_VERSION,
         matchId: session.matchId,
-        seq: snapshot.seq,
-        view: snapshot.view,
-        legal: snapshot.legal,
-        defsAdded: addedDefs(snapshot.defs, previous),
+        seq: session.state.seq,
+        view,
+        legal: [],
+        defsAdded: addedDefs(defs, previous),
         entry,
-        clocks: snapshot.clocks,
-        presence: snapshot.presence,
-        rematch: snapshot.rematch,
+        clocks,
+        presence,
+        rematch,
       });
     }
   }

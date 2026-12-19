@@ -17,8 +17,10 @@ import {
   hashState,
   hashValue,
   isIllegalIntentError,
+  projectState,
   resolveHandles,
   type ApplyResult,
+  type CardDefinition,
   type CardDefinitionMap,
   type EngineRules,
   type GameConfigInput,
@@ -37,8 +39,12 @@ import type {
   WireLogEntry,
 } from "./protocol";
 import {
+  advanceKnownDefs,
   buildMatchSnapshot,
   buildSpectatorSnapshot,
+  defaultClocks,
+  defaultPresence,
+  idleRematch,
   legalForSeat,
   redactLog,
   wireLogEntryFor,
@@ -114,6 +120,20 @@ export interface SnapshotContext {
   readonly rematch?: RematchView;
 }
 
+/** Redacted pieces of an incremental `state` frame for one seat. */
+export interface StateDelta {
+  readonly matchId: string;
+  readonly seq: number;
+  readonly view: GameState;
+  readonly legal: readonly IntentInput[];
+  readonly defs: CardDefinitionMap;
+  readonly defsAdded: Readonly<Record<string, CardDefinition>>;
+  readonly entry: WireLogEntry;
+  readonly clocks: MatchClocks;
+  readonly presence: PresenceView;
+  readonly rematch: RematchView;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -139,6 +159,7 @@ export class MatchSession {
   private readonly history: RedactedHistoryEntry[] = [];
   private readonly spectatorLog: WireLogEntry[] = [];
   private readonly appliedIntents = new Map<string, Readonly<Record<Seat, WireLogEntry>>>();
+  private lastEntries: Readonly<Record<Seat, WireLogEntry>> | null = null;
   private legalCacheState: GameState | null = null;
   private legalCache: Partial<Record<Seat, readonly IntentInput[]>> = {};
 
@@ -295,6 +316,7 @@ export class MatchSession {
       p1: wireLogEntryFor(before, result, "p1"),
       p2: wireLogEntryFor(before, result, "p2"),
     };
+    this.lastEntries = entries;
     this.appliedIntents.set(intentId, entries);
     if (this.appliedIntents.size > DEDUPE_LIMIT) {
       const oldest = this.appliedIntents.keys().next().value;
@@ -339,6 +361,33 @@ export class MatchSession {
   }
 
   /**
+   * Redacted pieces of an incremental `state` frame for `seat`: only the last
+   * log entry and the definitions newly known since `previousDefs`, without
+   * redacting or projecting the full log.
+   */
+  incrementalStateFor(
+    seat: Seat,
+    previousDefs: CardDefinitionMap = {},
+    context: SnapshotContext = {},
+  ): StateDelta {
+    const view = projectState(this.currentState, seat);
+    const entry = this.lastEntryFor(seat);
+    const known = advanceKnownDefs(previousDefs, view, this.defs, entry.seen);
+    return {
+      matchId: this.matchId,
+      seq: this.currentState.seq,
+      view,
+      legal: this.legalFor(seat),
+      defs: known.defs,
+      defsAdded: known.defsAdded,
+      entry,
+      clocks: context.clocks ?? defaultClocks(),
+      presence: context.presence ?? defaultPresence(),
+      rematch: context.rematch ?? idleRematch(),
+    };
+  }
+
+  /**
    * Read-only redacted snapshot for a spectator: both hands/decks hidden, no
    * `legal` intents, log entries with empty `seen`, defs only of visible cards.
    */
@@ -359,6 +408,23 @@ export class MatchSession {
     const entry = this.history[logIndex];
     if (entry === undefined) throw new RangeError(`Log entry ${logIndex} is out of range`);
     return wireLogEntryFor(entry.before, entry.result, seat);
+  }
+
+  /** Last applied canonical intent, or undefined before any intent was applied. */
+  lastIntent(): Intent | undefined {
+    return this.history[this.history.length - 1]?.result.intent;
+  }
+
+  /** Redacted log entry of the last applied intent for `seat`. */
+  lastEntryFor(seat: Seat): WireLogEntry {
+    const cached = this.lastEntries?.[seat];
+    if (cached !== undefined) return cached;
+    return this.entryFor(seat, this.history.length - 1);
+  }
+
+  /** Redacted log entry of the last applied intent for a spectator (`seen` empty). */
+  lastEntryForSpectator(): WireLogEntry {
+    return this.entryForSpectator(this.history.length - 1);
   }
 
   /** One redacted log entry for a spectator (`seen` always empty). */

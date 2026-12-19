@@ -83,6 +83,9 @@ códigos do engine entram via `ILLEGAL_INTENT_CODES`.
 
 - `knownDefs(view, defs, seen)`: defs das cartas visíveis na projeção mais as
   dos ids que o log redigido mostrou; nunca def de carta só oculta.
+- `advanceKnownDefs(previous, view, defs, seen)`: avança esse conjunto com uma
+  entrada redigida e devolve o mapa acumulado mais só as defs novas (delta
+  `defsAdded` do frame `state`, sem redigir o log inteiro).
 - `legalForSeat(state, seat, defs, rules)`: `legalIntents` strict +
   `assertLegalRedacted`, que lança erro de servidor se algum intent legal citar
   cardId oculto ou defId exclusivo de carta oculta (invariante testada).
@@ -105,12 +108,21 @@ códigos do engine entram via `ILLEGAL_INTENT_CODES`.
 seq }` sem tocar estado, seq nem rng. Sucesso devolve `events` internos
   (nunca serializar) e `entries` redigidas por assento.
 - `legalFor(seat)`: cache por estado, via `legalForSeat` (caminho strict).
-- `snapshotFor(seat, context?)`: view projetada, defs conhecidas, legal, log
-  redigido completo, clocks/presence/rematch do contexto ou defaults.
-- `snapshotForSpectator`: reservado à I9.
-- `entryFor(seat, logIndex)`: entrada redigida individual (delta `state`).
-- `stateHash()`, `reconstructIntents()`: `replay(config, log, defs)` +
-  `hashState` reproduz o estado final.
+- `snapshotFor(seat, context?)`: snapshot completo (`matchStart`/`welcome`/
+  `resume`): view projetada, defs conhecidas, legal, log redigido completo,
+  clocks/presence/rematch do contexto ou defaults.
+- `snapshotForSpectator`: snapshot completo do espectador (`welcome`/
+  `matchStart`), com projeção própria e log sem `seen`.
+- `incrementalStateFor(seat, previousDefs, context?)`: peças do frame `state`
+  por ação: projeta só o estado atual, redige só a última entrada
+  (`lastEntryFor`) e devolve `defs`/`defsAdded` incrementais; não percorre o
+  histórico.
+- `entryFor(seat, logIndex)`, `lastEntryFor(seat)`,
+  `lastEntryForSpectator()`: entradas redigidas individuais (delta `state`).
+- `lastIntent()`: último intent canônico aplicado (persistência sem copiar o
+  log inteiro); `reconstructIntents()`: log canônico completo.
+- `stateHash()`: `replay(config, log, defs)` + `hashState` reproduz o estado
+  final.
 - `fromPersisted(record, defs)`: reaplica o log strict e compara `defsHash`
   (`hashValue(defs)`), `seq`, `status` e `finalHash`; divergência/falha de
   replay vira `ReplayDriftError` com `code: "replay_drift"`.
