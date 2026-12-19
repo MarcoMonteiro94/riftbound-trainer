@@ -36,17 +36,29 @@ export interface ShowdownSummary {
   readonly text: string;
 }
 
+/** Neutral seat names for a spectator: "Player 1" / "Player 2". */
+export function spectatorSeatName(seat: Seat): string {
+  return seat === "p1" ? "Player 1" : "Player 2";
+}
+
 /** The ongoing Showdown or Combat as `viewer` reads it; null in a Neutral State. */
 export function showdownSummary(
   view: GameState,
   defs: CardDefinitionMap,
   viewer: Seat,
   opponentName: string = "Opponent",
+  spectator = false,
 ): ShowdownSummary | null {
   const showdown = view.showdown;
   if (showdown === null) return null;
   const who = (seat: Seat | null): Who | null =>
-    seat === null ? null : seat === viewer ? "You" : opponentName;
+    seat === null
+      ? null
+      : spectator
+        ? spectatorSeatName(seat)
+        : seat === viewer
+          ? "You"
+          : opponentName;
   const battlefieldName =
     defs[view.cards[showdown.battlefield]?.defId ?? ""]?.name ?? "Battlefield";
   const kind = showdown.kind === "combat" ? "Combat" : "Showdown";
@@ -57,8 +69,15 @@ export function showdownSummary(
   if (attacker !== null) parts.push(`Attacker: ${attacker}`);
   if (defender !== null) parts.push(`Defender: ${defender}`);
   parts.push(`Focus: ${focus ?? "None"}`);
+  const passedSeat = focus === null ? null : (showdown.focusPasses.at(-1) ?? null);
   const passed =
-    focus !== null && showdown.focusPasses.some((seat) => seat !== viewer) ? opponentName : null;
+    passedSeat === null
+      ? null
+      : spectator
+        ? spectatorSeatName(passedSeat)
+        : showdown.focusPasses.some((seat) => seat !== viewer)
+          ? opponentName
+          : null;
   if (passed !== null) parts.push(`${passed} passed`);
   return {
     battlefield: showdown.battlefield,

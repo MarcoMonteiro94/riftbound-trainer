@@ -1,9 +1,11 @@
-/* Read-only spectator board (F7 I9c): phone-first, neutral labels. */
+/* Read-only spectator watch page (#929). The live board reuses the real match
+   table shell and board (match-table.module.css + table.module.css); these are
+   only the shell overrides, result card and lobby styles. */
 
 .watch {
   min-height: 100dvh;
   box-sizing: border-box;
-  max-width: var(--content-max);
+  max-width: 720px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4) var(--space-12);
   display: flex;
@@ -26,13 +28,6 @@
   line-height: var(--leading-heading);
 }
 
-.metaRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
 .code {
   font-family: var(--font-mono);
   font-size: var(--text-title);
@@ -40,31 +35,7 @@
   color: var(--color-primary);
 }
 
-.status {
-  color: var(--color-text);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.score {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  font-family: var(--font-mono);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.scoreNote {
-  color: var(--color-text-muted);
-}
-
-.lobbyCard,
-.result {
+.lobbyCard {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -74,16 +45,96 @@
   background: var(--color-surface);
 }
 
-.result {
-  border-color: var(--color-primary);
+.lobbyTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+}
+
+.lobbyStatus {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+/* The board fills the viewport with no hand or action rail: no dock space. */
+.watchTable .boardWrap {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.watchTable .watchField {
+  padding-bottom: 0;
+}
+
+@media (max-width: 899.98px) and (min-height: 501px) {
+  .watchTable .watchField {
+    padding: 2px 3px;
+  }
+  .watchTable .logDrawer {
+    right: 0;
+    width: min(420px, 100%);
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .watchTable .body {
+    padding: 0 4px;
+  }
+  .watchTable .watchField {
+    padding: 0;
+  }
+  .watchTable .logDrawer {
+    right: 0;
+    width: min(420px, 100%);
+  }
+}
+
+/* Result over the frozen final board, like the bot match's result layer. */
+.resultLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--color-overlay) 55%, transparent);
+  overflow: auto;
+}
+
+.resultCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(420px, 100%);
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-lg);
   background: radial-gradient(
     90% 120% at 12% 0%,
     color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)) 0%,
     var(--color-surface) 55%
   );
+  box-shadow: var(--shadow-strong);
 }
 
-.lobbyTitle,
+.kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
 .resultTitle {
   margin: 0;
   font-family: var(--font-display);
@@ -91,7 +142,6 @@
   line-height: var(--leading-heading);
 }
 
-.lobbyStatus,
 .resultReason,
 .resultScore {
   margin: 0;
@@ -105,193 +155,92 @@
   font-family: var(--font-mono);
 }
 
-.board {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-
-.player,
-.battlefield {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+/* Mobile/landscape log toggle: 44px, hidden on desktop where the rail shows it. */
+.watchTable .logButton {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  min-width: 0;
-}
-
-.playerHead,
-.battlefieldHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.playerName,
-.battlefieldName {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-  line-height: var(--leading-title);
-}
-
-.points,
-.chip {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-fill-1);
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
-.playerBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.zones {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.zone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--color-divider);
   border-radius: var(--radius-md);
-  background: var(--color-bg-2);
-  min-width: 0;
-}
-
-.zoneLabel,
-.sideLabel,
-.panelTitle {
-  margin: 0;
-  font-family: var(--font-mono);
+  background-color: var(--color-fill-1);
+  color: var(--color-text);
+  font: inherit;
   font-size: var(--text-caption);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+  cursor: pointer;
 }
 
-.piles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.watchTable .logButton[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
 }
 
-.battlefields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  min-width: 0;
+.watchTable .logButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
-.battlefieldSides {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.watchTable .logButton:active {
+  background-color: var(--color-tint-pressed);
 }
 
-.battlefieldSide,
-.gear,
-.facedown {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.showdown {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.empty {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-
-.panel {
-  min-width: 0;
-}
-
-.logSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  max-height: 60dvh;
-  overflow: auto;
-}
-
-@media (min-width: 900px) {
-  .watch {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--log-panel);
-    grid-template-areas:
-      "head head"
-      "banners banners"
-      "result result"
-      "board panel";
-    align-items: start;
-    gap: var(--space-4);
+@media (max-width: 899.98px), (max-height: 500px) {
+  .watchTable .logButton {
+    display: inline-flex;
   }
-  .head {
-    grid-area: head;
+  /* The spectator has no rail/icon column: keep the compact header on the top
+     row (back, status, score, Log) instead of the 44px menu corner. */
+  .watchTable .watchHeader {
+    position: relative;
+    top: auto;
+    right: auto;
+    z-index: 50;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-1);
+    width: auto;
+    height: auto;
+    min-height: calc(var(--touch-min) + env(safe-area-inset-top));
+    padding: calc(1px + env(safe-area-inset-top)) var(--space-2) 1px;
+    border-bottom: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-bg) 92%, var(--color-surface));
   }
-  .watch > [data-testid="watch-connection-banner"],
-  .watch > [data-testid^="watch-presence-"] {
-    grid-column: 1 / -1;
+  .watchTable .watchHeader > .back {
+    display: inline-flex;
+    flex: none;
   }
-  .result {
-    grid-column: 1 / -1;
+  .watchTable .watchHeader > .status {
+    position: static;
+    flex: 1 1 auto;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    clip-path: none;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
   }
-  .board {
-    grid-area: board;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      "p2 p1"
-      "bf bf";
-    align-items: start;
+  .watchTable .watchHeader > .score {
+    position: static;
+    flex: none;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: nowrap;
   }
-  .board > [data-seat="p2"] {
-    grid-area: p2;
+  .watchTable .watchHeader > .source,
+  .watchTable .watchHeader > .seat,
+  .watchTable .watchHeader > .title {
+    display: none;
   }
-  .board > .battlefields {
-    grid-area: bf;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  }
-  .board > [data-seat="p1"] {
-    grid-area: p1;
-  }
-  .panel {
-    grid-area: panel;
-  }
-  .logSection {
-    max-height: calc(100dvh - 2 * var(--space-6));
-    position: sticky;
-    top: var(--space-4);
+  .watchTable .watchHeader > .turnBlock {
+    display: none;
   }
 }

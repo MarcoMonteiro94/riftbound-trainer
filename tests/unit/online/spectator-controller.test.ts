@@ -258,6 +258,21 @@ describe("OnlineWatchView component", () => {
     expect(container.textContent).toContain("Player 2");
     expect(container.textContent).not.toMatch(/\bYou\b/);
     expect(container.textContent).not.toMatch(/\bYour\b/);
+    expect(container.textContent).not.toMatch(/\bOpponent\b/);
+
+    // The real match board, not the old column summary: table, player sides,
+    // battlefields, runes and piles.
+    const board = container.querySelector('[data-testid="spectator-table"]')!;
+    expect(board.querySelector('[data-testid="table"]')).not.toBeNull();
+    expect(board.querySelector('[data-area="you"]')).not.toBeNull();
+    expect(board.querySelector('[data-area="opponent"]')).not.toBeNull();
+    expect(board.querySelector('[data-area="battlefields"]')).not.toBeNull();
+    expect(board.querySelectorAll('[data-area="battlefield"]').length).toBeGreaterThan(0);
+    expect(board.querySelector('[aria-label="Player 1: Runes"]')).not.toBeNull();
+    expect(board.querySelector('[aria-label="Player 2: Runes"]')).not.toBeNull();
+    expect(
+      board.querySelector('[data-testid="spectator-player-p1"] [data-pile="main-deck"]'),
+    ).not.toBeNull();
 
     // No own hand, no action/Concede/Setup/Undo/Rematch controls.
     expect(container.querySelector('[data-area="hand"]')).toBeNull();
@@ -274,7 +289,7 @@ describe("OnlineWatchView component", () => {
     }
     const boardButtons = [...container.querySelectorAll('[data-testid="spectator-table"] button')];
     for (const button of boardButtons) {
-      expect(button.getAttribute("aria-label") ?? "").toMatch(/^View /);
+      expect(button.getAttribute("aria-label") ?? "").toMatch(/^(View |Preview )/);
     }
     expect(container.querySelector('[data-testid="turn-log"]')).not.toBeNull();
   });
