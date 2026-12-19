@@ -125,8 +125,12 @@ function handleOf(owner: Seat, zone: string, index: number): CardInstanceId {
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The zones `viewer` cannot see, in a fixed order (null = spectator: both hands). */
-function hiddenZones(state: GameState, viewer: Seat | null): HiddenZone[] {
+/**
+ * The zones `viewer` cannot see, in a fixed order. `openSpectator` (#929) is
+ * the open watch view: both hands and both decks stay visible; only hidden
+ * facedowns remain secret (collections are still left out).
+ */
+function hiddenZones(state: GameState, viewer: Seat | null, openSpectator = false): HiddenZone[] {
   const zones: HiddenZone[] = [];
   const seenByViewer = (id: CardInstanceId): boolean =>
     viewer !== null && state.cards[id]?.seenBy?.includes(viewer) === true;
@@ -145,6 +149,7 @@ function hiddenZones(state: GameState, viewer: Seat | null): HiddenZone[] {
     });
   };
   for (const owner of SEATS) {
+    if (openSpectator) continue;
     const player = state.players[owner];
     push(owner, owner, "mainDeck", player.mainDeck);
     push(owner, owner, "runeDeck", player.runeDeck);
@@ -165,7 +170,7 @@ function hiddenZones(state: GameState, viewer: Seat | null): HiddenZone[] {
   return zones;
 }
 
-function buildView(state: GameState, viewer: Seat | null): View {
+function buildView(state: GameState, viewer: Seat | null, openSpectator = false): View {
   const allIds = new Set<string>(Object.keys(state.cards));
   // A collection (cards outside the game) is private to its owner and not part
   // of the opponent's world (a spectator sees neither): its cards and
@@ -177,7 +182,7 @@ function buildView(state: GameState, viewer: Seat | null): View {
   const zones = new Map<string, HiddenZone>();
   const zoneOf = new Map<CardInstanceId, string>();
   const handles = new Map<string, CardInstanceId>();
-  for (const zone of hiddenZones(state, viewer)) {
+  for (const zone of hiddenZones(state, viewer, openSpectator)) {
     zones.set(zone.key, zone);
     zone.cards.forEach((card, index) => {
       zoneOf.set(card, zone.key);
@@ -292,8 +297,8 @@ export function visibleCards(state: GameState, viewer: Seat): ReadonlySet<CardIn
  * The shared walk behind `projectState` and `projectSpectatorState`: `viewer`
  * is the seat whose view it is, or null for a spectator.
  */
-function projectFor(state: GameState, viewer: Seat | null): GameState {
-  const view = buildView(state, viewer);
+function projectFor(state: GameState, viewer: Seat | null, openSpectator = false): GameState {
+  const view = buildView(state, viewer, openSpectator);
 
   const entries: [CardInstanceId, CardInstance][] = [...view.visible].map((cid) => [
     cid,
@@ -505,17 +510,17 @@ export function projectState(state: GameState, viewer: Seat): GameState {
 }
 
 /**
- * `state` as a spectator may see it: the same walk as `projectState` with no
- * viewer seat. Both hands are hidden zones, both collections are left out, no
- * private observation (`seenBy`) makes a card visible, setup options/picks and
- * pending decision options are hidden for both seats, ability-use bookkeeping
- * (`abilityUses`, `abilityPlayed`) is empty, `rng` and `nextInstance` are
- * scrubbed and `hiddenFinalizedCards` is omitted. Deterministic, and identical
- * for any two states that differ only in which real cards sit in the zones
- * hidden from both seats.
+ * `state` as a spectator may see it (#929: open watch): both hands and both
+ * decks stay visible with their real cards, while both collections are left
+ * out, hidden facedown zones keep their placeholders, private observations
+ * (`seenBy`) are stripped, setup options/picks and pending decision options
+ * are hidden for both seats, ability-use bookkeeping (`abilityUses`,
+ * `abilityPlayed`) is empty, `rng` and `nextInstance` are scrubbed and
+ * `hiddenFinalizedCards` is omitted. Deterministic; identical for any two
+ * states that differ only in hidden facedowns or collections.
  */
 export function projectSpectatorState(state: GameState): GameState {
-  return projectFor(state, null);
+  return projectFor(state, null, true);
 }
 
 /**
@@ -589,7 +594,31 @@ export function projectEvents(
   const visible = new Set<CardInstanceId>();
   for (const cid of visibleCards(before, viewer)) visible.add(cid);
   for (const cid of visibleCards(after, viewer)) visible.add(cid);
+  return projectEventsForVisible(before, after, events, visible);
+}
 
+/**
+ * `events` as an open spectator may know them (#929): both hands and decks
+ * keep their real ids and defIds; collections and hidden facedowns stay hidden.
+ */
+export function projectSpectatorEvents(
+  before: GameState,
+  after: GameState,
+  events: readonly GameEvent[],
+): readonly GameEvent[] {
+  const visible = new Set<CardInstanceId>();
+  for (const state of [before, after]) {
+    for (const cid of buildView(state, null, true).visible) visible.add(cid);
+  }
+  return projectEventsForVisible(before, after, events, visible);
+}
+
+function projectEventsForVisible(
+  before: GameState,
+  after: GameState,
+  events: readonly GameEvent[],
+  visible: ReadonlySet<CardInstanceId>,
+): readonly GameEvent[] {
   // DefIds that only hidden cards carry in either state: a source with no
   // card id (or a looked-back payload) still must not name one of these.
   const visibleDefs = new Set<string>();

@@ -89,9 +89,21 @@ export function PlayerArea({
   const opponentName = useOpponentName();
   const name = spectator ? spectatorSeatName(player.seat) : player.isViewer ? "You" : opponentName;
   const whose = spectator ? `${name}'s` : player.isViewer ? "Your" : `${opponentName}'s`;
-  const hand = spectator ? null : (
+  const handLabel = spectator
+    ? `${name}'s hand`
+    : player.isViewer
+      ? "Your hand"
+      : `${opponentName}'s hand`;
+  const handListLabel = spectator
+    ? `Cards in ${name}'s hand`
+    : player.isViewer
+      ? "Cards in your hand"
+      : opponentName === "Bot"
+        ? "Cards in Bot's hand"
+        : "Cards in the opponent's hand";
+  const hand = (
     <Zone
-      label={player.isViewer ? "Your hand" : `${opponentName}'s hand`}
+      label={handLabel}
       area={player.isViewer ? "hand" : "opponent-hand"}
       count={player.hand.length}
       empty={player.hand.length === 0}
@@ -101,15 +113,10 @@ export function PlayerArea({
         cards={player.hand}
         size={player.isViewer ? "hand" : "board"}
         fan
-        label={
-          player.isViewer
-            ? "Cards in your hand"
-            : opponentName === "Bot"
-              ? "Cards in Bot's hand"
-              : "Cards in the opponent's hand"
-        }
+        label={handListLabel}
+        playable={spectator ? false : player.isViewer}
       />
-      {player.isViewer ? null : (
+      {spectator || player.isViewer ? null : (
         <b
           className={styles.handCount}
           aria-hidden="true"

@@ -10,17 +10,15 @@
 import {
   DEFAULT_RULES,
   HIDDEN_DEF_ID,
-  isHandle,
   legalIntents,
-  projectEvents,
   projectLogEntry,
+  projectSpectatorEvents as projectSpectatorGameEvents,
   projectSpectatorState,
   projectState,
   visibleCards,
   type ApplyResult,
   type CardDefinition,
   type CardDefinitionMap,
-  type CardInstance,
   type CardInstanceId,
   type EngineRules,
   type GameEvent,
@@ -228,50 +226,13 @@ export function buildMatchSnapshot(inputs: MatchSnapshotInputs): MatchSnapshot {
   };
 }
 
-/**
- * A state shaped so `projectEvents(..., "p1")` derives exactly the cards and
- * definitions a spectator may see: every real card hidden from a spectator
- * stays in a hidden zone (the deck), so its id and defId are not visible,
- * while both seats' collections and hidden zones remain out of the view.
- * Only the visibility walk of `projectEvents` reads this state; it is never
- * sent or exposed.
- */
-function spectatorVisibilityState(state: GameState): GameState {
-  const projected = projectSpectatorState(state);
-  const visibleIds = new Set<string>();
-  for (const id of Object.keys(projected.cards)) {
-    if (!isHandle(id)) visibleIds.add(id);
-  }
-  const hidden: CardInstance[] = [];
-  for (const card of Object.values(state.cards)) {
-    if (!visibleIds.has(card.id)) hidden.push(card);
-  }
-  if (hidden.length === 0) return projected;
-  const cards: Record<CardInstanceId, CardInstance> = { ...projected.cards };
-  for (const card of hidden) cards[card.id] = card;
-  const p1 = projected.players.p1;
-  return {
-    ...projected,
-    cards,
-    players: {
-      ...projected.players,
-      p1: { ...p1, mainDeck: [...p1.mainDeck, ...hidden.map((card) => card.id)] },
-    },
-  };
-}
-
-/** Redacted events of one applied intent as a spectator may read them. */
+/** Events of one applied intent as an open spectator may read them (#929). */
 export function projectSpectatorEvents(
   before: GameState,
   after: GameState,
   events: readonly GameEvent[],
 ): readonly GameEvent[] {
-  return projectEvents(
-    spectatorVisibilityState(before),
-    spectatorVisibilityState(after),
-    events,
-    "p1",
-  );
+  return projectSpectatorGameEvents(before, after, events);
 }
 
 /** The redacted log entry of one applied intent for a spectator (`seen` empty). */

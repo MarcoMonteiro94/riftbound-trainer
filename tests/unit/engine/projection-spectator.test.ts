@@ -13,8 +13,6 @@ import {
   legalIntents,
   projectSpectatorState,
   replay,
-  seedRng,
-  shuffle,
   type CardDefinitionMap,
   type CardInstanceId,
   type GameState,
@@ -37,9 +35,6 @@ function spectatorHiddenInfo(state: GameState) {
   const droppedCollections = new Set<string>();
   for (const seat of SEATS) {
     const player = state.players[seat];
-    for (const id of [...player.mainDeck, ...player.runeDeck, ...player.hand]) {
-      hiddenCards.add(id);
-    }
     for (const id of player.collection ?? []) droppedCollections.add(id);
   }
   for (const bf of state.battlefields) {
@@ -119,25 +114,6 @@ function expectSpectatorView(state: GameState): GameState {
   return view;
 }
 
-function withPermutedHiddenZones(state: GameState, seed: number): GameState {
-  let rng = seedRng(seed);
-  let next = state;
-  for (const seat of SEATS) {
-    for (const zone of ["mainDeck", "runeDeck", "hand"] as const) {
-      const permuted = shuffle(rng, next.players[seat][zone]);
-      rng = permuted.rng;
-      next = {
-        ...next,
-        players: {
-          ...next.players,
-          [seat]: { ...next.players[seat], [zone]: permuted.items },
-        },
-      };
-    }
-  }
-  return next;
-}
-
 function starterState(seed: number): GameState {
   const setup = starterMatchSetup(seed);
   return createGame(setup.config, setup.defs);
@@ -154,53 +130,37 @@ function scenarioState(id: ScenarioId): {
   };
 }
 
-describe("projectSpectatorState: starter matches", () => {
-  it.each([1, 7])(
-    "seed %i hides both hands, decks and private bookkeeping, preserving sizes",
-    (seed) => {
-      const state = starterState(seed);
-      const view = expectSpectatorView(state);
-      for (const seat of SEATS) {
-        for (const zone of ["mainDeck", "runeDeck", "hand"] as const) {
-          expect(view.players[seat][zone].length).toBeGreaterThan(0);
-          expect(view.players[seat][zone].every(isHandle), `${seat}.${zone}`).toBe(true);
-          view.players[seat][zone].forEach((handle, index) => {
-            expect(handle).toBe(`?${seat}:${zone}:${index}`);
-            expect(view.cards[handle]).toMatchObject({
-              defId: HIDDEN_DEF_ID,
-              owner: seat,
-            });
+describe("projectSpectatorState: open hands and decks", () => {
+  it.each([1, 7])("seed %i shows both hands and decks with real cards and definitions", (seed) => {
+    const state = starterState(seed);
+    const view = expectSpectatorView(state);
+    for (const seat of SEATS) {
+      for (const zone of ["mainDeck", "runeDeck", "hand"] as const) {
+        expect(view.players[seat][zone].length).toBeGreaterThan(0);
+        expect(
+          view.players[seat][zone].every((id) => !isHandle(id)),
+          `${seat}.${zone}`,
+        ).toBe(true);
+        expect(view.players[seat][zone]).toEqual(state.players[seat][zone]);
+        for (const id of view.players[seat][zone]) {
+          expect(view.cards[id]).toMatchObject({
+            defId: state.cards[id]!.defId,
+            owner: state.cards[id]!.owner,
           });
         }
       }
-    },
-  );
-});
+    }
+  });
 
-describe("projectSpectatorState: permutation invariance", () => {
-  it.each([1, 7])(
-    "starter seed %i is identical after permuting every hidden zone of both seats",
-    (seed) => {
-      const state = starterState(seed);
-      const reference = JSON.stringify(projectSpectatorState(state));
-      expect(JSON.stringify(projectSpectatorState(withPermutedHiddenZones(state, seed + 50)))).toBe(
-        reference,
-      );
-    },
-  );
-
-  it("interactive setup and decision states are unchanged by hidden-zone permutations", () => {
+  it("keeps hidden conversions in the view (interactive setup, decisions)", () => {
     const setup = starterMatchSetup(7);
     const interactive = createGame({ ...setup.config, setup: "interactive" }, setup.defs);
-    const interactiveRef = JSON.stringify(projectSpectatorState(interactive));
-    const interactivePermuted = withPermutedHiddenZones(interactive, 11);
-    expect(JSON.stringify(projectSpectatorState(interactivePermuted))).toBe(interactiveRef);
-
+    expect(projectSpectatorState(interactive).players.p1.hand).toEqual(interactive.players.p1.hand);
     for (const id of ["decision-look-top", "decision-choose-objects", "decision-yes-no"] as const) {
       const { state } = scenarioState(id);
-      const reference = JSON.stringify(projectSpectatorState(state));
-      const permuted = withPermutedHiddenZones(state, 23);
-      expect(JSON.stringify(projectSpectatorState(permuted)), id).toBe(reference);
+      const view = expectSpectatorView(state);
+      expect(view.players.p1.hand).toEqual(state.players.p1.hand);
+      expect(view.players.p2.hand).toEqual(state.players.p2.hand);
     }
   });
 
@@ -226,7 +186,7 @@ describe("projectSpectatorState: permutation invariance", () => {
     expect(view.battlefields[0]!.facedownExtra).toEqual(["?p1:facedown.0:1"]);
 
     const reference = JSON.stringify(projectSpectatorState(state));
-    const permuted = produce(withPermutedHiddenZones(state, 31), (draft) => {
+    const permuted = produce(state, (draft) => {
       draft.players.p1.collection = [...(draft.players.p1.collection ?? [])].reverse();
       draft.players.p2.collection = [...(draft.players.p2.collection ?? [])].reverse();
       const [facedown] = draft.battlefields[0]!.facedownExtra ?? [];
@@ -311,7 +271,7 @@ describe("projectSpectatorState: pending decisions", () => {
 });
 
 describe("projectSpectatorState: private observations and bookkeeping", () => {
-  it("ignores seenBy for hidden-zone cards and strips it from public cards", () => {
+  it("strips seenBy and private bookkeeping while keeping the open hands and decks", () => {
     const base = starterState(1);
     const seenInDeck = base.players.p1.mainDeck[0]!;
     const seenBoth = base.players.p2.mainDeck[0]!;
@@ -331,9 +291,10 @@ describe("projectSpectatorState: private observations and bookkeeping", () => {
     });
 
     const view = expectSpectatorView(state);
-    expect(view.players.p1.mainDeck.every(isHandle)).toBe(true);
-    expect(view.players.p1.mainDeck).not.toContain(seenInDeck);
-    expect(view.players.p2.mainDeck).not.toContain(seenBoth);
+    expect(view.players.p1.mainDeck).toContain(seenInDeck);
+    expect(view.players.p2.mainDeck).toContain(seenBoth);
+    expect(view.cards[seenInDeck]).toMatchObject({ defId: base.cards[seenInDeck]!.defId });
+    expect(view.cards[seenBoth]).toMatchObject({ defId: base.cards[seenBoth]!.defId });
     expect(JSON.stringify(view)).not.toContain("seenBy");
     expect(view.cards[publicCard]).toEqual(base.cards[publicCard]);
     expect(view.abilityUses).toEqual({});

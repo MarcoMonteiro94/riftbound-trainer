@@ -427,8 +427,9 @@ export class MatchSession {
   }
 
   /**
-   * Read-only redacted snapshot for a spectator: both hands/decks hidden, no
-   * `legal` intents, log entries with empty `seen`, defs only of visible cards.
+   * Read-only watch snapshot for a spectator (#929): both hands and decks are
+   * open to the spectator, no `legal` intents, log entries with empty `seen`,
+   * defs of the cards visible in the open view.
    */
   snapshotForSpectator(context: SnapshotContext = {}): MatchSnapshot {
     return buildSpectatorSnapshot({

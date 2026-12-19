@@ -93,11 +93,15 @@ describe("spectator match controller", () => {
     expect(controller.getView("p2")).toBe(view);
     expect(controller.getSpectatorView()).toBe(view);
     expect(controller.getState()).toBe(initial.view);
-    // Both hands are hidden handles, never real card ids.
+    // #929: the open watch snapshot shows both hands with real cards.
     for (const seat of ["p1", "p2"] as const) {
       const hand = view.players[seat].hand;
       expect(hand.length).toBeGreaterThan(0);
-      for (const id of hand) expect(view.cards[id as CardInstanceId]?.defId).toBe("__hidden__");
+      for (const id of hand) {
+        expect(id).toMatch(/^c\d+$/);
+        expect(view.cards[id as CardInstanceId]?.defId).not.toBe("__hidden__");
+        expect(view.cards[id as CardInstanceId]?.defId).toBeDefined();
+      }
     }
 
     const version = controller.getVersion();
@@ -274,9 +278,15 @@ describe("OnlineWatchView component", () => {
       board.querySelector('[data-testid="spectator-player-p1"] [data-pile="main-deck"]'),
     ).not.toBeNull();
 
-    // No own hand, no action/Concede/Setup/Undo/Rematch controls.
-    expect(container.querySelector('[data-area="hand"]')).toBeNull();
-    expect(container.querySelector('[data-area="opponent-hand"]')).toBeNull();
+    // Both open hands are legible, with no action/Concede/Setup/Undo/Rematch controls.
+    const p1Hand = container.querySelector('[data-area="hand"]');
+    const p2Hand = container.querySelector('[data-area="opponent-hand"]');
+    expect(p1Hand).not.toBeNull();
+    expect(p2Hand).not.toBeNull();
+    expect(p1Hand!.querySelectorAll("li").length).toBeGreaterThan(0);
+    expect(p2Hand!.querySelectorAll("li").length).toBeGreaterThan(0);
+    expect(container.querySelector('[aria-label="Cards in Player 1\'s hand"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Cards in Player 2\'s hand"]')).not.toBeNull();
     for (const testId of [
       "play-action",
       "setup-toggle",
