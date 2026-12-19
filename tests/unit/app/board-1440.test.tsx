@@ -69,14 +69,39 @@ describe("the battlefield art preview", () => {
   };
   const preview = () => document.querySelector<HTMLElement>('[data-testid="card-preview"]');
 
-  it("opens on a mouse click as a hover preview, not a dialog, and closes when the pointer leaves", () => {
+  // #981: a click/tap opens the same large dialog as the cards, with the
+  // battlefield's name, type and rules text (hover stays a quick preview).
+  it("opens the large dialog on a mouse click with its rules text, and closes on Escape returning focus", () => {
+    const art = renderBattlefield();
+    art.focus();
+    pointer(art, "pointerdown", "mouse");
+    pointer(art, "pointerup", "mouse");
+    pointer(art, "click", "mouse");
+    const p = preview()!;
+    expect(p).not.toBeNull();
+    expect(p.getAttribute("data-mode")).toBe("dialog");
+    expect(p.getAttribute("data-landscape")).toBe("true");
+    expect(p.closest('[role="dialog"]')).not.toBeNull();
+    expect(p.querySelector('[data-testid="card-text"]')?.textContent?.length).toBeGreaterThan(0);
+    expect(p.textContent).toContain("Battlefield");
+    expect(p.textContent).toContain(view().battlefields[1]!.name);
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(preview()).toBeNull();
+    expect(document.activeElement).toBe(art);
+  });
+
+  it("closes on a click outside the panel but stays open on a click inside it", () => {
     const art = renderBattlefield();
     pointer(art, "pointerdown", "mouse");
     pointer(art, "pointerup", "mouse");
     pointer(art, "click", "mouse");
+    const p = preview()!;
+    act(() => void p.click());
     expect(preview()).not.toBeNull();
-    expect(preview()!.closest('[role="dialog"]')).toBeNull();
-    pointer(art, "pointerout", "mouse");
+    act(
+      () =>
+        void document.querySelector<HTMLElement>('[data-testid="card-preview-backdrop"]')!.click(),
+    );
     expect(preview()).toBeNull();
   });
 
@@ -84,6 +109,7 @@ describe("the battlefield art preview", () => {
     const art = renderBattlefield();
     // A keyboard activation is a click with detail 0 and no pointer before it.
     act(() => art.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    expect(preview()!.getAttribute("data-mode")).toBe("dialog");
     expect(preview()!.closest('[role="dialog"]')).not.toBeNull();
   });
 });

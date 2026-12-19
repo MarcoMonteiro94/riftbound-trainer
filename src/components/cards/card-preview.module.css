@@ -21,10 +21,34 @@
 .preview[data-mode="touch"],
 .preview[data-mode="dialog"] {
   position: static;
-  width: min(288px, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100dvh - 7rem);
-  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  align-items: stretch;
+  width: min(
+    1240px,
+    calc(100vw - 2 * var(--space-6)),
+    calc(var(--preview-max-h, calc(100dvh - 98px)) * 1.48)
+  );
+  max-height: var(--preview-max-h, calc(100dvh - 98px));
+  overflow: hidden;
   pointer-events: auto;
+}
+
+.preview[data-mode="touch"][data-landscape],
+.preview[data-mode="dialog"][data-landscape] {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  width: min(
+    1240px,
+    calc(100vw - 2 * var(--space-6)),
+    calc(var(--preview-max-h, calc(100dvh - 98px)) * 2.4)
+  );
+}
+
+/* A card without art has no empty art column. */
+.preview[data-mode="touch"]:not([data-art]),
+.preview[data-mode="dialog"]:not([data-art]) {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(560px, calc(100vw - 2 * var(--space-6)));
 }
 
 .art,
@@ -68,6 +92,60 @@
   aspect-ratio: 7 / 5;
 }
 
+/* Modal (long press or click dialog): a large reading surface, art beside the text. */
+.preview[data-mode="touch"] .art,
+.preview[data-mode="dialog"] .art,
+.preview[data-mode="touch"] .artWide,
+.preview[data-mode="dialog"] .artWide {
+  align-self: start;
+  height: auto;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-height: var(--preview-max-h, calc(100dvh - 98px));
+  padding: var(--space-6) var(--space-8);
+  overflow-y: auto;
+  border-left: 1px solid var(--color-divider);
+}
+
+.preview[data-mode="touch"] .panel .text,
+.preview[data-mode="dialog"] .panel .text {
+  gap: var(--space-2);
+  padding: 0;
+}
+
+.preview[data-mode="touch"] .panel .name,
+.preview[data-mode="dialog"] .panel .name {
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+}
+
+.preview[data-mode="touch"] .panel .type,
+.preview[data-mode="dialog"] .panel .type {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.preview[data-mode="touch"] .panel [data-testid="card-text"],
+.preview[data-mode="dialog"] .panel [data-testid="card-text"] {
+  gap: var(--space-2);
+  max-width: 60ch;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.preview[data-mode="touch"] .panel .actions,
+.preview[data-mode="dialog"] .panel .actions {
+  margin-top: auto;
+  padding: 0;
+}
+
 .text {
   display: flex;
   flex-direction: column;
@@ -90,6 +168,7 @@
 }
 
 .backdrop {
+  --preview-max-h: calc(100dvh - 98px);
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -97,9 +176,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: var(--space-2);
+  padding: calc(var(--touch-min) + var(--space-3)) var(--space-4) var(--space-3);
   box-sizing: border-box;
+  overflow: hidden;
   background-color: color-mix(in srgb, var(--color-bg) 78%, transparent);
 }
 
@@ -140,8 +220,10 @@
 }
 
 .hint {
+  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  text-align: center;
 }
 
 .notice {
@@ -181,28 +263,91 @@
   }
 }
 
-/* #725: on a landscape phone the large preview sets the art beside its text, so the
-   card and its rules both fit the short screen with no scroll. A landscape card
-   (battlefield) is already short and keeps the column. */
+/* Phone portrait: one column using almost the full width, with the text below the art. */
+@media (max-width: 719.98px) {
+  .preview[data-mode="touch"],
+  .preview[data-mode="dialog"],
+  .preview[data-mode="touch"][data-landscape],
+  .preview[data-mode="dialog"][data-landscape] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content max-content;
+    align-content: start;
+    width: min(92vw, 560px);
+    max-height: var(--preview-max-h, calc(100dvh - 98px));
+    overflow-y: auto;
+  }
+
+  .preview[data-mode="touch"] .panel,
+  .preview[data-mode="dialog"] .panel {
+    max-height: none;
+    padding: var(--space-4);
+    overflow: visible;
+    border-top: 1px solid var(--color-divider);
+    border-left: 0;
+  }
+}
+
+/* A landscape phone has the width for art beside the text on any card shape:
+   the art takes the full height and the text keeps a readable column. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .preview[data-mode="touch"]:not(:has(.artWide)),
-  .preview[data-mode="dialog"]:not(:has(.artWide)) {
-    --preview-art-h: calc(100dvh - 4.5rem);
+  .backdrop {
+    --preview-max-h: calc(100dvh - 60px);
+    --preview-art-h: calc(var(--preview-max-h) - 2px);
+    gap: 0;
+    padding: calc(var(--touch-min) + var(--space-3)) var(--space-4) var(--space-1);
+  }
+
+  .backdrop .hint {
+    display: none;
+  }
+
+  .preview[data-mode="touch"],
+  .preview[data-mode="dialog"] {
+    display: flex;
     flex-direction: row;
-    width: min(calc(var(--preview-art-h) * 5 / 7 + 320px), calc(100vw - 2 * var(--space-4)));
-    max-height: var(--preview-art-h);
+    align-items: stretch;
+    width: min(calc(var(--preview-art-h) * 5 / 7 + 340px), calc(100vw - 2 * var(--space-4)));
+    max-height: var(--preview-max-h);
+    overflow: hidden;
+  }
+
+  .preview[data-mode="touch"][data-landscape],
+  .preview[data-mode="dialog"][data-landscape] {
+    width: min(calc(var(--preview-art-h) * 7 / 5 + 320px), calc(100vw - 2 * var(--space-4)));
+  }
+
+  .preview[data-mode="touch"]:not([data-art]),
+  .preview[data-mode="dialog"]:not([data-art]) {
+    width: min(560px, calc(100vw - 2 * var(--space-4)));
+  }
+
+  .preview[data-mode="touch"] .art,
+  .preview[data-mode="dialog"] .art,
+  .preview[data-mode="touch"] .artWide,
+  .preview[data-mode="dialog"] .artWide {
+    flex: none;
+    align-self: stretch;
+    height: var(--preview-art-h);
   }
 
   .preview[data-mode="touch"] .art,
   .preview[data-mode="dialog"] .art {
-    width: auto;
-    height: var(--preview-art-h);
+    width: calc(var(--preview-art-h) * 5 / 7);
   }
 
-  .preview[data-mode="touch"]:not(:has(.artWide)) .text,
-  .preview[data-mode="dialog"]:not(:has(.artWide)) .text {
-    flex: 1;
+  .preview[data-mode="touch"] .artWide,
+  .preview[data-mode="dialog"] .artWide {
+    width: calc(var(--preview-art-h) * 7 / 5);
+  }
+
+  .preview[data-mode="touch"] .panel,
+  .preview[data-mode="dialog"] .panel {
+    flex: 1 1 0;
     min-width: 0;
+    max-height: var(--preview-art-h);
+    padding: var(--space-3) var(--space-4);
     overflow-y: auto;
+    border-top: 0;
+    border-left: 1px solid var(--color-divider);
   }
 }
