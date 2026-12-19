@@ -129,6 +129,19 @@ test("/practice stays quiet with starters and explains a missing saved deck", as
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(page.getByText(/Unknown deck/)).toHaveCount(0);
   await noGenericRetry(page);
+
+  // #913: the error heading receives focus and the screen never scrolls sideways.
+  const heading = page.getByRole("heading", { level: 1, name: "Can't load this saved deck" });
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveAttribute("tabindex", "-1");
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent?.trim()))
+    .toBe("Can't load this saved deck");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
 });
 
 test("/play Retry without a database confirms 'Still unavailable' (#700)", async ({ page }) => {
