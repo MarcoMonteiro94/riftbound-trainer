@@ -85,16 +85,13 @@ describe("RoomManager handler registry boundaries (#864)", () => {
     expect(latestSeq(p2)).toBe(beforeP2);
   });
 
-  it("keeps spectate hello as a not_allowed stub", async () => {
+  it("accepts spectate hello as a read-only spectator", async () => {
     const { manager, code } = await fixture();
     const spectator = new TestConnection("spectator");
     await manager.handleMessage(spectator, hello("spectate", { roomCode: code }));
-    expect(spectator.messages.at(-1)).toMatchObject({
-      type: "error",
-      code: "not_allowed",
-      message: "Spectating is not available yet",
-    });
-    expect(spectator.messages.some((message) => message.type === "welcome")).toBe(false);
+    const welcome = spectator.messages.find((message) => message.type === "welcome");
+    expect(welcome).toMatchObject({ type: "welcome", role: "spectator", roomCode: code });
+    expect(welcome?.type === "welcome" ? welcome.token : "unexpected").toBeUndefined();
   });
 
   it("arms action deadlines on match start through the timers extension", async () => {
