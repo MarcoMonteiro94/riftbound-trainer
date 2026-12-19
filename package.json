@@ -13,6 +13,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "play": "tsx scripts/play/cli.ts",
+    "online:flow": "tsx scripts/online-flow/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "vitest run --config vitest.db.config.ts",

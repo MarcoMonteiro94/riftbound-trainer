@@ -105,3 +105,40 @@ and after a short-timing scenario before relaunching with the default profile.
   use, so a new bug-repro feature adds one scenario function and one entry in `SCENARIOS`.
 - Feature map: [features/README.md](features/README.md) and the status table [docs/feature-map-online.md](../../../../docs/feature-map-online.md).
   Keep them honest with `/maintain-verification-skill`.
+
+## Flow harness battery (#933)
+
+Reusable auto-play for real online flows, without injected state: `pnpm online:flow`
+(`scripts/online-flow/cli.ts` + `core.ts` + `driver.ts`) drives Quick match and/or room by code with
+two player contexts (desktop and mobile 390×844) plus an optional spectator, picks legal actions
+deterministically from `--seed`, and measures each click's progress from **turn / `data-seq` / turn
+log / DOM**. It fails explicitly (`no-progress`, `overlay-blocked`, `click-failed`, `dead-end`,
+`lobby-stalled`, `setup-stalled`, `spectator-stalled`, `console-error`, `ws-error`) with URL, seq,
+step, action, visible dialogs, `hang-<role>.png`, `trace-<role>.zip`, `server.log` and
+`flow-<flow>-<run>.log`; the summary reports completed matches, duration and p50/p95 latencies.
+
+```bash
+# app already running (production build); battery of 2 flows with spectator
+pnpm build && pnpm start --port 3100
+pnpm online:flow --flows quick,code --runs 1 --spectator
+
+# point a built app/tunnel at a private in-memory server on an alternative port
+E2E_BASE_URL=https://my-tunnel.example pnpm online:flow --port 3101 --flows quick,code --runs 3
+```
+
+Options/env: `--base-url`/`E2E_BASE_URL` (default `http://localhost:3100`), `--ws-url`/`ONLINE_WS_URL`
+(reuse an existing server), `--port`/`ONLINE_PORT`/`ONLINE_E2E_PORT` (own fixture port, default 3001;
+`ONLINE_STORE=memory|postgres`), `--flows quick,code`, `--runs N` (roles alternate desktop/mobile),
+`--seed 7`, `--max-actions 60` (then concede; a natural finish stops earlier), `--mode greedy|random`,
+`--action-timeout-ms 8000`, `--stall-timeout-ms 15000`, `--out`, `--headed`, `--fail-fast`. The CLI
+starts its own fixture and injects its WebSocket URL at runtime (`window.__RIFTBOUND_ONLINE_WS_URL__`,
+honored by `src/app/online/online-session.ts`), so destructive batteries can run on `--port 3101`
+without touching the shared tunnel; room-by-code gets `?seed=`, Quick match uses the server-drawn
+room seed (the action picker is still seeded) and starts automatically.
+
+The short deterministic CI version is `tests/e2e/online/flow-harness.spec.ts`, part of the existing
+`pnpm test:e2e:online` (`checks` job): Quick match desktop × mobile + room by code mobile × desktop
+with spectator, seed 7, starters, 6 gameplay actions then concede, ~15 s total. Run just it with
+`E2E_ONLINE=1 pnpm exec playwright test tests/e2e/online/flow-harness.spec.ts --project=online`.
+The spec attaches the report and screenshots; failures keep `report.json`, logs, screenshots and
+traces under `test-results/`.

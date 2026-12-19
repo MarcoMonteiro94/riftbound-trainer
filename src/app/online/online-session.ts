@@ -81,8 +81,25 @@ function withWsPath(url: string): string {
   }
 }
 
-/** `NEXT_PUBLIC_ONLINE_WS_URL` when defined, else ws(s)://<host>:3001/ws for local play. */
+type WindowWithOnlineWsOverride = Window & { __RIFTBOUND_ONLINE_WS_URL__?: unknown };
+
+/**
+ * Runtime override injected by flow/E2E harnesses (before page scripts) so a built app can point at
+ * a local online server on an alternative port; `NEXT_PUBLIC_ONLINE_WS_URL` is build-time only.
+ */
+function runtimeOnlineWsUrl(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const override = (window as WindowWithOnlineWsOverride).__RIFTBOUND_ONLINE_WS_URL__;
+  return typeof override === "string" && override.trim() !== "" ? override.trim() : undefined;
+}
+
+/**
+ * Runtime override when present, else `NEXT_PUBLIC_ONLINE_WS_URL`, else ws(s)://<host>:3001/ws for
+ * local play.
+ */
 export function onlineWsUrl(): string {
+  const runtime = runtimeOnlineWsUrl();
+  if (runtime !== undefined) return withWsPath(runtime);
   const configured = process.env.NEXT_PUBLIC_ONLINE_WS_URL;
   if (configured !== undefined && configured !== "") return withWsPath(configured);
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
