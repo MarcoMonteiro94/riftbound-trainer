@@ -7,8 +7,29 @@
 
 import { startMatch } from "../room-match";
 import { rematchViewWithVote, nextRematchSeed } from "../extensions/rematch";
-import type { RoomConnection } from "../room-types";
+import { idleRematch } from "@/lib/sim/online";
+import type { ActiveRoom, RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
+
+/**
+ * Cancels pending rematch votes when one seat leaves/disconnects after the
+ * result: the remaining voter must not wait forever on a seat that walked away.
+ */
+export async function cancelRematchVotesOnDeparture(
+  rt: RoomRuntime,
+  room: ActiveRoom,
+): Promise<boolean> {
+  if (room.status !== "finished" || room.rematch.votes.length === 0) return false;
+  const nextRecord = { ...room.record, rematchVotes: [] };
+  try {
+    await rt.store.updateRoom(nextRecord);
+  } catch (error) {
+    rt.onError(error);
+  }
+  room.record = nextRecord;
+  room.rematch = idleRematch();
+  return true;
+}
 
 export async function handleRematch(rt: RoomRuntime, connection: RoomConnection): Promise<void> {
   const binding = rt.bindingOf(connection);

@@ -316,4 +316,55 @@ describe("online rematch (#875)", () => {
     expect(welcome.snapshot?.seq).toBe(0);
     expect(welcome.snapshot?.rematch).toEqual({ status: "idle", votes: [] });
   });
+
+  it("cancels a pending vote when the other seat leaves after the result", async () => {
+    const f = await fixture();
+    await concede(f, f.p1, { type: "concede", seat: "p1" });
+    await f.manager.handleMessage(f.p1, { type: "rematch", v: V });
+    expect(lastMessage(f.p2, "rematch").rematch).toEqual({
+      status: "waiting",
+      votes: ["p1"],
+    });
+
+    const before = f.p1.messages.length;
+    await f.manager.handleMessage(f.p2, { type: "leave", v: V });
+
+    expect(f.p2.closed.length).toBeGreaterThan(0);
+    expect(f.p1.messages.slice(before).some((message) => message.type === "rematch")).toBe(true);
+    expect(lastMessage(f.p1, "presence").presence.seats.p2).toEqual({
+      connected: false,
+      name: "Bob",
+    });
+    expect(lastMessage(f.p1, "rematch").rematch).toEqual({ status: "idle", votes: [] });
+    const room = lastMessage(f.p1, "room").room;
+    expect(room.status).toBe("finished");
+    expect(room.rematch).toEqual({ status: "idle", votes: [] });
+    expect(room.seats.p2).toMatchObject({ name: "Bob", connected: false });
+    expect((await f.store.findRoomByCode(f.code))?.rematchVotes).toEqual([]);
+    expect(matchStarts(f.p1)).toHaveLength(1);
+  });
+
+  it("cancels a pending vote when a seat disconnects after the result", async () => {
+    const f = await fixture();
+    await concede(f, f.p2, { type: "concede", seat: "p2" });
+    await f.manager.handleMessage(f.p2, { type: "rematch", v: V });
+    expect(lastMessage(f.p1, "rematch").rematch).toEqual({
+      status: "waiting",
+      votes: ["p2"],
+    });
+
+    await f.manager.handleDisconnect(f.p1);
+
+    expect(lastMessage(f.p2, "presence").presence.seats.p1).toEqual({
+      connected: false,
+      name: "Alice",
+    });
+    expect(lastMessage(f.p2, "rematch").rematch).toEqual({ status: "idle", votes: [] });
+    const room = lastMessage(f.p2, "room").room;
+    expect(room.status).toBe("finished");
+    expect(room.rematch).toEqual({ status: "idle", votes: [] });
+    expect(room.seats.p1).toMatchObject({ name: "Alice", connected: false });
+    expect((await f.store.findRoomByCode(f.code))?.rematchVotes).toEqual([]);
+    expect(matchStarts(f.p2)).toHaveLength(1);
+  });
 });

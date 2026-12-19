@@ -545,4 +545,35 @@ describe("lifecycle notices", () => {
     expect(notice?.textContent).toContain("The result is final for both players.");
     expect(notice?.textContent).toContain("Rematch or leave the room");
   });
+
+  it("shows that the opponent left and the rematch was cancelled after the result", () => {
+    const session = scenarioSession("opening");
+    session.apply("p2", {
+      intentId: "concede-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "concede", seat: "p2" },
+    });
+    const controller = createRemoteMatchController({
+      connection: new FakeConnection(),
+      roomCode: ROOM.code,
+      seat: "p1",
+      initial: session.snapshotFor("p1", {
+        clocks: CLOCKS,
+        presence: {
+          seats: {
+            p1: { connected: true, name: "Ana" },
+            p2: { connected: false, name: "Bia" },
+          },
+          spectators: 0,
+        },
+        rematch: REMATCH,
+      }),
+    });
+    renderNotice(controller, "p1", "Bia", <LifecycleResultNotice />);
+    const left = container.querySelector('[data-testid="online-result-opponent-left"]');
+    expect(left?.textContent).toBe("Bia left the room. The rematch was cancelled.");
+    const notice = container.querySelector('[data-testid="online-lifecycle-result"]');
+    expect(notice?.textContent).toContain("The result is final.");
+    expect(notice?.textContent).not.toContain("Rematch or leave");
+  });
 });

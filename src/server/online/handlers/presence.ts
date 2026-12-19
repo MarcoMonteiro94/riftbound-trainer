@@ -6,8 +6,9 @@
 
 import type { RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
+import { cancelRematchVotesOnDeparture } from "./rematch";
 
-export function handleDisconnect(rt: RoomRuntime, connection: RoomConnection): void {
+export async function handleDisconnect(rt: RoomRuntime, connection: RoomConnection): Promise<void> {
   const binding = rt.bindingOf(connection);
   if (binding === undefined) {
     rt.notifyConnectionClosed(connection);
@@ -20,8 +21,10 @@ export function handleDisconnect(rt: RoomRuntime, connection: RoomConnection): v
     return;
   }
   delete room.conns[seat];
+  const cancelled = await cancelRematchVotesOnDeparture(rt, room);
   rt.broadcastPresence(room);
   rt.broadcastRoom(room);
+  if (cancelled) rt.broadcastRematch(room);
   rt.notifySeatDisconnected(room, seat);
   rt.notifyConnectionClosed(connection);
 }

@@ -267,6 +267,58 @@ describe("MatchLifecycle online", () => {
     expect(rematchButton.disabled).toBe(true);
     expect(rematchButton.textContent).toBe("Waiting for Opponent…");
   });
+
+  it("shows the opponent left notice and re-enables Rematch when the vote was cancelled", () => {
+    const session = scenarioSession("opening");
+    session.apply("p2", {
+      intentId: "concede-1",
+      expectedSeq: session.state.seq,
+      intent: { type: "concede", seat: "p2" },
+    });
+    const room: RoomView = {
+      ...ROOM,
+      status: "finished",
+      seats: {
+        p1: { seat: "p1", name: "Ana", connected: true, ready: true },
+        p2: { seat: "p2", name: "Bia", connected: false, ready: true },
+      },
+    };
+    const snapshot = session.snapshotFor("p1", {
+      presence: {
+        seats: {
+          p1: { connected: true, name: "Ana" },
+          p2: { connected: false, name: "Bia" },
+        },
+        spectators: 0,
+      },
+      rematch: { status: "idle", votes: [] },
+    });
+    const controller = createRemoteMatchController({
+      connection: new FakeConnection(),
+      roomCode: ROOM.code,
+      seat: "p1",
+      initial: snapshot,
+    });
+    act(() =>
+      root.render(
+        <OnlineTable
+          controller={controller}
+          seat="p1"
+          room={room}
+          connection="connected"
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    const result = container.querySelector('[data-testid="game-result"]');
+    expect(result?.textContent).toContain("Bia left the room. The rematch was cancelled.");
+    expect(result?.textContent).toContain("The result is final. Leave the room");
+    const rematchButton = container.querySelector<HTMLButtonElement>(
+      '[data-testid="game-result"] [data-testid="online-rematch"]',
+    )!;
+    expect(rematchButton.disabled).toBe(false);
+    expect(rematchButton.textContent).toBe("Rematch");
+  });
 });
 
 describe("PlayTable online queued intents", () => {

@@ -61,7 +61,7 @@ export class RoomManager {
   handleDisconnect(connection: RoomConnection): Promise<void> {
     return this.runtime.enqueue(async () => {
       try {
-        handleDisconnect(this.runtime, connection);
+        await handleDisconnect(this.runtime, connection);
       } catch (error) {
         this.runtime.onError(error);
       }
