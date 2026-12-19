@@ -2,13 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getCardCatalog, STARTER_DECKS } from "@/lib/sim/cards";
+import { withMetaCards } from "../../../scripts/play/meta";
+import { ART_DIR, artFileName, DECKS_DIR, type DeckFile } from "../../../scripts/play/driver";
 import {
-  ART_DIR,
-  artFileName,
-  DECKS_DIR,
-  loadDeck,
-  type DeckFile,
-} from "../../../scripts/play/driver";
+  BEWITCHING_SPIRIT_DECK,
+  loadMetaTemplate,
+  META_DECKS_DIR,
+  VIKTOR_DECK,
+} from "../../e2e/real-play/decks";
+import { META_TOP_CASES } from "../../e2e/real-play/meta-cases";
+import { CUSTOM_FLOWS } from "../../e2e/real-play/meta-flows";
+
+const REAL_PLAY_DIR = path.join(process.cwd(), "tests", "e2e", "real-play");
 
 function deckCardNames(deck: DeckFile): string[] {
   return [
@@ -20,14 +25,36 @@ function deckCardNames(deck: DeckFile): string[] {
   ];
 }
 
-describe("real-play card art fixtures (#842)", () => {
-  it("every card in every starter and meta deck has a catalog imageUrl and a local art file", () => {
+function jsonDeckFiles(dir: string): DeckFile[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as DeckFile);
+}
+
+function realPlayDecks(): DeckFile[] {
+  const metaTemplates = jsonDeckFiles(META_DECKS_DIR);
+  const metaCases = META_TOP_CASES.map((testCase) => {
+    const template = loadMetaTemplate(testCase.template);
+    return withMetaCards(template, testCase.name, testCase.helper, {
+      battlefield: testCase.battlefield,
+      extra: CUSTOM_FLOWS[testCase.name]?.extra,
+    });
+  });
+  return [
+    ...jsonDeckFiles(DECKS_DIR),
+    ...metaTemplates,
+    ...metaCases,
+    VIKTOR_DECK,
+    BEWITCHING_SPIRIT_DECK,
+  ];
+}
+
+describe("real-play card art fixtures (#842, #880)", () => {
+  it("every card in every real-play E2E deck has a catalog imageUrl and a local art file", () => {
     const catalog = getCardCatalog();
     const byName = new Map(catalog.map((card) => [card.name, card]));
-    const metaDecks = fs
-      .readdirSync(DECKS_DIR)
-      .filter((file) => file.endsWith(".json"))
-      .map((file) => loadDeck(file.slice(0, -".json".length)));
     const starterDecks: DeckFile[] = STARTER_DECKS.map((deck) => ({
       legend: deck.legend,
       champion: deck.champion,
@@ -35,7 +62,7 @@ describe("real-play card art fixtures (#842)", () => {
       runes: deck.runes,
       battlefields: deck.battlefields,
     }));
-    const decks = [...metaDecks, ...starterDecks];
+    const decks = [...realPlayDecks(), ...starterDecks];
     expect(decks.length).toBeGreaterThan(0);
 
     const names = new Set(decks.flatMap(deckCardNames));
@@ -54,6 +81,17 @@ describe("real-play card art fixtures (#842)", () => {
       if (!fs.existsSync(file)) problems.push(`${name}: missing ${path.basename(file)}`);
     }
     expect(problems).toEqual([]);
+  });
+
+  it("real-play specs keep deck lists in decks.ts so this guard covers them", () => {
+    const files = fs
+      .readdirSync(REAL_PLAY_DIR, { recursive: true })
+      .map(String)
+      .filter((file) => file.endsWith(".ts") && file !== "decks.ts");
+    const inline = files.filter((file) =>
+      /:\s*DeckFile\s*=\s*\{/.test(fs.readFileSync(path.join(REAL_PLAY_DIR, file), "utf8")),
+    );
+    expect(inline).toEqual([]);
   });
 
   it("every catalog token print with source art has a local art file", () => {

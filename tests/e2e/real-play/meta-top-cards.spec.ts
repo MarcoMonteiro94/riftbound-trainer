@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import {
   chainAction,
@@ -10,17 +8,14 @@ import {
   regionCards,
   startMatch,
   turnNumber,
-  type DeckFile,
 } from "../../../scripts/play/driver";
 import { withMetaCards } from "../../../scripts/play/meta";
+import { loadMetaTemplate } from "./decks";
 import { META_TOP_CASES, type MetaCardCase } from "./meta-cases";
+import { CUSTOM_FLOWS } from "./meta-flows";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
-
-const META_DECKS_DIR = path.join(process.cwd(), "tests", "e2e", "real-play", "meta-decks");
-const loadMetaTemplate = (name: string): DeckFile =>
-  JSON.parse(fs.readFileSync(path.join(META_DECKS_DIR, `${name}.json`), "utf8")) as DeckFile;
 
 const logText = async (page: Page): Promise<string> =>
   (await page
@@ -203,25 +198,6 @@ async function playWhenReady(
   }
   return false;
 }
-
-interface CustomFlow {
-  readonly seed: number;
-  readonly extra?: Readonly<Record<string, number>>;
-  /** Caster próprio (Defy/Hush) ou o deck/ nível do bot (Not So Fast). */
-  readonly caster?: string;
-  readonly waitTurns?: number;
-  readonly opponent?: string;
-  readonly level?: "normal" | "dificil";
-  /** Reação na janela do turno do bot, sem auto-passar a prioridade. */
-  readonly intercept?: boolean;
-}
-
-/** Fluxos das reações de counter: jogam o feitiço e respondem na janela da própria chain. */
-const CUSTOM_FLOWS: Readonly<Record<string, CustomFlow>> = {
-  Defy: { seed: 6, extra: { Discipline: 3 }, caster: "Discipline", waitTurns: 3 },
-  Hush: { seed: 37, extra: { Vengeance: 3 }, caster: "Vengeance", waitTurns: 5 },
-  "Not So Fast": { seed: 4, opponent: "meta-kennen", level: "dificil", intercept: true },
-};
 
 /** Espera a janela do bot em que uma reação na mão fica jogável e responde antes de passar. */
 async function interceptReaction(page: Page, name: string, effect: string): Promise<void> {
