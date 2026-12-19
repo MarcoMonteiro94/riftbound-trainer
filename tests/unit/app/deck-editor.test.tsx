@@ -391,6 +391,73 @@ describe("DeckEditor workspace", () => {
     expect(row.querySelector('[data-testid="entry-count"]')?.textContent).toBe("1");
   });
 
+  it("shows one error state with Try again when the catalog fails and recovers on retry", async () => {
+    let fail = true;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/decks/catalog") {
+        if (fail) return new Response(null, { status: 500 });
+        return Response.json(deckCatalogPage(catalog, parseDeckCatalogQuery(url.searchParams)));
+      }
+      if (url.pathname === "/api/cards/details") {
+        return Response.json(catalogCardsByNames(catalog, url.searchParams.getAll("name")));
+      }
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+    render(<DeckEditor initial={null} catalog={index} />);
+    type(byId("legend-select") as HTMLSelectElement, annie.legend);
+    await settle();
+    const alert = host.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("Couldn't load cards.");
+    expect(host.textContent).not.toContain("Loading cards…");
+    expect(host.textContent).not.toContain("No cards match.");
+    expect(host.querySelector('[data-testid="catalog-no-results"]')).toBeNull();
+
+    fail = false;
+    await click(buttonByText("Try again"));
+    await settle();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.textContent).not.toContain("Loading cards…");
+    expect(all('[data-testid="card-tile"]').length).toBeGreaterThan(0);
+  });
+
+  it("offers Try again when Show more fails without clearing the grid", async () => {
+    let failMore = true;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/decks/catalog") {
+        const query = parseDeckCatalogQuery(url.searchParams);
+        if (failMore && query.offset > 0) return new Response(null, { status: 500 });
+        const page = deckCatalogPage(catalog, query);
+        if (query.offset === 0) {
+          const first = page.cards.slice(0, 1);
+          return Response.json({ total: page.total, cards: first });
+        }
+        return Response.json(page);
+      }
+      if (url.pathname === "/api/cards/details") {
+        return Response.json(catalogCardsByNames(catalog, url.searchParams.getAll("name")));
+      }
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+    render(<DeckEditor initial={null} catalog={index} />);
+    chooseLegendAndChampion();
+    await settle();
+    expect(all('[data-testid="card-tile"]').length).toBeGreaterThan(0);
+    const more = [...host.querySelectorAll("button")].find((b) =>
+      b.textContent?.startsWith("Show more"),
+    );
+    await click(more);
+    await settle();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn't load cards.");
+    expect(all('[data-testid="card-tile"]').length).toBeGreaterThan(0);
+    failMore = false;
+    await click(buttonByText("Try again"));
+    await settle();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(all('[data-testid="card-tile"]').length).toBeGreaterThan(1);
+  });
+
   it("switches between Cards and Deck panes on mobile", async () => {
     render(<DeckEditor initial={null} catalog={index} />);
     const editor = byId("deck-editor");
