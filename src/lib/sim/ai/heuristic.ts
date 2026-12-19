@@ -310,46 +310,16 @@ function stepValue(
     case "playCardFrom":
       return 3;
     case "playToken":
-    case "createToken":
       return 2;
     case "gainXp":
     case "grantKeyword":
-    case "ready":
       return 1;
     case "move":
       return 1;
     case "deal":
       return 2;
-    case "gainPoint":
-      return weights.point;
-    case "returnToHand":
-      return 1;
-    case "add": {
-      const energy = typeof step.energy === "number" ? step.energy : 0;
-      const universal = typeof step.universal === "number" ? step.universal : 0;
-      return energy * weights.energy + ((step.power?.length ?? 0) + universal) * weights.power;
-    }
     case "if":
-    case "ifYouDid":
       return Math.max(stepValue(step.then, input, weights), stepValue(step.else, input, weights));
-    case "chooseMode":
-      return Math.max(0, ...step.modes.map((mode) => stepValue(mode, input, weights)));
-    case "doModes":
-      return Math.max(
-        0,
-        ...step.modes.map((mode) =>
-          mode.reduce((total, part) => total + stepValue(part, input, weights), 0),
-        ),
-      );
-    case "eachPlayer":
-    case "doThis":
-      return stepValue(step.step, input, weights);
-    case "repeat": {
-      const times = typeof step.times === "number" ? Math.max(1, step.times) : 1;
-      return times * stepValue(step.step, input, weights);
-    }
-    case "payToDo":
-      return Math.max(0, stepValue(step.step, input, weights));
     case "may":
       return Math.max(0, stepValue(step.step, input, weights));
     case "sequence":
