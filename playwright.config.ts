@@ -35,6 +35,8 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // Real-play matches from the hand can pass 30s on a busy parallel CI runner (#882).
+  timeout: 90_000,
   // Real play is deterministic (seed + fixed deck): a retry would only hide a flaky proof.
   retries: process.env.CI && !realPlay && !property ? 2 : 0,
   // The online suite's fixture owns fixed port 3001, so it stays serial.
