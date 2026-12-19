@@ -63,14 +63,13 @@ function latestSeq(connection: TestConnection): number | null {
 }
 
 describe("RoomManager handler registry boundaries (#864)", () => {
-  it("keeps rematch, leave and queue as not_allowed stubs without changing state", async () => {
+  it("keeps rematch and queue as not_allowed stubs without changing state", async () => {
     const { manager, p1, p2 } = await fixture();
     const beforeP1 = latestSeq(p1);
     const beforeP2 = latestSeq(p2);
 
     for (const message of [
       { type: "rematch", v: V },
-      { type: "leave", v: V },
       { type: "queue", v: V, action: "join" },
     ] satisfies ClientMessage[]) {
       await manager.handleMessage(p1, message);

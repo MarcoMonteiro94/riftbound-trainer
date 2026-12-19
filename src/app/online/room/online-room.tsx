@@ -203,8 +203,11 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
 
   const leaveRoom = () => {
     disposedRef.current = true;
-    connectionRef.current?.dispose();
+    const connection = connectionRef.current;
+    connection?.send({ type: "leave", v: PROTOCOL_VERSION });
+    connection?.dispose();
     connectionRef.current = null;
+    controllerRef.current = null;
     clearOnlineSession(code);
     router.push("/online");
   };
