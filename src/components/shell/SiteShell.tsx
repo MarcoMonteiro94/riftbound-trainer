@@ -236,9 +236,9 @@ function SiteFooter() {
       <div className={styles.footerBase}>
         <p>Built for practice, deck building and learning the game.</p>
         <a
-          href="https://cmsassets.rgpub.io/"
+          href="https://rifthunt.com/"
           className={styles.footerLink}
-          rel="noreferrer"
+          rel="noopener noreferrer"
           target="_blank"
         >
           Card art source
