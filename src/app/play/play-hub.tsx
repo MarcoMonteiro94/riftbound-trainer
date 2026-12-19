@@ -133,19 +133,22 @@ export function PlayHub({ decks: serverDecks, savedDecksUnavailable }: PlayHubPr
           : defaultOpponentId;
   const opponent = decks.find((deck) => deck.id === opponentId);
 
-  const hrefFor = (p1?: string) =>
-    playPracticeHref({
-      opponent: "bot",
-      equippedId,
-      ...(p1 ? { p1 } : {}),
-    });
-  const botHref = playPracticeHref({
-    opponent: "bot",
+  // Every bot shortcut (Play vs Bot, starter links and each deck's Play) carries the same
+  // visible Match setup; only the player's deck changes per shortcut. With the default
+  // opponent the other starter follows the chosen deck, as before.
+  const botLink = {
+    opponent: "bot" as const,
     equippedId,
-    p2: opponentId,
     level,
     ...(firstChoice === "random" ? {} : { first: firstChoice }),
-  });
+    ...(opponentChoice === OPPONENT_DEFAULT ? {} : { p2: opponentId }),
+  };
+  const hrefFor = (p1?: string) =>
+    playPracticeHref({
+      ...botLink,
+      ...(p1 ? { p1 } : {}),
+    });
+  const botHref = playPracticeHref(botLink);
   const hotseatHref = playPracticeHref({
     opponent: "hotseat",
     equippedId,
