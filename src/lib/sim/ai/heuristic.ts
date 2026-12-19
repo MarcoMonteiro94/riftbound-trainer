@@ -5,6 +5,7 @@ import {
   nextInt,
   opponentOf,
   type BattlefieldState,
+  type CardDefinition,
   type CardInstanceId,
   type IntentInput,
   type Step,
@@ -313,6 +314,20 @@ function stepValue(step: Step | undefined, input: BotInput): number {
   }
 }
 
+/**
+ * Valor de um Gear/Equipment na mão (#822): vale o permanente que fica na Base, o
+ * Might bônus, o Effect Text e as keywords que dá à unidade equipada, e o Equip que
+ * habilita. Sem isso, Equipment sem `effect` imediato pontuava -1 e perdia do passe.
+ */
+function gearValue(def: CardDefinition, scoring: HeuristicWeights): number {
+  const keywords = def.keywords ?? [];
+  const equip = keywords.some((keyword) => keyword.id === "equip") ? 0.5 : 0;
+  const bonus = (def.mightBonus ?? 0) * scoring.unit;
+  const text = (def.effectText?.length ?? 0) * 0.5;
+  const otherKeywords = keywords.filter((keyword) => keyword.id !== "equip").length * 0.5;
+  return 1 + equip + bonus + text + otherKeywords;
+}
+
 function decisionScore(input: BotInput, answer: unknown, weights: HeuristicWeights): number {
   const decision = input.view.pendingDecision;
   switch (decision?.kind) {
@@ -473,6 +488,7 @@ export function createHeuristicBot(
               );
             }
             if (hideable.has(intent.cardId) && !facingOpponent) return -1;
+            if (def.type === "gear") return gearValue(def, scoring) + spent;
             return value > 0
               ? value +
                   spent +
