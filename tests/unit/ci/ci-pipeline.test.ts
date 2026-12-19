@@ -57,11 +57,14 @@ describe("CI pipeline (#882)", () => {
     expect(test).toContain("fail-fast: false");
   });
 
-  it("shards desktop smoke into three shards and keeps the other suites intact (#915)", () => {
+  it("shards desktop smoke into three balanced shards and keeps the other suites intact (#915)", () => {
     const e2e = jobBlock(workflow, "e2e");
     expect(e2e).toContain("--project=desktop --shard=1/3");
     expect(e2e).toContain("--project=desktop --shard=2/3");
     expect(e2e).toContain("--project=desktop --shard=3/3");
+    // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
+    expect(e2e.match(/weights: "138:195:195"/g)).toHaveLength(3);
+    expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
     expect(e2e).toContain("--project=mobile --project=no-db");
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
