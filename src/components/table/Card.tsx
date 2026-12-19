@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useContext, useState, type ContextType } from "react";
+import { useContext, useState, type ContextType, type MouseEvent } from "react";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
@@ -457,24 +457,77 @@ function GearIcon() {
 function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
   const highlight = useLogHighlight<HTMLSpanElement>(gear.id);
   const targetMark = useTargetMark(gear.id);
-  const { bind, portal } = useCardPreview(previewOf(gear), { placement: "center" });
+  const pick = usePick();
+  const play = useContext(PlayContext);
+  // An attached gear that is a chooseObjects target or can be Equipped again keeps its
+  // own button action; otherwise the tag reads the gear card (#892).
+  const ownAction =
+    (pick !== null && pick.eligible.has(gear.id)) ||
+    (play !== null && !gear.hidden && gear.type === "gear" && play.canEquip(gear.id));
+  const { bind, portal } = useCardPreview(previewOf(gear), {
+    placement: "center",
+    clickToOpen: !ownAction,
+  });
+  const onClick = (e: MouseEvent<HTMLSpanElement>) => {
+    if (!e.currentTarget.contains(e.target as Node)) {
+      bind.onClick(e);
+      return;
+    }
+    if (ownAction) {
+      bind.onClick(e);
+      return;
+    }
+    const tag = e.currentTarget.querySelector<HTMLElement>("[data-attached-to]");
+    const rect = tag?.getBoundingClientRect();
+    const inTag =
+      rect !== undefined &&
+      e.clientX >= rect.left &&
+      e.clientX <= rect.right &&
+      e.clientY >= rect.top &&
+      e.clientY <= rect.bottom;
+    if (inTag) {
+      bind.onClick(e);
+      return;
+    }
+    // The 44px touch target extends over the unit card: a click outside the visible
+    // tag belongs to whatever sits underneath (Move, pick, the card's own preview).
+    e.stopPropagation();
+    const root = e.currentTarget;
+    const hit = root.querySelector<HTMLElement>("[data-attached-hit]");
+    const previous = [root.style.pointerEvents, tag?.style.pointerEvents, hit?.style.pointerEvents];
+    root.style.pointerEvents = "none";
+    if (tag) tag.style.pointerEvents = "none";
+    if (hit) hit.style.pointerEvents = "none";
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    root.style.pointerEvents = previous[0]!;
+    if (tag) tag.style.pointerEvents = previous[1]!;
+    if (hit) hit.style.pointerEvents = previous[2]!;
+    if (under !== null && under !== root) (under as HTMLElement).click();
+  };
   return (
     <>
       <span
-        role="img"
-        aria-label={gear.label}
-        title={gear.name}
-        tabIndex={-1}
-        className={styles.attachedTag}
-        data-card-id={gear.id}
-        data-card-type="gear"
-        data-attached-to={unit.id}
-        data-target={targetMark}
-        {...highlight}
+        className={styles.attachedHit}
+        data-passive={ownAction ? undefined : "true"}
         {...bind}
+        onClick={onClick}
       >
-        <GearIcon />
-        <span className={styles.attachedName}>{gear.name}</span>
+        <span
+          role="img"
+          aria-label={gear.label}
+          title={gear.name}
+          tabIndex={-1}
+          className={styles.attachedTag}
+          data-card-id={gear.id}
+          data-card-type="gear"
+          data-attached-to={unit.id}
+          data-target={targetMark}
+          {...highlight}
+        >
+          <GearIcon />
+          <span className={styles.attachedName}>{gear.name}</span>
+        </span>
+        <span className={styles.attachedHitArea} data-attached-hit="" aria-hidden="true" />
       </span>
       {portal}
     </>
