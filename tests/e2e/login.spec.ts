@@ -43,6 +43,52 @@ test("login starts empty with the disabled primary and focuses the email", async
   await expect(submit).toBeEnabled();
 });
 
+test("account mode tablist follows arrow keys, Home/End and keeps only the active tab in Tab order", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  const signin = page.getByTestId("login-mode-signin");
+  const create = page.getByTestId("login-mode-create");
+
+  await signin.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(create).toBeFocused();
+  await expect(create).toHaveAttribute("aria-selected", "true");
+  await expect(signin).toHaveAttribute("aria-selected", "false");
+  await expect(page.getByRole("heading", { level: 1, name: "Create account" })).toBeVisible();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(signin).toBeFocused();
+  await expect(signin).toHaveAttribute("aria-selected", "true");
+  await expect(create).toHaveAttribute("aria-selected", "false");
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(create).toBeFocused();
+  await expect(create).toHaveAttribute("aria-selected", "true");
+
+  await page.keyboard.press("Home");
+  await expect(signin).toBeFocused();
+  await expect(signin).toHaveAttribute("aria-selected", "true");
+
+  await page.keyboard.press("End");
+  await expect(create).toBeFocused();
+  await expect(create).toHaveAttribute("aria-selected", "true");
+
+  await signin.focus();
+  await page.keyboard.press("Enter");
+  await expect(signin).toHaveAttribute("aria-selected", "true");
+  await expect(signin).toBeFocused();
+
+  await page.keyboard.press("Space");
+  await expect(signin).toHaveAttribute("aria-selected", "true");
+  await expect(signin).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(create).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("login-email")).toBeFocused();
+});
+
 test("client validation shows field errors before any honest state", async ({ page }) => {
   await page.goto("/login");
   const email = page.getByTestId("login-email");

@@ -181,6 +181,64 @@ describe("LoginScreen", () => {
     expect(byTestId("login-notice")!.textContent).toContain(LOGIN_NOTICES.create);
   });
 
+  it("moves focus and selection between tabs with arrows, Home and End", async () => {
+    screen();
+    const signin = byTestId("login-mode-signin")!;
+    const create = byTestId("login-mode-create")!;
+    signin.focus();
+
+    await act(async () => {
+      signin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(create);
+    expect(create.getAttribute("aria-selected")).toBe("true");
+    expect(signin.getAttribute("aria-selected")).toBe("false");
+    expect(create.getAttribute("tabindex")).toBe("0");
+    expect(signin.getAttribute("tabindex")).toBe("-1");
+    expect(host.querySelector("h1")!.textContent).toBe("Create account");
+
+    await act(async () => {
+      create.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(signin);
+    expect(signin.getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector("h1")!.textContent).toBe("Sign in");
+
+    await act(async () => {
+      signin.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(create);
+    expect(create.getAttribute("aria-selected")).toBe("true");
+
+    await act(async () => {
+      create.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(signin);
+    expect(signin.getAttribute("aria-selected")).toBe("true");
+
+    await act(async () => {
+      signin.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(create);
+    expect(create.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("activates a tab when clicked and keeps focus on it", async () => {
+    screen();
+    const signin = byTestId("login-mode-signin")!;
+    const create = byTestId("login-mode-create")!;
+
+    create.focus();
+    await click(create);
+    expect(create.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(create);
+
+    signin.focus();
+    await click(signin);
+    expect(signin.getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector("h1")!.textContent).toBe("Sign in");
+  });
+
   it("keeps Google sign-in honest too", async () => {
     vi.useFakeTimers();
     screen();

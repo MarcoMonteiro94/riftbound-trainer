@@ -16,7 +16,7 @@ import {
   User,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { CardImage } from "@/components/cards";
 import {
   isLoginFormEmpty,
@@ -118,6 +118,8 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
   const [pending, setPending] = useState<Pending>(null);
   const [notice, setNotice] = useState<LoginNoticeSource | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const signinTabRef = useRef<HTMLButtonElement>(null);
+  const createTabRef = useRef<HTMLButtonElement>(null);
 
   useEffect(
     () => () => {
@@ -173,6 +175,20 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
     setMode(next);
     setErrors({});
     setNotice(null);
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: Mode) {
+    if (busy) return;
+    let next: Mode;
+    if (event.key === "ArrowRight") next = current === "signin" ? "create" : "signin";
+    else if (event.key === "ArrowLeft") next = current === "signin" ? "create" : "signin";
+    else if (event.key === "Home") next = "signin";
+    else if (event.key === "End") next = "create";
+    else return;
+    event.preventDefault();
+    if (next === current) return;
+    switchMode(next);
+    (next === "signin" ? signinTabRef : createTabRef).current?.focus();
   }
 
   return (
@@ -243,6 +259,7 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
 
           <div className={styles.seg} role="tablist" aria-label="Account mode">
             <button
+              ref={signinTabRef}
               type="button"
               role="tab"
               id="login-tab-signin"
@@ -255,10 +272,12 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
               data-testid="login-mode-signin"
               disabled={busy}
               onClick={() => switchMode("signin")}
+              onKeyDown={(event) => handleTabKeyDown(event, "signin")}
             >
               Sign in
             </button>
             <button
+              ref={createTabRef}
               type="button"
               role="tab"
               id="login-tab-create"
@@ -271,6 +290,7 @@ export function LoginScreen({ artCards, cardCount, starterDeckCount }: LoginScre
               data-testid="login-mode-create"
               disabled={busy}
               onClick={() => switchMode("create")}
+              onKeyDown={(event) => handleTabKeyDown(event, "create")}
             >
               Create account
             </button>
