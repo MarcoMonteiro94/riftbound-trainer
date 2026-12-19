@@ -18,6 +18,8 @@ import styles from "./online.module.css";
 export interface OnlineHubProps {
   /** `?seed=<n>` is only for tests/replay; absent means a random seed on the server. */
   readonly seedParam?: string;
+  /** `?notice=room-closed` shows why the hub brought the player back. */
+  readonly noticeParam?: string;
 }
 
 function parseSeed(raw: string | undefined): { readonly seed?: number; readonly error?: string } {
@@ -33,7 +35,9 @@ function parseSeed(raw: string | undefined): { readonly seed?: number; readonly 
   return { seed: value };
 }
 
-export function OnlineHub({ seedParam }: OnlineHubProps) {
+const ROOM_CLOSED_NOTICE = "The room was closed because the host left.";
+
+export function OnlineHub({ seedParam, noticeParam }: OnlineHubProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [joinName, setJoinName] = useState("");
@@ -44,6 +48,11 @@ export function OnlineHub({ seedParam }: OnlineHubProps) {
   const connectionRef = useRef<OnlineConnection | null>(null);
   const parsedSeed = parseSeed(seedText);
   const seedError = parsedSeed.error ?? null;
+  const notice = noticeParam === "room-closed" ? ROOM_CLOSED_NOTICE : null;
+
+  useEffect(() => {
+    if (notice !== null) window.history.replaceState(null, "", window.location.pathname);
+  }, [notice]);
 
   useEffect(() => {
     return () => {
@@ -129,6 +138,11 @@ export function OnlineHub({ seedParam }: OnlineHubProps) {
         </p>
       </header>
 
+      {notice !== null ? (
+        <p className={styles.banner} role="status" data-testid="online-hub-notice">
+          {notice}
+        </p>
+      ) : null}
       {seedError !== null ? (
         <p className={styles.error} role="alert" data-testid="online-seed-error">
           {seedError}

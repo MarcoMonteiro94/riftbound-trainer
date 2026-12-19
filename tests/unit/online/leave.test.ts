@@ -173,3 +173,106 @@ describe("online leave handler (#874)", () => {
     }
   });
 });
+
+async function lobbyFixture() {
+  const store = new MemoryOnlineStore({ now: () => 1_000 });
+  const manager = new RoomManager({
+    store,
+    now: () => 1_000,
+    onError: () => {},
+    sweepIntervalMs: 0,
+  });
+  const p1 = new TestConnection("p1");
+  await manager.handleMessage(p1, hello("create", { name: "Alice", seed: 7 }));
+  const p1Welcome = p1.messages.find((message) => message.type === "welcome");
+  if (p1Welcome?.type !== "welcome") throw new Error("missing welcome for p1");
+  const code = p1Welcome.roomCode;
+  const tokenP1 = p1Welcome.token!;
+  const p2 = new TestConnection("p2");
+  await manager.handleMessage(p2, hello("join", { roomCode: code, name: "Bob" }));
+  const p2Welcome = p2.messages.find((message) => message.type === "welcome");
+  if (p2Welcome?.type !== "welcome") throw new Error("missing welcome for p2");
+  return { store, manager, code, p1, p2, tokenP1, tokenP2: p2Welcome.token! };
+}
+
+describe("online leave in lobby (#949)", () => {
+  it("guest leaving the lobby frees p2 and broadcasts room/presence so a new guest can join", async () => {
+    const { store, manager, code, p1, p2, tokenP2 } = await lobbyFixture();
+
+    await manager.handleMessage(p2, { type: "leave", v: V });
+
+    expect(p2.closed.length).toBeGreaterThan(0);
+    const presence = lastMessage(p1, "presence");
+    expect(presence.presence.seats.p1).toEqual({ connected: true, name: "Alice" });
+    expect(presence.presence.seats.p2.connected).toBe(false);
+    const room = lastMessage(p1, "room");
+    expect(room.room.status).toBe("lobby");
+    expect(room.room.seats.p1?.name).toBe("Alice");
+    expect(room.room.seats.p2).toBeUndefined();
+
+    const record = await store.findRoomByCode(code);
+    expect(record?.seats.p1?.name).toBe("Alice");
+    expect(record?.seats.p2).toBeUndefined();
+
+    // The freed seat accepts a new guest; the old token no longer resumes.
+    const replacement = new TestConnection("p2-replacement");
+    await manager.handleMessage(replacement, hello("join", { roomCode: code, name: "Cara" }));
+    const welcome = replacement.messages.find((message) => message.type === "welcome");
+    expect(welcome?.type).toBe("welcome");
+    if (welcome?.type !== "welcome") return;
+    expect(welcome.seat).toBe("p2");
+    expect(welcome.token).toBeTruthy();
+    expect(welcome.room.seats.p1?.name).toBe("Alice");
+    expect(welcome.room.seats.p2?.name).toBe("Cara");
+    expect(lastMessage(p1, "room").room.seats.p2?.name).toBe("Cara");
+
+    const stale = new TestConnection("p2-stale");
+    await manager.handleMessage(stale, hello("resume", { roomCode: code, token: tokenP2 }));
+    expect(stale.messages.at(-1)).toMatchObject({ type: "error", code: "unauthorized" });
+  });
+
+  it("host leaving the lobby closes the room, tells the guest and removes the code", async () => {
+    const { store, manager, code, p1, p2, tokenP1 } = await lobbyFixture();
+
+    await manager.handleMessage(p1, { type: "leave", v: V });
+
+    expect(p1.closed.length).toBeGreaterThan(0);
+    const presence = lastMessage(p2, "presence");
+    expect(presence.presence.seats.p1.connected).toBe(false);
+    const room = lastMessage(p2, "room");
+    expect(room.room.status).toBe("closed");
+    expect(p2.closed.length).toBeGreaterThan(0);
+    expect(await store.findRoomByCode(code)).toBeNull();
+
+    const fresh = new TestConnection("fresh");
+    await manager.handleMessage(fresh, hello("join", { roomCode: code, name: "Cara" }));
+    expect(fresh.messages.at(-1)).toMatchObject({ type: "error", code: "room_not_found" });
+    expect(fresh.messages.some((message) => message.type === "welcome")).toBe(false);
+
+    const hostResume = new TestConnection("host-resume");
+    await manager.handleMessage(hostResume, hello("resume", { roomCode: code, token: tokenP1 }));
+    expect(hostResume.messages.at(-1)).toMatchObject({ type: "error", code: "room_not_found" });
+  });
+
+  it("host leaving the lobby alone closes the room instead of leaving it joinable", async () => {
+    const store = new MemoryOnlineStore({ now: () => 1_000 });
+    const manager = new RoomManager({
+      store,
+      now: () => 1_000,
+      onError: () => {},
+      sweepIntervalMs: 0,
+    });
+    const p1 = new TestConnection("p1");
+    await manager.handleMessage(p1, hello("create", { name: "Alice", seed: 7 }));
+    const welcome = p1.messages.find((message) => message.type === "welcome");
+    if (welcome?.type !== "welcome") throw new Error("missing welcome for p1");
+
+    await manager.handleMessage(p1, { type: "leave", v: V });
+
+    expect(p1.closed.length).toBeGreaterThan(0);
+    expect(await store.findRoomByCode(welcome.roomCode)).toBeNull();
+    const guest = new TestConnection("guest");
+    await manager.handleMessage(guest, hello("join", { roomCode: welcome.roomCode, name: "Bob" }));
+    expect(guest.messages.at(-1)).toMatchObject({ type: "error", code: "room_not_found" });
+  });
+});

@@ -6,9 +6,10 @@ export const metadata: Metadata = { title: "Online · Riftbound Trainer" };
 export default async function OnlinePage({
   searchParams,
 }: {
-  searchParams: Promise<{ seed?: string | string[] }>;
+  searchParams: Promise<{ seed?: string | string[]; notice?: string | string[] }>;
 }) {
   const params = await searchParams;
   const seed = typeof params.seed === "string" ? params.seed : undefined;
-  return <OnlineHub seedParam={seed} />;
+  const notice = typeof params.notice === "string" ? params.notice : undefined;
+  return <OnlineHub seedParam={seed} noticeParam={notice} />;
 }

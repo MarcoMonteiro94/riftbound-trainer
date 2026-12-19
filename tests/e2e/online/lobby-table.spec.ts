@@ -153,7 +153,7 @@ test("two contexts create/join, ready with default starters, reach the table and
 
   // The token is kept in sessionStorage, never in the URL.
   const storedA = await pageA.evaluate(
-    (roomCode) => window.sessionStorage.getItem(`riftbound.online.session.${roomCode}`),
+    (roomCode) => window.localStorage.getItem(`riftbound.online.session.${roomCode}`),
     code,
   );
   expect(storedA).not.toBeNull();
@@ -211,7 +211,7 @@ test("two contexts create/join, ready with default starters, reach the table and
   await expect(pageA.getByTestId("match-table")).toHaveAttribute("data-seq", "1");
   await expect(pageA.getByTestId("match-source")).toContainText(`Room ${code}`);
   const storedAfterReload = await pageA.evaluate(
-    (roomCode) => window.sessionStorage.getItem(`riftbound.online.session.${roomCode}`),
+    (roomCode) => window.localStorage.getItem(`riftbound.online.session.${roomCode}`),
     code,
   );
   expect(storedAfterReload).toBe(storedA);

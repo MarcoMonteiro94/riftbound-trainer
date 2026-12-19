@@ -185,7 +185,7 @@ test("two votes start a rematch with a fresh seed while one vote only waits", as
 
   const sessionOf = async (page: Page) => {
     const stored = await page.evaluate(
-      (roomCode) => window.sessionStorage.getItem(`riftbound.online.session.${roomCode}`),
+      (roomCode) => window.localStorage.getItem(`riftbound.online.session.${roomCode}`),
       code,
     );
     return (JSON.parse(stored!) as { token: string; seat: string }).token;

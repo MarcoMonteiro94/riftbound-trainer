@@ -6,7 +6,14 @@
  * defIds ocultos.
  */
 
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from "@playwright/test";
 import { startOnlineFixture } from "./fixture";
 
 test.use({
@@ -16,6 +23,15 @@ test.use({
 });
 
 const SEED = 7;
+
+const VIEWPORTS: ReadonlyArray<{ readonly name: string; readonly options: BrowserContextOptions }> =
+  [
+    { name: "desktop", options: { viewport: { width: 1440, height: 900 } } },
+    {
+      name: "mobile",
+      options: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+  ];
 
 const OPPONENT_ONLY_NAMES: Readonly<Record<"p1" | "p2", readonly string[]>> = {
   p1: [
@@ -103,6 +119,7 @@ function expectNoLeak(recorder: FrameRecorder, seat: "p1" | "p2"): void {
 async function startSetupMatch(
   browser: Browser,
   seed = SEED,
+  contextOptions: BrowserContextOptions = {},
 ): Promise<{
   contextA: BrowserContext;
   contextB: BrowserContext;
@@ -112,8 +129,8 @@ async function startSetupMatch(
   framesB: FrameRecorder;
   code: string;
 }> {
-  const contextA = await browser.newContext();
-  const contextB = await browser.newContext();
+  const contextA = await browser.newContext(contextOptions);
+  const contextB = await browser.newContext(contextOptions);
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
   const framesA = recordFrames(pageA);
@@ -160,7 +177,7 @@ test("reconnect: a seat resumes by token inside the grace with the same seq/stat
     await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-seq", "1");
 
     const sessionKey = `riftbound.online.session.${code}`;
-    const storedB = await pageB.evaluate((key) => window.sessionStorage.getItem(key), sessionKey);
+    const storedB = await pageB.evaluate((key) => window.localStorage.getItem(key), sessionKey);
     expect(storedB).not.toBeNull();
     const tokenB = (JSON.parse(storedB!) as { token: string }).token;
 
@@ -180,19 +197,13 @@ test("reconnect: a seat resumes by token inside the grace with the same seq/stat
     // B reopens the room in a fresh page and resumes by the stored token.
     const pageB2 = await contextB.newPage();
     const framesB2 = recordFrames(pageB2);
-    await pageB2.addInitScript(
-      ({ key, value }) => {
-        window.sessionStorage.setItem(key, value);
-      },
-      { key: sessionKey, value: storedB! },
-    );
     await pageB2.goto(`/online/room/${code}`);
     await expect(pageB2.getByTestId("match-table")).toBeVisible();
     await expect(pageB2.getByTestId("match-table")).toHaveAttribute("data-seat", "p2");
     await expect(pageB2.getByTestId("match-table")).toHaveAttribute("data-seq", "1");
     await expect(pageB2.getByTestId("battlefield-pick")).toBeVisible();
     const resumedToken = await pageB2.evaluate(
-      (key) => window.sessionStorage.getItem(key),
+      (key) => window.localStorage.getItem(key),
       sessionKey,
     );
     expect((JSON.parse(resumedToken!) as { token: string }).token).toBe(tokenB);
@@ -257,3 +268,105 @@ test("reconnect: a short grace concedes the absent seat and shows the result", a
     await fixture.stop();
   }
 });
+
+for (const { name, options } of VIEWPORTS) {
+  test(`reconnect: closing the tab keeps the seat token and a new tab resumes the same seat (${name})`, async ({
+    browser,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const fixture = await startOnlineFixture();
+    let contextA: BrowserContext | null = null;
+    let contextB: BrowserContext | null = null;
+    try {
+      const started = await startSetupMatch(browser, SEED, options);
+      contextA = started.contextA;
+      contextB = started.contextB;
+      const { pageA, pageB, framesB, code } = started;
+      const sessionKey = `riftbound.online.session.${code}`;
+
+      const storedABefore = await pageA.evaluate(
+        (key) => window.localStorage.getItem(key),
+        sessionKey,
+      );
+      expect(storedABefore).not.toBeNull();
+      const tokenA = (JSON.parse(storedABefore!) as { token: string }).token;
+      expect(pageA.url()).not.toContain(tokenA);
+
+      // A picks a battlefield (seq 1); both tables see setup.
+      await pageA
+        .getByTestId("battlefield-pick")
+        .locator("[data-battlefield-index]")
+        .first()
+        .click();
+      await expect(pageA.getByTestId("match-table")).toHaveAttribute("data-seq", "1");
+      await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-seq", "1");
+
+      // A closes the tab: B sees the presence banner; the token stays in localStorage.
+      await pageA.close();
+      await expect(pageB.getByTestId("presence-notice")).toBeVisible();
+      await expect(pageB.getByTestId("presence-notice")).toContainText(/disconnected/i);
+
+      // A reopens the same link in a new tab of the same context without any injection.
+      const pageA2 = await contextA.newPage();
+      const framesA2 = recordFrames(pageA2);
+      await pageA2.goto(`/online/room/${code}`);
+      await expect(pageA2.getByTestId("match-table")).toBeVisible();
+      await expect(pageA2.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
+      await expect(pageA2.getByTestId("match-table")).toHaveAttribute("data-seq", "1");
+      expect(pageA2.url()).not.toContain(tokenA);
+      expect(pageA2.url()).not.toContain(sessionKey);
+      const storedAAfter = await pageA2.evaluate(
+        (key) => window.localStorage.getItem(key),
+        sessionKey,
+      );
+      expect(storedAAfter).toBe(storedABefore);
+      await expect(pageB.getByTestId("presence-notice")).toHaveCount(0);
+      await testInfo.attach(`resumed-p1-${name}`, {
+        body: await pageA2.screenshot(),
+        contentType: "image/png",
+      });
+
+      // The resumed seat continues the match: B's pick advances both tables to seq 2.
+      await pageB
+        .getByTestId("battlefield-pick")
+        .locator("[data-battlefield-index]")
+        .first()
+        .click();
+      await expect(pageA2.getByTestId("match-table")).toHaveAttribute("data-seq", "2");
+      await expect(pageB.getByTestId("match-table")).toHaveAttribute("data-seq", "2");
+
+      // Same for the guest seat: B closes and a new tab in its context resumes p2.
+      const storedB = await pageB.evaluate((key) => window.localStorage.getItem(key), sessionKey);
+      expect(storedB).not.toBeNull();
+      const tokenB = (JSON.parse(storedB!) as { token: string }).token;
+      expect(pageB.url()).not.toContain(tokenB);
+      await pageB.close();
+      await expect(pageA2.getByTestId("presence-notice")).toBeVisible();
+      await expect(pageA2.getByTestId("presence-notice")).toContainText(/disconnected/i);
+
+      const pageB2 = await contextB.newPage();
+      const framesB2 = recordFrames(pageB2);
+      await pageB2.goto(`/online/room/${code}`);
+      await expect(pageB2.getByTestId("match-table")).toBeVisible();
+      await expect(pageB2.getByTestId("match-table")).toHaveAttribute("data-seat", "p2");
+      await expect(pageB2.getByTestId("match-table")).toHaveAttribute("data-seq", "2");
+      expect(pageB2.url()).not.toContain(tokenB);
+      expect(await pageB2.evaluate((key) => window.localStorage.getItem(key), sessionKey)).toBe(
+        storedB,
+      );
+      await expect(pageA2.getByTestId("presence-notice")).toHaveCount(0);
+      await testInfo.attach(`resumed-p2-${name}`, {
+        body: await pageB2.screenshot(),
+        contentType: "image/png",
+      });
+
+      expectNoLeak(framesA2, "p1");
+      expectNoLeak(framesB, "p2");
+      expectNoLeak(framesB2, "p2");
+    } finally {
+      await contextA?.close().catch(() => undefined);
+      await contextB?.close().catch(() => undefined);
+      await fixture.stop();
+    }
+  });
+}
