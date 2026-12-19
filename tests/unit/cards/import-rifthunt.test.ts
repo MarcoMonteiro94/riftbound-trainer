@@ -95,6 +95,36 @@ describe("rules text", () => {
     ).toEqual([{ name: "Assault" }, { name: "Action" }]);
     expect(parsePrintedKeywords(["[Stun] an enemy unit.", "my [Assault]"])).toEqual([]);
   });
+
+  it("reads keywords printed without brackets at the start of a line", () => {
+    expect(
+      parsePrintedKeywords([
+        "Equip :rb_rune_body: (:rb_rune_body:: Attach this to a unit you control.)",
+      ]),
+    ).toEqual([{ name: "Equip" }]);
+    expect(
+      parsePrintedKeywords([
+        "Equip :rb_energy_1: (:rb_energy_1:: Attach this to a unit you control.)",
+        "[Shield 2] (+2 :rb_might: while I'm a defender.)",
+      ]),
+    ).toEqual([{ name: "Equip" }, { name: "Shield", value: 2 }]);
+    expect(
+      parsePrintedKeywords([
+        "Hidden (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
+      ]),
+    ).toEqual([{ name: "Hidden" }]);
+    expect(parsePrintedKeywords(["Ganking (I can move from battlefield to battlefield.)"])).toEqual(
+      [{ name: "Ganking" }],
+    );
+  });
+
+  it("does not read a bracketed keyword used as a cost phrase as a keyword of the card", () => {
+    expect(
+      parsePrintedKeywords([
+        "[Empower] costs of your units here cost :rb_energy_1: or :rb_rune_rainbow: less.",
+      ]),
+    ).toEqual([]);
+  });
 });
 
 describe("buildRiftHuntCatalog on the recorded sample", () => {

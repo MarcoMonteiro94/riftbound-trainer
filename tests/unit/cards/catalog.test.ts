@@ -69,6 +69,16 @@ describe("catalog.json (versioned snapshot)", () => {
     );
   });
 
+  it("extracts keywords printed without brackets and skips the Empower cost phrase (#883)", () => {
+    const keywords = (name: string) =>
+      findCatalogCard(name)?.printedKeywords.map((keyword) => keyword.name);
+    expect(keywords("Jagged Cutlass")).toEqual(["Equip"]);
+    expect(keywords("Nazuman Ntofo")).toEqual(expect.arrayContaining(["Equip", "Shield"]));
+    expect(keywords("Windsinger")).toEqual(["Hidden"]);
+    expect(keywords("Laurent Bladekeeper")).toEqual(["Ganking"]);
+    expect(keywords("Risen Altar")).not.toContain("Empower");
+  });
+
   it("leaves a keyword printed without a number with no value", () => {
     const assault = findCatalogCard("Lucian - Gunslinger")?.printedKeywords.find(
       (keyword) => keyword.name === "Assault",
