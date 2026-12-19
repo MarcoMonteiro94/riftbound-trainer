@@ -70,11 +70,7 @@ export async function handleCreate(
   };
   rt.roomsByCode.set(record.code, room);
 
-  const previousRoom = rt.detachClient(connection);
-  if (previousRoom !== null) {
-    rt.broadcastPresence(previousRoom);
-    rt.broadcastRoom(previousRoom);
-  }
+  await rt.detachPreviousRoom(connection);
   rt.bindClient(connection, room, "p1");
   rt.send(connection, {
     type: "welcome",
@@ -174,12 +170,9 @@ export async function handleJoinOrResume(
     delete room.invalidDecks.p2;
   }
 
-  const previousRoom = rt.detachClient(connection);
-  if (previousRoom !== null) {
-    rt.broadcastPresence(previousRoom);
-    rt.broadcastRoom(previousRoom);
-  }
+  await rt.detachPreviousRoom(connection);
   rt.bindClient(connection, room, "p2");
+  await rt.restoreIdleRoomExpiry(room);
   rt.send(connection, {
     type: "welcome",
     v: PROTOCOL_VERSION,
@@ -203,11 +196,7 @@ async function resumeSeat(
 ): Promise<void> {
   const previousBinding = rt.bindingOf(connection);
   if (previousBinding !== undefined && previousBinding.room !== room) {
-    const previousRoom = rt.detachClient(connection);
-    if (previousRoom !== null) {
-      rt.broadcastPresence(previousRoom);
-      rt.broadcastRoom(previousRoom);
-    }
+    await rt.detachPreviousRoom(connection);
   }
 
   const old = room.conns[seat];
@@ -221,6 +210,7 @@ async function resumeSeat(
     }
   }
   rt.bindClient(connection, room, seat);
+  await rt.restoreIdleRoomExpiry(room);
   rt.notifySeatConnected(room, seat);
 
   const snapshot = room.session === null ? undefined : rt.snapshotFor(room, seat);

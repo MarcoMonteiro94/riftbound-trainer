@@ -1,7 +1,8 @@
 /**
  * Handler de `leave` (F7 I7a; #949): sai da sala. Numa partida em curso remove
  * a conexão atual e atualiza presença/sala para o oponente sem destruir o
- * token do assento (o assento continua retomável por `resume`). No lobby antes
+ * token do assento (o assento continua retomável por `resume`); quando o
+ * último assento sai, a sala é abandonada com TTL curto (#946). No lobby antes
  * do Ready não há partida para preservar: o convidado (p2) liberta o assento
  * para outro convidado, e a saída do host (p1) encerra a sala e avisa quem
  * ficou, removendo o código.
@@ -116,4 +117,5 @@ export async function handleLeave(rt: RoomRuntime, connection: RoomConnection): 
   }
   rt.notifyConnectionClosed(connection);
   closeSocket(connection, "left");
+  if (detached !== null) await rt.abandonRoomIfEmpty(detached);
 }

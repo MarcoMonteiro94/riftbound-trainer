@@ -11,6 +11,15 @@ import type { GameConfigInput, GameEndReason, Intent, Seat } from "@/lib/sim/eng
 
 export const DEFAULT_ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
+/** Short TTL after a match finishes: enough to vote rematch or resume by token. */
+export const DEFAULT_FINISHED_ROOM_TTL_MS = 30_000;
+
+/** Short TTL for a room abandoned by `leave` (token resume still works inside it). */
+export const DEFAULT_ABANDONED_ROOM_TTL_MS = 30_000;
+
+/** How often the manager sweeps expired rooms (short TTLs need a tighter loop). */
+export const DEFAULT_SWEEP_INTERVAL_MS = 10_000;
+
 export interface RoomRecord {
   readonly id: string;
   readonly code: string;

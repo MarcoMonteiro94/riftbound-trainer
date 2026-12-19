@@ -36,8 +36,14 @@ export interface RoomManagerOptions {
   readonly newCode?: () => string;
   readonly newMatchId?: () => string;
   readonly onError?: (error: unknown) => void;
-  /** Periodic expired-room sweep in ms (default 60 s; 0 disables the timer). */
+  /** Periodic expired-room sweep in ms (default 10 s; 0 disables the timer). */
   readonly sweepIntervalMs?: number;
+  /** Active room TTL used when a rematch starts (default 24 h). */
+  readonly roomTtlMs?: number;
+  /** Short TTL after a match finishes (default 30 s). */
+  readonly finishedRoomTtlMs?: number;
+  /** Short TTL after a room is abandoned by `leave` (default 30 s). */
+  readonly abandonedRoomTtlMs?: number;
   /** Saved-deck lookup; absent when no database is configured. */
   readonly getSavedDeck?: GetSavedDeck;
   /** Action deadline per connected seat in ms (used by the I6a extension). */

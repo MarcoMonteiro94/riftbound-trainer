@@ -17,6 +17,7 @@ import {
   hashState,
   hashValue,
   isIllegalIntentError,
+  projectSpectatorState,
   projectState,
   resolveHandles,
   type ApplyResult,
@@ -45,11 +46,10 @@ import {
   defaultClocks,
   defaultPresence,
   idleRematch,
+  knownDefs,
   legalForSeat,
-  redactLog,
   wireLogEntryFor,
   wireLogEntryForSpectator,
-  type RedactedHistoryEntry,
 } from "./redact";
 
 const DEDUPE_LIMIT = 512;
@@ -134,6 +134,26 @@ export interface StateDelta {
   readonly rematch: RematchView;
 }
 
+/** Incremental pieces of one seat's `state` frame (no full log/history scan). */
+export interface SeatStateFrame {
+  readonly matchId: string;
+  readonly seq: number;
+  readonly view: GameState;
+  readonly defs: CardDefinitionMap;
+  readonly legal: readonly IntentInput[];
+  readonly entry: WireLogEntry;
+}
+
+/** Incremental pieces of one spectator `state` frame (`legal: []`, no `seen`). */
+export interface SpectatorStateFrame {
+  readonly matchId: string;
+  readonly seq: number;
+  readonly view: GameState;
+  readonly defs: CardDefinitionMap;
+  readonly legal: readonly IntentInput[];
+  readonly entry: WireLogEntry;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -156,8 +176,10 @@ export class MatchSession {
   readonly decks: Readonly<Partial<Record<Seat, DeckList>>> | undefined;
   private readonly rules: EngineRules;
   private currentState: GameState;
-  private readonly history: RedactedHistoryEntry[] = [];
+  private readonly logBySeat: Record<Seat, WireLogEntry[]> = { p1: [], p2: [] };
   private readonly spectatorLog: WireLogEntry[] = [];
+  private readonly intentLog: Intent[] = [];
+  private readonly seenBySeat: Record<Seat, Record<string, string>> = { p1: {}, p2: {} };
   private readonly appliedIntents = new Map<string, Readonly<Record<Seat, WireLogEntry>>>();
   private lastEntries: Readonly<Record<Seat, WireLogEntry>> | null = null;
   private legalCacheState: GameState | null = null;
@@ -173,9 +195,31 @@ export class MatchSession {
     for (const intent of options.initialIntents ?? []) {
       const before = this.currentState;
       const result = applyIntent(before, intent, this.defs, this.rules);
-      this.history.push({ before, result });
+      this.recordApplied(before, result);
       this.currentState = result.state;
     }
+  }
+
+  /**
+   * Keeps the redacted log entries (never the full per-step `GameState`s) and
+   * the canonical intent log. Every subsequent incremental `state` frame reads
+   * only the current state plus these entries, so its cost does not grow with
+   * the match length.
+   */
+  private recordApplied(
+    before: GameState,
+    result: ApplyResult,
+  ): Readonly<Record<Seat, WireLogEntry>> {
+    const p1 = wireLogEntryFor(before, result, "p1");
+    const p2 = wireLogEntryFor(before, result, "p2");
+    this.logBySeat.p1.push(p1);
+    this.logBySeat.p2.push(p2);
+    this.spectatorLog.push(wireLogEntryForSpectator(before, result));
+    this.intentLog.push(result.intent);
+    Object.assign(this.seenBySeat.p1, p1.seen);
+    Object.assign(this.seenBySeat.p2, p2.seen);
+    this.lastEntries = { p1, p2 };
+    return { p1, p2 };
   }
 
   static fromConfig(
@@ -311,12 +355,7 @@ export class MatchSession {
     }
     const before = this.currentState;
     this.currentState = result.state;
-    this.history.push({ before, result });
-    const entries: Record<Seat, WireLogEntry> = {
-      p1: wireLogEntryFor(before, result, "p1"),
-      p2: wireLogEntryFor(before, result, "p2"),
-    };
-    this.lastEntries = entries;
+    const entries = this.recordApplied(before, result);
     this.appliedIntents.set(intentId, entries);
     if (this.appliedIntents.size > DEDUPE_LIMIT) {
       const oldest = this.appliedIntents.keys().next().value;
@@ -346,7 +385,7 @@ export class MatchSession {
 
   /** Full redacted snapshot of the match for `seat`; clocks/presence default to empty. */
   snapshotFor(seat: Seat, context: SnapshotContext = {}): MatchSnapshot {
-    const log = redactLog(this.history, seat);
+    const log = [...this.logBySeat[seat]];
     return buildMatchSnapshot({
       matchId: this.matchId,
       state: this.currentState,
@@ -396,53 +435,78 @@ export class MatchSession {
       matchId: this.matchId,
       state: this.currentState,
       defs: this.defs,
-      log: [...this.spectatorLogEntries()],
+      log: [...this.spectatorLog],
       ...(context.clocks === undefined ? {} : { clocks: context.clocks }),
       ...(context.presence === undefined ? {} : { presence: context.presence }),
       ...(context.rematch === undefined ? {} : { rematch: context.rematch }),
     });
   }
 
+  /**
+   * Incremental `state` frame for one seat: projected view, known defs and
+   * legal intents of the current state plus only the last log entry.
+   */
+  stateFrameFor(seat: Seat): SeatStateFrame {
+    const view = projectState(this.currentState, seat);
+    const entries = this.logBySeat[seat];
+    const entry = entries[entries.length - 1];
+    if (entry === undefined) throw new RangeError("No applied log entry for the current state");
+    return {
+      matchId: this.matchId,
+      seq: this.currentState.seq,
+      view,
+      defs: knownDefs(view, this.defs, this.seenBySeat[seat]),
+      legal: this.legalFor(seat),
+      entry,
+    };
+  }
+
+  /** Incremental `state` frame for spectators (`legal: []`, no `seen`). */
+  spectatorStateFrame(): SpectatorStateFrame {
+    const view = projectSpectatorState(this.currentState);
+    const entry = this.spectatorLog[this.spectatorLog.length - 1];
+    if (entry === undefined) throw new RangeError("No applied log entry for the current state");
+    return {
+      matchId: this.matchId,
+      seq: this.currentState.seq,
+      view,
+      defs: knownDefs(view, this.defs, {}),
+      legal: [],
+      entry,
+    };
+  }
+
   /** One redacted log entry by its applied index (for incremental `state` messages). */
   entryFor(seat: Seat, logIndex: number): WireLogEntry {
-    const entry = this.history[logIndex];
-    if (entry === undefined) throw new RangeError(`Log entry ${logIndex} is out of range`);
-    return wireLogEntryFor(entry.before, entry.result, seat);
+    if (!Number.isInteger(logIndex) || logIndex < 0 || logIndex >= this.logBySeat[seat].length) {
+      throw new RangeError(`Log entry ${logIndex} is out of range`);
+    }
+    return this.logBySeat[seat][logIndex]!;
   }
 
   /** Last applied canonical intent, or undefined before any intent was applied. */
   lastIntent(): Intent | undefined {
-    return this.history[this.history.length - 1]?.result.intent;
+    return this.intentLog[this.intentLog.length - 1];
   }
 
   /** Redacted log entry of the last applied intent for `seat`. */
   lastEntryFor(seat: Seat): WireLogEntry {
     const cached = this.lastEntries?.[seat];
     if (cached !== undefined) return cached;
-    return this.entryFor(seat, this.history.length - 1);
+    return this.entryFor(seat, this.logBySeat[seat].length - 1);
   }
 
   /** Redacted log entry of the last applied intent for a spectator (`seen` empty). */
   lastEntryForSpectator(): WireLogEntry {
-    return this.entryForSpectator(this.history.length - 1);
+    return this.entryForSpectator(this.spectatorLog.length - 1);
   }
 
   /** One redacted log entry for a spectator (`seen` always empty). */
   entryForSpectator(logIndex: number): WireLogEntry {
-    if (!Number.isInteger(logIndex) || logIndex < 0 || logIndex >= this.history.length) {
+    if (!Number.isInteger(logIndex) || logIndex < 0 || logIndex >= this.spectatorLog.length) {
       throw new RangeError(`Log entry ${logIndex} is out of range`);
     }
-    this.spectatorLogEntries();
     return this.spectatorLog[logIndex]!;
-  }
-
-  /** Lazy spectator log cache: seat-only matches never pay this projection. */
-  private spectatorLogEntries(): readonly WireLogEntry[] {
-    while (this.spectatorLog.length < this.history.length) {
-      const entry = this.history[this.spectatorLog.length]!;
-      this.spectatorLog.push(wireLogEntryForSpectator(entry.before, entry.result));
-    }
-    return this.spectatorLog;
   }
 
   /** Stable hash of the full server state (compare rehydrated replays). */
@@ -452,6 +516,11 @@ export class MatchSession {
 
   /** The canonical applied intent log (config + this log replays the state). */
   reconstructIntents(): readonly Intent[] {
-    return this.history.map((entry) => entry.result.intent);
+    return [...this.intentLog];
+  }
+
+  /** The last applied canonical intent without copying the whole log. */
+  lastAppliedIntent(): Intent | undefined {
+    return this.intentLog[this.intentLog.length - 1];
   }
 }

@@ -107,7 +107,13 @@ export async function startMatch(
     defsHash: hashValue(defs),
     createdAt: rt.now(),
   });
-  const nextRecord: RoomRecord = { ...room.record, currentMatchId: matchId };
+  const nextRecord: RoomRecord = {
+    ...room.record,
+    currentMatchId: matchId,
+    ...(options.rematchOf === undefined || options.rematchOf === null
+      ? {}
+      : { expiresAt: rt.now() + rt.roomTtlMs }),
+  };
   await rt.store.updateRoom(nextRecord);
   room.session = session;
   room.seed = seed;
@@ -196,7 +202,10 @@ export async function applyIntentEnvelope(
     };
   }
 
-  if (finished) room.status = "finished";
+  if (finished) {
+    room.status = "finished";
+    await rt.setRoomExpiry(room, rt.finishedRoomTtlMs);
+  }
   for (const viewer of SEATS) {
     const viewerConnection = room.conns[viewer];
     if (viewerConnection === undefined) continue;
@@ -210,5 +219,6 @@ export async function applyIntentEnvelope(
     finished,
     intent: applied,
   });
+  if (finished) rt.releaseRoomIfEmpty(room);
   return { ok: true, seq: result.seq, duplicate: false };
 }

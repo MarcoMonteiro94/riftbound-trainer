@@ -60,7 +60,7 @@ export function createActionTimersExtension(rt: RoomRuntime): RoomExtension {
     const deadline = rt.now() + rt.actionTimeoutMs;
     state.deadlines[seat] = deadline;
     state.timers[seat] = rt.schedule(() => {
-      void rt.enqueue(async () => {
+      void rt.enqueueRoom(room, async () => {
         try {
           const current = states.get(room);
           if (current === undefined) return;

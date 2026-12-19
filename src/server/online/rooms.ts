@@ -5,11 +5,12 @@
  * O estado e as operações compartilhadas vivem em `RoomRuntime`; os handlers
  * por mensagem em `handlers/` (registo em `handlers/registry.ts`); a partida
  * em `room-match.ts`; e os pontos de extensão de I6–I9 em `extensions/`.
- * `RoomManager` mantém a fila serial, o sweep de salas expiradas e o
- * tratamento de erro de fronteira, sem mudar o contrato público.
+ * `RoomManager` mantém a fila por sala (cedendo ao event loop entre tarefas),
+ * o sweep de salas expiradas e o tratamento de erro de fronteira, sem mudar o
+ * contrato público.
  */
 
-import { PROTOCOL_VERSION, type ClientMessage } from "@/lib/sim/online";
+import { DEFAULT_SWEEP_INTERVAL_MS, PROTOCOL_VERSION, type ClientMessage } from "@/lib/sim/online";
 import { dispatchRoomMessage, createRoomHandlers, type RoomHandlers } from "./handlers/registry";
 import { handleDisconnect } from "./handlers/presence";
 import { RoomRuntime } from "./room-runtime";
@@ -26,7 +27,7 @@ export class RoomManager {
   constructor(options: RoomManagerOptions = {}) {
     this.runtime = new RoomRuntime(options);
     this.handlers = createRoomHandlers();
-    this.sweepIntervalMs = options.sweepIntervalMs ?? 60_000;
+    this.sweepIntervalMs = options.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;
     if (this.runtime.store.sweep !== undefined && this.sweepIntervalMs > 0) {
       const timer = setInterval(() => {
         void this.sweepExpired();
@@ -37,13 +38,19 @@ export class RoomManager {
 
   /** Deletes expired rooms/matches from the store and drops them from memory. */
   async sweepExpired(): Promise<void> {
-    if (this.runtime.store.sweep === undefined) return;
     await this.runtime.sweepExpired();
   }
 
-  /** Serializes every room operation so validate+apply is atomic per process. */
+  private queueKeyFor(connection: RoomConnection, message: ClientMessage): string | null {
+    if (message.type === "hello" && message.action !== "create" && message.roomCode !== undefined) {
+      return message.roomCode;
+    }
+    return this.runtime.bindingOf(connection)?.room.record.code ?? null;
+  }
+
+  /** Serializes operations per room so validate+apply is atomic per room. */
   handleMessage(connection: RoomConnection, message: ClientMessage): Promise<void> {
-    return this.runtime.enqueue(async () => {
+    const task = async () => {
       try {
         await dispatchRoomMessage(this.runtime, connection, message, this.handlers);
       } catch (error) {
@@ -55,17 +62,21 @@ export class RoomManager {
           message: "Something went wrong on the server",
         });
       }
-    });
+    };
+    const key = this.queueKeyFor(connection, message);
+    return key === null ? this.runtime.enqueue(task) : this.runtime.enqueueRoom(key, task);
   }
 
   handleDisconnect(connection: RoomConnection): Promise<void> {
-    return this.runtime.enqueue(async () => {
+    const key = this.runtime.bindingOf(connection)?.room.record.code ?? null;
+    const task = async () => {
       try {
         await handleDisconnect(this.runtime, connection);
       } catch (error) {
         this.runtime.onError(error);
       }
-    });
+    };
+    return key === null ? this.runtime.enqueue(task) : this.runtime.enqueueRoom(key, task);
   }
 
   /** Resolves after all queued work (tests and graceful shutdown). */
