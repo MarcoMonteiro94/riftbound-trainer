@@ -3,9 +3,12 @@ import { createRng } from "../../../scripts/play/property";
 import {
   buildFlowReport,
   chooseFlowAction,
+  flowCandidates,
   formatFlowReport,
   summarizeLatencies,
   stateSignature,
+  withoutStalled,
+  type FlowButton,
   type FlowCandidate,
   type FlowMatchResult,
 } from "../../../scripts/online-flow/core";
@@ -115,6 +118,146 @@ describe("chooseFlowAction", () => {
 
   it("returns null with nothing to click", () => {
     expect(chooseFlowAction([], "greedy", createRng(1), [])).toBeNull();
+  });
+});
+
+describe("flowCandidates", () => {
+  const button = (name: string, overrides: Partial<FlowButton> = {}): FlowButton => ({
+    name,
+    inDecision: false,
+    ...overrides,
+  });
+
+  it("keeps the game actions the flow harness drives", () => {
+    const candidates = flowCandidates(
+      [
+        button("Select Gust, spell, cost 1, ready, Reaction, playable"),
+        button("Auto pay for Gust"),
+        button("Confirm play"),
+        button("Play here: Your Base"),
+        button("Move here: Void Gate"),
+        button("End Turn"),
+        button("Pass"),
+        button("Resolve"),
+        button("Choose Chaos Rune, exhausted"),
+        button("View Gust", { inDecision: true }),
+        button("Gust", { inDecision: true }),
+        button("Confirm", { inDecision: true }),
+      ],
+      "p1",
+    );
+    expect(candidates.map((candidate) => candidate.name)).toEqual([
+      "Select Gust, spell, cost 1, ready, Reaction, playable",
+      "Auto pay for Gust",
+      "Confirm play",
+      "Play here: Your Base",
+      "Move here: Void Gate",
+      "End Turn",
+      "Pass",
+      "Resolve",
+      "Choose Chaos Rune, exhausted",
+      "View Gust",
+      "Gust",
+      "Confirm",
+    ]);
+    expect(candidates.every((candidate) => candidate.role === "p1")).toBe(true);
+  });
+
+  it("drops board chrome and invite/copy controls even outside the decision", () => {
+    const chrome = [
+      "Menu",
+      "Help",
+      "Log",
+      "Setup",
+      "Concede",
+      "Leave",
+      "Minimize",
+      "Show decision",
+      "Close",
+      "Close setup",
+      "Close log",
+      "Cancel",
+      "Cancel play",
+      "Copy log",
+      "Copy invite",
+      "Copy room link",
+      "Copy watch link",
+      "Invite",
+      "Switch seat",
+      "Undo",
+      "Redo",
+      "Share",
+    ].map((name) => button(name));
+    expect(flowCandidates(chrome, "p2")).toEqual([]);
+  });
+
+  it("never treats decision sheet controls (Setup/Minimize) as game decisions", () => {
+    const candidates = flowCandidates(
+      [
+        button("Setup", { inDecision: true, inDecisionChrome: true }),
+        button("Minimize", { inDecision: true, inDecisionChrome: true }),
+        button("Confirm", { inDecision: true }),
+      ],
+      "p2",
+    );
+    expect(candidates.map((candidate) => candidate.name)).toEqual(["Confirm"]);
+  });
+
+  it("drops buttons inside a foreign dialog such as the Setup drawer", () => {
+    const candidates = flowCandidates(
+      [
+        button("Close setup", { inDialog: true }),
+        button("Restart", { inDialog: true, inDecision: true }),
+        button("Keep hand"),
+      ],
+      "p1",
+    );
+    expect(candidates).toEqual([]);
+  });
+
+  it("skips disabled and aria-pressed buttons so toggles are not undone", () => {
+    const candidates = flowCandidates(
+      [
+        button("Select Gust, spell, cost 1, ready, Reaction, playable", { disabled: true }),
+        button("Select Mystic Poro, unit, cost 2, 2 Might, ready, Vision, playable", {
+          pressed: true,
+        }),
+        button("Mode 1", { inDecision: true, pressed: true }),
+        button("Mode 2", { inDecision: true }),
+      ],
+      "p1",
+    );
+    expect(candidates.map((candidate) => candidate.name)).toEqual(["Mode 2"]);
+  });
+
+  it("skips Auto pay for the card that is already selected, leaving Confirm play", () => {
+    const reproduced = flowCandidates(
+      [
+        button("Select Gust, spell, cost 1, ready, Reaction, playable", { pressed: true }),
+        button("Auto pay for Gust"),
+        button("Confirm play"),
+        button("Select Annie - Fiery, unit, cost 5, 4 Might, ready, unplayable", {
+          disabled: true,
+        }),
+      ],
+      "p1",
+    );
+    expect(reproduced.map((candidate) => candidate.name)).toEqual(["Confirm play"]);
+    const unselected = flowCandidates(
+      [
+        button("Select Gust, spell, cost 1, ready, Reaction, playable"),
+        button("Auto pay for Gust"),
+        button("Confirm play"),
+      ],
+      "p1",
+    );
+    expect(unselected.map((candidate) => candidate.name)).toContain("Auto pay for Gust");
+  });
+
+  it("avoids an action that already stalled without hiding other candidates", () => {
+    const candidates = flowCandidates([button("Auto pay for Gust"), button("Confirm play")], "p1");
+    const available = withoutStalled(candidates, new Set(["p1|Auto pay for Gust"]));
+    expect(available.map((candidate) => candidate.name)).toEqual(["Confirm play"]);
   });
 });
 

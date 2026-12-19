@@ -17,13 +17,15 @@ import {
   type Page,
 } from "@playwright/test";
 import { serveCardArt } from "../play/driver";
-import { classifyButton } from "../play/property";
 import {
   chooseFlowAction,
   createRng,
   flowActionKey,
+  flowCandidates,
   stateSignature,
   summarizeLatencies,
+  withoutStalled,
+  type FlowButton,
   type FlowCandidate,
   type FlowHang,
   type FlowHangKind,
@@ -220,17 +222,11 @@ async function visibleDialogs(page: Page): Promise<string[]> {
 }
 
 async function collectCandidates(page: Page, role: FlowRole): Promise<FlowCandidate[]> {
-  let raw: { name: string; inDecision: boolean }[];
+  let raw: FlowButton[];
   try {
     raw = await page.evaluate(() => {
-      const found: { name: string; inDecision: boolean }[] = [];
+      const found: FlowButton[] = [];
       for (const element of document.querySelectorAll<HTMLElement>('button, [role="button"]')) {
-        if (
-          (element as HTMLButtonElement).disabled ||
-          element.getAttribute("aria-disabled") === "true"
-        ) {
-          continue;
-        }
         if (
           typeof element.checkVisibility === "function" &&
           !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
@@ -243,24 +239,42 @@ async function collectCandidates(page: Page, role: FlowRole): Promise<FlowCandid
           .trim()
           .replace(/\s+/g, " ");
         if (name === "") continue;
-        found.push({ name, inDecision: element.closest('[data-testid="decision"]') !== null });
+        const decision = element.closest('[data-testid="decision"]');
+        const head = decision?.firstElementChild ?? null;
+        const dialog = element.closest('[role="dialog"]');
+        const disabled =
+          (element as HTMLButtonElement).disabled ||
+          element.getAttribute("aria-disabled") === "true";
+        const pressed =
+          element.getAttribute("aria-pressed") === "true" ||
+          element.getAttribute("data-selected") === "true";
+        found.push({
+          name,
+          inDecision: decision !== null,
+          inDecisionChrome: head !== null && head.contains(element),
+          inDialog: dialog !== null && dialog.getAttribute("data-testid") !== "decision",
+          pressed,
+          disabled,
+        });
       }
       return found;
     });
   } catch {
     return [];
   }
-  const seen = new Set<string>();
-  const out: FlowCandidate[] = [];
-  for (const { name, inDecision } of raw) {
-    if (/^(Cancel|Close|Minimize|List|Hide list|Show decision)$/i.test(name)) continue;
-    const kind =
-      classifyButton(name, inDecision) ?? (/^(Play here:|Hide here:)/.test(name) ? "move" : null);
-    if (kind === null || seen.has(name)) continue;
-    seen.add(name);
-    out.push({ role, name, kind });
+  return flowCandidates(raw, role);
+}
+
+/** Fecha um dialog de Setup aberto por engano (o harness nunca deve escolher o botão Setup). */
+async function closeAccidentalSetup(page: Page): Promise<boolean> {
+  const close = page.getByRole("button", { name: "Close setup", exact: true }).first();
+  if (!(await visible(close))) return false;
+  try {
+    await close.click({ timeout: 2_000 });
+  } catch {
+    await page.keyboard.press("Escape").catch(() => {});
   }
-  return out;
+  return true;
 }
 
 async function blockerAt(locator: Locator): Promise<string | null> {
@@ -515,32 +529,118 @@ export async function runFlowMatch(
     return latency;
   };
 
+  /**
+   * Depois do primeiro sinal de mudança (que pode ser só a seleção local limpando), espera a
+   * assinatura ficar parada por `quietMs` para o snapshot/ack do servidor chegar antes do
+   * próximo passo — evita clicar numa carta que já saiu da mão no meio da atualização.
+   */
+  const waitQuiet = async (quietMs: number, maxMs: number): Promise<string | null> => {
+    const deadline = Date.now() + maxMs;
+    let last = await safeSignature();
+    let stableSince = Date.now();
+    while (Date.now() < deadline) {
+      throwIfErrors();
+      await sleep(25);
+      const now = await safeSignature();
+      if (now !== last) {
+        last = now;
+        stableSince = Date.now();
+        continue;
+      }
+      if (Date.now() - stableSince >= quietMs) return last;
+    }
+    return last;
+  };
+
+  /**
+   * Tira o mouse de cima do tabuleiro (para um preview de hover não abrir no meio do clique) e
+   * fecha um preview aberto por engano, para o clique seguinte não ser bloqueado/contaminado.
+   */
+  const parkAndDismissPreviews = async (page: Page): Promise<void> => {
+    await page.mouse.move(2, 2).catch(() => {});
+    const preview = page.locator('[aria-label*="large preview" i]').first();
+    if (!(await preview.isVisible().catch(() => false))) return;
+    await page.keyboard.press("Escape").catch(() => {});
+    await waitUntil(async () => !(await preview.isVisible().catch(() => false)), 500);
+  };
+
+  /** Ações que dependem da carta/unidade selecionada (não limpar a seleção antes de clicar). */
+  const KEEPS_SELECTION =
+    /^(?:Confirm play|Play here:|Move here:|Hide here:|Hide card|Choose runes|Equip$|Auto pay for |Confirm target|Show decision$)/;
+
+  /** Ações que só mudam estado local da UI e não esperam ack do servidor. */
+  const LOCAL_ONLY_ACTION =
+    /^(?:Select \b|View \b|Move (?!here:)|Choose \b|Auto-assign$|Show decision$|Mode \d|More: |Less: |Less damage to |More damage to )/;
+
+  /**
+   * Um nome acessível pode repetir (duas unidades iguais com o mesmo botão "Move X"); prefere
+   * a ocorrência cujo centro não está coberto por outra carta da mesa.
+   */
+  const pickClickableLocator = async (page: Page, name: string): Promise<Locator> => {
+    const matches = await page.getByRole("button", { name, exact: true }).all();
+    let fallback: Locator | null = null;
+    for (const candidate of matches) {
+      if (!(await visible(candidate))) continue;
+      fallback ??= candidate;
+      if ((await blockerAt(candidate)) === null) return candidate;
+    }
+    return fallback ?? page.getByRole("button", { name, exact: true }).first();
+  };
+
+  const readSeqs = async (): Promise<string> => {
+    try {
+      const seqs = await Promise.all(
+        playerSessions().map((session) =>
+          session.page.evaluate(
+            () =>
+              document.querySelector<HTMLElement>('[data-testid="match-table"]')?.dataset.seq ?? "",
+          ),
+        ),
+      );
+      return seqs.join("|");
+    } catch {
+      return "";
+    }
+  };
+
   const clickWithProgress = async (input: {
     readonly role: FlowRole;
     readonly name: string;
     readonly locator: Locator;
     readonly kind: "setup" | "game" | "finish";
     readonly key?: string;
-  }): Promise<void> => {
+    /** Clique sem progresso vira "stalled" em vez de falhar na hora (o caller troca de ação). */
+    readonly allowStall?: boolean;
+  }): Promise<"changed" | "stalled"> => {
     throwIfErrors();
     const session = roleSession(input.role);
+    await parkAndDismissPreviews(session.page);
+    if (input.kind === "game" && !KEEPS_SELECTION.test(input.name)) {
+      // Limpa seleção/modo antigo para a barra de ação ou o overlay "Play here" não cobrir o alvo.
+      await session.page.keyboard.press("Escape").catch(() => {});
+      await sleep(30);
+    }
     const before = await currentSignature();
+    const beforeSeq = await readSeqs();
     state.clickCount += 1;
     state.lastAction = input.name;
     state.lastRole = input.role;
     state.stateBefore = before;
     state.stateAfter = null;
     log(`step ${state.clickCount} ${input.role} click "${input.name}" [${input.kind}]`);
-    const preview = session.page.locator('[aria-label*="large preview" i]').first();
-    if (await preview.isVisible().catch(() => false)) {
-      await session.page.keyboard.press("Escape").catch(() => {});
-    }
     const started = Date.now();
     try {
       await input.locator.click({
         timeout: Math.max(500, Math.min(options.actionTimeoutMs, 5000)),
       });
+      await session.page.mouse.move(2, 2).catch(() => {});
     } catch (error) {
+      await session.page.mouse.move(2, 2).catch(() => {});
+      const preview = session.page.locator('[aria-label*="large preview" i]').first();
+      if (await preview.isVisible().catch(() => false)) {
+        await session.page.keyboard.press("Escape").catch(() => {});
+        await waitUntil(async () => !(await preview.isVisible().catch(() => false)), 500);
+      }
       await sleep(150);
       const afterFailure = await safeSignature();
       if (afterFailure !== null && afterFailure !== before) {
@@ -549,7 +649,7 @@ export async function runFlowMatch(
         if (input.kind === "setup") state.setupSteps += 1;
         if (input.kind === "game") state.actions += 1;
         log(`   -> raced but changed in ${latency}ms: ${firstLine(error)}`);
-        return;
+        return "changed";
       }
       const stillThere = await input.locator.isVisible().catch(() => false);
       if (stillThere) {
@@ -574,7 +674,7 @@ export async function runFlowMatch(
         if (input.kind === "setup") state.setupSteps += 1;
         if (input.kind === "game") state.actions += 1;
         log(`   -> disappeared but changed in ${latency}ms: ${firstLine(error)}`);
-        return;
+        return "changed";
       }
       throw new StepFailure(
         "click-failed",
@@ -585,6 +685,12 @@ export async function runFlowMatch(
     const after = await waitForSignature(before, options.actionTimeoutMs);
     if (after === null) {
       state.stateAfter = await safeSignature();
+      if (input.allowStall === true) {
+        log(
+          `   -> no progress within ${options.actionTimeoutMs}ms; skipping "${input.name}" on ${input.role}`,
+        );
+        return "stalled";
+      }
       throw new StepFailure(
         "no-progress",
         `"${input.name}" on ${input.role} did not change turn/seq/log/DOM within ${options.actionTimeoutMs}ms`,
@@ -602,6 +708,22 @@ export async function runFlowMatch(
       }
     }
     log(`   -> changed in ${latency}ms`);
+    if (input.kind === "game" && !LOCAL_ONLY_ACTION.test(input.name)) {
+      const seqDeadline = Date.now() + Math.min(options.actionTimeoutMs, 500);
+      let sawSeq = false;
+      while (Date.now() < seqDeadline) {
+        throwIfErrors();
+        const seq = await readSeqs();
+        if (seq !== "" && seq !== beforeSeq) {
+          sawSeq = true;
+          break;
+        }
+        await sleep(25);
+      }
+      const settled = await waitQuiet(sawSeq ? 60 : 150, Math.min(options.actionTimeoutMs, 500));
+      if (settled !== null) state.stateAfter = settled;
+    }
+    return "changed";
   };
 
   const inPlay = (page: Page): Promise<boolean> =>
@@ -1009,6 +1131,16 @@ export async function runFlowMatch(
     const mode = options.mode ?? "greedy";
     let endedBy: "finished" | "concede" = "finished";
     let noActionSince: number | null = null;
+    const stalled = new Set<string>();
+    let stalledSince: number | null = null;
+    let stalledSignature: string | null = null;
+    let stalledAction: string | null = null;
+    const clearStalled = (): void => {
+      stalled.clear();
+      stalledSince = null;
+      stalledSignature = null;
+      stalledAction = null;
+    };
     for (;;) {
       throwIfErrors();
       if (await bothFinished()) {
@@ -1021,10 +1153,59 @@ export async function runFlowMatch(
         endedBy = "concede";
         break;
       }
+      for (const session of [p1, p2]) {
+        if (await closeAccidentalSetup(session.page)) {
+          log(`closed the Setup dialog on ${session.role}`);
+          await waitUntil(
+            async () =>
+              !(await visible(
+                session.page.getByRole("button", { name: "Close setup", exact: true }).first(),
+              )),
+            1_500,
+          );
+        }
+        const pending = session.page.getByTestId("online-pending").first();
+        if (await visible(pending)) {
+          const idle = await waitUntil(
+            async () => !(await visible(pending)),
+            options.actionTimeoutMs,
+          );
+          if (!idle) {
+            throw new StepFailure(
+              "no-progress",
+              `Online action stayed pending on ${session.role} for ${options.actionTimeoutMs}ms`,
+              session.role,
+            );
+          }
+        }
+      }
+      if (stalled.size > 0) {
+        const current = await safeSignature();
+        if (current !== null && current !== stalledSignature) clearStalled();
+      }
       const candidates = (
         await Promise.all([collectCandidates(p1.page, "p1"), collectCandidates(p2.page, "p2")])
       ).flat();
       if (candidates.length === 0) {
+        // No celular a sheet de decisão pode começar dobrada (#579); "Show decision" é chrome,
+        // então o harness só o usa para revelar o Confirm quando não há mais ação na mesa.
+        let expanded = false;
+        for (const session of [p1, p2]) {
+          const show = session.page
+            .getByRole("button", { name: "Show decision", exact: true })
+            .first();
+          if (!(await visible(show))) continue;
+          log(`expanding the collapsed decision on ${session.role}`);
+          await clickWithProgress({
+            role: session.role,
+            name: "Show decision",
+            locator: show,
+            kind: "setup",
+          });
+          expanded = true;
+          break;
+        }
+        if (expanded) continue;
         if (noActionSince === null) noActionSince = Date.now();
         if (Date.now() - noActionSince > options.stallTimeoutMs) {
           throw new StepFailure(
@@ -1036,13 +1217,26 @@ export async function runFlowMatch(
         continue;
       }
       noActionSince = null;
-      const choice = chooseFlowAction(candidates, mode, rng, state.recent);
+      const available = withoutStalled(candidates, stalled);
+      if (available.length === 0) {
+        if (stalledSince === null) stalledSince = Date.now();
+        if (Date.now() - stalledSince > options.stallTimeoutMs) {
+          throw new StepFailure(
+            "no-progress",
+            `${stalledAction ?? "Every action"} brought no visible progress and no other action was available within ${options.stallTimeoutMs}ms`,
+            state.lastRole ?? undefined,
+          );
+        }
+        await sleep(80);
+        continue;
+      }
+      const choice = chooseFlowAction(available, mode, rng, state.recent);
       if (choice === null) {
         await sleep(50);
         continue;
       }
       const session = choice.role === "p1" ? p1 : p2;
-      const locator = session.page.getByRole("button", { name: choice.name, exact: true }).first();
+      const locator = await pickClickableLocator(session.page, choice.name);
       if (!(await locator.isVisible().catch(() => false))) {
         await sleep(60);
         continue;
@@ -1050,13 +1244,22 @@ export async function runFlowMatch(
       log(
         `choice ${choice.role} ${choice.kind} "${choice.name}" key=${flowActionKey(choice.role, choice.name)}`,
       );
-      await clickWithProgress({
+      const outcome = await clickWithProgress({
         role: choice.role,
         name: choice.name,
         locator,
         kind: "game",
         key: choice.key,
+        allowStall: true,
       });
+      if (outcome === "stalled") {
+        stalled.add(choice.key);
+        stalledSince ??= Date.now();
+        stalledSignature = state.stateAfter ?? (await safeSignature());
+        stalledAction = `"${choice.name}" on ${choice.role}`;
+        continue;
+      }
+      clearStalled();
     }
 
     if (spectator !== null) {

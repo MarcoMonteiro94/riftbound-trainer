@@ -5,7 +5,7 @@
  * Sem Playwright aqui: os testes unitários cobrem sem navegador.
  */
 
-import { createRng } from "../play/property";
+import { classifyButton, createRng } from "../play/property";
 import type { ButtonKind } from "../play/property";
 
 export type FlowKind = "quick" | "code";
@@ -28,6 +28,75 @@ export interface FlowAction extends FlowCandidate {
 
 export function flowActionKey(role: FlowRole, name: string): string {
   return `${role}|${name}`;
+}
+
+/** Um botão visível lido do DOM, antes de virar candidato de ação do harness. */
+export interface FlowButton {
+  readonly name: string;
+  readonly inDecision: boolean;
+  /** Dentro do cabeçalho da decisão (`sheetControls`: Setup, Minimize/Show decision). */
+  readonly inDecisionChrome?: boolean;
+  /** Dentro de um dialog que não é a decisão (ex.: drawer Setup). */
+  readonly inDialog?: boolean;
+  readonly pressed?: boolean;
+  readonly disabled?: boolean;
+}
+
+/**
+ * Chrome do tabuleiro e controles fora do jogo: nunca são ações de partida. Links e cópias
+ * (convite, log, watch) também ficam de fora.
+ */
+const FLOW_CHROME_BUTTON =
+  /^(?:Menu|Help|Log|Setup|Concede|Leave|Minimize|Show decision|Close(?: setup| log)?|Cancel\b.*|List|Hide list|Copy\b.*|Invite|Switch seat|Undo|Redo|Key events|Show earlier turns|Show tip\b.*|Dismiss tip|Dismiss|Share|Preview\b.*|Board\b.*)$/i;
+
+function isChromeButton(name: string): boolean {
+  return FLOW_CHROME_BUTTON.test(name) || /\blink\b/i.test(name);
+}
+
+/**
+ * Converte os botões lidos do DOM em candidatos de ação do harness (#970):
+ * - exclui chrome do tabuleiro, `sheetControls` da decisão e dialogs alheios (Setup);
+ * - ignora botões desabilitados ou já pressionados (`aria-pressed`), para não desfazer toggles;
+ * - não escolhe `Auto pay for X` quando o `Select X…` da carta já está pressionado (o caminho
+ *   é Confirm play / Play here; o auto pay só repetiria a seleção na UI, #741).
+ */
+export function flowCandidates(buttons: readonly FlowButton[], role: FlowRole): FlowCandidate[] {
+  const pressedSelects = buttons
+    .filter((button) => button.pressed === true && button.name.startsWith("Select "))
+    .map((button) => button.name);
+  const seen = new Set<string>();
+  const out: FlowCandidate[] = [];
+  for (const button of buttons) {
+    if (button.disabled === true || button.pressed === true) continue;
+    if (button.inDecisionChrome === true || button.inDialog === true) continue;
+    const name = button.name;
+    if (name === "" || isChromeButton(name)) continue;
+    const autoPay = /^Auto pay for (.+)$/.exec(name);
+    if (
+      autoPay !== null &&
+      pressedSelects.some((label) => label.startsWith(`Select ${autoPay[1]},`))
+    ) {
+      continue;
+    }
+    const kind =
+      classifyButton(name, button.inDecision) ??
+      (/^(Play here:|Hide here:)/.test(name) ? "move" : null);
+    if (kind === null || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ role, name, kind });
+  }
+  return out;
+}
+
+/** Filtra candidatos já marcados como sem progresso no estado atual. */
+export function withoutStalled(
+  candidates: readonly FlowCandidate[],
+  stalled: ReadonlySet<string>,
+): FlowCandidate[] {
+  if (stalled.size === 0) return [...candidates];
+  return candidates.filter(
+    (candidate) => !stalled.has(flowActionKey(candidate.role, candidate.name)),
+  );
 }
 
 const WEIGHTS: Record<FlowMode, Record<ButtonKind, number>> = {

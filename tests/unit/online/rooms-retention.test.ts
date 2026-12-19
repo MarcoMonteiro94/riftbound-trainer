@@ -283,6 +283,33 @@ describe("online room retention and cleanup (#946)", () => {
     expect(await f.store.getMatch(f.matchId)).toBeNull();
   });
 
+  it("restores the active TTL when a seat resumes a playing room dropped by an idle disconnect", async () => {
+    let now = 1_000;
+    const f = await fixture({
+      now: () => now,
+      abandonedRoomTtlMs: 2_000,
+      roomTtlMs: 100_000,
+    });
+    await f.manager.handleDisconnect(f.p1);
+    await f.manager.handleDisconnect(f.p2);
+    await f.manager.drain();
+    expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(false);
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(3_000);
+
+    // Quick match navigates from the queue to the room page, reopening both seats.
+    now = 2_000;
+    const resumed = await resume(f.manager, f);
+    const welcome = resumed.messages.find((message) => message.type === "welcome");
+    expect(welcome?.type).toBe("welcome");
+    expect((await f.store.findRoomByCode(f.code))?.expiresAt).toBe(102_000);
+
+    // The match continues well past the old abandoned deadline without losing the room.
+    now = 50_000;
+    await f.manager.sweepExpired();
+    expect(await f.store.findRoomByCode(f.code)).not.toBeNull();
+    expect(f.manager.runtime.roomsByCode.has(f.code)).toBe(true);
+  });
+
   it("keeps many finished rooms out of memory and bounds the store sweep", async () => {
     let now = 10_000;
     const store = new MemoryOnlineStore({ now: () => now });
