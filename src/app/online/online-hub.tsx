@@ -11,6 +11,8 @@ import {
   writeOnlineName,
   writeOnlineSession,
 } from "./online-session";
+import { QuickMatchEntry } from "./slots/quick-match-entry";
+import { WatchEntry } from "./slots/watch-entry";
 import styles from "./online.module.css";
 
 export interface OnlineHubProps {
@@ -225,12 +227,8 @@ export function OnlineHub({ seedParam }: OnlineHubProps) {
       </div>
 
       <section className={styles.coming} aria-label="More ways to play">
-        <button type="button" className={styles.comingButton} disabled>
-          Quick match · Coming soon
-        </button>
-        <button type="button" className={styles.comingButton} disabled>
-          Watch a room · Coming soon
-        </button>
+        <QuickMatchEntry />
+        <WatchEntry />
       </section>
     </main>
   );

@@ -1,0 +1,75 @@
+/**
+ * Tipos compartilhados do servidor online (F7): sala ativa, conexão de
+ * socket, opções do `RoomManager` e relógio injetável das extensões.
+ */
+
+import type { DeckIssue } from "@/lib/sim/cards";
+import type { CardDefinitionMap, Seat } from "@/lib/sim/engine";
+import type {
+  GetSavedDeck,
+  MatchSession,
+  OnlineStore,
+  RematchView,
+  ResolvedDeck,
+  RoomRecord,
+  ServerMessage,
+} from "@/lib/sim/online";
+
+/** One connected client socket as the manager sees it. */
+export interface RoomConnection {
+  readonly id: string;
+  send(message: ServerMessage): void;
+  close(code?: number, reason?: string): void;
+}
+
+export interface RoomScheduleHandle {
+  cancel(): void;
+}
+
+/** Injectable timer used by the room extensions (tests pass fake timers). */
+export type RoomScheduler = (callback: () => void, ms: number) => RoomScheduleHandle;
+
+export interface RoomManagerOptions {
+  readonly store?: OnlineStore;
+  readonly now?: () => number;
+  readonly newToken?: () => string;
+  readonly newCode?: () => string;
+  readonly newMatchId?: () => string;
+  readonly onError?: (error: unknown) => void;
+  /** Periodic expired-room sweep in ms (default 60 s; 0 disables the timer). */
+  readonly sweepIntervalMs?: number;
+  /** Saved-deck lookup; absent when no database is configured. */
+  readonly getSavedDeck?: GetSavedDeck;
+  /** Action deadline per connected seat in ms (used by the I6a extension). */
+  readonly actionTimeoutMs?: number;
+  /** Disconnect grace in ms before the absent seat concedes (I6b extension). */
+  readonly disconnectGraceMs?: number;
+  /** Timer factory for the room extensions (default `setTimeout`). */
+  readonly schedule?: RoomScheduler;
+}
+
+export interface SeatRuntime {
+  readonly name: string;
+  readonly tokenHash: string;
+}
+
+export type RoomStatus = "lobby" | "playing" | "finished" | "closed";
+
+export interface ActiveRoom {
+  record: RoomRecord;
+  seats: Partial<Record<Seat, SeatRuntime>>;
+  conns: Partial<Record<Seat, RoomConnection>>;
+  ready: Partial<Record<Seat, boolean>>;
+  resolvedDecks: Partial<Record<Seat, ResolvedDeck>>;
+  invalidDecks: Partial<Record<Seat, { message: string; issues: readonly DeckIssue[] }>>;
+  seed: number | undefined;
+  status: RoomStatus;
+  session: MatchSession | null;
+  sentDefs: Partial<Record<Seat, CardDefinitionMap>>;
+  rematch: RematchView;
+}
+
+export interface ClientBinding {
+  readonly room: ActiveRoom;
+  readonly seat: Seat;
+}

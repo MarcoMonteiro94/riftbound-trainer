@@ -48,6 +48,8 @@ export interface OnlineServerOptions {
   readonly now?: () => number;
   /** Saved-deck lookup used by lobby `saved` choices. */
   readonly getSavedDeck?: GetSavedDeck;
+  readonly actionTimeoutMs?: number;
+  readonly disconnectGraceMs?: number;
 }
 
 export interface RunningOnlineServer {
@@ -129,6 +131,12 @@ export async function startOnlineServer(
       store,
       ...(options.now === undefined ? {} : { now: options.now }),
       ...(options.getSavedDeck === undefined ? {} : { getSavedDeck: options.getSavedDeck }),
+      ...(options.actionTimeoutMs === undefined
+        ? {}
+        : { actionTimeoutMs: options.actionTimeoutMs }),
+      ...(options.disconnectGraceMs === undefined
+        ? {}
+        : { disconnectGraceMs: options.disconnectGraceMs }),
     });
   const now = options.now ?? (() => Date.now());
   const maxPayload = options.maxPayload ?? MAX_MESSAGE_BYTES;

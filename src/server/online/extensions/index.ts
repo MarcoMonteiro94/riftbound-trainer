@@ -1,0 +1,23 @@
+/**
+ * Composição única das extensões de sala: o `RoomManager` monta esta lista
+ * uma vez; cada sub-issue de I6–I9 edita apenas o seu módulo em
+ * `extensions/` (stub no-op até a sub-issue correspondente).
+ */
+
+import { createActionTimersExtension } from "./action-timers";
+import { createDisconnectGraceExtension } from "./disconnect-grace";
+import { createQueueExtension } from "./queue";
+import { createRematchExtension } from "./rematch";
+import { createSpectatorExtension } from "./spectator";
+import type { RoomExtension } from "./types";
+import type { RoomRuntime } from "../room-runtime";
+
+export function createRoomExtensions(rt: RoomRuntime): readonly RoomExtension[] {
+  return [
+    createActionTimersExtension(rt),
+    createDisconnectGraceExtension(rt),
+    createQueueExtension(rt),
+    createRematchExtension(rt),
+    createSpectatorExtension(rt),
+  ];
+}

@@ -1,0 +1,445 @@
+/**
+ * Núcleo de estado e operações compartilhadas das salas online (F7 I2/I3,
+ * seções 5.2/6/8 de docs/online-architecture.md).
+ *
+ * `RoomRuntime` guarda o mapa de salas/conexões, a fila serial e os helpers
+ * que os handlers (`handlers/`), a partida (`room-match.ts`) e as extensões
+ * (`extensions/`) usam. O `RoomManager` em `rooms.ts` fica só como fachada
+ * do transporte e do sweep.
+ */
+
+import { randomUUID } from "node:crypto";
+import { getCardCatalog, type DeckIssue } from "@/lib/sim/cards";
+import type { Seat } from "@/lib/sim/engine";
+import {
+  DEFAULT_TIMEOUT_POLICY,
+  DeckChoiceError,
+  MatchSession,
+  MemoryOnlineStore,
+  PROTOCOL_VERSION,
+  defaultClocks,
+  idleRematch,
+  resolveDeckChoice,
+  type ClientMessage,
+  type DeckChoice,
+  type GetSavedDeck,
+  type MatchClocks,
+  type MatchSnapshot,
+  type OnlineStore,
+  type PresenceView,
+  type RejectionCode,
+  type ResolvedDeck,
+  type RoomView,
+  type SeatView,
+  type ServerMessage,
+  type TransportErrorCode,
+} from "@/lib/sim/online";
+import { createRoomExtensions } from "./extensions";
+import type { RoomExtension, StateCommittedInfo } from "./extensions/types";
+import {
+  SEATS,
+  defaultNewCode,
+  defaultNewToken,
+  defaultSchedule,
+  reconstructDefs,
+  resolvedFromMatch,
+  sameTokenHash,
+} from "./room-support";
+import type {
+  ActiveRoom,
+  ClientBinding,
+  RoomConnection,
+  RoomManagerOptions,
+  RoomScheduleHandle,
+  RoomScheduler,
+} from "./room-types";
+
+export class RoomRuntime {
+  readonly store: OnlineStore;
+  readonly now: () => number;
+  readonly newToken: () => string;
+  readonly newCode: () => string;
+  readonly newMatchId: () => string;
+  readonly onError: (error: unknown) => void;
+  readonly actionTimeoutMs: number;
+  readonly disconnectGraceMs: number;
+  readonly getSavedDeck: GetSavedDeck | undefined;
+  readonly roomsByCode = new Map<string, ActiveRoom>();
+  readonly clients = new Map<RoomConnection, ClientBinding>();
+  readonly extensions: readonly RoomExtension[];
+  private readonly scheduleTimer: RoomScheduler;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(options: RoomManagerOptions = {}) {
+    this.store = options.store ?? new MemoryOnlineStore();
+    this.now = options.now ?? (() => Date.now());
+    this.newToken = options.newToken ?? defaultNewToken;
+    this.newCode = options.newCode ?? defaultNewCode;
+    this.newMatchId = options.newMatchId ?? (() => randomUUID());
+    this.onError = options.onError ?? ((error) => console.error("Online room error:", error));
+    this.actionTimeoutMs = options.actionTimeoutMs ?? DEFAULT_TIMEOUT_POLICY.actionTimeoutMs;
+    this.disconnectGraceMs = options.disconnectGraceMs ?? DEFAULT_TIMEOUT_POLICY.disconnectGraceMs;
+    this.getSavedDeck = options.getSavedDeck;
+    this.scheduleTimer = options.schedule ?? defaultSchedule;
+    this.extensions = createRoomExtensions(this);
+  }
+
+  schedule(callback: () => void, ms: number): RoomScheduleHandle {
+    return this.scheduleTimer(callback, ms);
+  }
+
+  enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task, task);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  async drain(): Promise<void> {
+    await this.queue;
+  }
+
+  /** Deletes expired rooms/matches from the store and drops them from memory. */
+  async sweepExpired(): Promise<void> {
+    if (this.store.sweep === undefined) return;
+    try {
+      const now = this.now();
+      await this.store.sweep(now);
+      for (const [code, room] of [...this.roomsByCode.entries()]) {
+        if (room.record.expiresAt > now) continue;
+        this.discardRoom(code, room);
+      }
+    } catch (error) {
+      this.onError(error);
+    }
+  }
+
+  private discardRoom(code: string, room: ActiveRoom): void {
+    this.roomsByCode.delete(code);
+    for (const seat of SEATS) {
+      const connection = room.conns[seat];
+      if (connection === undefined) continue;
+      this.clients.delete(connection);
+      delete room.conns[seat];
+    }
+    this.notifyRoomDiscarded(room);
+  }
+
+  send(connection: RoomConnection, message: ServerMessage): void {
+    try {
+      connection.send(message);
+    } catch (error) {
+      this.onError(error);
+    }
+  }
+
+  sendError(connection: RoomConnection, code: TransportErrorCode, message: string): void {
+    this.send(connection, { type: "error", v: PROTOCOL_VERSION, code, message });
+  }
+
+  sendDeckError(connection: RoomConnection, message: string, issues: readonly DeckIssue[]): void {
+    const truncate = (text: string, max: number) =>
+      text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+    const safeIssues = issues.slice(0, 32).map((issue) => ({
+      code: issue.code,
+      message: truncate(issue.message, 512),
+      ...(issue.cards === undefined
+        ? {}
+        : { cards: issue.cards.slice(0, 60).map((name) => truncate(name, 120)) }),
+    }));
+    this.send(connection, {
+      type: "error",
+      v: PROTOCOL_VERSION,
+      code: "invalid_deck",
+      message: truncate(message, 4096),
+      ...(safeIssues.length === 0 ? {} : { issues: safeIssues }),
+    });
+  }
+
+  sendRejected(
+    connection: RoomConnection,
+    code: RejectionCode,
+    message: string,
+    seq: number,
+    intentId?: string,
+  ): void {
+    this.send(connection, {
+      type: "rejected",
+      v: PROTOCOL_VERSION,
+      ...(intentId === undefined ? {} : { intentId }),
+      code,
+      message,
+      seq,
+    });
+  }
+
+  bindingOf(connection: RoomConnection): ClientBinding | undefined {
+    return this.clients.get(connection);
+  }
+
+  requireBinding(connection: RoomConnection): ClientBinding | null {
+    const binding = this.bindingOf(connection);
+    if (binding === undefined) {
+      this.sendError(connection, "unauthorized", "Join or resume a room first");
+      return null;
+    }
+    return binding;
+  }
+
+  /** Removes a socket from its current seat/room without destroying the token. */
+  detachClient(connection: RoomConnection): ActiveRoom | null {
+    const binding = this.clients.get(connection);
+    if (binding === undefined) return null;
+    this.clients.delete(connection);
+    if (binding.room.conns[binding.seat] === connection) {
+      delete binding.room.conns[binding.seat];
+      return binding.room;
+    }
+    return null;
+  }
+
+  bindClient(connection: RoomConnection, room: ActiveRoom, seat: Seat): void {
+    this.clients.set(connection, { room, seat });
+    room.conns[seat] = connection;
+  }
+
+  findSeatByToken(room: ActiveRoom, token: string): Seat | null {
+    for (const seat of SEATS) {
+      const record = room.seats[seat];
+      if (record !== undefined && sameTokenHash(token, record.tokenHash)) return seat;
+    }
+    return null;
+  }
+
+  async resolveDeck(
+    choice: DeckChoice,
+    seat: Seat,
+  ): Promise<
+    | { readonly ok: true; readonly deck: ResolvedDeck }
+    | { readonly ok: false; readonly message: string; readonly issues: readonly DeckIssue[] }
+  > {
+    try {
+      const deckName =
+        choice.kind === "list" ? (seat === "p1" ? "Player 1 deck" : "Player 2 deck") : undefined;
+      const deck = await resolveDeckChoice(choice, {
+        ...(deckName === undefined ? {} : { deckName }),
+        ...(this.getSavedDeck === undefined ? {} : { getSavedDeck: this.getSavedDeck }),
+      });
+      return { ok: true, deck };
+    } catch (error) {
+      if (error instanceof DeckChoiceError)
+        return { ok: false, message: error.message, issues: error.issues };
+      throw error;
+    }
+  }
+
+  defaultDeckChoice(seat: Seat): DeckChoice {
+    return seat === "p1" ? { kind: "starter", id: "annie" } : { kind: "starter", id: "garen" };
+  }
+
+  presenceFor(room: ActiveRoom): PresenceView {
+    const seatPresence = (seat: Seat) => ({
+      connected: room.conns[seat] !== undefined,
+      name: room.seats[seat]?.name ?? (seat === "p1" ? "Player 1" : "Player 2"),
+    });
+    let presence: PresenceView = {
+      seats: { p1: seatPresence("p1"), p2: seatPresence("p2") },
+      spectators: 0,
+    };
+    for (const extension of this.extensions) {
+      const next = extension.decoratePresence?.(room, presence);
+      if (next !== undefined) presence = next;
+    }
+    return presence;
+  }
+
+  clocks(room: ActiveRoom): MatchClocks {
+    let clocks = defaultClocks();
+    for (const extension of this.extensions) {
+      const next = extension.clocks?.(room);
+      if (next !== undefined) clocks = next;
+    }
+    return clocks;
+  }
+
+  seatView(room: ActiveRoom, seat: Seat): SeatView | undefined {
+    const record = room.seats[seat];
+    if (record === undefined) return undefined;
+    const deck = room.resolvedDecks[seat];
+    return {
+      seat,
+      name: record.name,
+      connected: room.conns[seat] !== undefined,
+      ready: room.ready[seat] ?? false,
+      ...(deck === undefined ? {} : { deck: deck.summary }),
+    };
+  }
+
+  roomView(room: ActiveRoom): RoomView {
+    const seats: Partial<Record<Seat, SeatView>> = {};
+    for (const seat of SEATS) {
+      const view = this.seatView(room, seat);
+      if (view !== undefined) seats[seat] = view;
+    }
+    let view: RoomView = {
+      code: room.record.code,
+      hostSeat: room.record.hostSeat,
+      status: room.status,
+      ...(room.seed !== undefined ? { seed: room.seed } : {}),
+      seats,
+      matchId: room.record.currentMatchId,
+      rematch: { ...room.rematch, votes: [...room.rematch.votes] },
+      spectatorCount: 0,
+      canSpectate: false,
+    };
+    for (const extension of this.extensions) {
+      const next = extension.decorateRoomView?.(room, view);
+      if (next !== undefined) view = next;
+    }
+    return view;
+  }
+
+  snapshotFor(room: ActiveRoom, seat: Seat): MatchSnapshot {
+    if (room.session === null) throw new Error("Room has no active match");
+    return room.session.snapshotFor(seat, {
+      clocks: this.clocks(room),
+      presence: this.presenceFor(room),
+      rematch: { ...room.rematch, votes: [...room.rematch.votes] },
+    });
+  }
+
+  broadcastRoom(room: ActiveRoom): void {
+    for (const seat of SEATS) {
+      const connection = room.conns[seat];
+      if (connection === undefined) continue;
+      this.send(connection, {
+        type: "room",
+        v: PROTOCOL_VERSION,
+        room: this.roomView(room),
+      });
+    }
+    for (const extension of this.extensions) extension.onRoomBroadcast?.(room);
+  }
+
+  broadcastPresence(room: ActiveRoom): void {
+    for (const seat of SEATS) {
+      const connection = room.conns[seat];
+      if (connection === undefined) continue;
+      this.send(connection, {
+        type: "presence",
+        v: PROTOCOL_VERSION,
+        presence: this.presenceFor(room),
+      });
+    }
+    for (const extension of this.extensions) extension.onPresenceBroadcast?.(room);
+  }
+
+  broadcastRematch(room: ActiveRoom): void {
+    const rematch = { ...room.rematch, votes: [...room.rematch.votes] };
+    for (const seat of SEATS) {
+      const connection = room.conns[seat];
+      if (connection === undefined) continue;
+      this.send(connection, { type: "rematch", v: PROTOCOL_VERSION, rematch });
+    }
+    for (const extension of this.extensions) extension.onRematchBroadcast?.(room);
+  }
+
+  /** Lets an extension intercept a message before the handler registry sees it. */
+  interceptMessage(connection: RoomConnection, message: ClientMessage): boolean {
+    for (const extension of this.extensions) {
+      if (extension.onBeforeMessage?.(connection, message) === true) return true;
+    }
+    return false;
+  }
+
+  async notifyRoomCreated(room: ActiveRoom): Promise<void> {
+    for (const extension of this.extensions) extension.onRoomCreated?.(room);
+  }
+
+  notifyRoomDiscarded(room: ActiveRoom): void {
+    for (const extension of this.extensions) extension.onRoomDiscarded?.(room);
+  }
+
+  async notifyMatchStarted(room: ActiveRoom, session: MatchSession): Promise<void> {
+    for (const extension of this.extensions) {
+      const result = extension.onMatchStarted?.(room, session);
+      if (result !== undefined) await result;
+    }
+  }
+
+  async notifyMatchFinished(room: ActiveRoom, session: MatchSession): Promise<void> {
+    for (const extension of this.extensions) {
+      const result = extension.onMatchFinished?.(room, session);
+      if (result !== undefined) await result;
+    }
+  }
+
+  async notifyStateCommitted(room: ActiveRoom, info: StateCommittedInfo): Promise<void> {
+    for (const extension of this.extensions) {
+      const result = extension.onStateCommitted?.(room, info);
+      if (result !== undefined) await result;
+    }
+  }
+
+  notifySeatConnected(room: ActiveRoom, seat: Seat): void {
+    for (const extension of this.extensions) extension.onSeatConnected?.(room, seat);
+  }
+
+  notifySeatDisconnected(room: ActiveRoom, seat: Seat): void {
+    for (const extension of this.extensions) extension.onSeatDisconnected?.(room, seat);
+  }
+
+  notifyConnectionClosed(connection: RoomConnection): void {
+    for (const extension of this.extensions) extension.onConnectionClosed?.(connection);
+  }
+
+  async findRoom(code: string): Promise<ActiveRoom | null> {
+    const active = this.roomsByCode.get(code);
+    if (active !== undefined) {
+      if (active.record.expiresAt > this.now()) return active;
+      this.discardRoom(code, active);
+    }
+    const record = await this.store.findRoomByCode(code);
+    if (record === null) return null;
+
+    let session: MatchSession | null = null;
+    let status: ActiveRoom["status"] = record.currentMatchId === null ? "lobby" : "playing";
+    let seed: number | undefined;
+    const resolvedDecks: Partial<Record<Seat, ResolvedDeck>> = {};
+    if (record.currentMatchId !== null) {
+      const match = await this.store.getMatch(record.currentMatchId);
+      if (match === null) {
+        throw new Error(`Stored match ${record.currentMatchId} was not found`);
+      }
+      const defs = reconstructDefs(match.deckLists);
+      session = MatchSession.fromPersisted(match, defs);
+      seed = match.config.seed;
+      status = match.status === "finished" ? "finished" : "playing";
+      const catalog = getCardCatalog();
+      for (const seat of SEATS) {
+        const list = match.deckLists[seat];
+        const config = match.config.players[seat];
+        if (list === undefined || config === undefined) continue;
+        resolvedDecks[seat] = resolvedFromMatch(seat, list, config, catalog);
+      }
+    }
+
+    const room: ActiveRoom = {
+      record,
+      seats: {
+        ...(record.seats.p1 === undefined ? {} : { p1: record.seats.p1 }),
+        ...(record.seats.p2 === undefined ? {} : { p2: record.seats.p2 }),
+      },
+      conns: {},
+      ready: {},
+      resolvedDecks,
+      invalidDecks: {},
+      seed,
+      status,
+      session,
+      sentDefs: {},
+      rematch: idleRematch(),
+    };
+    this.roomsByCode.set(record.code, room);
+    return room;
+  }
+}

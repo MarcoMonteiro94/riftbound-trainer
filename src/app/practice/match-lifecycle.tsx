@@ -8,7 +8,7 @@
  */
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MAX_MULLIGAN, type GameState, type Seat } from "@/lib/sim/engine";
 import type { RematchView } from "@/lib/sim/online";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
@@ -20,6 +20,8 @@ import { markFirstMatchCompleted } from "@/app/play/tutorial";
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import { possessive, useOpponentName } from "@/components/table/opponent-name";
+import { OnlineResultConcede } from "@/app/online/slots/result-concede";
+import { OnlineResultRematch } from "@/app/online/slots/result-rematch";
 import styles from "./match-lifecycle.module.css";
 
 /**
@@ -41,6 +43,10 @@ export interface OnlineLifecycle {
   readonly rematch: RematchView;
   readonly onRematch: () => void;
   readonly onLeaveRoom: () => void;
+  readonly slots?: {
+    readonly waiting?: ReactNode;
+    readonly result?: ReactNode;
+  };
 }
 
 export interface MatchLifecycleProps {
@@ -107,6 +113,7 @@ export function MatchLifecycle({
         key={`${viewer}:${picked}`}
         viewer={viewer}
         waiting={botSeat !== undefined || remoteSeat !== undefined}
+        notice={online?.slots?.waiting}
       />
     );
   }
@@ -117,12 +124,15 @@ export function MatchLifecycle({
         viewer={viewer}
         botSeat={botSeat}
         remoteSeat={remoteSeat}
+        notice={online?.slots?.waiting}
       />
     );
   }
   const deciding = view.turn.mulliganSeat;
   if (deciding !== null && deciding === botSeat) return <BotMulligan />;
-  if (deciding !== null && deciding === remoteSeat) return <RemoteMulligan />;
+  if (deciding !== null && deciding === remoteSeat) {
+    return <RemoteMulligan notice={online?.slots?.waiting} />;
+  }
   if (deciding !== null) {
     return <Mulligan key={`${view.seq}:${deciding}`} seat={deciding} viewer={viewer} />;
   }
@@ -132,6 +142,7 @@ export function MatchLifecycle({
         viewer={viewer}
         botStarts={view.turn.firstPlayer === botSeat}
         remoteStarts={view.turn.firstPlayer === remoteSeat}
+        notice={online?.slots?.waiting}
       />
     );
   }
@@ -143,7 +154,15 @@ export function MatchLifecycle({
  * then the coin toss winner picks the turn order. Same popover as the result
  * card, so it never scrolls: 1440x900, 390x844 and 844x390.
  */
-function BattlefieldStep({ viewer, waiting }: { viewer: Seat; waiting: boolean }) {
+function BattlefieldStep({
+  viewer,
+  waiting,
+  notice,
+}: {
+  viewer: Seat;
+  waiting: boolean;
+  notice?: ReactNode;
+}) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
   const dispatch = useDispatch();
@@ -170,6 +189,7 @@ function BattlefieldStep({ viewer, waiting }: { viewer: Seat; waiting: boolean }
         <p className={styles.muted} role="status">
           {waiting ? `Waiting for ${opponentName} to choose a battlefield…` : "Waiting…"}
         </p>
+        {notice}
       </section>
     );
   }
@@ -200,6 +220,7 @@ function BattlefieldStep({ viewer, waiting }: { viewer: Seat; waiting: boolean }
         ))}
       </ul>
       <Identities viewer={viewer} />
+      {notice}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -293,10 +314,12 @@ function TurnOrderStep({
   viewer,
   botSeat,
   remoteSeat,
+  notice,
 }: {
   viewer: Seat;
   botSeat?: Seat;
   remoteSeat?: Seat;
+  notice?: ReactNode;
 }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
@@ -326,6 +349,7 @@ function TurnOrderStep({
               ? `Waiting for ${opponentName} to choose who goes first…`
               : "Waiting…"}
         </p>
+        {notice}
       </section>
     );
   }
@@ -348,6 +372,7 @@ function TurnOrderStep({
           Go second
         </button>
       </div>
+      {notice}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -373,7 +398,7 @@ function BotMulligan() {
 }
 
 /** Online: the other human decides its mulligan; never project their hand. */
-function RemoteMulligan() {
+function RemoteMulligan({ notice }: { readonly notice?: ReactNode }) {
   const opponentName = useOpponentName();
   return (
     <section
@@ -387,6 +412,7 @@ function RemoteMulligan() {
       <p className={styles.muted} role="status">
         Waiting for {opponentName} to choose their mulligan…
       </p>
+      {notice}
     </section>
   );
 }
@@ -513,10 +539,12 @@ function ReadyToStart({
   viewer,
   botStarts,
   remoteStarts,
+  notice,
 }: {
   viewer: Seat;
   botStarts: boolean;
   remoteStarts: boolean;
+  notice?: ReactNode;
 }) {
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const view = useView(viewer);
@@ -584,6 +612,7 @@ function ReadyToStart({
           )}
         </div>
       </div>
+      {notice}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -661,6 +690,7 @@ function GameResult({
         status: online.rematch.status,
         onRematch: online.onRematch,
         onLeaveRoom: online.onLeaveRoom,
+        resultNotice: online.slots?.result,
       }
     : undefined;
   return (
@@ -696,6 +726,7 @@ interface ResultCardProps {
     readonly status: RematchView["status"];
     readonly onRematch: () => void;
     readonly onLeaveRoom: () => void;
+    readonly resultNotice?: ReactNode;
   };
   readonly onMinimize?: () => void;
 }
@@ -780,36 +811,15 @@ function ResultCard({
       </div>
       {online ? (
         <div className={styles.resultActions}>
-          {online.opponentVoted && !online.youVoted ? (
-            <p className={styles.muted} data-testid="online-rematch-hint" role="status">
-              Opponent wants a rematch.
-            </p>
-          ) : null}
-          {online.status === "starting" ? (
-            <p className={styles.muted} data-testid="online-rematch-starting" role="status">
-              Starting rematch…
-            </p>
-          ) : (
-            <button
-              type="button"
-              className={`${styles.primary} ${styles.resultPrimary}`}
-              data-primary="true"
-              data-testid="online-rematch"
-              disabled={online.youVoted}
-              onClick={online.onRematch}
-            >
-              {online.youVoted ? "Waiting for Opponent…" : "Rematch"}
-            </button>
-          )}
+          {online.resultNotice}
+          <OnlineResultRematch
+            youVoted={online.youVoted}
+            opponentVoted={online.opponentVoted}
+            status={online.status}
+            onRematch={online.onRematch}
+          />
           <div className={styles.resultSecondary} data-testid="result-secondary">
-            <button
-              type="button"
-              className={styles.secondary}
-              data-testid="online-leave"
-              onClick={online.onLeaveRoom}
-            >
-              Leave room
-            </button>
+            <OnlineResultConcede onLeaveRoom={online.onLeaveRoom} />
           </div>
         </div>
       ) : (

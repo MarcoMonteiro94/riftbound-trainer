@@ -5,6 +5,7 @@
  * e shutdown gracioso em SIGINT/SIGTERM.
  */
 
+import { DEFAULT_TIMEOUT_POLICY } from "@/lib/sim/online";
 import { startOnlineServer } from "./server";
 import { createPostgresSavedDeckLookup, selectOnlineStore } from "./postgres-store";
 
@@ -36,6 +37,11 @@ async function main(): Promise<void> {
       windowMs: envInt("ONLINE_RATE_LIMIT_WINDOW_MS", 1000),
     },
     ...(savedDecks === undefined ? {} : { getSavedDeck: savedDecks.getSavedDeck }),
+    actionTimeoutMs: envInt("ONLINE_ACTION_TIMEOUT_MS", DEFAULT_TIMEOUT_POLICY.actionTimeoutMs),
+    disconnectGraceMs: envInt(
+      "ONLINE_DISCONNECT_GRACE_MS",
+      DEFAULT_TIMEOUT_POLICY.disconnectGraceMs,
+    ),
   });
 
   console.log(`Online server listening on ${server.url} (WebSocket ${server.wsUrl})`);

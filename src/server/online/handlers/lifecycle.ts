@@ -1,0 +1,330 @@
+/**
+ * Handlers de ciclo de vida da sala (F7 I2/I5): `hello` create/join/resume,
+ * `deck`, `ready` e `ping`. Toda validação/efeito é delegado ao
+ * `RoomRuntime`; `startMatch` vive em `room-match.ts`.
+ */
+
+import { idleRematch, PROTOCOL_VERSION, ReplayDriftError } from "@/lib/sim/online";
+import type { ClientMessage, ResolvedDeck, RoomRecord } from "@/lib/sim/online";
+import { startMatch } from "../room-match";
+import { hashToken, messageOf } from "../room-support";
+import type { ActiveRoom, RoomConnection } from "../room-types";
+import type { RoomRuntime } from "../room-runtime";
+
+type HelloMessage = Extract<ClientMessage, { type: "hello" }>;
+type DeckMessage = Extract<ClientMessage, { type: "deck" }>;
+type ReadyMessage = Extract<ClientMessage, { type: "ready" }>;
+type PingMessage = Extract<ClientMessage, { type: "ping" }>;
+
+export async function handleCreate(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  message: HelloMessage,
+): Promise<void> {
+  let deck: ResolvedDeck | undefined;
+  if (message.deck !== undefined) {
+    const resolved = await rt.resolveDeck(message.deck, "p1");
+    if (!resolved.ok) {
+      rt.sendDeckError(connection, resolved.message, resolved.issues);
+      return;
+    }
+    deck = resolved.deck;
+  }
+
+  const token = rt.newToken();
+  const tokenHash = hashToken(token);
+  const name = message.name ?? "Player 1";
+  let record: RoomRecord | null = null;
+  for (let attempt = 0; attempt < 20 && record === null; attempt += 1) {
+    const code = rt.newCode();
+    try {
+      record = await rt.store.createRoom({
+        code,
+        hostSeat: "p1",
+        seats: { p1: { name, tokenHash } },
+      });
+    } catch (error) {
+      if (messageOf(error).includes("already exists")) continue;
+      rt.onError(error);
+      rt.sendError(connection, "storage_error", "The room could not be saved");
+      return;
+    }
+  }
+  if (record === null) {
+    rt.sendError(connection, "storage_error", "Could not allocate a unique room code");
+    return;
+  }
+
+  const room: ActiveRoom = {
+    record,
+    seats: { p1: { name, tokenHash } },
+    conns: {},
+    ready: {},
+    resolvedDecks: deck === undefined ? {} : { p1: deck },
+    invalidDecks: {},
+    seed: message.seed,
+    status: "lobby",
+    session: null,
+    sentDefs: {},
+    rematch: idleRematch(),
+  };
+  rt.roomsByCode.set(record.code, room);
+
+  const previousRoom = rt.detachClient(connection);
+  if (previousRoom !== null) {
+    rt.broadcastPresence(previousRoom);
+    rt.broadcastRoom(previousRoom);
+  }
+  rt.bindClient(connection, room, "p1");
+  rt.send(connection, {
+    type: "welcome",
+    v: PROTOCOL_VERSION,
+    role: "player",
+    seat: "p1",
+    roomCode: room.record.code,
+    token,
+    room: rt.roomView(room),
+  });
+  await rt.notifyRoomCreated(room);
+  rt.notifySeatConnected(room, "p1");
+}
+
+export async function handleJoinOrResume(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  message: HelloMessage,
+): Promise<void> {
+  const code = message.roomCode;
+  if (code === undefined) {
+    rt.sendError(connection, "invalid_message", "A room code is required");
+    return;
+  }
+  let room: ActiveRoom | null;
+  try {
+    room = await rt.findRoom(code);
+  } catch (error) {
+    if (error instanceof ReplayDriftError) {
+      rt.sendError(connection, "replay_drift", error.message);
+      return;
+    }
+    rt.onError(error);
+    rt.sendError(connection, "storage_error", "The room could not be loaded");
+    return;
+  }
+  if (room === null) {
+    rt.sendError(connection, "room_not_found", `Room ${code} was not found`);
+    return;
+  }
+
+  if (message.token !== undefined) {
+    const seat = rt.findSeatByToken(room, message.token);
+    if (seat === null) {
+      rt.sendError(connection, "unauthorized", "Invalid seat token");
+      return;
+    }
+    await resumeSeat(rt, connection, room, seat, message.token);
+    return;
+  }
+
+  if (message.action === "resume") {
+    rt.sendError(connection, "unauthorized", "Resuming requires a seat token");
+    return;
+  }
+
+  if (room.seats.p2 !== undefined) {
+    rt.sendError(connection, "room_full", "Room is full");
+    return;
+  }
+  if (room.status !== "lobby") {
+    rt.sendError(connection, "room_full", "Room is already playing");
+    return;
+  }
+
+  let deck: ResolvedDeck | undefined;
+  if (message.deck !== undefined) {
+    const resolved = await rt.resolveDeck(message.deck, "p2");
+    if (!resolved.ok) {
+      rt.sendDeckError(connection, resolved.message, resolved.issues);
+      return;
+    }
+    deck = resolved.deck;
+  }
+
+  const token = rt.newToken();
+  const tokenHash = hashToken(token);
+  const name = message.name ?? "Player 2";
+  const nextRecord: RoomRecord = {
+    ...room.record,
+    seats: {
+      ...room.record.seats,
+      p2: { name, tokenHash },
+    },
+  };
+  try {
+    await rt.store.updateRoom(nextRecord);
+  } catch (error) {
+    rt.onError(error);
+    rt.sendError(connection, "storage_error", "The room could not be updated");
+    return;
+  }
+  room.seats = { ...room.seats, p2: { name, tokenHash } };
+  room.record = nextRecord;
+  if (deck !== undefined) {
+    room.resolvedDecks.p2 = deck;
+    delete room.invalidDecks.p2;
+  }
+
+  const previousRoom = rt.detachClient(connection);
+  if (previousRoom !== null) {
+    rt.broadcastPresence(previousRoom);
+    rt.broadcastRoom(previousRoom);
+  }
+  rt.bindClient(connection, room, "p2");
+  rt.send(connection, {
+    type: "welcome",
+    v: PROTOCOL_VERSION,
+    role: "player",
+    seat: "p2",
+    roomCode: room.record.code,
+    token,
+    room: rt.roomView(room),
+  });
+  rt.broadcastPresence(room);
+  rt.broadcastRoom(room);
+  rt.notifySeatConnected(room, "p2");
+}
+
+async function resumeSeat(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  room: ActiveRoom,
+  seat: "p1" | "p2",
+  token: string,
+): Promise<void> {
+  const previousBinding = rt.bindingOf(connection);
+  if (previousBinding !== undefined && previousBinding.room !== room) {
+    const previousRoom = rt.detachClient(connection);
+    if (previousRoom !== null) {
+      rt.broadcastPresence(previousRoom);
+      rt.broadcastRoom(previousRoom);
+    }
+  }
+
+  const old = room.conns[seat];
+  if (old !== undefined && old !== connection) {
+    rt.clients.delete(old);
+    delete room.conns[seat];
+    try {
+      old.close(4001, "replaced");
+    } catch {
+      // already closed
+    }
+  }
+  rt.bindClient(connection, room, seat);
+
+  const snapshot = room.session === null ? undefined : rt.snapshotFor(room, seat);
+  if (snapshot !== undefined) room.sentDefs[seat] = snapshot.defs;
+
+  rt.send(connection, {
+    type: "welcome",
+    v: PROTOCOL_VERSION,
+    role: "player",
+    seat,
+    roomCode: room.record.code,
+    token,
+    room: rt.roomView(room),
+    ...(snapshot === undefined ? {} : { snapshot }),
+  });
+  rt.broadcastPresence(room);
+  rt.broadcastRoom(room);
+  rt.notifySeatConnected(room, seat);
+}
+
+export async function handleDeck(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  message: DeckMessage,
+): Promise<void> {
+  const binding = rt.requireBinding(connection);
+  if (binding === null) return;
+  const { room, seat } = binding;
+  if (room.status !== "lobby") {
+    rt.sendError(connection, "not_allowed", "Decks can only be changed in the lobby");
+    return;
+  }
+  const resolved = await rt.resolveDeck(message.deck, seat);
+  if (!resolved.ok) {
+    delete room.resolvedDecks[seat];
+    room.invalidDecks[seat] = { message: resolved.message, issues: resolved.issues };
+    room.ready[seat] = false;
+    rt.broadcastRoom(room);
+    rt.sendDeckError(connection, resolved.message, resolved.issues);
+    return;
+  }
+  delete room.invalidDecks[seat];
+  room.resolvedDecks[seat] = resolved.deck;
+  room.ready[seat] = false;
+  rt.broadcastRoom(room);
+}
+
+export async function handleReady(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  message: ReadyMessage,
+): Promise<void> {
+  const binding = rt.requireBinding(connection);
+  if (binding === null) return;
+  const { room, seat } = binding;
+  if (room.status !== "lobby") {
+    rt.sendError(connection, "not_allowed", "The match has already started");
+    return;
+  }
+  if (message.ready) {
+    const invalid = room.invalidDecks[seat];
+    if (invalid !== undefined) {
+      rt.sendDeckError(connection, invalid.message, invalid.issues);
+      return;
+    }
+    if (room.resolvedDecks[seat] === undefined) {
+      const resolved = await rt.resolveDeck(rt.defaultDeckChoice(seat), seat);
+      if (!resolved.ok) {
+        rt.sendDeckError(connection, resolved.message, resolved.issues);
+        return;
+      }
+      room.resolvedDecks[seat] = resolved.deck;
+    }
+    room.ready[seat] = true;
+    if (
+      room.seats.p1 !== undefined &&
+      room.seats.p2 !== undefined &&
+      room.ready.p1 &&
+      room.ready.p2
+    ) {
+      try {
+        await startMatch(rt, room);
+      } catch (error) {
+        room.ready[seat] = false;
+        rt.onError(error);
+        rt.sendError(connection, "storage_error", "The match could not be started");
+        return;
+      }
+      return;
+    }
+  } else {
+    room.ready[seat] = false;
+  }
+  rt.broadcastRoom(room);
+}
+
+export function handlePing(
+  rt: RoomRuntime,
+  connection: RoomConnection,
+  message: PingMessage,
+): void {
+  rt.send(connection, {
+    type: "pong",
+    v: PROTOCOL_VERSION,
+    nonce: message.nonce,
+    now: rt.now(),
+  });
+}
