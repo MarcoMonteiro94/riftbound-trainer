@@ -3,22 +3,27 @@
  * ver de um `GameState` completo, de `legalIntents` e do log de intents.
  *
  * Nada aqui transporta estado cru: `MatchSnapshot`/`WireLogEntry` saem só com
- * a projeção do assento, defs conhecidas e eventos redigidos por
- * `projectLogEntry`. O hook do espectador fica para a I9.
+ * a projeção do assento (ou a projeção de espectador, sem assento), defs
+ * conhecidas e eventos redigidos por `projectLogEntry`.
  */
 
 import {
   DEFAULT_RULES,
   HIDDEN_DEF_ID,
+  isHandle,
   legalIntents,
+  projectEvents,
   projectLogEntry,
+  projectSpectatorState,
   projectState,
   visibleCards,
   type ApplyResult,
   type CardDefinition,
   type CardDefinitionMap,
+  type CardInstance,
   type CardInstanceId,
   type EngineRules,
+  type GameEvent,
   type GameState,
   type IntentInput,
   type Seat,
@@ -199,7 +204,83 @@ export function buildMatchSnapshot(inputs: MatchSnapshotInputs): MatchSnapshot {
   };
 }
 
-/** I9 hook: the spectator snapshot has its own projection (`projectSpectatorState`). */
-export function buildSpectatorSnapshot(): never {
-  throw new Error("Spectator view is not available until I9");
+/**
+ * A state shaped so `projectEvents(..., "p1")` derives exactly the cards and
+ * definitions a spectator may see: every real card hidden from a spectator
+ * stays in a hidden zone (the deck), so its id and defId are not visible,
+ * while both seats' collections and hidden zones remain out of the view.
+ * Only the visibility walk of `projectEvents` reads this state; it is never
+ * sent or exposed.
+ */
+function spectatorVisibilityState(state: GameState): GameState {
+  const projected = projectSpectatorState(state);
+  const visibleIds = new Set<string>();
+  for (const id of Object.keys(projected.cards)) {
+    if (!isHandle(id)) visibleIds.add(id);
+  }
+  const hidden: CardInstance[] = [];
+  for (const card of Object.values(state.cards)) {
+    if (!visibleIds.has(card.id)) hidden.push(card);
+  }
+  if (hidden.length === 0) return projected;
+  const cards: Record<CardInstanceId, CardInstance> = { ...projected.cards };
+  for (const card of hidden) cards[card.id] = card;
+  const p1 = projected.players.p1;
+  return {
+    ...projected,
+    cards,
+    players: {
+      ...projected.players,
+      p1: { ...p1, mainDeck: [...p1.mainDeck, ...hidden.map((card) => card.id)] },
+    },
+  };
+}
+
+/** Redacted events of one applied intent as a spectator may read them. */
+export function projectSpectatorEvents(
+  before: GameState,
+  after: GameState,
+  events: readonly GameEvent[],
+): readonly GameEvent[] {
+  return projectEvents(
+    spectatorVisibilityState(before),
+    spectatorVisibilityState(after),
+    events,
+    "p1",
+  );
+}
+
+/** The redacted log entry of one applied intent for a spectator (`seen` empty). */
+export function wireLogEntryForSpectator(before: GameState, result: ApplyResult): WireLogEntry {
+  return {
+    intent: { type: result.intent.type, seat: result.intent.seat },
+    events: projectSpectatorEvents(before, result.state, result.events),
+    seen: {},
+  };
+}
+
+export interface SpectatorSnapshotInputs {
+  readonly matchId: string;
+  readonly state: GameState;
+  readonly defs: CardDefinitionMap;
+  readonly log: readonly WireLogEntry[];
+  readonly clocks?: MatchClocks;
+  readonly presence?: PresenceView;
+  readonly rematch?: RematchView;
+}
+
+/** Builds the read-only `MatchSnapshot` a spectator receives (`legal: []`, no `seen`). */
+export function buildSpectatorSnapshot(inputs: SpectatorSnapshotInputs): MatchSnapshot {
+  const view = projectSpectatorState(inputs.state);
+  return {
+    matchId: inputs.matchId,
+    seq: inputs.state.seq,
+    view,
+    defs: knownDefs(view, inputs.defs, {}),
+    legal: [],
+    log: inputs.log,
+    clocks: inputs.clocks ?? defaultClocks(),
+    presence: inputs.presence ?? defaultPresence(),
+    rematch: inputs.rematch ?? idleRematch(),
+  };
 }
