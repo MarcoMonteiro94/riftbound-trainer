@@ -3,12 +3,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CardList } from "@/components/table/Card";
-import { groupByKey, unitStackKey } from "@/components/table/unit-stack";
+import { unitStackKey } from "@/components/table/unit-stack";
 import { buildTableView } from "@/lib/sim/client";
 import { createScenarioController } from "@/lib/sim/client/scenarios";
 import { projectState } from "@/lib/sim/engine";
 
-// #755: a Base cheia (Gears, uma Unit e tokens) agrupa objetos iguais sob um contador "×N".
+// #755/#977: a Base cheia (Gears, uma Unit e tokens) mantém cada cópia separada, sem pilha "×N".
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
 let root: Root;
@@ -28,24 +28,6 @@ function crowd() {
   return { c, view };
 }
 
-describe("groupByKey", () => {
-  it("brings equal keys together in order of first appearance", () => {
-    expect(groupByKey(["a", "b", "a", "c", "b", "a"], (x) => x)).toEqual([
-      "a",
-      "a",
-      "a",
-      "b",
-      "b",
-      "c",
-    ]);
-  });
-
-  it("keeps a card without a key where it is", () => {
-    const keyOf = (x: string) => (x === "?" ? null : x);
-    expect(groupByKey(["a", "?", "a", "?"], keyOf)).toEqual(["a", "a", "?", "?"]);
-  });
-});
-
 describe("the base-crowd-755 scenario", () => {
   it("leaves p1 with 10+ objects in the Base and a rune pick open over 6 exhausted runes", () => {
     const { c, view } = crowd();
@@ -55,31 +37,24 @@ describe("the base-crowd-755 scenario", () => {
     expect(view.you.runes.filter((r) => r.exhausted).length).toBe(6);
   });
 
-  it("groups the identical Base objects under a ×N counter", () => {
+  it("renders every copy separately in the wide Base row, never piled under ×N", () => {
     const { view } = crowd();
     const base = view.you.base;
     const keys = new Set(base.map(unitStackKey));
     expect(keys.size).toBeLessThan(base.length);
     act(() => root.render(<CardList cards={base} size="board" fan stack="group" />));
-    const counters = [...container.querySelectorAll("[data-unit-stack]")].map(
-      (el) => el.textContent,
-    );
-    expect(counters.length).toBeGreaterThan(0);
-    // A counter is the size of its pile: they add up to every card of a pile.
-    const sizes = counters.map((text) => Number(text?.slice(1)));
-    const piles = new Map<string | null, number>();
-    for (const card of base)
-      piles.set(unitStackKey(card), (piles.get(unitStackKey(card)) ?? 0) + 1);
-    expect([...sizes].sort()).toEqual([...piles.values()].filter((n) => n > 1).sort());
-    // Every card is still in the DOM, only piled.
+    expect(container.querySelectorAll("[data-unit-stack]")).toHaveLength(0);
+    expect(container.querySelectorAll("li[data-stacked]")).toHaveLength(0);
+    expect(container.querySelector("ul")?.getAttribute("data-wide")).toBe("rows");
     expect(container.querySelectorAll("li")).toHaveLength(base.length);
   });
 
-  it("does not group a Base that has fewer than 4 objects", () => {
+  it("marks a Base that has fewer than 4 objects as a short row, still without piles", () => {
     const { view } = crowd();
     act(() =>
       root.render(<CardList cards={view.you.base.slice(0, 3)} size="board" fan stack="group" />),
     );
     expect(container.querySelectorAll("[data-unit-stack]")).toHaveLength(0);
+    expect(container.querySelector("ul")?.hasAttribute("data-wide")).toBe(false);
   });
 });
