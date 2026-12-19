@@ -15,7 +15,6 @@ import {
   type ServerMessage,
 } from "@/lib/sim/online";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
-import { startMatch as startRoomMatch } from "@/server/online/room-match";
 import { startOnlineServer, type RunningOnlineServer } from "@/server/online/server";
 import {
   MAX_SPECTATORS_PER_ROOM,
@@ -655,19 +654,29 @@ describe("spectator hub and handler (I9b)", () => {
     expectSpectatorMessageRedacted(welcome, session.state);
     expect(fixture.manager.runtime.roomView(room).spectatorCount).toBe(1);
 
-    // Rematch broadcast hook reaches spectators.
-    room.rematch = { status: "waiting", votes: ["p1"] };
-    fixture.manager.runtime.broadcastRematch(room);
-    expect(reconnected.messages.at(-1)).toMatchObject({
-      type: "rematch",
-      rematch: { status: "waiting", votes: ["p1"] },
+    // Finish the match, then the two seats vote rematch: spectators see the
+    // votes, the room update and the new matchStart.
+    const p2State = latest(fixture.p2)!;
+    await sendIntent(
+      fixture.manager,
+      fixture.p2,
+      p2State,
+      { type: "concede", seat: "p2" },
+      "concede-1",
+    );
+    expect(latest(reconnected)?.view.status.kind).toBe("finished");
+    const rematchBefore = reconnected.messages.length;
+    await fixture.manager.handleMessage(fixture.p1, { type: "rematch", v: V });
+    const waiting = reconnected.messages
+      .slice(rematchBefore)
+      .find((message) => message.type === "rematch");
+    expect(waiting?.type === "rematch" ? waiting.rematch : null).toEqual({
+      status: "waiting",
+      votes: ["p1"],
     });
-    room.rematch = { status: "idle", votes: [] };
-
-    // A rematch starts a new match (new seed/matchId) and sends matchStart to spectators.
     const oldMatchId = session.matchId;
     const beforeStart = reconnected.messages.length;
-    await startRoomMatch(fixture.manager.runtime, room, { seed: 8 });
+    await fixture.manager.handleMessage(fixture.p2, { type: "rematch", v: V });
     const newSession = room.session!;
     expect(newSession.matchId).not.toBe(oldMatchId);
     const start = reconnected.messages
@@ -683,7 +692,8 @@ describe("spectator hub and handler (I9b)", () => {
     expectSpectatorMessageRedacted(start, newSession.state);
     const roomMessage = reconnected.messages
       .slice(beforeStart)
-      .find((message) => message.type === "room");
+      .filter((message) => message.type === "room")
+      .at(-1);
     expect(roomMessage?.type === "room" ? roomMessage.room.matchId : null).toBe(newSession.matchId);
   });
 
