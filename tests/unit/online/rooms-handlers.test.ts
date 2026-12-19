@@ -37,7 +37,7 @@ async function fixture() {
     now: () => 1_000,
     onError: () => {},
     sweepIntervalMs: 0,
-    actionTimeoutMs: 10,
+    actionTimeoutMs: 60_000,
     disconnectGraceMs: 10,
   });
   const p1 = new TestConnection("p1");
@@ -96,12 +96,16 @@ describe("RoomManager handler registry boundaries (#864)", () => {
     expect(spectator.messages.some((message) => message.type === "welcome")).toBe(false);
   });
 
-  it("starts with empty clocks until a timer or grace extension marks a deadline", async () => {
+  it("arms action deadlines on match start through the timers extension", async () => {
     const { p1 } = await fixture();
     const start = p1.messages.find((message) => message.type === "matchStart");
     expect(start?.type).toBe("matchStart");
     if (start?.type === "matchStart") {
-      expect(start.snapshot.clocks).toEqual({ actionDeadlineAt: {}, disconnectDeadlineAt: {} });
+      expect(start.snapshot.clocks).toEqual({
+        actionDeadlineAt: { p1: 61_000, p2: 61_000 },
+        disconnectDeadlineAt: {},
+      });
+      expect(start.snapshot.view.status.kind).toBe("setup");
     }
   });
 });
