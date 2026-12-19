@@ -224,7 +224,8 @@ jobs:
   e2e-real-play:
     name: e2e (real play, 1440 + 390)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The whole real-play suite runs in one browser worker; leave room for new specs.
+    timeout-minutes: 45
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
