@@ -15,8 +15,9 @@ import type { SeatPlates } from "@/components/table/player-names";
 export function formatClock(deadline: number | undefined, now: number): string | undefined {
   if (deadline === undefined) return undefined;
   const remaining = Math.max(0, deadline - now);
-  const minutes = Math.floor(remaining / 60_000);
-  const seconds = Math.floor((remaining % 60_000) / 1_000);
+  const totalSeconds = Math.ceil(remaining / 1_000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
