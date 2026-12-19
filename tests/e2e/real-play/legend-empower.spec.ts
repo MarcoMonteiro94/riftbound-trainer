@@ -10,6 +10,11 @@ const SEED = 16;
 // que há 3 de energia + 1 Power, sem nenhuma carta jogada. Na vez 2 do jogador (4 runes).
 test("Akali Legend shows Empower in its ability menu and activates it", async ({ page, proof }) => {
   proof.seed = SEED;
+  // Targetless ability (#768): with auto-resolve on, the bot's priority pass can collapse the
+  // chain before this proof reads it; keep the chain open so the player resolves it (#882).
+  await page.addInitScript(() =>
+    window.localStorage.setItem("riftbound.autoResolveTriggers", "false"),
+  );
   await startMatch(page, { deck: "akali", seed: SEED });
   // Vez 1: 3 runes? Sem energia suficiente o menu da Legend nem existe.
   await expect(page.getByRole("button", { name: /^Abilities of Akali/ })).toHaveCount(0);
