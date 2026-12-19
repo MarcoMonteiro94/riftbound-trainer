@@ -44,6 +44,14 @@ describe("legend and champion pickers", () => {
     expect(legends.map((c) => c.name)).toEqual([...legends.map((c) => c.name)].sort());
   });
 
+  it("offers only legends that have at least one Chosen Champion in the catalog (#887)", () => {
+    const legends = legendOptions(catalog);
+    expect(legends.every((legend) => championOptions(catalog, legend).length > 0)).toBe(true);
+    expect(legends.map((c) => c.name)).not.toContain("Singed - Mad Chemist");
+    expect(championOptions(catalog, card("Singed - Mad Chemist"))).toEqual([]);
+    expect(legends.map((c) => c.name)).toContain(annie.legend);
+  });
+
   it("offers only champion units of the legend", () => {
     const options = championOptions(catalog, card(annie.legend));
     expect(options.map((c) => c.name)).toContain(annie.champion);
