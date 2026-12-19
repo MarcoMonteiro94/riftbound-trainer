@@ -210,6 +210,26 @@ test("the skipped-lines count matches the lines listed; list-wide notes are sepa
   await expect(page.getByTestId("import-notes").locator("li")).toHaveCount(2);
 });
 
+test("rune codes with a letter prefix import without warnings and are legal (#886)", async ({
+  page,
+}) => {
+  const list = formatDeckText(annie)
+    .replace(/Runes:\n[\s\S]*?\n\nBattlefields:/, "Runes:\n6 rad-r01\n6 sfd-r05\n\nBattlefields:")
+    .replace(
+      /Battlefields:\n[\s\S]*$/,
+      "Battlefields:\n1 ogn-276-298\n1 Void Gate\n1 Windswept Hillock\n",
+    );
+  await page.goto("/decks/import");
+  await paste(page, list);
+  await expect(page.getByTestId("import-warnings")).toHaveCount(0);
+  await expect(page.getByTestId("import-counter-runes")).toHaveText("12/12");
+  await expect(page.getByTestId("import-status")).toHaveText("Legal deck");
+  const runes = page.getByTestId("import-cards").locator('[data-section="runes"]');
+  for (const name of ["Fury Rune", "Chaos Rune"]) {
+    await expect(runes.locator(`[data-card-name="${name}"]`)).toContainText("×6");
+  }
+});
+
 test("a list with Rune Pool and Sideboard imports its runes with no skipped lines", async ({
   page,
 }) => {

@@ -224,6 +224,33 @@ describe("tolerant input", () => {
     }
   });
 
+  it("reads rune and token codes whose number has a letter prefix (#886)", () => {
+    const runes = parse("Runes:\n6 rad-r01\n6 sfd-r05").list.runes;
+    expect(runes).toEqual([
+      { name: "Fury Rune", count: 6 },
+      { name: "Chaos Rune", count: 6 },
+    ]);
+    const cases: [string, string][] = [
+      ["rad-r01", "Fury Rune"],
+      ["rad-r01a", "Fury Rune"],
+      ["sfd-r05", "Chaos Rune"],
+      ["sfd-r04b", "Body Rune"],
+      ["unl-r05c", "Chaos Rune"],
+      ["grft-r04c", "Body Rune"],
+      ["rad-t01", "Bird // Bomb"],
+    ];
+    for (const [code, name] of cases) {
+      const { list, warnings } = parse(`Runes:\n1 ${code}`);
+      expect(list.runes, code).toEqual([{ name, count: 1 }]);
+      expect(
+        warnings.filter(({ line }) => line !== null),
+        code,
+      ).toEqual([]);
+    }
+    // Full codes and unambiguous prefixes still resolve.
+    expect(parse("Runes:\n1 rad-r01b").list.runes).toEqual([{ name: "Fury Rune", count: 1 }]);
+  });
+
   it("drops printing suffixes", () => {
     const { list, warnings } = parse(
       "Main Deck:\n3 Incinerate (Alternate Art)\n2 Gust (Overnumbered) (Signature)\n1x Flash [Foil]",
