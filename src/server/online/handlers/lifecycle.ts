@@ -221,6 +221,7 @@ async function resumeSeat(
     }
   }
   rt.bindClient(connection, room, seat);
+  rt.notifySeatConnected(room, seat);
 
   const snapshot = room.session === null ? undefined : rt.snapshotFor(room, seat);
   if (snapshot !== undefined) room.sentDefs[seat] = snapshot.defs;
@@ -237,7 +238,6 @@ async function resumeSeat(
   });
   rt.broadcastPresence(room);
   rt.broadcastRoom(room);
-  rt.notifySeatConnected(room, seat);
 }
 
 export async function handleDeck(
