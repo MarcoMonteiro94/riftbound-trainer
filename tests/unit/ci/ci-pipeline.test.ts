@@ -31,7 +31,7 @@ describe("CI pipeline (#882)", () => {
     expect(jobNames(workflow)).toEqual(
       expect.arrayContaining(["checks", "test", "e2e", "e2e-property", "e2e-real-play"]),
     );
-    for (const gone of ["lint", "typecheck", "build", "test-db"])
+    for (const gone of ["lint", "typecheck", "build", "test-db", "e2e-online"])
       expect(jobNames(workflow)).not.toContain(gone);
     const checks = jobBlock(workflow, "checks");
     for (const step of [
@@ -41,6 +41,8 @@ describe("CI pipeline (#882)", () => {
       "pnpm typecheck",
       "pnpm test:db",
       "pnpm build",
+      "pnpm test:e2e:online",
+      "name: online-report",
     ])
       expect(checks).toContain(step);
   });

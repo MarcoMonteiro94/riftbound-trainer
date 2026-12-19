@@ -45,47 +45,23 @@ jobs:
       - run: pnpm check:real-play
       - run: pnpm typecheck
       # O teste cria um banco novo, aplica as migrations do zero e o descarta.
-      # O DATABASE_URL fica só neste step para o build manter o mesmo comportamento de antes.
+      # O DATABASE_URL fica só nestes steps para o build manter o mesmo comportamento de antes.
       - run: pnpm test:db
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-      - run: pnpm build
-
-  e2e-online:
-    name: e2e (online, two contexts + Postgres)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      NEXT_PUBLIC_E2E: "1"
-      E2E_ONLINE: "1"
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
       - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
       # Two browser contexts, fixed seed/decks, real hand plays and a WS frame scan
       # per seat (tests/e2e/online/match-cards.spec.ts); the online server fixture
       # runs on 127.0.0.1:3001 with workers: 1 and no retries.
       - run: pnpm test:e2e:online
+        env:
+          NEXT_PUBLIC_E2E: "1"
+          E2E_ONLINE: "1"
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
       - uses: actions/upload-artifact@v4
         if: always()
         with:

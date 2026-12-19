@@ -97,8 +97,13 @@ test("orderItems: reordering and confirming resolves the triggers in the order c
 
 test("orderItems: keeping the order resolves the other way", async ({ page }) => {
   await page.goto("/practice?scenario=decision-order-items");
-  await decision(page).getByRole("button", { name: "Confirm order" }).click();
-  await expect(decision(page)).toContainText("No decision pending.");
+  const confirmOrder = decision(page).getByRole("button", { name: "Confirm order" });
+  // A click before hydration is lost: retry until the decision answers (#882 parallel runs).
+  await expect(async () => {
+    if ((await confirmOrder.count()) > 0)
+      await confirmOrder.click({ timeout: 1_000 }).catch(() => {});
+    await expect(decision(page)).toContainText("No decision pending.", { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await openChainList(page);
   const items = chain(page).getByRole("list", { name: "Chain items" }).getByRole("listitem");
   await expect(items.nth(0)).toContainText("a-trigger-y");

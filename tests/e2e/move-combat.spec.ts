@@ -86,6 +86,7 @@ test("an illegal damage assignment keeps Confirm disabled; a legal one resolves 
 
   const more = panel.getByRole("button", { name: "More damage to b-unit-1" });
   await more.nth(0).click();
+  await expect(panel.getByTestId("damage-assigned")).toHaveText("Assigned 1 of 2");
   await more.nth(1).click();
   await expect(panel.getByTestId("damage-assigned")).toHaveText("Assigned 2 of 2");
   await expect(panel.getByTestId("damage-problem")).toHaveText(
