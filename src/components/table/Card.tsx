@@ -5,6 +5,7 @@ import { useContext, useState, type ContextType, type MouseEvent } from "react";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
+import { CardControlContext } from "./card-control";
 import { HandCard, PlayContext, UnplayableReasonContext } from "./play-interaction";
 import { AbilityCard, AbilityContext } from "./ability-interaction";
 import { MoveContext, UnitCard } from "./move-interaction";
@@ -131,6 +132,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
   const feedback = useCardFeedback(card.id);
   const preview = previewOf(card);
   const unplayableReason = useContext(UnplayableReasonContext);
+  const controlled = useContext(CardControlContext);
   const targetMark = useTargetMark(card.id);
   const { bind, portal } = useCardPreview(preview, {
     notice: unplayableReason ? `Can't play: ${unplayableReason}` : null,
@@ -162,120 +164,139 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
     card.facedown ? styles.facedownCard : "",
   ].join(" ");
   const showCost = card.energyCost !== null && (card.energyCost > 0 || card.powerCost.length > 0);
-  return (
-    <>
-      <div
-        role="img"
-        aria-label={card.label}
-        title={preview === null ? card.label : undefined}
-        tabIndex={preview === null ? undefined : -1}
-        className={classes}
-        style={style}
-        data-exhausted={card.exhausted || undefined}
-        data-damage={card.damage || undefined}
-        data-stunned={card.stunned || undefined}
-        data-buff={card.buffs > 0 ? card.buffs : undefined}
-        data-feedback={feedback?.kind}
-        data-card-type={card.type ?? undefined}
-        data-owner={card.owner}
-        data-card-id={card.id}
-        data-target={targetMark}
-        {...highlight}
-        {...bind}
-      >
-        <CardImage
-          src={card.imageUrl}
-          sizes="128px"
-          frameClassName={styles.cardArt}
-          // The printed art already carries the name: the text name is only the no-art fallback.
-          fallback={
-            card.token === true ? (
-              <TokenPlaceholder card={card} />
-            ) : (
-              <span className={styles.cardName} aria-hidden="true">
-                {card.name}
-              </span>
-            )
-          }
-        />
-        <span className={styles.cardTop} aria-hidden="true">
-          {showCost ? (
-            <span className={styles.cost}>
-              {card.energyCost}
-              {card.powerCost.map((symbol, index) => (
-                <i
-                  key={index}
-                  className={styles.powerPip}
-                  title={POWER_NAMES[symbol]}
-                  style={{
-                    background: domainColor(
-                      symbol === "A" ? undefined : symbol === "C" ? card.domains[0] : symbol,
-                    ),
-                  }}
-                />
-              ))}
-            </span>
+  // #893: a card with no control of its own is a View button, reachable by Tab,
+  // while the card inside keeps its role=img accessible name and state.
+  const ownView = !controlled && preview !== null;
+  const cardNode = (
+    <div
+      role="img"
+      aria-label={card.label}
+      title={preview === null ? card.label : undefined}
+      className={classes}
+      style={style}
+      data-exhausted={card.exhausted || undefined}
+      data-damage={card.damage || undefined}
+      data-stunned={card.stunned || undefined}
+      data-buff={card.buffs > 0 ? card.buffs : undefined}
+      data-feedback={feedback?.kind}
+      data-card-type={card.type ?? undefined}
+      data-owner={card.owner}
+      data-card-id={card.id}
+      data-target={targetMark}
+      {...highlight}
+      {...(ownView ? {} : bind)}
+    >
+      <CardImage
+        src={card.imageUrl}
+        sizes="128px"
+        frameClassName={styles.cardArt}
+        // The printed art already carries the name: the text name is only the no-art fallback.
+        fallback={
+          card.token === true ? (
+            <TokenPlaceholder card={card} />
           ) : (
-            <span />
-          )}
-          {card.damage > 0 ? <span className={styles.damage}>{card.damage}</span> : null}
+            <span className={styles.cardName} aria-hidden="true">
+              {card.name}
+            </span>
+          )
+        }
+      />
+      <span className={styles.cardTop} aria-hidden="true">
+        {showCost ? (
+          <span className={styles.cost}>
+            {card.energyCost}
+            {card.powerCost.map((symbol, index) => (
+              <i
+                key={index}
+                className={styles.powerPip}
+                title={POWER_NAMES[symbol]}
+                style={{
+                  background: domainColor(
+                    symbol === "A" ? undefined : symbol === "C" ? card.domains[0] : symbol,
+                  ),
+                }}
+              />
+            ))}
+          </span>
+        ) : (
+          <span />
+        )}
+        {card.damage > 0 ? <span className={styles.damage}>{card.damage}</span> : null}
+      </span>
+      {card.keywords.length > 0 ? (
+        <span className={styles.cardKeywords} aria-hidden="true">
+          {card.keywords.join(" · ")}
         </span>
-        {card.keywords.length > 0 ? (
-          <span className={styles.cardKeywords} aria-hidden="true">
-            {card.keywords.join(" · ")}
-          </span>
-        ) : null}
-        {card.attachedTo != null && card.might === null ? (
-          <span
-            className={styles.attachedBadge}
-            data-attached="true"
-            title="Attached"
-            aria-hidden="true"
-          >
-            <AttachIcon />
-          </span>
-        ) : null}
-        {card.might !== null ? (
-          <span className={styles.cardBottom} aria-hidden="true">
-            <span className={styles.cardStatus}>
-              {card.buffs > 0 ? <span className={styles.buff}>+{card.buffs}</span> : null}
-              {(card.attachments?.length ?? 0) > 0 ? (
-                <span
-                  className={styles.attachedBadge}
-                  data-attached-gear={card.attachments?.length}
-                  title={`Attached: ${card.attachments!.join(", ")}`}
-                >
-                  <AttachIcon />
-                </span>
-              ) : null}
-              {card.buffs === 0 && (card.attachments?.length ?? 0) === 0 ? <span /> : null}
-            </span>
-            <span className={`${styles.might} ${mightTone(card.might)}`}>
-              {card.might.effective}
-            </span>
-          </span>
-        ) : null}
-        {card.exhausted && card.type !== "rune" ? (
-          // #642: turned 90°, the printed name and the Might badge read sideways;
-          // this caption reads upright along the turned card's bottom edge.
-          <span className={styles.exhaustedCaption} data-exhausted-caption="" aria-hidden="true">
-            <span className={styles.exhaustedName}>{card.name}</span>
-            {card.might !== null ? (
-              <span className={`${styles.might} ${mightTone(card.might)}`} data-caption-might="">
-                {card.might.effective}
+      ) : null}
+      {card.attachedTo != null && card.might === null ? (
+        <span
+          className={styles.attachedBadge}
+          data-attached="true"
+          title="Attached"
+          aria-hidden="true"
+        >
+          <AttachIcon />
+        </span>
+      ) : null}
+      {card.might !== null ? (
+        <span className={styles.cardBottom} aria-hidden="true">
+          <span className={styles.cardStatus}>
+            {card.buffs > 0 ? <span className={styles.buff}>+{card.buffs}</span> : null}
+            {(card.attachments?.length ?? 0) > 0 ? (
+              <span
+                className={styles.attachedBadge}
+                data-attached-gear={card.attachments?.length}
+                title={`Attached: ${card.attachments!.join(", ")}`}
+              >
+                <AttachIcon />
               </span>
             ) : null}
+            {card.buffs === 0 && (card.attachments?.length ?? 0) === 0 ? <span /> : null}
           </span>
-        ) : null}
-        {feedback ? (
-          <span
-            key={feedback.nonce}
-            className={`${styles.cardFx} ${styles[`fx_${feedback.kind}`]}`}
-            data-feedback-layer={feedback.kind}
-            aria-hidden="true"
-          />
-        ) : null}
-      </div>
+          <span className={`${styles.might} ${mightTone(card.might)}`}>{card.might.effective}</span>
+        </span>
+      ) : null}
+      {card.exhausted && card.type !== "rune" ? (
+        // #642: turned 90°, the printed name and the Might badge read sideways;
+        // this caption reads upright along the turned card's bottom edge.
+        <span className={styles.exhaustedCaption} data-exhausted-caption="" aria-hidden="true">
+          <span className={styles.exhaustedName}>{card.name}</span>
+          {card.might !== null ? (
+            <span className={`${styles.might} ${mightTone(card.might)}`} data-caption-might="">
+              {card.might.effective}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      {feedback ? (
+        <span
+          key={feedback.nonce}
+          className={`${styles.cardFx} ${styles[`fx_${feedback.kind}`]}`}
+          data-feedback-layer={feedback.kind}
+          aria-hidden="true"
+        />
+      ) : null}
+    </div>
+  );
+  if (ownView) {
+    return (
+      <>
+        <button
+          type="button"
+          className={styles.cardViewButton}
+          aria-label={`View ${card.label}`}
+          aria-haspopup="dialog"
+          {...bind}
+        >
+          {cardNode}
+        </button>
+        {portal}
+      </>
+    );
+  }
+  return (
+    <>
+      {cardNode}
       {portal}
     </>
   );
@@ -293,16 +314,18 @@ function BoardCard({ card, children }: { card: CardView; children: ReactNode }) 
   }
   const selected = play.selected === card.id;
   return (
-    <button
-      type="button"
-      aria-label={`Select ${card.label}, playable`}
-      aria-pressed={selected}
-      className={styles.cardButton}
-      data-equip-card={card.id}
-      onClick={() => play.select(card.id)}
-    >
-      {children}
-    </button>
+    <CardControlContext.Provider value={true}>
+      <button
+        type="button"
+        aria-label={`Select ${card.label}, playable`}
+        aria-pressed={selected}
+        className={styles.cardButton}
+        data-equip-card={card.id}
+        onClick={() => play.select(card.id)}
+      >
+        {children}
+      </button>
+    </CardControlContext.Provider>
   );
 }
 
@@ -468,7 +491,12 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
     placement: "center",
     clickToOpen: !ownAction,
   });
-  const onClick = (e: MouseEvent<HTMLSpanElement>) => {
+  const onClick = (e: MouseEvent<HTMLElement>) => {
+    // #893: a keyboard activation of the passive gear tag opens the large preview.
+    if (e.detail === 0 && !ownAction) {
+      bind.onClick(e);
+      return;
+    }
     if (!e.currentTarget.contains(e.target as Node)) {
       bind.onClick(e);
       return;
@@ -504,31 +532,49 @@ function GearTag({ gear, unit }: { gear: CardView; unit: CardView }) {
     if (hit) hit.style.pointerEvents = previous[2]!;
     if (under !== null && under !== root) (under as HTMLElement).click();
   };
-  return (
+  const content = (
     <>
       <span
-        className={styles.attachedHit}
-        data-passive={ownAction ? undefined : "true"}
+        role="img"
+        aria-label={gear.label}
+        title={gear.name}
+        className={styles.attachedTag}
+        data-card-id={gear.id}
+        data-card-type="gear"
+        data-attached-to={unit.id}
+        data-target={targetMark}
+        {...highlight}
+      >
+        <GearIcon />
+        <span className={styles.attachedName}>{gear.name}</span>
+      </span>
+      <span className={styles.attachedHitArea} data-attached-hit="" aria-hidden="true" />
+    </>
+  );
+  if (ownAction) {
+    return (
+      <>
+        <span className={styles.attachedHit} {...bind} onClick={onClick}>
+          {content}
+        </span>
+        {portal}
+      </>
+    );
+  }
+  // #893: a passive gear tag is its own View button, reachable by Tab.
+  return (
+    <>
+      <button
+        type="button"
+        className={`${styles.attachedHit} ${styles.attachedHitButton}`}
+        aria-label={`View ${gear.label}`}
+        aria-haspopup="dialog"
+        data-passive="true"
         {...bind}
         onClick={onClick}
       >
-        <span
-          role="img"
-          aria-label={gear.label}
-          title={gear.name}
-          tabIndex={-1}
-          className={styles.attachedTag}
-          data-card-id={gear.id}
-          data-card-type="gear"
-          data-attached-to={unit.id}
-          data-target={targetMark}
-          {...highlight}
-        >
-          <GearIcon />
-          <span className={styles.attachedName}>{gear.name}</span>
-        </span>
-        <span className={styles.attachedHitArea} data-attached-hit="" aria-hidden="true" />
-      </span>
+        {content}
+      </button>
       {portal}
     </>
   );

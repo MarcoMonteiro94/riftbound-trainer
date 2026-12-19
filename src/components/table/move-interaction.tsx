@@ -10,6 +10,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { Location } from "@/lib/sim/engine";
 import type { CardView } from "@/lib/sim/client";
+import { CardControlContext } from "./card-control";
 import styles from "./play.module.css";
 
 export interface MoveInteraction {
@@ -29,15 +30,17 @@ export function UnitCard({ card, children }: { card: CardView; children: ReactNo
   const move = useContext(MoveContext);
   if (!move || card.hidden || !move.canMove(card.id)) return children;
   return (
-    <button
-      type="button"
-      aria-label={`Move ${card.label}`}
-      aria-pressed={move.selected.includes(card.id)}
-      className={styles.cardButton}
-      onClick={() => move.toggle(card.id)}
-    >
-      {children}
-    </button>
+    <CardControlContext.Provider value={true}>
+      <button
+        type="button"
+        aria-label={`Move ${card.label}`}
+        aria-pressed={move.selected.includes(card.id)}
+        className={styles.cardButton}
+        onClick={() => move.toggle(card.id)}
+      >
+        {children}
+      </button>
+    </CardControlContext.Provider>
   );
 }
 

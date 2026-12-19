@@ -14,6 +14,7 @@ import type { RematchView } from "@/lib/sim/online";
 import { buildTableView, type LogEntry } from "@/lib/sim/client";
 import { useDispatch, useLog, useMatchController, useView } from "@/lib/sim/client/react";
 import { Card, previewOf } from "@/components/table";
+import { CardControlContext } from "@/components/table/card-control";
 import { CardImage, useCardPreview, ViewCardButton } from "@/components/cards";
 import { catalogPreview } from "@/components/cards/catalog-preview";
 import { markFirstMatchCompleted } from "@/app/play/tutorial";
@@ -488,7 +489,9 @@ function Mulligan({ seat, viewer }: { seat: Seat; viewer: Seat }) {
                   disabled={full && !isSelected}
                   onClick={() => toggle(card.id)}
                 >
-                  <Card card={card} size="hand" />
+                  <CardControlContext.Provider value={true}>
+                    <Card card={card} size="hand" />
+                  </CardControlContext.Provider>
                 </button>
                 <ViewCardButton card={previewOf(card)} className={styles.cardView} />
               </li>

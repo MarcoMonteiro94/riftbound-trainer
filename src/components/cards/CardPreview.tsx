@@ -246,10 +246,13 @@ export function useCardPreview(
       const pointerType = e.detail > 0 ? pressedWith.current : null;
       pressedWith.current = null;
       if (card === null) return;
+      // #893: keyboard activation (Enter/Space on the card's own View button) has no
+      // pointer and detail 0; a programmatic click bubbling from a child is not it.
+      const keyboardActivation = pointerType === null && e.target === e.currentTarget;
       if (
         options.clickWhenInert &&
         !options.clickToOpen &&
-        (pointerType === "mouse" || pointerType === "pen") &&
+        (pointerType === "mouse" || pointerType === "pen" || keyboardActivation) &&
         e.currentTarget.parentElement?.closest(CONTROL) == null
       ) {
         openDialog(e.currentTarget);
@@ -579,10 +582,15 @@ function PreviewLayer({
     return () => {
       if (id !== null) clearTimeout(id);
       document.removeEventListener("keydown", onKey);
-      // The dialog was opened from a card/tile button: give focus back to it.
+      // The dialog was opened from a card/tile button: give focus back to it. A
+      // card inside its own button (#893) returns to that control, never to a
+      // bare image role.
       const target = trigger?.isConnected ? trigger : null;
       if (target !== null) {
-        target.focus({ preventScroll: true });
+        const focusable = target.matches(FOCUSABLE)
+          ? target
+          : (target.closest<HTMLElement>(FOCUSABLE) ?? target);
+        focusable.focus({ preventScroll: true });
       }
     };
   }, [modal, touch, onClose, open.trigger]);

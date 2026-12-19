@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { PlayLocation } from "@/lib/sim/engine";
 import type { CardView } from "@/lib/sim/client";
+import { CardControlContext } from "./card-control";
 import styles from "./play.module.css";
 
 export interface PlayInteraction {
@@ -53,31 +54,33 @@ export function HandCard({
       className={`${styles.handCard} ${size === "board" ? styles.boardCard : ""} ${className ?? ""}`}
       data-selected={play.selected === card.id ? "true" : undefined}
     >
-      <button
-        type="button"
-        aria-label={`Select ${card.label}, ${reason === null ? "playable" : "unplayable"}`}
-        aria-pressed={play.selected === card.id}
-        aria-disabled={reason !== null || undefined}
-        aria-describedby={reason ? `unplayable-${card.id}` : undefined}
-        title={reason ?? card.label}
-        className={styles.cardButton}
-        data-playable={reason === null ? "true" : "false"}
-        draggable={reason === null}
-        onClick={() => (reason === null ? play.select(card.id) : play.explain(card.id))}
-        onFocus={(event) => {
-          if (reason !== null && event.target === event.currentTarget) play.explain(card.id);
-        }}
-        onDragStart={(event) => {
-          event.dataTransfer.setData("application/x-riftbound-card", card.id);
-          event.dataTransfer.effectAllowed = "move";
-          play.choose(card.id);
-        }}
-        onDragEnd={play.cancel}
-      >
-        <UnplayableReasonContext.Provider value={reason}>
-          {children}
-        </UnplayableReasonContext.Provider>
-      </button>
+      <CardControlContext.Provider value={true}>
+        <button
+          type="button"
+          aria-label={`Select ${card.label}, ${reason === null ? "playable" : "unplayable"}`}
+          aria-pressed={play.selected === card.id}
+          aria-disabled={reason !== null || undefined}
+          aria-describedby={reason ? `unplayable-${card.id}` : undefined}
+          title={reason ?? card.label}
+          className={styles.cardButton}
+          data-playable={reason === null ? "true" : "false"}
+          draggable={reason === null}
+          onClick={() => (reason === null ? play.select(card.id) : play.explain(card.id))}
+          onFocus={(event) => {
+            if (reason !== null && event.target === event.currentTarget) play.explain(card.id);
+          }}
+          onDragStart={(event) => {
+            event.dataTransfer.setData("application/x-riftbound-card", card.id);
+            event.dataTransfer.effectAllowed = "move";
+            play.choose(card.id);
+          }}
+          onDragEnd={play.cancel}
+        >
+          <UnplayableReasonContext.Provider value={reason}>
+            {children}
+          </UnplayableReasonContext.Provider>
+        </button>
+      </CardControlContext.Provider>
       {reason === null ? (
         <>
           <span className={styles.playBadge} aria-hidden="true" data-testid="play-badge">

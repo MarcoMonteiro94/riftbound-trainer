@@ -156,7 +156,9 @@ export function collectViolations(arg: { rawText: string }): { kind: string; det
     const cl = (coverer?.closest("button")?.getAttribute("aria-label") ?? "").trim();
     if (/^(Exhaust|Recycle) .*Rune/.test(cl)) continue;
     if (/^Preview /.test(label) && coverer?.closest("ul[aria-label*='units' i]")) continue;
-    if (modal && /^(Move |Preview |Select |Exhaust |Recycle )/.test(label)) continue;
+    // #893: board cards without an own action are "View <carta>" buttons; como os
+    // "Select/Preview", ficam cobertos de propósito pelo overlay modal de destino.
+    if (modal && /^(Move |Preview |Select |View |Exhaust |Recycle )/.test(label)) continue;
     add(
       "covered",
       `${nameOf(el)} is covered by ${centerHit ? nameOf(centerHit) : "nothing"} (${hits}/${N * N} points reach it, at ${Math.round(c.left)},${Math.round(c.top)})`,
