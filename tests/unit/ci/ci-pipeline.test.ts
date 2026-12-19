@@ -56,10 +56,21 @@ describe("CI pipeline (#882)", () => {
     expect(test).toContain("fail-fast: false");
   });
 
+  it("shards smoke and real play by viewport", () => {
+    const e2e = jobBlock(workflow, "e2e");
+    expect(e2e).toContain("--project=desktop --project=no-db");
+    expect(e2e).toContain("--project=mobile");
+    expect(e2e).toContain("fail-fast: false");
+    const real = jobBlock(workflow, "e2e-real-play");
+    expect(real).toContain("project: [desktop, mobile]");
+    expect(real).toContain("--project=${{ matrix.project }}");
+    expect(real).toContain("fail-fast: false");
+  });
+
   it("keeps the real-play proof screenshots as an artifact", () => {
     const real = jobBlock(workflow, "e2e-real-play");
     expect(real).toContain("if: always()");
-    expect(real).toContain("name: real-play-report");
+    expect(real).toContain("name: real-play-report-${{ matrix.project }}");
     expect(real).toContain("path: playwright-report/");
     expect(real).toContain('E2E_REAL_PLAY: "1"');
   });

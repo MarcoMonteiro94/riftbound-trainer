@@ -113,10 +113,20 @@ jobs:
       - run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
 
   e2e:
-    name: e2e (Playwright smoke)
+    name: e2e (Playwright smoke, ${{ matrix.name }})
     runs-on: ubuntu-latest
-    # 3 workers no CI deixa 1 vCPU para o Next server e evita flakes de hidratação (#882).
-    timeout-minutes: 25
+    # Shards por projeto, cada um com seu runner de 4 vCPU (#882).
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: desktop + no-db
+            slug: desktop
+            projects: --project=desktop --project=no-db
+          - name: mobile
+            slug: mobile
+            projects: --project=mobile
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
@@ -146,20 +156,24 @@ jobs:
       - run: pnpm db:migrate
       # Playwright serves this production build on port 3100 (playwright.config.ts).
       - run: pnpm build
-      # Runs both Playwright projects: desktop (1440x900) and mobile (390x844, touch).
-      - run: pnpm test:e2e
+      # 3 workers deixa 1 vCPU para o Next server e evita flakes de hidratação (#882).
+      - run: pnpm exec playwright test ${{ matrix.projects }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.slug }}
           path: test-results/
           retention-days: 7
 
   e2e-real-play:
-    name: e2e (real play, 1440 + 390)
+    name: e2e (real play, ${{ matrix.project }})
     runs-on: ubuntu-latest
-    # 4 workers no CI, retries 0 (determinístico) e mídia só em falha (#882).
-    timeout-minutes: 20
+    # Shards por viewport, retries 0 (determinístico) e mídia só em falha (#882).
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile]
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
@@ -177,11 +191,11 @@ jobs:
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
       # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
       # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
-      - run: pnpm test:e2e:real
+      - run: pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: real-play-report
+          name: real-play-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 14
 
