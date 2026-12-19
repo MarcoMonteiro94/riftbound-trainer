@@ -401,6 +401,20 @@ describe("Quick match over the WebSocket server", () => {
     await new Promise((resolve) => setTimeout(resolve, 350));
     expect(alice.ws.readyState).toBe(1);
 
+    // An unpaired queue socket still cannot send player actions.
+    alice.send({
+      type: "intent",
+      v: V,
+      intentId: "waiting-intent",
+      expectedSeq: 0,
+      intent: { type: "concede", seat: "p1" },
+    });
+    const waitingError = await alice.waitForMessage(
+      (message): message is Extract<ServerMessage, { type: "error" }> =>
+        message.type === "error" && message.message === "Expected a hello message first",
+    );
+    expect(waitingError.code).toBe("unauthorized");
+
     const bob = new TestWsClient(server.wsUrl);
     await bob.waitOpen();
     bob.send(queueMessage("join", { name: "Bob", deck: starterDeck("garen") }));
@@ -437,6 +451,56 @@ describe("Quick match over the WebSocket server", () => {
     const wireB = JSON.stringify(bob.messages);
     for (const name of GAREN_ONLY) expect(wireA).not.toContain(name);
     for (const name of ANNIE_ONLY) expect(wireB).not.toContain(name);
+
+    // Both matched queue sockets can play setup intents without a hello/resume.
+    const alicePick = aliceStart.snapshot.legal.find(
+      (intent) => intent.type === "chooseBattlefield",
+    );
+    expect(alicePick).toBeDefined();
+    alice.send({
+      type: "intent",
+      v: V,
+      intentId: "queue-setup-p1",
+      expectedSeq: 0,
+      intent: alicePick!,
+    });
+    const bobAfterP1 = await bob.waitForMessage(
+      (message): message is Extract<ServerMessage, { type: "state" }> =>
+        message.type === "state" && message.seq === 1,
+    );
+    const bobPick = bobAfterP1.legal.find((intent) => intent.type === "chooseBattlefield");
+    expect(bobPick).toBeDefined();
+    bob.send({
+      type: "intent",
+      v: V,
+      intentId: "queue-setup-p2",
+      expectedSeq: 1,
+      intent: bobPick!,
+    });
+    await Promise.all([
+      alice.waitForMessage(
+        (message): message is Extract<ServerMessage, { type: "state" }> =>
+          message.type === "state" && message.seq === 2,
+      ),
+      bob.waitForMessage(
+        (message): message is Extract<ServerMessage, { type: "state" }> =>
+          message.type === "state" && message.seq === 2,
+      ),
+    ]);
+    const afterMatch = (client: TestWsClient, start: ServerMessage) => {
+      const index = client.messages.indexOf(start);
+      return index === -1 ? client.messages : client.messages.slice(index);
+    };
+    expect(
+      afterMatch(alice, aliceStart).some(
+        (message) => message.type === "error" && message.code === "unauthorized",
+      ),
+    ).toBe(false);
+    expect(
+      afterMatch(bob, bobStart).some(
+        (message) => message.type === "error" && message.code === "unauthorized",
+      ),
+    ).toBe(false);
 
     alice.close();
     bob.close();
