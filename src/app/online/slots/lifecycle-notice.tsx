@@ -7,6 +7,8 @@
  * terminada.
  */
 
+import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { useMatchController, useView } from "@/lib/sim/client/react";
 import {
   deriveLifecycleResult,
@@ -38,16 +40,35 @@ export function LifecycleResultNotice() {
   const controller = useMatchController();
   const viewer = controller.viewer;
   const view = useView(viewer);
+  const roomCode = useSyncExternalStore(
+    () => () => undefined,
+    () => {
+      const match = /^\/online\/room\/([A-Za-z2-9]{4,16})\/?$/.exec(window.location.pathname);
+      return match === null ? null : match[1]!.toUpperCase();
+    },
+    () => null,
+  );
   const result = deriveLifecycleResult(view, viewer);
   if (result === null) return null;
   return (
-    <p
-      className={styles.muted}
-      role="status"
-      data-testid="online-lifecycle-result"
-      data-outcome={result.outcome}
-    >
-      The result is final for both players. Rematch or leave the room when you&apos;re ready.
-    </p>
+    <>
+      <p
+        className={styles.muted}
+        role="status"
+        data-testid="online-lifecycle-result"
+        data-outcome={result.outcome}
+      >
+        The result is final for both players. Rematch or leave the room when you&apos;re ready.
+      </p>
+      {roomCode !== null ? (
+        <Link
+          href={`/online/watch/${roomCode}`}
+          className={styles.secondary}
+          data-testid="watch-link-result"
+        >
+          Watch room
+        </Link>
+      ) : null}
+    </>
   );
 }

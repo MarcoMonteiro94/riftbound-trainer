@@ -86,6 +86,8 @@ export interface LogContext {
   readonly seen?: SeenCards;
   /** How the other seat is named: "Bot" against the bot (#749); "Opponent" by default. */
   readonly opponentName?: "Opponent" | "Bot";
+  /** Neutral spectator log: "Player 1"/"Player 2" instead of "You"/"Opponent". */
+  readonly spectator?: boolean;
 }
 
 /** Card id → the `defId` a seat saw for it (never a hidden card). */
@@ -170,7 +172,7 @@ const DOMAIN_NAMES: Readonly<Record<Domain, string>> = {
 };
 
 /** How long an effect lasts, in the words of the cards ("this turn"); "" when it is for good. */
-function durationPhrase(duration: string, seat: Seat, viewer?: Seat): string {
+function durationPhrase(duration: string, seat: Seat, viewer?: Seat, spectator = false): string {
   switch (duration) {
     case "thisTurn":
       return "this turn";
@@ -179,9 +181,9 @@ function durationPhrase(duration: string, seat: Seat, viewer?: Seat): string {
     case "untilEndOfNextTurn":
       return "until the end of next turn";
     case "untilYourNextTurn":
-      return `until ${viewer === undefined || seat === viewer ? "your" : "their"} next turn`;
+      return `until ${spectator ? "their" : viewer === undefined || seat === viewer ? "your" : "their"} next turn`;
     case "untilYourNextEndingPhase":
-      return `until ${viewer === undefined || seat === viewer ? "your" : "their"} next Ending Phase`;
+      return `until ${spectator ? "their" : viewer === undefined || seat === viewer ? "your" : "their"} next Ending Phase`;
     default:
       return "";
   }
@@ -195,8 +197,30 @@ function list(items: readonly string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
+interface SeatWords {
+  who(seat: Seat): string;
+  whom(seat: Seat): string;
+  whose(seat: Seat): string;
+  has(seat: Seat): string;
+  own(seat: Seat): string;
+}
+
 /** How the log names the seats: from the viewer's side, never "p1"/"p2". */
-function seatWords(viewer: Seat, other: "Opponent" | "Bot" = "Opponent") {
+function seatWords(
+  viewer: Seat,
+  other: "Opponent" | "Bot" = "Opponent",
+  spectator = false,
+): SeatWords {
+  if (spectator) {
+    const name = (seat: Seat) => (seat === "p1" ? "Player 1" : "Player 2");
+    return {
+      who: (seat) => name(seat),
+      whom: (seat) => name(seat),
+      whose: (seat) => `${name(seat)}'s`,
+      has: (seat) => `${name(seat)} has`,
+      own: () => "their",
+    };
+  }
   const you = (seat: Seat) => seat === viewer;
   return {
     /** Subject: "You" or "Opponent". */
@@ -219,14 +243,22 @@ function seatWords(viewer: Seat, other: "Opponent" | "Bot" = "Opponent") {
  */
 function knownNames(
   events: readonly GameEvent[],
-  { view, defs, viewer, seen }: LogContext,
+  { view, defs, viewer, seen, spectator }: LogContext,
 ): Map<CardInstanceId, string> {
   const names = new Map<CardInstanceId, string>();
   const nameOfDef = (defId: string): string | undefined =>
     defId === HIDDEN_DEF_ID ? undefined : defs[defId]?.name;
-  for (const cid of visibleCards(view, viewer)) {
-    const name = nameOfDef(view.cards[cid]!.defId);
-    if (name !== undefined) names.set(cid, name);
+  if (spectator === true) {
+    // The spectator view only carries public cards plus hidden handles.
+    for (const [cid, card] of Object.entries(view.cards)) {
+      const name = nameOfDef(card.defId);
+      if (name !== undefined) names.set(cid as CardInstanceId, name);
+    }
+  } else {
+    for (const cid of visibleCards(view, viewer)) {
+      const name = nameOfDef(view.cards[cid]!.defId);
+      if (name !== undefined) names.set(cid, name);
+    }
   }
   // What the viewer saw when the events happened names ids the view retired.
   for (const [cid, defId] of Object.entries(seen ?? {})) {
@@ -287,7 +319,9 @@ function unknownKind(event: never): never {
  */
 export function formatEvents(events: readonly GameEvent[], context: LogContext): LogEntry[] {
   const { viewer } = context;
-  const { who, whom, whose, has, own } = seatWords(viewer, context.opponentName);
+  const spectator = context.spectator === true;
+  const ownSeat = (seat: Seat) => !spectator && seat === viewer;
+  const { who, whom, whose, has, own } = seatWords(viewer, context.opponentName, spectator);
   const names = knownNames(events, context);
   const boardRefs = new Map<CardInstanceId, CardInstanceId>();
   for (const event of events) {
@@ -405,8 +439,9 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       case "cardsDrawn": {
         seat = event.seat;
         // 108.7.c: only the drawer sees what it drew, whatever view is given.
-        const drawnNames =
-          event.seat === viewer ? event.cards.map((cardId) => names.get(cardId)) : [];
+        const drawnNames = ownSeat(event.seat)
+          ? event.cards.map((cardId) => names.get(cardId))
+          : [];
         if (drawnNames.length > 0 && drawnNames.every((name) => name !== undefined)) {
           text = `${who(event.seat)} drew ${list(event.cards.map((cardId) => card(cardId, "")))}`;
         } else {
@@ -476,7 +511,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
       case "mightGiven": {
         seat = event.seat;
         const sign = event.amount > 0 ? "+" : "";
-        const span = durationPhrase(event.duration, event.seat, viewer);
+        const span = durationPhrase(event.duration, event.seat, viewer, spectator);
         text =
           `${card(event.source, "a card")} gave ${sign}${event.amount} Might to ` +
           `${card(event.unit, "a unit")}${span === "" ? "" : ` ${span}`}`;
@@ -700,7 +735,7 @@ export function formatEvents(events: readonly GameEvent[], context: LogContext):
         break;
       case "drew": {
         seat = event.seat;
-        const drawn = event.seat === viewer ? event.cards.map((cid) => card(cid, "a card")) : [];
+        const drawn = ownSeat(event.seat) ? event.cards.map((cid) => card(cid, "a card")) : [];
         text =
           drawn.length > 0
             ? `${who(event.seat)} drew ${list(drawn)}`
