@@ -5,38 +5,15 @@ import {
   handLabels,
   playFromHand,
   startMatch,
-  type DeckFile,
 } from "../../../scripts/play/driver";
+import { GUST_BOT_DECK } from "./decks";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
 const SEED = 1;
 
-// Bot deck: Gust (3) plus 12 distinct cards costing 7+ (never payable on its second turn with
-// 5 runes), so Gust is the bot's only play once the player's unit reaches a battlefield. The
-// legend (Draven, fury/chaos) and champion (cost 6) keep the list legal and unplayable early.
-const BOT_DECK: DeckFile = {
-  legend: "Draven - Glorious Executioner",
-  champion: "Draven - Audacious",
-  mainDeck: [
-    { name: "Gust", count: 3 },
-    { name: "Angler Wyrm", count: 3 },
-    { name: "Baron Nashor", count: 3 },
-    { name: "Beast Below", count: 3 },
-    { name: "Downwell", count: 3 },
-    { name: "Drakehound Packmaster", count: 3 },
-    { name: "Dunebreaker", count: 3 },
-    { name: "Eclipse Dragon", count: 3 },
-    { name: "Inviolus Vox", count: 3 },
-    { name: "Maduli the Gatekeeper", count: 3 },
-    { name: "Magma Wurm", count: 3 },
-    { name: "Mindsplitter", count: 3 },
-    { name: "Ocean Drake", count: 3 },
-  ],
-  runes: [{ name: "Fury Rune", count: 12 }],
-  battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
-};
+const BOT_DECK = GUST_BOT_DECK;
 
 const logText = async (page: Page): Promise<string> =>
   (await page
