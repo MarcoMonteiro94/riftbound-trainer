@@ -55,9 +55,21 @@ const hasChampionTag = (card: CatalogSummary, legend: CatalogSummary) => {
 export const findLegend = (list: DeckList, catalog: readonly CatalogSummary[]) =>
   catalog.find((card) => card.type === "legend" && card.name === list.legend);
 
-/** Every Legend of the catalog, by name. */
+/** Legends of the catalog that have at least one Chosen Champion, by name (#887). */
 export const legendOptions = (catalog: readonly CatalogSummary[]): CatalogSummary[] =>
-  catalog.filter((card) => card.type === "legend").sort(byName);
+  catalog
+    .filter(
+      (card) =>
+        card.type === "legend" &&
+        catalog.some(
+          (unit) =>
+            unit.type === "unit" &&
+            unit.supertype === "champion" &&
+            hasChampionTag(unit, card) &&
+            fitsIdentity(unit, card),
+        ),
+    )
+    .sort(byName);
 
 /** Champion units that can be the Chosen Champion of the legend (103.3.a.2). */
 export function championOptions(
