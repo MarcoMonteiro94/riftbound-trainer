@@ -352,6 +352,102 @@ describe("Combat Damage Step: Might sums (467.2.a–b, 143.2.c)", () => {
   });
 });
 
+describe("Combat Damage Step: Stunned dealers (424.1.b, 424.1.c)", () => {
+  const noResolution = () => engineRules({ combat: { resolution: () => {} } });
+
+  it("a stunned defender contributes 0 to its side's total and deals no combat damage", () => {
+    let defender: CardInstanceId | null = null;
+    const { state, attackers, defenders } = combat([3], [2], (draft, c) => {
+      const id = c.defenders[0]!;
+      defender = id;
+      draft.cards[id]!.stunned = true;
+    });
+    const { state: next, events } = closeShowdown(state, noResolution());
+
+    expect(damageOf(next, defenders)).toEqual([3]);
+    expect(damageOf(next, attackers)).toEqual([0]);
+    const assigned = ofKind(events, "combatDamageAssigned");
+    expect(assigned.map((event) => event.seat)).toEqual(["p1", "p2"]);
+    expect(assigned[0]!.assignments).toEqual([{ unit: defender, amount: 3, excess: 1 }]);
+    expect(assigned[1]!.assignments).toEqual([{ unit: attackers[0], amount: 0, excess: 0 }]);
+    expect(ofKind(events, "damageDealt").map((event) => event.target)).toEqual([defender]);
+  });
+
+  it("a stunned attacker contributes 0 to its side's total and deals no combat damage", () => {
+    let attacker: CardInstanceId | null = null;
+    const { state, attackers, defenders } = combat([5], [2], (draft, c) => {
+      const id = c.attackers[0]!;
+      attacker = id;
+      draft.cards[id]!.stunned = true;
+    });
+    const { state: next, events } = closeShowdown(state, noResolution());
+
+    expect(damageOf(next, defenders)).toEqual([0]);
+    expect(damageOf(next, attackers)).toEqual([2]);
+    const assigned = ofKind(events, "combatDamageAssigned");
+    expect(assigned[0]!.assignments).toEqual([{ unit: defenders[0], amount: 0, excess: 0 }]);
+    expect(assigned[1]!.assignments).toEqual([{ unit: attacker, amount: 2, excess: 0 }]);
+    expect(ofKind(events, "damageDealt").map((event) => event.target)).toEqual([attacker]);
+  });
+
+  it("a stunned defender's Might is left out of the assignment total and the damage sources", () => {
+    const { state, attackers, defenders } = combat([2, 2], [3, 5], (draft, c) => {
+      draft.cards[c.defenders[0]!]!.stunned = true;
+    });
+    const rules = noResolution();
+    const asked = closeShowdown(state, rules).state;
+    expect(asked.pendingDecision).toMatchObject({ seat: "p1", kind: "assignCombatDamage" });
+    const p1Option = asked.pendingDecision!.options[0] as { total: number };
+    expect(p1Option.total).toBe(4);
+
+    const afterP1 = act(asked, decide(asked, "p1", { [defenders[1]!]: 4 }), rules);
+    const p2Decision = afterP1.state.pendingDecision!;
+    expect(p2Decision).toMatchObject({ seat: "p2", kind: "assignCombatDamage" });
+    expect((p2Decision.options[0] as { total: number }).total).toBe(5);
+
+    const done = act(
+      afterP1.state,
+      decide(afterP1.state, "p2", { [attackers[0]!]: 2, [attackers[1]!]: 3 }),
+      rules,
+    );
+    expect(damageOf(done.state, attackers)).toEqual([2, 3]);
+    expect(damageOf(done.state, defenders)).toEqual([0, 4]);
+    for (const attacker of attackers) {
+      const dealt = ofKind(done.events, "damageDealt").find((event) => event.target === attacker);
+      expect(dealt?.sources).toEqual([defenders[1]]);
+    }
+  });
+
+  it("a stunned defender survives below its full Might and deals 0 back", () => {
+    const { state, attackers, defenders } = combat([2], [5], (draft, c) => {
+      draft.cards[c.defenders[0]!]!.stunned = true;
+    });
+    const rules = noResolution();
+    const { state: next, events } = closeShowdown(state, rules);
+    expect(ofKind(events, "unitKilled")).toEqual([]);
+    expect(damageOf(next, defenders)).toEqual([2]);
+    expect(damageOf(next, attackers)).toEqual([0]);
+  });
+
+  it("a stunned defender dies with damage equal to its full Might (424.1.c)", () => {
+    const { state, attackers, defenders } = combat([3], [2], (draft, c) => {
+      draft.cards[c.defenders[0]!]!.stunned = true;
+    });
+    const { state: next, events } = closeShowdown(state);
+    const killed = ofKind(events, "unitKilled");
+    expect(killed.map((event) => event.unit)).toEqual([defenders[0]]);
+    expect(next.battlefields[0]!.units).toEqual(attackers);
+    expect(next.players.p2.trash).toContain(killed[0]!.trashId);
+  });
+
+  it("a normal defender is unchanged", () => {
+    const { state, attackers, defenders } = combat([3], [2]);
+    const { state: next } = closeShowdown(state, noResolution());
+    expect(damageOf(next, defenders)).toEqual([3]);
+    expect(damageOf(next, attackers)).toEqual([2]);
+  });
+});
+
 describe("Combat Damage Step: 467.1 and 467.3", () => {
   /** Run `closeCombatShowdown` on a forged state, as the passFocus reducer would. */
   function closeForged(

@@ -9,6 +9,7 @@ import {
   GUST_BOT_DECK,
   loadMetaTemplate,
   META_DECKS_DIR,
+  STUNNED_COMBAT_DECK,
   VIKTOR_DECK,
 } from "../../e2e/real-play/decks";
 import { META_TOP_CASES } from "../../e2e/real-play/meta-cases";
@@ -50,6 +51,7 @@ function realPlayDecks(): DeckFile[] {
     VIKTOR_DECK,
     BEWITCHING_SPIRIT_DECK,
     GUST_BOT_DECK,
+    STUNNED_COMBAT_DECK,
   ];
 }
 

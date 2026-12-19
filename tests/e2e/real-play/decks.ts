@@ -86,6 +86,44 @@ export const GUST_BOT_DECK: DeckFile = {
   battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
 };
 
+// #923: Irelia (calm/chaos) with Tideturner (2 Might) and Back Off (3): seed 1 brings both in
+// the opening hand; on turn 3 the bot's First Mate (3 Might) holds Sunken Temple.
+export const STUNNED_COMBAT_DECK: DeckFile = {
+  legend: "Irelia - Blade Dancer",
+  champion: "Irelia - Fervent",
+  mainDeck: [
+    { name: "Tideturner", count: 3 },
+    { name: "Scuttle Crab", count: 2 },
+    { name: "Reckless Innovator", count: 2 },
+    { name: "Vex - Apathetic", count: 1 },
+    { name: "Charm", count: 1 },
+    { name: "Defy", count: 2 },
+    { name: "En Garde", count: 1 },
+    { name: "Gust", count: 1 },
+    { name: "Hunker Down", count: 2 },
+    { name: "Defiant Dance", count: 3 },
+    { name: "Twilight Shroud", count: 1 },
+    { name: "Meditation", count: 1 },
+    { name: "Discipline", count: 3 },
+    { name: "Rebuke", count: 1 },
+    { name: "Ride The Wind", count: 1 },
+    { name: "Battle Preparations", count: 1 },
+    { name: "Not So Fast", count: 1 },
+    { name: "Switcheroo", count: 1 },
+    { name: "Find Your Center", count: 2 },
+    { name: "Star-Crossed", count: 1 },
+    { name: "Guardian Angel", count: 2 },
+    { name: "The Good Stuff", count: 1 },
+    { name: "Boots of Swiftness", count: 2 },
+    { name: "Back Off", count: 3 },
+  ],
+  runes: [
+    { name: "Calm Rune", count: 5 },
+    { name: "Chaos Rune", count: 7 },
+  ],
+  battlefields: ["Targon's Peak", "Sunken Temple", "Abandoned Hall"],
+};
+
 export const META_DECKS_DIR = path.join(process.cwd(), "tests", "e2e", "real-play", "meta-decks");
 
 export const loadMetaTemplate = (name: string): DeckFile =>

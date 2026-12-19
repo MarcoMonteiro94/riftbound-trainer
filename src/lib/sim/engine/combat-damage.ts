@@ -155,6 +155,26 @@ function assignmentPriority(
 }
 
 /**
+ * 424.1.b: a Stunned unit does not contribute its Might to damage in the
+ * Combat Damage Step, so it is not a dealer: its Might is left out of the
+ * total (467.2.a–b) and it is not a source of the Combat damage (418.6.c.1).
+ * It still needs its full Might to die (424.1.c); the lethal still owed to a
+ * stunned unit counts its whole Might.
+ */
+function combatDealers(
+  state: GameState,
+  ctx: CombatContext,
+  ids: readonly CardInstanceId[],
+): CardInstanceId[] {
+  const providers = ctx.rules.effectProviders;
+  return ids.filter(
+    (id) =>
+      !hasRestriction(state, ctx.defs, id, "dealCombatDamage", providers) &&
+      state.cards[id]?.stunned !== true,
+  );
+}
+
+/**
  * 467.2.c: `role`'s player assigns the summed Might of their units among the
  * other side's units, each with the damage it still needs for lethal (its
  * Might minus the damage marked on it, at least 1, 142.4.b). With a single
@@ -173,9 +193,7 @@ function askAssignment(
   const providers = ctx.rules.effectProviders;
   const units = sides(state, battlefield);
   const might = (id: CardInstanceId) => getMight(state, ctx.defs, id, providers);
-  const dealers = units[role].filter(
-    (id) => !hasRestriction(state, ctx.defs, id, "dealCombatDamage", providers),
-  );
+  const dealers = combatDealers(state, ctx, units[role]);
   const option: CombatDamageOption = {
     total: sumCombatMight(dealers.map(might)),
     targets: units[opposite(role)].map((id) => {
@@ -255,11 +273,8 @@ function dealCombatDamage(
 ): void {
   const combat = ongoingCombat(draft, battlefield);
   const units = sides(draft as GameState, battlefield);
-  const providers = ctx.rules.effectProviders;
   const dealersOf = (role: CombatDesignation) =>
-    units[role].filter(
-      (id) => !hasRestriction(draft as GameState, ctx.defs, id, "dealCombatDamage", providers),
-    );
+    combatDealers(draft as GameState, ctx, units[role]);
   const hitsOf = (
     assignment: Assignment,
     role: CombatDesignation,
