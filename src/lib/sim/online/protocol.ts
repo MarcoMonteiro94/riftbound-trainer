@@ -2,8 +2,9 @@
  * Fase 7 Online — protocolo v1 (seção 5.2 de docs/online-architecture.md).
  *
  * Todo cliente→servidor é validado por Zod; todo servidor→cliente é tipado e
- * construído no servidor. Envelopes têm limite de tamanho (64 KB) e versão
- * fixa (`v: 1`). Este módulo é puro: sem rede, relógio ou storage.
+ * construído no servidor. Envelopes têm limite de tamanho separado por direção
+ * (64 KiB cliente→servidor, 1 MiB servidor→cliente para snapshots longos) e
+ * versão fixa (`v: 1`). Este módulo é puro: sem rede, relógio ou storage.
  */
 
 import { z } from "zod";
@@ -23,7 +24,10 @@ import {
 import { DECK_ISSUE_CODES, type DeckIssue, type DeckList } from "@/lib/sim/cards/deck-list";
 
 export const PROTOCOL_VERSION = 1 as const;
+/** Client→server frame limit (hello, intents, deck choices). */
 export const MAX_MESSAGE_BYTES = 64 * 1024;
+/** Server→client frame limit: welcome/resume/matchStart/state carry big snapshots. */
+export const MAX_SERVER_MESSAGE_BYTES = 1024 * 1024;
 export const MAX_NAME_LENGTH = 24;
 
 export const TRANSPORT_ERROR_CODES = [
@@ -246,7 +250,7 @@ function isCardDefinition(value: unknown): value is CardDefinition {
   return isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
 }
 
-/** Bytes of the JSON representation of `value` (UTF-8), for the 64 KB frame limit. */
+/** Bytes of the UTF-8 JSON representation of `value`, for the envelope size limits. */
 export function messageByteLength(value: unknown): number {
   let text: string;
   if (typeof value === "string") {
@@ -457,9 +461,9 @@ export const clientPingMessageSchema = z.strictObject({
   nonce: nonceSchema,
 });
 
-function withMessageLimit<T extends z.ZodType>(schema: T): T {
-  return schema.refine((value) => messageByteLength(value) <= MAX_MESSAGE_BYTES, {
-    message: `Message exceeds ${MAX_MESSAGE_BYTES} bytes`,
+function withMessageLimit<T extends z.ZodType>(schema: T, limit: number): T {
+  return schema.refine((value) => messageByteLength(value) <= limit, {
+    message: `Message exceeds ${limit} bytes`,
   }) as unknown as T;
 }
 
@@ -474,6 +478,7 @@ export const clientMessageSchema = withMessageLimit(
     clientQueueMessageSchema,
     clientPingMessageSchema,
   ]),
+  MAX_MESSAGE_BYTES,
 );
 
 export const welcomeMessageSchema = z.strictObject({
@@ -577,31 +582,29 @@ export const serverMessageSchema = withMessageLimit(
     pongMessageSchema,
     errorMessageSchema,
   ]),
+  MAX_SERVER_MESSAGE_BYTES,
 );
 
-function parseEnvelope<T>(raw: unknown, schema: z.ZodType<T>): MessageParseResult<T> {
+function parseEnvelope<T>(
+  raw: unknown,
+  schema: z.ZodType<T>,
+  limit: number,
+): MessageParseResult<T> {
+  const tooLarge = (): MessageParseResult<T> => ({
+    ok: false,
+    code: "message_too_large",
+    message: `Message exceeds ${limit} bytes`,
+  });
   let value: unknown = raw;
   if (typeof raw === "string") {
-    if (messageByteLength(raw) > MAX_MESSAGE_BYTES) {
-      return {
-        ok: false,
-        code: "message_too_large",
-        message: `Message exceeds ${MAX_MESSAGE_BYTES} bytes`,
-      };
-    }
+    if (messageByteLength(raw) > limit) return tooLarge();
     try {
       value = JSON.parse(raw);
     } catch {
       return { ok: false, code: "invalid_message", message: "Invalid message: not valid JSON" };
     }
   }
-  if (messageByteLength(value) > MAX_MESSAGE_BYTES) {
-    return {
-      ok: false,
-      code: "message_too_large",
-      message: `Message exceeds ${MAX_MESSAGE_BYTES} bytes`,
-    };
-  }
+  if (messageByteLength(value) > limit) return tooLarge();
   if (isRecord(value) && "v" in value && value.v !== PROTOCOL_VERSION) {
     return {
       ok: false,
@@ -621,10 +624,18 @@ function parseEnvelope<T>(raw: unknown, schema: z.ZodType<T>): MessageParseResul
 
 /** Parse one client message (object or JSON text), enforcing version and size limits. */
 export function parseClientMessage(raw: unknown): MessageParseResult<ClientMessage> {
-  return parseEnvelope(raw, clientMessageSchema as unknown as z.ZodType<ClientMessage>);
+  return parseEnvelope(
+    raw,
+    clientMessageSchema as unknown as z.ZodType<ClientMessage>,
+    MAX_MESSAGE_BYTES,
+  );
 }
 
 /** Parse one server message (object or JSON text), enforcing version and size limits. */
 export function parseServerMessage(raw: unknown): MessageParseResult<ServerMessage> {
-  return parseEnvelope(raw, serverMessageSchema as unknown as z.ZodType<ServerMessage>);
+  return parseEnvelope(
+    raw,
+    serverMessageSchema as unknown as z.ZodType<ServerMessage>,
+    MAX_SERVER_MESSAGE_BYTES,
+  );
 }

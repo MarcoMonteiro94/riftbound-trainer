@@ -29,6 +29,9 @@ import { MemoryOnlineStore, type OnlineStore } from "@/lib/sim/online";
 import { RoomManager, type RoomConnection } from "./rooms";
 import { ensureQueueService, type QueueService } from "./queue-service";
 
+/** Headroom above `MAX_SERVER_MESSAGE_BYTES` so a long-match snapshot never trips backpressure. */
+export const DEFAULT_MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
+
 export interface RateLimitOptions {
   /** Max messages accepted per connection inside `windowMs` (default 60). */
   readonly maxMessages?: number;
@@ -145,7 +148,7 @@ export async function startOnlineServer(
   const maxPayload = options.maxPayload ?? MAX_MESSAGE_BYTES;
   const handshakeTimeoutMs = options.handshakeTimeoutMs ?? 10_000;
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
-  const maxBufferedBytes = options.maxBufferedBytes ?? 1_000_000;
+  const maxBufferedBytes = options.maxBufferedBytes ?? DEFAULT_MAX_BUFFERED_BYTES;
   const rateMax = options.rateLimit?.maxMessages ?? 60;
   const rateWindow = options.rateLimit?.windowMs ?? 1000;
   const host = options.host ?? "127.0.0.1";
