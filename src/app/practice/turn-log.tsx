@@ -28,7 +28,11 @@ import styles from "./turn-log.module.css";
 export type { LoggedAction } from "./turn-log-model";
 
 /** Agrupa as linhas formatadas pelo intent que gerou os eventos (uma linha por evento). */
-export function useLoggedActions(viewer: Seat, bot: Seat | null = null): readonly LoggedAction[] {
+export function useLoggedActions(
+  viewer: Seat,
+  bot: Seat | null = null,
+  spectator = false,
+): readonly LoggedAction[] {
   const { defs } = useMatchController();
   const log = useLog();
   const view = useView(viewer);
@@ -41,6 +45,7 @@ export function useLoggedActions(viewer: Seat, bot: Seat | null = null): readonl
         viewer,
         seen: mergeSeen(log, viewer),
         opponentName: bot === null ? "Opponent" : "Bot",
+        ...(spectator ? { spectator: true } : {}),
       },
     );
     const actions: LoggedAction[] = [];
@@ -51,7 +56,7 @@ export function useLoggedActions(viewer: Seat, bot: Seat | null = null): readonl
       actions.push({ seat: entry.intent.seat, lines: slice, index });
     });
     return actions;
-  }, [bot, defs, log, view, viewer]);
+  }, [bot, defs, log, spectator, view, viewer]);
 }
 
 /** The last action by `bot` that shows something of the bot's own, or null. */
@@ -99,15 +104,18 @@ const STICK_SLACK = 24;
 export function TurnLog({
   viewer,
   bot,
+  spectator = false,
   onHighlight,
 }: {
   readonly viewer: Seat;
   /** The seat the bot plays, or null in hot-seat. */
   readonly bot: Seat | null;
+  /** Neutral spectator log ("Player 1"/"Player 2", no "You"). */
+  readonly spectator?: boolean;
   /** The card to highlight on the table, or null. */
   readonly onHighlight?: (card: LogCardRef | null) => void;
 }) {
-  const actions = useLoggedActions(viewer, bot);
+  const actions = useLoggedActions(viewer, bot, spectator);
   const lastBot = lastBotAction(actions, bot);
   const [keyEvents, setKeyEvents] = useState(true);
   const sections = useMemo(

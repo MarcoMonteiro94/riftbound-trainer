@@ -1,0 +1,313 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CardInstanceId, IntentInput, Seat } from "@/lib/sim/engine";
+import { SCENARIOS } from "@/lib/sim/client/scenarios";
+import {
+  MatchSession,
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type MatchSnapshot,
+  type RoomView,
+  type ServerMessage,
+} from "@/lib/sim/online";
+import type { ConnectionStatus, OnlineConnection } from "@/lib/sim/online/connection";
+import { createSpectatorMatchController } from "@/lib/sim/client/online/spectator-controller";
+import { OnlineWatchView } from "@/app/online/online-watch";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const V = PROTOCOL_VERSION;
+
+class FakeConnection implements OnlineConnection {
+  status: ConnectionStatus = "connected";
+  readonly sent: ClientMessage[] = [];
+  send(message: ClientMessage): boolean {
+    if (this.status !== "connected") return false;
+    this.sent.push(message);
+    return true;
+  }
+  close(): void {
+    this.status = "closed";
+  }
+  dispose(): void {
+    this.status = "closed";
+  }
+}
+
+function scenarioSession(id: keyof typeof SCENARIOS): MatchSession {
+  const scenario = SCENARIOS[id];
+  return MatchSession.fromConfig(scenario.config, scenario.defs, undefined, {
+    initialIntents: scenario.intents,
+  });
+}
+
+function spectatorSnapshot(session: MatchSession): MatchSnapshot {
+  return session.snapshotForSpectator();
+}
+
+function stateMessageFor(
+  session: MatchSession,
+  snapshot: MatchSnapshot,
+  intent: IntentInput,
+  intentId: string,
+): { readonly message: Extract<ServerMessage, { type: "state" }>; readonly next: MatchSnapshot } {
+  const applied = session.apply("p1", {
+    intentId,
+    expectedSeq: snapshot.seq,
+    intent,
+  });
+  expect(applied.ok).toBe(true);
+  const next = session.snapshotForSpectator();
+  return {
+    next,
+    message: {
+      type: "state",
+      v: V,
+      matchId: next.matchId,
+      seq: next.seq,
+      view: next.view,
+      legal: [],
+      defsAdded: {},
+      entry: session.entryForSpectator(snapshot.log.length),
+      clocks: next.clocks,
+      presence: next.presence,
+      rematch: next.rematch,
+    },
+  };
+}
+
+describe("spectator match controller", () => {
+  it("is read-only: empty legal, no seat view, dispatch/undo/redo rejected without sending", () => {
+    const session = scenarioSession("incinerate");
+    const initial = spectatorSnapshot(session);
+    const connection = new FakeConnection();
+    const controller = createSpectatorMatchController({ connection, initial });
+
+    expect(controller.spectator).toBe(true);
+    expect(controller.legalIntents("p1")).toEqual([]);
+    expect(controller.legalIntents("p2")).toEqual([]);
+    // The spectator view is the same for both seats (no seat projection).
+    const view = controller.getView("p1");
+    expect(controller.getView("p2")).toBe(view);
+    expect(controller.getSpectatorView()).toBe(view);
+    expect(controller.getState()).toBe(initial.view);
+    // Both hands are hidden handles, never real card ids.
+    for (const seat of ["p1", "p2"] as const) {
+      const hand = view.players[seat].hand;
+      expect(hand.length).toBeGreaterThan(0);
+      for (const id of hand) expect(view.cards[id as CardInstanceId]?.defId).toBe("__hidden__");
+    }
+
+    const version = controller.getVersion();
+    const before = controller.getSpectatorView();
+    const dispatch = controller.dispatch({ type: "concede", seat: "p1" });
+    expect(dispatch.ok).toBe(false);
+    expect(controller.check({ type: "concede", seat: "p1" }).ok).toBe(false);
+    expect(connection.sent).toEqual([]);
+    expect(controller.getVersion()).toBe(version);
+    expect(controller.getSpectatorView()).toBe(before);
+
+    expect(controller.undo()).toBe(false);
+    expect(controller.redo()).toBe(false);
+    expect(controller.canUndo()).toBe(false);
+    expect(controller.canRedo()).toBe(false);
+    expect(controller.goToStep(0)).toBe(false);
+    expect(controller.getHistory()).toEqual({ steps: [], position: 0, total: 0 });
+    expect(controller.exportHistory()).toEqual({ intents: [], applied: 0 });
+    expect(controller.getLastRejection()).toBeNull();
+    expect(controller.getLastLocalIntent()).toBeNull();
+    controller.requestRematch();
+    expect(connection.sent).toEqual([]);
+  });
+
+  it("applies server state/presence/rematch/matchStart updates only for the current match", () => {
+    const session = scenarioSession("incinerate");
+    const initial = spectatorSnapshot(session);
+    const connection = new FakeConnection();
+    const onSnapshot = vi.fn();
+    const controller = createSpectatorMatchController({ connection, initial, onSnapshot });
+    const listener = vi.fn();
+    const unsubscribe = controller.subscribe(listener);
+
+    const legal = session.legalFor("p1");
+    expect(legal.length).toBeGreaterThan(0);
+    const { message, next } = stateMessageFor(session, initial, legal[0]!, "spectator-state-1");
+    controller.applyServerMessage(message);
+
+    expect(controller.getSpectatorView()).toEqual(next.view);
+    expect(controller.getSpectatorView().seq).toBe(next.seq);
+    expect(controller.getLog()).toHaveLength(next.log.length);
+    expect(controller.legalIntents("p1")).toEqual([]);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(onSnapshot).toHaveBeenCalledTimes(1);
+    // Duplicate/older seq is ignored.
+    controller.applyServerMessage(message);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    const presence = {
+      seats: {
+        p1: { connected: false, name: "Ana" },
+        p2: { connected: true, name: "Bia" },
+      },
+      spectators: 2,
+    };
+    controller.applyServerMessage({ type: "presence", v: V, presence });
+    expect(controller.getPresence()).toEqual(presence);
+    const rematch = { status: "waiting" as const, votes: ["p1" as Seat] };
+    controller.applyServerMessage({ type: "rematch", v: V, rematch });
+    expect(controller.getRematch()).toEqual(rematch);
+
+    // A state frame for another match does not touch the current snapshot.
+    const staleView = controller.getSpectatorView();
+    controller.applyServerMessage({
+      ...message,
+      matchId: "another-match",
+      seq: next.seq + 5,
+    });
+    expect(controller.getSpectatorView()).toBe(staleView);
+
+    // A new match (rematch) replaces the snapshot and log.
+    const otherSession = MatchSession.fromConfig(
+      SCENARIOS.incinerate.config,
+      SCENARIOS.incinerate.defs,
+      undefined,
+      { initialIntents: SCENARIOS.incinerate.intents, matchId: "match-rematch" },
+    );
+    const other = spectatorSnapshot(otherSession);
+    controller.applyServerMessage({ type: "matchStart", v: V, snapshot: other });
+    expect(controller.getSpectatorView()).toEqual(other.view);
+    expect(controller.getLog()).toHaveLength(other.log.length);
+    unsubscribe();
+  });
+});
+
+describe("OnlineWatchView component", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const ROOM: RoomView = {
+    code: "WATCH234",
+    hostSeat: "p1",
+    status: "playing",
+    seed: 7,
+    seats: {
+      p1: { seat: "p1", name: "Ana", connected: true, ready: true },
+      p2: { seat: "p2", name: "Bia", connected: true, ready: true },
+    },
+    matchId: "match-1",
+    rematch: { status: "idle", votes: [] },
+    spectatorCount: 1,
+    canSpectate: true,
+  };
+
+  it("shows 'Match not started yet' in lobby without board or action controls", () => {
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: { ...ROOM, status: "lobby", matchId: null },
+          controller: null,
+          connection: "connected",
+        }),
+      ),
+    );
+    expect(container.querySelector('[data-testid="online-watch-lobby"]')).not.toBeNull();
+    expect(container.textContent).toContain("Match not started yet");
+    expect(container.querySelector('[data-testid="spectator-table"]')).toBeNull();
+    expect(container.querySelector('[data-testid="play-action"]')).toBeNull();
+    expect(container.querySelector('[data-testid="online-rematch"]')).toBeNull();
+  });
+
+  it("renders the read-only neutral board and log without own hand or action controls", () => {
+    const session = scenarioSession("incinerate");
+    const snapshot = spectatorSnapshot(session);
+    const controller = createSpectatorMatchController({
+      connection: new FakeConnection(),
+      initial: snapshot,
+    });
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: ROOM,
+          controller,
+          connection: "connected",
+        }),
+      ),
+    );
+    const watch = container.querySelector('[data-testid="online-watch"]')!;
+    expect(watch).not.toBeNull();
+    expect(watch.getAttribute("data-seq")).toBe(String(snapshot.view.seq));
+    expect(container.querySelector('[data-testid="spectator-table"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="spectator-player-p1"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="spectator-player-p2"]')).not.toBeNull();
+    expect(container.textContent).toContain("Player 1");
+    expect(container.textContent).toContain("Player 2");
+    expect(container.textContent).not.toMatch(/\bYou\b/);
+    expect(container.textContent).not.toMatch(/\bYour\b/);
+
+    // No own hand, no action/Concede/Setup/Undo/Rematch controls.
+    expect(container.querySelector('[data-area="hand"]')).toBeNull();
+    expect(container.querySelector('[data-area="opponent-hand"]')).toBeNull();
+    for (const testId of [
+      "play-action",
+      "setup-toggle",
+      "undo-redo",
+      "online-rematch",
+      "game-result",
+      "match-header",
+    ]) {
+      expect(container.querySelector(`[data-testid="${testId}"]`), testId).toBeNull();
+    }
+    const boardButtons = [...container.querySelectorAll('[data-testid="spectator-table"] button')];
+    for (const button of boardButtons) {
+      expect(button.getAttribute("aria-label") ?? "").toMatch(/^View /);
+    }
+    expect(container.querySelector('[data-testid="turn-log"]')).not.toBeNull();
+  });
+
+  it("shows the final result neutrally when the match is finished", () => {
+    const session = scenarioSession("incinerate");
+    const initial = spectatorSnapshot(session);
+    const applied = session.apply("p1", {
+      intentId: "concede-p1",
+      expectedSeq: initial.seq,
+      intent: { type: "concede", seat: "p1" },
+    });
+    expect(applied.ok).toBe(true);
+    const finished = spectatorSnapshot(session);
+    const controller = createSpectatorMatchController({
+      connection: new FakeConnection(),
+      initial: finished,
+    });
+    act(() =>
+      root.render(
+        createElement(OnlineWatchView, {
+          code: ROOM.code,
+          room: { ...ROOM, status: "finished" },
+          controller,
+          connection: "connected",
+        }),
+      ),
+    );
+    const result = container.querySelector('[data-testid="watch-result"]');
+    expect(result).not.toBeNull();
+    expect(result?.getAttribute("data-outcome")).toBe("p2");
+    expect(result?.textContent).toContain("Player 2 wins");
+    expect(result?.textContent).toContain("Player 1 conceded.");
+    expect(container.textContent).not.toMatch(/\bYou\b/);
+  });
+});
