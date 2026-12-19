@@ -176,7 +176,9 @@ function indexOf(catalog: readonly CatalogCard[]): CatalogIndex {
   return index;
 }
 
-const CODE_PATTERN = /^[a-z]{2,5}-\d{1,4}[a-z*]?(?:-\d{1,4})?$/;
+// O número da coleção pode começar com letra em runas e tokens recentes (#886):
+// `rad-r01`, `sfd-r05`, `unl-r05c`, `rad-t01`; o resto (`ogn-202-298`) segue igual.
+const CODE_PATTERN = /^[a-z]{2,5}-(?:\d{1,4}|[a-z]{1,2}\d{1,4})[a-z*]?(?:-\d{1,4})?$/;
 
 type Resolution =
   | { readonly kind: "card"; readonly card: CatalogCard }
