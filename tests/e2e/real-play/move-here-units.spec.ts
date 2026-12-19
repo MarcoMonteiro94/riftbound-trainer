@@ -35,6 +35,9 @@ test("Move here stays above the bot's units on a crowded battlefield (#792)", as
 
   const destination = page.getByRole("button", { name: "Move here: Trifarian War Camp" });
   await expect(destination).toBeVisible();
+  // As fontes de display carregam depois do primeiro quadro; medir antes disso deixa o span
+  // com métrica da fonte de fallback e o teste falha por alguns pixels.
+  await page.evaluate(() => document.fonts.ready);
   const layout = await destination.evaluate((el) => {
     const button = el as HTMLElement;
     const rect = button.getBoundingClientRect();

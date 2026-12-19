@@ -1,0 +1,81 @@
+{
+  "legend": "Sett - The Boss",
+  "champion": "Sett - Kingpin",
+  "mainDeck": [
+    {
+      "name": "Rengar - Trophy Hunter",
+      "count": 2
+    },
+    {
+      "name": "Kayle - Justified",
+      "count": 2
+    },
+    {
+      "name": "Fiora - Victorious",
+      "count": 3
+    },
+    {
+      "name": "Irresistible Faefolk",
+      "count": 3
+    },
+    {
+      "name": "Nidalee - Cat Form",
+      "count": 1
+    },
+    {
+      "name": "Vi - Peacekeeper",
+      "count": 2
+    },
+    {
+      "name": "Trifarian Captain",
+      "count": 3
+    },
+    {
+      "name": "Ruin Runner",
+      "count": 2
+    },
+    {
+      "name": "First Mate",
+      "count": 3
+    },
+    {
+      "name": "Pit Rookie",
+      "count": 3
+    },
+    {
+      "name": "Kinkou Initiate",
+      "count": 1
+    },
+    {
+      "name": "Showstopper",
+      "count": 3
+    },
+    {
+      "name": "Rampage",
+      "count": 2
+    },
+    {
+      "name": "Call to Glory",
+      "count": 3
+    },
+    {
+      "name": "Punch First",
+      "count": 3
+    },
+    {
+      "name": "Pillaged Armory",
+      "count": 3
+    }
+  ],
+  "runes": [
+    {
+      "name": "Body Rune",
+      "count": 6
+    },
+    {
+      "name": "Order Rune",
+      "count": 6
+    }
+  ],
+  "battlefields": ["Monastery of Hirana", "Amateur Recital", "Valley of Idols"]
+}

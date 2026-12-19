@@ -1,0 +1,77 @@
+{
+  "legend": "Nasus - Curator of the Sands",
+  "champion": "Nasus - Ascended",
+  "mainDeck": [
+    {
+      "name": "Steel Paws",
+      "count": 3
+    },
+    {
+      "name": "Ravenbloom Student",
+      "count": 3
+    },
+    {
+      "name": "Lonely Poro",
+      "count": 3
+    },
+    {
+      "name": "Tomb-Raider Barbara",
+      "count": 1
+    },
+    {
+      "name": "Thousand-Tailed Watcher",
+      "count": 3
+    },
+    {
+      "name": "The Empyrean",
+      "count": 3
+    },
+    {
+      "name": "Charm",
+      "count": 1
+    },
+    {
+      "name": "Defy",
+      "count": 3
+    },
+    {
+      "name": "Stupefy",
+      "count": 3
+    },
+    {
+      "name": "Life from Stone",
+      "count": 3
+    },
+    {
+      "name": "Bellows Breath",
+      "count": 3
+    },
+    {
+      "name": "Discipline",
+      "count": 3
+    },
+    {
+      "name": "Temporal Breach",
+      "count": 3
+    },
+    {
+      "name": "Find Your Center",
+      "count": 3
+    },
+    {
+      "name": "Time Warp",
+      "count": 1
+    }
+  ],
+  "runes": [
+    {
+      "name": "Calm Rune",
+      "count": 5
+    },
+    {
+      "name": "Mind Rune",
+      "count": 7
+    }
+  ],
+  "battlefields": ["Sigil of the Storm", "Rockfall Path", "Frozen Fortress"]
+}
