@@ -49,21 +49,26 @@ describe("CI pipeline (#882)", () => {
       expect(checks).toContain(step);
   });
 
-  it("shards the Vitest job into a matrix", () => {
+  it("shards the Vitest job into three shards (#911)", () => {
     const test = jobBlock(workflow, "test");
-    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2\]/);
-    expect(test).toContain("--shard=${{ matrix.shard }}/2");
+    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
+    expect(test).toContain("--shard=${{ matrix.shard }}/3");
+    expect(test).toContain("test (${{ matrix.shard }}/3)");
     expect(test).toContain("fail-fast: false");
   });
 
-  it("shards smoke and real play by viewport", () => {
+  it("shards desktop smoke into two shards and keeps the other suites intact (#911)", () => {
     const e2e = jobBlock(workflow, "e2e");
-    expect(e2e).toContain("--project=desktop --project=no-db");
-    expect(e2e).toContain("--project=mobile");
+    expect(e2e).toContain("--project=desktop --shard=1/2");
+    expect(e2e).toContain("--project=desktop --shard=2/2");
+    expect(e2e).toContain("--project=mobile --project=no-db");
     expect(e2e).toContain("fail-fast: false");
+    expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
     const real = jobBlock(workflow, "e2e-real-play");
     expect(real).toContain("project: [desktop, mobile]");
     expect(real).toContain("--project=${{ matrix.project }}");
+    expect(real).toContain('E2E_WORKERS: "4"');
+    expect(real).not.toContain("--shard");
     expect(real).toContain("fail-fast: false");
   });
 
