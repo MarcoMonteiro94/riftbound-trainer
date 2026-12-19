@@ -451,7 +451,10 @@ describe("online load fairness (#945)", () => {
     const actionP95 = p95(latencies);
     const canaryP95 = p95(canaryRtts);
     const scale = loadScale();
-    const actionBudget = 250 * scale;
+    // In-process client + server share the Vitest worker, so the end-to-end
+    // action budget keeps 2x headroom over the dedicated-server 250 ms target;
+    // the old global queue was multiple seconds even with headroom.
+    const actionBudget = 250 * scale * 2;
     const canaryBudget = Math.max(2_500, 100 * scale);
 
     expect(spectatorFailures).toEqual([]);

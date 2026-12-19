@@ -172,6 +172,7 @@ export async function handleJoinOrResume(
 
   await rt.detachPreviousRoom(connection);
   rt.bindClient(connection, room, "p2");
+  await rt.restoreIdleRoomExpiry(room);
   rt.send(connection, {
     type: "welcome",
     v: PROTOCOL_VERSION,
@@ -209,6 +210,7 @@ async function resumeSeat(
     }
   }
   rt.bindClient(connection, room, seat);
+  await rt.restoreIdleRoomExpiry(room);
   rt.notifySeatConnected(room, seat);
 
   const snapshot = room.session === null ? undefined : rt.snapshotFor(room, seat);

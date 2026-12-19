@@ -222,6 +222,40 @@ describe("online room retention and cleanup (#946)", () => {
     expect(await f.store.getMatch(f.matchId)).toBeNull();
   });
 
+  it("keeps the lobby seed across a disconnect/resume inside the short TTL and restores its expiry", async () => {
+    const now = 1_000;
+    const store = new MemoryOnlineStore({ now: () => now });
+    const manager = new RoomManager({
+      store,
+      now: () => now,
+      onError: () => {},
+      sweepIntervalMs: 0,
+      schedule: () => ({ cancel() {} }),
+      abandonedRoomTtlMs: 2_000,
+      roomTtlMs: 50_000,
+    });
+    const p1 = new TestConnection("hub-p1");
+    await manager.handleMessage(p1, hello("create", { name: "Alice", seed: 7 }));
+    const welcome = p1.messages.find((message) => message.type === "welcome");
+    if (welcome?.type !== "welcome") throw new Error("missing welcome for p1");
+    const code = welcome.roomCode;
+    const token = welcome.token!;
+
+    // The hub disposes its create socket after welcome; the room page then resumes.
+    await manager.handleDisconnect(p1);
+    await manager.drain();
+    expect((await store.findRoomByCode(code))?.expiresAt).toBe(3_000);
+
+    const resumed = new TestConnection("room-p1");
+    await manager.handleMessage(resumed, hello("resume", { roomCode: code, token }));
+    const resumedWelcome = resumed.messages.find((message) => message.type === "welcome");
+    expect(resumedWelcome?.type).toBe("welcome");
+    if (resumedWelcome?.type !== "welcome") return;
+    expect(resumedWelcome.room.seed).toBe(7);
+    expect((await store.findRoomByCode(code))?.expiresAt).toBe(51_000);
+    expect(manager.runtime.roomsByCode.has(code)).toBe(true);
+  });
+
   it("treats both seats disappearing without spectators as abandoned and keeps token resume inside the TTL", async () => {
     let now = 1_000;
     const f = await fixture({ now: () => now, abandonedRoomTtlMs: 2_000 });

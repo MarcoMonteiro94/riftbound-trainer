@@ -78,6 +78,7 @@ export class RoomRuntime {
   private readonly scheduleTimer: RoomScheduler;
   private controlQueue: Promise<unknown> = Promise.resolve();
   private readonly roomQueues = new Map<string, Promise<unknown>>();
+  private readonly shortenedIdleRooms = new WeakSet<ActiveRoom>();
   private pendingTasks = 0;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -224,11 +225,17 @@ export class RoomRuntime {
   /**
    * Abandons a room once no seat is connected (explicit `leave`): short TTL
    * and immediate memory release, dropping any attached spectator sockets.
+   * Lobby rooms stay in memory until the short sweep so a resume keeps the
+   * lobby seed (it is not persisted until the match starts).
    */
   async abandonRoomIfEmpty(room: ActiveRoom): Promise<boolean> {
     if (!this.hasNoSeatConnections(room)) return false;
     const ttl = room.status === "finished" ? this.finishedRoomTtlMs : this.abandonedRoomTtlMs;
     await this.setRoomExpiry(room, ttl);
+    if (room.status === "lobby") {
+      this.shortenedIdleRooms.add(room);
+      return false;
+    }
     if (this.roomsByCode.get(room.record.code) !== room) return false;
     this.discardRoom(room.record.code, room);
     return true;
@@ -236,14 +243,26 @@ export class RoomRuntime {
 
   /**
    * Releases an idle room from memory: finished rooms already carry their short
-   * TTL (set on finish); lobby and fully abandoned playing rooms (no seats and
-   * no spectators) get the abandoned TTL. Token resume still works inside it.
+   * TTL (set on finish); playing rooms with no seats/spectators get the
+   * abandoned TTL and are dropped (token resume rehydrates from the store);
+   * lobby rooms only get the short TTL so the lobby seed survives a resume.
    */
   async releaseIdleRoom(room: ActiveRoom): Promise<boolean> {
     if (!this.isRoomEmpty(room)) return false;
     if (room.status === "finished") return this.releaseRoomIfEmpty(room);
     await this.setRoomExpiry(room, this.abandonedRoomTtlMs);
+    if (room.status === "lobby") {
+      this.shortenedIdleRooms.add(room);
+      return false;
+    }
     return this.releaseRoomIfEmpty(room);
+  }
+
+  /** Restores the active TTL when a seat reconnects to a lobby shortened by idle cleanup. */
+  async restoreIdleRoomExpiry(room: ActiveRoom): Promise<void> {
+    if (!this.shortenedIdleRooms.has(room)) return;
+    this.shortenedIdleRooms.delete(room);
+    await this.setRoomExpiry(room, this.roomTtlMs);
   }
 
   private discardRoom(code: string, room: ActiveRoom): void {
