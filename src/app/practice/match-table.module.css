@@ -1838,11 +1838,12 @@
   }
 }
 
-/* #684: a discard from the hand on a landscape phone. The bar (and its folded
-   chip) hangs from the top, over the opponent's row and clear of the 44px
-   rail, so the hand at the bottom stays whole and is tapped directly. The
-   list, when opened, is a grid of compact rows that fits without a scroll. */
-@media (max-width: 899.98px) and (max-height: 500px) {
+/* #684/#959: a discard from the hand on a phone (landscape and portrait). The
+   bar (and its folded chip) hangs from the top, over the opponent's row and
+   clear of the 44px rail, so the hand at the bottom stays whole and is tapped
+   directly. The list, when opened, is a grid of compact rows that fits without
+   a scroll. */
+@media (max-width: 899.98px) {
   .sheet[data-from-hand="true"] {
     top: 0;
     right: 44px;
