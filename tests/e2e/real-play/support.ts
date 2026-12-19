@@ -11,12 +11,13 @@ export const test = base.extend<{ proof: Proof }>({
     const proof = new Proof(page);
     await provide(proof);
     if (testInfo.status !== testInfo.expectedStatus) {
+      // A finished match can hide the header and hand; never let the failure attachment hang.
+      const now = await Promise.race([
+        observe(page).catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
+      ]);
       await testInfo.attach("match-state.json", {
-        body: JSON.stringify(
-          { seed: proof.seed, observed: proof.notes, now: await observe(page) },
-          null,
-          2,
-        ),
+        body: JSON.stringify({ seed: proof.seed, observed: proof.notes, now }, null, 2),
         contentType: "application/json",
       });
     }

@@ -1,5 +1,11 @@
 import { expect } from "@playwright/test";
-import { endTurn, playFromHand, regionCards, startMatch } from "../../../scripts/play/driver";
+import {
+  endTurn,
+  passChain,
+  playFromHand,
+  regionCards,
+  startMatch,
+} from "../../../scripts/play/driver";
 import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
@@ -38,6 +44,7 @@ test("Tryndamere - Wrathful moves from one battlefield to another with Ganking (
     .click();
   await page.getByRole("button", { name: "Move here: Altar to Unity" }).click();
   await page.getByRole("button", { name: "Pass Focus" }).click();
+  await passChain(page);
   await endTurn(page);
 
   const altarCard = async () =>
