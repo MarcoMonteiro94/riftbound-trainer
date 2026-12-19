@@ -25,6 +25,10 @@ const skip = [
   onlineSpec,
   ...(property ? [realPlaySpec] : realPlay ? [propertySpec] : [realPlaySpec, propertySpec]),
 ];
+// Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
+// and `fullyParallel` is on: CI runners have 4 vCPU, so run 4 workers instead of serializing (#882).
+const ciWorkers = Number(process.env.E2E_WORKERS ?? 4) || 4;
+const onlineWorkers = 1;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -32,7 +36,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // Real play is deterministic (seed + fixed deck): a retry would only hide a flaky proof.
   retries: process.env.CI && !realPlay && !property ? 2 : 0,
-  workers: process.env.CI || online ? 1 : undefined,
+  // The online suite's fixture owns fixed port 3001, so it stays serial.
+  workers: online ? onlineWorkers : process.env.CI ? ciWorkers : undefined,
   reporter: process.env.CI
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],

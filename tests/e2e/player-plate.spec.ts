@@ -194,10 +194,13 @@ test("844x390: compact plates in the right column, overlapping nothing", async (
   // The decision sheet covers the bottom of the board, your plate included.
   await open(page, 844, 390, "/practice?scenario=screenshot-decision");
   await expect(page.getByRole("button", { name: "Yes" })).toBeVisible();
-  const covered = await page.getByTestId("player-plate-you").evaluate((plate) => {
-    const r = plate.getBoundingClientRect();
-    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return !plate.contains(top);
-  });
-  expect(covered).toBe(true);
+  await expect
+    .poll(() =>
+      page.getByTestId("player-plate-you").evaluate((plate) => {
+        const r = plate.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !plate.contains(top);
+      }),
+    )
+    .toBe(true);
 });

@@ -288,7 +288,7 @@ test.describe("board decisions and setup overlays (#474)", () => {
       const cards = page
         .getByRole("list", { name: "Opening hand" })
         .locator("button:not([data-view-card])");
-      expect(await cards.count()).toBe(4);
+      await expect(cards).toHaveCount(4);
       const first = (await cards.nth(0).boundingBox())!;
       for (let index = 0; index < 4; index++) {
         const box = (await cards.nth(index).boundingBox())!;

@@ -14,52 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
-    name: format + lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      # Real-play E2Es (#778) must play through the driver, never with injected state.
-      - run: pnpm check:real-play
-
-  typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-
-  test:
-    runs-on: ubuntu-latest
-    # The suite is at ~20 minutes on main; leave room for new specs and variance (#785).
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-
-  test-db:
-    name: test:db (Postgres)
+  # Um job só para os checks rápidos: libera slots de runner e evita 4 installs (#882).
+  checks:
+    name: checks (format, lint, typecheck, build, test:db)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -74,8 +31,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -84,8 +39,17 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      # Real-play E2Es (#778) must play through the driver, never with injected state.
+      - run: pnpm check:real-play
+      - run: pnpm typecheck
       # O teste cria um banco novo, aplica as migrations do zero e o descarta.
+      # O DATABASE_URL fica só neste step para o build manter o mesmo comportamento de antes.
       - run: pnpm test:db
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      - run: pnpm build
 
   e2e-online:
     name: e2e (online, two contexts + Postgres)
@@ -132,9 +96,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  build:
+  test:
+    name: test (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Em 2 shards (~9 min cada em vez de 15–21 min no job único, #882).
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -143,13 +113,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
 
   e2e:
     name: e2e (Playwright smoke)
     runs-on: ubuntu-latest
-    # The suite grew past 30 minutes on main (#785); leave room for retries and new specs.
-    timeout-minutes: 45
+    # 4 workers por padrão no CI (#882); folga para retries (2) e specs novos.
+    timeout-minutes: 25
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
@@ -191,7 +161,8 @@ jobs:
   e2e-property:
     name: e2e (property, short)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 4 viewports em paralelo com os workers do CI (#882).
+    timeout-minutes: 15
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_PROPERTY: "1"
@@ -224,8 +195,8 @@ jobs:
   e2e-real-play:
     name: e2e (real play, 1440 + 390)
     runs-on: ubuntu-latest
-    # The whole real-play suite runs in one browser worker; leave room for new specs.
-    timeout-minutes: 45
+    # 4 workers no CI, retries 0 (determinístico) e mídia só em falha (#882).
+    timeout-minutes: 20
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
@@ -240,8 +211,8 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
-      # Trace, video and screenshots are recorded for every scenario, pass or fail, and are all
-      # inside the HTML report artifact.
+      # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
+      # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
       - run: pnpm test:e2e:real
       - uses: actions/upload-artifact@v4
         if: always()
