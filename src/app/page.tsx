@@ -377,9 +377,15 @@ export default function HomePage() {
               Choose a mode
               <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
             </Link>
-            <p className={styles.onlineTeaser} data-testid="landing-online-teaser">
-              Online multiplayer <span className="chip chip-dashed">Coming soon</span>
-            </p>
+            <Link
+              href="/online"
+              className={styles.onlineTeaser}
+              data-testid="landing-online-teaser"
+            >
+              Online 1v1
+              <span className="chip chip-gold">Play online</span>
+              <ArrowRight size={14} strokeWidth={1.9} aria-hidden="true" />
+            </Link>
           </div>
           <div className={styles.bandViz} aria-hidden="true">
             <div className={`${styles.viz} ${styles.vizPlay}`}>

@@ -202,15 +202,16 @@ test("the spotlight is deterministic and the play tiles point to real modes", as
   );
 
   const online = landing(page).getByTestId("landing-online-teaser");
-  await expect(online).toContainText("Coming soon");
-  await expect(online.getByRole("link")).toHaveCount(0);
+  await expect(online).not.toContainText("Coming soon");
+  await expect(online).not.toContainText("Not available yet");
+  await expect(online).toHaveAttribute("href", "/online");
 
   // No link points at a route that does not exist on this site.
   const hrefs = await landing(page)
     .getByRole("link")
     .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
   for (const href of hrefs) {
-    expect(href).toMatch(/^(\/($|play|cards|decks|practice)|https:\/\/)/);
+    expect(href).toMatch(/^(\/($|play|online|cards|decks|practice)|https:\/\/)/);
   }
 });
 
