@@ -1,11 +1,26 @@
 /**
- * Handler de `leave` (stub I7a): sair da sala sem destruir o token (resume e
- * rematch) entra na sub-issue I7a. Enquanto isso responde `not_allowed`.
+ * Handler de `leave` (F7 I7a): sai da sala sem destruir o token do assento.
+ * Remove a conexão atual, atualiza presença/sala para o oponente e desliga o
+ * socket; o assento continua retomável por `resume` com o mesmo token e a
+ * sala/partida permanecem intactas para rematch.
  */
 
 import type { RoomConnection } from "../room-types";
 import type { RoomRuntime } from "../room-runtime";
 
 export function handleLeave(rt: RoomRuntime, connection: RoomConnection): void {
-  rt.sendError(connection, "not_allowed", "This action is not available yet");
+  const binding = rt.requireBinding(connection);
+  if (binding === null) return;
+  const room = rt.detachClient(connection);
+  if (room !== null) {
+    rt.broadcastPresence(room);
+    rt.broadcastRoom(room);
+    rt.notifySeatDisconnected(room, binding.seat);
+  }
+  rt.notifyConnectionClosed(connection);
+  try {
+    connection.close(1000, "left");
+  } catch {
+    // socket already closed
+  }
 }
