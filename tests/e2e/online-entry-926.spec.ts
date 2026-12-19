@@ -48,14 +48,12 @@ test("home online teaser is available and opens /online with Quick match (#926)"
   await expect(quickMatch).toBeVisible();
   const quickBox = await quickMatch.boundingBox();
   const watchForm = page.getByRole("form", { name: "Watch a room" });
-  const formBox = await watchForm.boundingBox();
+  await expect(watchForm).toBeVisible();
   expect(quickBox).not.toBeNull();
-  expect(formBox).not.toBeNull();
-  // The Quick match button keeps the 44px touch height and aligns with the form top instead of
-  // stretching to the Watch a room form height (#930).
+  // The Quick match button keeps the 44px touch height instead of stretching to the Watch a
+  // room form height (#930/#939); #976 puts its deck selector above it in the same hub row.
   expect(quickBox!.height).toBeGreaterThanOrEqual(44);
   expect(quickBox!.height).toBeLessThanOrEqual(52);
-  expect(Math.abs(quickBox!.y - formBox!.y)).toBeLessThanOrEqual(1);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 

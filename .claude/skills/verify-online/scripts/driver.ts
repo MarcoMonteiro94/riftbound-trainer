@@ -485,6 +485,7 @@ async function hubEntry(scenario: ScenarioInput): Promise<void> {
   await measureTargets(ev, a.page, "hub-desktop", [
     "online-create",
     "online-join",
+    "quick-match-deck",
     "quick-match",
     "watch-room",
   ]);
@@ -676,9 +677,12 @@ async function quickMatch(scenario: ScenarioInput): Promise<void> {
   await expect(a.page).toHaveURL(/\/online$/);
   record(ev, "cancel wait", { url: a.page.url() });
 
+  await expect(a.page.getByTestId("quick-match-deck")).toHaveValue("starter:annie");
+  await a.page.getByTestId("quick-match-deck").selectOption("starter:garen");
   await a.page.getByTestId("quick-match").click();
   await expect(a.page.getByTestId("quick-match-waiting")).toBeVisible();
   await b.page.goto("/online");
+  await expect(b.page.getByTestId("quick-match-deck")).toHaveValue("starter:annie");
   await b.page.getByTestId("quick-match").click();
   await expect(a.page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
   await expect(b.page).toHaveURL(/\/online\/room\/[A-Z2-9]{4,16}$/, EXPECT);
@@ -689,6 +693,8 @@ async function quickMatch(scenario: ScenarioInput): Promise<void> {
   await expect(b.page.getByTestId("match-table")).toBeVisible(EXPECT);
   await expect(a.page.getByTestId("battlefield-pick")).toBeVisible(EXPECT);
   await expect(b.page.getByTestId("battlefield-pick")).toBeVisible(EXPECT);
+  await expect(a.page.getByTestId("battlefield-pick")).toContainText("Trifarian War Camp");
+  await expect(b.page.getByTestId("battlefield-pick")).toContainText("Void Gate");
   await expect(a.page.getByTestId("match-table")).toHaveAttribute("data-seat", "p1");
   await expect(b.page.getByTestId("match-table")).toHaveAttribute("data-seat", "p2");
   await expect(a.page.getByTestId("match-source")).toContainText(`Room ${codeA}`);
@@ -696,6 +702,10 @@ async function quickMatch(scenario: ScenarioInput): Promise<void> {
     code: codeA,
     aSeat: await a.page.getByTestId("match-table").getAttribute("data-seat"),
     bSeat: await b.page.getByTestId("match-table").getAttribute("data-seat"),
+    aDeck: "starter:garen",
+    bDeck: "starter:annie",
+    aBattlefield: await a.page.getByTestId("battlefield-pick").textContent(),
+    bBattlefield: await b.page.getByTestId("battlefield-pick").textContent(),
   });
   await shot(ev, a.page, "02-paired-setup");
 
@@ -1268,6 +1278,7 @@ async function mobileFlow(scenario: ScenarioInput): Promise<void> {
   await measureTargets(ev, a.page, "hub", [
     "online-create",
     "online-join",
+    "quick-match-deck",
     "quick-match",
     "watch-room",
   ]);

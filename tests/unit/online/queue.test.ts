@@ -6,6 +6,7 @@ import {
   parseServerMessage,
   type ClientMessage,
   type DeckChoice,
+  type GetSavedDeck,
   type MatchSnapshot,
   type ServerMessage,
   type WebSocketLike,
@@ -72,7 +73,7 @@ function starterList(index: number): DeckList {
   };
 }
 
-function furniture(options: { ticketTtlMs?: number } = {}) {
+function furniture(options: { ticketTtlMs?: number; getSavedDeck?: GetSavedDeck } = {}) {
   const clock = fakeClock();
   const schedules: Scheduled[] = [];
   const store = new MemoryOnlineStore({ now: clock.now });
@@ -81,6 +82,7 @@ function furniture(options: { ticketTtlMs?: number } = {}) {
     now: clock.now,
     onError: () => {},
     sweepIntervalMs: 0,
+    ...(options.getSavedDeck === undefined ? {} : { getSavedDeck: options.getSavedDeck }),
   });
   const queue = new QueueService(manager.runtime, {
     now: clock.now,
@@ -197,6 +199,14 @@ describe("Quick match queue service", () => {
     expect(aliceStart?.view.status.kind).toBe("setup");
     expect(bobStart?.view.status.kind).toBe("setup");
     expect(aliceStart && bobStart && aliceStart.matchId === bobStart.matchId).toBe(true);
+    const legendName = (snapshot: MatchSnapshot, seat: "p1" | "p2"): string | undefined => {
+      const zone = snapshot.view.players[seat].legendZone;
+      const cardId = zone[0];
+      const card = cardId === undefined ? undefined : snapshot.view.cards[cardId];
+      return card === undefined ? undefined : snapshot.defs[card.defId]?.name;
+    };
+    expect(legendName(aliceStart!, "p1")).toBe("Annie - Dark Child");
+    expect(legendName(bobStart!, "p2")).toBe("Garen - Might of Demacia");
 
     expectHiddenHands(aliceStart!, "p1");
     expectHiddenHands(bobStart!, "p2");
@@ -325,6 +335,49 @@ describe("Quick match queue service", () => {
     );
     expect(queue.pendingCount).toBe(0);
     expect(alice.messages.at(-1)).toMatchObject({ type: "error", code: "invalid_deck" });
+  });
+
+  it("validates a saved deck choice for the ticket and keeps the other seat's fallback", async () => {
+    const { manager } = furniture({
+      getSavedDeck: (id) =>
+        id === "deck-saved" ? { name: "Saved Garen", list: starterList(1) } : null,
+    });
+    const alice = new TestConnection("alice");
+    const bob = new TestConnection("bob");
+    await manager.handleMessage(
+      alice,
+      queueMessage("join", { name: "Alice", deck: { kind: "saved", id: "deck-saved" } }),
+    );
+    await manager.handleMessage(bob, queueMessage("join", { name: "Bob" }));
+    const aliceStart = matchStarts(alice).at(-1)!;
+    const bobStart = matchStarts(bob).at(-1)!;
+    const legendName = (snapshot: MatchSnapshot, seat: "p1" | "p2"): string | undefined => {
+      const cardId = snapshot.view.players[seat].legendZone[0];
+      const card = cardId === undefined ? undefined : snapshot.view.cards[cardId];
+      return card === undefined ? undefined : snapshot.defs[card.defId]?.name;
+    };
+    expect(legendName(aliceStart, "p1")).toBe("Garen - Might of Demacia");
+    expect(legendName(bobStart, "p2")).toBe("Annie - Dark Child");
+  });
+
+  it("uses each ticket's chosen deck for its seat and falls back to Annie when omitted", async () => {
+    const { manager } = furniture();
+    const alice = new TestConnection("alice");
+    const bob = new TestConnection("bob");
+
+    await manager.handleMessage(alice, queueMessage("join", { name: "Alice" }));
+    await manager.handleMessage(bob, queueMessage("join", { name: "Bob" }));
+    const aliceStart = matchStarts(alice).at(-1)!;
+    const bobStart = matchStarts(bob).at(-1)!;
+    const legendName = (snapshot: MatchSnapshot, seat: "p1" | "p2"): string | undefined => {
+      const cardId = snapshot.view.players[seat].legendZone[0];
+      const card = cardId === undefined ? undefined : snapshot.view.cards[cardId];
+      return card === undefined ? undefined : snapshot.defs[card.defId]?.name;
+    };
+    expect(legendName(aliceStart, "p1")).toBe("Annie - Dark Child");
+    expect(legendName(bobStart, "p2")).toBe("Annie - Dark Child");
+    expect(JSON.stringify(alice.messages)).not.toContain("Garen - Might of Demacia");
+    expect(JSON.stringify(bob.messages)).not.toContain("Garen - Might of Demacia");
   });
 });
 
