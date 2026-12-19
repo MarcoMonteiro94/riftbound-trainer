@@ -302,9 +302,9 @@ export function chooseOptionQuestion(decision: PendingDecision): string {
 export const topOrBottomQuestion = "Put the card on the top or bottom of the Main Deck.";
 
 /** A seat in a `choosePlayer` decision, from the deciding player's point of view. */
-export function playerChoiceLabel(option: string, viewer: Seat): string {
+export function playerChoiceLabel(option: string, viewer: Seat, opponent = "Opponent"): string {
   if (option === viewer) return "You";
-  if (option === "p1" || option === "p2") return "Opponent";
+  if (option === "p1" || option === "p2") return opponent;
   return option;
 }
 
