@@ -1,15 +1,53 @@
 "use client";
 
 /**
- * Slots de espera/resultado do `MatchLifecycle` (stub I6c): a sub-issue I6c
- * pode acrescentar avisos aos estados de espera do setup e ao resultado sem
- * editar o `match-lifecycle`. Por enquanto não renderizam.
+ * Slots I6c de espera/resultado do `MatchLifecycle` online: avisos derivados
+ * só da view projetada (nunca `getView` remoto). O de espera só aparece quando
+ * o outro assento é quem age no setup; o de resultado só com a partida
+ * terminada.
  */
 
-export function LifecycleWaitingNotice(): null {
-  return null;
+import { useMatchController, useView } from "@/lib/sim/client/react";
+import {
+  deriveLifecycleResult,
+  deriveLifecycleWaiting,
+} from "@/lib/sim/client/online/priority-state";
+import { useOpponentName } from "@/components/table/opponent-name";
+import styles from "../../practice/match-lifecycle.module.css";
+
+export function LifecycleWaitingNotice() {
+  const controller = useMatchController();
+  const viewer = controller.viewer;
+  const view = useView(viewer);
+  const opponentName = useOpponentName();
+  const waiting = deriveLifecycleWaiting(view, viewer);
+  if (waiting === null) return null;
+  return (
+    <p
+      className={styles.muted}
+      role="status"
+      data-testid="online-lifecycle-waiting"
+      data-waiting={waiting.reason}
+    >
+      Online match — the table updates automatically when {opponentName} acts.
+    </p>
+  );
 }
 
-export function LifecycleResultNotice(): null {
-  return null;
+export function LifecycleResultNotice() {
+  const controller = useMatchController();
+  const viewer = controller.viewer;
+  const view = useView(viewer);
+  const result = deriveLifecycleResult(view, viewer);
+  if (result === null) return null;
+  return (
+    <p
+      className={styles.muted}
+      role="status"
+      data-testid="online-lifecycle-result"
+      data-outcome={result.outcome}
+    >
+      The result is final for both players. Rematch or leave the room when you&apos;re ready.
+    </p>
+  );
 }
