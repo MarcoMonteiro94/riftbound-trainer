@@ -1,15 +1,122 @@
 /**
- * Extensão de fila no controller remoto (stub I8b): mensagens `queue`
- * recebidas em partida/sala entram na sub-issue I8b. Por enquanto são no-op.
+ * Cliente leve do Quick match (F7 I8b): abre o WebSocket sem enviar `hello`
+ * (o servidor aceita `queue` antes de `hello`) e entrega as mensagens `queue`
+ * e `error` ao hub. Também mantém a extensão do controller remoto, que apenas
+ * reconhece frames `queue` recebidos fora do fluxo da partida.
  */
 
+import {
+  parseServerMessage,
+  type ClientMessage,
+  type ServerMessage,
+  type WebSocketFactory,
+  type WebSocketLike,
+} from "@/lib/sim/online";
 import type { RemoteControllerExtension } from "../types";
 
 export function createQueueExtension(): RemoteControllerExtension {
   return {
     name: "queue",
-    handleServerMessage() {
-      return false;
+    handleServerMessage(message) {
+      return message.type === "queue";
     },
+  };
+}
+
+export type QuickMatchConnectionStatus = "connecting" | "connected" | "closed";
+
+export interface QuickMatchClientOptions {
+  readonly url: string;
+  readonly WebSocketImpl?: WebSocketFactory;
+  readonly onQueue: (message: Extract<ServerMessage, { type: "queue" }>) => void;
+  readonly onError: (message: Extract<ServerMessage, { type: "error" }>) => void;
+  readonly onStatus?: (status: QuickMatchConnectionStatus) => void;
+}
+
+export interface QuickMatchClient {
+  readonly status: QuickMatchConnectionStatus;
+  send(message: ClientMessage): boolean;
+  close(): void;
+  dispose(): void;
+}
+
+const OPEN = 1;
+
+/**
+ * Opens a queue-only socket: no `hello`, no reconnect. The hub owns the
+ * waiting/cancel/error UI and navigates to the room once matched.
+ */
+export function connectQuickMatch(options: QuickMatchClientOptions): QuickMatchClient {
+  const Impl =
+    options.WebSocketImpl ?? (globalThis.WebSocket as unknown as WebSocketFactory | undefined);
+  if (Impl === undefined) throw new Error("WebSocket is not available in this environment");
+
+  let status: QuickMatchConnectionStatus = "connecting";
+  let disposed = false;
+  const setStatus = (next: QuickMatchConnectionStatus): void => {
+    if (status === next) return;
+    status = next;
+    options.onStatus?.(next);
+  };
+
+  const socket: WebSocketLike = new Impl(options.url);
+  const detach = (): void => {
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.onerror = null;
+  };
+
+  socket.onopen = () => {
+    if (disposed) return;
+    setStatus("connected");
+  };
+
+  socket.onmessage = (event) => {
+    if (disposed) return;
+    const raw = typeof event.data === "string" ? event.data : String(event.data);
+    const parsed = parseServerMessage(raw);
+    if (!parsed.ok) return;
+    const message = parsed.message;
+    if (message.type === "queue") options.onQueue(message);
+    else if (message.type === "error") options.onError(message);
+  };
+
+  socket.onerror = () => {
+    // The close event decides the unreachable state.
+  };
+
+  socket.onclose = () => {
+    if (disposed) return;
+    setStatus("closed");
+  };
+
+  const close = (): void => {
+    if (disposed) return;
+    disposed = true;
+    detach();
+    try {
+      socket.close(1000, "disposed");
+    } catch {
+      // already closed
+    }
+    status = "closed";
+  };
+
+  return {
+    get status() {
+      return status;
+    },
+    send(message: ClientMessage): boolean {
+      if (disposed || socket.readyState !== OPEN) return false;
+      try {
+        socket.send(JSON.stringify(message));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    close,
+    dispose: close,
   };
 }
