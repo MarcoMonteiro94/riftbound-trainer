@@ -108,7 +108,8 @@ interface HiddenZone {
 }
 
 interface View {
-  readonly viewer: Seat;
+  /** The viewing seat, or null for a spectator (who sees neither seat's secrets). */
+  readonly viewer: Seat | null;
   readonly allIds: ReadonlySet<string>;
   readonly visible: ReadonlySet<CardInstanceId>;
   readonly zones: ReadonlyMap<string, HiddenZone>;
@@ -124,12 +125,14 @@ function handleOf(owner: Seat, zone: string, index: number): CardInstanceId {
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The zones `viewer` cannot see, in a fixed order. */
-function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
+/** The zones `viewer` cannot see, in a fixed order (null = spectator: both hands). */
+function hiddenZones(state: GameState, viewer: Seat | null): HiddenZone[] {
   const zones: HiddenZone[] = [];
+  const seenByViewer = (id: CardInstanceId): boolean =>
+    viewer !== null && state.cards[id]?.seenBy?.includes(viewer) === true;
   const push = (owner: Seat, controller: Seat, zone: string, cards: readonly CardInstanceId[]) => {
-    const seen = cards.filter((id) => state.cards[id]?.seenBy?.includes(viewer)).sort(byId);
-    const hidden = cards.filter((id) => !state.cards[id]?.seenBy?.includes(viewer));
+    const seen = cards.filter(seenByViewer).sort(byId);
+    const hidden = cards.filter((id) => !seenByViewer(id));
     const handles = hidden.map((_, index) => handleOf(owner, zone, seen.length + index));
     zones.push({
       key: `${owner}:${zone}`,
@@ -145,15 +148,15 @@ function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
     const player = state.players[owner];
     push(owner, owner, "mainDeck", player.mainDeck);
     push(owner, owner, "runeDeck", player.runeDeck);
-    if (owner !== viewer) push(owner, owner, "hand", player.hand);
+    if (viewer === null || owner !== viewer) push(owner, owner, "hand", player.hand);
   }
-  const seesFacedown = state.effects.some(
-    (effect) => effect.op.kind === "seeFacedown" && effect.target === viewer,
-  );
+  const seesFacedown =
+    viewer !== null &&
+    state.effects.some((effect) => effect.op.kind === "seeFacedown" && effect.target === viewer);
   state.battlefields.forEach((bf, index) => {
     const hidden = facedownCardsOf(bf).filter((id) => {
       const card = state.cards[id];
-      return card !== undefined && card.controller !== viewer;
+      return card !== undefined && (viewer === null || card.controller !== viewer);
     });
     if (hidden.length === 0 || seesFacedown) return;
     const first = state.cards[hidden[0]!]!;
@@ -162,11 +165,15 @@ function hiddenZones(state: GameState, viewer: Seat): HiddenZone[] {
   return zones;
 }
 
-function buildView(state: GameState, viewer: Seat): View {
+function buildView(state: GameState, viewer: Seat | null): View {
   const allIds = new Set<string>(Object.keys(state.cards));
-  // The opponent's collection (cards outside the game) is not part of the
-  // viewer's world: its cards and references to them vanish (they read as retired ids).
-  for (const id of state.players[opponentOf(viewer)].collection ?? []) allIds.delete(id);
+  // A collection (cards outside the game) is private to its owner and not part
+  // of the opponent's world (a spectator sees neither): its cards and
+  // references to them vanish (they read as retired ids).
+  const hiddenCollections: readonly Seat[] = viewer === null ? SEATS : [opponentOf(viewer)];
+  for (const seat of hiddenCollections) {
+    for (const id of state.players[seat].collection ?? []) allIds.delete(id);
+  }
   const zones = new Map<string, HiddenZone>();
   const zoneOf = new Map<CardInstanceId, string>();
   const handles = new Map<string, CardInstanceId>();
@@ -282,12 +289,10 @@ export function visibleCards(state: GameState, viewer: Seat): ReadonlySet<CardIn
 }
 
 /**
- * `state` as `viewer` may see it: same shape, hidden cards replaced by
- * handles, rng and nextInstance scrubbed. Deterministic, and identical for any
- * two states that differ only in which real cards sit in the zones hidden from
- * `viewer`.
+ * The shared walk behind `projectState` and `projectSpectatorState`: `viewer`
+ * is the seat whose view it is, or null for a spectator.
  */
-export function projectState(state: GameState, viewer: Seat): GameState {
+function projectFor(state: GameState, viewer: Seat | null): GameState {
   const view = buildView(state, viewer);
 
   const entries: [CardInstanceId, CardInstance][] = [...view.visible].map((cid) => [
@@ -443,28 +448,41 @@ export function projectState(state: GameState, viewer: Seat): GameState {
       pendingTriggers,
       pendingDecision,
       replacements: state.replacements.filter((effect) => effect.script === undefined),
-      abilityUses: Object.fromEntries(
-        Object.entries(state.abilityUses).filter(([key]) =>
-          view.visible.has(key.split(":", 1)[0] as CardInstanceId),
-        ),
-      ),
+      abilityUses:
+        viewer === null
+          ? {}
+          : Object.fromEntries(
+              Object.entries(state.abilityUses).filter(([key]) =>
+                view.visible.has(key.split(":", 1)[0] as CardInstanceId),
+              ),
+            ),
       // As chaves levam o defId (`seat:defId:abilityId`): o oponente não as vê.
       turnCounters: {
         ...state.turnCounters,
-        abilityPlayed: Object.fromEntries(
-          Object.entries(state.turnCounters.abilityPlayed).filter(([key]) =>
-            key.startsWith(`${viewer}:`),
-          ),
-        ),
+        abilityPlayed:
+          viewer === null
+            ? {}
+            : Object.fromEntries(
+                Object.entries(state.turnCounters.abilityPlayed).filter(([key]) =>
+                  key.startsWith(`${viewer}:`),
+                ),
+              ),
       },
-      // #606: the opponent's battlefield options and pick stay secret until both chose (487.4).
+      // #606: the opponent's battlefield options and pick stay secret until both chose (487.4);
+      // a spectator sees neither seat's options or pick.
       ...(state.setup === undefined
         ? {}
         : {
             setup: {
               ...state.setup,
-              options: { ...state.setup.options, [opponentOf(viewer)]: [] },
-              picks: { ...state.setup.picks, [opponentOf(viewer)]: null },
+              options:
+                viewer === null
+                  ? { p1: [], p2: [] }
+                  : { ...state.setup.options, [opponentOf(viewer)]: [] },
+              picks:
+                viewer === null
+                  ? { p1: null, p2: null }
+                  : { ...state.setup.picks, [opponentOf(viewer)]: null },
             },
           }),
       rng: { state: 0 },
@@ -474,6 +492,30 @@ export function projectState(state: GameState, viewer: Seat): GameState {
     relabel,
   ) as GameState;
   return { ...swept, cards };
+}
+
+/**
+ * `state` as `viewer` may see it: same shape, hidden cards replaced by
+ * handles, rng and nextInstance scrubbed. Deterministic, and identical for any
+ * two states that differ only in which real cards sit in the zones hidden from
+ * `viewer`.
+ */
+export function projectState(state: GameState, viewer: Seat): GameState {
+  return projectFor(state, viewer);
+}
+
+/**
+ * `state` as a spectator may see it: the same walk as `projectState` with no
+ * viewer seat. Both hands are hidden zones, both collections are left out, no
+ * private observation (`seenBy`) makes a card visible, setup options/picks and
+ * pending decision options are hidden for both seats, ability-use bookkeeping
+ * (`abilityUses`, `abilityPlayed`) is empty, `rng` and `nextInstance` are
+ * scrubbed and `hiddenFinalizedCards` is omitted. Deterministic, and identical
+ * for any two states that differ only in which real cards sit in the zones
+ * hidden from both seats.
+ */
+export function projectSpectatorState(state: GameState): GameState {
+  return projectFor(state, null);
 }
 
 /**
