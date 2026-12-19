@@ -378,7 +378,12 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     : "";
   const [catalogPage, setCatalogPage] = useState<CatalogPageState | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [catalogError, setCatalogError] = useState<{ key: string; message: string } | null>(null);
+  const [catalogError, setCatalogError] = useState<{
+    key: string;
+    message: string;
+    source: "replace" | "more";
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [slotArt, setSlotArt] = useState<Readonly<Record<string, string | null>>>({});
   const requestId = useRef(0);
   const pendingScroll = useRef<number | null>(null);
@@ -412,10 +417,11 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         setCatalogError({
           key: catalogKey,
           message: cause instanceof Error ? cause.message : "Couldn't load cards.",
+          source: "replace",
         });
       });
     return () => controller.abort();
-  }, [catalogKey, legendName, slot, q, type, cost, domain]);
+  }, [catalogKey, legendName, slot, q, type, cost, domain, attempt]);
 
   const slotNames = [legendName, championName].filter((item): item is string => item !== null);
   const slotKey = slotNames.join("\n");
@@ -439,7 +445,8 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
     return () => controller.abort();
   }, [slotKey]);
 
-  const loadingCatalog = legendName !== null && catalogPage?.key !== catalogKey;
+  const replaceFailed = catalogError?.key === catalogKey && catalogError.source === "replace";
+  const loadingCatalog = legendName !== null && catalogPage?.key !== catalogKey && !replaceFailed;
   const results = catalogPage?.key === catalogKey ? catalogPage : null;
 
   async function showMore() {
@@ -473,11 +480,21 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
         setCatalogError({
           key: catalogKey,
           message: cause instanceof Error ? cause.message : "Couldn't load cards.",
+          source: "more",
         });
       }
     } finally {
       setLoadingMore(false);
     }
+  }
+
+  function retry() {
+    if (catalogError?.key === catalogKey && catalogError.source === "more") {
+      void showMore();
+      return;
+    }
+    setCatalogError(null);
+    setAttempt((n) => n + 1);
   }
 
   function edit(next: DeckList) {
@@ -1025,9 +1042,11 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
                   <p role="status" className={styles.count} data-testid="catalog-count">
                     {loadingCatalog
                       ? "Loading cards…"
-                      : results?.total === 1
-                        ? "1 card"
-                        : `${results?.total ?? 0} cards`}
+                      : replaceFailed
+                        ? "0 cards"
+                        : results?.total === 1
+                          ? "1 card"
+                          : `${results?.total ?? 0} cards`}
                   </p>
                 </div>
 
@@ -1123,14 +1142,17 @@ export function DeckEditor({ initial, catalog, justCreated = false, initialAdd }
 
               {catalogError?.key === catalogKey && (
                 <p role="alert" className={styles.muted}>
-                  {catalogError.message}
+                  {catalogError.message}{" "}
+                  <button type="button" className={styles.secondary} onClick={() => retry()}>
+                    Try again
+                  </button>
                 </p>
               )}
               {loadingCatalog ? (
                 <p role="status" className={styles.muted}>
                   Loading cards…
                 </p>
-              ) : results === null || results.total === 0 ? (
+              ) : replaceFailed ? null : results === null || results.total === 0 ? (
                 <div className={styles.empty} data-testid="catalog-no-results">
                   <p className={styles.emptyTitle}>No cards match.</p>
                   <p className={styles.muted}>Try a different search or clear the filters.</p>
