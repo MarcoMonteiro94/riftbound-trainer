@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
 import type { GameState, IntentInput } from "@/lib/sim/engine";
 import {
   MemoryOnlineStore,
@@ -6,7 +7,13 @@ import {
   type MatchSnapshot,
   type ServerMessage,
 } from "@/lib/sim/online";
-import { RoomManager, hashToken, type RoomConnection } from "@/server/online/rooms";
+import {
+  RoomManager,
+  hashToken,
+  reconstructDefs,
+  type RoomConnection,
+  type RoomManagerOptions,
+} from "@/server/online/rooms";
 
 class TestConnection implements RoomConnection {
   readonly id: string;
@@ -52,9 +59,28 @@ function hello(
   return { type: "hello", v: V, action, ...extra };
 }
 
-async function createFixture(seed = 7): Promise<RoomFixture> {
+function starterList(index = 0): DeckList {
+  const deck = STARTER_DECKS[index]!;
+  return {
+    legend: deck.legend,
+    champion: deck.champion,
+    mainDeck: deck.mainDeck.map(({ name, count }) => ({ name, count })),
+    runes: deck.runes.map(({ name, count }) => ({ name, count })),
+    battlefields: [...deck.battlefields],
+  };
+}
+
+async function createFixture(
+  seed = 7,
+  managerOptions: Partial<RoomManagerOptions> = {},
+): Promise<RoomFixture> {
   const store = new MemoryOnlineStore({ now: () => 1_000 });
-  const manager = new RoomManager({ store, now: () => 1_000, onError: () => {} });
+  const manager = new RoomManager({
+    store,
+    now: () => 1_000,
+    onError: () => {},
+    ...managerOptions,
+  });
   const p1 = new TestConnection("p1");
   await manager.handleMessage(p1, hello("create", { name: "Alice", seed }));
   const welcome1 = p1.messages.find((message) => message.type === "welcome");
@@ -483,5 +509,172 @@ describe("RoomManager", () => {
     expect(latest(fixture.p1)?.seq).toBe(finalSeq + 2);
     expect(latest(resumed)?.view.turn.phase).toBe("main");
     expect(latest(resumed)?.view.turn.turnPlayer).toBe("p2");
+  });
+
+  it("validates deck messages in the lobby, blocks ready on invalid decks and unreadies on swap", async () => {
+    const fixture = await createFixture(7);
+    expect(
+      (
+        fixture.p1.messages.find((message) => message.type === "welcome") as Extract<
+          ServerMessage,
+          { type: "welcome" }
+        >
+      ).room.seed,
+    ).toBe(7);
+
+    // Swap to the other starter in the lobby.
+    await fixture.manager.handleMessage(fixture.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "starter", id: "garen" },
+    });
+    let room = [...fixture.p1.messages].reverse().find((message) => message.type === "room");
+    if (room?.type !== "room") throw new Error("missing room after deck");
+    expect(room.room.seats.p1?.deck).toEqual({
+      name: "Garen – Might of Demacia",
+      legend: "Garen - Might of Demacia",
+      champion: "Garen - Commander",
+    });
+    expect(JSON.stringify(room)).not.toContain("mainDeck");
+    expect(JSON.stringify(room)).not.toContain("deckLists");
+
+    // An illegal list clears the seat deck, unreadies and returns the issues.
+    const illegal: DeckList = { ...starterList(0), mainDeck: [{ name: "Gust", count: 1 }] };
+    await fixture.manager.handleMessage(fixture.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "list", list: illegal },
+    });
+    expect(fixture.p1.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "invalid_deck",
+      issues: [expect.objectContaining({ code: "main-deck-size" })],
+    });
+    room = [...fixture.p1.messages].reverse().find((message) => message.type === "room");
+    if (room?.type !== "room") throw new Error("missing room after invalid deck");
+    expect(room.room.seats.p1?.deck).toBeUndefined();
+    expect(room.room.seats.p1?.ready).toBe(false);
+
+    // Ready is blocked while the last deck choice is invalid.
+    await fixture.manager.handleMessage(fixture.p1, { type: "ready", v: V, ready: true });
+    expect(fixture.p1.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "invalid_deck",
+      issues: [expect.objectContaining({ code: "main-deck-size" })],
+    });
+    expect(fixture.p1.messages.some((message) => message.type === "matchStart")).toBe(false);
+
+    // A valid list resolves and allows ready; changing decks drops ready again.
+    await fixture.manager.handleMessage(fixture.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "list", list: starterList(0) },
+    });
+    expect(fixture.p1.messages.at(-1)).toMatchObject({ type: "room" });
+    await fixture.manager.handleMessage(fixture.p1, { type: "ready", v: V, ready: true });
+    await fixture.manager.handleMessage(fixture.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "starter", id: "garen" },
+    });
+    room = [...fixture.p1.messages].reverse().find((message) => message.type === "room");
+    if (room?.type !== "room") throw new Error("missing room after swap");
+    expect(room.room.seats.p1?.ready).toBe(false);
+  });
+
+  it("resolves saved decks through the lookup and fails clearly without one", async () => {
+    const withoutLookup = await createFixture(7);
+    await withoutLookup.manager.handleMessage(withoutLookup.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "saved", id: "deck-1" },
+    });
+    expect(withoutLookup.p1.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "invalid_deck",
+      message: "Saved decks need the database",
+    });
+
+    const withLookup = await createFixture(7, {
+      getSavedDeck: (id) =>
+        id === "deck-1" ? { name: "Saved Garen", list: starterList(1) } : null,
+    });
+    await withLookup.manager.handleMessage(withLookup.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "saved", id: "deck-1" },
+    });
+    const room = [...withLookup.p1.messages].reverse().find((message) => message.type === "room");
+    if (room?.type !== "room") throw new Error("missing room after saved deck");
+    expect(room.room.seats.p1?.deck).toEqual({
+      name: "Saved Garen",
+      legend: "Garen - Might of Demacia",
+      champion: "Garen - Commander",
+    });
+    await withLookup.manager.handleMessage(withLookup.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "saved", id: "missing" },
+    });
+    expect(withLookup.p1.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "invalid_deck",
+      message: 'Saved deck "missing" was not found',
+    });
+  });
+
+  it("freezes config and deck lists at start and persists the defs union", async () => {
+    const fixture = await createFixture(7);
+    await fixture.manager.handleMessage(fixture.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "starter", id: "annie" },
+    });
+    await fixture.manager.handleMessage(fixture.p2, {
+      type: "deck",
+      v: V,
+      deck: { kind: "starter", id: "garen" },
+    });
+    await startMatch(fixture);
+    const record = await fixture.store.findRoomByCode(fixture.code);
+    const match = await fixture.store.getMatch(record!.currentMatchId!);
+    expect(match?.config.setup).toBe("interactive");
+    expect(match?.config.seed).toBe(7);
+    expect(match?.deckLists.p1).toEqual(starterList(0));
+    expect(match?.deckLists.p2).toEqual(starterList(1));
+    const defs = reconstructDefs(match!.deckLists);
+    expect(JSON.stringify(defs)).toContain("Mystic Poro");
+    expect(JSON.stringify(defs)).toContain("Petty Officer");
+
+    await fixture.manager.handleMessage(fixture.p1, {
+      type: "deck",
+      v: V,
+      deck: { kind: "starter", id: "garen" },
+    });
+    expect(fixture.p1.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+    });
+    await fixture.manager.handleMessage(fixture.p1, { type: "ready", v: V, ready: true });
+    expect(fixture.p1.messages.at(-1)).toMatchObject({
+      type: "error",
+      code: "not_allowed",
+    });
+
+    // No seat frame carries the deck lists or config.
+    for (const connection of [fixture.p1, fixture.p2]) {
+      const wire = JSON.stringify(
+        connection.messages.map((message) =>
+          message.type === "welcome" ? { ...message, token: undefined } : message,
+        ),
+      );
+      expect(wire).not.toContain("deckLists");
+      expect(wire).not.toContain('"config"');
+    }
+    const p1Wire = JSON.stringify(fixture.p1.messages);
+    const p2Wire = JSON.stringify(fixture.p2.messages);
+    // Hidden main-deck card names never travel before the card is revealed in play.
+    expect(p1Wire).not.toContain("Petty Officer");
+    expect(p2Wire).not.toContain("Gust");
   });
 });

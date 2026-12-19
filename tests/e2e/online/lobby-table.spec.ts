@@ -168,8 +168,8 @@ test("two contexts create/join, ready with default starters, reach the table and
   await expect(pageA.getByTestId("online-seat-p2")).toContainText("Player 2");
   await expect(pageA.getByTestId("online-lobby-status")).toContainText("Your opponent is here");
   await expect(pageB.getByTestId("online-seat-p1")).toContainText("Ana");
-  expect(framesA.socketUrls.some((url) => url.includes(":3001"))).toBe(true);
-  expect(framesB.socketUrls.some((url) => url.includes(":3001"))).toBe(true);
+  expect(framesA.socketUrls.some((url) => url.includes(`:${fixture.port}`))).toBe(true);
+  expect(framesB.socketUrls.some((url) => url.includes(`:${fixture.port}`))).toBe(true);
 
   // Both ready with the default starters: p1 Annie, p2 Garen.
   await expect(pageA.getByTestId("online-lobby")).toContainText("Annie – Dark Child");

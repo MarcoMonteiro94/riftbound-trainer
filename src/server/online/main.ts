@@ -6,7 +6,7 @@
  */
 
 import { startOnlineServer } from "./server";
-import { selectOnlineStore } from "./postgres-store";
+import { createPostgresSavedDeckLookup, selectOnlineStore } from "./postgres-store";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -19,6 +19,11 @@ async function main(): Promise<void> {
   const selection = selectOnlineStore(process.env);
   const store = selection.store;
   console.log(`Online store: ${selection.kind} (${selection.reason})`);
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const savedDecks =
+    selection.kind === "postgres" && databaseUrl !== undefined && databaseUrl !== ""
+      ? createPostgresSavedDeckLookup(databaseUrl)
+      : undefined;
   const server = await startOnlineServer({
     port: envInt("ONLINE_PORT", 3001),
     host: process.env.ONLINE_HOST ?? "127.0.0.1",
@@ -30,6 +35,7 @@ async function main(): Promise<void> {
       maxMessages: envInt("ONLINE_RATE_LIMIT_MAX", 60),
       windowMs: envInt("ONLINE_RATE_LIMIT_WINDOW_MS", 1000),
     },
+    ...(savedDecks === undefined ? {} : { getSavedDeck: savedDecks.getSavedDeck }),
   });
 
   console.log(`Online server listening on ${server.url} (WebSocket ${server.wsUrl})`);
@@ -42,6 +48,7 @@ async function main(): Promise<void> {
     void server
       .close()
       .then(() => store.close?.())
+      .then(() => savedDecks?.close())
       .catch((error: unknown) => {
         console.error("Online server shutdown failed:", error);
       })

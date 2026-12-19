@@ -5,7 +5,7 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { DeckList } from "@/lib/sim/cards";
+import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
 import {
   hashValue,
   type GameConfigInput,
@@ -33,7 +33,8 @@ import {
   updateRoom,
 } from "@/lib/db/online";
 import { onlineMatches, onlineRooms } from "@/lib/db/schema";
-import { PostgresOnlineStore } from "@/server/online/postgres-store";
+import { createDeck } from "@/lib/db/decks";
+import { createPostgresSavedDeckLookup, PostgresOnlineStore } from "@/server/online/postgres-store";
 import { reconstructDefs } from "@/server/online/rooms";
 import { duelConfig } from "@/lib/sim/client/fixtures/decks";
 
@@ -458,5 +459,36 @@ describe("PostgresOnlineStore", () => {
     await store.close?.();
     await store.close?.();
     expect(closeCalls).toBe(3);
+  });
+});
+
+describe("saved deck lookup for the online lobby", () => {
+  it("resolves a stored deck by id and reports a malformed or missing id as null", async () => {
+    const starter = STARTER_DECKS[1]!;
+    const list: DeckList = {
+      legend: starter.legend,
+      champion: starter.champion,
+      mainDeck: starter.mainDeck.map(({ name, count }) => ({ name, count })),
+      runes: starter.runes.map(({ name, count }) => ({ name, count })),
+      battlefields: [...starter.battlefields],
+    };
+    const created = await createDeck(db, { name: "DB Garen", list, isLegal: true });
+    const lookup = createPostgresSavedDeckLookup(withDatabase(url, dbName));
+    try {
+      const resolved = await resolveDeckChoice(
+        { kind: "saved", id: created.id },
+        { getSavedDeck: lookup.getSavedDeck },
+      );
+      expect(resolved.name).toBe("DB Garen");
+      expect(resolved.summary).toEqual({
+        name: "DB Garen",
+        legend: starter.legend,
+        champion: starter.champion,
+      });
+      expect(await lookup.getSavedDeck("not-a-uuid")).toBeNull();
+      expect(await lookup.getSavedDeck(randomUUID())).toBeNull();
+    } finally {
+      await lookup.close();
+    }
   });
 });

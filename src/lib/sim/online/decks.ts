@@ -74,6 +74,50 @@ export function publicDeckSummary(list: DeckList, name: string): PublicDeckSumma
   return { name, legend: list.legend, champion: list.champion };
 }
 
+/** Bounds for a `list` choice (matches the wire limits in protocol.ts). */
+export const MAX_DECK_LIST_ENTRIES = 200;
+export const MAX_DECK_LIST_BATTLEFIELDS = 10;
+export const MAX_DECK_LIST_COPIES = 99;
+export const MAX_DECK_LIST_NAME_LENGTH = 120;
+
+/** Plain-language limit errors for a raw list choice, before the full Zod parse. */
+function listLimitError(raw: unknown): string | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const record = raw as Record<string, unknown>;
+  const entries = (key: string, max: number): boolean =>
+    Array.isArray(record[key]) && record[key].length > max;
+  if (entries("mainDeck", MAX_DECK_LIST_ENTRIES)) return "the Main Deck list has too many entries";
+  if (entries("runes", MAX_DECK_LIST_ENTRIES)) return "the Rune Deck list has too many entries";
+  if (entries("sideboard", MAX_DECK_LIST_ENTRIES)) return "the sideboard list has too many entries";
+  if (Array.isArray(record.battlefields) && record.battlefields.length > MAX_DECK_LIST_BATTLEFIELDS)
+    return "the Battlefield list has too many entries";
+  for (const key of ["legend", "champion"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.length > MAX_DECK_LIST_NAME_LENGTH)
+      return `${key} is too long`;
+  }
+  for (const key of ["mainDeck", "runes", "sideboard"]) {
+    const value = record[key];
+    if (!Array.isArray(value)) continue;
+    for (const entry of value) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const item = entry as Record<string, unknown>;
+      if (typeof item.name === "string" && item.name.length > MAX_DECK_LIST_NAME_LENGTH)
+        return "a card name is too long";
+      if (typeof item.count === "number" && item.count > MAX_DECK_LIST_COPIES)
+        return "a card count is too high";
+    }
+  }
+  if (
+    Array.isArray(record.battlefields) &&
+    record.battlefields.some(
+      (name) => typeof name === "string" && name.length > MAX_DECK_LIST_NAME_LENGTH,
+    )
+  )
+    return "a Battlefield name is too long";
+  return null;
+}
+
 function starterDeckList(id: "annie" | "garen"): {
   readonly name: string;
   readonly list: DeckList;
@@ -136,6 +180,10 @@ export async function resolveDeckChoice(
     }
   }
 
+  if (choice.kind === "list") {
+    const limit = listLimitError(rawList);
+    if (limit !== null) throw new DeckChoiceError(`Invalid deck: ${limit}`);
+  }
   const parsed = deckListSchema.safeParse(rawList);
   if (!parsed.success) {
     const detail = parsed.error.issues

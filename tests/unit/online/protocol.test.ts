@@ -330,4 +330,38 @@ describe("protocol v1", () => {
     expect(rejectionCodeSchema.safeParse("room_full").success).toBe(true);
     expect(rejectionCodeSchema.safeParse("not_a_code").success).toBe(false);
   });
+
+  it("parses an invalid_deck error with deck issues", () => {
+    const message: ServerMessage = {
+      type: "error",
+      v: 1,
+      code: "invalid_deck",
+      message: "The Main Deck has 1 card; the minimum is 40.",
+      issues: [{ code: "main-deck-size", message: "The Main Deck has 1 card." }],
+    };
+    expect(serverMessageSchema.safeParse(message).success).toBe(true);
+    const parsed = parseServerMessage(message);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const error = parsed.message as Extract<ServerMessage, { type: "error" }>;
+      expect(error.issues).toEqual([
+        { code: "main-deck-size", message: "The Main Deck has 1 card." },
+      ]);
+    }
+    expect(
+      serverMessageSchema.safeParse({
+        ...message,
+        issues: [{ code: "x" }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects out-of-range and non-integer seeds on hello create", () => {
+    for (const seed of [-1, 0x100000000, 1.5, "7"]) {
+      expect(parseClientMessage({ type: "hello", v: 1, action: "create", seed }).ok).toBe(false);
+    }
+    expect(parseClientMessage({ type: "hello", v: 1, action: "create", seed: 0xffffffff }).ok).toBe(
+      true,
+    );
+  });
 });

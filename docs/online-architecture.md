@@ -140,15 +140,26 @@ Relógio, gerador de id e TTL são injetáveis.
 `resolveDeckChoice(choice, options?)`:
 
 - `starter` → `STARTER_DECKS` (`annie`/`garen`);
-- `saved` → callback `getSavedDeck(id, ownerId)`; sem callback falha com
-  `invalid_deck` ("Saved decks need the database"); callback ausente devolve
-  `null` → `invalid_deck` (ligação com DB na I3/I5);
-- `list` → `DeckList` do cliente, validado por `deckListSchema` + `validateDeck`.
+- `saved` → callback `getSavedDeck(id, ownerId)`; o servidor liga o lookup ao
+  repositório `decks` (`createPostgresSavedDeckLookup`, ids UUID; id malformado
+  ou ausente vira `invalid_deck` claro) quando há Postgres; sem DB falha com
+  `invalid_deck` ("Saved decks need the database");
+- `list` → `DeckList` do cliente, com limites explícitos (`MAX_DECK_LIST_*` em
+  `decks.ts`, equivalentes aos do protocolo) + `deckListSchema` + `validateDeck`.
 
 Falhas viram `DeckChoiceError` (`code: "invalid_deck"`, `issues`, mensagens em
-inglês). Sucesso monta `{ choice, name, list, config, defs, unscriptedCount,
+inglês); o servidor devolve `error` com `issues` e bloqueia `ready` até um deck
+válido. Sucesso monta `{ choice, name, list, config, defs, unscriptedCount,
 summary }` com `publicDeckSummary` (`{ name, legend, champion }`, nunca a
 lista). `deckListToConfig` converte para `DeckConfig` + defs (tokens/scripts).
+No lobby, `deck`/`ready` só mudam em `lobby`; trocar de deck desmarca `ready` e
+um deck inválido limpa o deck do assento. No `startMatch`, `config`, `deckLists`
+e `defs` (união dos dois decks) são congelados e persistidos com `defsHash`.
+Seed vem de `hello create` (ou `randomBytes(4)`), aparece no `RoomView` desde o
+lobby e é público. A UI (`/online` e `/online/room/<code>`) oferece seed
+opcional no hub e seletor de decks no lobby (starters + saved via
+`loadDeckCatalog`), mostra o resumo público do oponente e as issues de
+validação.
 
 ## Invariantes e testes
 
