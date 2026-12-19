@@ -191,15 +191,20 @@ jobs:
           - project: desktop
             shard: 1
             slug: desktop-1
+            # Medido no PR #918: o 2/2 ficou mais pesado; 63:55 equilibra os dois.
+            weights: "63:55"
           - project: desktop
             shard: 2
             slug: desktop-2
+            weights: "63:55"
           - project: mobile
             shard: 1
             slug: mobile-1
+            weights: ""
           - project: mobile
             shard: 2
             slug: mobile-2
+            weights: ""
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
@@ -217,7 +222,7 @@ jobs:
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
       # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
       # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
-      - run: pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
+      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: always()
         with:

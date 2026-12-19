@@ -78,7 +78,11 @@ describe("CI pipeline (#882)", () => {
         expect(real).toContain(`shard: ${shard}`);
         expect(real).toContain(`slug: ${project}-${shard}`);
       }
-    expect(real).toContain("--project=${{ matrix.project }} --shard=${{ matrix.shard }}/2");
+    // O shard 2/2 do desktop ficou mais pesado; o peso desloca testes para o 1/2.
+    expect(real.match(/weights: "63:55"/g)).toHaveLength(2);
+    expect(real).toContain(
+      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2",
+    );
     expect(real).toContain('E2E_WORKERS: "4"');
     expect(real).toContain("fail-fast: false");
     expect(real).not.toContain("retry");
