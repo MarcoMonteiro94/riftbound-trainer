@@ -12,7 +12,8 @@ import { validateDeck, type DeckIssue, type DeckList } from "./deck-list";
 import { parseDeckText, type DeckTextWarning } from "./deck-text";
 import { unsupportedCards, type UnsupportedCard } from "./rules-support";
 
-export type ImportSectionId = "legend" | "champion" | "mainDeck" | "runes" | "battlefields";
+export type ImportSectionId =
+  "legend" | "champion" | "mainDeck" | "runes" | "battlefields" | "sideboard";
 
 /** Uma carta reconhecida da lista, já casada com o catálogo (nome canônico). */
 export interface ImportCardRow {
@@ -94,6 +95,11 @@ function importCards(
       id: "battlefields",
       label: "Battlefields",
       rows: [...battlefields].map(([name, count]) => row(name, count)),
+    },
+    {
+      id: "sideboard",
+      label: "Sideboard",
+      rows: (list.sideboard ?? []).map((e) => row(e.name, e.count)),
     },
   ];
   return sections.filter((section) => section.rows.length > 0);

@@ -101,8 +101,8 @@ export function ImportDeck({ catalog }: ImportDeckProps) {
           </label>
           <p className={styles.muted}>
             One card per line, like “3 Incinerate” or “Incinerate x3”. Sections (Legend, Champion,
-            Main Deck, Runes, Battlefields) are optional, and Piltover Archive exports work as they
-            are.
+            Main Deck, Runes, Battlefields, Sideboard) are optional, and Piltover Archive exports
+            work as they are.
           </p>
         </section>
 
