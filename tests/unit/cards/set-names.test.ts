@@ -11,6 +11,8 @@ describe("set names", () => {
   it("spells out the full name, with the code in menus", () => {
     expect(setName("OGN")).toBe("Origins");
     expect(setLabel("OGN")).toBe("Origins (OGN)");
+    expect(setName("RFTB")).toBe("Riftbound Bundles");
+    expect(setLabel("RFTB")).toBe("Riftbound Bundles (RFTB)");
   });
 
   it("falls back to the code for an unknown set", () => {

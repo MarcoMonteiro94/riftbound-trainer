@@ -14,6 +14,7 @@ export const SET_NAMES: Readonly<Record<string, string>> = {
   PR: "Promos",
   JDG: "Judge Promos",
   RWB: "Riftbound Worlds Bundle 2025",
+  RFTB: "Riftbound Bundles",
   SGN: "Secret Garden",
   KDA: "Riftbound x K/DA: Couture Collection",
   GRFT: "Gift of the Rift Bundle",

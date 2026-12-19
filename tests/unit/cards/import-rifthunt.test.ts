@@ -130,8 +130,8 @@ describe("rules text", () => {
 describe("buildRiftHuntCatalog on the recorded sample", () => {
   it("builds valid entries, one per canonical name, sorted", () => {
     const { cards, errors } = build();
-    // The recorded sample is a subset, so aliases whose source printing is not in it are expected.
-    expect(errors.filter((error) => !error.includes("legacy alias source"))).toEqual([]);
+    // The updated sample covers every legacy alias source, including the RFTB ones (#888).
+    expect(errors).toEqual([]);
     for (const entry of cards) expect(() => catalogCardSchema.parse(entry)).not.toThrow();
     const names = cards.map((entry) => entry.name);
     expect(new Set(names).size).toBe(names.length);
@@ -224,11 +224,13 @@ describe("buildRiftHuntCatalog on the recorded sample", () => {
     ]);
     expect(card("Aspirant's Climb").prints.map((p) => p.riftbound_id)).toEqual([
       "pr-276a-298",
+      "rftb-276a-298",
       "rwb-276a-298",
     ]);
     expect(card("Teemo - Swift Scout").prints).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ riftbound_id: "rwb-263a-298" }),
+        expect.objectContaining({ riftbound_id: "rftb-263a-298", set: "RFTB" }),
+        expect.objectContaining({ riftbound_id: "rwb-263a-298", set: "RWB" }),
         expect.objectContaining({ riftbound_id: "pr-263a-298", alternateArt: true }),
       ]),
     );
@@ -310,6 +312,7 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
     expect(setLabel("RAD")).toBe("Radiance (RAD)");
     expect(setLabel("LGC")).toBe("Legacy (LGC)");
     expect(setLabel("KDA")).toBe("Riftbound x K/DA: Couture Collection (KDA)");
+    expect(setLabel("RFTB")).toBe("Riftbound Bundles (RFTB)");
     const sets = new Set(getCardCatalog().flatMap((card) => card.prints.map((p) => p.set)));
     expect([...sets].sort()).toEqual([
       "GRFT",
@@ -321,6 +324,7 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
       "OPP",
       "PR",
       "RAD",
+      "RFTB",
       "RWB",
       "SFD",
       "SGN",
@@ -335,6 +339,24 @@ describe("catalog.json from RiftHunt (issue #463 single source)", () => {
     expect(findCatalogCard("Bilgewater Tracker")).toBeDefined();
     expect(findCatalogCard("Backwoods Ascetic")).toBeDefined();
     expect(findCatalogCard("Conflicted Conscript")).toBeDefined();
+  });
+
+  it("imports the RFTB bundle prints and keeps the legacy pr/rwb print ids", () => {
+    for (const [name, id] of [
+      ["Teemo - Swift Scout", "rftb-263a-298"],
+      ["Bandle Tree", "rftb-278a-298"],
+      ["The Grand Plaza", "rftb-293a-298"],
+      ["Aspirant's Climb", "rftb-276a-298"],
+    ] as const) {
+      const entry = findCatalogCard(name);
+      expect(entry, name).toBeDefined();
+      expect(entry!.prints, name).toEqual(
+        expect.arrayContaining([expect.objectContaining({ riftbound_id: id, set: "RFTB" })]),
+      );
+    }
+    expect(findCatalogCard("The Grand Plaza")!.prints.map((p) => p.riftbound_id)).toEqual(
+      expect.arrayContaining(["pr-293a-298", "rwb-293a-298", "rftb-293a-298"]),
+    );
   });
 
   it("keeps every existing card name and print id", () => {
