@@ -757,7 +757,8 @@ export function PlayTable({
   // Touch and mouse see the card on the card itself (tap, hover); the keyboard keeps a
   // View card button in the action (#536).
   const abilityCard = abilityOpen === null ? null : findCard(table, abilityOpen);
-  const viewed = selectedCard ?? abilityCard;
+  const moveCard = group.length === 1 ? findCard(table, group[0]!) : null;
+  const viewed = selectedCard ?? abilityCard ?? moveCard;
   const viewCard = useCardPreview(viewed === null ? null : previewOf(viewed), {
     clickToOpen: true,
     hover: false,
@@ -1124,6 +1125,18 @@ export function PlayTable({
                   <span className={styles.actionHint} aria-hidden="true">
                     {destinations.length === 0 ? "Can't move together" : "Tap where to move"}
                   </span>
+                  {group.length === 1 ? (
+                    <button
+                      type="button"
+                      className={`${styles.actionIcon} ${styles.actionView}`}
+                      aria-haspopup="dialog"
+                      aria-label="View card"
+                      title="View card"
+                      {...viewCard.bind}
+                    >
+                      <ToastIcon kind="view" />
+                    </button>
+                  ) : null}
                   {group.length === 1 ? abilityButtons(group[0]!, false) : null}
                   <button
                     type="button"

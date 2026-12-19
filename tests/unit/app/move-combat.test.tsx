@@ -66,6 +66,31 @@ describe("moving units", () => {
     expect(c.getState().showdown?.battlefield).toBe(bf.card);
   });
 
+  it("a single move selection offers View card, which opens the large preview and returns focus on Esc", () => {
+    render(createScenarioController("occupied-battlefield"), <PlayTable />);
+    click(buttons("Move a-unit-2")[0]);
+    const bar = container.querySelector('[data-testid="play-action"]');
+    expect(bar?.querySelector('[role="status"]')?.textContent).toContain("1 unit selected");
+    const view = bar?.querySelector<HTMLButtonElement>('button[aria-label="View card"]');
+    expect(view).not.toBeNull();
+    expect([...bar!.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+      "View card",
+      "Cancel",
+    ]);
+    view!.focus();
+    click(view!);
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog?.getAttribute("aria-label")).toBe("a-unit-2, large preview");
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(view);
+    expect(container.querySelector('[data-testid="play-action"]')).not.toBeNull();
+  });
+
   it("an exhausted unit is not a move button", () => {
     render(createScenarioController("occupied-battlefield"), <PlayTable />);
     expect(buttons("Move a-unit-2")).toHaveLength(1);
