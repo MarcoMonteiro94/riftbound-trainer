@@ -53,7 +53,7 @@ import {
 import { anchorVars, useAnchorRect } from "@/components/table/use-anchor-rect";
 import { useBoardCanvas } from "@/components/table/use-board-canvas";
 import { UndoRedoControls } from "./undo-redo";
-import { ConcedeControl, MatchLifecycle } from "./match-lifecycle";
+import { ConcedeControl, MatchLifecycle, type OnlineLifecycle } from "./match-lifecycle";
 import {
   DEFAULT_HOT_SEAT_PREFS,
   PracticeControls,
@@ -82,6 +82,12 @@ import {
 import { playerTurnNumber } from "@/lib/sim/client/turn-number";
 import styles from "./match-table.module.css";
 
+export interface OnlineTableSlots {
+  readonly banners?: React.ReactNode;
+  readonly panel?: React.ReactNode;
+  readonly lifecycle?: OnlineLifecycle["slots"];
+}
+
 export interface OnlineTableChrome {
   readonly title: string;
   readonly roomCode: string;
@@ -95,6 +101,7 @@ export interface OnlineTableChrome {
   readonly onRematch: () => void;
   readonly onLeaveRoom: () => void;
   readonly lobbyPanel: React.ReactNode;
+  readonly slots?: OnlineTableSlots;
 }
 
 const FOCUSABLE =
@@ -504,6 +511,7 @@ export function MatchTable({
                 Sending…
               </div>
             ) : null}
+            {online?.slots?.banners}
             {leave && guarded && (
               <AbandonConfirmation
                 confirmLabel={leave.confirmLabel}
@@ -563,6 +571,7 @@ export function MatchTable({
                       onSkipAnimationChange={(skip) => setPrefs({ ...prefs, skipBotDelay: skip })}
                     />
                   ) : null}
+                  {online?.slots?.panel}
                   <ChainPanel key={seat} seat={seat} defs={defs} />
                   <BattlefieldPrompt
                     key={`prompt-${seat}`}
@@ -634,6 +643,9 @@ export function MatchTable({
                             rematch: online.rematch,
                             onRematch: online.onRematch,
                             onLeaveRoom: online.onLeaveRoom,
+                            ...(online.slots?.lifecycle === undefined
+                              ? {}
+                              : { slots: online.slots.lifecycle }),
                           }
                     }
                     onRematch={guardedRematch}

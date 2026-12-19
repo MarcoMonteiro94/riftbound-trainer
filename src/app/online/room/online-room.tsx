@@ -34,6 +34,7 @@ import {
   type OnlineDeckOption,
 } from "../online-lobby";
 import { OnlineTable } from "../online-table";
+import { lobbySlotsFor } from "../slots/online-room-slots";
 import styles from "../online.module.css";
 
 export interface OnlineRoomProps {
@@ -244,6 +245,7 @@ export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
         selectedDeck={selectedDeck ?? defaultDeckOptionKey(seat)}
         deckError={deckError}
         error={error}
+        slots={lobbySlotsFor({ room, seat, connection: status })}
         onSelectDeck={selectDeck}
         onReady={sendReady}
         onLeaveRoom={leaveRoom}

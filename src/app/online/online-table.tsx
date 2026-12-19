@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+/**
+ * Mesa online (F7 I4): `MatchProvider` com o controller remoto e
+ * `MatchTable` em modo online. Relógios/placas, slot do painel e slots de
+ * ciclo de vida vêm dos módulos em `slots/` para I6–I9 plugarem features
+ * sem editar esta composição.
+ */
+
 import type { Seat } from "@/lib/sim/engine";
 import type { RoomView } from "@/lib/sim/online";
 import type { ConnectionStatus } from "@/lib/sim/online/connection";
@@ -13,19 +19,13 @@ import {
   usePresence,
   useRematch,
 } from "@/lib/sim/client/react";
-import { PlayerNamesProvider, type SeatPlates } from "@/components/table/player-names";
+import { PlayerNamesProvider } from "@/components/table/player-names";
 import { MatchTable } from "@/app/practice/match-table";
-import { OnlineRoomPanel } from "./online-lobby";
+import { OnlineRoomPanel } from "./online-room-panel";
+import { useOnlineSeatPlates } from "./slots/online-plates";
+import { onlineTableSlotsFor, roomPanelSlotsFor } from "./slots/online-room-slots";
 
 const otherSeat = (seat: Seat): Seat => (seat === "p1" ? "p2" : "p1");
-
-function formatClock(deadline: number | undefined, now: number): string | undefined {
-  if (deadline === undefined) return undefined;
-  const remaining = Math.max(0, deadline - now);
-  const minutes = Math.floor(remaining / 60_000);
-  const seconds = Math.floor((remaining % 60_000) / 1_000);
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
 
 export interface OnlineTableProps {
   readonly controller: RemoteMatchController;
@@ -57,26 +57,13 @@ function OnlineMatch({
   const opponentSeat = otherSeat(seat);
   const opponentName =
     presence.seats[opponentSeat].name || room.seats[opponentSeat]?.name || "Opponent";
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, []);
+  const plates = useOnlineSeatPlates({ seat, opponentSeat, opponentName, clocks });
   const inviteUrl =
     typeof window === "undefined"
       ? `/online/room/${room.code}`
       : `${window.location.origin}/online/room/${room.code}`;
-  const clockFor = (who: Seat) =>
-    formatClock(clocks.actionDeadlineAt[who], now) ??
-    formatClock(clocks.disconnectDeadlineAt[who], now);
-  const plates: SeatPlates = {
-    [seat]: { name: "You", ...(clockFor(seat) === undefined ? {} : { clock: clockFor(seat) }) },
-    [opponentSeat]: {
-      name: opponentName,
-      ...(clockFor(opponentSeat) === undefined ? {} : { clock: clockFor(opponentSeat) }),
-    },
-  };
   const sourceLabel = `Room ${room.code}${room.seed !== undefined ? ` · Seed ${room.seed}` : ""}`;
+  const slotContext = { room, seat, connection };
   return (
     <PlayerNamesProvider plates={plates}>
       <MatchTable
@@ -102,10 +89,12 @@ function OnlineMatch({
               inviteUrl={inviteUrl}
               presence={presence}
               rematch={rematch}
+              slots={roomPanelSlotsFor(slotContext)}
               onRematch={() => controller.requestRematch()}
               onLeaveRoom={onLeaveRoom}
             />
           ),
+          slots: onlineTableSlotsFor(slotContext),
         }}
       />
     </PlayerNamesProvider>

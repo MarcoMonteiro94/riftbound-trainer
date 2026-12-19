@@ -1,0 +1,89 @@
+/**
+ * Tipos públicos do controller remoto online e contrato das extensões por
+ * feature (F7 I4–I9). `online-controller.ts` re-exporta estes tipos.
+ */
+
+import type { Intent, Seat } from "@/lib/sim/engine";
+import type {
+  ClientMessage,
+  MatchClocks,
+  MatchSnapshot,
+  PresenceView,
+  RematchView,
+  ServerMessage,
+} from "@/lib/sim/online";
+import type { ConnectionStatus, OnlineConnection } from "@/lib/sim/online/connection";
+import type { MatchController } from "../match-controller";
+
+export interface RemoteMatchControllerOptions {
+  readonly connection: OnlineConnection;
+  readonly roomCode: string;
+  readonly seat: Seat;
+  readonly initial: MatchSnapshot;
+  readonly onSnapshot?: (snapshot: MatchSnapshot) => void;
+}
+
+export interface RemoteMatchController extends MatchController {
+  readonly online: true;
+  /** Advances with a server message (state/welcome/matchStart/presence/rematch/rejected). */
+  applyServerMessage(message: ServerMessage): void;
+  getConnection(): { readonly status: ConnectionStatus; readonly pendingIntentId: string | null };
+  getLastRejection(): {
+    readonly nonce: number;
+    readonly code: string;
+    readonly message: string;
+  } | null;
+  getLastLocalIntent(): {
+    readonly intentId: string;
+    readonly intent: Intent;
+    readonly sentAt: number;
+  } | null;
+  getClocks(): MatchClocks;
+  getPresence(): PresenceView;
+  getRematch(): RematchView;
+  requestRematch(): void;
+}
+
+export interface PendingRemoteIntent {
+  readonly intentId: string;
+  readonly intent: Intent;
+  readonly expectedSeq: number;
+  readonly sentAt: number;
+}
+
+export interface LocalRemoteIntent {
+  readonly intentId: string;
+  readonly intent: Intent;
+  readonly sentAt: number;
+}
+
+/** Stateful helpers handed to a per-feature controller extension. */
+export interface RemoteControllerExtensionApi {
+  readonly seat: Seat;
+  readonly connection: OnlineConnection;
+  getSnapshot(): MatchSnapshot;
+  patchSnapshot(patch: Partial<MatchSnapshot>): void;
+  notify(): void;
+  getPendingIntent(): PendingRemoteIntent | null;
+  setPendingIntent(pending: PendingRemoteIntent | null): void;
+  getLastLocalIntent(): LocalRemoteIntent | null;
+  setLastLocalIntent(intent: LocalRemoteIntent | null): void;
+  sendClientMessage(message: ClientMessage): boolean;
+}
+
+export interface RejectedHandlingContext {
+  readonly message: Extract<ServerMessage, { type: "rejected" }>;
+  readonly stale: boolean;
+}
+
+/**
+ * Per-feature extension of the remote controller. `handleServerMessage` runs
+ * for the messages the core does not consume (e.g. `rematch`, `queue`) and
+ * returns true when it handled it; `handleRejected` runs before the core
+ * records a rejection and returns true when it consumed/suppressed it.
+ */
+export interface RemoteControllerExtension {
+  readonly name: string;
+  handleServerMessage?(message: ServerMessage, api: RemoteControllerExtensionApi): boolean;
+  handleRejected?(context: RejectedHandlingContext, api: RemoteControllerExtensionApi): boolean;
+}

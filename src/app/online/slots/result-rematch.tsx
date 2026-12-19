@@ -1,0 +1,46 @@
+"use client";
+
+/** Ações de rematch do resultado online (F7 I7b, extraído do lifecycle). */
+
+import type { RematchView } from "@/lib/sim/online";
+import styles from "../../practice/match-lifecycle.module.css";
+
+export interface OnlineResultRematchProps {
+  readonly youVoted: boolean;
+  readonly opponentVoted: boolean;
+  readonly status: RematchView["status"];
+  readonly onRematch: () => void;
+}
+
+export function OnlineResultRematch({
+  youVoted,
+  opponentVoted,
+  status,
+  onRematch,
+}: OnlineResultRematchProps) {
+  return (
+    <>
+      {opponentVoted && !youVoted ? (
+        <p className={styles.muted} data-testid="online-rematch-hint" role="status">
+          Opponent wants a rematch.
+        </p>
+      ) : null}
+      {status === "starting" ? (
+        <p className={styles.muted} data-testid="online-rematch-starting" role="status">
+          Starting rematch…
+        </p>
+      ) : (
+        <button
+          type="button"
+          className={`${styles.primary} ${styles.resultPrimary}`}
+          data-primary="true"
+          data-testid="online-rematch"
+          disabled={youVoted}
+          onClick={onRematch}
+        >
+          {youVoted ? "Waiting for Opponent…" : "Rematch"}
+        </button>
+      )}
+    </>
+  );
+}
