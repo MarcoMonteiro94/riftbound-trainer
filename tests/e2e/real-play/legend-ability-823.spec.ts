@@ -5,7 +5,7 @@ import { realPlayUse, test } from "./support";
 
 test.use(realPlayUse);
 
-const SEED = 3;
+const SEED = 7;
 
 // #823: the bot must activate a Legend ability paid with exhaustSelf when its effect
 // is worth the cost (Viktor - Herald of the Arcane: 1 Energy, Exhaust: play a Recruit).
