@@ -34,7 +34,7 @@ import {
   tokenCreatorCard,
   tokenFallbackRules,
 } from "@/lib/sim/cards";
-import { showdownSummary } from "./combat";
+import { showdownSummary, spectatorSeatName } from "./combat";
 
 export interface MightView {
   readonly printed: number;
@@ -425,6 +425,7 @@ function playerView(
   revealDeck = false,
   runeDeckNames?: Partial<Record<Seat, string>>,
   opponentName: string = "Opponent",
+  spectator = false,
 ): PlayerView {
   const zones = ctx.state.players[seat];
   const view = (id: CardInstanceId) => cardView(ctx, id);
@@ -438,7 +439,7 @@ function playerView(
   return {
     seat,
     isViewer: seat === viewer,
-    title: seat === viewer ? "You" : opponentName,
+    title: spectator ? spectatorSeatName(seat) : seat === viewer ? "You" : opponentName,
     points: zones.points,
     legend,
     champion: zones.championZone.map(view),
@@ -482,6 +483,8 @@ export interface TableViewOptions {
   readonly runeDeckNames?: Partial<Record<Seat, string>>;
   /** How the other seat is named in the Showdown line: "Bot" against the bot (#749). */
   readonly opponentName?: string;
+  /** Spectator view (#929): neutral "Player 1"/"Player 2" labels, no "You"/"Opponent". */
+  readonly spectator?: boolean;
 }
 
 /**
@@ -497,7 +500,14 @@ export function buildTableView(
   options: TableViewOptions = {},
 ): TableView {
   const ctx: Ctx = { state, defs, providers };
-  const summary = showdownSummary(state, defs, viewer, options.opponentName);
+  const summary = showdownSummary(
+    state,
+    defs,
+    viewer,
+    options.opponentName,
+    options.spectator === true,
+  );
+  const seatLabel = (seat: Seat) => spectatorSeatName(seat);
   const view = (id: CardInstanceId) => cardView(ctx, id);
   const battlefields = state.battlefields.map((bf): BattlefieldView => {
     const status: BattlefieldStatus =
@@ -510,7 +520,7 @@ export function buildTableView(
       status === "contested"
         ? "Contested"
         : status === "controlled"
-          ? `Controlled by ${whose(bf.controller!, viewer)}`
+          ? `Controlled by ${options.spectator === true ? seatLabel(bf.controller!) : whose(bf.controller!, viewer)}`
           : "Uncontrolled";
     const { units, loose: gear } = withAttachments(ctx, bf.units, bf.gear);
     const yourUnits = units.filter((unit) => unit.controller === viewer);
@@ -551,7 +561,11 @@ export function buildTableView(
   });
   const { turn } = state;
   const turnWhose =
-    turn.turnPlayer === viewer ? "Your turn" : `${options.opponentName ?? "Opponent"}'s turn`;
+    options.spectator === true
+      ? `${seatLabel(turn.turnPlayer)}'s turn`
+      : turn.turnPlayer === viewer
+        ? "Your turn"
+        : `${options.opponentName ?? "Opponent"}'s turn`;
   return {
     viewer,
     turnNumber: turn.number,
@@ -562,7 +576,15 @@ export function buildTableView(
         ? PHASE_NAMES[turn.phase]
         : `Turn ${turn.turnsStarted?.[turn.turnPlayer] ?? turn.number} · ${turnWhose} · ${PHASE_NAMES[turn.phase]}`,
     victoryScore: victoryScoreOf(state, defs, providers),
-    you: playerView(ctx, viewer, viewer, false, options.runeDeckNames, options.opponentName),
+    you: playerView(
+      ctx,
+      viewer,
+      viewer,
+      false,
+      options.runeDeckNames,
+      options.opponentName,
+      options.spectator === true,
+    ),
     opponent: playerView(
       ctx,
       opponentOf(viewer),
@@ -570,6 +592,7 @@ export function buildTableView(
       options.revealOpponentDeck === true,
       options.runeDeckNames,
       options.opponentName,
+      options.spectator === true,
     ),
     battlefields,
   };

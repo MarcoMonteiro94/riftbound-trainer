@@ -126,6 +126,40 @@ function expectSpectatorFramesClean(recorder: FrameRecorder): void {
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
 
+/** #929: the game screen never scrolls the page and the board fits the viewport. */
+async function expectGameScreenFits(page: Page, label: string): Promise<void> {
+  const metrics = await page.evaluate(() => {
+    const doc = document.documentElement;
+    const body = document.body;
+    return {
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+      docW: doc.scrollWidth,
+      docH: doc.scrollHeight,
+      bodyW: body.scrollWidth,
+      bodyH: body.scrollHeight,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    };
+  });
+  expect(metrics.docW, `${label}: document scrollWidth`).toBeLessThanOrEqual(metrics.vw);
+  expect(metrics.docH, `${label}: document scrollHeight`).toBeLessThanOrEqual(metrics.vh);
+  expect(metrics.bodyW, `${label}: body scrollWidth`).toBeLessThanOrEqual(metrics.vw);
+  expect(metrics.bodyH, `${label}: body scrollHeight`).toBeLessThanOrEqual(metrics.vh);
+  expect(metrics.scrollX, `${label}: horizontal page scroll`).toBe(0);
+  expect(metrics.scrollY, `${label}: vertical page scroll`).toBe(0);
+  const table = page.getByTestId("spectator-table").locator('[data-testid="table"]');
+  await expect(table, `${label}: real board table`).toBeVisible();
+  const box = await table.boundingBox();
+  expect(box, `${label}: table boundingBox`).not.toBeNull();
+  expect(box!.width, `${label}: table width`).toBeGreaterThan(100);
+  expect(box!.height, `${label}: table height`).toBeGreaterThan(100);
+  expect(box!.x, `${label}: table left`).toBeGreaterThanOrEqual(-1);
+  expect(box!.y, `${label}: table top`).toBeGreaterThanOrEqual(-1);
+  expect(box!.x + box!.width, `${label}: table right`).toBeLessThanOrEqual(metrics.vw + 1);
+  expect(box!.y + box!.height, `${label}: table bottom`).toBeLessThanOrEqual(metrics.vh + 1);
+}
+
 /** Plays the whole interactive setup over the real table, both humans. */
 async function passInteractiveSetup(pageA: Page, pageB: Page): Promise<void> {
   for (let step = 0; step < 60; step += 1) {
@@ -278,6 +312,7 @@ test("a spectator watches a live match, sees the played card, cannot act and get
     expect(watchText).toContain("Player 2");
     expect(watchText).not.toMatch(/\bYou\b/);
     expect(watchText).not.toMatch(/\bYour\b/);
+    expect(watchText).not.toMatch(/\bOpponent\b/);
     await expect(pageC.locator('[data-area="hand"]')).toHaveCount(0);
     await expect(pageC.locator('[data-area="opponent-hand"]')).toHaveCount(0);
     for (const testId of [
@@ -290,7 +325,26 @@ test("a spectator watches a live match, sees the played card, cannot act and get
     ]) {
       await expect(pageC.getByTestId(testId)).toHaveCount(0);
     }
-    const boardText = (await pageC.getByTestId("spectator-table").textContent()) ?? "";
+    // The real match board (same Table as the bot match), read-only.
+    const board = pageC.getByTestId("spectator-table");
+    await expect(board.locator('[data-testid="table"]')).toBeVisible();
+    await expect(board.locator('[data-area="battlefields"]')).toBeVisible();
+    await expect(board.locator('[data-area="battlefield"]').first()).toBeVisible();
+    expect(await board.locator('[data-area="battlefield"]').count()).toBeGreaterThan(0);
+    await expect(board.locator('[data-area="you"]')).toBeVisible();
+    await expect(board.locator('[data-area="opponent"]')).toBeVisible();
+    await expect(pageC.getByLabel("Player 1: Runes")).toBeVisible();
+    await expect(pageC.getByLabel("Player 2: Runes")).toBeVisible();
+    await expect(
+      pageC.getByTestId("spectator-player-p1").locator('[data-pile="main-deck"]'),
+    ).toBeVisible();
+    const boardButtons = await board
+      .locator("button")
+      .evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute("aria-label") ?? ""),
+      );
+    for (const label of boardButtons) expect(label).toMatch(/^(View |Preview )/);
+    const boardText = (await board.textContent()) ?? "";
     for (const name of FORBIDDEN_NAMES) expect(boardText).not.toContain(name);
     await testInfo.attach("spectator-live", {
       body: await pageC.screenshot(),
@@ -317,6 +371,25 @@ test("a spectator watches a live match, sees the played card, cannot act and get
       body: await pageC.screenshot(),
       contentType: "image/png",
     });
+
+    // #929: no page scroll and the board fits desktop, phone and landscape.
+    for (const [width, height, label] of [
+      [1440, 900, "desktop 1440x900"],
+      [390, 844, "phone 390x844"],
+      [844, 390, "landscape 844x390"],
+    ] as const) {
+      await pageC.setViewportSize({ width, height });
+      await pageC.waitForTimeout(200);
+      await expectGameScreenFits(pageC, label);
+      if (width === 390) {
+        await pageC.getByRole("button", { name: "Turn log" }).click();
+        await expect(pageC.getByTestId("turn-log")).toBeVisible();
+        await expectGameScreenFits(pageC, `${label} with log`);
+        await pageC.getByRole("button", { name: "Close log" }).click();
+      }
+    }
+    await pageC.setViewportSize({ width: 1440, height: 900 });
+    await pageC.waitForTimeout(200);
 
     // Trying to act from the watch page (tapping cards/board) never changes seq.
     const card = pageC.getByTestId("spectator-player-p1").getByRole("img").first();

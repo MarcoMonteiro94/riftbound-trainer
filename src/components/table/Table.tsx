@@ -10,24 +10,29 @@ import styles from "./table.module.css";
 export function Table({
   table,
   turnAction,
+  spectator = false,
 }: {
   readonly table: TableView;
   readonly turnAction?: ReactNode;
+  /** Spectator board (#929): neutral "Player 1"/"Player 2" labels and no hands. */
+  readonly spectator?: boolean;
 }) {
   return (
     <div className={styles.board}>
       <div className={styles.table} data-testid="table" data-viewer={table.viewer} lang="en">
-        <PlayerArea player={table.opponent} />
+        <PlayerArea player={table.opponent} spectator={spectator} />
         <ScoreTrack
           side="opponent"
           points={table.opponent.points}
           max={table.victoryScore}
           className={`${styles.scoreTrack} ${styles.scoreTrackOpponent}`}
+          spectator={spectator}
         />
         <PlayerPlate
           player={table.opponent}
           active={table.turnPlayer === table.opponent.seat}
           className={`${styles.plateSlot} ${styles.plateOpponent}`}
+          spectator={spectator}
         />
         <section
           data-area="battlefields"
@@ -36,7 +41,12 @@ export function Table({
           className={styles.battlefields}
         >
           {table.battlefields.map((battlefield) => (
-            <Battlefield key={battlefield.id} battlefield={battlefield} viewer={table.viewer} />
+            <Battlefield
+              key={battlefield.id}
+              battlefield={battlefield}
+              viewer={table.viewer}
+              spectator={spectator}
+            />
           ))}
         </section>
         <ScoreTrack
@@ -44,11 +54,13 @@ export function Table({
           points={table.you.points}
           max={table.victoryScore}
           className={`${styles.scoreTrack} ${styles.scoreTrackYou}`}
+          spectator={spectator}
         />
         <PlayerPlate
           player={table.you}
           active={table.turnPlayer === table.you.seat}
           className={`${styles.plateSlot} ${styles.plateYou}`}
+          spectator={spectator}
         />
         <div className={styles.actionRow}>
           {turnAction ? (
@@ -58,7 +70,7 @@ export function Table({
           ) : null}
           <div className={styles.chainSlot} data-chain-slot aria-hidden="true" />
         </div>
-        <PlayerArea player={table.you} />
+        <PlayerArea player={table.you} spectator={spectator} />
       </div>
     </div>
   );

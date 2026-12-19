@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import styles from "./score-track.module.css";
+import { spectatorSeatName } from "@/lib/sim/client";
 import { useOpponentName } from "./opponent-name";
 
 /** Geometry in node units: a node is 1×1. */
@@ -74,11 +75,13 @@ export function ScoreTrack({
   points,
   max,
   className,
+  spectator = false,
 }: {
   readonly side: "you" | "opponent";
   readonly points: number;
   readonly max: number;
   readonly className?: string;
+  readonly spectator?: boolean;
 }) {
   const opponentName = useOpponentName();
   const score = Math.max(0, Math.min(points, max));
@@ -100,7 +103,11 @@ export function ScoreTrack({
       className={`${styles.track} ${side === "you" ? styles.you : styles.opponent} ${className ?? ""}`}
       style={geometry}
       role="img"
-      aria-label={`${side === "you" ? "Your" : opponentName} score track: ${points} of ${max}`}
+      aria-label={
+        spectator
+          ? `${spectatorSeatName(side === "you" ? "p1" : "p2")} score track: ${points} of ${max}`
+          : `${side === "you" ? "Your" : opponentName} score track: ${points} of ${max}`
+      }
       data-testid={`score-track-${side}`}
       data-side={side}
       data-points={score}

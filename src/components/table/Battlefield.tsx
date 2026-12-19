@@ -4,7 +4,7 @@ import { HandCard, HideDestination, PlayDestination } from "./play-interaction";
 import { MoveDestination } from "./move-interaction";
 import { PickTarget } from "./pick-interaction";
 import { cardInstanceId } from "@/lib/sim/engine";
-import type { BattlefieldView, CardView } from "@/lib/sim/client";
+import { spectatorSeatName, type BattlefieldView, type CardView } from "@/lib/sim/client";
 import { findCatalogCard } from "@/lib/sim/cards";
 import { CardImage, useCardPreview } from "@/components/cards";
 import { Card, CardList } from "./Card";
@@ -17,13 +17,21 @@ import { useOpponentName } from "./opponent-name";
 export function Battlefield({
   battlefield,
   viewer,
+  spectator = false,
 }: {
   readonly battlefield: BattlefieldView;
   readonly viewer?: string;
+  /** Spectator board (#929): neutral "Player 1"/"Player 2" labels. */
+  readonly spectator?: boolean;
 }) {
   const { name, status, statusText, showdown, yourUnits, opponentUnits, gear, facedown } =
     battlefield;
   const opponentName = useOpponentName();
+  const viewerSeat = viewer === "p2" ? "p2" : "p1";
+  const yourLabel = spectator ? spectatorSeatName(viewerSeat) : "You";
+  const opponentLabel = spectator
+    ? spectatorSeatName(viewerSeat === "p1" ? "p2" : "p1")
+    : opponentName;
   const highlight = useLogHighlight<HTMLElement>(battlefield.id);
   const feedback = useBattlefieldFeedback(battlefield.id);
   const bothSides = yourUnits.length > 0 && opponentUnits.length > 0;
@@ -99,7 +107,12 @@ export function Battlefield({
           </span>
         ) : null}
         {/* #683: the opponent's Might joins the header row, so it never sits on the chip. */}
-        <MightBadge side="opponent" might={battlefield.opponentMight} />
+        <MightBadge
+          side="opponent"
+          might={battlefield.opponentMight}
+          spectator={spectator}
+          viewer={viewerSeat}
+        />
         <b className={styles.bfUnitCount} aria-hidden="true" data-testid="battlefield-unit-count">
           {unitCount}
         </b>
@@ -113,17 +126,17 @@ export function Battlefield({
         <div className={styles.bfSide} data-sides={sides}>
           {opponentRow ? (
             <div className={styles.bfUnits}>
-              {bothSides ? <span className={styles.unitOwner}>{opponentName}</span> : null}
+              {bothSides ? <span className={styles.unitOwner}>{opponentLabel}</span> : null}
               <div className={styles.bfRow}>
                 {opponentUnits.length > 0 ? (
                   <CardList
                     cards={opponentUnits}
                     fan
                     stack
-                    label={`${opponentName}'s units at ${name}`}
+                    label={`${opponentLabel}'s units at ${name}`}
                   />
                 ) : null}
-                <LooseGear cards={opponentGear} label={`${opponentName}'s gear at ${name}`} />
+                <LooseGear cards={opponentGear} label={`${opponentLabel}'s gear at ${name}`} />
               </div>
             </div>
           ) : null}
@@ -147,12 +160,12 @@ export function Battlefield({
           )}
           {yourRow ? (
             <div className={`${styles.bfUnits} ${styles.bfUnitsYou}`}>
-              {bothSides ? <span className={styles.unitOwner}>You</span> : null}
+              {bothSides ? <span className={styles.unitOwner}>{yourLabel}</span> : null}
               <div className={styles.bfRow}>
                 {yourUnits.length > 0 ? (
-                  <CardList cards={yourUnits} fan stack label={`Your units at ${name}`} />
+                  <CardList cards={yourUnits} fan stack label={`${yourLabel}'s units at ${name}`} />
                 ) : null}
-                <LooseGear cards={yourGear} label={`Your gear at ${name}`} />
+                <LooseGear cards={yourGear} label={`${yourLabel}'s gear at ${name}`} />
               </div>
             </div>
           ) : null}
@@ -178,7 +191,12 @@ export function Battlefield({
           </section>
         ) : null}
       </div>
-      <MightBadge side="you" might={battlefield.yourMight} />
+      <MightBadge
+        side="you"
+        might={battlefield.yourMight}
+        spectator={spectator}
+        viewer={viewerSeat}
+      />
       {portal}
       {feedback ? (
         <span
@@ -209,13 +227,22 @@ function LooseGear({ cards, label }: { cards: readonly CardView[]; label: string
 function MightBadge({
   side,
   might,
+  spectator = false,
+  viewer = "p1",
 }: {
   readonly side: "you" | "opponent";
   readonly might: number | null;
+  readonly spectator?: boolean;
+  readonly viewer?: "p1" | "p2";
 }) {
   const opponentName = useOpponentName();
   if (might === null) return null;
-  const whose = side === "you" ? "Your" : `${opponentName}'s`;
+  const seat = side === "you" ? viewer : viewer === "p1" ? "p2" : "p1";
+  const whose = spectator
+    ? `${spectatorSeatName(seat)}'s`
+    : side === "you"
+      ? "Your"
+      : `${opponentName}'s`;
   return (
     <span
       className={styles.bfMight}

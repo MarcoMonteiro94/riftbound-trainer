@@ -1,6 +1,6 @@
 "use client";
 
-import type { PlayerView } from "@/lib/sim/client";
+import { spectatorSeatName, type PlayerView } from "@/lib/sim/client";
 import { useSeatPlate } from "./player-names";
 import styles from "./player-plate.module.css";
 import { useOpponentName } from "./opponent-name";
@@ -13,23 +13,30 @@ export function PlayerPlate({
   player,
   active,
   className,
+  spectator = false,
 }: {
   readonly player: PlayerView;
   /** It is this seat's turn. */
   readonly active: boolean;
   readonly className?: string;
+  readonly spectator?: boolean;
 }) {
   const plate = useSeatPlate(player.seat);
   const opponentName = useOpponentName();
-  const name = plate?.name ?? player.title;
+  const name = spectator ? spectatorSeatName(player.seat) : (plate?.name ?? player.title);
   const side = player.isViewer ? "you" : "opponent";
+  const who = spectator ? name : player.isViewer ? "You" : opponentName;
   return (
     <div
       className={`${side === "you" ? styles.plate : `${styles.plate} ${styles.opponent}`} ${className ?? ""}`}
       data-testid={`player-plate-${side}`}
       data-active={active}
       role="group"
-      aria-label={`${player.isViewer ? "You" : opponentName}: ${name}${active ? ", taking the turn" : ""}`}
+      aria-label={
+        spectator
+          ? `${name}${active ? ", taking the turn" : ""}`
+          : `${who}: ${name}${active ? ", taking the turn" : ""}`
+      }
     >
       <span className={styles.name} title={name}>
         {name}

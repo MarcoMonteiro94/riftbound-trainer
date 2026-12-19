@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import type { PlayerView } from "@/lib/sim/client";
+import { spectatorSeatName, type PlayerView } from "@/lib/sim/client";
 import { ViewCardButton } from "@/components/cards";
 import { Card, CardList, previewOf } from "./Card";
 import { Pile, PileTop, RevealPile } from "./Pile";
@@ -79,10 +79,17 @@ function Piles({ player }: { readonly player: PlayerView }) {
 }
 
 /** One player's side: Base, Legend, Champion Zone, runes, piles and hand. */
-export function PlayerArea({ player }: { readonly player: PlayerView }) {
+export function PlayerArea({
+  player,
+  spectator = false,
+}: {
+  readonly player: PlayerView;
+  readonly spectator?: boolean;
+}) {
   const opponentName = useOpponentName();
-  const whose = player.isViewer ? "Your" : `${opponentName}'s`;
-  const hand = (
+  const name = spectator ? spectatorSeatName(player.seat) : player.isViewer ? "You" : opponentName;
+  const whose = spectator ? `${name}'s` : player.isViewer ? "Your" : `${opponentName}'s`;
+  const hand = spectator ? null : (
     <Zone
       label={player.isViewer ? "Your hand" : `${opponentName}'s hand`}
       area={player.isViewer ? "hand" : "opponent-hand"}
@@ -120,20 +127,27 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
       className={`${styles.player} ${player.isViewer ? styles.playerYou : styles.playerOpponent}`}
       data-seat={player.seat}
       data-area={player.isViewer ? "you" : "opponent"}
+      data-testid={spectator ? `spectator-player-${player.seat}` : undefined}
     >
       <div className={styles.playerRow}>
         <RuneArea player={player} />
         <div className={styles.baseColumn}>
           <Zone
             location={player.isViewer ? { kind: "base", seat: player.seat } : undefined}
-            label={player.isViewer ? "Your Base" : `${opponentName}'s Base`}
+            label={
+              spectator
+                ? `${name}'s Base`
+                : player.isViewer
+                  ? "Your Base"
+                  : `${opponentName}'s Base`
+            }
             count={player.base.length}
             empty={player.base.length === 0}
             className={styles.baseBand}
           >
             <CardList cards={player.base} fan stack="group" />
           </Zone>
-          <PlayFromZones player={player} />
+          {spectator ? null : <PlayFromZones player={player} />}
         </div>
         <div className={styles.cornerRight}>
           <div className={styles.heroCards}>
@@ -162,7 +176,12 @@ export function PlayerArea({ player }: { readonly player: PlayerView }) {
               empty={player.champion.length === 0}
               className={`${styles.areaChampion} ${styles.cornerZone}`}
             >
-              <CardList cards={player.champion} size="board" playable={player.isViewer} fan />
+              <CardList
+                cards={player.champion}
+                size="board"
+                playable={player.isViewer && !spectator}
+                fan
+              />
             </Zone>
           </div>
           <Piles player={player} />
