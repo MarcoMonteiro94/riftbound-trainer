@@ -1320,7 +1320,8 @@
   hyphens: auto;
 }
 
-/* #754: a token with no print draws its name, type and tags where the art would be. */
+/* #754/#865: a token with no print draws a game-frame token with its name, type and tags
+   over the creator card's art cropped as the backdrop; the Might badge comes from the card. */
 .tokenPlaceholder {
   order: 1;
   position: relative;
@@ -1332,14 +1333,59 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  margin: 0 3px;
+  margin: 0 2px;
   padding: 2px;
   box-sizing: border-box;
   overflow: hidden;
-  border: 1px dashed color-mix(in srgb, var(--color-border-hover) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 58%, var(--color-border-hover));
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-deep) 70%, transparent);
+  background:
+    radial-gradient(
+      circle at 50% 30%,
+      color-mix(in srgb, var(--color-primary) 24%, transparent),
+      transparent 62%
+    ),
+    color-mix(in srgb, var(--color-bg-deep) 78%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-bg-deep) 72%, transparent);
   text-align: center;
+}
+
+.tokenPlaceholder::before,
+.tokenPlaceholder::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Shade over the cropped creator art, darkest where the name and type sit. */
+.tokenPlaceholder::before {
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-bg-deep) 12%, transparent) 0%,
+    color-mix(in srgb, var(--color-bg-deep) 42%, transparent) 40%,
+    color-mix(in srgb, var(--color-bg-deep) 88%, transparent) 72%,
+    color-mix(in srgb, var(--color-bg-deep) 96%, transparent) 100%
+  );
+}
+
+/* Inner hairline of the game frame. */
+.tokenPlaceholder::after {
+  inset: 2px;
+  z-index: 3;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 34%, transparent);
+  border-radius: calc(var(--radius-sm) - 1px);
+}
+
+.tokenBackdropArt {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
 }
 
 /* The text block is the placeholder's own layout box, unless the card is exhausted (turned 90°):
@@ -1355,6 +1401,7 @@
 
 .exhausted .tokenBody {
   position: absolute;
+  z-index: 2;
   top: 50%;
   left: 50%;
   display: flex;
@@ -1369,11 +1416,20 @@
   transform: translate(-50%, -50%) rotate(-90deg);
 }
 
+.tokenName,
+.tokenType,
+.tokenTags {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--color-bg-deep) 90%, transparent);
+}
+
 .tokenName {
   font-family: var(--font-display);
   font-size: 10px;
   line-height: 1.1;
   font-weight: 600;
+  color: var(--color-text);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1392,6 +1448,7 @@
 }
 
 .tokenType {
+  color: color-mix(in srgb, var(--color-primary) 62%, var(--color-text));
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -1410,6 +1467,14 @@
 @media (max-width: 600px) {
   .tokenTags {
     display: none;
+  }
+
+  .tokenName {
+    font-size: 8px;
+  }
+
+  .tokenType {
+    font-size: 6px;
   }
 }
 

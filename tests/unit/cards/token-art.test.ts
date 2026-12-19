@@ -2,7 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { findCatalogCard, findTokenPrint, TOKEN_DEFINITIONS } from "@/lib/sim/cards";
+import * as tokens from "@/lib/sim/cards/tokens";
 import { TOKENS_WITHOUT_PRINT, tokenFallbackRules } from "@/lib/sim/cards/tokens";
+
+// The red-first job typechecks the PR tests against main's src, before `tokenCreatorCard`
+// exists; the cast keeps the build on main clean while the real function is tested here.
+const tokenCreatorCard = (
+  tokens as unknown as { tokenCreatorCard: (name: string) => string | undefined }
+).tokenCreatorCard;
 
 // #754: tokens on the board showed no art. Every token the engine can create either has a
 // catalog print (same source as the cards, large image) or is listed as printless and gets
@@ -37,6 +44,27 @@ describe("token art coverage (#754)", () => {
   });
 });
 
+// #865: the official gallery has no public Sand Soldier token print, so the printless
+// tokens use the art of the card that creates them as the backdrop of their drawn frame.
+describe("token fallback art (#865)", () => {
+  it("pairs every printless token with a catalog card that creates it", () => {
+    for (const name of TOKENS_WITHOUT_PRINT) {
+      const creator = tokenCreatorCard(name);
+      expect(creator, name).toBeDefined();
+      const card = findCatalogCard(creator!);
+      expect(card, `${name} creator "${creator}"`).toBeDefined();
+      expect(card!.imageUrl, `${name} creator art`).toMatch(
+        /^https:\/\/images\.rifthunt\.com\/cards\/large\//,
+      );
+    }
+  });
+
+  it("uses Azir - Emperor of the Sands for Sand Soldier and no creator for a printed token", () => {
+    expect(tokenCreatorCard("Sand Soldier")).toBe("Azir - Emperor of the Sands");
+    expect(tokenCreatorCard("Recruit")).toBeUndefined();
+  });
+});
+
 // #813: RiftHunt, the single catalog source, has no official token print for these
 // tokens; the repo documents that so the text placeholder stays intentional.
 describe("token art source documentation (#813)", () => {
@@ -57,5 +85,12 @@ describe("token art source documentation (#813)", () => {
     expect(readme).toContain("/bulk/cards");
     expect(readme).toMatch(/supertype/i);
     expect(readme).toMatch(/Token/);
+  });
+
+  it("documents the creator-card art fallback for printless tokens (#865)", () => {
+    const readme = readFileSync(readmePath, "utf8");
+    expect(readme).toContain("#865");
+    expect(readme).toContain("Azir - Emperor of the Sands");
+    expect(readme).toMatch(/creator/i);
   });
 });

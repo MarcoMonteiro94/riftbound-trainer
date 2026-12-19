@@ -13,6 +13,7 @@ export * from "./decks/catalog-decks";
 export {
   TOKEN_DEFINITIONS,
   TOKENS_WITHOUT_PRINT,
+  tokenCreatorCard,
   tokenFallbackRules,
   withTokenDefinitions,
 } from "./tokens";

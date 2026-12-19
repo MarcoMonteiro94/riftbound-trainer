@@ -10,6 +10,11 @@ import {
   tablePreview,
 } from "@/lib/sim/client/fixtures/table-previews";
 
+// Also read cleanly by the red-first job, which typechecks these tests against main's src.
+type WithBackdrop = CardView & { tokenBackdropUrl?: string | null };
+const backdropOf = (card: CardView): string | null | undefined =>
+  (card as WithBackdrop).tokenBackdropUrl;
+
 const full = () => {
   const { state, defs, viewer } = projectedPreview("full-board");
   return buildTableView(state, defs, viewer);
@@ -348,5 +353,31 @@ describe("token-board preview (#754)", () => {
 
   it("gives Shadow Clone its rules text for the preview", () => {
     expect(byName(cards().all, "Shadow Clone").rulesText.join(" ")).toContain("[Assault 4]");
+  });
+
+  it("gives every printless token the art of the card that creates it as a backdrop (#865)", () => {
+    const { all } = cards();
+    for (const [name, creator] of [
+      ["Sand Soldier", "Azir - Emperor of the Sands"],
+      ["Tentacle", "Illaoi - Prophet of the Great Kraken"],
+      ["Shadow Clone", "Zed - From the Shadows"],
+      ["Ionian", "Conflicted Conscript"],
+    ] as const) {
+      const card = byName(all, name);
+      expect(card.imageUrl, name).toBeNull();
+      expect(backdropOf(card), name).toBe(findCatalogCard(creator)!.imageUrl);
+      expect(backdropOf(card), name).toContain("images.rifthunt.com/cards/large/");
+    }
+  });
+
+  it("keeps the printed art of a printed token and no backdrop on a deck card (#865)", () => {
+    const recruit = byName(cards().all, "Recruit");
+    expect(recruit.imageUrl).toBe(findCatalogCard("Recruit // Buff")!.imageUrl);
+    expect(backdropOf(recruit) ?? null).toBeNull();
+    const { state, defs, viewer } = projectedPreview("full-board");
+    const view = buildTableView(state, defs, viewer);
+    expect([...view.you.hand, ...view.you.base].every((card) => backdropOf(card) == null)).toBe(
+      true,
+    );
   });
 });

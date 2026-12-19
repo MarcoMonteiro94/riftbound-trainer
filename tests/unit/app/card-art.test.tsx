@@ -9,7 +9,10 @@ import type { CardView } from "@/lib/sim/client";
 
 const ART = "https://cmsassets.rgpub.io/sanity/images/test/a.png";
 
-const view = (over: Partial<CardView> = {}): CardView => ({
+// Extended so the red-first job (tests against main's src) still typechecks these tests.
+type TestCardView = Partial<CardView> & { tokenBackdropUrl?: string | null };
+
+const view = (over: TestCardView = {}): CardView => ({
   id: "c1",
   hidden: false,
   name: "Incinerate",
@@ -82,7 +85,7 @@ describe("table Card art", () => {
 
 // #754: a token with no print draws a placeholder with its name, type and Might.
 describe("table Card token placeholder (#754)", () => {
-  const sand = (over: Partial<CardView> = {}) =>
+  const sand = (over: TestCardView = {}) =>
     view({
       name: "Sand Soldier",
       type: "unit",
@@ -96,14 +99,38 @@ describe("table Card token placeholder (#754)", () => {
       ...over,
     });
 
-  it("shows name, 'Unit token', tags and Might instead of a bare name", () => {
-    const el = render(sand());
+  it("shows name, 'Unit token', tags and Might with the creator art cropped behind", () => {
+    const el = render(sand({ tokenBackdropUrl: ART }));
     const placeholder = el.querySelector('[data-testid="token-placeholder"]')!;
     expect(placeholder.textContent).toContain("Sand Soldier");
     expect(placeholder.textContent).toContain("Unit token");
     expect(placeholder.textContent).toContain("Shurima");
-    expect(el.querySelector("img")).toBeNull();
     expect(el.textContent).toContain("2");
+    const backdrop = placeholder.querySelector<HTMLImageElement>(
+      'img[data-testid="token-backdrop-art"]',
+    );
+    expect(backdrop, "creator card art backdrop").not.toBeNull();
+    expect(backdrop!.getAttribute("alt")).toBe("");
+    expect(backdrop!.getAttribute("src")).toContain("a.png");
+  });
+
+  it("still draws the text frame when no creator art is available", () => {
+    const el = render(sand({ tokenBackdropUrl: null }));
+    const placeholder = el.querySelector('[data-testid="token-placeholder"]')!;
+    expect(placeholder.textContent).toContain("Sand Soldier");
+    expect(placeholder.textContent).toContain("Unit token");
+    expect(el.querySelector("img")).toBeNull();
+  });
+
+  it("hides the creator art but keeps the text frame when the backdrop fails to load", () => {
+    const el = render(sand({ tokenBackdropUrl: ART }));
+    act(() => {
+      el.querySelector('[data-testid="token-backdrop-art"]')!.dispatchEvent(new Event("error"));
+    });
+    expect(el.querySelector('[data-testid="token-backdrop-art"]')).toBeNull();
+    const placeholder = el.querySelector('[data-testid="token-placeholder"]')!;
+    expect(placeholder.textContent).toContain("Sand Soldier");
+    expect(placeholder.textContent).toContain("Unit token");
   });
 
   it("names a gear token as Gear token", () => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useContext, type ContextType } from "react";
+import Image from "next/image";
+import { useContext, useState, type ContextType } from "react";
 import { CardImage, useCardPreview, type PreviewCard } from "@/components/cards";
 import { useLogHighlight } from "./highlight";
 import { useCardFeedback } from "./feedback";
@@ -60,12 +61,28 @@ function typeLineOf(card: CardView): string | null {
 }
 
 /**
- * A token with no print (Sand Soldier, Tentacle, Shadow Clone, Ionian; #754): its name, what it
- * is and its tags in the frame the art would fill; the Might badge comes from the card itself.
+ * A token with no print (Sand Soldier, Tentacle, Shadow Clone, Ionian; #754): a token frame
+ * with its name, type and tags over the art of the card that creates it (#865), cropped as a
+ * backdrop; the Might badge comes from the card itself. A failed backdrop leaves the frame.
  */
 function TokenPlaceholder({ card }: { card: CardView }) {
+  const backdrop = card.tokenBackdropUrl ?? null;
+  const [failedBackdrop, setFailedBackdrop] = useState<string | null>(null);
   return (
     <span className={styles.tokenPlaceholder} data-testid="token-placeholder" aria-hidden="true">
+      {backdrop !== null && failedBackdrop !== backdrop ? (
+        <Image
+          src={backdrop}
+          alt=""
+          width={500}
+          height={700}
+          sizes="256px"
+          quality={90}
+          className={styles.tokenBackdropArt}
+          data-testid="token-backdrop-art"
+          onError={() => setFailedBackdrop(backdrop)}
+        />
+      ) : null}
       <span className={styles.tokenBody}>
         <span className={styles.tokenName}>{card.name}</span>
         <span className={styles.tokenType}>{typeLineOf(card)}</span>
