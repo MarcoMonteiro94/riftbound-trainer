@@ -288,6 +288,135 @@ describe("RoomManager disconnect grace (I6b)", () => {
     expect(room.session).toBeNull();
   });
 
+  it("arms grace for absent seats when a persisted playing room resumes after a restart", async () => {
+    const clock = fakeClock(10_000);
+    const fixture = await createFixture({ graceMs: 2_500, clock });
+    const started = latest(fixture.p1)!;
+    expect(fixture.manager.runtime.roomsByCode.get(fixture.code)?.status).toBe("playing");
+
+    // Simula o servidor reiniciado: outro RoomManager sobre o mesmo store.
+    const restarted = new RoomManager({
+      store: fixture.store,
+      now: clock.now,
+      schedule: clock.schedule,
+      onError: () => {},
+      sweepIntervalMs: 0,
+      disconnectGraceMs: 2_500,
+    });
+    const resumed = new TestConnection("p1-restarted");
+    await restarted.handleMessage(
+      resumed,
+      hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
+    );
+    const welcome = resumed.messages.find((message) => message.type === "welcome");
+    expect(welcome?.type).toBe("welcome");
+    if (welcome?.type !== "welcome") throw new Error("missing welcome");
+    expect(welcome.snapshot?.seq).toBe(started.seq);
+    expect(welcome.snapshot?.presence.seats.p2.connected).toBe(false);
+    expect(welcome.snapshot?.clocks.disconnectDeadlineAt).toEqual({ p2: 12_500 });
+
+    // A graça não expira antes do deadline.
+    clock.advance(2_499);
+    await restarted.drain();
+    expect(latest(resumed)?.view.status.kind).toBe("setup");
+    expect(latest(resumed)?.seq).toBe(started.seq);
+
+    // Ao expirar, o ausente concede pelo caminho autoritativo e a partida termina.
+    clock.advance(1);
+    await restarted.drain();
+    const finished = latest(resumed)!;
+    expect(finished.seq).toBe(started.seq + 1);
+    expect(finished.view.status).toEqual({ kind: "finished", winner: "p1", reason: "concede" });
+    expect(finished.clocks.disconnectDeadlineAt).toEqual({});
+    const stored = await fixture.store.getMatch(finished.matchId);
+    expect(stored?.status).toBe("finished");
+    expect(stored?.result).toEqual({ winner: "p1", reason: "concede" });
+
+    // Sala já encerrada no restart não volta a armar graça.
+    const restartedAgain = new RoomManager({
+      store: fixture.store,
+      now: clock.now,
+      schedule: clock.schedule,
+      onError: () => {},
+      sweepIntervalMs: 0,
+      disconnectGraceMs: 2_500,
+    });
+    const finishedResume = new TestConnection("p1-finished");
+    await restartedAgain.handleMessage(
+      finishedResume,
+      hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
+    );
+    const finishedWelcome = finishedResume.messages.find((message) => message.type === "welcome");
+    expect(finishedWelcome?.type).toBe("welcome");
+    if (finishedWelcome?.type !== "welcome") throw new Error("missing welcome");
+    expect(finishedWelcome.snapshot?.clocks.disconnectDeadlineAt).toEqual({});
+    clock.advance(10_000);
+    await restartedAgain.drain();
+    expect(latest(finishedResume)?.seq).toBe(finished.seq);
+  });
+
+  it("cancels the restarted absence grace when the missing seat resumes in time", async () => {
+    const clock = fakeClock(10_000);
+    const fixture = await createFixture({ graceMs: 2_500, clock });
+    const started = latest(fixture.p1)!;
+
+    const restarted = new RoomManager({
+      store: fixture.store,
+      now: clock.now,
+      schedule: clock.schedule,
+      onError: () => {},
+      sweepIntervalMs: 0,
+      disconnectGraceMs: 2_500,
+    });
+    const resumed1 = new TestConnection("p1-restarted");
+    await restarted.handleMessage(
+      resumed1,
+      hello("resume", { roomCode: fixture.code, token: fixture.token1 }),
+    );
+    expect(
+      restarted.runtime.clocks(restarted.runtime.roomsByCode.get(fixture.code)!),
+    ).toMatchObject({ disconnectDeadlineAt: { p2: 12_500 } });
+
+    clock.advance(1_000);
+    const resumed2 = new TestConnection("p2-restarted");
+    await restarted.handleMessage(
+      resumed2,
+      hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
+    );
+    const welcome2 = resumed2.messages.find((message) => message.type === "welcome");
+    expect(welcome2?.type).toBe("welcome");
+    if (welcome2?.type !== "welcome") throw new Error("missing welcome");
+    expect(welcome2.snapshot?.clocks.disconnectDeadlineAt).toEqual({});
+
+    clock.advance(30_000);
+    await restarted.drain();
+    expect(latest(resumed1)?.view.status.kind).toBe("setup");
+    expect(latest(resumed1)?.seq).toBe(started.seq);
+    expect(latest(resumed2)?.seq).toBe(started.seq);
+  });
+
+  it("concedes for an absent p1 when p2 is the only seat that resumes after a restart", async () => {
+    const clock = fakeClock(10_000);
+    const fixture = await createFixture({ graceMs: 2_500, clock });
+    const restarted = new RoomManager({
+      store: fixture.store,
+      now: clock.now,
+      schedule: clock.schedule,
+      onError: () => {},
+      sweepIntervalMs: 0,
+      disconnectGraceMs: 2_500,
+    });
+    const resumed2 = new TestConnection("p2-restarted");
+    await restarted.handleMessage(
+      resumed2,
+      hello("resume", { roomCode: fixture.code, token: fixture.token2 }),
+    );
+    clock.advance(2_500);
+    await restarted.drain();
+    const finished = latest(resumed2)!;
+    expect(finished.view.status).toEqual({ kind: "finished", winner: "p2", reason: "concede" });
+  });
+
   it("does not leave a pending deadline after the match is over", async () => {
     const clock = fakeClock(1_000);
     const fixture = await createFixture({ graceMs: 5_000, clock });

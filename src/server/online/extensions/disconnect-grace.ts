@@ -11,6 +11,7 @@
 
 import type { Seat } from "@/lib/sim/engine";
 import { applyIntentEnvelope } from "../room-match";
+import { SEATS } from "../room-support";
 import type { RoomRuntime } from "../room-runtime";
 import type { ActiveRoom, RoomScheduleHandle } from "../room-types";
 import type { RoomExtension } from "./types";
@@ -55,6 +56,39 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     });
   };
 
+  const armGrace = (room: ActiveRoom, seat: Seat): void => {
+    const session = room.session;
+    if (session === null || room.status !== "playing") return;
+    if (session.state.status.kind === "finished") return;
+    if (room.seats[seat] === undefined) return;
+    if (room.conns[seat] !== undefined) return;
+    if (pending.get(room)?.get(seat) !== undefined) return;
+    const ms = Math.max(0, rt.disconnectGraceMs);
+    const deadline = rt.now() + ms;
+    let scheduled: RoomScheduleHandle | null = null;
+    const entry: PendingGrace = {
+      deadline,
+      handle: {
+        cancel() {
+          scheduled?.cancel();
+        },
+      },
+    };
+    let seats = pending.get(room);
+    if (seats === undefined) {
+      seats = new Map();
+      pending.set(room, seats);
+    }
+    seats.set(seat, entry);
+    scheduled = rt.schedule(() => {
+      void rt
+        .enqueue(async () => {
+          await expire(room, seat, entry);
+        })
+        .catch((error: unknown) => rt.onError(error));
+    }, ms);
+  };
+
   return {
     name: "disconnect-grace",
     onMatchStarted(room) {
@@ -71,37 +105,15 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     },
     onSeatConnected(room, seat) {
       removeSeat(room, seat);
+      // Após um restart a sala reidratada começa sem conexões: o primeiro
+      // assento que volta arma a graça dos assentos ainda ausentes.
+      for (const other of SEATS) {
+        if (other !== seat) armGrace(room, other);
+      }
     },
     onSeatDisconnected(room, seat) {
       removeSeat(room, seat);
-      const session = room.session;
-      if (session === null || room.status !== "playing") return;
-      if (session.state.status.kind === "finished") return;
-      if (room.seats[seat] === undefined) return;
-      const ms = Math.max(0, rt.disconnectGraceMs);
-      const deadline = rt.now() + ms;
-      let scheduled: RoomScheduleHandle | null = null;
-      const entry: PendingGrace = {
-        deadline,
-        handle: {
-          cancel() {
-            scheduled?.cancel();
-          },
-        },
-      };
-      let seats = pending.get(room);
-      if (seats === undefined) {
-        seats = new Map();
-        pending.set(room, seats);
-      }
-      seats.set(seat, entry);
-      scheduled = rt.schedule(() => {
-        void rt
-          .enqueue(async () => {
-            await expire(room, seat, entry);
-          })
-          .catch((error: unknown) => rt.onError(error));
-      }, ms);
+      armGrace(room, seat);
     },
     clocks(room) {
       const seats = pending.get(room);

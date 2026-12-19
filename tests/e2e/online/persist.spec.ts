@@ -254,6 +254,108 @@ function observable(current: LatestBrowser) {
   };
 }
 
+async function waitForFinished(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const deadline = Date.now() + 10_000;
+    return new Promise<number>((resolve, reject) => {
+      const check = (): void => {
+        const current = window.__onlinePersist?.current;
+        if (current?.view.status.kind === "finished") {
+          resolve(current.seq);
+          return;
+        }
+        if (Date.now() > deadline) {
+          reject(new Error("match did not finish after the disconnect grace"));
+          return;
+        }
+        setTimeout(check, 50);
+      };
+      check();
+    });
+  });
+}
+
+test("persist: restart with only one seat resuming concedes the absent seat after grace", async ({
+  browser,
+}) => {
+  test.skip(storeKind !== "postgres", "requires a persisted room across a process restart");
+  test.setTimeout(120_000);
+  baseURL = test.info().project.use.baseURL ?? "http://localhost:3100";
+  const env = {
+    ONLINE_STORE: storeKind,
+    ONLINE_DISCONNECT_GRACE_MS: "2500",
+    ONLINE_ACTION_TIMEOUT_MS: "60000",
+  };
+  let fixture: OnlineFixture = await startOnlineFixture({ env });
+  const contextA: BrowserContext = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const contextB: BrowserContext = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+
+  try {
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+    await openHarness(pageA, fixture.wsUrl);
+    await openHarness(pageB, fixture.wsUrl);
+
+    await sendMessage(pageA, hello("create", { name: "Alice", seed: 600 }));
+    const welcomeA = await waitForWelcome(pageA);
+    const code = welcomeA.roomCode;
+    const tokenA = welcomeA.token!;
+    await sendMessage(pageB, hello("join", { roomCode: code, name: "Bob" }));
+    await waitForWelcome(pageB);
+
+    await sendMessage(pageA, { type: "ready", v: V, ready: true });
+    await sendMessage(pageB, { type: "ready", v: V, ready: true });
+    await Promise.all([waitForMatchStart(pageA), waitForMatchStart(pageB)]);
+    await driveToP1Main(pageA, pageB);
+    const before = await play(
+      pageA,
+      [pageA, pageB],
+      "before-restart-rune",
+      (intent) => intent.type === "activateRune",
+    );
+
+    // Shutdown the server and bring it back on the same port over the same DB.
+    await contextA.close();
+    await contextB.close();
+    await fixture.stop();
+    fixture = await startOnlineFixture({ env });
+
+    const reopenedA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      const resumedPage = await reopenedA.newPage();
+      await openHarness(resumedPage, fixture.wsUrl);
+      await sendMessage(resumedPage, hello("resume", { roomCode: code, token: tokenA }));
+      const resumed = await waitForWelcome(resumedPage);
+      expect(resumed.seat).toBe("p1");
+      expect(resumed.snapshot?.seq).toBe(before.seq);
+      expect(resumed.snapshot?.presence.seats.p2.connected).toBe(false);
+      const deadline = resumed.snapshot?.clocks.disconnectDeadlineAt.p2;
+      expect(typeof deadline).toBe("number");
+
+      const finishedSeq = await waitForFinished(resumedPage);
+      expect(finishedSeq).toBe(before.seq + 1);
+      const finished = (await getCurrent(resumedPage))!;
+      expect(finished.view.status).toEqual({
+        kind: "finished",
+        winner: "p1",
+        reason: "concede",
+      });
+      const lastEntry = finished.log[finished.log.length - 1];
+      expect(lastEntry?.intent).toEqual({ type: "concede", seat: "p2" });
+    } finally {
+      await reopenedA.close();
+    }
+  } finally {
+    await contextA.close().catch(() => undefined);
+    await contextB.close().catch(() => undefined);
+    await fixture.stop();
+  }
+});
+
 test("persist: two contexts play, close/reopen (resume) and see the same state", async ({
   browser,
 }) => {
