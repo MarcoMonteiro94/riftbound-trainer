@@ -8,6 +8,7 @@ import {
   type ServerMessage,
 } from "@/lib/sim/online";
 import { RoomManager, type RoomConnection } from "@/server/online/rooms";
+import { SPECTATOR_READ_ONLY_MESSAGE } from "@/server/online/spectator-hub";
 
 const V = 1 as const;
 const TIMEOUT = 10_000;
@@ -167,16 +168,19 @@ describe("online rematch (#875)", () => {
     expect(lastMessage(f.p1, "matchStart").snapshot.seq).toBe(seqBefore);
     expect(await f.store.findRoomByCode(f.code)).toEqual(roomBefore);
 
-    // A spectator (or any connection without a seat) has no binding and may not vote.
+    // A spectator is read-only and may not vote.
     const spectator = new TestConnection("spectator");
     await f.manager.handleMessage(spectator, hello("spectate", { roomCode: f.code }));
-    expect(spectator.messages.at(-1)).toMatchObject({ type: "error", code: "not_allowed" });
+    expect(spectator.messages.find((message) => message.type === "welcome")).toMatchObject({
+      type: "welcome",
+      role: "spectator",
+    });
     const beforeSpectator = spectator.messages.length;
     await f.manager.handleMessage(spectator, { type: "rematch", v: V });
     expect(spectator.messages.slice(beforeSpectator).at(-1)).toMatchObject({
       type: "error",
       code: "not_allowed",
-      message: "Only players in the match can vote for a rematch",
+      message: SPECTATOR_READ_ONLY_MESSAGE,
     });
     expect(room.rematch).toEqual({ status: "idle", votes: [] });
     expect(await f.store.findRoomByCode(f.code)).toEqual(roomBefore);
