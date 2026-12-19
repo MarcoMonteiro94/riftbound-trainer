@@ -62,6 +62,11 @@ export function createSpectatorExtension(rt: RoomRuntime): RoomExtension {
       if (room === undefined) return;
       rt.broadcastPresence(room);
       rt.broadcastRoom(room);
+      void rt
+        .enqueueRoom(room, async () => {
+          await rt.releaseIdleRoom(room);
+        })
+        .catch((error: unknown) => rt.onError(error));
     },
     onRoomDiscarded(room) {
       hub.discard(room);

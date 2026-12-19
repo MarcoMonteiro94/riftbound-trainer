@@ -293,6 +293,16 @@ describe("online persistence schema and repository", () => {
     ).toHaveLength(0);
   });
 
+  it("honors a shortened room expiry after updateRoom and removes the room with its match", async () => {
+    const room = await seedRoom();
+    const match = await createMatch(db, newMatchInput(randomUUID(), room.id));
+    const shortened = (await updateRoom(db, { ...room, expiresAt: 2_000 }))!;
+    expect(shortened.expiresAt).toBe(2_000);
+    expect(await findRoomByCode(db, room.code, 1_999)).not.toBeNull();
+    expect(await findRoomByCode(db, room.code, 2_000)).toBeNull();
+    expect(await getMatch(db, match.id)).toBeNull();
+  });
+
   it("rehydrates a stored real match through replay with the same defs and final hash", async () => {
     const p1 = await resolveDeckChoice({ kind: "starter", id: "annie" });
     const p2 = await resolveDeckChoice({ kind: "starter", id: "garen" });

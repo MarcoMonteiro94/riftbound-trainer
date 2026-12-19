@@ -2,16 +2,20 @@
  * Núcleo de estado e operações compartilhadas das salas online (F7 I2/I3,
  * seções 5.2/6/8 de docs/online-architecture.md).
  *
- * `RoomRuntime` guarda o mapa de salas/conexões, a fila serial e os helpers
- * que os handlers (`handlers/`), a partida (`room-match.ts`) e as extensões
- * (`extensions/`) usam. O `RoomManager` em `rooms.ts` fica só como fachada
- * do transporte e do sweep.
+ * `RoomRuntime` guarda o mapa de salas/conexões, as filas por sala (com
+ * yield ao event loop entre tarefas) e os helpers que os handlers
+ * (`handlers/`), a partida (`room-match.ts`) e as extensões (`extensions/`)
+ * usam. O `RoomManager` em `rooms.ts` fica só como fachada do transporte e do
+ * sweep.
  */
 
 import { randomUUID } from "node:crypto";
 import { getCardCatalog, type DeckIssue } from "@/lib/sim/cards";
 import type { Seat } from "@/lib/sim/engine";
 import {
+  DEFAULT_ABANDONED_ROOM_TTL_MS,
+  DEFAULT_FINISHED_ROOM_TTL_MS,
+  DEFAULT_ROOM_TTL_MS,
   DEFAULT_TIMEOUT_POLICY,
   DeckChoiceError,
   MatchSession,
@@ -29,6 +33,7 @@ import {
   type PresenceView,
   type RejectionCode,
   type ResolvedDeck,
+  type RoomRecord,
   type RoomView,
   type SeatView,
   type ServerMessage,
@@ -63,12 +68,17 @@ export class RoomRuntime {
   readonly onError: (error: unknown) => void;
   readonly actionTimeoutMs: number;
   readonly disconnectGraceMs: number;
+  readonly roomTtlMs: number;
+  readonly finishedRoomTtlMs: number;
+  readonly abandonedRoomTtlMs: number;
   readonly getSavedDeck: GetSavedDeck | undefined;
   readonly roomsByCode = new Map<string, ActiveRoom>();
   readonly clients = new Map<RoomConnection, ClientBinding>();
   readonly extensions: readonly RoomExtension[];
   private readonly scheduleTimer: RoomScheduler;
-  private queue: Promise<unknown> = Promise.resolve();
+  private controlQueue: Promise<unknown> = Promise.resolve();
+  private readonly roomQueues = new Map<string, Promise<unknown>>();
+  private pendingTasks = 0;
 
   constructor(options: RoomManagerOptions = {}) {
     this.store = options.store ?? new MemoryOnlineStore();
@@ -79,6 +89,9 @@ export class RoomRuntime {
     this.onError = options.onError ?? ((error) => console.error("Online room error:", error));
     this.actionTimeoutMs = options.actionTimeoutMs ?? DEFAULT_TIMEOUT_POLICY.actionTimeoutMs;
     this.disconnectGraceMs = options.disconnectGraceMs ?? DEFAULT_TIMEOUT_POLICY.disconnectGraceMs;
+    this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
+    this.finishedRoomTtlMs = options.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
+    this.abandonedRoomTtlMs = options.abandonedRoomTtlMs ?? DEFAULT_ABANDONED_ROOM_TTL_MS;
     this.getSavedDeck = options.getSavedDeck;
     this.scheduleTimer = options.schedule ?? defaultSchedule;
     this.extensions = createRoomExtensions(this);
@@ -88,29 +101,149 @@ export class RoomRuntime {
     return this.scheduleTimer(callback, ms);
   }
 
+  /** Room-less control work (queue, unbind, tests); yields to the event loop between tasks. */
   enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(task, task);
-    this.queue = run.catch(() => undefined);
+    return this.enqueueOnKey(null, task);
+  }
+
+  /** Per-room serial queue: rooms never block each other and each task yields to I/O. */
+  enqueueRoom<T>(room: ActiveRoom | string, task: () => Promise<T>): Promise<T> {
+    const code = typeof room === "string" ? room : room.record.code;
+    return this.enqueueOnKey(code, task);
+  }
+
+  private readonly yieldWaiters: (() => void)[] = [];
+  private yieldScheduled = false;
+
+  /**
+   * Releases one queued task per timer turn. Only one timer is armed at a
+   * time and the next is scheduled from inside the callback, so Node returns
+   * to the poll phase (pings, new sockets, frames) between tasks instead of
+   * running every ready room back-to-back in one phase.
+   */
+  private yieldToEventLoop(): Promise<void> {
+    return new Promise((resolve) => {
+      this.yieldWaiters.push(resolve);
+      if (!this.yieldScheduled) {
+        this.yieldScheduled = true;
+        setTimeout(() => this.releaseYield(), 0);
+      }
+    });
+  }
+
+  private releaseYield(): void {
+    const next = this.yieldWaiters.shift();
+    if (this.yieldWaiters.length > 0) {
+      setTimeout(() => this.releaseYield(), 0);
+    } else {
+      this.yieldScheduled = false;
+    }
+    next?.();
+  }
+
+  private enqueueOnKey<T>(key: string | null, task: () => Promise<T>): Promise<T> {
+    this.pendingTasks += 1;
+    const previous =
+      key === null ? this.controlQueue : (this.roomQueues.get(key) ?? Promise.resolve());
+    const start = () => this.yieldToEventLoop().then(task);
+    const run = previous.then(start, start);
+    const tail = run.then(
+      () => {
+        this.pendingTasks -= 1;
+      },
+      () => {
+        this.pendingTasks -= 1;
+      },
+    );
+    if (key === null) {
+      this.controlQueue = tail;
+    } else {
+      this.roomQueues.set(key, tail);
+      void tail.then(() => {
+        if (this.roomQueues.get(key) === tail) this.roomQueues.delete(key);
+      });
+    }
     return run;
   }
 
   async drain(): Promise<void> {
-    await this.queue;
+    while (this.pendingTasks > 0) {
+      const work = [this.controlQueue, ...this.roomQueues.values()];
+      await Promise.all(work);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
   }
 
   /** Deletes expired rooms/matches from the store and drops them from memory. */
   async sweepExpired(): Promise<void> {
-    if (this.store.sweep === undefined) return;
-    try {
-      const now = this.now();
-      await this.store.sweep(now);
-      for (const [code, room] of [...this.roomsByCode.entries()]) {
-        if (room.record.expiresAt > now) continue;
-        this.discardRoom(code, room);
+    const now = this.now();
+    if (this.store.sweep !== undefined) {
+      try {
+        await this.store.sweep(now);
+      } catch (error) {
+        this.onError(error);
       }
+    }
+    for (const [code, room] of [...this.roomsByCode.entries()]) {
+      if (room.record.expiresAt > now) continue;
+      this.discardRoom(code, room);
+    }
+  }
+
+  /** Shortens (or extends) a room's persisted TTL and keeps the in-memory record in sync. */
+  async setRoomExpiry(room: ActiveRoom, ttlMs: number): Promise<void> {
+    const expiresAt = this.now() + Math.max(0, ttlMs);
+    if (room.record.expiresAt === expiresAt) return;
+    const nextRecord: RoomRecord = { ...room.record, expiresAt };
+    try {
+      await this.store.updateRoom(nextRecord);
     } catch (error) {
       this.onError(error);
     }
+    room.record = nextRecord;
+  }
+
+  private hasNoSeatConnections(room: ActiveRoom): boolean {
+    return room.conns.p1 === undefined && room.conns.p2 === undefined;
+  }
+
+  /** No seat connection and no spectator socket is attached to the room. */
+  isRoomEmpty(room: ActiveRoom): boolean {
+    if (!this.hasNoSeatConnections(room)) return false;
+    return this.presenceFor(room).spectators === 0;
+  }
+
+  /** Drops an empty room from memory; its short-TTL record stays in the store for resume. */
+  releaseRoomIfEmpty(room: ActiveRoom): boolean {
+    if (!this.isRoomEmpty(room)) return false;
+    if (this.roomsByCode.get(room.record.code) !== room) return false;
+    this.discardRoom(room.record.code, room);
+    return true;
+  }
+
+  /**
+   * Abandons a room once no seat is connected (explicit `leave`): short TTL
+   * and immediate memory release, dropping any attached spectator sockets.
+   */
+  async abandonRoomIfEmpty(room: ActiveRoom): Promise<boolean> {
+    if (!this.hasNoSeatConnections(room)) return false;
+    const ttl = room.status === "finished" ? this.finishedRoomTtlMs : this.abandonedRoomTtlMs;
+    await this.setRoomExpiry(room, ttl);
+    if (this.roomsByCode.get(room.record.code) !== room) return false;
+    this.discardRoom(room.record.code, room);
+    return true;
+  }
+
+  /**
+   * Releases an idle room from memory: finished rooms already carry their short
+   * TTL (set on finish); lobby and fully abandoned playing rooms (no seats and
+   * no spectators) get the abandoned TTL. Token resume still works inside it.
+   */
+  async releaseIdleRoom(room: ActiveRoom): Promise<boolean> {
+    if (!this.isRoomEmpty(room)) return false;
+    if (room.status === "finished") return this.releaseRoomIfEmpty(room);
+    await this.setRoomExpiry(room, this.abandonedRoomTtlMs);
+    return this.releaseRoomIfEmpty(room);
   }
 
   private discardRoom(code: string, room: ActiveRoom): void {
@@ -195,6 +328,21 @@ export class RoomRuntime {
       return binding.room;
     }
     return null;
+  }
+
+  /**
+   * Moves a socket out of a previous room before binding it elsewhere: updates
+   * presence/room, starts the disconnect grace if a match is running, and
+   * abandons the old room when no seat remains.
+   */
+  async detachPreviousRoom(connection: RoomConnection): Promise<void> {
+    const binding = this.bindingOf(connection);
+    const room = this.detachClient(connection);
+    if (room === null || binding === undefined) return;
+    this.broadcastPresence(room);
+    this.broadcastRoom(room);
+    this.notifySeatDisconnected(room, binding.seat);
+    await this.abandonRoomIfEmpty(room);
   }
 
   bindClient(connection: RoomConnection, room: ActiveRoom, seat: Seat): void {

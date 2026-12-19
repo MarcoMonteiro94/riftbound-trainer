@@ -82,7 +82,7 @@ export function createDisconnectGraceExtension(rt: RoomRuntime): RoomExtension {
     seats.set(seat, entry);
     scheduled = rt.schedule(() => {
       void rt
-        .enqueue(async () => {
+        .enqueueRoom(room, async () => {
           await expire(room, seat, entry);
         })
         .catch((error: unknown) => rt.onError(error));
