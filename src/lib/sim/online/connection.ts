@@ -59,11 +59,14 @@ export interface OnlineConnectionOptions {
   readonly random?: () => number;
   /** Client protocol ping interval in ms (default 15 s; `0` disables). */
   readonly pingIntervalMs?: number;
+  /** How long to wait for a pong before treating the socket as dead (default 10 s; `0` disables). */
+  readonly heartbeatTimeoutMs?: number;
   /** Max reconnect attempts before giving up (`Infinity` by default). */
   readonly maxAttempts?: number;
 }
 
 const DEFAULT_BACKOFF = [250, 500, 1000, 2000, 4000] as const;
+const DEFAULT_HEARTBEAT_TIMEOUT_MS = 10_000;
 const OPEN = 1;
 const REPLACED_CLOSE_CODE = 4001;
 
@@ -108,6 +111,7 @@ export function connectOnline(options: OnlineConnectionOptions): OnlineConnectio
   const random = options.random ?? (() => Math.random());
   const maxAttempts = options.maxAttempts ?? Number.POSITIVE_INFINITY;
   const pingIntervalMs = options.pingIntervalMs ?? 15_000;
+  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS;
   const Impl =
     options.WebSocketImpl ?? (globalThis.WebSocket as unknown as WebSocketFactory | undefined);
   if (Impl === undefined) throw new Error("WebSocket is not available in this environment");
@@ -117,6 +121,7 @@ export function connectOnline(options: OnlineConnectionOptions): OnlineConnectio
   let disposed = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let pingTimer: ReturnType<typeof setInterval> | null = null;
+  let pongTimer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
   let nonce = 1;
   const seqState: SeqState = { matchId: null, seq: 0 };
@@ -136,6 +141,17 @@ export function connectOnline(options: OnlineConnectionOptions): OnlineConnectio
       clearInterval(pingTimer);
       pingTimer = null;
     }
+    if (pongTimer !== null) {
+      clearTimeout(pongTimer);
+      pongTimer = null;
+    }
+  };
+
+  const clearHeartbeat = (): void => {
+    if (pongTimer !== null) {
+      clearTimeout(pongTimer);
+      pongTimer = null;
+    }
   };
 
   const sendOnSocket = (current: WebSocketLike, message: ClientMessage): boolean => {
@@ -149,7 +165,7 @@ export function connectOnline(options: OnlineConnectionOptions): OnlineConnectio
   };
 
   const scheduleReconnect = (info: ConnectionStatusInfo): void => {
-    if (disposed) return;
+    if (disposed || reconnectTimer !== null) return;
     if (attempt >= maxAttempts) {
       setStatus("closed", info);
       return;
@@ -190,12 +206,34 @@ export function connectOnline(options: OnlineConnectionOptions): OnlineConnectio
     current.onopen = () => {
       if (disposed || socket !== current) return;
       attempt = 0;
+      clearHeartbeat();
+      if (pingTimer !== null) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
       setStatus("connected");
       sendOnSocket(current, options.hello());
       if (pingIntervalMs > 0) {
         pingTimer = setInterval(() => {
           if (socket !== current || status !== "connected") return;
-          sendOnSocket(current, { type: "ping", v: PROTOCOL_VERSION, nonce: nonce++ });
+          if (!sendOnSocket(current, { type: "ping", v: PROTOCOL_VERSION, nonce: nonce++ })) return;
+          if (heartbeatTimeoutMs <= 0 || pongTimer !== null) return;
+          pongTimer = setTimeout(() => {
+            pongTimer = null;
+            if (disposed || socket !== current || status !== "connected") return;
+            detach(current);
+            socket = null;
+            if (pingTimer !== null) {
+              clearInterval(pingTimer);
+              pingTimer = null;
+            }
+            try {
+              current.close(4000, "heartbeat timeout");
+            } catch {
+              // already closed
+            }
+            scheduleReconnect({ code: 4000, reason: "heartbeat timeout" });
+          }, heartbeatTimeoutMs);
         }, pingIntervalMs);
       }
     };
@@ -205,6 +243,7 @@ export function connectOnline(options: OnlineConnectionOptions): OnlineConnectio
       const raw = typeof event.data === "string" ? event.data : String(event.data);
       const parsed = parseServerMessage(raw);
       if (!parsed.ok) return;
+      if (parsed.message.type === "pong") clearHeartbeat();
       if (!messageSeq(parsed.message, seqState)) return;
       options.handlers.onMessage(parsed.message);
     };
@@ -220,6 +259,10 @@ export function connectOnline(options: OnlineConnectionOptions): OnlineConnectio
       if (pingTimer !== null) {
         clearInterval(pingTimer);
         pingTimer = null;
+      }
+      if (pongTimer !== null) {
+        clearTimeout(pongTimer);
+        pongTimer = null;
       }
       const info: ConnectionStatusInfo = {
         ...(event.code === undefined ? {} : { code: event.code }),

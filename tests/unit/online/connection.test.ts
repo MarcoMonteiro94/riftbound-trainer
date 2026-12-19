@@ -317,6 +317,95 @@ describe("OnlineConnection", () => {
     connection.dispose();
   });
 
+  it("treats a missing pong as a dead socket, closes it and reconnects", () => {
+    const { handlers, statuses } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      backoff: [100],
+      random: () => 1,
+      pingIntervalMs: 1000,
+      heartbeatTimeoutMs: 400,
+      hello: () => HELLO,
+    });
+    const first = FakeSocket.instances[0]!;
+    first.open();
+    vi.advanceTimersByTime(1000);
+    expect(JSON.parse(first.sent.at(-1)!)).toEqual({ type: "ping", v: 1, nonce: 1 });
+    vi.advanceTimersByTime(399);
+    expect(connection.status).toBe("connected");
+    expect(FakeSocket.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(first.clientClosed).toEqual({ code: 4000, reason: "heartbeat timeout" });
+    expect(connection.status).toBe("reconnecting");
+    expect(statuses.map((entry) => entry.status)).toEqual(["connected", "reconnecting"]);
+    vi.advanceTimersByTime(100);
+    expect(FakeSocket.instances).toHaveLength(2);
+    const second = FakeSocket.instances[1]!;
+    second.open();
+    expect(connection.status).toBe("connected");
+    connection.dispose();
+  });
+
+  it("keeps the connection alive when pongs answer the pings", () => {
+    const { handlers, statuses } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      backoff: [100],
+      random: () => 1,
+      pingIntervalMs: 1000,
+      heartbeatTimeoutMs: 400,
+      hello: () => HELLO,
+    });
+    const socket = FakeSocket.instances[0]!;
+    socket.open();
+    for (let round = 0; round < 3; round += 1) {
+      vi.advanceTimersByTime(1000);
+      expect(JSON.parse(socket.sent.at(-1)!)).toEqual({
+        type: "ping",
+        v: 1,
+        nonce: round + 1,
+      });
+      socket.receive({ type: "pong", v: 1, nonce: round + 1, now: 1 });
+    }
+    expect(connection.status).toBe("connected");
+    expect(FakeSocket.instances).toHaveLength(1);
+    expect(statuses.map((entry) => entry.status)).toEqual(["connected"]);
+    connection.dispose();
+  });
+
+  it("backs off across attempts and stops after maxAttempts", () => {
+    const { handlers, statuses } = collectHandlers();
+    const connection = connectOnline({
+      url: "ws://example.test/ws",
+      handlers,
+      WebSocketImpl: FakeSocket,
+      backoff: [100, 200],
+      random: () => 1,
+      maxAttempts: 2,
+      pingIntervalMs: 0,
+      hello: () => HELLO,
+    });
+    FakeSocket.instances[0]!.serverClose(1006, "drop-1");
+    expect(connection.status).toBe("reconnecting");
+    vi.advanceTimersByTime(100);
+    expect(FakeSocket.instances).toHaveLength(2);
+    FakeSocket.instances[1]!.serverClose(1006, "drop-2");
+    expect(connection.status).toBe("reconnecting");
+    vi.advanceTimersByTime(199);
+    expect(FakeSocket.instances).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.instances).toHaveLength(3);
+    FakeSocket.instances[2]!.serverClose(1006, "drop-3");
+    expect(connection.status).toBe("closed");
+    vi.advanceTimersByTime(10_000);
+    expect(FakeSocket.instances).toHaveLength(3);
+    expect(statuses.map((entry) => entry.status)).toEqual(["reconnecting", "closed"]);
+  });
+
   it("close stops reconnection and further status changes", () => {
     const { handlers, statuses } = collectHandlers();
     const connection = connectOnline({
