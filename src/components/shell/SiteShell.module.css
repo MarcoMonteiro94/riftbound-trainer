@@ -358,6 +358,23 @@
   min-width: 0;
 }
 
+/* #928: an online match table owns the viewport like /practice. While it is on
+   the page the workspace chrome steps out, so the mobile tab bar and top bar
+   never cover the match header or a decision sheet's Confirm. The lobby keeps
+   the shell. */
+.shell:has([data-testid="match-table"]) {
+  display: block;
+}
+
+.shell:has([data-testid="match-table"]) > :not(.main),
+.shell:has([data-testid="match-table"]) .main > :not(.content) {
+  display: none;
+}
+
+.shell:has([data-testid="match-table"]) .content {
+  padding: 0;
+}
+
 /* ---------- footer ---------- */
 .footer {
   border-top: 1px solid var(--color-border);

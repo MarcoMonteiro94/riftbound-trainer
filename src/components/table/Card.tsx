@@ -134,6 +134,10 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
   const unplayableReason = useContext(UnplayableReasonContext);
   const controlled = useContext(CardControlContext);
   const targetMark = useTargetMark(card.id);
+  const pick = usePick();
+  // #928: a tap on a card that answers a pending choice selects it; the large
+  // peek over the board would cover the table while the choice is being made.
+  const pickTarget = pick !== null && pick.onTable && pick.eligible.has(card.id);
   const { bind, portal } = useCardPreview(preview, {
     notice: unplayableReason ? `Can't play: ${unplayableReason}` : null,
     placement: previewPlacement ?? (size === "hand" ? "hand" : "center"),
@@ -141,7 +145,7 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
     clickWhenInert: true,
     // #914: tapping an unplayable hand card opens the CardDetail surface; a peek
     // would stack a second overlay over it. Long press still opens the large preview.
-    peek: unplayableReason === null,
+    peek: unplayableReason === null && !pickTarget,
   });
   const sizeClass = size === "hand" ? styles.cardHand : "";
   if (card.hidden) {
