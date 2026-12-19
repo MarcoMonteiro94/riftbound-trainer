@@ -266,7 +266,9 @@ export async function startOnlineServer(
           clearTimeout(handshakeTimer);
           handshakeTimer = null;
         }
-      } else if (!helloed) {
+      } else if (!helloed && manager.runtime.bindingOf(connection) === undefined) {
+        // A Quick match socket is bound to its seat without a hello; the queue
+        // service already authenticated it when pairing.
         sendError(ws, "unauthorized", "Expected a hello message first", maxBufferedBytes);
         return;
       }
