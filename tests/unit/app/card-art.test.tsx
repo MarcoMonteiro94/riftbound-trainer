@@ -9,7 +9,10 @@ import type { CardView } from "@/lib/sim/client";
 
 const ART = "https://cmsassets.rgpub.io/sanity/images/test/a.png";
 
-const view = (over: Partial<CardView> = {}): CardView => ({
+// Extended so the red-first job (tests against main's src) still typechecks these tests.
+type TestCardView = Partial<CardView> & { tokenBackdropUrl?: string | null };
+
+const view = (over: TestCardView = {}): CardView => ({
   id: "c1",
   hidden: false,
   name: "Incinerate",
@@ -82,7 +85,7 @@ describe("table Card art", () => {
 
 // #754: a token with no print draws a placeholder with its name, type and Might.
 describe("table Card token placeholder (#754)", () => {
-  const sand = (over: Partial<CardView> = {}) =>
+  const sand = (over: TestCardView = {}) =>
     view({
       name: "Sand Soldier",
       type: "unit",

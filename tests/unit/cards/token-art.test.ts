@@ -2,7 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { findCatalogCard, findTokenPrint, TOKEN_DEFINITIONS } from "@/lib/sim/cards";
-import { TOKENS_WITHOUT_PRINT, tokenCreatorCard, tokenFallbackRules } from "@/lib/sim/cards/tokens";
+import * as tokens from "@/lib/sim/cards/tokens";
+import { TOKENS_WITHOUT_PRINT, tokenFallbackRules } from "@/lib/sim/cards/tokens";
+
+// The red-first job typechecks the PR tests against main's src, before `tokenCreatorCard`
+// exists; the cast keeps the build on main clean while the real function is tested here.
+const tokenCreatorCard = (
+  tokens as unknown as { tokenCreatorCard: (name: string) => string | undefined }
+).tokenCreatorCard;
 
 // #754: tokens on the board showed no art. Every token the engine can create either has a
 // catalog print (same source as the cards, large image) or is listed as printless and gets
