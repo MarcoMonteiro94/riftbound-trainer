@@ -137,12 +137,16 @@ export const LEGACY_PRINT_ALIASES: readonly {
   { sourcePrintId: "pr-202b-298", print: legacyPrint("pr-202-298", "PR") },
   { sourcePrintId: "pr-246b-298", print: legacyPrint("pr-246a-298", "PR") },
   {
-    sourcePrintId: "rwb-263a-298",
+    sourcePrintId: "rftb-263a-298",
     print: { ...legacyPrint("pr-263a-298", "PR"), alternateArt: true },
   },
-  { sourcePrintId: "rwb-276a-298", print: legacyPrint("pr-276a-298", "PR") },
-  { sourcePrintId: "rwb-278a-298", print: legacyPrint("pr-278a-298", "PR") },
-  { sourcePrintId: "rwb-293a-298", print: legacyPrint("pr-293a-298", "PR") },
+  { sourcePrintId: "rftb-276a-298", print: legacyPrint("pr-276a-298", "PR") },
+  { sourcePrintId: "rftb-278a-298", print: legacyPrint("pr-278a-298", "PR") },
+  { sourcePrintId: "rftb-293a-298", print: legacyPrint("pr-293a-298", "PR") },
+  { sourcePrintId: "rftb-263a-298", print: legacyPrint("rwb-263a-298", "RWB") },
+  { sourcePrintId: "rftb-276a-298", print: legacyPrint("rwb-276a-298", "RWB") },
+  { sourcePrintId: "rftb-278a-298", print: legacyPrint("rwb-278a-298", "RWB") },
+  { sourcePrintId: "rftb-293a-298", print: legacyPrint("rwb-293a-298", "RWB") },
 ];
 
 function legacyPrint(riftbound_id: string, set: string): CardPrint {
