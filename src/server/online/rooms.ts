@@ -13,7 +13,7 @@
  */
 
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { deckListToConfig, getCardCatalog, type DeckList } from "@/lib/sim/cards";
+import { deckListToConfig, getCardCatalog, type DeckIssue, type DeckList } from "@/lib/sim/cards";
 import {
   hashValue,
   type CardDefinitionMap,
@@ -31,6 +31,7 @@ import {
   resolveDeckChoice,
   type ClientMessage,
   type DeckChoice,
+  type GetSavedDeck,
   type MatchClocks,
   type MatchProgress,
   type MatchSnapshot,
@@ -68,6 +69,8 @@ export interface RoomManagerOptions {
   readonly onError?: (error: unknown) => void;
   /** Periodic expired-room sweep in ms (default 60 s; 0 disables the timer). */
   readonly sweepIntervalMs?: number;
+  /** Saved-deck lookup; absent when no database is configured. */
+  readonly getSavedDeck?: GetSavedDeck;
 }
 
 interface SeatRuntime {
@@ -83,6 +86,7 @@ interface ActiveRoom {
   conns: Partial<Record<Seat, RoomConnection>>;
   ready: Partial<Record<Seat, boolean>>;
   resolvedDecks: Partial<Record<Seat, ResolvedDeck>>;
+  invalidDecks: Partial<Record<Seat, { message: string; issues: readonly DeckIssue[] }>>;
   seed: number | undefined;
   status: RoomStatus;
   session: MatchSession | null;
@@ -160,6 +164,7 @@ export class RoomManager {
   private readonly clients = new Map<RoomConnection, ClientBinding>();
   private queue: Promise<unknown> = Promise.resolve();
   private readonly sweepIntervalMs: number;
+  private readonly getSavedDeck: GetSavedDeck | undefined;
 
   constructor(options: RoomManagerOptions = {}) {
     this.store = options.store ?? new MemoryOnlineStore();
@@ -169,6 +174,7 @@ export class RoomManager {
     this.newMatchId = options.newMatchId ?? (() => randomUUID());
     this.onError = options.onError ?? ((error) => console.error("Online room error:", error));
     this.sweepIntervalMs = options.sweepIntervalMs ?? 60_000;
+    this.getSavedDeck = options.getSavedDeck;
     if (this.store.sweep !== undefined && this.sweepIntervalMs > 0) {
       const timer = setInterval(() => {
         void this.sweepExpired();
@@ -290,6 +296,29 @@ export class RoomManager {
     this.send(connection, { type: "error", v: PROTOCOL_VERSION, code, message });
   }
 
+  private sendDeckError(
+    connection: RoomConnection,
+    message: string,
+    issues: readonly DeckIssue[],
+  ): void {
+    const truncate = (text: string, max: number) =>
+      text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+    const safeIssues = issues.slice(0, 32).map((issue) => ({
+      code: issue.code,
+      message: truncate(issue.message, 512),
+      ...(issue.cards === undefined
+        ? {}
+        : { cards: issue.cards.slice(0, 60).map((name) => truncate(name, 120)) }),
+    }));
+    this.send(connection, {
+      type: "error",
+      v: PROTOCOL_VERSION,
+      code: "invalid_deck",
+      message: truncate(message, 4096),
+      ...(safeIssues.length === 0 ? {} : { issues: safeIssues }),
+    });
+  }
+
   private sendRejected(
     connection: RoomConnection,
     code: RejectionCode,
@@ -352,17 +381,19 @@ export class RoomManager {
     seat: Seat,
   ): Promise<
     | { readonly ok: true; readonly deck: ResolvedDeck }
-    | { readonly ok: false; readonly message: string }
+    | { readonly ok: false; readonly message: string; readonly issues: readonly DeckIssue[] }
   > {
     try {
       const deckName =
         choice.kind === "list" ? (seat === "p1" ? "Player 1 deck" : "Player 2 deck") : undefined;
       const deck = await resolveDeckChoice(choice, {
         ...(deckName === undefined ? {} : { deckName }),
+        ...(this.getSavedDeck === undefined ? {} : { getSavedDeck: this.getSavedDeck }),
       });
       return { ok: true, deck };
     } catch (error) {
-      if (error instanceof DeckChoiceError) return { ok: false, message: error.message };
+      if (error instanceof DeckChoiceError)
+        return { ok: false, message: error.message, issues: error.issues };
       throw error;
     }
   }
@@ -409,7 +440,7 @@ export class RoomManager {
       code: room.record.code,
       hostSeat: room.record.hostSeat,
       status: room.status,
-      ...(room.session !== null && room.seed !== undefined ? { seed: room.seed } : {}),
+      ...(room.seed !== undefined ? { seed: room.seed } : {}),
       seats,
       matchId: room.record.currentMatchId,
       rematch: { ...room.rematch, votes: [...room.rematch.votes] },
@@ -482,7 +513,7 @@ export class RoomManager {
     if (message.deck !== undefined) {
       const resolved = await this.resolveDeck(message.deck, "p1");
       if (!resolved.ok) {
-        this.sendError(connection, "invalid_deck", resolved.message);
+        this.sendDeckError(connection, resolved.message, resolved.issues);
         return;
       }
       deck = resolved.deck;
@@ -518,6 +549,7 @@ export class RoomManager {
       conns: {},
       ready: {},
       resolvedDecks: deck === undefined ? {} : { p1: deck },
+      invalidDecks: {},
       seed: message.seed,
       status: "lobby",
       session: null,
@@ -593,6 +625,16 @@ export class RoomManager {
       return;
     }
 
+    let deck: ResolvedDeck | undefined;
+    if (message.deck !== undefined) {
+      const resolved = await this.resolveDeck(message.deck, "p2");
+      if (!resolved.ok) {
+        this.sendDeckError(connection, resolved.message, resolved.issues);
+        return;
+      }
+      deck = resolved.deck;
+    }
+
     const token = this.newToken();
     const tokenHash = hashToken(token);
     const name = message.name ?? "Player 2";
@@ -612,6 +654,10 @@ export class RoomManager {
     }
     room.seats = { ...room.seats, p2: { name, tokenHash } };
     room.record = nextRecord;
+    if (deck !== undefined) {
+      room.resolvedDecks.p2 = deck;
+      delete room.invalidDecks.p2;
+    }
 
     const previousRoom = this.detachClient(connection);
     if (previousRoom !== null) {
@@ -723,6 +769,7 @@ export class RoomManager {
       conns: {},
       ready: {},
       resolvedDecks,
+      invalidDecks: {},
       seed,
       status,
       session,
@@ -743,9 +790,14 @@ export class RoomManager {
     }
     const resolved = await this.resolveDeck(choice, seat);
     if (!resolved.ok) {
-      this.sendError(connection, "invalid_deck", resolved.message);
+      delete room.resolvedDecks[seat];
+      room.invalidDecks[seat] = { message: resolved.message, issues: resolved.issues };
+      room.ready[seat] = false;
+      this.broadcastRoom(room);
+      this.sendDeckError(connection, resolved.message, resolved.issues);
       return;
     }
+    delete room.invalidDecks[seat];
     room.resolvedDecks[seat] = resolved.deck;
     room.ready[seat] = false;
     this.broadcastRoom(room);
@@ -760,10 +812,15 @@ export class RoomManager {
       return;
     }
     if (ready) {
+      const invalid = room.invalidDecks[seat];
+      if (invalid !== undefined) {
+        this.sendDeckError(connection, invalid.message, invalid.issues);
+        return;
+      }
       if (room.resolvedDecks[seat] === undefined) {
         const resolved = await this.resolveDeck(this.defaultDeckChoice(seat), seat);
         if (!resolved.ok) {
-          this.sendError(connection, "invalid_deck", resolved.message);
+          this.sendDeckError(connection, resolved.message, resolved.issues);
           return;
         }
         room.resolvedDecks[seat] = resolved.deck;
@@ -804,18 +861,15 @@ export class RoomManager {
     };
     const defs: CardDefinitionMap = { ...p1.defs, ...p2.defs };
     const matchId = this.newMatchId();
-    const session = MatchSession.fromConfig(
-      config,
-      defs,
-      { p1: p1.list, p2: p2.list },
-      { matchId },
-    );
+    const deckLists = structuredClone({ p1: p1.list, p2: p2.list });
+    const frozenConfig = structuredClone(config);
+    const session = MatchSession.fromConfig(frozenConfig, defs, deckLists, { matchId });
     await this.store.createMatch({
       id: matchId,
       roomId: room.record.id,
       rematchOf: null,
-      config,
-      deckLists: { p1: p1.list, p2: p2.list },
+      config: frozenConfig,
+      deckLists,
       defsHash: hashValue(defs),
       createdAt: this.now(),
     });

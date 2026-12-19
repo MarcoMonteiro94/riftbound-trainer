@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { getDeck } from "@/lib/db/decks";
 import {
   appendIntent,
   createMatch,
@@ -20,6 +21,7 @@ import {
   updateRoom,
   type OnlineDb,
 } from "@/lib/db/online";
+import type { DeckList } from "@/lib/sim/cards/deck-list";
 import type { Intent } from "@/lib/sim/engine";
 import {
   DEFAULT_ROOM_TTL_MS,
@@ -150,6 +152,33 @@ export class PostgresOnlineStore implements OnlineStore {
       throw new OnlineStoreError("close", "Online store close failed", error);
     }
   }
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface SavedDeckLookup {
+  getSavedDeck(id: string): Promise<{ readonly name: string; readonly list: DeckList } | null>;
+  close(): Promise<void>;
+}
+
+/**
+ * Saved-deck lookup for the online lobby (F7 I5): reads `decks` by UUID and
+ * returns only the name and `DeckList`. A malformed id is a clean miss, never
+ * a Postgres uuid error. The caller closes the pool on shutdown.
+ */
+export function createPostgresSavedDeckLookup(url: string): SavedDeckLookup {
+  const sql = postgres(url, { prepare: false });
+  const db: PostgresJsDatabase<Record<string, unknown>> = drizzle(sql);
+  return {
+    async getSavedDeck(id) {
+      if (!UUID_PATTERN.test(id)) return null;
+      const deck = await getDeck(db, id);
+      return deck === null ? null : { name: deck.name, list: deck.list };
+    },
+    async close() {
+      await sql.end();
+    },
+  };
 }
 
 /** Creates a Postgres-backed store and Drizzle client from a connection URL. */

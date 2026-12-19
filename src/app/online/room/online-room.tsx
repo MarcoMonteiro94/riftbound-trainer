@@ -7,6 +7,7 @@ import type { Seat } from "@/lib/sim/engine";
 import { createRemoteMatchController, type RemoteMatchController } from "@/lib/sim/client";
 import {
   PROTOCOL_VERSION,
+  type DeckChoice,
   type MatchSnapshot,
   type RoomView,
   type ServerMessage,
@@ -24,21 +25,31 @@ import {
   readOnlineSession,
   writeOnlineSession,
 } from "../online-session";
-import { OnlineLobby } from "../online-lobby";
+import {
+  OnlineLobby,
+  deckChoiceOf,
+  deckOptionKey,
+  defaultDeckOptionKey,
+  type OnlineDeckError,
+  type OnlineDeckOption,
+} from "../online-lobby";
 import { OnlineTable } from "../online-table";
 import styles from "../online.module.css";
 
 export interface OnlineRoomProps {
   readonly code: string;
+  readonly decks?: readonly OnlineDeckOption[];
 }
 
-export function OnlineRoom({ code }: OnlineRoomProps) {
+export function OnlineRoom({ code, decks = [] }: OnlineRoomProps) {
   const router = useRouter();
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [room, setRoom] = useState<RoomView | null>(null);
   const [seat, setSeat] = useState<Seat | null>(null);
   const [controller, setController] = useState<RemoteMatchController | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDeck, setSelectedDeck] = useState<string | null>(null);
+  const [deckError, setDeckError] = useState<OnlineDeckError | null>(null);
   const tokenRef = useRef<string | null>(null);
   const seatRef = useRef<Seat | null>(null);
   const connectionRef = useRef<OnlineConnection | null>(null);
@@ -74,6 +85,7 @@ export function OnlineRoom({ code }: OnlineRoomProps) {
           if (message.seat !== undefined) {
             seatRef.current = message.seat;
             setSeat(message.seat);
+            setSelectedDeck((current) => current ?? defaultDeckOptionKey(message.seat!));
             if (message.token !== undefined) {
               tokenRef.current = message.token;
               writeOnlineSession(code, message.token, message.seat);
@@ -91,6 +103,7 @@ export function OnlineRoom({ code }: OnlineRoomProps) {
         }
         case "room": {
           setRoom(message.room);
+          setDeckError(null);
           return;
         }
         case "matchStart": {
@@ -108,7 +121,12 @@ export function OnlineRoom({ code }: OnlineRoomProps) {
           return;
         }
         case "error": {
-          setError(message.message);
+          if (message.code === "invalid_deck") {
+            setDeckError({ message: message.message, issues: message.issues ?? [] });
+            setError(null);
+          } else {
+            setError(message.message);
+          }
           return;
         }
         case "queue":
@@ -164,9 +182,22 @@ export function OnlineRoom({ code }: OnlineRoomProps) {
   }, [code, validCode]);
 
   const sendReady = (ready: boolean) => {
+    if (ready && deckError !== null) return;
     const sent = connectionRef.current?.send({ type: "ready", v: PROTOCOL_VERSION, ready });
     if (!sent) setError("Not connected to the game server.");
     else setError(null);
+  };
+
+  const sendDeck = (choice: DeckChoice, key: string) => {
+    setSelectedDeck(key);
+    setDeckError(null);
+    const sent = connectionRef.current?.send({ type: "deck", v: PROTOCOL_VERSION, deck: choice });
+    if (!sent) setError("Not connected to the game server.");
+    else setError(null);
+  };
+
+  const selectDeck = (option: OnlineDeckOption) => {
+    sendDeck(deckChoiceOf(option), deckOptionKey(option));
   };
 
   const leaveRoom = () => {
@@ -209,7 +240,11 @@ export function OnlineRoom({ code }: OnlineRoomProps) {
         room={room}
         seat={seat}
         connection={status}
+        decks={decks}
+        selectedDeck={selectedDeck ?? defaultDeckOptionKey(seat)}
+        deckError={deckError}
         error={error}
+        onSelectDeck={selectDeck}
         onReady={sendReady}
         onLeaveRoom={leaveRoom}
       />

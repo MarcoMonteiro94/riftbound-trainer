@@ -59,7 +59,8 @@ export async function startOnlineFixture(
       ...process.env,
       ONLINE_PORT: String(port),
       ONLINE_HOST: host,
-      ONLINE_STORE: "memory",
+      // Postgres when DATABASE_URL is present (CI e2e-online job), memory otherwise.
+      ONLINE_STORE: process.env.ONLINE_STORE ?? (process.env.DATABASE_URL ? "postgres" : "memory"),
       ...options.env,
     },
     stdio: ["ignore", "pipe", "pipe"],

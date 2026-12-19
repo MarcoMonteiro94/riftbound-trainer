@@ -3,6 +3,7 @@ import { STARTER_DECKS, type DeckList } from "@/lib/sim/cards";
 import { createGame } from "@/lib/sim/engine";
 import {
   DeckChoiceError,
+  MAX_DECK_LIST_ENTRIES,
   publicDeckSummary,
   resolveDeckChoice,
   type GetSavedDeck,
@@ -124,5 +125,32 @@ describe("resolveDeckChoice", () => {
     await expect(
       resolveDeckChoice({ kind: "saved", id: "missing" }, { getSavedDeck: () => null }),
     ).rejects.toMatchObject({ code: "invalid_deck" });
+  });
+
+  it("rejects a list above the wire limits before Zod parse", async () => {
+    const list = starterList();
+    const huge = {
+      ...list,
+      mainDeck: Array.from({ length: MAX_DECK_LIST_ENTRIES + 1 }, () => ({
+        name: "Gust",
+        count: 1,
+      })),
+    };
+    await expect(resolveDeckChoice({ kind: "list", list: huge })).rejects.toMatchObject({
+      code: "invalid_deck",
+      message: expect.stringMatching(/too many entries/),
+    });
+    await expect(
+      resolveDeckChoice({
+        kind: "list",
+        list: { ...list, mainDeck: [{ name: "Gust", count: 100 }] },
+      }),
+    ).rejects.toMatchObject({ code: "invalid_deck", message: expect.stringMatching(/count/) });
+  });
+
+  it("reports unscripted copies in the resolved audit count", async () => {
+    const resolved = await resolveDeckChoice({ kind: "starter", id: "annie" });
+    expect(Number.isInteger(resolved.unscriptedCount)).toBe(true);
+    expect(resolved.unscriptedCount).toBeGreaterThanOrEqual(0);
   });
 });

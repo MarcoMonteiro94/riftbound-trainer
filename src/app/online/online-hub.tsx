@@ -19,11 +19,12 @@ export interface OnlineHubProps {
 }
 
 function parseSeed(raw: string | undefined): { readonly seed?: number; readonly error?: string } {
-  if (raw === undefined || raw === "") return {};
-  if (!/^\d+$/.test(raw)) {
+  const text = raw?.trim() ?? "";
+  if (text === "") return {};
+  if (!/^\d+$/.test(text)) {
     return { error: "Seed must be a whole number between 0 and 4294967295." };
   }
-  const value = Number(raw);
+  const value = Number(text);
   if (!Number.isSafeInteger(value) || value < 0 || value > 0xffffffff) {
     return { error: "Seed must be a whole number between 0 and 4294967295." };
   }
@@ -35,10 +36,11 @@ export function OnlineHub({ seedParam }: OnlineHubProps) {
   const [name, setName] = useState("");
   const [joinName, setJoinName] = useState("");
   const [code, setCode] = useState("");
+  const [seedText, setSeedText] = useState(seedParam ?? "");
   const [busy, setBusy] = useState<"create" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const connectionRef = useRef<OnlineConnection | null>(null);
-  const parsedSeed = parseSeed(seedParam);
+  const parsedSeed = parseSeed(seedText);
   const seedError = parsedSeed.error ?? null;
 
   useEffect(() => {
@@ -154,6 +156,20 @@ export function OnlineHub({ seedParam }: OnlineHubProps) {
                 placeholder="Player 1"
                 autoComplete="off"
                 onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label className={styles.field}>
+              <span className={styles.label}>Seed (optional)</span>
+              <input
+                className={`${styles.input} ${styles.codeInput}`}
+                data-testid="online-seed"
+                name="seed"
+                inputMode="numeric"
+                value={seedText}
+                placeholder="Random"
+                autoComplete="off"
+                aria-invalid={seedError !== null || undefined}
+                onChange={(event) => setSeedText(event.target.value.replace(/[^0-9]/g, ""))}
               />
             </label>
             <button

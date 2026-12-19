@@ -21,6 +21,7 @@ import {
   PROTOCOL_VERSION,
   parseClientMessage,
   type ClientMessage,
+  type GetSavedDeck,
   type ServerMessage,
   type TransportErrorCode,
 } from "@/lib/sim/online";
@@ -45,6 +46,8 @@ export interface OnlineServerOptions {
   readonly maxBufferedBytes?: number;
   readonly rateLimit?: RateLimitOptions;
   readonly now?: () => number;
+  /** Saved-deck lookup used by lobby `saved` choices. */
+  readonly getSavedDeck?: GetSavedDeck;
 }
 
 export interface RunningOnlineServer {
@@ -122,7 +125,11 @@ export async function startOnlineServer(
   const store = options.store ?? new MemoryOnlineStore();
   const manager =
     options.manager ??
-    new RoomManager({ store, ...(options.now === undefined ? {} : { now: options.now }) });
+    new RoomManager({
+      store,
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.getSavedDeck === undefined ? {} : { getSavedDeck: options.getSavedDeck }),
+    });
   const now = options.now ?? (() => Date.now());
   const maxPayload = options.maxPayload ?? MAX_MESSAGE_BYTES;
   const handshakeTimeoutMs = options.handshakeTimeoutMs ?? 10_000;

@@ -20,7 +20,7 @@ import {
   type IntentType,
   type Seat,
 } from "@/lib/sim/engine";
-import type { DeckList } from "@/lib/sim/cards/deck-list";
+import { DECK_ISSUE_CODES, type DeckIssue, type DeckList } from "@/lib/sim/cards/deck-list";
 
 export const PROTOCOL_VERSION = 1 as const;
 export const MAX_MESSAGE_BYTES = 64 * 1024;
@@ -220,6 +220,8 @@ export type ServerMessage =
       readonly v: typeof PROTOCOL_VERSION;
       readonly code: RejectionCode;
       readonly message: string;
+      /** Deck construction issues, present with `invalid_deck`. */
+      readonly issues?: readonly DeckIssue[];
     };
 
 export type MessageParseErrorCode = "invalid_message" | "message_too_large" | "unsupported_version";
@@ -548,11 +550,18 @@ export const pongMessageSchema = z.strictObject({
   now: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 });
 
+const deckIssueSchema = z.strictObject({
+  code: z.enum(DECK_ISSUE_CODES),
+  message: z.string().min(1).max(512),
+  cards: z.array(deckCardNameSchema).max(60).optional(),
+});
+
 export const errorMessageSchema = z.strictObject({
   type: z.literal("error"),
   v: z.literal(PROTOCOL_VERSION),
   code: rejectionCodeSchema,
   message: messageTextSchema,
+  issues: z.array(deckIssueSchema).max(32).optional(),
 });
 
 export const serverMessageSchema = withMessageLimit(
