@@ -29,9 +29,9 @@ describe("CI pipeline (#882)", () => {
 
   it("merges the fast checks into one job to free runner slots", () => {
     expect(jobNames(workflow)).toEqual(
-      expect.arrayContaining(["checks", "test", "e2e", "e2e-property", "e2e-real-play"]),
+      expect.arrayContaining(["checks", "test", "e2e", "e2e-real-play"]),
     );
-    for (const gone of ["lint", "typecheck", "build", "test-db", "e2e-online"])
+    for (const gone of ["lint", "typecheck", "build", "test-db", "e2e-online", "e2e-property"])
       expect(jobNames(workflow)).not.toContain(gone);
     const checks = jobBlock(workflow, "checks");
     for (const step of [
@@ -43,6 +43,8 @@ describe("CI pipeline (#882)", () => {
       "pnpm build",
       "pnpm test:e2e:online",
       "name: online-report",
+      "pnpm test:e2e:property",
+      "name: property-failures",
     ])
       expect(checks).toContain(step);
   });
@@ -78,7 +80,7 @@ describe("Playwright CI parallelism (#882)", () => {
 
   it("runs the smoke, property and real-play suites with parallel workers on CI", async () => {
     const config = await loadConfig({ CI: "1", E2E_REAL_PLAY: "1" });
-    expect(config.workers).toBe(4);
+    expect(config.workers).toBe(3);
     expect(config.retries).toBe(0);
     expect(config.fullyParallel).toBe(true);
   });

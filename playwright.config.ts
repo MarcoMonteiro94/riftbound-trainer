@@ -26,8 +26,9 @@ const skip = [
   ...(property ? [realPlaySpec] : realPlay ? [propertySpec] : [realPlaySpec, propertySpec]),
 ];
 // Specs are independent (unique deck names in the shared Postgres, local drafts per browser context)
-// and `fullyParallel` is on: CI runners have 4 vCPU, so run 4 workers instead of serializing (#882).
-const ciWorkers = Number(process.env.E2E_WORKERS ?? 4) || 4;
+// and `fullyParallel` is on: CI runners have 4 vCPU, so leave one for the Next server and run 3
+// workers instead of serializing (#882).
+const ciWorkers = Number(process.env.E2E_WORKERS ?? 3) || 3;
 const onlineWorkers = 1;
 
 export default defineConfig({
