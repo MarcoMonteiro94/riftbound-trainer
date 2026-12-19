@@ -2329,12 +2329,34 @@
   }
 }
 
-/* #503/#894: the desktop panel keeps the log at reading size (--text-small)
-   and the same 44px tools as the phone; the toolbar wraps instead of shrinking
-   the type. The 248px panel stacks each action's actor above its lines. */
+/* #503/#894: the desktop panel keeps the log at reading size (--text-small);
+   the toolbar wraps instead of shrinking the type, and still fits the short
+   chain-open log on a 768px-tall desktop. The 248px panel stacks each action's
+   actor above its lines. */
 @media (min-width: 900px) and (min-height: 501px) and (pointer: fine) {
+  .logDrawer [role="toolbar"] {
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-bottom: var(--space-1);
+  }
+  .logDrawer [role="toolbar"] > button {
+    min-height: 28px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+    white-space: nowrap;
+  }
   .logDrawer [role="toolbar"] > span:empty {
     display: none;
+  }
+}
+
+/* #894: on a short desktop the wrapped log toolbar needs a little more room;
+   the chain stage (the aria-hidden copy of the top item) shortens so the log
+   stays inside the panel and the page never scrolls. */
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) {
+  .panel > section[aria-label="Chain"]:not([data-empty="true"]) {
+    --chain-stage-h: clamp(96px, 19vh, 152px);
   }
 }
 

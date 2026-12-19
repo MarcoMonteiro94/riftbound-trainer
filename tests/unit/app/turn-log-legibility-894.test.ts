@@ -38,15 +38,15 @@ describe("desktop turn log legibility (#894)", () => {
     expect(body).toContain("font-size: var(--text-small);");
   });
 
-  it("does not shrink the toolbar buttons; the base toolbar wraps on its own", () => {
+  it("keeps the toolbar wrapping at --text-small instead of shrinking the type", () => {
+    const toolbar = ruleBody(matchTable, '.logDrawer [role="toolbar"]', 2300);
+    expect(toolbar).toContain("flex-wrap: wrap;");
+    expect(toolbar).not.toContain("nowrap");
+    const button = ruleBody(matchTable, '.logDrawer [role="toolbar"] > button', 2300);
+    expect(button).toContain("font-size: var(--text-small);");
+    expect(button).toContain("line-height: var(--leading-small);");
     expect(matchTable).not.toContain("font-size: 10.5px;");
-    expect(matchTable).not.toMatch(/\.logDrawer \[role="toolbar"\][^{]*\{[^}]*flex-wrap:\s*nowrap/);
-    expect(matchTable).not.toMatch(
-      /\.logDrawer \[role="toolbar"\] > button[^{]*\{[^}]*min-height:\s*28px/,
-    );
-    expect(ruleBody(turnLog, ".tools")).toContain("flex-wrap: wrap;");
     const tool = ruleBody(turnLog, ".tool");
-    expect(tool).toContain("min-height: var(--touch-min);");
     expect(tool).toContain("font-size: var(--text-small);");
   });
 });
