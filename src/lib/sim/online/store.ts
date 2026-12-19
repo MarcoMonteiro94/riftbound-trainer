@@ -68,6 +68,8 @@ export interface OnlineStore {
     intent: Intent,
     progress: MatchProgress & { readonly seq: number },
   ): Promise<boolean>;
+  /** Deletes expired rooms (their matches in cascade); returns how many rooms went. */
+  sweep?(now: number): Promise<number>;
   close?(): Promise<void>;
 }
 
@@ -195,6 +197,17 @@ export class MemoryOnlineStore implements OnlineStore {
       updatedAt: this.now(),
     });
     return true;
+  }
+
+  async sweep(now: number): Promise<number> {
+    let removed = 0;
+    for (const room of [...this.rooms.values()]) {
+      if (room.expiresAt <= now) {
+        this.deleteRoom(room);
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   async close(): Promise<void> {

@@ -1,11 +1,12 @@
 /**
- * Entrypoint do servidor online (F7 I2): `ONLINE_PORT` (default 3001),
- * `ONLINE_HOST` (default 127.0.0.1), `ONLINE_STORE` (default `memory` até a
- * I3) e shutdown gracioso em SIGINT/SIGTERM.
+ * Entrypoint do servidor online (F7 I2/I3): `ONLINE_PORT` (default 3001),
+ * `ONLINE_HOST` (default 127.0.0.1), `ONLINE_STORE` (`postgres` por padrão
+ * quando há `DATABASE_URL`; `memory` força o fallback local, sempre logado)
+ * e shutdown gracioso em SIGINT/SIGTERM.
  */
 
-import { MemoryOnlineStore, type OnlineStore } from "@/lib/sim/online";
 import { startOnlineServer } from "./server";
+import { selectOnlineStore } from "./postgres-store";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -14,15 +15,10 @@ function envInt(name: string, fallback: number): number {
   return Number.isFinite(value) ? Math.trunc(value) : fallback;
 }
 
-function createStore(): OnlineStore {
-  const kind = process.env.ONLINE_STORE ?? "memory";
-  if (kind === "memory") return new MemoryOnlineStore();
-  console.warn(`ONLINE_STORE=${kind} is not available yet; using the in-memory store`);
-  return new MemoryOnlineStore();
-}
-
 async function main(): Promise<void> {
-  const store = createStore();
+  const selection = selectOnlineStore(process.env);
+  const store = selection.store;
+  console.log(`Online store: ${selection.kind} (${selection.reason})`);
   const server = await startOnlineServer({
     port: envInt("ONLINE_PORT", 3001),
     host: process.env.ONLINE_HOST ?? "127.0.0.1",
