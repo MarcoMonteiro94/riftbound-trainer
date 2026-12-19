@@ -6,6 +6,7 @@ import { withMetaCards } from "../../../scripts/play/meta";
 import { ART_DIR, artFileName, DECKS_DIR, type DeckFile } from "../../../scripts/play/driver";
 import {
   BEWITCHING_SPIRIT_DECK,
+  GUST_BOT_DECK,
   loadMetaTemplate,
   META_DECKS_DIR,
   VIKTOR_DECK,
@@ -48,6 +49,7 @@ function realPlayDecks(): DeckFile[] {
     ...metaCases,
     VIKTOR_DECK,
     BEWITCHING_SPIRIT_DECK,
+    GUST_BOT_DECK,
   ];
 }
 

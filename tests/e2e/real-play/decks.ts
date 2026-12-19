@@ -63,6 +63,29 @@ export const BEWITCHING_SPIRIT_DECK: DeckFile = {
   battlefields: ["Void Gate", "Windswept Hillock", "Grove of the God-Willow"],
 };
 
+// #826: bot Fury/Chaos com Gust (3) e 12 cartas de custo 7+ (nunca pagáveis no 2º turno com 5 runas).
+export const GUST_BOT_DECK: DeckFile = {
+  legend: "Draven - Glorious Executioner",
+  champion: "Draven - Audacious",
+  mainDeck: [
+    { name: "Gust", count: 3 },
+    { name: "Angler Wyrm", count: 3 },
+    { name: "Baron Nashor", count: 3 },
+    { name: "Beast Below", count: 3 },
+    { name: "Downwell", count: 3 },
+    { name: "Drakehound Packmaster", count: 3 },
+    { name: "Dunebreaker", count: 3 },
+    { name: "Eclipse Dragon", count: 3 },
+    { name: "Inviolus Vox", count: 3 },
+    { name: "Maduli the Gatekeeper", count: 3 },
+    { name: "Magma Wurm", count: 3 },
+    { name: "Mindsplitter", count: 3 },
+    { name: "Ocean Drake", count: 3 },
+  ],
+  runes: [{ name: "Fury Rune", count: 12 }],
+  battlefields: ["Zaun Warrens", "Ruined Monastery", "Minefield"],
+};
+
 export const META_DECKS_DIR = path.join(process.cwd(), "tests", "e2e", "real-play", "meta-decks");
 
 export const loadMetaTemplate = (name: string): DeckFile =>
