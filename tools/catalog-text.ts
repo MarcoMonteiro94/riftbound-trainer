@@ -50,12 +50,30 @@ export function parseRulesText(text: string | null | undefined): string[] {
 
 const BANISH_AND_REPLAY = /:\s*Banish me, then play me\b/;
 
+const KEYWORD_NAMES = Object.keys(PRINTED_KEYWORDS).sort((a, b) => b.length - a.length);
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A keyword printed without brackets at the start of a line ("Equip :rb_...", "Hidden (...)"). */
+const BARE_KEYWORD = new RegExp(
+  `^(${KEYWORD_NAMES.map(escapeRegExp).join("|")})(?:\\s+(\\d+))?(?=\\s*(?:$|[(—:,]|\\[))`,
+);
+/**
+ * "[Empower] costs of your units here cost ... less." is a modifier that names
+ * the Empower cost, not the keyword printed on the card: a bracketed keyword
+ * followed by a lowercase noun phrase (other than an article, as in "[Show Off]
+ * a card") is a reference.
+ */
+const REFERRING_TO_KEYWORD = /^\s+(?!a\b|an\b|the\b)[a-z]/;
+
 /**
  * The keywords printed at the start of a line: "[Assault 2] (+2 ...)" gives
  * Assault 2, "[Deathknell][>] Draw 1." gives Deathknell, "[Level 6][>] ..."
- * gives Level 6. Not printed keywords:
+ * gives Level 6. Some older cards print the keyword without brackets
+ * ("Equip :rb_...: (...)", "Hidden (...)", "Ganking (...)"); those count too.
+ * Not printed keywords:
  * - bracketed words inside a sentence ("deal damage equal to my [Assault]",
  *   "Your Sand Soldiers have [Weaponmaster]");
+ * - a bracketed keyword modifying a lowercase noun phrase ("[Empower] costs
+ *   of your units here ...");
  * - list items (a choice of keywords to grant);
  * - "[Action][>]" / "[Reaction][>]", which give one ability its timing, not
  *   the card (only "[Reaction]" alone is the card's timing, 813). The one exception
@@ -65,27 +83,35 @@ const BANISH_AND_REPLAY = /:\s*Banish me, then play me\b/;
 export function parsePrintedKeywords(rulesText: readonly string[]): PrintedKeyword[] {
   const found: PrintedKeyword[] = [];
   const seen = new Set<string>();
+  const record = (keyword: PrintedKeyword) => {
+    const key = JSON.stringify(keyword);
+    if (!seen.has(key)) {
+      seen.add(key);
+      found.push(keyword);
+    }
+  };
   for (const line of rulesText) {
     let rest = line;
     for (;;) {
       const match = /^\[([^\]]+)\](\[>\])?(?:,\s*|\s+)?/.exec(rest);
-      if (match === null) break;
+      if (match === null) {
+        const bare = BARE_KEYWORD.exec(rest);
+        if (bare === null) break;
+        const [, name = "", value] = bare;
+        record(value === undefined ? { name } : { name, value: Number.parseInt(value, 10) });
+        break;
+      }
       const [whole, token = "", arrow] = match;
       const parsed = /^(.+?)(?:\s+(\d+))?$/.exec(token.trim());
       const [, name = "", value] = parsed ?? [];
       if (!Object.hasOwn(PRINTED_KEYWORDS, name)) break;
+      if (REFERRING_TO_KEYWORD.test(rest.slice(rest.indexOf("]") + 1))) break;
       const timesAnAbility =
         (name === "Action" || name === "Reaction") &&
         arrow !== undefined &&
         !BANISH_AND_REPLAY.test(rest);
       if (!timesAnAbility) {
-        const keyword: PrintedKeyword =
-          value === undefined ? { name } : { name, value: Number.parseInt(value, 10) };
-        const key = JSON.stringify(keyword);
-        if (!seen.has(key)) {
-          seen.add(key);
-          found.push(keyword);
-        }
+        record(value === undefined ? { name } : { name, value: Number.parseInt(value, 10) });
       }
       if (arrow !== undefined) break;
       rest = rest.slice(whole.length);

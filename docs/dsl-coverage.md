@@ -13,15 +13,15 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Assault      | assault      | Yes        | 23    |
 | Deathknell   | deathknell   | Yes        | 29    |
 | Deflect      | deflect      | Yes        | 34    |
-| Ganking      | ganking      | Yes        | 20    |
-| Hidden       | hidden       | Yes        | 44    |
+| Ganking      | ganking      | Yes        | 21    |
+| Hidden       | hidden       | Yes        | 45    |
 | Legion       | legion       | Yes        | 8     |
 | Reaction     | reaction     | Yes        | 78    |
 | Shield       | shield       | Yes        | 27    |
 | Tank         | tank         | Yes        | 25    |
 | Temporary    | temporary    | Yes        | 6     |
 | Vision       | vision       | Yes        | 8     |
-| Equip        | equip        | Yes        | 41    |
+| Equip        | equip        | Yes        | 43    |
 | Quick-Draw   | quickDraw    | Yes        | 5     |
 | Repeat       | repeat       | Yes        | 20    |
 | Weaponmaster | weaponmaster | Yes        | 11    |
@@ -30,7 +30,7 @@ Printed keywords use the Core Rules glossary (805–832) and the catalog's parse
 | Level        | level        | Yes        | 15    |
 | Unique       | unique       | Yes        | 3     |
 | Backline     | backline     | Yes        | 4     |
-| Empower      | empower      | Yes        | 40    |
+| Empower      | empower      | Yes        | 39    |
 | Empowered    | empowered    | Yes        | 28    |
 | Flow         | flow         | Yes        | 15    |
 | Deploy       | deploy       | Yes        | 16    |
@@ -617,7 +617,7 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 | Ivern - Green Father                 | legend      | —                                       | —                    | Yes    | Pass       |
 | Ivern - Nurturer                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Jae Medarda                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Jagged Cutlass                       | gear        | —                                       | —                    | Yes    | Pass       |
+| Jagged Cutlass                       | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Janna - Savior                       | unit        | Reaction                                | —                    | Yes    | Pass       |
 | Jarvan IV - Exemplar of Demacia      | legend      | —                                       | —                    | Yes    | Pass       |
 | Jarvan IV - Martial Paragon          | unit        | —                                       | —                    | Yes    | Pass       |
@@ -676,7 +676,7 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 | Last Caress                          | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Last Rites                           | gear        | Equip                                   | —                    | Yes    | Pass       |
 | Last Stand                           | spell       | Action                                  | —                    | Yes    | Pass       |
-| Laurent Bladekeeper                  | unit        | —                                       | —                    | Yes    | Pass       |
+| Laurent Bladekeeper                  | unit        | Ganking                                 | —                    | Yes    | Pass       |
 | Laurent Duelist                      | unit        | Assault 2                               | —                    | Yes    | Pass       |
 | LeBlanc - Deceiver                   | legend      | —                                       | —                    | Yes    | Pass       |
 | LeBlanc - Everywhere At Once         | unit        | Backline                                | —                    | Yes    | Pass       |
@@ -785,7 +785,7 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 | Nasus - Guardian of Knowledge        | unit        | —                                       | —                    | Yes    | Pass       |
 | Navori Fighting Pit                  | battlefield | —                                       | —                    | Yes    | Pass       |
 | Navori Scout                         | unit        | Deflect                                 | —                    | Yes    | Pass       |
-| Nazuman Ntofo                        | gear        | Shield 2                                | —                    | Yes    | Pass       |
+| Nazuman Ntofo                        | gear        | Equip, Shield 2                         | —                    | Yes    | Pass       |
 | Needlessly Large Yordle              | unit        | Shield 5, Tank                          | —                    | Yes    | Pass       |
 | Neeko - Blending In                  | unit        | —                                       | —                    | Yes    | Pass       |
 | Nidalee - Cat Form                   | unit        | Ambush                                  | —                    | Yes    | Pass       |
@@ -936,7 +936,7 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 | Ripper's Bay                         | battlefield | —                                       | —                    | Yes    | Pass       |
 | Riptide Mage                         | unit        | Accelerate                              | —                    | Yes    | Pass       |
 | Riptide Rex                          | unit        | —                                       | —                    | Yes    | Pass       |
-| Risen Altar                          | battlefield | Empower                                 | —                    | Yes    | Pass       |
+| Risen Altar                          | battlefield | —                                       | —                    | Yes    | Pass       |
 | Riven - Broken Blade                 | unit        | —                                       | —                    | Yes    | Pass       |
 | Riven - Deserter                     | unit        | —                                       | —                    | Yes    | Pass       |
 | Riven - Shattered                    | unit        | Weaponmaster                            | —                    | Yes    | Pass       |
@@ -1238,7 +1238,7 @@ Documented gaps that no catalog card reaches today (#655). Refused paths fail wi
 | Wily Newtfish                        | unit        | —                                       | —                    | Yes    | Pass       |
 | Wind Wall                            | spell       | Reaction                                | —                    | Yes    | Pass       |
 | Wind and Ghosts                      | spell       | Action                                  | —                    | Yes    | Pass       |
-| Windsinger                           | unit        | —                                       | —                    | Yes    | Pass       |
+| Windsinger                           | unit        | Hidden                                  | —                    | Yes    | Pass       |
 | Windswept Hillock                    | battlefield | —                                       | —                    | Yes    | Pass       |
 | Wizened Elder                        | unit        | —                                       | —                    | Yes    | Pass       |
 | World Atlas                          | gear        | Equip                                   | —                    | Yes    | Pass       |

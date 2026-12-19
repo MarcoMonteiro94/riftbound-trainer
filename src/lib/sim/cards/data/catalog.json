@@ -14885,7 +14885,7 @@
       "Equip :rb_rune_body: (:rb_rune_body:: Attach this to a unit you control.)",
       "I can't be moved by enemy spells and abilities."
     ],
-    "printedKeywords": [],
+    "printedKeywords": [{ "name": "Equip" }],
     "prints": [
       {
         "riftbound_id": "ven-073-166",
@@ -17039,7 +17039,7 @@
     "imageUrl": "https://images.rifthunt.com/cards/large/front/sfd/096/laurent-bladekeeper.webp?v=97296e3ae02f",
     "tags": ["Demacia"],
     "rulesText": ["Ganking (I can move from battlefield to battlefield.)"],
-    "printedKeywords": [],
+    "printedKeywords": [{ "name": "Ganking" }],
     "prints": [
       {
         "riftbound_id": "sfd-096-221",
@@ -20858,7 +20858,7 @@
       "Equip :rb_energy_1: (:rb_energy_1:: Attach this to a unit you control.)",
       "[Shield 2] (+2 :rb_might: while I'm a defender.)"
     ],
-    "printedKeywords": [{ "name": "Shield", "value": 2 }],
+    "printedKeywords": [{ "name": "Equip" }, { "name": "Shield", "value": 2 }],
     "prints": [
       {
         "riftbound_id": "rad-071-167",
@@ -25660,7 +25660,7 @@
     "rulesText": [
       "[Empower] costs of your units here cost :rb_energy_1: or :rb_rune_rainbow: less."
     ],
-    "printedKeywords": [{ "name": "Empower" }],
+    "printedKeywords": [],
     "prints": [
       {
         "riftbound_id": "ven-163-166",
@@ -35020,7 +35020,7 @@
       "Hidden (Hide now for :rb_rune_rainbow: to react with later for :rb_energy_0:.)",
       "When you play me, you may return another unit at a battlefield with 3 :rb_might: or less to its owner's hand."
     ],
-    "printedKeywords": [],
+    "printedKeywords": [{ "name": "Hidden" }],
     "prints": [
       {
         "riftbound_id": "sfd-138-221",
