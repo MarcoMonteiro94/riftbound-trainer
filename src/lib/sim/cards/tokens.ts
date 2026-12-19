@@ -192,6 +192,23 @@ export const TOKENS_WITHOUT_PRINT: readonly string[] = [
   "Ionian",
 ];
 
+/**
+ * The official catalog card whose art backs a printless token's drawn frame (#865):
+ * Sand Soldier -> Azir, Tentacle -> Illaoi, Shadow Clone -> Zed, Ionian -> Conflicted
+ * Conscript. The card data README records why the token itself has no print.
+ */
+const TOKEN_CREATOR_CARDS: Readonly<Record<string, string>> = {
+  "Sand Soldier": "Azir - Emperor of the Sands",
+  Tentacle: "Illaoi - Prophet of the Great Kraken",
+  "Shadow Clone": "Zed - From the Shadows",
+  Ionian: "Conflicted Conscript",
+};
+
+/** Canonical catalog name of the card that creates this printless token, if it has one. */
+export function tokenCreatorCard(name: string): string | undefined {
+  return TOKEN_CREATOR_CARDS[name];
+}
+
 const FALLBACK_RULES: Readonly<Record<string, readonly string[]>> = {
   "Shadow Clone": [
     "When I attack, you may banish a unit from your trash. If you do, give me [Assault 4] this turn.",

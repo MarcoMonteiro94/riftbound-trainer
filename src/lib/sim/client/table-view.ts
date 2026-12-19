@@ -28,7 +28,12 @@ import {
   type Seat,
   type TurnPhase,
 } from "@/lib/sim/engine";
-import { findCatalogCard, findTokenPrint, tokenFallbackRules } from "@/lib/sim/cards";
+import {
+  findCatalogCard,
+  findTokenPrint,
+  tokenCreatorCard,
+  tokenFallbackRules,
+} from "@/lib/sim/cards";
 import { showdownSummary } from "./combat";
 
 export interface MightView {
@@ -72,6 +77,11 @@ export interface CardView {
   readonly token?: boolean;
   /** Tags of the card ("Shurima"), shown by the token placeholder. */
   readonly tags?: readonly string[];
+  /**
+   * Printless token: art of the creator card (Azir for Sand Soldier), cropped behind
+   * the drawn token frame (#865). Absent for printed tokens and ordinary cards.
+   */
+  readonly tokenBackdropUrl?: string | null;
   /** Printed rules text of the card (catalog), for the large preview; empty when hidden. */
   readonly rulesText: readonly string[];
   /** Accessible name: "Annie - Fiery, unit, cost 5, 4 Might, ready". */
@@ -288,6 +298,9 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
   // A token has no print of its own name; it shows the print of its front face (#642).
   const printed =
     findCatalogCard(def.name) ?? (instance.token ? findTokenPrint(def.name) : undefined);
+  const creator = printed === undefined && instance.token ? tokenCreatorCard(def.name) : undefined;
+  const tokenBackdropUrl =
+    creator === undefined ? null : (findCatalogCard(creator)?.imageUrl ?? null);
   const attachments = (instance.attachments ?? []).flatMap((attachment) => {
     const attached = ctx.state.cards[attachment];
     const attachedDef = attached ? ctx.defs[attached.defId] : undefined;
@@ -320,7 +333,9 @@ function cardView(ctx: Ctx, id: CardInstanceId): CardView {
     attachments: base.attachments,
     imageUrl: printed?.imageUrl ?? null,
     rulesText: printed?.rulesText ?? (instance.token ? tokenFallbackRules(def.name) : []),
-    ...(instance.token ? { token: true, tags: def.tags } : {}),
+    ...(instance.token
+      ? { token: true, tags: def.tags, ...(tokenBackdropUrl === null ? {} : { tokenBackdropUrl }) }
+      : {}),
     label: cardLabel(base),
   };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findCatalogCard } from "@/lib/sim/cards";
+import { tokenCreatorCard } from "@/lib/sim/cards/tokens";
 import { assertConservation, projectState } from "@/lib/sim/engine";
 import { buildTableView, cardLabel, HIDDEN_CARD_LABEL, type CardView } from "@/lib/sim/client";
 import { createScenarioController, SCENARIOS } from "@/lib/sim/client/scenarios";
@@ -348,5 +349,27 @@ describe("token-board preview (#754)", () => {
 
   it("gives Shadow Clone its rules text for the preview", () => {
     expect(byName(cards().all, "Shadow Clone").rulesText.join(" ")).toContain("[Assault 4]");
+  });
+
+  it("gives every printless token the art of the card that creates it as a backdrop (#865)", () => {
+    const { all } = cards();
+    for (const name of ["Sand Soldier", "Tentacle", "Shadow Clone", "Ionian"]) {
+      const creator = tokenCreatorCard(name)!;
+      const card = byName(all, name);
+      expect(card.imageUrl, name).toBeNull();
+      expect(card.tokenBackdropUrl, name).toBe(findCatalogCard(creator)!.imageUrl);
+      expect(card.tokenBackdropUrl, name).toContain("images.rifthunt.com/cards/large/");
+    }
+  });
+
+  it("keeps the printed art of a printed token and no backdrop on a deck card (#865)", () => {
+    const recruit = byName(cards().all, "Recruit");
+    expect(recruit.imageUrl).toBe(findCatalogCard("Recruit // Buff")!.imageUrl);
+    expect(recruit.tokenBackdropUrl ?? null).toBeNull();
+    const { state, defs, viewer } = projectedPreview("full-board");
+    const view = buildTableView(state, defs, viewer);
+    expect(
+      [...view.you.hand, ...view.you.base].every((card) => card.tokenBackdropUrl == null),
+    ).toBe(true);
   });
 });
