@@ -77,6 +77,13 @@ test("duplicate units in the Base stay separate and readable in a real match", a
     if (index < plays.length - 1) await endTurnWithRunePrompt(page);
   }
 
+  // Clicking End Turn opens Annie's end-of-turn rune choice; while a decision is open the
+  // Base cards are not tappable, so before #977 the four copies piled behind a "×N" counter.
+  await chainAction(page).click();
+  await expect(page.getByTestId("decision")).toContainText(
+    "Annie - Dark Child: ready up to 2 runes",
+  );
+
   const base = page.locator('[data-testid="match-table"] [aria-label="Your Base"]');
   await expect(base.locator("ul")).toHaveAttribute("data-wide", "rows");
   await expect(base.locator("[data-unit-stack]")).toHaveCount(0);
