@@ -1178,6 +1178,8 @@
 .cardViewButton {
   display: block;
   width: fit-content;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
   appearance: none;
   padding: 0;
   border: 0;

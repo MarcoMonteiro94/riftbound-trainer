@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { clickHeaderButton } from "./helpers";
 
 // #504: phone rails. Portrait phones drop the app header for a 4-icon column at the top right
-// (turn/Menu, Log, Help, Setup) and a bottom rail of grouped 42px pills; a landscape phone keeps
+// (turn/Menu, Log, Help, Setup) and a bottom rail of grouped 44px pills; a landscape phone keeps
 // one 44px rail at the right edge with the turn, Log, Help and Setup (End Turn sits in the action
 // column left of it since #580, see landscape-board.spec.ts).
 const TABLE = '[data-testid="match-table"]';
@@ -89,7 +89,7 @@ for (const viewport of [
     // No app header bar: the header shrinks to the column's top cell (turn chip over Menu).
     const header = await rect(page, '[data-testid="match-header"]');
     expect(header.width).toBeLessThanOrEqual(46);
-    expect(header.height).toBeLessThanOrEqual(42);
+    expect(header.height).toBeLessThanOrEqual(44);
     expect(viewport.width - (header.x + header.width)).toBeLessThanOrEqual(6);
     expect(header.y).toBeLessThanOrEqual(8);
     const menu = page.getByTestId("match-menu-toggle");
@@ -99,7 +99,7 @@ for (const viewport of [
       page.locator('[data-testid="match-header"] h1, [data-testid="match-header"] h2').first(),
     ).toBeHidden();
 
-    // The column: Menu, Log, Help, Setup, top to bottom, flush right, each >= 40px.
+    // The column: Menu, Log, Help, Setup, top to bottom, flush right, each >= 44px.
     const cells = [
       menu,
       page.getByRole("button", { name: "Board log" }),
@@ -112,8 +112,8 @@ for (const viewport of [
       await expect(cell).toBeVisible();
       const box = await rectOf(cell);
       expect(await hits(cell), "nothing covers the icon").toBe(true);
-      expect(box.width, "icon width").toBeGreaterThanOrEqual(40);
-      expect(box.height, "icon height").toBeGreaterThanOrEqual(40);
+      expect(box.width, "icon width").toBeGreaterThanOrEqual(44);
+      expect(box.height, "icon height").toBeGreaterThanOrEqual(44);
       expect(box.y, "stacked top to bottom").toBeGreaterThanOrEqual(previousBottom - 0.5);
       if (Number.isNaN(left)) left = box.x;
       expect(Math.abs(box.x - left), "one column").toBeLessThanOrEqual(1);
@@ -122,7 +122,7 @@ for (const viewport of [
     }
     expect(previousBottom, "the column stays at the top").toBeLessThan(viewport.height * 0.3);
 
-    // The bottom rail: pills in groups, Turn actions then Tools, 42px tall.
+    // The bottom rail: pills in groups, Turn actions then Tools, 44px tall.
     const rail = page.getByTestId("board-rail");
     const railBox = await rectOf(rail);
     expect(railBox.y + railBox.height).toBeLessThanOrEqual(viewport.height + 0.5);
@@ -132,17 +132,17 @@ for (const viewport of [
     const turnBox = await rectOf(turnActions);
     const toolsBox = await rectOf(tools);
     for (const box of [turnBox, toolsBox]) {
-      expect(Math.abs(box.height - 42), "pill group height").toBeLessThanOrEqual(1);
+      expect(Math.abs(box.height - 44), "pill group height").toBeLessThanOrEqual(1);
     }
     expect(toolsBox.x, "turn actions | tools").toBeGreaterThanOrEqual(turnBox.x + turnBox.width);
     for (const name of ["Board undo", "Board redo"]) {
       const box = await rectOf(turnActions.getByRole("button", { name }));
-      expect(box.height, name).toBeGreaterThanOrEqual(40);
-      expect(box.width, name).toBeGreaterThanOrEqual(40);
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      expect(box.width, name).toBeGreaterThanOrEqual(44);
     }
     const leave = await rectOf(tools.getByTestId("board-leave"));
     expect(await hits(tools.getByTestId("board-leave"))).toBe(true);
-    expect(leave.height).toBeGreaterThanOrEqual(40);
+    expect(leave.height).toBeGreaterThanOrEqual(44);
 
     // The column opens what it names.
     await page.getByRole("button", { name: "Board log" }).click();
@@ -192,8 +192,8 @@ test("landscape 844x390: one 44px rail holds the turn, Log, Help and Setup", asy
     await expect(control).toBeVisible();
     const box = await rectOf(control);
     expect(await hits(control), "nothing covers the control").toBe(true);
-    expect(box.width).toBeGreaterThanOrEqual(40);
-    expect(box.height).toBeGreaterThanOrEqual(40);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x, "in the rail").toBeGreaterThanOrEqual(rail.x - 1);
     expect(box.x + box.width, "in the rail").toBeLessThanOrEqual(844.5);
     expect(box.y, "top to bottom").toBeGreaterThanOrEqual(previousBottom - 0.5);
