@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import WeightedSequencer from "./vitest.sequencer";
 
 export default defineConfig({
   plugins: [react()],
@@ -10,6 +11,8 @@ export default defineConfig({
     environment: "node",
     include: ["tests/unit/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],
     passWithNoTests: true,
+    // Shards equilibrados por duração medida em vez do sha1 do caminho (#915).
+    sequence: { sequencer: WeightedSequencer },
   },
   resolve: {
     alias: {

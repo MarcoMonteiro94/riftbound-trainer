@@ -49,33 +49,49 @@ describe("CI pipeline (#882)", () => {
       expect(checks).toContain(step);
   });
 
-  it("shards the Vitest job into three shards (#911)", () => {
+  it("shards the Vitest job into four shards (#915)", () => {
     const test = jobBlock(workflow, "test");
-    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3\]/);
-    expect(test).toContain("--shard=${{ matrix.shard }}/3");
-    expect(test).toContain("test (${{ matrix.shard }}/3)");
+    expect(test).toMatch(/matrix:\s*\n\s*shard:\s*\[1,\s*2,\s*3,\s*4\]/);
+    expect(test).toContain("--shard=${{ matrix.shard }}/4");
+    expect(test).toContain("test (${{ matrix.shard }}/4)");
     expect(test).toContain("fail-fast: false");
   });
 
-  it("shards desktop smoke into two shards and keeps the other suites intact (#911)", () => {
+  it("shards desktop smoke into three balanced shards and keeps the other suites intact (#915)", () => {
     const e2e = jobBlock(workflow, "e2e");
-    expect(e2e).toContain("--project=desktop --shard=1/2");
-    expect(e2e).toContain("--project=desktop --shard=2/2");
+    expect(e2e).toContain("--project=desktop --shard=1/3");
+    expect(e2e).toContain("--project=desktop --shard=2/3");
+    expect(e2e).toContain("--project=desktop --shard=3/3");
+    // O 1/3 pega os specs mais pesados; os pesos movem testes para 2/3 e 3/3.
+    expect(e2e.match(/weights: "138:195:195"/g)).toHaveLength(3);
+    expect(e2e).toContain("PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test");
     expect(e2e).toContain("--project=mobile --project=no-db");
     expect(e2e).toContain("fail-fast: false");
     expect(e2e).toContain("name: playwright-traces-${{ matrix.slug }}");
+  });
+
+  it("shards real play in two per viewport (#915)", () => {
     const real = jobBlock(workflow, "e2e-real-play");
-    expect(real).toContain("project: [desktop, mobile]");
-    expect(real).toContain("--project=${{ matrix.project }}");
+    for (const project of ["desktop", "mobile"])
+      for (const shard of [1, 2]) {
+        expect(real).toContain(`project: ${project}`);
+        expect(real).toContain(`shard: ${shard}`);
+        expect(real).toContain(`slug: ${project}-${shard}`);
+      }
+    // O shard 2/2 do desktop ficou mais pesado; o peso desloca testes para o 1/2.
+    expect(real.match(/weights: "63:55"/g)).toHaveLength(2);
+    expect(real).toContain(
+      "PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2",
+    );
     expect(real).toContain('E2E_WORKERS: "4"');
-    expect(real).not.toContain("--shard");
     expect(real).toContain("fail-fast: false");
+    expect(real).not.toContain("retry");
   });
 
   it("keeps the real-play proof screenshots as an artifact", () => {
     const real = jobBlock(workflow, "e2e-real-play");
     expect(real).toContain("if: always()");
-    expect(real).toContain("name: real-play-report-${{ matrix.project }}");
+    expect(real).toContain("name: real-play-report-${{ matrix.slug }}");
     expect(real).toContain("path: playwright-report/");
     expect(real).toContain('E2E_REAL_PLAY: "1"');
   });

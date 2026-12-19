@@ -94,14 +94,14 @@ jobs:
           retention-days: 14
 
   test:
-    name: test (${{ matrix.shard }}/3)
+    name: test (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    # Em 3 shards (~6–7 min cada em vez de 10 min com 2 shards, #911).
+    # 4 shards equilibrados por peso de arquivo (vitest.sequencer.ts), ~5–6 min cada (#915).
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -110,27 +110,36 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
 
   e2e:
     name: e2e (Playwright smoke, ${{ matrix.name }})
     runs-on: ubuntu-latest
-    # Desktops em 2 shards (long pole ~7 min em vez de 14 min) e mobile + no-db junto,
-    # cada um com seu runner de 4 vCPU (#882/#911).
+    # Desktops em 3 shards (~5 min cada) e mobile + no-db junto, cada um com
+    # seu runner de 4 vCPU (#882/#911/#915).
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: desktop 1/2
+          - name: desktop 1/3
             slug: desktop-1
-            args: --project=desktop --shard=1/2
-          - name: desktop 2/2
+            args: --project=desktop --shard=1/3
+            # Os specs mais pesados ficam no começo da ordem; o peso maior em 2/3 e 3/3
+            # equilíbra a duração (medido no run do PR #918: 5.6/4.0/3.5 min).
+            weights: "138:195:195"
+          - name: desktop 2/3
             slug: desktop-2
-            args: --project=desktop --shard=2/2
+            args: --project=desktop --shard=2/3
+            weights: "138:195:195"
+          - name: desktop 3/3
+            slug: desktop-3
+            args: --project=desktop --shard=3/3
+            weights: "138:195:195"
           - name: mobile + no-db
             slug: mobile
             args: --project=mobile --project=no-db
+            weights: ""
     # Dev-only pages (/dev/table) exist only with this flag, at build and at start.
     env:
       NEXT_PUBLIC_E2E: "1"
@@ -161,7 +170,7 @@ jobs:
       # Playwright serves this production build on port 3100 (playwright.config.ts).
       - run: pnpm build
       # 3 workers deixa 1 vCPU para o Next server e evita flakes de hidratação (#882).
-      - run: pnpm exec playwright test ${{ matrix.args }}
+      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -170,14 +179,32 @@ jobs:
           retention-days: 7
 
   e2e-real-play:
-    name: e2e (real play, ${{ matrix.project }})
+    name: e2e (real play, ${{ matrix.project }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    # Shards por viewport, retries 0 (determinístico) e mídia só em falha (#882).
+    # 2 shards por viewport (long pole ~6 min em vez de 10 min), retries 0
+    # (determinístico) e mídia só em falha (#882/#915).
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop, mobile]
+        include:
+          - project: desktop
+            shard: 1
+            slug: desktop-1
+            # Medido no PR #918: o 2/2 ficou mais pesado; 63:55 equilibra os dois.
+            weights: "63:55"
+          - project: desktop
+            shard: 2
+            slug: desktop-2
+            weights: "63:55"
+          - project: mobile
+            shard: 1
+            slug: mobile-1
+            weights: ""
+          - project: mobile
+            shard: 2
+            slug: mobile-2
+            weights: ""
     env:
       NEXT_PUBLIC_E2E: "1"
       E2E_REAL_PLAY: "1"
@@ -195,11 +222,11 @@ jobs:
       # Matches played from the hand against the bot (fixed deck + seed), desktop and mobile.
       # Video and trace are kept only on failure (#882); the explicit proof screenshots attached by
       # Proof.shot/Proof.check stay in the HTML report artifact for every scenario.
-      - run: pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }}
+      - run: PWTEST_SHARD_WEIGHTS=${{ matrix.weights }} pnpm exec playwright test tests/e2e/real-play --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: real-play-report-${{ matrix.project }}
+          name: real-play-report-${{ matrix.slug }}
           path: playwright-report/
           retention-days: 14
 
