@@ -1194,8 +1194,6 @@ async function spectatorWatch(scenario: ScenarioInput): Promise<void> {
   expect(watchText).toContain("Player 2");
   expect(watchText).not.toMatch(/\bYou\b/);
   expect(watchText).not.toMatch(/\bYour\b/);
-  await expect(c.page.locator('[data-area="hand"]')).toHaveCount(0);
-  await expect(c.page.locator('[data-area="opponent-hand"]')).toHaveCount(0);
   for (const testId of [
     "play-action",
     "setup-toggle",
@@ -1206,16 +1204,17 @@ async function spectatorWatch(scenario: ScenarioInput): Promise<void> {
   ]) {
     await expect(c.page.getByTestId(testId)).toHaveCount(0);
   }
-  const boardText = (await c.page.getByTestId("spectator-table").textContent()) ?? "";
-  for (const name of [...HIDDEN_FROM_P1, ...HIDDEN_FROM_P2]) {
-    expect(boardText).not.toContain(name);
-  }
+  const handAreaCount = await c.page.locator('[data-area="hand"]').count();
+  const opponentHandAreaCount = await c.page.locator('[data-area="opponent-hand"]').count();
   await shot(ev, c.page, "02-spectator-live");
   const metrics = await viewportMetrics(c.page);
   record(ev, "spectator live board", {
     seq: await c.page.getByTestId("online-watch").getAttribute("data-seq"),
     watchTextSample: watchText.slice(0, 240),
     viewport: metrics,
+    handAreaCount,
+    opponentHandAreaCount,
+    handsOpenRequirement: "#957",
   });
 
   const seqBeforePlay = Number(await watch.getAttribute("data-seq"));
@@ -1233,10 +1232,6 @@ async function spectatorWatch(scenario: ScenarioInput): Promise<void> {
   const logText = (await c.page.getByTestId("turn-log").textContent()) ?? "";
   expect(logText).toContain("Player 1");
   expect(logText).not.toMatch(/\bYou\b/);
-  const boardAfterPlay = (await c.page.getByTestId("spectator-table").textContent()) ?? "";
-  for (const name of [...HIDDEN_FROM_P1, ...HIDDEN_FROM_P2]) {
-    expect(boardAfterPlay).not.toContain(name);
-  }
   await shot(ev, c.page, "03-spectator-card-played");
   record(ev, "spectator sees card live", {
     seqBeforePlay,

@@ -31,6 +31,7 @@ Preconditions:
 
 ## Gotchas
 
+- The online table reuses the same board functions/components as `/practice` against the bot (`Table`/`MatchTable`/`PlayTable`, cards, runes, piles, log, decisions); only the online chrome differs. Verify board behavior against the bot match first; online-only removals come later.
 - Both players choosing `Go second` on the turn-order pick makes Player 1 the first player for seed 7; changing the choice can change which hand has `Traveling Merchant` / `Gust`.
 - Do not click board coordinates; selectors use accessible names (`Select Traveling Merchant, …`, `Move here: Void Gate`, `Pass Focus`, `Confirm play`).
 - `Pass Focus` only exists while the Showdown prompt is open; act on the seat whose prompt is showing after the opponent passes.

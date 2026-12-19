@@ -92,6 +92,25 @@ describe("verify-online skill (#930)", () => {
     expect(read("docs/feature-map.md")).toContain("feature-map-online.md");
   });
 
+  it("records the 19/12 requirement update (open spectator hands) and the global saved-decks limitation", () => {
+    const map = read("docs/feature-map-online.md");
+    expect(map).toContain("mesma mesa do bot");
+    expect(map).toContain("#957");
+    expect(map).toContain("mãos");
+    expect(map).toContain("Decks salvos são globais");
+    expect(map).toContain("Guest");
+    const feature = read(".claude/skills/verify-online/features/spectator-watch.md");
+    expect(feature).toContain("#957");
+    expect(feature).toContain("hands");
+    expect(feature).not.toContain("no own hand or action controls");
+    const readme = read(".claude/skills/verify-online/features/README.md");
+    expect(readme).toContain("saved decks are global");
+    expect(readme).toContain("#957");
+    const report = read("docs/verify-online-report.md");
+    expect(report).toContain("#957");
+    expect(report).toContain("Decks salvos são globais");
+  });
+
   it("keeps the session report versioned with the live run and gaps", () => {
     expect(exists("docs/verify-online-report.md")).toBe(true);
     const report = read("docs/verify-online-report.md");
