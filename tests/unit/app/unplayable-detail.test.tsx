@@ -71,6 +71,23 @@ describe("unplayable card detail", () => {
     expect(detail()).toBeNull();
   });
 
+  it("a touch tap on an unplayable hand card opens only the detail, not a peek", () => {
+    render();
+    const expensive = button("Select a-unit-6");
+    const card = expensive.querySelector<HTMLElement>("[data-card-id]")!;
+    const pointer = (type: string) =>
+      act(() => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "pointerType", { value: "touch" });
+        card.dispatchEvent(event);
+      });
+    pointer("pointerdown");
+    pointer("pointerup");
+    act(() => card.click());
+    expect(detail()).not.toBeNull();
+    expect(document.querySelector('[data-testid="card-preview"]')).toBeNull();
+  });
+
   it("names the next step for other reasons", () => {
     render(createScenarioController("opponent-turn"));
     const unplayable = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
