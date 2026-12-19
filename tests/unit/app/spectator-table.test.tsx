@@ -56,8 +56,13 @@ describe("spectator table view", () => {
     expect(container.querySelector('[data-area="opponent"]')).not.toBeNull();
     expect(container.querySelectorAll('[data-area="battlefield"]').length).toBeGreaterThan(0);
     expect(container.querySelector('[aria-label="Player 1: Runes"]')).not.toBeNull();
-    expect(container.querySelector('[data-area="hand"]')).toBeNull();
-    expect(container.querySelector('[data-area="opponent-hand"]')).toBeNull();
+    // #929: both hands are open and legible.
+    for (const name of ["Cards in Player 1's hand", "Cards in Player 2's hand"]) {
+      const hand = container.querySelector(`[aria-label="${name}"]`);
+      expect(hand, name).not.toBeNull();
+      expect(hand!.querySelectorAll("li").length).toBeGreaterThan(0);
+      expect(hand!.querySelector(".cardBack")).toBeNull();
+    }
     // Gear on the board (equipped to a unit or loose) is visible read-only.
     expect(
       container.querySelector('[data-area="battlefield"] [data-card-type="gear"]'),

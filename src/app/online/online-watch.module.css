@@ -244,3 +244,26 @@
     display: none;
   }
 }
+
+/* #929: the open spectator sees both hands face up, inside the real board
+   layout (the bot match docks the player's hand fixed on phones; here both
+   hands are part of the board so nothing overlaps and the page never scrolls). */
+.watchTable .watchField [data-area="hand"],
+.watchTable .watchField [data-area="opponent-hand"] {
+  position: static;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  z-index: auto;
+  margin-bottom: 0;
+  padding: 2px 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.watchTable .watchField [data-area="opponent"] [data-area="opponent-hand"] {
+  height: auto;
+  overflow: visible;
+}

@@ -1,12 +1,14 @@
 /**
- * E2E do espectador (F7 I9c, `#878`): dois contextos jogam via UI com deck/seed
- * fixos (Annie × Garen, seed 7); o terceiro entra pela entrada "Watch a room"
- * do hub, vê "Match not started yet" no lobby e depois o tabuleiro ao vivo,
- * sem mão própria/mãos alheias nem botões de ação, nomes neutros "Player 1"/
- * "Player 2"; a carta jogada por p1 aparece em tempo real; tentar agir não
- * muda `data-seq`; frames WS do espectador não carregam cartas ocultas nem
- * `legal`; fechar o espectador não afeta os jogadores e a queda de um jogador
- * continua concedendo o ausente na carência mesmo com espectador presente.
+ * E2E do espectador (F7 I9c, `#878`, `#929`): dois contextos jogam via UI com
+ * deck/seed fixos (Annie × Garen, seed 7); o terceiro entra pela entrada
+ * "Watch a room" do hub, vê "Match not started yet" no lobby e depois o board
+ * real ao vivo, com as duas mãos abertas (decisão do Marco para a fase inicial),
+ * battlefields com arte e dentro do viewport, sem botões de ação e com nomes
+ * neutros "Player 1"/"Player 2"; a carta jogada por p1 aparece em tempo real;
+ * tentar agir não muda `data-seq`; frames WS do espectador seguem sem `legal`/
+ * segredos internos; fechar o espectador não afeta os jogadores e a queda de
+ * um jogador continua concedendo o ausente na carência mesmo com espectador
+ * presente.
  */
 
 import {
@@ -64,26 +66,29 @@ interface FrameView {
   >;
 }
 
-function expectHiddenView(view: FrameView): void {
+let sawOpenHand = false;
+
+function expectOpenView(view: FrameView): void {
   for (const seat of ["p1", "p2"] as const) {
     for (const zone of ["hand", "mainDeck", "runeDeck"] as const) {
       for (const cardId of view.players?.[seat]?.[zone] ?? []) {
-        expect(cardId, `spectator saw hidden ${seat}.${zone} id ${cardId}`).not.toMatch(/^c\d+$/);
-        expect(view.cards?.[cardId]?.defId, `spectator saw hidden ${seat}.${zone} def`).toBe(
-          "__hidden__",
-        );
+        expect(cardId, `spectator open ${seat}.${zone} id ${cardId}`).toMatch(/^c\d+$/);
+        const defId = view.cards?.[cardId]?.defId;
+        expect(defId, `spectator open ${seat}.${zone} def missing`).toBeTruthy();
+        expect(defId, `spectator open ${seat}.${zone} def`).not.toBe("__hidden__");
       }
     }
+    if ((view.players?.[seat]?.hand ?? []).length > 0) sawOpenHand = true;
   }
 }
 
 function expectSpectatorFramesClean(recorder: FrameRecorder): void {
   expect(recorder.frames.length, "spectator received WS frames").toBeGreaterThan(0);
   expect(recorder.socketUrls.some((url) => url.includes("/ws"))).toBe(true);
+  sawOpenHand = false;
+  let sawOpenName = false;
   for (const frame of recorder.frames) {
-    for (const name of FORBIDDEN_NAMES) {
-      expect(frame, `spectator frame leaked hidden card ${name}`).not.toContain(name);
-    }
+    if (FORBIDDEN_NAMES.some((name) => frame.includes(name))) sawOpenName = true;
     let parsed: unknown;
     try {
       parsed = JSON.parse(frame);
@@ -110,18 +115,20 @@ function expectSpectatorFramesClean(recorder: FrameRecorder): void {
         | undefined;
       if (snapshot === undefined) continue;
       expect(snapshot.legal, "spectator snapshot legal").toEqual([]);
-      if (snapshot.view !== undefined) expectHiddenView(snapshot.view);
+      if (snapshot.view !== undefined) expectOpenView(snapshot.view);
       for (const entry of snapshot.log ?? []) {
         expect(entry.seen, "spectator snapshot log seen").toEqual({});
       }
     } else if (type === "state") {
       expect(record.legal, "spectator state legal").toEqual([]);
       const view = record.view as FrameView | undefined;
-      if (view !== undefined) expectHiddenView(view);
+      if (view !== undefined) expectOpenView(view);
       const entry = record.entry as { seen?: unknown } | undefined;
       expect(entry?.seen, "spectator state entry seen").toEqual({});
     }
   }
+  expect(sawOpenHand, "spectator frames carried the open hands").toBe(true);
+  expect(sawOpenName, "spectator frames carried open hand/deck card names").toBe(true);
 }
 
 const visible = (locator: Locator) => locator.isVisible().catch(() => false);
@@ -158,6 +165,27 @@ async function expectGameScreenFits(page: Page, label: string): Promise<void> {
   expect(box!.y, `${label}: table top`).toBeGreaterThanOrEqual(-1);
   expect(box!.x + box!.width, `${label}: table right`).toBeLessThanOrEqual(metrics.vw + 1);
   expect(box!.y + box!.height, `${label}: table bottom`).toBeLessThanOrEqual(metrics.vh + 1);
+  const inside = (rect: { x: number; y: number; width: number; height: number } | null) => {
+    expect(rect, `${label}: boundingBox`).not.toBeNull();
+    expect(rect!.x, `${label}: left`).toBeGreaterThanOrEqual(-1);
+    expect(rect!.y, `${label}: top`).toBeGreaterThanOrEqual(-1);
+    expect(rect!.x + rect!.width, `${label}: right`).toBeLessThanOrEqual(metrics.vw + 1);
+    expect(rect!.y + rect!.height, `${label}: bottom`).toBeLessThanOrEqual(metrics.vh + 1);
+  };
+  const battlefields = page.getByTestId("spectator-table").locator('[data-area="battlefield"]');
+  const count = await battlefields.count();
+  expect(count, `${label}: battlefields`).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    inside(await battlefields.nth(index).boundingBox());
+  }
+  for (const hand of ["Cards in Player 1's hand", "Cards in Player 2's hand"]) {
+    const list = page.getByRole("list", { name: hand });
+    await expect(list, `${label}: ${hand}`).toBeVisible();
+    const rect = await list.boundingBox();
+    expect(rect, `${label}: ${hand} boundingBox`).not.toBeNull();
+    expect(rect!.width, `${label}: ${hand} width`).toBeGreaterThan(20);
+    inside(rect);
+  }
 }
 
 /** Plays the whole interactive setup over the real table, both humans. */
@@ -262,7 +290,7 @@ async function startMatch(
   };
 }
 
-test("a spectator watches a live match, sees the played card, cannot act and gets redacted frames", async ({
+test("a spectator watches a live match with open hands, sees the played card, cannot act and gets read-only frames", async ({
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
@@ -313,8 +341,20 @@ test("a spectator watches a live match, sees the played card, cannot act and get
     expect(watchText).not.toMatch(/\bYou\b/);
     expect(watchText).not.toMatch(/\bYour\b/);
     expect(watchText).not.toMatch(/\bOpponent\b/);
-    await expect(pageC.locator('[data-area="hand"]')).toHaveCount(0);
-    await expect(pageC.locator('[data-area="opponent-hand"]')).toHaveCount(0);
+    const p1Hand = pageC.getByRole("list", { name: "Cards in Player 1's hand" });
+    const p2Hand = pageC.getByRole("list", { name: "Cards in Player 2's hand" });
+    await expect(p1Hand).toBeVisible();
+    await expect(p2Hand).toBeVisible();
+    await expect(p1Hand.locator("li").first()).toBeVisible();
+    await expect(p2Hand.locator("li").first()).toBeVisible();
+    const handLabels = await pageC
+      .locator('[data-area="hand"] [role="img"], [data-area="opponent-hand"] [role="img"]')
+      .evaluateAll((elements) => elements.map((el) => el.getAttribute("aria-label") ?? ""));
+    expect(handLabels.length).toBeGreaterThan(0);
+    for (const label of handLabels) expect(label).not.toContain("Hidden card");
+    expect(handLabels.some((label) => FORBIDDEN_NAMES.some((name) => label.startsWith(name)))).toBe(
+      true,
+    );
     for (const testId of [
       "play-action",
       "setup-toggle",
@@ -335,6 +375,21 @@ test("a spectator watches a live match, sees the played card, cannot act and get
     await expect(board.locator('[data-area="opponent"]')).toBeVisible();
     await expect(pageC.getByLabel("Player 1: Runes")).toBeVisible();
     await expect(pageC.getByLabel("Player 2: Runes")).toBeVisible();
+    // #929: battlefield art is rendered and loads, like the normal match table.
+    const battlefieldArt = board.locator('[data-area="battlefield"] [data-bf-art] img');
+    await expect(battlefieldArt.first()).toBeVisible();
+    expect(await battlefieldArt.count()).toBeGreaterThan(0);
+    await expect
+      .poll(
+        async () =>
+          battlefieldArt.evaluateAll((images) =>
+            (images as HTMLImageElement[]).every(
+              (image) => image.complete && image.naturalWidth > 0,
+            ),
+          ),
+        { message: "battlefield art loaded" },
+      )
+      .toBe(true);
     await expect(
       pageC.getByTestId("spectator-player-p1").locator('[data-pile="main-deck"]'),
     ).toBeVisible();
@@ -344,8 +399,6 @@ test("a spectator watches a live match, sees the played card, cannot act and get
         elements.map((element) => element.getAttribute("aria-label") ?? ""),
       );
     for (const label of boardButtons) expect(label).toMatch(/^(View |Preview )/);
-    const boardText = (await board.textContent()) ?? "";
-    for (const name of FORBIDDEN_NAMES) expect(boardText).not.toContain(name);
     await testInfo.attach("spectator-live", {
       body: await pageC.screenshot(),
       contentType: "image/png",
@@ -365,8 +418,6 @@ test("a spectator watches a live match, sees the played card, cannot act and get
     const logText = (await pageC.getByTestId("turn-log").textContent()) ?? "";
     expect(logText).toContain("Player 1");
     expect(logText).not.toMatch(/\bYou\b/);
-    const boardAfterPlay = (await pageC.getByTestId("spectator-table").textContent()) ?? "";
-    for (const name of FORBIDDEN_NAMES) expect(boardAfterPlay).not.toContain(name);
     await testInfo.attach("spectator-card-played", {
       body: await pageC.screenshot(),
       contentType: "image/png",
@@ -375,6 +426,7 @@ test("a spectator watches a live match, sees the played card, cannot act and get
     // #929: no page scroll and the board fits desktop, phone and landscape.
     for (const [width, height, label] of [
       [1440, 900, "desktop 1440x900"],
+      [1600, 900, "desktop 1600x900"],
       [390, 844, "phone 390x844"],
       [844, 390, "landscape 844x390"],
     ] as const) {

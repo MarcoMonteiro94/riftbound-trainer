@@ -4,6 +4,7 @@ import {
   HIDDEN_DEF_ID,
   isHandle,
   projectSpectatorState,
+  type CardInstanceId,
   type GameState,
   type IntentInput,
 } from "@/lib/sim/engine";
@@ -367,7 +368,7 @@ function assertSpectatorMessages(connection: TestConnection, from: number, state
 }
 
 describe("spectator hub and handler (I9b)", () => {
-  it("serves redacted spectator frames through a real starter match and card play", async () => {
+  it("serves open-hand spectator frames through a real starter match and card play", async () => {
     const fixture = await createFixture({
       seed: 7,
       actionTimeoutMs: 60_000,
@@ -403,26 +404,39 @@ describe("spectator hub and handler (I9b)", () => {
     expect(start.snapshot.legal).toEqual([]);
     expect(start.snapshot.log).toEqual([]);
     expectSpectatorMessageRedacted(start, room.session!.state);
+    // #929: both decks are open to the spectator from the start, with their defs.
+    for (const seat of ["p1", "p2"] as const) {
+      for (const zone of ["mainDeck", "runeDeck"] as const) {
+        const ids = start.snapshot.view.players[seat][zone];
+        expect(ids.length, `${seat}.${zone}`).toBeGreaterThan(0);
+        for (const id of ids) {
+          expect(id).toMatch(/^c\d+$/);
+          const defId = start.snapshot.view.cards[id as CardInstanceId]!.defId;
+          expect(defId).not.toBe("__hidden__");
+          expect(start.snapshot.defs).toHaveProperty(defId);
+        }
+      }
+    }
 
     let seenSpectatorMessages = 0;
     await driveToP1Main(fixture, spectator);
     seenSpectatorMessages = spectator.messages.length;
+    const inMain = latest(spectator)!;
+    for (const seat of ["p1", "p2"] as const) {
+      const hand = inMain.view.players[seat].hand;
+      expect(hand.length, `${seat}.hand`).toBeGreaterThan(0);
+      for (const id of hand) {
+        expect(id).toMatch(/^c\d+$/);
+        expect(inMain.view.cards[id as CardInstanceId]!.defId).not.toBe("__hidden__");
+      }
+    }
     const p1State = latest(fixture.p1)!;
     const play = p1State.legal.find((intent) => intent.type === "playCard");
     expect(play).toBeDefined();
     if (play === undefined) return;
-    const hiddenBefore = spectatorHidden(room.session!.state);
-    const terseSnapshot = start.snapshot;
-    const hiddenDefOfPlayed = (() => {
-      for (const card of Object.values(room.session!.state.cards)) {
-        if (card.id === (play as { cardId: string }).cardId) return card.defId;
-      }
-      return undefined;
-    })();
-    if (hiddenDefOfPlayed !== undefined && hiddenBefore.hiddenDefs.has(hiddenDefOfPlayed)) {
-      // A hidden hand card's definition must not be in the initial defs map.
-      expect(terseSnapshot.defs).not.toHaveProperty(hiddenDefOfPlayed);
-    }
+    const playedDef = room.session!.state.cards[play.cardId as CardInstanceId]!.defId;
+    // The played hand card was already visible (open hand) in the initial defs.
+    expect(start.snapshot.defs).toHaveProperty(playedDef);
     await sendIntent(fixture.manager, fixture.p1, p1State, play, "play-card-1");
     assertSpectatorMessages(spectator, seenSpectatorMessages, room.session!.state);
     const afterPlay = latest(spectator)!;
@@ -430,15 +444,6 @@ describe("spectator hub and handler (I9b)", () => {
     expect(afterPlay.legal).toEqual([]);
     const stateMessages = spectator.messages.filter((message) => message.type === "state");
     expect(stateMessages.length).toBeGreaterThan(0);
-    if (hiddenDefOfPlayed !== undefined) {
-      const firstDefs = terseSnapshot.defs;
-      if (!(hiddenDefOfPlayed in firstDefs)) {
-        const added = stateMessages.flatMap((message) =>
-          message.type === "state" ? Object.keys(message.defsAdded) : [],
-        );
-        expect(added).toContain(hiddenDefOfPlayed);
-      }
-    }
   });
 
   it("rejects deck, ready, rematch, leave, queue and intent from a spectator without side effects", async () => {
