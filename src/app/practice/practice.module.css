@@ -16,6 +16,12 @@
   line-height: var(--leading-heading);
 }
 
+/* The heading receives programmatic focus for screen readers; it is not an
+   interactive target, so it keeps no ring. */
+.title:focus {
+  outline: none;
+}
+
 /* The reason echoes the query string: a long value must wrap, not widen the page. */
 .message p {
   max-width: 100%;

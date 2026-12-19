@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { BotLevel } from "@/lib/sim/ai";
 import { deckListToConfig, getCardCatalog } from "@/lib/sim/cards";
 import { DEFAULT_PRACTICE_DECKS, readActiveMatch, type SavedPracticeDeck } from "@/lib/sim/client";
@@ -222,10 +222,22 @@ function PickSeed({ query }: { query: string }) {
   return <PracticeSkeleton />;
 }
 
-function PracticeUnavailable() {
+/** Moves focus to the error heading so keyboard and screen-reader users hear the reason (#913). */
+function useErrorHeading() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+  return heading;
+}
+
+export function PracticeUnavailable() {
+  const heading = useErrorHeading();
   return (
     <main className={styles.message}>
-      <h1 className={styles.title}>Can&apos;t load this saved deck</h1>
+      <h1 ref={heading} tabIndex={-1} className={styles.title}>
+        Can&apos;t load this saved deck
+      </h1>
       <PersistenceNotice testId="practice-decks-unavailable" />
       <div className={styles.actions}>
         <Link href="/practice" className={styles.primary}>
@@ -239,10 +251,13 @@ function PracticeUnavailable() {
   );
 }
 
-function InvalidSetup({ reason }: { reason: string }) {
+export function InvalidSetup({ reason }: { reason: string }) {
+  const heading = useErrorHeading();
   return (
     <main className={styles.message}>
-      <h1 className={styles.title}>Can&apos;t start this match</h1>
+      <h1 ref={heading} tabIndex={-1} className={styles.title}>
+        Can&apos;t start this match
+      </h1>
       <p role="alert">{reason}</p>
       <div className={styles.actions}>
         <Link href="/practice" className={styles.primary}>
