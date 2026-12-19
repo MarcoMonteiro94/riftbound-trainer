@@ -216,8 +216,13 @@ test("the spotlight is deterministic and the play tiles point to real modes", as
 
 test("desktop hero is two columns and mobile stacks it", async ({ page }) => {
   await page.goto("/");
-  const copy = await page.getByTestId("landing-hero-copy").boundingBox();
-  const side = await page.getByTestId("landing-hero-side").boundingBox();
+  const copyLocator = page.getByTestId("landing-hero-copy");
+  const sideLocator = page.getByTestId("landing-hero-side");
+  await expect(copyLocator).toBeVisible();
+  await expect(sideLocator).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const copy = await copyLocator.boundingBox();
+  const side = await sideLocator.boundingBox();
   expect(copy).not.toBeNull();
   expect(side).not.toBeNull();
   if (isMobile(page)) {

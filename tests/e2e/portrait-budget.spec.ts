@@ -25,6 +25,13 @@ function overlaps(a: Box, b: Box): boolean {
   );
 }
 
+/** Wait for hydration/fonts: PlayTable writes the chain/hand CSS vars on mount (#882). */
+async function ready(page: Page): Promise<void> {
+  await expect(page.locator(TABLE)).toBeVisible();
+  await expect(page.getByTestId("match-table")).toHaveAttribute("style", /--chain-slot-top/);
+  await page.evaluate(() => document.fonts.ready);
+}
+
 async function noScroll(page: Page): Promise<void> {
   const scroll = await page.evaluate(() => ({
     height: document.documentElement.scrollHeight,
@@ -60,7 +67,7 @@ for (const viewport of VIEWPORTS) {
     test.skip(testInfo.project.name !== "mobile", "phone layout");
     await page.setViewportSize(viewport);
     await page.goto(`/practice?${STATES.hand}`);
-    await expect(page.locator(TABLE)).toBeVisible();
+    await ready(page);
     await noScroll(page);
 
     const battlefields = await box(page.locator('[aria-label="Battlefields"]'));
@@ -141,7 +148,7 @@ for (const viewport of VIEWPORTS) {
       ["combat", '[data-testid="battlefield-prompt"]'],
     ] as const) {
       await page.goto(`/practice?${STATES[state]}`);
-      await expect(page.locator(TABLE)).toBeVisible();
+      await ready(page);
       await noScroll(page);
       const card = await box(page.locator(selector));
       const track = await box(page.getByTestId("score-track-you"));
@@ -170,7 +177,7 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     for (const [state, query] of Object.entries(STATES)) {
       await page.goto(`/practice?${query}`);
-      await expect(page.locator(TABLE), state).toBeVisible();
+      await ready(page);
       await noScroll(page);
       const battlefields = await box(page.locator('[aria-label="Battlefields"]'));
       expect(battlefields.height, `${state}: battlefield height`).toBeGreaterThanOrEqual(
