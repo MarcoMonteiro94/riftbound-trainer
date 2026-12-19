@@ -60,6 +60,10 @@
   --color-danger: #e0604a;
   --color-danger-bg: #e0604a24;
   --color-danger-text: #f29a88;
+  --color-danger-surface: #2b1a18;
+  --color-danger-solid: #7a2f25;
+  --color-danger-solid-pressed: #64241c;
+  --color-on-danger: #ffe6e1;
   /* target mode: legal targets and the curved target arrow */
   --color-target: #87e7ff;
   /* playable cards: the action teal (the gold stays for selected) */
@@ -115,6 +119,10 @@
   --color-danger: #c2413a;
   --color-danger-bg: #c2413a14;
   --color-danger-text: #9e322c;
+  --color-danger-surface: #fbe9e5;
+  --color-danger-solid: #c2413a;
+  --color-danger-solid-pressed: #9e322c;
+  --color-on-danger: #ffffff;
   --color-target: #0b6d86;
   --color-playable: #1f8a7c;
   --color-playable-hover: #16756a;

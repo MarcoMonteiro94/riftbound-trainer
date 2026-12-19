@@ -251,7 +251,7 @@
   padding: var(--space-3);
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-md);
-  background-color: var(--color-danger-bg);
+  background-color: var(--color-danger-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-strong);
   font-size: var(--text-small);
@@ -284,8 +284,8 @@
 
 .abandonButton {
   border-color: var(--color-danger);
-  background-color: var(--color-danger-bg);
-  color: var(--color-danger-text);
+  background-color: var(--color-danger-solid);
+  color: var(--color-on-danger);
 }
 
 @media (hover: hover) {
@@ -295,9 +295,12 @@
   }
 }
 
-.confirmButton:active,
-.abandonButton:active {
+.confirmButton:active {
   background-color: var(--color-tint-pressed);
+}
+
+.abandonButton:active {
+  background-color: var(--color-danger-solid-pressed);
 }
 
 .confirmButton:focus-visible,
