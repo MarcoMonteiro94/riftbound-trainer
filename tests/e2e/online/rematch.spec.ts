@@ -202,6 +202,12 @@ test("two votes start a rematch with a fresh seed while one vote only waits", as
   await expect(pageB.getByTestId("match-table")).toBeVisible();
   await expect(pageA.getByTestId("battlefield-pick")).toBeVisible();
   await expect(pageB.getByTestId("battlefield-pick")).toBeVisible();
+  // While the match is active the room panel must not offer a Rematch vote.
+  await pageA.getByTestId("setup-toggle").click();
+  const panelA = pageA.getByTestId("online-room-panel");
+  await expect(panelA).toBeVisible();
+  await expect(panelA.getByTestId("online-rematch")).toHaveCount(0);
+  await pageA.getByTestId("setup-toggle").click();
   await expect.poll(() => seedShown(pageA)).toBe(SEED);
   await expect.poll(() => seedShown(pageB)).toBe(SEED);
   await expect.poll(() => matchStartsOf(framesA).length).toBe(1);

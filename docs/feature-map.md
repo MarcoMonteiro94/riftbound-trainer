@@ -1,5 +1,8 @@
 # Feature map
 
+O multiplayer online tem mapa e skill próprios: [feature-map-online.md](./feature-map-online.md) e
+`.claude/skills/verify-online/`.
+
 Funcionalidades visíveis ao jogador, o caminho na UI, o seletor que prova o valor e o cenário de
 jogo real (`tests/e2e/real-play/`) que a cobre. Cada cenário joga a partir da mão contra o bot, com
 deck e seed fixos, sem `/dev/table` nem fixtures (`pnpm check:real-play`). Detalhes de como dirigir

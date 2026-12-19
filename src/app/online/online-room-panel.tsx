@@ -93,7 +93,9 @@ export function OnlineRoomPanel({
       </ul>
       <div className={styles.panelActions}>
         {slots?.actions}
-        <RoomRematchButton youVoted={youVoted} rematch={rematch} onRematch={onRematch} />
+        {room.status === "finished" ? (
+          <RoomRematchButton youVoted={youVoted} rematch={rematch} onRematch={onRematch} />
+        ) : null}
         <RoomLeaveButton onLeaveRoom={onLeaveRoom} />
       </div>
     </section>

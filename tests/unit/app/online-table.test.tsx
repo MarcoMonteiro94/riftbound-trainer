@@ -18,6 +18,7 @@ import {
 import type { ConnectionStatus, OnlineConnection } from "@/lib/sim/online/connection";
 import { MatchProvider } from "@/lib/sim/client/react";
 import { OnlineTable } from "@/app/online/online-table";
+import { OnlineRoomPanel } from "@/app/online/online-room-panel";
 import { MatchLifecycle } from "@/app/practice/match-lifecycle";
 import { PlayTable } from "@/components/table/PlayTable";
 
@@ -131,7 +132,35 @@ describe("MatchTable online", () => {
     const panel = container.querySelector('[data-testid="online-room-panel"]');
     expect(panel?.textContent).toContain("ROOM2345");
     expect(container.textContent).toContain("Copy invite link");
+    expect(panel?.querySelector('[data-testid="online-rematch"]')).toBeNull();
+    expect(panel?.querySelector('[data-testid="online-leave"]')).not.toBeNull();
     expect(container.querySelector('[data-panel-section="practice"]')).toBeNull();
+  });
+});
+
+describe("OnlineRoomPanel", () => {
+  it("offers the rematch vote only when the room is finished", () => {
+    const onRematch = vi.fn();
+    const finished: RoomView = { ...ROOM, status: "finished" };
+    act(() =>
+      root.render(
+        <OnlineRoomPanel
+          room={finished}
+          seat="p1"
+          opponentName="Bia"
+          inviteUrl="http://localhost/online/room/ROOM2345"
+          rematch={{ status: "idle", votes: [] }}
+          onRematch={onRematch}
+          onLeaveRoom={() => undefined}
+        />,
+      ),
+    );
+    const rematch = container.querySelector<HTMLButtonElement>(
+      '[data-testid="online-room-panel"] [data-testid="online-rematch"]',
+    );
+    expect(rematch).not.toBeNull();
+    act(() => rematch!.click());
+    expect(onRematch).toHaveBeenCalledTimes(1);
   });
 });
 
