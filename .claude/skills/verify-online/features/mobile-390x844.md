@@ -30,5 +30,5 @@ Preconditions:
 ## Gotchas
 
 - On phones the header controls (Concede/Leave) live behind the `match-menu-toggle` Menu button; the driver opens it before clicking.
-- A 390×844 result can scroll vertically if the result card exceeds the viewport; the driver fails on horizontal overflow and records vertical overflow so regressions like #929 are visible.
+- The driver fails on horizontal overflow everywhere and on any vertical overflow of the setup/table board; the workspace shell must stay off the match table (#941). Hub/lobby pages may scroll vertically as normal pages.
 - Touch emulation sets `hover: none`; avoid hover-only menus or coordinate clicks.

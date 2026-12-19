@@ -35,3 +35,4 @@ Preconditions:
 - Do not click board coordinates; selectors use accessible names (`Select Traveling Merchant, …`, `Move here: Void Gate`, `Pass Focus`, `Confirm play`).
 - `Pass Focus` only exists while the Showdown prompt is open; act on the seat whose prompt is showing after the opponent passes.
 - Board art can be blank when offline; the assertions read card names/accessible labels, not pixels.
+- While the match is active the Setup drawer's room panel offers Watch room and Leave room but no Rematch vote; Rematch appears only on the finished result (#940).

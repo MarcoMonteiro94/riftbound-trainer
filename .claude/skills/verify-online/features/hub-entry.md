@@ -35,3 +35,4 @@ Preconditions:
 - Room codes exclude `0`, `1`, `I` and `O`; the generated code is 8 characters even though the schema accepts 4–16.
 - The hub input strips non-digits from the seed as you type, so `?seed=abc` is the reliable way to prove the validation message.
 - Clipboard writes need a secure context/host permission; if the clipboard cannot be read, the button state and fallback invite URL are still the proof.
+- `tests/e2e/online-entry-926.spec.ts` pins the Quick match button height (44–52px) and its top alignment with the Watch a room form after #939.
