@@ -5,6 +5,7 @@ import {
   hashState,
   hashValue,
   legalIntents,
+  projectSpectatorState,
   projectState,
   replay,
   visibleCards,
@@ -489,7 +490,12 @@ describe("MatchSession.apply", () => {
     const snapshot = session.snapshotFor("p1");
     expect(session.entryFor("p1", 0)).toEqual(snapshot.log[0]);
     expect(() => session.entryFor("p1", 999)).toThrow();
-    expect(() => session.snapshotForSpectator()).toThrow(/I9|spectator/i);
+    const spectator = session.snapshotForSpectator();
+    expect(spectator.view).toEqual(projectSpectatorState(session.state));
+    expect(spectator.legal).toEqual([]);
+    for (const entry of spectator.log) expect(entry.seen).toEqual({});
+    expect(session.entryForSpectator(0)).toEqual(spectator.log[0]);
+    expect(() => session.entryForSpectator(999)).toThrow();
 
     const endTurn = session.legalFor("p1").find((intent) => intent.type === "endTurn");
     expect(endTurn).toBeDefined();

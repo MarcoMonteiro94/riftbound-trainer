@@ -42,6 +42,7 @@ import {
   legalForSeat,
   redactLog,
   wireLogEntryFor,
+  wireLogEntryForSpectator,
   type RedactedHistoryEntry,
 } from "./redact";
 
@@ -136,6 +137,7 @@ export class MatchSession {
   private readonly rules: EngineRules;
   private currentState: GameState;
   private readonly history: RedactedHistoryEntry[] = [];
+  private readonly spectatorLog: WireLogEntry[] = [];
   private readonly appliedIntents = new Map<string, Readonly<Record<Seat, WireLogEntry>>>();
   private legalCacheState: GameState | null = null;
   private legalCache: Partial<Record<Seat, readonly IntentInput[]>> = {};
@@ -336,10 +338,20 @@ export class MatchSession {
     });
   }
 
-  /** Reserved for I9: the spectator view uses its own projection and empty `seen`. */
-  snapshotForSpectator(context?: SnapshotContext): MatchSnapshot {
-    void context;
-    return buildSpectatorSnapshot();
+  /**
+   * Read-only redacted snapshot for a spectator: both hands/decks hidden, no
+   * `legal` intents, log entries with empty `seen`, defs only of visible cards.
+   */
+  snapshotForSpectator(context: SnapshotContext = {}): MatchSnapshot {
+    return buildSpectatorSnapshot({
+      matchId: this.matchId,
+      state: this.currentState,
+      defs: this.defs,
+      log: [...this.spectatorLogEntries()],
+      ...(context.clocks === undefined ? {} : { clocks: context.clocks }),
+      ...(context.presence === undefined ? {} : { presence: context.presence }),
+      ...(context.rematch === undefined ? {} : { rematch: context.rematch }),
+    });
   }
 
   /** One redacted log entry by its applied index (for incremental `state` messages). */
@@ -347,6 +359,24 @@ export class MatchSession {
     const entry = this.history[logIndex];
     if (entry === undefined) throw new RangeError(`Log entry ${logIndex} is out of range`);
     return wireLogEntryFor(entry.before, entry.result, seat);
+  }
+
+  /** One redacted log entry for a spectator (`seen` always empty). */
+  entryForSpectator(logIndex: number): WireLogEntry {
+    if (!Number.isInteger(logIndex) || logIndex < 0 || logIndex >= this.history.length) {
+      throw new RangeError(`Log entry ${logIndex} is out of range`);
+    }
+    this.spectatorLogEntries();
+    return this.spectatorLog[logIndex]!;
+  }
+
+  /** Lazy spectator log cache: seat-only matches never pay this projection. */
+  private spectatorLogEntries(): readonly WireLogEntry[] {
+    while (this.spectatorLog.length < this.history.length) {
+      const entry = this.history[this.spectatorLog.length]!;
+      this.spectatorLog.push(wireLogEntryForSpectator(entry.before, entry.result));
+    }
+    return this.spectatorLog;
   }
 
   /** Stable hash of the full server state (compare rehydrated replays). */

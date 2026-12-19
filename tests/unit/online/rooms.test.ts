@@ -321,7 +321,10 @@ describe("RoomManager", () => {
 
     const spectator = new TestConnection("spectator");
     await fixture.manager.handleMessage(spectator, hello("spectate", { roomCode: fixture.code }));
-    expect(spectator.messages.at(-1)).toMatchObject({ type: "error", code: "not_allowed" });
+    expect(spectator.messages.find((message) => message.type === "welcome")).toMatchObject({
+      type: "welcome",
+      role: "spectator",
+    });
 
     const invalidDeck = new TestConnection("invalid-deck");
     await fixture.manager.handleMessage(
