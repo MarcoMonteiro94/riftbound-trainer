@@ -139,6 +139,9 @@ export function Card({ card, size = "board", previewPlacement }: CardProps) {
     placement: previewPlacement ?? (size === "hand" ? "hand" : "center"),
     // #725: a mouse click on a card that is not a control (no play, move or pick) opens it large.
     clickWhenInert: true,
+    // #914: tapping an unplayable hand card opens the CardDetail surface; a peek
+    // would stack a second overlay over it. Long press still opens the large preview.
+    peek: unplayableReason === null,
   });
   const sizeClass = size === "hand" ? styles.cardHand : "";
   if (card.hidden) {
